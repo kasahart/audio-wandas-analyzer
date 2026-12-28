@@ -1,0 +1,174 @@
+/**
+ * What the bar of controls at the bottom (common/bottomControls.ts) shows and does. It shows what the screens hold and
+ * hands its presses to them: nothing plays, loops or has a role by the bar alone.
+ */
+import { frequencyText, secondsText } from '../../../shared/utils/numberText';
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { fileOfKey } from '../../../shared/dataset/datasetTable';
+import type { ComparisonState } from '../../state/comparison';
+import type { BottomControlsAction, BottomControlsState, Stretch, StretchKind } from '../common/bottomControls';
+import type { LayoutSettings } from '../common/layoutSettings';
+import type { LoopRegion, TrackId } from '../common/types';
+import { bandText } from './bandAudio';
+import type { ListenBandState } from './listenBand';
+import type { PlaybackController } from './playbackController';
+
+/** A track as the bar needs it. */
+interface BarTrack { id: TrackId; result: { filePath: string; error?: unknown }; runtime: { hidden: boolean } }
+
+export interface BottomBarDeps {
+    document: Document;
+    strings: UiStrings;
+    /** Says a line where a press could not do what it names: to screen readers and in the hint footer. */
+    say(text: string): void;
+    /** The arrangement on screen (arrangeSwitch.ts names them). */
+    arrangement(): string;
+    playback: Pick<PlaybackController, 'trackId' | 'waitingTrackId' | 'follow' | 'isActive' | 'toggle' | 'stop'>;
+    band: Pick<ListenBandState, 'now' | 'set' | 'making'>;
+    comparison: Pick<ComparisonState, 'slots' | 'region' | 'setRegion' | 'regionTakenAway'>;
+    layout: Pick<LayoutSettings, 'touchPlays' | 'setTouchPlays'>;
+    tracks: { readonly displayOrder: readonly TrackId[]; require(id: TrackId): BarTrack; activeIds(): readonly TrackId[]; globalSpan(): { startSec: number; spanSec: number } };
+    recordOf(filePath: string): BarTrack | undefined;
+    entry: {
+        isListed(): boolean; roleNames(): readonly (string | null | undefined)[]; fileTitle(filePath: string): string; playTarget(): string | null; playPicked(): boolean;
+        pickedLine(): string | null; pickHidden(): boolean; setTrackRole(filePath: string, slot: number): void;
+    };
+    /** The comparison, once it is made; the tiles, where the page has them. */
+    compare(): { hasRegion(): boolean; playTarget(): string | null; play(line?: string): boolean } | null;
+    tiles: { playing(): string | null; stopSound(): void; chains(): boolean; setChain(on: boolean): void; playSlot(slot: number): void } | undefined;
+    /** The recording that sounds as a track, the track that does or waits to, and the event heard alone. */
+    playingPath(): string | null;
+    sounding(): TrackId | null;
+    eventHeard(): { path: string; start: number; end: number } | null;
+    /** The recording chosen, on every screen; another is. */
+    chosen(): string | null;
+    choose(filePath: string, line: string): void;
+    showTrack(filePath: string): void;
+    loop(): LoopRegion | null;
+    endLoop(): void;
+    toggleFollow(): void;
+    /** The highest frequency any track has (Hz). */
+    topFrequency(): number;
+    redraw(): void;
+}
+
+export function createBottomBar(deps: BottomBarDeps) {
+    const { strings, playback, band, comparison, layout, tracks: trackStore, entry, tiles } = deps;
+    function state(): BottomControlsState {
+        const heard = band.now();
+        const stop = deps.arrangement();
+        const tilePlaying = tiles?.playing() ?? null;
+        const playing = tilePlaying ?? deps.playingPath();
+        const lines = comparison.slots();
+        const names = entry.roleNames();
+        const region = comparison.region();
+        const event = deps.eventHeard();
+        return {
+            shown: entry.isListed() || trackStore.activeIds().length > 0,
+            playing: playing !== null,
+            waiting: playback.waitingTrackId !== null,
+            loop: stop === 'compare' ? !!deps.compare()?.hasRegion() : !!deps.loop(),
+            follow: playback.follow,
+            loopRefused: stop === 'tiles' ? strings.playModeTiles : stop === 'compare' ? strings.playModeCompare : null,
+            touchPlays: layout.touchPlays,
+            roles: lines.map((line, slot) => (line ? { name: names[slot] ?? '', playing: playing !== null && playing === fileOfKey(line) } : null)),
+            chain: stop === 'tiles' && tiles ? tiles.chains() : null,
+            region: region && { from: region.start, to: region.end },
+            band: heard && { from: heard.low, to: heard.high },
+            event: event && playing === event.path ? { from: event.start, to: event.end } : null,
+            bandSaid: heard && { text: bandText(heard), making: band.making() },
+            at: atHandPath(playing),
+            earliest: trackStore.activeIds().length ? trackStore.globalSpan().startSec : 0,
+            held: playback.waitingTrackId !== null || (playback.trackId !== null && playback.isActive(playback.trackId)),
+        };
+    }
+    /** The track a ▶ that names none plays: the one played last, else the first; never one that is hidden or could not be read. */
+    function trackAtHand(): TrackId | undefined {
+        const shown = (id: TrackId): boolean => { const record = trackStore.require(id); return !record.runtime.hidden && !record.result.error; };
+        return playback.trackId !== null && shown(playback.trackId) ? playback.trackId : trackStore.displayOrder.find(shown);
+    }
+    /** Stops the tile or the track that sounds or waits to; false: none does. */
+    function stopWhatSounds(): boolean {
+        if (tiles && tiles.playing() !== null) { tiles.stopSound(); return true; }
+        const running = deps.sounding();
+        if (running !== null) playback.toggle(running);
+        return running !== null;
+    }
+    /** The name of the recording the bar's ▶ is of: the one that sounds, else the one playAtHand would play. */
+    function atHandPath(playing: string | null): string | null {
+        const stop = deps.arrangement();
+        const trackId = stop === 'tracks' && playing === null ? trackAtHand() : undefined;
+        const filePath = playing ?? (stop === 'compare' ? deps.compare()?.playTarget() ?? null : stop === 'tracks' ? (trackId ? trackStore.require(trackId).result.filePath ?? null : null) : entry.playTarget());
+        return filePath === null ? null : entry.fileTitle(filePath);
+    }
+    /** ▶ / ■ of the bar: what sounds stops; else the arrangement's own Space (the picked row or tile, the current track, the recording compared). */
+    function playAtHand() {
+        if (stopWhatSounds()) return;
+        const stop = deps.arrangement();
+        if (stop === 'compare') { if (!deps.compare()?.play()) deps.say(strings.playBarNothing); return; }
+        if (stop !== 'tracks') { if (!entry.playPicked()) deps.say(strings.playBarNothing); return; }
+        const trackId = trackAtHand();
+        if (trackId) playback.toggle(trackId); else deps.say(strings.playBarNothing);
+    }
+    /** The region or the band as typed under Details: what a drag on a track or a spectrum sets, kept within the recordings read. */
+    function stretchTyped(of: StretchKind, ends: Stretch | null) {
+        if (of === 'region') {
+            const { startSec, spanSec } = trackStore.globalSpan(), last = trackStore.activeIds().length ? startSec + spanSec : Infinity;
+            if (ends && ends.from >= last) { deps.say(strings.typedOutside.replace('{end}', () => secondsText(last))); return; }
+            comparison.setRegion(ends && { start: ends.from, end: Math.min(ends.to, last) });
+        } else {
+            const top = deps.topFrequency() || Infinity;
+            if (ends && ends.from >= top) { deps.say(strings.typedOutside.replace('{end}', () => frequencyText(top))); return; }
+            band.set(ends && { low: ends.from, high: Math.min(ends.to, top) });
+        }
+        deps.redraw();
+    }
+    function act(action: BottomControlsAction) {
+        if (action.kind === 'play') playAtHand();
+        else if (action.kind === 'touch') layout.setTouchPlays(!layout.touchPlays);
+        else if (action.kind === 'chain') tiles?.setChain(action.on);
+        else if (action.kind === 'stretch') stretchTyped(action.of, action.ends);
+        else if (action.kind === 'stop-back') { const held = playback.waitingTrackId ?? playback.trackId; if (held !== null) playback.stop(held); }
+        else if (action.kind === 'mode') {
+            const refused = state().loopRefused;
+            if (action.mode === 'follow') deps.toggleFollow();
+            else if (refused) deps.say(refused);
+            else if (action.mode === 'through') { if (deps.loop()) { deps.endLoop(); deps.redraw(); } }
+            else if (!deps.loop()) {
+                const before = comparison.regionTakenAway();
+                if (before) { comparison.setRegion(before); deps.redraw(); }
+                if (!deps.loop()) deps.say(strings.playModeNoLoop);
+            }
+        } else roleAtHand(action.slot);
+    }
+    /**
+     * A role's chip. A filled one goes to its recording, and where a press on a recording plays ("touch plays" on) it
+     * plays it: in Tracks and Compare after going to it, among the tiles in place of going. An empty one gives the role
+     * to the recording chosen.
+     */
+    function roleAtHand(slot: number) {
+        const line = comparison.slots()[slot];
+        if (!line) {
+            // (Picked in the folder and hidden by a filter since, no row says it is chosen: it is given no role.)
+            const chosen = entry.pickedLine() ?? (entry.pickHidden() ? null : deps.chosen() ?? (playback.trackId !== null ? trackStore.require(playback.trackId).result.filePath : null));
+            if (!chosen) { deps.say(strings.roleBarNoChosen); return; }
+            entry.setTrackRole(chosen, slot);
+            // As a role given in the table: Compare draws the recordings that are tracks.
+            deps.showTrack(fileOfKey(chosen));
+            deps.redraw();
+            return;
+        }
+        const filePath = fileOfKey(line);
+        const stop = deps.arrangement();
+        // Among the tiles a role is listened to where the person is: the picked tile and the scroll stay.
+        if (stop === 'tiles' && layout.touchPlays) { tiles?.playSlot(slot); return; }
+        deps.choose(filePath, line);
+        const record = deps.recordOf(filePath);
+        if (stop === 'tracks' && record) deps.document.querySelector('.track-row[data-track-id="' + record.id + '"]')?.scrollIntoView({ block: 'nearest' });
+        if (!layout.touchPlays) return;
+        if (stop === 'compare') deps.compare()?.play(line);
+        else if (stop === 'tracks' && record && !record.runtime.hidden) playback.toggle(record.id);
+    }
+
+    return { state, act, trackAtHand, stopWhatSounds };
+}

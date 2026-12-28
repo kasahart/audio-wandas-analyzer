@@ -14,7 +14,7 @@ function mount() {
     const { document } = new JSDOM(`<!doctype html><body><span id="spectrum-cursor-time"></span>
         <span id="spectrum-harmonics" hidden><span class="spectrum-harmonics-text"></span></span><button data-action="peak-marks"></button>
         <div id="spectrum-axis-legend"></div><div id="spectrum-overlay-plot"></div><div id="spectrum-overlay-empty"></div></body>`).window;
-    const page = { cursor: 0.25, holding: false, hidden: false, kept: [] as boolean[], shown: [] as unknown[], mapped: false, deps: undefined as FigureDeps | undefined };
+    const page = { cursor: 0.25, holding: false, asked: 0, hidden: false, kept: [] as boolean[], shown: [] as unknown[], mapped: false, deps: undefined as FigureDeps | undefined };
     const records = ['a', 'b'].map((name, index) => ({
         id: name as unknown as TrackId, protocolIndex: index, runtime: { offsetSeconds: 0, hidden: false }, result: { fileName: `${name}.wav`, durationSeconds: 4, channels: [{}] },
     }) as unknown as TrackRecord);
@@ -25,8 +25,8 @@ function mount() {
     const panel = createCursorSpectrumPanel({
         document, strings,
         figure: deps => { page.deps = deps; return { shown: () => page.shown.length > 0, show: (spec: unknown) => { page.shown.push(spec); }, hide: () => undefined, inspect: () => ({ lanes: [lane], mapped: page.mapped }) } as unknown as ReturnType<CursorSpectrumPanelDeps['figure']>; },
-        trackStore: { get: id => records.find(record => record.id === id), require: id => records.find(record => record.id === id)!, displayOrder: records.map(record => record.id), globalSpan: () => ({ startSec: 0, endSec: 4, spanSec: 4 }) },
-        answers: { cursor: () => page.cursor, localNorm: (_, norm) => norm, ask: () => undefined, heldAt: (record, norm) => (held.get(record)?.cursorNorm === norm ? held.get(record)! : null), onTheWay: () => true, holding: () => page.holding,
+        trackStore: { get: id => records.find(record => record.id === id), require: id => records.find(record => record.id === id)!, get displayOrder() { return records.map(record => record.id); }, globalSpan: () => ({ startSec: 0, endSec: 4, spanSec: 4 }) },
+        answers: { cursor: () => page.cursor, localNorm: (_, norm) => norm, ask: () => undefined, heldAt: (record, norm) => (held.get(record)?.cursorNorm === norm ? held.get(record)! : null), onTheWay: () => true, holding: () => { page.asked += 1; return page.holding; },
             windowBand: () => ({ startNorm: 0.25, endNorm: 0.255, window: 'hann' }), forget: () => undefined },
         playing: () => false, hidden: () => page.hidden, listenBand: () => null, banded: () => () => undefined, fitHeight: () => undefined,
         nameOf: (record, channel) => `${record.result.fileName} / ch${channel + 1}`, colourOf: record => (record.protocolIndex ? 'red' : 'blue'),
@@ -64,6 +64,14 @@ test('the header says the window the lines are of, with a true minus and its len
     page.hidden = true;
     panel.writeCursorTime();
     assert.equal(text('#spectrum-cursor-time'), `@ 0:01.00  ${strings.spectrumAnalysisWindow} hann 1.000–1.020 s (20.0 ms)`);
+});
+
+test('the header asks whether answers are held back with the last track closed too, so that a hold and its timer end there', () => {
+    const { panel, page, records, text } = mount();
+    records.length = 0;
+    panel.writeCursorTime();
+    assert.equal(page.asked, 1);
+    assert.doesNotMatch(text('#spectrum-cursor-time'), /hann/);
 });
 
 test('harmonic lines start from the peak beside a click, are named in the header, and go with ✕ or with the peak marks', () => {
