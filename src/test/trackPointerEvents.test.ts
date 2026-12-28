@@ -262,7 +262,7 @@ test('an arrow over a plot these gestures do not answer now (another mode\'s ges
     assert.deepEqual(calls, ['steps:lane', 'lanes:lane'], 'the lanes answer it');
     assert.equal(event.defaultPrevented, true, 'and keep it, stepped or not');
     // Neither answering it (a plot that shows nothing yet): the plot is still the one under the pointer, so the view's
-    // keys behind (a focused lane's time cursor, comparisonRuntime's stepCursor) leave the key alone (R7).
+    // keys behind (a focused lane's time cursor, tracks/pageKeys.ts stepCursor) leave the key alone (R7).
     calls.length = 0;
     const none = new JSDOM('<!doctype html><body><div id="lanes"><canvas class="track-canvas" id="lane"></canvas></div></body>').window;
     const noneDoc = none.document;
@@ -272,9 +272,9 @@ test('an arrow over a plot these gestures do not answer now (another mode\'s ges
     noneDoc.body.dispatchEvent(passed);
     assert.equal(passed.defaultPrevented, false, 'not this plot\'s gestures\' now');
     assert.equal(plotUnderPointer(noneDoc)?.id, 'lane', 'but the plot under the pointer, for the keys behind');
-    const runtime = readFileSync(path.resolve(__dirname, '..', '..', 'src', 'webview', 'runtime', 'comparisonRuntime.ts'), 'utf8');
-    const cursor = runtime.slice(runtime.indexOf('stepCursor(direction, shiftKey, active) {'), runtime.indexOf('arrowReleased:'));
-    assert.match(cursor, /const under = plotUnderPointer\(document\);\s*if \(under && under !== active\) \{\s*return;/u, 'the lanes\' time cursor leaves a key over another plot alone');
+    const keysSource = readFileSync(path.resolve(__dirname, '..', '..', 'src', 'webview', 'runtime', 'tracks', 'pageKeys.ts'), 'utf8');
+    const cursor = keysSource.slice(keysSource.indexOf('stepCursor(direction, shiftKey, active) {'), keysSource.indexOf('arrowReleased:'));
+    assert.match(cursor, /const under = plotUnderPointer\(deps\.document\);\s*if \(under && under !== active\) \{\s*return;/u, 'the lanes\' time cursor leaves a key over another plot alone');
 });
 
 test('a focused plot with the pointer on a header of its surface: → steps the focused plot\'s own point (no pointer place given), and + / − / R are not that plot\'s (R7)', () => {

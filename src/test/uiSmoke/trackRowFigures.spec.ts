@@ -404,7 +404,7 @@ test('the frame on a row is grabbed: a drag inside moves its loop and band toget
     test.skip(!ready(), 'no Python backend here');
     const stop = await openRows(page);
     await drawnRow(page);
-    const rule = 'Rule: docs/display-rules.md R17 (枠は中をつかんで動かし、辺で幅と帯を変える。そばに「枠へ寄る」「音ぜんぶ」「時間ぜんぶ」、キーでも). Fix: frameGripAt (figure.ts), framing (trackRowsScreen.ts), frameControls.ts, frameKey (comparisonRuntime.ts).';
+    const rule = 'Rule: docs/display-rules.md R17 (枠は中をつかんで動かし、辺で幅と帯を変える。そばに「枠へ寄る」「音ぜんぶ」「時間ぜんぶ」、キーでも). Fix: frameGripAt (figure.ts), framing (trackRowsScreen.ts), frameControls.ts, key (listenedFrame.ts).';
     const at = (across: number, up: number) => pointOnLane(page, ROW, 'spectrogram', across, up);
     const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, held?: () => Promise<void>): Promise<void> => {
         await page.mouse.move(from.x, from.y);
@@ -547,7 +547,7 @@ test('a click on a row plays from there, also inside the frame, which stays and 
     await drawnRow(page);
     await expect(page.locator('#track-audio-0'), 'the page has the recording to play').toHaveCount(1);
     await soundsWatched(page);
-    const rule = 'Rule: docs/display-rules.md R1 (触れると鳴る). Fix: rowTouched (comparisonRuntime.ts), playFrom / holdsLoop (playbackController.ts), FigureSignals.place (figure.ts).';
+    const rule = 'Rule: docs/display-rules.md R1 (触れると鳴る). Fix: touched (pictureTouch.ts), playFrom / holdsLoop (playbackController.ts), FigureSignals.place (figure.ts).';
     const plays = (): Promise<number> => page.evaluate(() => (window as unknown as { __plays: string[] }).__plays.length);
     const sounding = (): Promise<boolean> => page.evaluate(() => !(document.getElementById('track-audio-0') as HTMLAudioElement).paused);
     const button = page.locator('[data-action="toggle-playback"]').first();
@@ -686,7 +686,7 @@ test('a recording of a lower rate and a shorter length under another: its frame 
     const [low1, high1] = await bandSaid(page);
     expect(Math.abs(low1 - low) + Math.abs(high1 - high), `Rule: the frame moves by what it is dragged, on a recording of a lower rate too (docs/display-rules.md R17): ${low}–${high} Hz became ${low1}–${high1} Hz. Fix: framed in src/webview/figure/figure.ts.`).toBeLessThan(140);
     // The second recording is 1 s long, half of the first: a click at 1.6 s on its row puts the cursor there and plays nothing.
-    const rule = 'Rule: past a recording\'s end a click plays nothing (docs/display-rules.md R1). Fix: rowTouched (comparisonRuntime.ts), soundsFrom (playbackController.ts).';
+    const rule = 'Rule: past a recording\'s end a click plays nothing (docs/display-rules.md R1). Fix: touched (pictureTouch.ts), soundsFrom (playbackController.ts).';
     const past = await atSeconds(1.6, 0.05);
     await page.mouse.click(past.x, past.y);
     await expect.poll(() => cursorAt(page), { message: `${rule} (the cursor goes there)` }).toBeCloseTo(1.6, 1);
@@ -750,7 +750,7 @@ test('the frame moved by a run of arrow keys asks for its sound once, when the k
     await dragOn(page, await pointOnLane(page, ROW, 'spectrogram', 0.1, 0.1), await pointOnLane(page, ROW, 'spectrogram', 0.2, 0.3));
     const first = page.locator('.track-row [data-action="toggle-playback"]').first(), second = page.locator('.track-row [data-action="toggle-playback"]').nth(1);
     const handle = page.locator('.frame-controls [data-action="frame-handle"]');
-    const keysRule = 'Rule: the frame moved while it plays asks for its sound once, when it rests (docs/display-rules.md R17). Fix: frameKeysRun (comparisonRuntime.ts).';
+    const keysRule = 'Rule: the frame moved while it plays asks for its sound once, when it rests (docs/display-rules.md R17). Fix: keepKeys (listenedFrame.ts).';
     await first.click();
     await answerBandAsks(page);
     await expect(first).toHaveText('⏸');

@@ -1,0 +1,99 @@
+/**
+ * The app's one region and the cursor as the tracks show them. Both are held in seconds of the tracks' shared time (the
+ * region by state/comparison.ts), and are drawn and played by as places on the time span the tracks have now: the view's
+ * loop is the region as far as that span has it, or for a while a trigger's event listened to.
+ */
+import { fileOfKey } from '../../../shared/dataset/datasetTable';
+import type { ComparisonState } from '../../state/comparison';
+import { slotFiles } from '../common/entrySlots';
+import type { LoopRegion, TimelineSpan, TrackId } from '../common/types';
+import type { LaneViewState } from './laneViewState';
+
+interface RegionTrack { readonly result: { durationSeconds: number; error?: unknown }; readonly runtime: { hidden: boolean; offsetSeconds: number } }
+
+export interface RegionInViewDeps {
+    view: Pick<LaneViewState, 'cursor' | 'loop' | 'setCursor' | 'setLoop'>;
+    comparison: Pick<ComparisonState, 'region' | 'setRegion' | 'onRegionSet' | 'slots'>;
+    tracks: { globalSpan(): TimelineSpan; activeIds(): readonly TrackId[]; require(id: TrackId): RegionTrack };
+    recordOf(filePath: string): RegionTrack | null | undefined;
+    /** The view's loop was set from the region. */
+    shown(): void;
+}
+
+export type RegionInView = ReturnType<typeof createRegionInView>;
+
+export function createRegionInView(deps: RegionInViewDeps) {
+    const { view, comparison, tracks } = deps;
+    /** The trigger's event being listened to: the view's loop is, for now, its stretch and not the region. */
+    let event: { path: string; start: number; end: number } | null = null;
+    /**
+     * The tracks' time span the view's fractions are of, and the cursor's seconds, for a track's offset to leave the
+     * cursor and the region at their times (keepTimes). The region's seconds are the comparison's (state/comparison.ts);
+     * the view's loop is its part of the span, to draw and play by (show).
+     */
+    const held: { span: TimelineSpan | null; cursor: number } = { span: null, cursor: 0 };
+    function secondsAt(norm: number): number {
+        held.span ??= tracks.globalSpan();
+        return held.span.startSec + norm * held.span.spanSec;
+    }
+    /** A time of the tracks' shared axis as its place on their time span. */
+    function normAt(seconds: number): number {
+        const { startSec, spanSec } = tracks.globalSpan();
+        return (seconds - startSec) / spanSec;
+    }
+    /** The region set by its places on the tracks' time span, as a drag on a track gives them. */
+    function setLoop(region: LoopRegion | null): void {
+        comparison.setRegion(region && { start: secondsAt(region.start), end: secondsAt(region.end) });
+    }
+    comparison.onRegionSet(show);
+    /** The view's loop: the region as far as the tracks' time span has it; one it does not reach is out of sight until it does. */
+    function show(): void {
+        // (The span the loop's places are of, for keepTimes to know when it changes.)
+        if (!held.span) held.cursor = secondsAt(view.cursor);
+        const { startSec, spanSec } = tracks.globalSpan(), region = comparison.region();
+        const [start, end] = region ? [region.start, region.end].map(at => Math.max(0, Math.min(1, (at - startSec) / spanSec))) : [0, 0];
+        event = null;
+        view.setLoop(end > start ? { start, end } : null);
+        deps.shown();
+    }
+    /**
+     * The tracks' time span may have changed: the region keeps its seconds. The cursor keeps them where an offset
+     * changed (`cursorStays`); where tracks were shown or taken away it keeps its place in the span.
+     */
+    function keepTimes(cursorStays: boolean): void {
+        const span = tracks.globalSpan(), was = held.span;
+        held.span = span;
+        if (!was || (was.startSec === span.startSec && was.spanSec === span.spanSec)) return;
+        if (cursorStays) view.setCursor((held.cursor - span.startSec) / span.spanSec);
+        else held.cursor = secondsAt(view.cursor);
+        show();
+    }
+    /**
+     * The part of the region the comparison is computed over: as far as the recording compared now has it, else
+     * the first of slots 1–3 that does;
+     * a recording it does not reach gives way to the next it does. None reached: the region itself, which the scan refuses
+     * with its reason.
+     */
+    function reached(region: LoopRegion, compared: string | null): LoopRegion {
+        const slotted = slotFiles(comparison.slots());
+        const visible = (record: RegionTrack | null | undefined) => (record && !record.runtime.hidden && !record.result.error ? record : null);
+        const shown = (path: string | null | undefined) => (path ? visible(deps.recordOf(path)) : null);
+        const part = (record: RegionTrack | null): LoopRegion | null => {
+            const own = record && { start: Math.max(region.start, record.runtime.offsetSeconds), end: Math.min(region.end, record.runtime.offsetSeconds + record.result.durationSeconds) };
+            return own && own.end > own.start ? own : null;
+        };
+        // (The first that has it ends the search: this is asked for every picture.)
+        for (const path of [compared && fileOfKey(compared), slotted[1], slotted[2], slotted[3]]) { const own = part(shown(path)); if (own) return own; }
+        for (const id of tracks.activeIds()) { const own = part(visible(tracks.require(id))); if (own) return own; }
+        return region;
+    }
+
+    return {
+        secondsAt, normAt, setLoop, show, keepTimes, reached,
+        /** The view's cursor was put somewhere: these are its seconds. */
+        cursorMoved(): void { held.cursor = secondsAt(view.cursor); },
+        event: () => event,
+        /** The view's loop is this event's stretch (`loop`: its places on the time span) until the region is shown again. */
+        hear(next: { path: string; start: number; end: number }, loop: LoopRegion): void { view.setLoop(loop); event = next; },
+    };
+}
