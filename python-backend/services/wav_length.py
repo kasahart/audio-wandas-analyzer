@@ -16,8 +16,12 @@ WAV_HEAD_BYTES = 64 * 1024
 UNTOLD_SIZES = (0x7FFFF000, 0x7FFFFFFF, 0xFFFFFFFF)
 
 
-def declared_seconds(head: bytes) -> float | None:
-    """The length the header says, in seconds; None where these are no WAV's first bytes or the header does not say."""
+def declared_seconds(head: bytes, file_size: int) -> float | None:
+    """The length the header of a WAV of ``file_size`` bytes says, in seconds, where the file ends before it.
+
+    None where every byte the header tells of is there, where the header does not say, or where these are no WAV's first
+    bytes. Bytes are compared, not lengths: a compressed WAV's byte rate is rounded (a whole IMA ADPCM file of 10.037 s
+    comes to 10.038 s)."""
     if head[:4] not in (b"RIFF", b"RF64") or head[8:12] != b"WAVE":
         return None
     at, byte_rate, frame, long_size = 12, 0, 1, None
@@ -32,6 +36,6 @@ def declared_seconds(head: bytes) -> float | None:
                 size = long_size
             elif any(size in (most, most - most % max(1, frame)) for most in UNTOLD_SIZES):
                 return None
-            return size / byte_rate if byte_rate else None
+            return size / byte_rate if byte_rate and size > file_size - at - 8 else None
         at += 8 + size + size % 2
     return None

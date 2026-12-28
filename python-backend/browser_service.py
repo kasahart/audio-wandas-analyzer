@@ -148,7 +148,7 @@ class BrowserEngine(AnalysisEngine):
             source_peaks=source_peaks,
             input_id=(content_id := f"sha256:{hashlib.sha256(payload).hexdigest()}"),
             content_id=content_id,
-            declared_seconds=declared_seconds(payload[:WAV_HEAD_BYTES]),
+            declared_seconds=declared_seconds(payload[:WAV_HEAD_BYTES], len(payload)),
         )
         if passing:
             self._passing.add(path)

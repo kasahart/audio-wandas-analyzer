@@ -302,7 +302,7 @@ class AnalysisService:
             calibration_profile=resolved,
             raw_peaks=cached.source_peaks,
         )
-        # (Longer by a sample at least: the header's bytes over its byte rate are no whole number of seconds.)
+        # (Longer by a sample at least: a file cut inside its last sample lacks nothing that could be read.)
         declared = cached.declared_seconds
         if declared is not None and declared - result["durationSeconds"] > 1 / result["sampleRateHz"]:
             result["declaredSeconds"] = declared

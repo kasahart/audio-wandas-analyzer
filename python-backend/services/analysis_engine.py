@@ -172,7 +172,7 @@ def file_version(stat: os.stat_result) -> tuple[int, int, int, int]:
 def _declared_seconds(path: Path) -> float | None:
     try:
         with path.open("rb") as stream:
-            return declared_seconds(stream.read(WAV_HEAD_BYTES))
+            return declared_seconds(stream.read(WAV_HEAD_BYTES), os.fstat(stream.fileno()).st_size)
     except OSError:
         return None
 
