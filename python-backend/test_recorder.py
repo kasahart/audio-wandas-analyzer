@@ -3,7 +3,11 @@ that every way out releases the input."""
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
+import sys
+import tempfile
 import threading
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -436,3 +440,102 @@ def test_a_take_of_more_than_two_channels_shows_each_channels_waveform_only() ->
     assert all("image" in channel for channel in two["channels"])
     let_go("eight")
     let_go("two")
+
+
+_TAKE_IN_ANOTHER_PROCESS = """
+import json, sys, time
+sys.path.insert(0, sys.argv[1])
+from test_recorder import RATE, _sounddevice
+from services.recorder import Recorder
+module, streams = _sounddevice()
+recorder = Recorder(lambda: module)
+opened = recorder.start("ALSA/Mic")
+streams[0].feed(1.0, 0.25)
+while recorder._take.blocks.qsize():
+    time.sleep(0.01)
+recorder._take.raw.flush()
+print(json.dumps(opened), flush=True)
+time.sleep(60)
+"""
+
+
+@pytest.fixture
+def temporary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A temporary folder of the test's own: takes other tests left are not in it."""
+    folder = tmp_path / "temporary"
+    folder.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(folder))
+    return folder
+
+
+@pytest.fixture
+def other_process(temporary: Path) -> Any:
+    """A backend of its own with one second of a take recorded, still running."""
+    environment = {**os.environ, "TMPDIR": str(temporary), "TEMP": str(temporary), "TMP": str(temporary)}
+    process = subprocess.Popen(
+        [sys.executable, "-c", _TAKE_IN_ANOTHER_PROCESS, str(Path(__file__).parent)],
+        stdout=subprocess.PIPE,
+        text=True,
+        env=environment,
+    )
+    assert process.stdout is not None
+    try:
+        yield process, json.loads(process.stdout.readline())
+    finally:
+        process.kill()
+        process.wait()
+        process.stdout.close()
+
+
+def test_a_take_whose_process_ended_is_saved_by_the_next_one(
+    other_process: Any, temporary: Path, tmp_path: Path
+) -> None:
+    process, opened = other_process
+    module, _ = _sounddevice()
+    recorder = Recorder(lambda: module)
+    assert "left" not in recorder.inputs(), "a take still running in another window is its own"
+    with pytest.raises(InputError, match="no recording is running"):
+        recorder.stop(opened["takeId"], None, 10**9)
+    process.kill()
+    process.wait()
+
+    [left] = recorder.inputs()["left"]  # type: ignore[misc]
+    assert {key: left[key] for key in ("takeId", "rate", "channels")} == {
+        "takeId": opened["takeId"],
+        "rate": RATE,
+        "channels": 2,
+    }
+    with pytest.raises(InputError):
+        recorder.status(opened["takeId"])
+    assert recorder.stop(opened["takeId"], None, 10**9) == {"frames": RATE, "overflows": 0}
+    target = tmp_path / "rec.wav"
+    assert recorder.stop(opened["takeId"], str(target), 10**9) == {"frames": RATE, "overflows": 0}
+    samples, rate = sf.read(target, dtype="float32")
+    assert rate == RATE and samples.shape == (RATE, 2)
+    np.testing.assert_array_equal(samples, 0.25)
+    assert list(temporary.iterdir()) == [], "Fix: recorder.py _LeftTake.discard_raw removes the raw file and its note"
+
+
+def test_a_take_whose_process_ended_can_be_dropped_and_a_new_start_leaves_it(
+    other_process: Any, temporary: Path
+) -> None:
+    process, opened = other_process
+    process.kill()
+    process.wait()
+    for path in temporary.iterdir():
+        os.utime(path, (0, 0))
+    module, _ = _sounddevice()
+    recorder = Recorder(lambda: module)
+    new = str(recorder.start(None)["takeId"])
+    assert recorder.cancel(new) == {"cancelled": True}
+    assert len(recorder.left()) == 1, "Rule: a take is never removed before it was saved. Fix: recorder.py"
+    assert recorder.cancel(opened["takeId"]) == {"cancelled": True}
+    assert list(temporary.iterdir()) == []
+
+
+def test_a_note_that_cannot_be_read_stops_nothing(temporary: Path) -> None:
+    for name, text in (("a", "{"), ("b", "[]"), ("c", '{"takeId": "c", "rate": 0, "channels": 1, "started": 0}')):
+        (temporary / f"awa-recording-{name}.f32").write_bytes(b"\0" * 8)
+        (temporary / f"awa-recording-{name}.json").write_text(text)
+    module, _ = _sounddevice()
+    assert "left" not in Recorder(lambda: module).inputs()

@@ -1,7 +1,7 @@
 import * as path from 'path';
 import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { fillTemplate, type UiStrings } from '../shared/i18n/strings';
-import type { RecordStartResult } from '../shared/protocol/generated/backendProtocolSchema';
+import type { RecordInputsResult, RecordStartResult } from '../shared/protocol/generated/backendProtocolSchema';
 import type { RecordingRequestMessage, RecordingValues } from '../shared/protocol/recordingMessages';
 import { clockText, maxFrames, recordingFileName } from '../shared/utils/recordingFile';
 
@@ -54,9 +54,19 @@ export class RecordingClaim {
         this.holder = host;
         return true;
     }
+    /** Whether `host` may record: no other panel holds the backend's one take. */
+    free(host: RecordingHost): boolean {
+        return !this.holder || this.holder === host;
+    }
     release(host: RecordingHost): void {
         if (this.holder === host) this.holder = undefined;
     }
+}
+
+/** Where a kept take went, and its gaps. */
+function savedText(text: UiStrings, name: string, kept: RecordingValues['keep']): string {
+    return fillTemplate(text.recordingSaved, { name, time: clockText(kept.seconds), path: kept.path ?? name })
+        + (kept.gaps ? fillTemplate(text.recordingGaps, { count: kept.gaps }) : '');
 }
 
 export class RecordingHost {
@@ -95,9 +105,7 @@ export class RecordingHost {
         try {
             const kept = await this.keep(name, maxFrames(RECORDING_MAX_BYTES, take.channels));
             if (kept.seconds > 0) {
-                this.deps.notify(said + fillTemplate(text.recordingSaved, {
-                    name, time: clockText(kept.seconds), path: kept.path ?? name,
-                }) + (kept.gaps ? fillTemplate(text.recordingGaps, { count: kept.gaps }) : ''));
+                this.deps.notify(said + savedText(text, name, kept));
             }
         } catch (error) {
             this.deps.notify(said + (error instanceof Error ? error.message : String(error)));
@@ -146,7 +154,8 @@ export class RecordingHost {
     }
 
     private async budget(): Promise<RecordingValues['budget']> {
-        const { inputs, missing } = await this.deps.backend.record('record-inputs', {});
+        const { inputs, missing, left } = await this.deps.backend.record('record-inputs', {});
+        if (left && this.claim.free(this)) await this.saveLeft(left);
         const text = this.deps.strings();
         if (missing === 'sounddevice') {
             const refused = fillTemplate(text.recordingNeedsSounddevice, { command: this.deps.pythonLabel() });
@@ -169,25 +178,44 @@ export class RecordingHost {
     private async keep(name: string, maxFrames: number): Promise<RecordingValues['keep']> {
         const take = this.current();
         this.take = undefined;
-        const { backend } = this.deps;
         try {
-            // The input stops at Stop: a save dialog may wait minutes, and nothing heard then belongs to the take.
-            await backend.record('record-stop', { takeId: take.id, maxFrames });
-            const target = await this.target(name);
-            if (!target) {
-                await backend.record('record-cancel', { takeId: take.id });
-                throw new Error(this.deps.strings().recordingNotSaved);
-            }
-            // A file chosen in the save dialog may be one the person agreed there to replace; in the folder never.
-            const { frames, overflows } = await backend.record('record-stop', {
-                takeId: take.id, path: target.path, maxFrames, ...(target.chosen ? { overwrite: true } : {}),
-            });
-            if (!frames) return { seconds: 0 };
-            await this.deps.addFile(target.path);
-            return { seconds: frames / take.rate, path: target.path, ...(overflows ? { gaps: overflows } : {}) };
+            return await this.save(take, name, maxFrames);
         } finally {
             this.claim.release(this);
         }
+    }
+
+    /** Takes whose Python process and window both ended before they were saved (VS Code crashed): saved before the next one begins. */
+    private async saveLeft(left: NonNullable<RecordInputsResult['left']>): Promise<void> {
+        const text = this.deps.strings();
+        for (const take of left) {
+            const name = recordingFileName(new Date(take.startedMs));
+            try {
+                const kept = await this.save({ id: take.takeId, rate: take.rate }, name, maxFrames(RECORDING_MAX_BYTES, take.channels));
+                if (kept.seconds > 0) this.deps.notify(text.recordingLeft + savedText(text, name, kept));
+            } catch (error) {
+                this.deps.notify(text.recordingLeft + (error instanceof Error ? error.message : String(error)));
+            }
+        }
+    }
+
+    /** Python saves the take, also one its own process left when it ended (services/recorder.py stop). */
+    private async save(take: { id: string; rate: number }, name: string, maxFrames: number): Promise<RecordingValues['keep']> {
+        const { backend } = this.deps;
+        // The input stops at Stop: a save dialog may wait minutes, and nothing heard then belongs to the take.
+        await backend.record('record-stop', { takeId: take.id, maxFrames });
+        const target = await this.target(name);
+        if (!target) {
+            await backend.record('record-cancel', { takeId: take.id });
+            throw new Error(this.deps.strings().recordingNotSaved);
+        }
+        // A file chosen in the save dialog may be one the person agreed there to replace; in the folder never.
+        const { frames, overflows } = await backend.record('record-stop', {
+            takeId: take.id, path: target.path, maxFrames, ...(target.chosen ? { overwrite: true } : {}),
+        });
+        if (!frames) return { seconds: 0 };
+        await this.deps.addFile(target.path);
+        return { seconds: frames / take.rate, path: target.path, ...(overflows ? { gaps: overflows } : {}) };
     }
 
     /**

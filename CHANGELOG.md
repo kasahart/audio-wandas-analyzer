@@ -2,6 +2,12 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**Fixed**
+
+- VS Code: a recording is no longer lost when Python stops while it is made (out of memory on another recording, or restarted because it did not answer). The recording ends there, and what had been recorded is saved and added as on Stop, with a word that it was cut off. If VS Code itself was gone too, the next Record saves it first (#1225).
+
 ## 0.4.0
 
 **New**

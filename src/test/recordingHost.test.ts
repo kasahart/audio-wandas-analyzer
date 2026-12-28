@@ -3,13 +3,15 @@ import path from 'node:path';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import type { RecordCommand } from '../shared/protocol/backendProtocol';
+import type { RecordInputsResult } from '../shared/protocol/generated/backendProtocolSchema';
+import { recordingFileName } from '../shared/utils/recordingFile';
 import { RECORDING_MAX_BYTES, RecordingClaim, RecordingHost, type RecordingHostDeps } from '../extension/recordingHost';
 
 const strings = getStrings('en');
 const FIX = 'Fix: src/extension/recordingHost.ts';
 
 /** The extension's side of recording over a stand-in backend: what it asks Python, and where a take goes. */
-function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void>; remote?: string; inputs?: number } = {}) {
+function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void>; remote?: string; inputs?: number; left?: RecordInputsResult['left'] } = {}) {
     const asked: Array<{ command: RecordCommand; payload: Record<string, unknown> }> = [];
     const added: string[] = [];
     const offered: string[] = [];
@@ -20,7 +22,7 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
             record: (async (command: RecordCommand, payload: Record<string, unknown>) => {
                 asked.push({ command, payload });
                 switch (command) {
-                    case 'record-inputs': return options.missing ? { missing: options.missing, inputs: [] } : { inputs: options.inputs === 0 ? [] : [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }] };
+                    case 'record-inputs': return options.missing ? { missing: options.missing, inputs: [] } : { inputs: options.inputs === 0 ? [] : [{ id: 'ALSA/Mic', label: 'Mic (ALSA)' }], ...(options.left ? { left: options.left } : {}) };
                     case 'record-start': await options.started; return { rate: 48000, channels: 2, inputId: 'ALSA/Mic', takeId: `t${asked.length}` };
                     case 'record-status': return { frames: 4800, channels: 2, peakDbfs: -6, channelPeaksDbfs: [-6, -12] };
                     case 'record-stop': return { frames: options.frames ?? 96000, overflows: options.overflows ?? 0 };
@@ -162,4 +164,23 @@ test('the strip under the bar asks Python for the open take\'s newest seconds, b
     const live = await h.recording.handle({ type: 'recording', requestId: 'l', op: 'live' });
     assert.deepEqual(h.asked.at(-1), { command: 'record-live', payload: { takeId: 't1' } }, 'Fix: src/extension/recordingHost.ts handle(\'live\') names the take');
     assert.deepEqual((live as { channels: unknown[] }).channels, [{ signal: 'k' }]);
+});
+
+test('a take left unsaved by a VS Code that is gone is saved and told of before the next one begins (#1225)', async () => {
+    const startedMs = Date.UTC(2026, 11, 28, 3);
+    const left = [{ takeId: 'old', rate: 48000, channels: 1, startedMs }];
+    const budget = { type: 'recording', requestId: 'b', op: 'budget' } as const;
+    const h = host({ folder: '/data', left });
+    assert.deepEqual(await h.recording.handle(budget), { maxBytes: RECORDING_MAX_BYTES });
+    const target = path.join('/data', recordingFileName(new Date(startedMs)));
+    assert.deepEqual(h.asked.at(-1), { command: 'record-stop', payload: { takeId: 'old', path: target, maxFrames: Math.floor((RECORDING_MAX_BYTES - 44) / 4) } },
+        `${FIX}: budget saves what record-inputs says was left, under the time it began`);
+    assert.deepEqual(h.added, [target]);
+    assert.ok(h.notified[0].startsWith(strings.recordingLeft) && h.notified[0].includes(target), h.notified[0]);
+    // While another panel records, the backend is that take's: the one left waits for the next Record.
+    const claim = new RecordingClaim();
+    await host({ claim }).recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    const other = host({ claim, left });
+    await other.recording.handle(budget);
+    assert.deepEqual(other.asked.map(item => item.command), ['record-inputs']);
 });

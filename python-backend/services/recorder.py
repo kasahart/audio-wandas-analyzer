@@ -11,16 +11,21 @@ what is missing instead of failing, and the host offers to install it.
 
 PortAudio calls ``_callback`` on its own thread: it only copies the block onto a queue and counts it. A thread of
 our own ("awa-recording") writes the blocks to a temporary file, so a long take is not held in memory and the
-callback never waits on a disk. The backend's request pipe is not the process's standard input any more
-(``backend_server._request_stream``), so PortAudio's thread cannot hang on it on Windows.
+callback never waits on a disk. A note beside that file says what it holds (``_Note``), so a take whose process ended
+under it is stopped and saved by the next process, as if it were its own. The backend's request pipe is not the
+process's standard input any more (``backend_server._request_stream``), so PortAudio's thread cannot hang on it on
+Windows.
 """
 
 from __future__ import annotations
 
 import importlib
+import json
 import math
 import os
 import queue
+import stat
+import sys
 import tempfile
 import threading
 import time
@@ -28,7 +33,7 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, BinaryIO
 
 import numpy as np
 
@@ -81,17 +86,93 @@ def _default_input(sd: ModuleType) -> int | None:
 
 _RAW_PREFIX = "awa-recording-"
 # A take's raw file is written every block (a fraction of a second); one left untouched this long belongs to no
-# running take: a backend that was killed mid-take (a restart, VS Code closing) never got to remove it.
+# running take. Without a note nothing says how to read it, so it is removed.
 _STALE_RAW_SECONDS = 600
+# Past any note's text: Windows refuses to read a byte another process holds.
+_HELD_BYTE = 1 << 20
+
+
+def _hold(note: BinaryIO) -> bool:
+    """Holds a take's note for this process, until it is closed or the process ends however it ends; False when
+    another process holds it."""
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            note.seek(_HELD_BYTE)
+            msvcrt.locking(note.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.lockf(note, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    return True
+
+
+def _own_file(path: Path) -> bool:
+    """A plain file of this user's: the temporary folder may be shared with others."""
+    found = path.lstat()
+    return stat.S_ISREG(found.st_mode) and (sys.platform == "win32" or found.st_uid == os.getuid())
+
+
+class _Note:
+    """What a take's raw file holds, beside it as ``<raw>.json``, held by the process that records it."""
+
+    def __init__(self, file: BinaryIO, raw: Path, take_id: str, rate: int, channels: int, started: float) -> None:
+        self.file, self.raw = file, raw
+        self.take_id, self.rate, self.channels, self.started = take_id, rate, channels, started
+
+    @staticmethod
+    def path(raw: Path) -> Path:
+        return raw.with_suffix(".json")
+
+    @classmethod
+    def write(cls, raw: Path, take_id: str, rate: int, channels: int) -> _Note:
+        file = open(cls.path(raw), "x+b", opener=lambda name, flags: os.open(name, flags, 0o600))  # noqa: SIM115
+        note = cls(file, raw, take_id, rate, channels, time.time())
+        said = {"takeId": take_id, "rate": rate, "channels": channels, "started": note.started}
+        file.write(json.dumps(said).encode())
+        file.flush()
+        _hold(file)
+        return note
+
+    @classmethod
+    def of_ended_process(cls, raw: Path) -> _Note | None:
+        """The note of a raw file whose process is gone, now held by this one; None while its process runs, or when
+        there is no note to read."""
+        try:
+            if not (_own_file(raw) and _own_file(cls.path(raw))):
+                return None
+            file = open(cls.path(raw), "r+b")  # noqa: SIM115
+        except OSError:
+            return None
+        try:
+            said = json.loads(file.read())
+            note = cls(file, raw, str(said["takeId"]), int(said["rate"]), int(said["channels"]), float(said["started"]))
+            if note.rate > 0 and 0 < note.channels <= MAX_CHANNELS and _hold(file):
+                return note
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        file.close()
+        return None
+
+    def remove(self) -> None:
+        self.file.close()
+        self.path(self.raw).unlink(missing_ok=True)
+
+
+def _raw_files(folder: str | None = None) -> list[Path]:
+    return sorted(Path(folder or tempfile.gettempdir()).glob(f"{_RAW_PREFIX}*.f32"))
 
 
 def remove_stale_raw_files(folder: str | None = None, now: float | None = None) -> int:
-    """Removes the raw files of takes whose backend is gone; how many were removed."""
+    """Removes the raw files nothing can be saved of (no note beside them); how many were removed."""
     removed = 0
     moment = time.time() if now is None else now
-    for raw in Path(folder or tempfile.gettempdir()).glob(f"{_RAW_PREFIX}*.f32"):
+    for raw in _raw_files(folder):
         try:
-            if moment - raw.stat().st_mtime > _STALE_RAW_SECONDS:
+            if not _Note.path(raw).exists() and moment - raw.stat().st_mtime > _STALE_RAW_SECONDS:
                 raw.unlink()
                 removed += 1
         except OSError:
@@ -121,6 +202,12 @@ class _Take:
         # The newest seconds, for the strip that shows the take while it is made (live_answers.py).
         self.window = live_answers.LiveWindow(rate, channels)
         self.raw = tempfile.NamedTemporaryFile(prefix=_RAW_PREFIX, suffix=".f32", delete=False)  # noqa: SIM115
+        try:
+            self.note = _Note.write(Path(self.raw.name), self.take_id, rate, channels)
+        except OSError:
+            self.raw.close()
+            Path(self.raw.name).unlink(missing_ok=True)
+            raise
         self.writer = threading.Thread(target=self._write, name="awa-recording", daemon=True)
         self.writer.start()
 
@@ -167,6 +254,30 @@ class _Take:
             self.raw.close()  # may fail on a full disk, flushing what was buffered: the file still goes
         finally:
             Path(self.raw.name).unlink(missing_ok=True)
+            self.note.remove()
+
+
+class _LeftTake:
+    """A take whose process ended while it was made: what reached its raw file, stopped, to be saved or dropped."""
+
+    def __init__(self, note: _Note) -> None:
+        self.note = note
+        self.take_id, self.rate, self.channels = note.take_id, note.rate, note.channels
+        self.raw = open(note.raw, "rb")  # noqa: SIM115
+        self.lock = threading.Lock()
+        # Whole frames: the process may have ended within one.
+        self.frames = os.fstat(self.raw.fileno()).st_size // (4 * self.channels)
+        self.overflows = 0
+        self.failure: str | None = None
+        self.ended = True
+
+    def close(self) -> None:
+        pass
+
+    def discard_raw(self) -> None:
+        self.raw.close()
+        self.note.raw.unlink(missing_ok=True)
+        self.note.remove()
 
 
 class Recorder:
@@ -174,7 +285,7 @@ class Recorder:
 
     def __init__(self, load: Callable[[], ModuleType] = _import_sounddevice) -> None:
         self._load = load
-        self._take: _Take | None = None
+        self._take: _Take | _LeftTake | None = None
         self._lock = threading.Lock()
 
     def _sounddevice(self) -> ModuleType:
@@ -183,10 +294,34 @@ class Recorder:
             raise InputError(f"recording needs {missing}")
         return self._load()
 
+    def left(self) -> list[dict[str, object]]:
+        """The takes whose process ended while they were made and that nobody saved: ``stop`` saves one by its id."""
+        listed: list[dict[str, object]] = []
+        with self._lock:
+            for raw in self._raw_files_of_others():
+                if (note := _Note.of_ended_process(raw)) is None:
+                    continue
+                note.file.close()
+                listed.append(
+                    {
+                        "takeId": note.take_id,
+                        "rate": note.rate,
+                        "channels": note.channels,
+                        "startedMs": int(note.started * 1000),
+                    }
+                )
+        return listed
+
+    def _raw_files_of_others(self) -> list[Path]:
+        # Not this process's own take: a second handle on its note, closed, would let go of it (POSIX locks).
+        own = None if self._take is None else Path(self._take.raw.name)
+        return [raw for raw in _raw_files() if raw != own]
+
     def inputs(self) -> dict[str, object]:
+        left = self.left()
         missing = missing_package(self._load)
         if missing is not None:
-            return {"missing": missing, "inputs": []}
+            return {"missing": missing, "inputs": [], **({"left": left} if left else {})}
         sd = self._load()
         hostapis = sd.query_hostapis()
         devices = [dict(device, index=index) for index, device in enumerate(sd.query_devices())]
@@ -203,7 +338,11 @@ class Recorder:
             listed.append({"id": device_id, "label": label})
             if device["index"] == default_index:
                 default_id = device_id
-        return {"inputs": listed, **({"defaultId": default_id} if default_id else {})}
+        return {
+            "inputs": listed,
+            **({"defaultId": default_id} if default_id else {}),
+            **({"left": left} if left else {}),
+        }
 
     def start(self, input_id: str | None) -> dict[str, object]:
         sd = self._sounddevice()
@@ -283,9 +422,11 @@ class Recorder:
         ``path`` must not exist yet, unless ``overwrite``: the person chose to replace that file in a save dialog. The
         take is then written beside it first and moved over it, so the old file stays whole until the new one is. A
         file this call created and could not finish (a full disk) is removed: no cut-short take under its name.
+
+        A take whose process ended while it was made is saved the same way, as far as it reached the disk.
         """
         with self._lock:
-            take = self._current(take_id)
+            take = self._current_or_left(take_id)
             if path is not None:
                 self._take = None
         waiting = False
@@ -330,19 +471,41 @@ class Recorder:
         with self._lock:
             take = self._take
             if take is None or (take_id is not None and take.take_id != take_id):
-                return {"cancelled": False}
+                left = None if take_id is None else self._left_take(take_id)
+                if left is not None:
+                    left.discard_raw()
+                return {"cancelled": left is not None}
             self._take = None
         self._drop(take)
         return {"cancelled": True}
 
     def _current(self, take_id: str) -> _Take:
         take = self._take
-        if take is None or take.take_id != take_id:
+        if not isinstance(take, _Take) or take.take_id != take_id:
             raise InputError("no recording is running")
         return take
 
+    def _current_or_left(self, take_id: str) -> _Take | _LeftTake:
+        """The take ``take_id``: this process's, or one its own process left, which is this one's from now on."""
+        if self._take is not None and self._take.take_id == take_id:
+            return self._take
+        take = None if self._take is not None else self._left_take(take_id)
+        if take is None:
+            raise InputError("no recording is running")
+        self._take = take
+        return take
+
+    def _left_take(self, take_id: str) -> _LeftTake | None:
+        for raw in self._raw_files_of_others():
+            if (note := _Note.of_ended_process(raw)) is None:
+                continue
+            if note.take_id == take_id:
+                return _LeftTake(note)
+            note.file.close()
+        return None
+
     @staticmethod
-    def _drop(take: _Take) -> None:
+    def _drop(take: _Take | _LeftTake) -> None:
         try:
             take.close()
         finally:
