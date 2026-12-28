@@ -16,6 +16,7 @@ not tried again until the file changes.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import multiprocessing
 import sqlite3
@@ -24,13 +25,16 @@ from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from typing import TypedDict, TypeVar
 
 import numpy as np
 import wandas as wd
 
 from services.analysis_engine import file_content_id, file_version, read_source
 from services.calibration_profile import ResolvedChannelCalibration, finite_source_channel_peaks
+
+LOG = logging.getLogger(__name__)
+Answer = TypeVar("Answer")
 
 #: Bump when the table's columns or the shape of a row's JSON (``Summary``) change; a table of another version is
 #: not read, so no row of an older shape is taken for an answer. 2: linear values, file version, ``contentId``.
@@ -309,13 +313,52 @@ class Row(TypedDict):
     wandas: str
 
 
+def _damaged(error: sqlite3.DatabaseError) -> bool:
+    """Whether the file itself is at fault: not a database, or cut short or overwritten in places."""
+    # The extended code holds the kind of error in its lowest byte. A locked file, or one not writable, is no damage.
+    return (getattr(error, "sqlite_errorcode", 0) & 0xFF) in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+
+
 class SummaryIndex:
-    """The table in one SQLite file. One writer at a time: the backend that builds it."""
+    """The table in one SQLite file. One writer at a time: the backend that builds it.
+
+    Every row can be computed again, so a damaged file holds nothing worth keeping: the step that meets the damage
+    (opening it, or a part that is only read later) removes the file and goes on with an empty table, and the next
+    ``plan`` asks for every recording.
+    """
 
     def __init__(self, file: str | Path, definition: Definition = DEFAULT_DEFINITION) -> None:
-        self._db = sqlite3.connect(str(file))
+        self._file = str(file)
         self._definition = definition
         self._key = definition_key(definition)
+        try:
+            self._open()
+        except sqlite3.DatabaseError as error:
+            self._start_afresh(error)
+
+    def _start_afresh(self, error: sqlite3.DatabaseError) -> None:
+        self._db.close()
+        if not _damaged(error):
+            raise error
+        try:
+            for name in (self._file, f"{self._file}-journal", f"{self._file}-wal", f"{self._file}-shm"):
+                Path(name).unlink(missing_ok=True)
+        except OSError as removing:
+            raise error from removing
+        LOG.warning("a damaged summary table is made afresh (%s): %s", self._file, error)
+        self._open()
+
+    def _with_table(self, step: Callable[[sqlite3.Connection], Answer]) -> Answer:
+        try:
+            return step(self._db)
+        except sqlite3.DatabaseError as error:
+            if not _damaged(error):
+                raise
+            self._start_afresh(error)
+            return step(self._db)
+
+    def _open(self) -> None:
+        self._db = sqlite3.connect(self._file)
         self._db.executescript(
             """
             CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -351,9 +394,12 @@ class SummaryIndex:
     def plan(self, targets: Iterable[Target]) -> Plan:
         # Per recording: the version its rows were read at (one build writes them all), and whether any has answers.
         held: dict[str, tuple[tuple[int, int, int, int], bool]] = {}
-        for path, size, mtime_ns, ctime_ns, inode, status in self._db.execute(
-            "SELECT path, size, mtime_ns, ctime_ns, inode, status FROM rows WHERE definition = ?", (self._key,)
-        ):
+        rows = self._with_table(
+            lambda db: db.execute(
+                "SELECT path, size, mtime_ns, ctime_ns, inode, status FROM rows WHERE definition = ?", (self._key,)
+            ).fetchall()
+        )
+        for path, size, mtime_ns, ctime_ns, inode, status in rows:
             answered = status != "failed" or held.get(path, ((0, 0, 0, 0), False))[1]
             held[path] = ((size, mtime_ns, ctime_ns, inode), answered)
         new: list[Target] = []
@@ -419,27 +465,29 @@ class SummaryIndex:
         return written
 
     def _write(self, target: Target, made: Made) -> None:
-        # The recording's rows are replaced together: a channel it no longer has leaves no row behind.
-        self._db.execute("DELETE FROM rows WHERE path = ? AND definition = ?", (target.path, self._key))
         now = time.time()
-        self._db.executemany(
-            "INSERT INTO rows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [
-                (
-                    target.path,
-                    channel,
-                    self._key,
-                    *target.version,
-                    "ok" if summary is not None else "failed",
-                    reason,
-                    json.dumps(summary, allow_nan=False) if summary is not None else None,
-                    now,
-                    wd.__version__,
-                )
-                for channel, (summary, reason) in enumerate(made)
-            ],
-        )
-        self._db.commit()
+        rows = [
+            (
+                target.path,
+                channel,
+                self._key,
+                *target.version,
+                "ok" if summary is not None else "failed",
+                reason,
+                json.dumps(summary, allow_nan=False) if summary is not None else None,
+                now,
+                wd.__version__,
+            )
+            for channel, (summary, reason) in enumerate(made)
+        ]
+
+        def replace(db: sqlite3.Connection) -> None:
+            # The recording's rows are replaced together: a channel it no longer has leaves no row behind.
+            db.execute("DELETE FROM rows WHERE path = ? AND definition = ?", (target.path, self._key))
+            db.executemany("INSERT INTO rows VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+            db.commit()
+
+        self._with_table(replace)
 
     def seconds_per_row(self) -> float | None:
         """Seconds of one process one recording (all its channels) took in the last update; None before one."""
@@ -461,9 +509,11 @@ class SummaryIndex:
                 "computedAt": computed_at,
                 "wandas": version,
             }
-            for path, channel, status, reason, summary, computed_at, version in self._db.execute(
-                "SELECT path, channel, status, reason, summary, computed_at, wandas FROM rows"
-                " WHERE definition = ? ORDER BY path, channel",
-                (self._key,),
+            for path, channel, status, reason, summary, computed_at, version in self._with_table(
+                lambda db: db.execute(
+                    "SELECT path, channel, status, reason, summary, computed_at, wandas FROM rows"
+                    " WHERE definition = ? ORDER BY path, channel",
+                    (self._key,),
+                ).fetchall()
             )
         ]
