@@ -61,6 +61,8 @@ export class PythonBackendServer extends AnalysisClient {
     private readonly armOnStart = new Map<string, () => void>();
     /** The file of each pending request, and whether Python has begun it: what a killed process was working on. */
     private readonly requestFiles = new Map<string, { file: string; begun: boolean }>();
+    /** The files of the requests given up on that Python works on still (it says `dropped` at their end): they take memory too. */
+    private readonly abandonedFiles = new Map<string, string>();
     private readyAt = 0;
     private crashes = 0;
     private restartNotBefore = 0;
@@ -190,6 +192,8 @@ export class PythonBackendServer extends AnalysisClient {
         const abandoned = this.pending.get(requestId);
         if (!abandoned) return;
         this.pending.delete(requestId);
+        const ofFile = this.requestFiles.get(requestId);
+        if (ofFile?.begun) this.abandonedFiles.set(requestId, ofFile.file);
         abandoned.reject(reason);
         this.abandoned.add(requestId);
         if (this.abandoned.size > PythonBackendServer.ABANDONED_LIMIT) {
@@ -256,7 +260,8 @@ export class PythonBackendServer extends AnalysisClient {
     }
 
     private filesBegun(): string[] {
-        return [...new Set([...this.requestFiles.values()].filter(({ begun }) => begun).map(({ file }) => path.basename(file)))];
+        const begun = [...this.requestFiles.values()].filter(request => request.begun).map(({ file }) => file);
+        return [...new Set([...this.abandonedFiles.values(), ...begun].map(file => path.basename(file)))];
     }
 
     private ensureRunning(): Promise<void> {
@@ -314,6 +319,7 @@ export class PythonBackendServer extends AnalysisClient {
             });
             this.proc = child;
             this.abandoned.clear();
+            this.abandonedFiles.clear();
             // EPIPE when the process dies with a write in flight; 'close' reports the exit itself.
             child.stdin.on('error', (err) => { this.events.log?.(`[ts] backend stdin error: ${err.message}`); });
 
@@ -349,6 +355,7 @@ export class PythonBackendServer extends AnalysisClient {
                             onNotification: (message) => {
                                 if (message.type === 'heartbeat') { this.onHeartbeat(); }
                                 if (message.type === 'started') { this.onStarted(message.requestId); }
+                                if (message.type === 'dropped') { this.abandonedFiles.delete(message.requestId); }
                             },
                             onDiagnostic: (diagnostic) => { this.reportDiagnostic(diagnostic); },
                         });
@@ -489,6 +496,7 @@ export class PythonBackendServer extends AnalysisClient {
 
     private reportDiagnostic(diagnostic: BackendDiagnostic): void {
         if (diagnostic.kind === 'orphan-response' && diagnostic.requestId && this.abandoned.delete(diagnostic.requestId)) {
+            this.abandonedFiles.delete(diagnostic.requestId);
             return;
         }
         const request = diagnostic.requestId ? ` requestId=${diagnostic.requestId}` : '';

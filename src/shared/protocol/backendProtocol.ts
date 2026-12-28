@@ -6,6 +6,7 @@ import type {
     BackendErrorPayload,
     BackendHeartbeatNotification,
     BackendReadyNotification,
+    BackendDroppedNotification,
     BackendStartedNotification,
     BuildRecipePayload,
     BuildRecipeResult,
@@ -76,6 +77,7 @@ export type {
     BackendErrorPayload,
     BackendHeartbeatNotification,
     BackendReadyNotification,
+    BackendDroppedNotification,
     BackendStartedNotification,
     BuildRecipePayload,
     BuildRecipeResult,
@@ -228,7 +230,7 @@ export interface BackendErrorEnvelope {
     error: BackendErrorPayload;
 }
 
-export type BackendNotification = BackendReadyNotification | BackendHeartbeatNotification | BackendStartedNotification;
+export type BackendNotification = BackendReadyNotification | BackendHeartbeatNotification | BackendStartedNotification | BackendDroppedNotification;
 export type BackendResponseEnvelope<K extends BackendCommand> = BackendSuccessEnvelope<K> | BackendErrorEnvelope;
 export type BackendEnvelope<K extends BackendCommand> = BackendNotification | BackendResponseEnvelope<K>;
 
@@ -378,6 +380,9 @@ export function parseBackendNotification(value: unknown): BackendNotification | 
     }
     if (schemaViolation('BackendStartedNotification', value) === null) {
         return { type: 'started', requestId: (value as BackendStartedNotification).requestId };
+    }
+    if (schemaViolation('BackendDroppedNotification', value) === null) {
+        return { type: 'dropped', requestId: (value as BackendDroppedNotification).requestId };
     }
     return null;
 }

@@ -1883,7 +1883,10 @@ def test_a_cancelled_running_request_sends_no_reply(capsys):
     proceed.set()
     lanes.close(drain=True)
 
-    assert _replies(capsys.readouterr().out) == []
+    out = capsys.readouterr().out
+    assert _replies(out) == []
+    # The host is told when it has ended: until then its file may be what the memory goes to.
+    assert json.loads(out.splitlines()[-1]) == {"type": "dropped", "requestId": "r1"}
 
 
 def test_a_request_queued_behind_a_barrier_reports_started_only_when_it_runs(monkeypatch, capsys):

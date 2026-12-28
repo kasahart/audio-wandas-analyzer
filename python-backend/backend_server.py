@@ -246,6 +246,9 @@ def _run(command: Command, job: _Job, service: AnalysisService) -> None:
     except Exception as error:
         if not job.cancelled:
             _emit({"requestId": job.request_id, "error": error_payload(error)}, ensure_ascii=True)
+    if job.cancelled:
+        # No reply: the host is told that the work it gave up on takes memory no more.
+        _emit({"type": "dropped", "requestId": job.request_id})
 
 
 def _cancelled_ids(parsed: dict[str, object]) -> list[str]:
