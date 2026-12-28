@@ -540,7 +540,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const fileEpoch = (path: string): string => `${calibrationEpoch(path)}.${sourceEpoch(path)}`;
     /** The files' headers (channels, length, sample rate), read at open: the entry reads nothing else of a file. */
     // A header that could not be read is read again once its pause is over (the folder's files as they are then).
-    const headers = createHeaderProbe(undefined, () => probe(filePaths));
+    const headers = createHeaderProbe(sourceEpoch, undefined, () => probe(filePaths));
     let rootPath = '';
 
     // ---- the dataset: the CSV the user picked, and what the user chose to see
@@ -1960,7 +1960,6 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 if (!filePaths.includes(filePath)) return true;
                 // The file was written on disk: its header is read again (its rows stay as they were until it is in).
                 sources.set(filePath, sourceEpoch(filePath) + 1);
-                headers.forget(filePath);
                 probe(filePaths);
                 rowsDirty = true;
                 resultsRedraw.schedule();

@@ -12,7 +12,7 @@ const inLayer = (why: string): Listed => ({ kind: 'in-layer', why });
 const unmigrated = (why: string): Listed => ({ kind: 'unmigrated', why });
 
 /** How many listed places still keep answers outside the store (kind unmigrated): it only goes down. */
-export const UNMIGRATED_CEILING = 11;
+export const UNMIGRATED_CEILING = 9;
 
 /** How many answer sources may keep timers of their own (SCHEDULING_OWNERS): it only goes down. */
 export const SCHEDULING_OWNERS_CEILING = 2;
@@ -32,7 +32,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/entry/entryRedraw.ts#pending': notAnswer('redraws asked for this frame'),
     'src/webview/runtime/entry/entryRedraw.ts#afterwards': notAnswer('callbacks to run after this frame\'s redraws'),
     'src/webview/runtime/web/staticHost.ts#pendingTreePaths': notAnswer('folder paths whose listing is being read'),
-    'src/webview/runtime/entry/entryHeaders.ts#again': notAnswer('paths whose header is to be read again (the file changed on disk); the earlier header shows until the new one is in'),
+    'src/webview/runtime/entry/entryHeaders.ts#asked': notAnswer('the version of each file whose header is being read, which its answer is kept under'),
 
     // ── Listeners ──
     'src/webview/runtime/common/layoutSettings.ts#listeners': notAnswer('layout change listeners'),
@@ -201,8 +201,8 @@ export const LATEST_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/tracks/cursorAnswers.ts#shownBands': notAnswer('per track, the band last drawn while one action\'s spectra arrive; made again on each commit'),
     'src/webview/runtime/entry/entryRuntime.ts#calibrations': notAnswer('per file, how many calibration changes the host told of: the epoch in every scan\'s key (fileEpoch)'),
     'src/webview/runtime/entry/entryRuntime.ts#sources': notAnswer('per file, how many changes on disk the watcher told of: the epoch in every scan\'s key (fileEpoch)'),
-    'src/webview/runtime/entry/entryHeaders.ts#channelAnswers': unmigrated('per file, its header\'s channels; read again when the file changes on disk (entry-source-changed: the earlier header shows until the new one is in) and failures held by createFailureHold'),
-    'src/webview/runtime/entry/entryHeaders.ts#infoAnswers': unmigrated('per file, its header\'s length and sample rate and whether the host has a calibration for it (set again when the host says the calibration changed); read again with channelAnswers'),
+    'src/webview/runtime/entry/entryHeaders.ts#channelAnswers': inLayer('per file, its header\'s channels, kept under the file version asked (how many writes the watcher told of): one of another version, or a failure past its pause, is wanted again (LatestAnswers.wanted), and the earlier one shows until the new is in'),
+    'src/webview/runtime/entry/entryHeaders.ts#infoAnswers': inLayer('per file, its header\'s length and sample rate, kept under the same version as its channels; which channels are calibrated is set again when the host says the calibration changed'),
     'src/webview/runtime/compare/stageSource.ts#known': inLayer('per file, the basis string last computed (scan condition, calibration, sourceVersion, fileEpoch): the version of the pictures\' keys'),
 };
 

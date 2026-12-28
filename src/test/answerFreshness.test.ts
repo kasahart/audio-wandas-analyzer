@@ -90,7 +90,7 @@ test('a rescan that failed is not the version the pictures were taken of; one st
 
 test('a header that could not be read is read again after the pause', () => {
     let now = 0;
-    const probe = createHeaderProbe(() => now);
+    const probe = createHeaderProbe(undefined, () => now);
     let ids = 0;
     const nextId = (): string => `p-${++ids}`;
     probe.start(['/a'], nextId);
