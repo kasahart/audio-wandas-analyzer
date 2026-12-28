@@ -131,14 +131,16 @@ class _Lanes:
             self._jobs.append(_Job(request_id, lanes, run, barrier, interactive))
             self._changed.notify_all()
 
-    def cancel(self, request_ids: Iterable[str]) -> None:
-        """Drops the queued requests among ``request_ids``; a running one finishes without a reply."""
+    def cancel(self, request_ids: Iterable[str]) -> list[str]:
+        """Drops the queued requests among ``request_ids`` and returns them; a running one finishes without a reply."""
         wanted = set(request_ids)
         with self._changed:
             for job in self._jobs:
                 job.cancelled = job.cancelled or job.request_id in wanted
+            dropped = [job.request_id for job in self._jobs if job.cancelled and not job.started]
             self._jobs = [job for job in self._jobs if job.started or not job.cancelled]
             self._changed.notify_all()
+        return dropped
 
     def _ready(self, index: int) -> bool:
         job = self._jobs[index]
@@ -232,20 +234,23 @@ def _lanes_of(command: Command) -> frozenset[str]:
 
 
 def _run(command: Command, job: _Job, service: AnalysisService) -> None:
-    # The host has given up on a cancelled request; its reply would only be an orphan there.
-    if not job.cancelled:
-        # The host times a request from here, so time spent queued behind a barrier is not held against it.
-        _emit({"type": "started", "requestId": job.request_id})
+    # The host times a request from here, so time spent queued behind a barrier is not held against it. Said for a
+    # cancelled one too: it runs on, and the host names what was worked on when the process is ended for its memory.
+    _emit({"type": "started", "requestId": job.request_id})
     try:
         started = time.perf_counter()
         result = dispatch(command, service)
         name = command.get("cmd")
         perf_log(f"cmd_{name}", started, file=Path(str(command.get("filePath", ""))).name)
+        # The host has given up on a cancelled request; its reply would only be an orphan there.
         if not job.cancelled:
             _emit({**result, "requestId": job.request_id})
     except Exception as error:
         if not job.cancelled:
             _emit({"requestId": job.request_id, "error": error_payload(error)}, ensure_ascii=True)
+    if job.cancelled:
+        # No reply: the host is told that the work it gave up on takes memory no more.
+        _emit({"type": "dropped", "requestId": job.request_id})
 
 
 def _cancelled_ids(parsed: dict[str, object]) -> list[str]:
@@ -342,9 +347,10 @@ def main(
                 except json.JSONDecodeError as error:
                     raise InputError(f"request is not valid JSON: {error}") from error
                 if isinstance(parsed, dict) and parsed.get("cmd") == "cancel":
-                    lanes.cancel(_cancelled_ids(parsed))
-                    recording.cancel(_cancelled_ids(parsed))
-                    summary.cancel(_cancelled_ids(parsed))
+                    # One still queued ends here; one running says so itself at its end (_run).
+                    for kind in (lanes, recording, summary):
+                        for dropped in kind.cancel(_cancelled_ids(parsed)):
+                            _emit({"type": "dropped", "requestId": dropped})
                     continue
                 if isinstance(parsed, dict) and isinstance(parsed.get("requestId"), str):
                     request_id = parsed["requestId"]

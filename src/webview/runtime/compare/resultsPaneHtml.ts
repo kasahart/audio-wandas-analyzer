@@ -90,5 +90,5 @@ export function resultsPaneHtml(parts: ResultsPaneParts, strings: ResultsPaneStr
 }
 
 export function trackAudioHtml(trackId: string, trackIndex: number, audioSource: string): string {
-    return '<audio id="track-audio-' + trackIndex + '" data-track-id="' + trackId + '" preload="metadata" crossorigin="anonymous" src="' + escapeHtml(audioSource) + '"></audio>';
+    return '<audio id="track-audio-' + trackIndex + '" data-track-id="' + trackId + '" preload="none" crossorigin="anonymous" src="' + escapeHtml(audioSource) + '"></audio>';
 }

@@ -9,13 +9,14 @@ from typing import Literal, NotRequired, TypedDict
 import numpy as np
 import wandas as wd
 
-from services.analysis_engine import compute_spectrogram
+from services.analysis_engine import compute_spectrogram, sample_parts
 from services.backend_errors import InputError
 from services.calibration_profile import (
     CalibrationSource,
     CalibrationStatus,
     ResolvedCalibrationProfile,
     ResolvedChannelCalibration,
+    source_channel_peaks,
 )
 from services.perf import perf_log
 
@@ -48,15 +49,22 @@ def absolute_peak(samples: np.ndarray) -> float:
 Clipping = Literal["none", "possible", "clipped", "over"]
 
 
-def clipping_of(samples: np.ndarray, peak: float) -> tuple[Clipping, int]:
-    """Whether a channel as read, before calibration, was cut at full scale, and how many samples say so."""
+def samples_at_ceiling(samples: np.ndarray, peak: float) -> int:
+    """How many of a channel's samples as read, before calibration, are at full scale, or beyond it where its
+    ``peak`` is."""
+    if peak < FULL_SCALE_SAMPLE:
+        return 0
+    magnitudes = np.abs(samples)
+    return int(np.count_nonzero(magnitudes > 1.0 if peak > 1.0 else magnitudes >= FULL_SCALE_SAMPLE))
+
+
+def clipping_of(at_ceiling: int, peak: float) -> tuple[Clipping, int]:
+    """Whether a channel was cut at full scale, and how many samples say so (``samples_at_ceiling``)."""
     if peak < FULL_SCALE_SAMPLE:
         return "none", 0
-    magnitudes = np.abs(samples)
     if peak > 1.0:
-        return "over", int(np.count_nonzero(magnitudes > 1.0))
-    count = int(np.count_nonzero(magnitudes >= FULL_SCALE_SAMPLE))
-    return ("clipped" if count >= CLIPPED_SAMPLE_COUNT else "possible"), count
+        return "over", at_ceiling
+    return ("clipped" if at_ceiling >= CLIPPED_SAMPLE_COUNT else "possible"), at_ceiling
 
 
 def has_full_scale(source: wd.ChannelFrame, index: int) -> bool:
@@ -338,20 +346,26 @@ def analyze_from_frame(
     resolved = calibration_profile
     references = [frame.channels[index].level_reference for index in range(channel_count)]
     measurements = [measurement_metadata(channel, references[index]) for index, channel in enumerate(resolved.channels)]
-    data = channels_first(np.asarray(frame.data), channel_count, sample_count)
-    raw_data = channels_first(np.asarray(raw_frame.data), channel_count, sample_count)
     if raw_peaks is None or len(raw_peaks) != channel_count:
-        raw_peaks = [float(np.max(np.abs(raw_data[index]))) for index in range(channel_count)]
+        raw_peaks = source_channel_peaks(raw_frame)
+    peaks = [0.0] * channel_count
+    for _first, samples in sample_parts(frame):
+        peaks = [max(peak, absolute_peak(channel)) for peak, channel in zip(peaks, samples, strict=True)]
+    at_ceiling = [0] * channel_count
+    if any(peak >= FULL_SCALE_SAMPLE for peak in raw_peaks):
+        for _first, samples in sample_parts(raw_frame):
+            for index, channel_samples in enumerate(samples):
+                at_ceiling[index] += samples_at_ceiling(channel_samples, raw_peaks[index])
     perf_log("read_frame", t_frame, channels=channel_count, samples=sample_count, sr=sample_rate_hz)
 
     t_channels = time.perf_counter()
     channels: list[ChannelSummary] = []
     for index in range(channel_count):
         measurement = measurements[index]
-        peak = absolute_peak(data[index])
+        peak = peaks[index]
         raw_peak = float(raw_peaks[index])
         full_scale = has_full_scale(raw_frame, index)
-        clipping, clipping_samples = clipping_of(raw_data[index], raw_peak) if full_scale else (None, 0)
+        clipping, clipping_samples = clipping_of(at_ceiling[index], raw_peak) if full_scale else (None, 0)
         channels.append(
             {
                 "label": labels[index] if index < len(labels) else f"Channel {index + 1}",

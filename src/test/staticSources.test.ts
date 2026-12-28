@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getStrings } from '../shared/i18n/strings';
+import { getStrings, leftOutText } from '../shared/i18n/strings';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
     LoadFailures, sessionFull, type FolderEntryHandle, type FoundFile,
@@ -16,7 +16,7 @@ test('the folder picker and a dropped folder both list only supported audio file
         : { kind: 'file', name, getFile: async () => file(name) };
     const root = handle('rec', [handle('b.wav'), handle('notes.txt'), handle('day1', [handle('a.flac')])]) as FolderEntryHandle & { kind: 'directory' };
     const picked: FoundFile[] = [];
-    await collectSourceFiles(root, root.name, picked);
+    await collectSourceFiles(root, root.name, picked, []);
     assert.deepEqual(picked.sort(byPath).map(found => found.path), ['rec/b.wav', 'rec/day1/a.flac']);
 
     // A dropped folder's reader hands out its children in batches until an empty one.
@@ -25,8 +25,42 @@ test('the folder picker and a dropped folder both list only supported audio file
         createReader: () => { const batches = [children.slice(0, 1), children.slice(1), []]; return { readEntries: (done: (entries: FileSystemEntry[]) => void) => done(batches.shift() ?? []) }; },
     } : { name, isDirectory: false, file: (done: (value: File) => void) => done(file(name)) }) as unknown as FileSystemEntry;
     const dropped: FoundFile[] = [];
-    await collectDroppedSourceFiles(entry('rec', [entry('b.wav'), entry('x.txt'), entry('day1', [entry('a.wav')])]) as FileSystemDirectoryEntry, 'rec', dropped);
+    await collectDroppedSourceFiles(entry('rec', [entry('b.wav'), entry('x.txt'), entry('day1', [entry('a.wav')])]) as FileSystemDirectoryEntry, 'rec', dropped, []);
     assert.deepEqual(dropped.map(found => found.path), ['rec/b.wav', 'rec/day1/a.wav']);
+});
+
+test('what cannot be read inside a folder is left out and named; the folder itself failing reaches the caller', async () => {
+    const refused = async (): Promise<never> => { throw new DOMException('no permission', 'NotReadableError'); };
+    // Its list fails after the first entry: that entry is left out with it, as the message says.
+    const locked = { kind: 'directory', name: 'locked', values: async function* () {
+        yield { kind: 'file', name: 'first.wav', getFile: async () => file('first.wav') };
+        await refused();
+    } } as FolderEntryHandle & { kind: 'directory' };
+    const root = { kind: 'directory', name: 'rec', values: async function* () {
+        yield locked;
+        yield { kind: 'file', name: 'gone.wav', getFile: refused };
+        yield { kind: 'file', name: 'b.wav', getFile: async () => file('b.wav') };
+    } } as FolderEntryHandle & { kind: 'directory' };
+    const picked: FoundFile[] = [], unread: string[] = [];
+    await collectSourceFiles(root, 'rec', picked, unread);
+    assert.deepEqual([picked.map(found => found.path), unread], [['rec/b.wav'], ['rec/locked', 'rec/gone.wav']]);
+    await assert.rejects(collectSourceFiles(locked, 'locked', [], []), /no permission/u);
+
+    const fails = (_done: unknown, failed: (error: Error) => void): void => failed(new Error('no permission'));
+    const lockedEntry = { name: 'locked', isDirectory: true, createReader: () => {
+        let reads = 0;
+        return { readEntries: (done: (entries: unknown[]) => void, failed: (error: Error) => void) => {
+            if (reads++) fails(done, failed);
+            else done([{ name: 'first.wav', isDirectory: false, file: (given: (value: File) => void) => given(file('first.wav')) }]);
+        } };
+    } } as unknown as FileSystemDirectoryEntry;
+    const batches = [[lockedEntry, { name: 'gone.wav', isDirectory: false, file: fails }, { name: 'b.wav', isDirectory: false, file: (done: (value: File) => void) => done(file('b.wav')) }], []];
+    const dropped: FoundFile[] = [], undropped: string[] = [];
+    await collectDroppedSourceFiles({ name: 'rec', isDirectory: true, createReader: () => ({ readEntries: (done: (entries: unknown[]) => void) => done(batches.shift() ?? []) }) } as unknown as FileSystemDirectoryEntry, 'rec', dropped, undropped);
+    assert.deepEqual([dropped.map(found => found.path), undropped], [['rec/b.wav'], ['rec/locked', 'rec/gone.wav']]);
+    await assert.rejects(collectDroppedSourceFiles(lockedEntry, 'locked', [], []), /no permission/u);
+
+    assert.equal(leftOutText(strings, 'rec', ['a', 'b', 'c', 'd', 'e']), 'Not listed from rec, because reading failed: a, b, c (+2)');
 });
 
 test('opened files get free top-level names, and an idle listed file picked again keeps its entry', () => {
@@ -78,18 +112,57 @@ test('a batch reports its failures grouped by reason, else the last file and the
     ].join(' | '));
 });
 
-test('folder keys are tagged by the folder listing, so another folder of the same name keeps its own', async () => {
-    const folder = new Map<string, File>([['/sources/rec/a.wav', file('a.wav')]]);
-    const keys = createFolderKeys(folder);
-    assert.equal(keys.isFolderKey('awa.session.x:/sources/rec'), true);
+/** Each visit opens the folder `rec` with these files, on what the visits before stored. */
+function folderVisits() {
+    const kept = new Map<string, unknown>();
+    const store = { read: async (key: string) => kept.get(key), write: async (key: string, value: unknown) => { kept.set(key, value); } };
+    const visit = (...files: File[]) => createFolderKeys(new Map(files.map(each => [`/sources/rec/${each.name}`, each])), store);
+    return { kept, visit };
+}
+const SESSION = 'awa.session.x:/sources/rec';
+
+test('a folder\'s session is kept by the browser\'s own key for it, never by reading a file', () => {
+    const keys = folderVisits().visit(file('a.wav'));
+    assert.equal(keys.isFolderKey(SESSION), true);
     assert.equal(keys.isFolderKey('awa.scanIndex.x:/sources/rec'), false, 'no scan index is kept: the entry scans nothing');
     assert.equal(keys.isFolderKey('audioWandasAnalyzer.viewState'), false);
     assert.equal(keys.identity('/sources/rec/a.wav'), 'a.wav|10|1');
     assert.equal(keys.identity('/sources/gone.wav'), undefined);
-    const tagged = await keys.tagged('awa.session.x:/sources/rec');
-    assert.match(tagged, /^awa\.session\.x:\/sources\/rec#1:[0-9a-f]{8}$/);
-    assert.equal(await keys.tagged('awa.session.x:/sources/rec'), tagged);
-    folder.set('/sources/rec/a.wav', file('a.wav', 11));
-    folder.set('/sources/rec/b.wav', file('b.wav'));
-    assert.notEqual(await keys.tagged('awa.session.x:/sources/rec'), tagged);
+});
+
+test('a folder finds its session again with a recording added, rewritten or taken away (#1231)', async () => {
+    const { visit } = folderVisits();
+    const [a, b, c] = [file('a.wav'), file('b.wav'), file('c.wav')];
+    await visit(b, c).write(SESSION, 'memos');
+    assert.equal(await visit(b, c).read(SESSION), 'memos');
+    assert.equal(await visit(a, b, c).read(SESSION), 'memos', 'one added, first in the list');
+    assert.equal(await visit(b).read(SESSION), 'memos', 'one missing');
+    assert.equal(await visit(a, file('b.wav', 11), c).read(SESSION), 'memos', 'one rewritten');
+    await visit(a, b, c).write(SESSION, 'more memos');
+    assert.equal(await visit(b, c).read(SESSION), 'more memos', 'one session goes on, not one for each listing');
+});
+
+test('another folder of the same name has a session of its own, also where a few files are in both (#1231)', async () => {
+    const { visit } = folderVisits();
+    const day = (n: number): File[] => ['a.wav', 'b.wav', 'c.wav'].map(name => file(name, 10, n));
+    const noise = file('noise.wav');
+    await visit(...day(1), noise).write(SESSION, 'day 1');
+    assert.equal(await visit(...day(2), noise).read(SESSION), undefined, 'the same names with other content, and one file in both');
+    await visit(...day(2), noise).write(SESSION, 'day 2');
+    assert.deepEqual([await visit(...day(1), noise).read(SESSION), await visit(...day(2), noise).read(SESSION)], ['day 1', 'day 2']);
+    // A folder a day of one recording and the same calibration beside it: half of the files are in both.
+    const small = folderVisits().visit;
+    await small(file('r.wav', 10, 1), noise).write(SESSION, 'day 1');
+    assert.equal(await small(file('r.wav', 10, 2), noise).read(SESSION), undefined, 'Rule: a memo is never shown on another recording. Fix: staticSources.ts sameFolder()');
+});
+
+test('a session stored by a version up to 0.4.0 is found, and from then on also with a recording added (#1231)', async () => {
+    const { kept, visit } = folderVisits();
+    const [a, b] = [file('a.wav'), file('b.wav')];
+    await visit(a, b).write(SESSION, 'memos');
+    // Those versions kept no list of a folder's files.
+    kept.delete('awa.folders.v1:/sources/rec');
+    assert.match([...kept.keys()].join(), /^awa\.session\.x:\/sources\/rec#2:[0-9a-f]{8}$/);
+    assert.equal(await visit(a, b).read(SESSION), 'memos');
+    assert.equal(await visit(a, b, file('c.wav')).read(SESSION), 'memos', 'nothing was saved in between');
 });

@@ -21,6 +21,7 @@ import {
     type PendingRequest,
 } from '../extension/backendIpc';
 import {
+    BackendKilledError,
     BackendProtocolError,
     BackendRequestError,
     BACKEND_ERROR_CODES,
@@ -300,7 +301,7 @@ test('feedStdoutChunk buffers partial lines and handles multiple responses', () 
     assert.equal(resolved.length, 0);
     feedStdoutChunk(
         buffer,
-        '"peak":0.5}\n{"requestId":"r2","wavBase64":"UklGRg==","sampleRate":16000}\n',
+        '"peak":0.5}\n{"requestId":"r2","wavBase64":"UklGRg==","sampleRate":16000,"startSeconds":0,"durationSeconds":1}\n',
         pending,
     );
 
@@ -389,7 +390,7 @@ test('feedStdoutChunk rejects a wrong-command result without leaking pending sta
 
     feedStdoutChunk(
         {},
-        '{"requestId":"r1","wavBase64":"UklGRg==","sampleRate":16000}\n',
+        '{"requestId":"r1","wavBase64":"UklGRg==","sampleRate":16000,"startSeconds":0,"durationSeconds":1}\n',
         pending,
         { onDiagnostic: (diagnostic) => { diagnostics.push(diagnostic); } },
     );
@@ -736,6 +737,76 @@ test('a backend crash after ready reports its stderr, logs it and holds off the 
         await assert.rejects(restarted, /disposed/);
         await server.warmup();
         assert.equal(children.length, 2, 'a disposed server starts over without the backoff');
+    } finally { server.dispose(); }
+});
+
+test('a process the system killed names the recordings it had begun, not the ones that waited (#1221)', async () => {
+    const crashes: Error[] = [];
+    const { server, children } = recipeRestartHarness(false, false, undefined, { events: { crashed: error => { crashes.push(error); } } });
+    try {
+        await server.warmup();
+        const begun = server.scan({ filePath: '/data/long.wav', recipe: {}, stage: 's1' });
+        const waiting = server.requestCursorAnswers('/data/waiting.wav', CURSOR, 'waiting');
+        await settle();
+        children[0].start(children[0].commands[0]);
+        await settle();
+        children[0].exit(null, 'SIGKILL');
+        const files = (error: unknown): boolean => error instanceof BackendKilledError && error.files.join() === 'long.wav';
+        await Promise.all([assert.rejects(begun, files), assert.rejects(waiting, files)]);
+        assert.match(crashes[0].message, /signal SIGKILL/, 'the log keeps the technical words');
+    } finally { server.dispose(); }
+});
+
+test('a killed Python names a cancelled file it still worked on, and not one whose work has ended', async () => {
+    const { server, children } = recipeRestartHarness(false);
+    try {
+        await server.warmup();
+        const cancelled = async (file: string): Promise<string> => {
+            const source = tokenSource();
+            const analysis = server.analyze(file, {}, source.token as never);
+            await settle();
+            const command = children[0].commands.at(-1)!;
+            children[0].start(command);
+            await settle();
+            source.cancel();
+            await assert.rejects(analysis, (error: Error) => error.name === 'Canceled');
+            return String(command.requestId);
+        };
+        const ended = await cancelled('/data/ended.wav');
+        children[0].stdout.write(`${JSON.stringify({ type: 'dropped', requestId: ended })}\n`);
+        await cancelled('/data/long.wav');
+        const short = server.analyze('/data/short.wav', {});
+        await settle();
+        children[0].start(children[0].commands.at(-1)!);
+        await settle();
+        children[0].exit(null, 'SIGKILL');
+        await assert.rejects(short, (error: Error) => (error.cause as BackendKilledError).files.join() === 'long.wav,short.wav');
+    } finally { server.dispose(); }
+});
+
+test('a cancelled file is named although Python\'s word that it had begun came after the cancel; one dropped from the queue is not', async () => {
+    const { server, children } = recipeRestartHarness(false);
+    try {
+        await server.warmup();
+        const cancelled = async (file: string): Promise<Record<string, unknown>> => {
+            const source = tokenSource();
+            const analysis = server.analyze(file, {}, source.token as never);
+            await settle();
+            const command = children[0].commands.at(-1)!;
+            source.cancel();
+            await assert.rejects(analysis, (error: Error) => error.name === 'Canceled');
+            return command;
+        };
+        const queued = await cancelled('/data/queued.wav');
+        children[0].stdout.write(`${JSON.stringify({ type: 'dropped', requestId: queued.requestId })}\n`);
+        await cancelled('/data/unknown.wav');
+        children[0].start(await cancelled('/data/long.wav') as never);
+        const short = server.analyze('/data/short.wav', {});
+        await settle();
+        children[0].start(children[0].commands.at(-1)!);
+        await settle();
+        children[0].exit(null, 'SIGKILL');
+        await assert.rejects(short, (error: Error) => (error.cause as BackendKilledError).files.join() === 'long.wav,short.wav');
     } finally { server.dispose(); }
 });
 

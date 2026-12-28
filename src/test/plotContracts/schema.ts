@@ -18,6 +18,9 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'ChannelSummary.clippingSampleCount': ['track-header.meta'],
     'AnalysisResult.sampleRateHz': ['track-header.meta'],
     // Recording (VS Code): the bar's clock, format and input-gain meter while a take runs, never an analysis value.
+    'RecordInputsResult.left.rate': 'a take left unsaved by a process that ended: its sample rate, for the length in the message that says it was saved',
+    'RecordInputsResult.left.channels': 'a take left unsaved: its channels, for how many frames a WAV file can hold',
+    'RecordInputsResult.left.startedMs': 'a take left unsaved: when it began, which its file is named by',
     'RecordStartResult.rate': 'the open input\'s sample rate, shown on the recording bar as the take\'s format',
     'RecordStartResult.channels': 'the open input\'s channels, shown on the recording bar as the take\'s format',
     'RecordStatusResult.frames': 'the frames recorded so far: the recording bar\'s clock, and when the take stops at its limit',
@@ -114,6 +117,8 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'PairAnswersResult.frequencyStepHz': ['pair-view.summary'],
     'PairAnswersResult.hopLength': 'the pair spectrum\'s FFT settings as the backend used them; the webview does not read them',
     'ExportWavLoopResult.sampleRate': 'the exported WAV\'s rate, written into the file by the host; not shown',
+    'ExportWavLoopResult.startSeconds': 'the exported region\'s place in the recording, written into the file\'s name by the host; not shown',
+    'ExportWavLoopResult.durationSeconds': 'the exported region\'s place in the recording, written into the file\'s name by the host; not shown',
     'BandAudioResult.sampleRate': 'the rate of the WAV made through the band, to play; read by the audio element, not shown',
     'BandAudioResult.startSeconds': 'where the stretch made through the band starts in the file: maps the audio element\'s own time onto the file\'s for the playback cursor; not shown',
     'BandAudioResult.durationSeconds': 'how long the stretch made through the band is: where its playback ends; not shown',

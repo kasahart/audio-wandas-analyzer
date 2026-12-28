@@ -18,6 +18,7 @@ export interface ExportHost {
     pickRecipeDestination(fileName: string): Promise<vscode.Uri | undefined>;
     pickFileDestination(fileName: string): Promise<vscode.Uri | undefined>;
     writeFile(uri: vscode.Uri, content: Uint8Array): Thenable<void>;
+    exists(uri: vscode.Uri): Promise<boolean>;
     showInformation(message: string): void;
     showError(message: string): void;
     language(): string;
@@ -73,6 +74,15 @@ const defaultHost: ExportHost = {
         });
     },
     writeFile: (uri, content) => vscode.workspace.fs.writeFile(uri, content),
+    async exists(uri) {
+        try {
+            await vscode.workspace.fs.stat(uri);
+            return true;
+        } catch (error) {
+            if (error instanceof vscode.FileSystemError && error.code === 'FileNotFound') return false;
+            throw error;
+        }
+    },
     showInformation: (message) => { void vscode.window.showInformationMessage(message); },
     showError: (message) => { void vscode.window.showErrorMessage(message); },
     language: () => vscode.env.language,
@@ -96,6 +106,7 @@ export class ExportFlows {
             sink: {
                 isCurrent: () => true,
                 exportWavLoop: (filePath, start, end) => this.backend.exportWavLoop(filePath, start, end),
+                exists: name => this.host.exists(vscode.Uri.joinPath(outputFolder, name)),
                 write: async (_source, name, result) => {
                     await this.host.writeFile(vscode.Uri.joinPath(outputFolder, name), Buffer.from(result.wavBase64, 'base64'));
                     successCount++;

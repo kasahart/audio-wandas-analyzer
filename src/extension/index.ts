@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { fillTemplate, getStrings } from '../shared/i18n/strings';
+import { userErrorText } from '../shared/protocol/backendProtocol';
 import { getDebugStartupBehavior } from '../shared/utils/startupDebug';
 import { AnalysisOrchestrator } from './analysisOrchestrator';
 import { ExportFlows } from './exportFlows';
@@ -58,7 +59,7 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
         crashed: error => {
             logChannel.error(error.message);
             if (deactivated) { return; }
-            pythonEnvironment.setStatusBarWarning(pythonStatusBarItem, pythonEnvironment.interpreterLabel(), fillTemplate(getStrings(vscode.env.language).pyTooltipBackendStopped, { message: error.message }));
+            pythonEnvironment.setStatusBarWarning(pythonStatusBarItem, pythonEnvironment.interpreterLabel(), fillTemplate(getStrings(vscode.env.language).pyTooltipBackendStopped, { message: userErrorText(error, getStrings(vscode.env.language)).replace(/[.。]$/u, '') }));
         },
     });
     const analysis = new AnalysisOrchestrator(backend, logPerf);

@@ -966,7 +966,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "type": "object",
             "required": [
                 "wavBase64",
-                "sampleRate"
+                "sampleRate",
+                "startSeconds",
+                "durationSeconds"
             ],
             "properties": {
                 "wavBase64": {
@@ -974,6 +976,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "sampleRate": {
                     "type": "integer"
+                },
+                "startSeconds": {
+                    "type": "number"
+                },
+                "durationSeconds": {
+                    "type": "number"
                 }
             },
             "additionalProperties": false
@@ -3382,6 +3390,23 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "BackendDroppedNotification": {
+            "type": "object",
+            "required": [
+                "type",
+                "requestId"
+            ],
+            "properties": {
+                "type": {
+                    "type": "string",
+                    "const": "dropped"
+                },
+                "requestId": {
+                    "type": "string"
+                }
+            },
+            "additionalProperties": false
+        },
         "BackendCancelControl": {
             "type": "object",
             "required": [
@@ -3500,6 +3525,36 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "defaultId": {
                     "type": "string"
+                },
+                "left": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "takeId",
+                            "rate",
+                            "channels",
+                            "startedMs"
+                        ],
+                        "properties": {
+                            "takeId": {
+                                "type": "string"
+                            },
+                            "rate": {
+                                "type": "integer",
+                                "minimum": 1
+                            },
+                            "channels": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 8
+                            },
+                            "startedMs": {
+                                "type": "integer"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
                 }
             },
             "additionalProperties": false
@@ -4845,6 +4900,8 @@ export interface ExportWavLoopPayload {
 export interface ExportWavLoopResult {
     wavBase64: string;
     sampleRate: number;
+    startSeconds: number;
+    durationSeconds: number;
 }
 
 export interface BandAudioPayload {
@@ -5373,6 +5430,11 @@ export interface BackendStartedNotification {
     requestId: string;
 }
 
+export interface BackendDroppedNotification {
+    type: "dropped";
+    requestId: string;
+}
+
 export interface BackendCancelControl {
     cmd: "cancel";
     requestIds: string[];
@@ -5405,6 +5467,12 @@ export interface RecordInputsResult {
     label: string;
 }[];
     defaultId?: string;
+    left?: {
+    takeId: string;
+    rate: number;
+    channels: number;
+    startedMs: number;
+}[];
 }
 
 export interface TilePlanPayload {

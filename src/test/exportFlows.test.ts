@@ -39,12 +39,13 @@ test('desktop export honors per-file timeline regions and still supports legacy 
     const host = {
         pickOutputFolder: async () => ({ fsPath: '/export' }),
         writeFile: async (uri: { fsPath: string }) => { writes.push(uri.fsPath); },
+        exists: async (uri: { fsPath: string }) => writes.includes(uri.fsPath),
         showInformation: (message: string) => { notices.push(message); },
         showError: (reason: string) => { throw new Error(reason); },
         language: () => 'ja',
     } as unknown as ExportHost;
     const flows = new Flows({ exportWavLoop: async (...args: [string, number, number]) => {
-        calls.push(args); return { wavBase64: Buffer.from('WAV').toString('base64'), sampleRate: 8000 };
+        calls.push(args); return { wavBase64: Buffer.from('WAV').toString('base64'), sampleRate: 8000, startSeconds: args[1] * 10, durationSeconds: (args[2] - args[1]) * 10 };
     } }, host);
     const message: ExportWavLoopMessage = {
         type: 'export-wav-loop', filePaths: ['/short.wav', '/long.wav'], startNorm: 0.2, endNorm: 0.6,
@@ -52,11 +53,14 @@ test('desktop export honors per-file timeline regions and still supports legacy 
     };
     await exportWav(flows, message);
     assert.deepEqual(calls, [['/short.wav', 0.5, 1], ['/long.wav', 0.2, 0.6]]);
-    assert.deepEqual(writes, ['/export/short_loop.wav', '/export/long_loop.wav']);
+    assert.deepEqual(writes, ['/export/short_loop_5.000-10.000s.wav', '/export/long_loop_2.000-6.000s.wav']);
     assert.deepEqual(notices, ['WAV を書き出しました (2 ファイル) → /export']);
     calls.length = 0;
     await exportWav(flows, { type: 'export-wav-loop', filePaths: ['/short.wav'], startNorm: 0.1, endNorm: 0.9 });
     assert.deepEqual(calls, [['/short.wav', 0.1, 0.9]]);
+    // Exported again into the same folder: another region has a name of its own, and the same region gets a number.
+    await exportWav(flows, { type: 'export-wav-loop', filePaths: ['/short.wav'], startNorm: 0.1, endNorm: 0.9 });
+    assert.deepEqual(writes.slice(2), ['/export/short_loop_1.000-9.000s.wav', '/export/short_loop_1.000-9.000s_2.wav']);
 });
 
 test('desktop report saves exact UTF-8 shared content and cancel writes nothing', async () => {

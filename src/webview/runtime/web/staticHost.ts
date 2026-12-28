@@ -12,7 +12,7 @@ import type { PanelMessage } from '../../../shared/protocol/panelMessages';
 import type { TileRequestMessage } from '../../../shared/protocol/tileMessages';
 import type { TileAnswersResult } from '../../../shared/protocol/generated/backendProtocolSchema';
 import { hasPlayableAudio, isSupportedAudioFile } from '../../../shared/utils/audioTarget';
-import { getStrings, pickLocale } from '../../../shared/i18n/strings';
+import { getStrings, leftOutText, pickLocale } from '../../../shared/i18n/strings';
 import { loadSpectrogramSettings, saveSpectrogramSettings } from '../../../shared/analysis/savedSpectrogramSettings';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionScope } from '../../../shared/session/comparisonSessionController';
 import { isRecipeDocument, type RecipeDocument } from '../../../shared/recipe/recipeSelection';
@@ -138,7 +138,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const emit = (message: HostInboundMessage): void => { inboundListeners.forEach(listener => listener(message)); };
     /** The listed source files keyed by the `/sources/<relative path>` each one loads under. */
     const folder = new Map<string, File>();
-    const folderKeys = createFolderKeys(folder);
+    const folderKeys = createFolderKeys(folder, folderStore);
     /** Checked tree files that are still loading, so their checkboxes stay checked until they load or fail. */
     const pendingTreePaths = new Set<string>();
     let selectionRequests = 0;
@@ -505,8 +505,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 return new Uint8Array(await file.slice(0, length).arrayBuffer());
             },
             // A folder's session and CSV in IndexedDB (they outgrow localStorage); the rest as before.
-            read: async key => (folderKeys.isFolderKey(key) ? folderStore.read(await folderKeys.tagged(key)) : readSaved(key)),
-            write: async (key, value) => (folderKeys.isFolderKey(key) ? folderStore.write(await folderKeys.tagged(key), value) : save(key, value)),
+            read: async key => (folderKeys.isFolderKey(key) ? folderKeys.read(key) : readSaved(key)),
+            write: async (key, value) => (folderKeys.isFolderKey(key) ? folderKeys.write(key, value) : save(key, value)),
         },
     };
     const controller = new ComparisonSessionController(ports);
@@ -678,10 +678,10 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             void (async () => {
                 try {
                     for (const entry of folders) {
-                        const found: FoundFile[] = [];
-                        await collectDroppedSourceFiles(entry, entry.name, found);
+                        const found: FoundFile[] = [], unreadable: string[] = [];
+                        await collectDroppedSourceFiles(entry, entry.name, found, unreadable);
                         if (myList !== listGeneration) return;
-                        openFolderFiles(entry.name, found.sort(byPath));
+                        openFolderFiles(entry.name, found.sort(byPath), undefined, unreadable);
                     }
                     if (files.length) openFiles(files);
                 } catch (error) { announce(failedWith(strings.browserFolderReadFailed, error)); }
@@ -693,20 +693,21 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         const paths = Array.from(folder.keys());
         emit({ type: 'directory-selection', ...listingRoot(paths), filePaths: paths, ...(entry ? { entry } : {}), ...(csv ? { csv } : {}) });
     }
-    /** Adds an opened folder to the list beside what is already listed; its files stay unchecked until picked in the tree. `csv`: its attribute CSV. */
-    function openFolderFiles(rootName: string, files: FoundFile[], csv?: { name: string; text: string }): void {
-        if (!files.length) { announce(strings.selectionNoSupported); return; }
+    /** Adds an opened folder to the list beside what is already listed; its files stay unchecked until picked in the tree. `csv`: its attribute CSV; `unreadable`: what of it could not be read. */
+    function openFolderFiles(rootName: string, files: FoundFile[], csv?: { name: string; text: string }, unreadable: string[] = []): void {
+        const announceOpened = (text: string): void => announce(unreadable.length ? `${text} | ${leftOutText(strings, rootName, unreadable.map(path => path.slice(rootName.length + 1)))}` : text);
+        if (!files.length) { announceOpened(strings.selectionNoSupported); return; }
         // Opening a listed folder again keeps its entries; a different folder with a taken name gets a suffix.
         if (!listOpenedFolder(folder, rootName, files)) {
             // Already listed: a folder that brings its CSV (a sample set opened again) gets it back, as another folder may have replaced it.
             if (csv) emitListing(true, csv);
-            announce(strings.browserFolderOpened.replace('{count}', String(files.length)));
+            announceOpened(strings.browserFolderOpened.replace('{count}', String(files.length)));
             return;
         }
         // An opened folder starts on the entry table.
         emitListing(true, csv);
         snapshot();
-        announce(strings.browserFolderOpened.replace('{count}', String(files.length)));
+        announceOpened(strings.browserFolderOpened.replace('{count}', String(files.length)));
     }
     /**
      * Sample set `set`, listed as a folder named after it with its CSV attached; then the page shows its first
@@ -732,13 +733,13 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         const showDirectoryPicker = 'showDirectoryPicker' in window ? window.showDirectoryPicker as ShowDirectoryPicker : undefined;
         if (!showDirectoryPicker) { folderPick.click(); return; }
         void (async () => {
-            const files: FoundFile[] = [];
+            const files: FoundFile[] = [], unreadable: string[] = [];
             try {
                 const root = await showDirectoryPicker.call(window, { mode: 'read' });
                 const myList = listGeneration;
-                await collectSourceFiles(root, root.name, files);
+                await collectSourceFiles(root, root.name, files, unreadable);
                 if (myList !== listGeneration) return;
-                openFolderFiles(root.name, files.sort(byPath));
+                openFolderFiles(root.name, files.sort(byPath), undefined, unreadable);
             } catch (error) {
                 if ((error as { name?: unknown } | null)?.name !== 'AbortError') announce(failedWith(strings.browserFolderReadFailed, error));
             }
