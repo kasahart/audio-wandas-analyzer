@@ -263,8 +263,8 @@ export class PlaybackController {
         if (idx === null || !audio) return;
         if (this.swapping) {
             // Switched again within the fade-out of the switch before: what plays sounds on until its next sound is here.
-            this.swapping = false;
             if (deps.fader.isPausing(audio)) deps.fader.fadeTo(audio, 1, passFadeSeconds(this.mappingOf(idx), audio.currentTime, this.loopPlayed(audio), this.duration(idx)));
+            this.swapping = false;
         }
         if (deps.outsideRegion?.(idx)) { this.stop(trackId, { keepCursor: true }); return; }
         const loop = deps.loopRegion(), madeFor = loopKey(loop), region = loop ? { ...loop } : null;
@@ -310,7 +310,7 @@ export class PlaybackController {
     private goOn(trackId: TrackId, idx: number, audio: HTMLAudioElement, swap: () => void): void {
         const pressed = this.bandPresses;
         this.swapping = true;
-        this.deps.fader.pauseSmoothly(audio, () => {
+        this.pauseSmoothly(audio, () => {
             // Stopped, paused or switched again meanwhile.
             if (pressed !== this.bandPresses || this.element !== audio || this.current !== trackId) return;
             const { goesOn } = this.placeNow(idx, audio), startedAt = this.startNorm;
@@ -558,6 +558,8 @@ export class PlaybackController {
                 this.startLoop();
             },
             onPause: (id, ended) => {
+                // Its end reached as it fades out for the next sound: that one is still to come (goOn), from the loop's start in a loop.
+                if (ended && this.swapping) return;
                 this.deps.invalidateSpectrumRequests();
                 this.notify('playback');
                 if (ended) {
@@ -569,6 +571,7 @@ export class PlaybackController {
                 this.deps.refreshSpectrum('immediate');
             },
             onEnded: (id) => {
+                if (this.swapping) return;
                 // As a stop does, the cursor goes back to where playback started: at the end there is no sound left for its spectrum.
                 this.stop(id);
             },

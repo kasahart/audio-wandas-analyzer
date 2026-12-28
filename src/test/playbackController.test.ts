@@ -838,3 +838,26 @@ test('▶ pressed, or the sound failing, while a switched band is made: it pause
     playback.heardChanged();
     assert.equal(playback.waitingTrackId, null);
 });
+
+test('a band switched off just before a loop\'s end, which is the recording\'s: the loop goes on from its start', async () => {
+    const through = { on: true };
+    const { playback, audios, fader } = setup({ loop: { start: 0.5, end: 1 }, band: () => (through.on ? Promise.resolve({ url: 'blob:band', startSeconds: 5, durationSeconds: 5 }) : null as unknown as Promise<PlaybackClip>) });
+    playback.attachAudio(audios[0] as unknown as HTMLAudioElement, A);
+    playback.toggle(A);
+    await settle();
+    let faded: (() => void) | undefined, seconds: number | undefined;
+    fader.pauseSmoothly = (_el, after, given) => { faded = after; seconds = given; };
+    audios[0].currentTime = 4.95;
+    through.on = false;
+    playback.heardChanged();
+    assert.ok(seconds !== undefined && seconds <= 0.051, `the fade ends with the sound: ${seconds} s`);
+    // The element reaches its end before the fade is over.
+    audios[0].currentTime = 5;
+    audios[0].ended = true;
+    audios[0].paused = true;
+    audios[0].emit('pause');
+    audios[0].emit('ended');
+    audios[0].ended = false;
+    faded?.();
+    assert.deepEqual([audios[0].src, audios[0].currentTime, playback.playingTrackId()], ['recording.wav', 5, A], GOES_ON);
+});
