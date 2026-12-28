@@ -99,7 +99,7 @@ export function createBottomBar(deps: BottomBarDeps) {
         const stop = deps.arrangement();
         const trackId = stop === 'tracks' && playing === null ? trackAtHand() : undefined;
         const filePath = playing ?? (stop === 'compare' ? deps.compare()?.playTarget() ?? null : stop === 'tracks' ? (trackId ? trackStore.require(trackId).result.filePath ?? null : null) : entry.playTarget());
-        return filePath === null ? null : entry.fileTitle(filePath);
+        return filePath === null ? null : entry.fileTitle(fileOfKey(filePath));
     }
     /** ▶ / ■ of the bar: what sounds stops; else the arrangement's own Space (the picked row or tile, the current track, the recording compared). */
     function playAtHand() {

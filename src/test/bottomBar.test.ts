@@ -25,7 +25,7 @@ function mount(options: { stop?: string; touchPlays?: boolean; hidden?: string[]
         tracks: { displayOrder: tracks.map(track => track.id), require: id => tracks.find(track => track.id === id)!, activeIds: () => tracks.map(track => track.id), globalSpan: () => ({ startSec: 0, spanSec: 10 }) },
         recordOf: filePath => tracks.find(track => track.result.filePath === filePath),
         entry: { isListed: () => true, roleNames: () => ['Base'], fileTitle: filePath => filePath.slice(1), playTarget: () => '/b.wav', playPicked: () => false, pickedLine: () => null, pickHidden: () => false, setTrackRole: (filePath, slot) => { calls.push(`role ${slot} ${filePath}`); } },
-        compare: () => ({ hasRegion: () => false, playTarget: () => '/a.wav', play: line => { calls.push(`compare plays ${line ?? 'its own'}`); return true; } }),
+        compare: () => ({ hasRegion: () => false, playTarget: () => '/a.wav#ch1', play: line => { calls.push(`compare plays ${line ?? 'its own'}`); return true; } }),
         tiles: { playing: () => page.tile, stopSound: () => { calls.push('tile stopped'); page.tile = null; }, chains: () => true, setChain: () => undefined, playSlot: slot => { calls.push(`tile of role ${slot}`); } },
         playingPath: () => null, sounding: () => page.sounding, eventHeard: () => null,
         chosen: () => page.chosen, choose: filePath => { calls.push(`chose ${filePath}`); }, showTrack: filePath => { calls.push(`shown ${filePath}`); },
@@ -35,7 +35,7 @@ function mount(options: { stop?: string; touchPlays?: boolean; hidden?: string[]
     return { bar, calls, page, comparison, band: () => band };
 }
 
-test('▶ stops what sounds; else it plays what the arrangement on screen has at hand, and the bar names it', () => {
+test('▶ stops what sounds; else it plays what the arrangement on screen has at hand, and the bar names its file, also for one channel', () => {
     const first = mount({ hidden: ['a'] });
     assert.equal(first.bar.state().at, 'b.wav');
     first.bar.act({ kind: 'play' });

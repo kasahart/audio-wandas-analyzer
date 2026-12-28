@@ -26,6 +26,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **Fixed**
 
 - VS Code on Windows and Linux: after Alt+drag the keys stay with the plot. Letting go of Alt gave VS Code's menu bar the focus, so R opened a menu instead of showing the whole plot again, and Space did not play (#1206).
+- Compare: the name beside ▶ in the bar at the bottom is the recording's; for one channel of a file it had the app's own mark for it after the name (`….wav#ch2`) (#1209).
 - Tracks: Esc closes a track's … menu, as it does the other menus, and leaves the region and the zoom (#1200).
 - Box zoom and Alt+drag drawn nearly level across a waveform (8 px high or lower) zoom the time only; the amplitude was zoomed to those few pixels too, and the waveform became a solid bar (#1152).
 - Enter in a field of an axis's range box applies it, as Apply does. In the browser version the box's fields have the page's colours; their numbers were dark on dark in the light theme (#1157).
