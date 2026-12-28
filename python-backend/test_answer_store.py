@@ -7,11 +7,13 @@ from __future__ import annotations
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+import pytest
 
-from services import stage_combine
+from services import disk_arrays, stage_combine
 from services.answer_store import COLUMNS, STORE, AnswerStore, Columns
 from services.disk_arrays import DiskArrays
 from services.tracks_answers import ImageData, SignalData
@@ -149,6 +151,38 @@ def test_a_disk_with_too_little_free_holds_nothing_and_the_store_works_as_withou
     store.put("second", _signal(2))
     assert not store.has("first") and store.has("second")
     assert disk.nbytes() == 0 and store.nbytes() == 4_000
+
+
+def test_two_rows_written_at_once_do_not_count_on_the_same_free_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
+    disk = DiskArrays(left_free=2_000)
+    row = np.zeros(1_000, dtype=np.uint8)
+    meanwhile: list[np.ndarray | None] = []
+
+    def while_writing(array: np.ndarray) -> np.ndarray:
+        if not meanwhile:
+            meanwhile.append(None)
+            meanwhile[0] = disk.hold(row)
+        return array
+
+    monkeypatch.setattr(disk_arrays.shutil, "disk_usage", lambda _path: SimpleNamespace(free=3_500))
+    monkeypatch.setattr(disk_arrays.np, "ascontiguousarray", while_writing)
+    held = disk.hold(row)
+    assert held is not None and meanwhile == [None], "Rule: DISK_LEFT_FREE_BYTES stay free. Fix: DiskArrays.hold"
+    assert disk.hold(row) is not None, "written: the disk tells of it itself"
+
+
+def test_a_row_whose_copy_has_no_memory_takes_no_room_on_disk(monkeypatch: pytest.MonkeyPatch) -> None:
+    disk = DiskArrays(budget=1_000, left_free=0)
+    row = np.zeros(1_000, dtype=np.uint8)
+
+    def no_memory(_array: np.ndarray) -> np.ndarray:
+        raise MemoryError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(disk_arrays.np, "ascontiguousarray", no_memory)
+        with pytest.raises(MemoryError):
+            disk.hold(row)
+    assert disk.nbytes() == 0 and disk.hold(row) is not None, "Fix: DiskArrays.hold"
 
 
 def test_room_is_made_of_the_rows_in_use_last_and_they_stay_readable() -> None:

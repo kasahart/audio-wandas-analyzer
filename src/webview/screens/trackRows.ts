@@ -431,6 +431,8 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
     const showRows = (tracks: readonly TrackRowsTrack[]): void => {
         shown = tracks;
         const live = new Set<string>();
+        // The rows gone let go of their answers first: what is asked below may need their room (state.crowd).
+        for (const [key, entry] of [...figures]) if (!tracks.some(track => track.id === entry.track.id)) drop(key);
         // Every recording shown is asked before any is drawn: a row's linked scale names the others' answers.
         for (const track of tracks) need(track);
         const linked = linkedNow();
