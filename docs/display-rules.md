@@ -773,6 +773,9 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - テスト: `src/test/plotInteraction.test.ts` › during a drag on one surface the keys over another plot step and zoom nothing; let go there, it reads where it was let go without a move (R7)
 - テスト: `src/test/uiSmoke/plotContract.spec.ts` › a trigger's events plot and the lanes under it answer the same gestures as every plot (R13)
 - テスト: `src/test/uiSmoke/figureDistributionKind.spec.ts` › a table column's distribution is the Figure's, in the distribution's box: its groups, counts, reads and picks are the figure service's
+- **波形をほぼ真横に囲んだ拡大は、時間だけを拡大します。** 時間信号のレーンで、矩形ズーム（「囲んで拡大」、Alt+ドラッグ）の箱の、レーンの枠の中にある高さが 8 px 以下なら、振幅の範囲は変えません（端の近くから枠の外へ引いたときも、枠の中の高さで決めます）。手で真横に引いても数 px は揺れるので、その高さは振幅のつもりではないからです。スペクトログラムのドラッグが帯を選ぶときの境目と同じ数です（`src/webview/figure/figure.ts` の `RANGE_UP_MIN_PX`）。引いている間の箱も、そのときはレーンの高さいっぱいに描くので、離す前に分かります。8 px より高い箱は、振幅も拡大します。
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a box zoom drawn nearly level on a waveform zooms the time alone, its amplitudes as they were; a higher box zooms both (R13)
+- テスト: `src/test/figureBandLane.test.ts` › a level zoom box begun by a waveform's edge zooms the time alone however far past the edge it goes (R13)
 - テスト: `src/test/uiSmoke/allButtons.spec.ts` › an Alt+drag on a row's spectrogram zooms into its time and frequencies; a double-click shows the whole again (R13)
 - テスト: `src/test/uiSmoke/plotContract.spec.ts` › the track view's waveform and spectrogram lanes answer the same gestures as every plot: readout in the toolbar above them (R13)
 - テスト: `src/test/plotGestures.test.ts` › no webview module listens for pointer or key events of a plot outside the shared plot gestures, except those listed with why (R7, R13)
