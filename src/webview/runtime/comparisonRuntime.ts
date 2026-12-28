@@ -789,10 +789,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             testBridge.publishAfterFrame();
         }
     });
-    /**
-     * The backend let these kept cursor lines go (its store made room): the tracks' replies naming them are of
-     * nothing, so they are forgotten and asked again at the cursor.
-     */
     /** A sample set's opening on its way (made below, with the messages): the cursor spectrum's picture may be what it waits for. */
     let pendingSampleOpening: SampleOpening | null = null;
     /**
@@ -2409,7 +2405,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         drawAnalysisWindowOnCanvas(ctx, W, H, trackIndex, channelIndex);
         drawCursorOnCanvas(ctx, W, H, waveformCursorLineStyle(getComputedStyle(document.body).getPropertyValue('--text').trim()));
     }
-    /** The span behind the spectrum currently shown for this track, in global timeline norms; null when that spectrum is not a backend slice. */
+    /** The band of the window the lane's cursor spectrum is of (`cursorAnswers.windowBand`); none while that panel is folded or a sound plays. */
     function drawAnalysisWindowOnCanvas(ctx: CanvasRenderingContext2D, W: number, H: number, trackIndex: number, channelIndex: number) {
         // The band marks the window of the cursor spectrum below: with that panel folded there is no spectrum it is of.
         if (layout.spectrumCollapsed) {
