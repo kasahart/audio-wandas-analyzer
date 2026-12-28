@@ -729,6 +729,8 @@ export function renderComparisonStyles(): string {
         .screen-help-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 10px; }
         .screen-help-head > [data-screen-help-version] { margin-right: auto; color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
         .screen-help-flow { margin: 0 0 14px; padding-left: 20px; font-size: 13px; line-height: 1.6; }
+        .screen-help-reading { margin: 0 0 14px; }
+        .screen-help-reading ul { margin: 0; padding-left: 20px; line-height: 1.6; }
         .screen-help-tables { display: flex; flex-wrap: wrap; gap: 24px; }
         .screen-help table { border-collapse: collapse; }
         .screen-help th { text-align: left; padding: 2px 12px 2px 0; font-family: var(--font-mono); font-weight: normal; white-space: nowrap; color: var(--accent-text); }
