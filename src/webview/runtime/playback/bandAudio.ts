@@ -57,18 +57,29 @@ export function createBandAudio(
     revoke: (url: string) => void,
     /** Whether an element still plays that address: a clip let go sounds on until the next one is here. */
     sounding: (url: string) => boolean,
+    /** Runs that a little later. */
+    later: (run: () => void) => void = run => { setTimeout(run, 1000); },
 ): BandAudio {
     /** The last clip of each recording, by what it was asked of. */
     const kept = new Map<string, { key: string; clip: Promise<BandClip> }>();
     /** Each clip whose sound is the host's file, by its URL: the request to name when it is let go, and whether it is. */
     const ofHost = new Map<string, { requestId: string; leaving: boolean }>();
-    /** (An element reads the host's file as it plays, where a blob: address revoked plays on: the file goes once none does.) */
+    let looksAgain = false;
+    /**
+     * (An element reads the host's file as it plays, where a blob: address revoked plays on: the file goes once none does.
+     * While one still does this looks again, for the sound may end or stop with nothing asked for after it.)
+     */
     const sweep = (): void => {
+        let held = false;
         for (const [url, { requestId, leaving }] of ofHost) {
-            if (!leaving || sounding(url)) continue;
+            if (!leaving) continue;
+            if (sounding(url)) { held = true; continue; }
             ofHost.delete(url);
             post({ type: 'release-band-audio', requestId });
         }
+        if (!held || looksAgain) return;
+        looksAgain = true;
+        later(() => { looksAgain = false; sweep(); });
     };
     const letGo = (url: string): void => {
         const file = ofHost.get(url);
@@ -131,9 +142,12 @@ export function createBandAudio(
     };
 }
 
-/** Whether an audio element of the page has that address (the tracks' own and the tiles', which add `#t=` to start inside it). */
+/**
+ * Whether an audio element of the page plays that address (the tracks' own and the tiles', which add `#t=` to start inside
+ * it). One that stopped keeps the address of a clip, and is given another before it plays again.
+ */
 export const soundsIn = (document: Document) => (url: string): boolean =>
-    [...document.querySelectorAll('audio')].some(audio => audio.getAttribute('src')?.split('#')[0] === url);
+    [...document.querySelectorAll('audio')].some(audio => !audio.paused && audio.getAttribute('src')?.split('#')[0] === url);
 
 /** A WAV sent as base64 (the browser version), as a blob: URL an <audio> element plays (the Webview's CSP lets media come from blob:). */
 export function wavUrl(wavBase64: string): string {
