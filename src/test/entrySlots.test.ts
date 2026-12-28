@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    channelRowKey, comparedKeys, settledKey, firstFreeCompareSlot, recordingColor, restoredSlots, roleKey, roleSlot, slotFiles, slotsForFiles, slotsOfFile, trackChanges, withoutFile, withSlot,
+    channelRowKey, comparedKeys, settledKey, firstFreeCompareSlot, recordingColor, restoredSlots, roleKey, roleSlot, slotFiles, slotsOfFile, trackChanges, withoutFile, withSlot,
 } from '../webview/runtime/common/entrySlots';
 import { emptySlots } from '../webview/state/comparison';
 import { ownColor, ROLE_COLORS } from '../shared/gui/roleColors';
@@ -32,11 +32,10 @@ test('a file\'s role is its compared slot before the base, as the row it holds t
     assert.equal(firstFreeCompareSlot(['/x', '/a', '/b', '/c']), 1);
 });
 
-test('slots kept from before drop files no longer listed, and files come back as the rows they held', () => {
+test('slots kept from before drop files no longer listed', () => {
     const listed = new Set(['/a.wav', '/b.wav']);
     assert.deepEqual(restoredSlots(['/a.wav#ch2', '/gone.wav', 7, '/b.wav', '/a.wav'], path => listed.has(path)), ['/a.wav#ch2', null, null, '/b.wav']);
     assert.deepEqual(restoredSlots([], path => listed.has(path)), [null, null, null, null]);
-    assert.deepEqual(slotsForFiles(['/a.wav', null, '/c.wav', null], ['/a.wav#ch2', null, null, null]), ['/a.wav#ch2', null, '/c.wav', null]);
 });
 
 test('the tracks follow the slots: a file that comes in is shown, one out of every slot is taken off', () => {

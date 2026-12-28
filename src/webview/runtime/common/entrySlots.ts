@@ -54,11 +54,6 @@ export function restoredSlots(saved: readonly unknown[], listed: (filePath: stri
     return emptySlots().map((_, slot) => { const key = saved[slot]; return typeof key === 'string' && listed(fileOfKey(key)) ? key : null; });
 }
 
-/** Files back in their slots as the rows they held there (one channel of them), else as the files themselves. */
-export function slotsForFiles(filePaths: readonly (string | null)[], slots: readonly (string | null)[]): Slots {
-    return filePaths.map(path => (path ? slots.find(key => key && fileOfKey(key) === path) ?? path : null));
-}
-
 /**
  * The tracks a change of slots shows and takes off: a file that comes into a slot is shown, one that leaves every
  * slot is taken off (once per slot it comes into or left, as the slots say it).
