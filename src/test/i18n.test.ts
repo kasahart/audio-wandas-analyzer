@@ -62,7 +62,7 @@ test('non-overlapping WAV selection info uses shared en/ja wording', () => {
 test('browser input limits have Japanese wording in the shared dictionary', () => {
     const ja = getStrings('ja');
     assert.match(ja.browserInputTooLarge, /選択/);
-    assert.match(ja.browserAggregateLimit, /削除/);
+    assert.match(ja.browserAggregateLimit, /外し/);
     assert.match(getStrings('en').browserAggregateLimit, /\{count\} files \/ \{mib\} MiB/);
     assert.match(getStrings('en').browserInputTooLarge, /\{mib\} MiB/);
 });
@@ -105,11 +105,26 @@ test('the harmonic lines\' heading names their base without calling it a peak: w
 });
 
 test('taking something away is worded by what goes: a region, band, loop or filter 解除, a step 削除, a recording 除外 (D18)', () => {
-    const rule = 'Rule: 「外す」 is said of a role, an event and a switch alone (docs/design-spec.md D18). Fix: src/shared/i18n/strings.ts';
+    const rule = 'Rule: 「外す」 is said of a role, an event, a track and a switch alone (docs/design-spec.md D18). Fix: src/shared/i18n/strings.ts';
     for (const [key, said] of Object.entries(getStrings('ja'))) {
         if (typeof said !== 'string') continue;
         assert.doesNotMatch(said, /(?:区間|帯|枠|ループ|絞り込み|手順|録音)を外/u, `${key}: ${rule}`);
         // × and Esc clear a chip: a filter, a region or a band, whichever the words name before it.
         assert.doesNotMatch(said, /(?:×|Esc)[^。\t\n]{0,12}外[すしせさ]/u, `${key}: ${rule}`);
+    }
+});
+
+test('one thing has one name in Japanese, and a track is taken off (外す), never deleted (D18, #1246)', () => {
+    const instead: ReadonlyArray<readonly [RegExp, string]> = [
+        [/トラック(?:\{n\})?(?:を|から)(?:削除|消)|トラックに表示・解除|表示・解除/u, '外す (no file is deleted)'],
+        [/サンプルレート|サンプリングレート|標本化周波数/u, 'サンプリング周波数'],
+        [/矩形ズーム/u, '囲んで拡大, as on the button'],
+        [/フォロー/u, '追いかける, as on the button'],
+        [/エクスポート|出力(?:を開始|失敗|フォルダ)|として出力/u, '書き出し'],
+        [/ブラウザ(?!ー)/u, 'ブラウザー'],
+    ];
+    for (const [key, said] of Object.entries(getStrings('ja'))) {
+        if (typeof said !== 'string') continue;
+        for (const [other, word] of instead) assert.doesNotMatch(said, other, `${key}: Rule: one thing has one name (docs/design-spec.md D18). Fix: src/shared/i18n/strings.ts: write ${word}`);
     }
 });
