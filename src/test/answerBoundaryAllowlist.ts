@@ -27,6 +27,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/entry/entryRedraw.ts#pending': notAnswer('redraws asked for this frame'),
     'src/webview/runtime/entry/entryRedraw.ts#afterwards': notAnswer('callbacks to run after this frame\'s redraws'),
     'src/webview/runtime/web/staticHost.ts#pendingTreePaths': notAnswer('folder paths whose listing is being read'),
+    'src/webview/runtime/web/staticHost.ts#wanted': notAnswer('the files the page asked for as tracks, until its turn comes'),
     'src/webview/runtime/entry/entryHeaders.ts#asked': notAnswer('the version of each file whose header is being read, which its answer is kept under'),
 
     // ── Listeners ──

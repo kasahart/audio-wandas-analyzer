@@ -141,12 +141,19 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const folderKeys = createFolderKeys(folder, folderStore);
     /** Checked tree files that are still loading, so their checkboxes stay checked until they load or fail. */
     const pendingTreePaths = new Set<string>();
+    /** The sample set pressed last. */
+    let sampleSet: SampleSet | null = null;
     let selectionRequests = 0;
+    /**
+     * The files the page asked for last, until their turn comes: what it is told is selected meanwhile. Told of the
+     * files still there from before, it would take them for its own choice and ask for them again with the next.
+     */
+    let asked: ReadonlySet<string> | null = null;
     /** Advanced by Clear, so a folder walk that started before it does not list its files afterwards. */
     let listGeneration = 0;
     const snapshot = (): void => {
         const results = analysesOpen();
-        emit({ type: 'analysis-update', results, selectedFilePaths: Array.from(folder.keys()).filter(path => sources.get(path) || pendingTreePaths.has(path)) });
+        emit({ type: 'analysis-update', results, selectedFilePaths: Array.from(folder.keys()).filter(path => (asked ? asked.has(path) : sources.get(path) || pendingTreePaths.has(path))) });
     };
     /**
      * The one Worker's turn order: source loads one batch at a time (so picker and tree batches never interleave their
@@ -287,6 +294,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         audioWorker.clear();
         loading = false; pick.disabled = false; pick.value = ""; folderPick.value = "";
         pendingTreePaths.clear();
+        asked = null;
         sources.clear();
     }
     function stft() {
@@ -440,10 +448,11 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (!tree.size) return;
             const myGeneration = sourceGeneration.current;
             const myRequest = ++selectionRequests;
+            const wanted = new Set(message.filePaths.filter(path => tree.has(path)));
+            asked = wanted;
             const isLatest = (): boolean => myRequest === selectionRequests;
             enqueueBatch(async () => {
                 if (!sourceGeneration.isCurrent(myGeneration) || !isLatest()) return;
-                const wanted = new Set(message.filePaths.filter(path => tree.has(path)));
                 let removed = false;
                 for (const path of tree.keys()) {
                     if (wanted.has(path) || !sources.get(path)) continue;
@@ -460,6 +469,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 const added = Array.from(wanted).filter(path => !sources.get(path));
                 pendingTreePaths.clear();
                 added.forEach(path => pendingTreePaths.add(path));
+                if (isLatest()) asked = null;
                 if (!added.length) {
                     // A load this selection superseded said nothing at its end, and the last message names the tracks
                     // before this change: say the tracks now, so the footer never stays at "Preparing…" or an old count.
@@ -534,9 +544,11 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             const set = SAMPLE_SETS.find(each => each.id === id && each.browser);
             if (!set) return;
             announce(strings.browserPreparing);
-            if (loading) return;
-            // Building a set takes a moment: the status line says so first.
-            setTimeout(() => openSampleFolder(set), 0);
+            // The set still being read, pressed again; another one takes its place.
+            if (loading && sampleSet === set) return;
+            sampleSet = set;
+            // Building a set takes a moment: the status line says so first. Of several presses, the last one's opens.
+            setTimeout(() => { if (sampleSet === set) openSampleFolder(set); }, 0);
         },
         // The bar and the rules of a take are shared with VS Code (recordingSession.ts); only the microphone is the browser's.
         // (Read once the page starts, after the microphone below is made.)
@@ -611,6 +623,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         // Picking an unchecked top-level file again checks its entry; a file from an opened folder, or one already loaded, gets its own top-level entry.
         const added = listOpenedFiles(folder, readable, path => !sources.get(path) && !pendingTreePaths.has(path));
         const myRequest = ++selectionRequests;
+        asked = null;
         emitListing();
         added.forEach(({ sourceId }) => pendingTreePaths.add(`/sources/${sourceId}`));
         snapshot();
@@ -717,7 +730,6 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
      * recordings as tracks and what the set shows as it opens (sampleOpening.ts), this once.
      */
     function openSampleFolder(set: SampleSet): void {
-        if (loading) return;
         const root = `${strings.sampleFolderName}-${set.id}`;
         const files = set.files();
         const csv = files.find(sample => sample.path.endsWith('.csv'));

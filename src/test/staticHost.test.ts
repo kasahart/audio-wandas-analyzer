@@ -594,6 +594,30 @@ test('after a change that only takes tracks off, the status says the tracks now,
     assert.equal(app.status, now(2));
 });
 
+test('another sample set pressed while one is read takes its place: its own scores and tracks, none of the one before (#1216)', async () => {
+    const app = harness();
+    const rule = 'Rule: a set pressed is opened, whatever is still read. Fix: staticHost.ts openSamples(), snapshot() asked';
+    const until = async (done: () => boolean): Promise<void> => { for (let at = 0; at < 200 && !done(); at++) await new Promise(resolve => { setTimeout(resolve, 5); }); };
+    const listings = (): Array<Record<string, unknown>> => app.received.filter(message => message.type === 'directory-selection');
+    const openings = (): Array<{ set: string; tracks: string[] }> => app.received.filter(message => message.type === 'sample-opening') as never;
+    const ask = (opening: { tracks: string[] }): void => { app.host.postMessage({ type: 'analyze-selected-files', requestId: `r${openings().length}`, filePaths: opening.tracks }); };
+    app.host.openSamples!('shaker');
+    await until(() => openings().length === 1);
+    ask(openings()[0]);
+    // The first of its two recordings is on its way: the next set, and at once another press of the same.
+    app.host.openSamples!('start');
+    app.host.openSamples!('inspect');
+    await until(() => openings().length === 2);
+    assert.deepEqual(openings().map(opening => opening.set), ['shaker', 'inspect'], `${rule}: of two presses the last one opens`);
+    assert.equal((listings().at(-1)!.csv as { name: string }).name, 'scores.csv', rule);
+    const from = app.received.length;
+    ask(openings()[1]);
+    await until(() => app.received.slice(from).some(message => message.type === 'analysis-update' && (message.results as unknown[]).length === openings()[1].tracks.length));
+    for (const message of app.received.slice(from).filter(item => item.type === 'analysis-update')) {
+        assert.deepEqual([...message.selectedFilePaths as string[]].sort(), [...openings()[1].tracks].sort(), `the page is told its own choice while it waits. ${rule}`);
+    }
+});
+
 test('● Record while files load: the host says "Preparing…" in the footer\'s visible status, not only to a screen reader', async () => {
     const app = harness();
     const strings = app.browser.__APP_STRINGS__;
