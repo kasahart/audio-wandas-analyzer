@@ -5,7 +5,7 @@
 import { relative, sep } from 'node:path';
 import { readAllowlist, reportSkips, skipProblems } from './test-skips.mjs';
 
-function testId(test) {
+export function testId(test) {
     const titles = [test.title];
     for (let suite = test.parent; suite && suite.type === 'describe'; suite = suite.parent) {
         titles.unshift(suite.title);
