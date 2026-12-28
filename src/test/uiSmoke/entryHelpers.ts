@@ -69,6 +69,8 @@ export interface OpenEntryOptions {
     docked?: boolean;
     /** The page as a new panel opens it, with none of the settings the smoke pages start with (buildHtml.ts). */
     fresh?: boolean;
+    /** The CSV the panel kept from the folder opened before this one. */
+    keptCsv?: { name: string; text: string };
 }
 
 type Header = number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: number[] } | { table: true };
@@ -85,10 +87,10 @@ function headerOf(file: ScannedFile): Header | undefined {
 }
 
 export async function openEntry(page: Page, files: ScannedFile[], options: OpenEntryOptions | string = {}): Promise<number> {
-    const { language = 'en', table = null, metadataPath, recipe, headers = {}, session, csv, docked = false, fresh = false } = typeof options === 'string' ? { language: options } : options;
+    const { language = 'en', table = null, metadataPath, recipe, headers = {}, session, csv, docked = false, fresh = false, keptCsv } = typeof options === 'string' ? { language: options } : options;
     const listed = [...files.map(file => file.filePath), ...(metadataPath ? [metadataPath] : [])];
     const html = buildUiSmokeEntryHtml(listed, language);
-    await page.setContent(fresh ? html.replace('<head>', '<head><script>window.__uiSmokeViewState = null;</script>') : html, { waitUntil: 'domcontentloaded' });
+    await page.setContent(fresh || keptCsv ? html.replace('<head>', () => `<head><script>window.__uiSmokeViewState = ${JSON.stringify(keptCsv ? { entryCsv: keptCsv } : null)};</script>`) : html, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#entry-screen')).toBeVisible();
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     if (!docked) await toggleTableSize(page);

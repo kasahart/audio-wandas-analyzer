@@ -22,6 +22,25 @@ const snapshot = (page: Page) => page.evaluate(() => {
         .__uiSmokePostedMessages.filter(message => message.type === 'comparison-panel-test-snapshot').at(-1)!.renderedUi.entry;
 });
 
+test('a folder\'s own table is named as not listed while the CSV of the folder before it is attached, also when the folder is opened again (#1230)', async ({ page }) => {
+    const STR = getStrings('en'), rule = 'Rule: no file of the folder is left out of the table without a word. Fix: attached.fromBefore in entryRuntime.ts';
+    const files: ScannedFile[] = [{ filePath: '/entry100/a.wav', result: { ok: true, input: { channels: [{}], durationS: 2, fs: 1000 } } }];
+    const own = { metadataPath: '/entry100/scores.csv', headers: { '/entry100/scores.csv': { table: true as const } } }, keptCsv = { name: 'scores.csv', text: 'filename,score\na.wav,0.2\n' };
+    const left = page.locator('[data-action="entry-view-unmatched"]'), one = STR.dsNotListed.replace('{n}', '1');
+    await openEntry(page, files, { ...own, keptCsv });
+    await expect(left, rule).toHaveText(one);
+    await page.locator('[data-entry-table]').focus();
+    await page.keyboard.press('1');
+    await expect.poll(async () => (await saves(page)).some(item => item.csv?.name === 'scores.csv')).toBe(true);
+    const { session, csv } = (await saves(page)).find(item => item.csv)!;
+    await openEntry(page, files, { ...own, session, csv: csv! });
+    await expect(page.locator('[data-entry-source]'), 'the CSV is attached again').toContainText('scores.csv');
+    await expect(left, rule).toHaveText(one);
+    // Picked here, it is taken for the folder's own.
+    await pickCsv(page, keptCsv.name, keptCsv.text);
+    await expect(left).toBeHidden();
+});
+
 test('the CSV, value, group, filters, base, slots, memo and exclusions are saved to the host and come back when the folder opens again', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('ja');

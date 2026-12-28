@@ -1047,14 +1047,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         return {
             version: SESSION_VERSION, value: chosen.value, group: chosen.group, filters: chosen.filters, sort: chosen.sort, baseGroup: comparison.baseGroup(), slots: slots(), ...rowNotes.stored(),
             ...(edited ? { recipe: edited } : {}),
-            ...(pictures ? {} : { pictures: false }),
+            ...(pictures ? {} : { pictures: false }), ...(attached.fromBefore ? { csvFromBefore: true } : {}),
             ...(distBeside === null ? {} : { distBeside }),
         };
     }
     /** The stored session, as it came back at open: anything that no longer fits these files is left out. */
     function applySession(stored: Record<string, unknown> | undefined, storedCsv: { name: string; text: string } | undefined): void {
         if (storedCsv) {
-            try { applyCsv(readDatasetCsv(new TextEncoder().encode(storedCsv.text), storedCsv.name)); } catch { /* A CSV that no longer reads is dropped. */ }
+            try { applyCsv(readDatasetCsv(new TextEncoder().encode(storedCsv.text), storedCsv.name), undefined, stored?.csvFromBefore === true); } catch { /* A CSV that no longer reads is dropped. */ }
         }
         const kept = readStoredSession(stored, new Set(listing));
         if (!kept) return;
