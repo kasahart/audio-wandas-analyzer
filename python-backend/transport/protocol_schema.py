@@ -1470,7 +1470,6 @@ DEFINITIONS: dict[str, Schema] = {
                     "order",
                     "region-outside",
                     "no-overlap",
-                    "window-overlap",
                     "unsettled",
                 ],
             },

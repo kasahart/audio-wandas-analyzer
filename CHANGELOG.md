@@ -2,6 +2,17 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**Changed**
+
+- Updated to wandas 0.16.0 (#1227).
+- Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
+
+**Fixed**
+
+- Loudness and sharpness failed on almost every recording: whenever the length, or the region's, was not a whole number of 2 ms steps, and on every recording above 48 kHz (which is now resampled to 48 kHz for them). Values that were shown before stay the same (#1227).
+
 ## 0.4.0
 
 **New**
