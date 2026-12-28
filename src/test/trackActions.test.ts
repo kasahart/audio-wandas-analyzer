@@ -48,6 +48,15 @@ test('a track is found by its place, its row or its file; an answer of another v
     assert.deepEqual([store.require(ids[0]).sourceChanged, store.require(ids[2]).sourceChanged], [true, true], 'every track of the file');
 });
 
+test('after the host\'s new results the tracks answer with them: the analysis at a place, of a file, and the highest frequency', () => {
+    const { store, tracks, ids } = mount();
+    store.applyAnalysisUpdate([recording('/a.wav', { sampleRateHz: 44100 }), recording('/b.wav', { error: 'not read' })]);
+    assert.deepEqual([tracks.resultAt(0)?.sampleRateHz, tracks.resultAt(0)?.trackId], [44100, ids[0]]);
+    assert.equal(tracks.analysisOf('/a.wav')?.sampleRateHz, 44100);
+    assert.equal(tracks.analysisOf('/b.wav'), undefined, 'one that failed has no analysis');
+    assert.deepEqual([tracks.resultAt(2), tracks.topFrequency()], [undefined, 22050]);
+});
+
 test('the offsets are by file, none of 0', () => {
     const { tracks, actions, calls } = mount();
     actions.moveBy(1, 0.01);

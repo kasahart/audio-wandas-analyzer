@@ -45,8 +45,7 @@ export class TrackStore {
     private protocolOrder: TrackId[] = [];
     private nextTrackId = 1;
     displayOrder: TrackId[] = [];
-    /** The fastest sample rate (Hz) of the recordings the host last sent: one closed since still counts. */
-    fastestRateHz = 0;
+    private fastestRate = 0;
 
     constructor(
         results: readonly ComparisonTrackState[],
@@ -61,8 +60,11 @@ export class TrackStore {
         this.noteRates();
     }
 
+    /** The fastest sample rate (Hz) of the recordings the host last sent: one closed since still counts. */
+    get fastestRateHz(): number { return this.fastestRate; }
+
     private noteRates(): void {
-        this.fastestRateHz = Math.max(0, ...this.activeResults().map(result => result.sampleRateHz || 0));
+        this.fastestRate = Math.max(0, ...this.activeResults().map(result => result.sampleRateHz || 0));
     }
 
     /**
