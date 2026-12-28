@@ -20,24 +20,21 @@ updates:
       # 4.x needs Node 24.5; the development and CI Node is the one in .nvmrc. Move together.
       - dependency-name: '@vscode/test-electron'
         update-types: [version-update:semver-major]
-  # The CI pins in python-backend/constraints.txt. Lower bounds in pyproject.toml and
-  # python-backend/requirements.txt move only when a pin leaves them (increase-if-necessary);
-  # raising them on every bump would drop Python 3.11, which we support.
-  # Dependabot pins one version for every Python: if its PR fails to install on 3.11, regenerate
-  # constraints.txt with the uv command at its top instead (it keeps a line per Python where
-  # they differ). CI installs on 3.11 only: a PR that moves a line for another Python can be green and still not install there.
+  # Security updates only (a limit of 0 stops the others and leaves these). The weekly update of the pins in
+  # python-backend/constraints.txt is python-pins.yml's: Dependabot pins one version for every Python, and most of its
+  # pull requests did not install on 3.11. A security update that fails so is made with
+  # `node scripts/update-python-pins.mjs` instead, which keeps a line per Python where they differ.
+  # Lower bounds in pyproject.toml and python-backend/requirements.txt move only when a pin leaves them.
   - package-ecosystem: pip
     directories: [/, /python-backend]
     versioning-strategy: increase-if-necessary
+    open-pull-requests-limit: 0
     schedule:
       interval: weekly
     groups:
-      python:
+      python-security:
+        applies-to: security-updates
         patterns: ['*']
-    ignore:
-      # Has a line per Python (1.1 needs 3.13), and Dependabot put 1.1.0 on the one for 3.12 (#1162). Moves when
-      # constraints.txt is regenerated.
-      - dependency-name: librosa
   - package-ecosystem: github-actions
     directory: /
     schedule:
