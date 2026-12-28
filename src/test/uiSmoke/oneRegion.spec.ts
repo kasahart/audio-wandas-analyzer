@@ -9,7 +9,7 @@ import { showView } from './viewSwitch';
  * The app has one region (docs/display-rules.md, 区間は一つ): made, changed or taken away on whichever screen, it is the
  * frame's width in Tracks, the region chip in Compare, what plays and what is computed.
  */
-const RULE = 'Rule: the app has one region, the same on every screen (docs/display-rules.md, 区間は一つ). Fix: setRegion in src/webview/runtime/comparisonRuntime.ts';
+const RULE = 'Rule: the app has one region, the same on every screen (docs/display-rules.md, 区間は一つ). Fix: setRegion in src/webview/state/comparison.ts';
 const STR = getStrings('en');
 let scanned: ScannedFile[] | undefined;
 test.beforeAll(() => { scanned = entry100Results(); });
