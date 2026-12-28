@@ -1,9 +1,9 @@
-import { expect, test, type Page } from './canvasAudit';
+import { expect, settled, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
 import { keyText } from '../../webview/runtime/common/helpOverlay';
 import { HELP_SECTIONS } from '../../webview/runtime/common/shortcuts';
-import { buildUiSmokeHtml } from './buildHtml';
-import { rowFigure } from './tracksFigures';
+import { buildExtensionHostPathUiSmokeHtml, buildUiSmokeHtml } from './buildHtml';
+import { drawnRow, rowFigure } from './tracksFigures';
 
 
 test('keyboard shortcut dialog lists all documented shortcuts', async ({ page }) => {
@@ -177,4 +177,27 @@ test('the lanes\' zoom keys: + and = zoom in, - and _ zoom out, R resets', async
     expect(await zoomSpan(page)).toBeGreaterThan(zoomed);
     await page.keyboard.press('r');
     expect(await zoomSpan(page)).toBeCloseTo(1, 9);
+});
+
+test('Space on a button of Tracks presses it and plays nothing; off it, Space plays (D17)', async ({ page }) => {
+    await page.setContent(buildExtensionHostPathUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
+    await drawnRow(page, 0, 0, true);
+    await page.evaluate(() => {
+        const seen = window as unknown as { __plays: number; __presses: number };
+        seen.__plays = 0; seen.__presses = 0;
+        document.querySelectorAll('audio').forEach(audio => { audio.muted = true; });
+        document.addEventListener('play', () => { seen.__plays += 1; }, true);
+        document.querySelector('[data-action="zoom-in"]')!.addEventListener('click', () => { seen.__presses += 1; });
+    });
+    const seen = (): Promise<{ plays: number; presses: number }> => page.evaluate(() => {
+        const { __plays: plays, __presses: presses } = window as unknown as { __plays: number; __presses: number };
+        return { plays, presses };
+    });
+    await page.locator('[data-action="zoom-in"]').focus();
+    await page.keyboard.press('Space');
+    await settled(page);
+    expect(await seen(), 'Rule: on a button, Space presses it (docs/design-spec.md D17). Fix: keydownIntent in shortcuts.ts').toEqual({ plays: 0, presses: 1 });
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press('Space');
+    await expect.poll(async () => (await seen()).plays).toBe(1);
 });

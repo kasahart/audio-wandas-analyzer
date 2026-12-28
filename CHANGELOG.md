@@ -15,6 +15,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Tiles: the position in the bar at the bottom goes along with the tile that plays. It stood where Tracks or Compare last played (#1226).
 - VS Code: exporting a second region of a recording as WAV into the same folder no longer replaces the first. The name now says the region (`fan_loop_0.500-1.200s.wav`), and where a file of that name is there already the new one gets a number (#1232).
 - Memos and exclusions stay when the files of a folder change. In the browser version, a folder opened again with a recording added, rewritten or taken away showed none of them. In both versions, a file missing for one visit lost its own for good once anything was changed (#1231).
+- Tracks and Compare: Space on a button or a menu's item that has the focus presses it, as it does everywhere else. In Tracks it started playback, and the button was not pressed (#1233).
 - README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
 
 ## 0.4.0
