@@ -54,10 +54,6 @@ export class RecordingClaim {
         this.holder = host;
         return true;
     }
-    /** Whether `host` may record: no other panel holds the backend's one take. */
-    free(host: RecordingHost): boolean {
-        return !this.holder || this.holder === host;
-    }
     release(host: RecordingHost): void {
         if (this.holder === host) this.holder = undefined;
     }
@@ -155,7 +151,7 @@ export class RecordingHost {
 
     private async budget(): Promise<RecordingValues['budget']> {
         const { inputs, missing, left } = await this.deps.backend.record('record-inputs', {});
-        if (left && this.claim.free(this)) await this.saveLeft(left);
+        if (left) await this.saveLeft(left);
         const text = this.deps.strings();
         if (missing === 'sounddevice') {
             const refused = fillTemplate(text.recordingNeedsSounddevice, { command: this.deps.pythonLabel() });
@@ -187,15 +183,21 @@ export class RecordingHost {
 
     /** Takes whose Python process and window both ended before they were saved (VS Code crashed): saved before the next one begins. */
     private async saveLeft(left: NonNullable<RecordInputsResult['left']>): Promise<void> {
+        // While it is saved it is the backend's one take: another panel's Record would drop it (the save dialog can wait minutes).
+        if (!this.claim.take(this)) return;
         const text = this.deps.strings();
-        for (const take of left) {
-            const name = recordingFileName(new Date(take.startedMs));
-            try {
-                const kept = await this.save({ id: take.takeId, rate: take.rate }, name, maxFrames(RECORDING_MAX_BYTES, take.channels));
-                if (kept.seconds > 0) this.deps.notify(text.recordingLeft + savedText(text, name, kept));
-            } catch (error) {
-                this.deps.notify(text.recordingLeft + (error instanceof Error ? error.message : String(error)));
+        try {
+            for (const take of left) {
+                const name = recordingFileName(new Date(take.startedMs));
+                try {
+                    const kept = await this.save({ id: take.takeId, rate: take.rate }, name, maxFrames(RECORDING_MAX_BYTES, take.channels));
+                    if (kept.seconds > 0) this.deps.notify(text.recordingLeft + savedText(text, name, kept));
+                } catch (error) {
+                    this.deps.notify(text.recordingLeft + (error instanceof Error ? error.message : String(error)));
+                }
             }
+        } finally {
+            this.claim.release(this);
         }
     }
 

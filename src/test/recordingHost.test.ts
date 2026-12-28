@@ -11,7 +11,7 @@ const strings = getStrings('en');
 const FIX = 'Fix: src/extension/recordingHost.ts';
 
 /** The extension's side of recording over a stand-in backend: what it asks Python, and where a take goes. */
-function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void>; remote?: string; inputs?: number; left?: RecordInputsResult['left'] } = {}) {
+function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string; taken?: string[]; saveAs?: string; frames?: number; overflows?: number; claim?: RecordingClaim; started?: Promise<void>; remote?: string; inputs?: number; left?: RecordInputsResult['left']; dialog?: Promise<void> } = {}) {
     const asked: Array<{ command: RecordCommand; payload: Record<string, unknown> }> = [];
     const added: string[] = [];
     const offered: string[] = [];
@@ -37,7 +37,7 @@ function host(options: { missing?: 'sounddevice' | 'portaudio'; folder?: string;
         offerInstall: async message => { offered.push(message); },
         showWarning: message => { warned.push(message); },
         folder: () => options.folder,
-        saveAs: async () => { asked.push({ command: 'save-dialog' as RecordCommand, payload: {} }); return options.saveAs; },
+        saveAs: async () => { asked.push({ command: 'save-dialog' as RecordCommand, payload: {} }); await options.dialog; return options.saveAs; },
         exists: async filePath => (options.taken ?? []).includes(filePath),
         notify: message => { notified.push(message); },
         addFile: async filePath => { added.push(filePath); },
@@ -183,4 +183,22 @@ test('a take left unsaved by a VS Code that is gone is saved and told of before 
     const other = host({ claim, left });
     await other.recording.handle(budget);
     assert.deepEqual(other.asked.map(item => item.command), ['record-inputs']);
+});
+
+test('while a take that was left waits in its save dialog, another panel\'s Record is refused (#1225)', async () => {
+    const claim = new RecordingClaim();
+    let answer = () => {};
+    const first = host({ claim, left: [{ takeId: 'old', rate: 48000, channels: 1, startedMs: 0 }], saveAs: '/kept/old.wav', dialog: new Promise(resolve => { answer = resolve; }) });
+    const second = host({ claim });
+    const budget = first.recording.handle({ type: 'recording', requestId: 'b', op: 'budget' });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(first.asked.at(-1)?.command, 'save-dialog');
+    const open = { type: 'recording', requestId: 'o', op: 'open' } as const;
+    await assert.rejects(second.recording.handle(open), new RegExp(strings.recordingElsewhere.slice(0, 20)),
+        `${FIX}: saveLeft holds the RecordingClaim, or the backend drops the take for the new one`);
+    answer();
+    await budget;
+    assert.deepEqual(first.added, ['/kept/old.wav']);
+    await second.recording.handle(open);
+    assert.equal(second.asked.at(-1)?.command, 'record-start');
 });
