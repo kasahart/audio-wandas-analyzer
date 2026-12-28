@@ -49,14 +49,15 @@ test('each lane answer handler of the track view passes the one version gate', (
     const text = readFileSync(path.join(repoRoot, 'src/webview/runtime/comparisonRuntime.ts'), 'utf8');
     const gate = text.slice(text.indexOf('function trackIdAtProtocolBoundary'), text.indexOf('function trackRecordAtIndex'));
     assert.match(gate, /isOfShownVersion\(record\.result, answer\)/);
-    for (const type of ['track-answers-result', 'cursor-answers-result']) {
-        const at = text.indexOf(`msg.type !== '${type}'`);
-        assert.ok(at > 0, type);
-        const handler = text.slice(at, text.indexOf('messaging.onMessage', at));
-        assert.match(handler, /trackIdAtProtocolBoundary\((?:i|msg\.trackIndex), msg\)/, `${type} goes through the version gate`);
-    }
-    // The requests of a track's data name the version of its file: the cursor spectrum's here, a row's in screens/trackRows.ts.
-    const requests = [...text.matchAll(/type: 'request-spectrum-slice',[\s\S]*?\}\);/g)];
+    const at = text.indexOf(`msg.type !== 'track-answers-result'`);
+    assert.ok(at > 0, 'track-answers-result');
+    assert.match(text.slice(at, text.indexOf('messaging.onMessage', at)), /trackIdAtProtocolBoundary\(msg\.trackIndex, msg\)/, 'track-answers-result goes through the version gate');
+    // The cursor spectrum's answers are taken in by tracks/cursorAnswers.ts, which is handed the gate.
+    const cursor = readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/cursorAnswers.ts'), 'utf8');
+    assert.match(text, /trackOf: trackIdAtProtocolBoundary,/, 'cursor-answers-result is given the version gate');
+    assert.match(cursor.slice(cursor.indexOf(`msg.type !== 'cursor-answers-result'`)), /^[\s\S]*?deps\.trackOf\(msg\.trackIndex, msg\)[\s\S]*?cursorAnswers\.set\(/, 'cursor-answers-result goes through the version gate');
+    // The requests of a track's data name the version of its file: the cursor spectrum's in tracks/cursorAnswers.ts, a row's in screens/trackRows.ts.
+    const requests = [...cursor.matchAll(/type: 'request-spectrum-slice',[\s\S]*?\}\);/g)];
     assert.equal(requests.length, 1);
     for (const request of requests) assert.match(request[0], /sourceVersion: /, request[0].slice(0, 60));
     const rows = readFileSync(path.join(repoRoot, 'src/webview/screens/trackRows.ts'), 'utf8');
@@ -121,7 +122,7 @@ test('a track told its file changed asks nothing more until analysed again, and 
     // its cursor spectrum is not asked, and its peak is read by no region.
     assert.match(text, /changed: !!record\.sourceChanged/, 'the rows are told the file changed');
     assert.match(readFileSync(path.join(repoRoot, 'src/webview/screens/trackRowsScreen.ts'), 'utf8'), /zoomWindow: \(track, whole, width\) => \(rowOf\(track\)\?\.changed \? null :/, 'no zoom window asked');
-    assert.match(text, /!record\.runtime\.hidden && !record\.result\.error && !record\.sourceChanged;/, 'no cursor spectrum asked');
+    assert.match(readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/cursorAnswers.ts'), 'utf8'), /!record\.runtime\.hidden && !record\.result\.error && !record\.sourceChanged;/, 'no cursor spectrum asked');
     assert.match(text, /result && !trackRecordAtIndex\(trackIndex\)\?\.sourceChanged \? \{ filePath/, 'no peak read');
     const store = readFileSync(path.join(repoRoot, 'src/webview/runtime/tracks/trackStore.ts'), 'utf8');
     assert.match(store.slice(store.indexOf('private clearAnalysisState')), /^[\s\S]*?record\.sourceChanged = false/, 'analysed again: the track asks again');

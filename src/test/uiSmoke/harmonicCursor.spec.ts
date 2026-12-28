@@ -141,7 +141,7 @@ test('the ▼ peaks button is on the cursor spectrum\'s own bar; drawn harmonic 
     await page.mouse.click(box.x + marks[0].px + 4, box.y + marks[0].upPx! + 6);
     await answerSlices(page);
     await expect.poll(async () => harmonics(await guidesOf(page)).length).toBe(8);
-    await expect(note, 'Rule: drawn harmonic lines are named in the spectrum header. Fix: writeHarmonicsHeader (runtime/comparisonRuntime.ts).').toBeVisible();
+    await expect(note, 'Rule: drawn harmonic lines are named in the spectrum header. Fix: writeHarmonicsHeader (runtime/tracks/cursorSpectrumPanel.ts).').toBeVisible();
     // The clicked peak is the first mark (500 Hz): the note names it.
     expect(harmonics(await guidesOf(page))[0]).toEqual(['harmonic:1', 500]);
     await expect(note).toContainText('500 Hz');

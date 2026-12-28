@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import { getStrings } from '../shared/i18n/strings';
+import type { CursorAnswers, TrackId } from '../webview/runtime/common/types';
+import { createCursorSpectrumPanel, type CursorSpectrumPanelDeps } from '../webview/runtime/tracks/cursorSpectrumPanel';
+import type { TrackRecord } from '../webview/runtime/tracks/trackStore';
+
+const strings = getStrings('en');
+type FigureDeps = Parameters<CursorSpectrumPanelDeps['figure']>[0];
+
+/** The panel over two recordings of 4 s, its Figure a stand-in that says what it was shown; the answers are set by hand. */
+function mount() {
+    const { document } = new JSDOM(`<!doctype html><body><span id="spectrum-cursor-time"></span>
+        <span id="spectrum-harmonics" hidden><span class="spectrum-harmonics-text"></span></span><button data-action="peak-marks"></button>
+        <div id="spectrum-axis-legend"></div><div id="spectrum-overlay-plot"></div><div id="spectrum-overlay-empty"></div></body>`).window;
+    const page = { cursor: 0.25, holding: false, hidden: false, kept: [] as boolean[], shown: [] as unknown[], mapped: false, deps: undefined as FigureDeps | undefined };
+    const records = ['a', 'b'].map((name, index) => ({
+        id: name as unknown as TrackId, protocolIndex: index, runtime: { offsetSeconds: 0, hidden: false }, result: { fileName: `${name}.wav`, durationSeconds: 4, channels: [{}] },
+    }) as unknown as TrackRecord);
+    const held = new Map<TrackRecord, CursorAnswers>();
+    const answer = (record: TrackRecord): void => { held.set(record, { settingsSignature: 's', cursorNorm: page.cursor, channels: [{ channelIndex: 0, level: { unit: 'Pa', ref: 1, label: 'dB' }, key: `${String(record.id)}@${page.cursor}` }], windowStartNorm: 0, windowEndNorm: 0, window: 'hann' }); };
+    const lane = { id: 'l', frame: { left: 0, top: 0, width: 100, height: 100 }, range: { x: [0, 1000], y: [0, 1] }, part: { x: { start: 0.25, end: 0.5 }, y: { start: 0, end: 1 } },
+        lines: [{ id: 'a:0' }], guides: [{ line: 'a:0', at: 100, upPx: 50 }, { line: 'a:0', at: 300, upPx: 50 }] };
+    const panel = createCursorSpectrumPanel({
+        document, strings,
+        figure: deps => { page.deps = deps; return { shown: () => page.shown.length > 0, show: (spec: unknown) => { page.shown.push(spec); }, hide: () => undefined, inspect: () => ({ lanes: [lane], mapped: page.mapped }) } as unknown as ReturnType<CursorSpectrumPanelDeps['figure']>; },
+        trackStore: { get: id => records.find(record => record.id === id), require: id => records.find(record => record.id === id)!, displayOrder: records.map(record => record.id), globalSpan: () => ({ startSec: 0, endSec: 4, spanSec: 4 }) },
+        answers: { cursor: () => page.cursor, localNorm: (_, norm) => norm, ask: () => undefined, heldAt: (record, norm) => (held.get(record)?.cursorNorm === norm ? held.get(record)! : null), onTheWay: () => true, holding: () => page.holding,
+            windowBand: () => ({ startNorm: 0.25, endNorm: 0.255, window: 'hann' }), forget: () => undefined },
+        playing: () => false, hidden: () => page.hidden, listenBand: () => null, banded: () => () => undefined, fitHeight: () => undefined,
+        nameOf: (record, channel) => `${record.result.fileName} / ch${channel + 1}`, colourOf: record => (record.protocolIndex ? 'red' : 'blue'),
+        settingsRange: () => ({}), ranged: () => undefined, read: () => undefined, drawn: () => undefined, peakMarks: true, keepPeakMarks: on => { page.kept.push(on); },
+    });
+    const text = (selector: string): string => document.querySelector(selector)?.textContent ?? '';
+    return { document, panel, page, records, answer, text };
+}
+
+test('the picture is of one time: while a recording\'s line is to come the last one stays, with its own time and legend', () => {
+    const { panel, page, records, answer, text } = mount();
+    records.forEach(answer);
+    panel.draw();
+    panel.writeCursorTime();
+    assert.equal(text('#spectrum-axis-legend'), 'a.wav / ch1b.wav / ch1');
+    assert.match(text('#spectrum-cursor-time'), /^@ 0:01\.00/);
+    page.cursor = 0.5; page.holding = true;
+    answer(records[0]);
+    panel.draw();
+    panel.writeCursorTime();
+    assert.equal(page.shown.length, 1);
+    assert.match(text('#spectrum-cursor-time'), /^@ 0:01\.00/, 'the kept picture\'s time');
+    answer(records[1]);
+    page.mapped = true;
+    panel.draw();
+    panel.writeCursorTime();
+    assert.equal(page.shown.length, 2);
+    assert.match(text('#spectrum-cursor-time'), /^@ 0:01\.00/, 'asked for, not on show yet');
+    page.deps!.drawn!();
+    assert.match(text('#spectrum-cursor-time'), /^@ 0:02\.00/);
+});
+
+test('the header says the window the lines are of, with a true minus and its length', () => {
+    const { panel, page, text } = mount();
+    page.hidden = true;
+    panel.writeCursorTime();
+    assert.equal(text('#spectrum-cursor-time'), `@ 0:01.00  ${strings.spectrumAnalysisWindow} hann 1.000–1.020 s (20.0 ms)`);
+});
+
+test('harmonic lines start from the peak beside a click, are named in the header, and go with ✕ or with the peak marks', () => {
+    const { document, panel, page, records, answer, text } = mount();
+    records.forEach(answer);
+    panel.draw();
+    const note = document.getElementById('spectrum-harmonics')!;
+    assert.equal(panel.harmonicsNear('a', 295, 0.5), 'waiting', 'the picture is of another cursor');
+    assert.equal(panel.harmonicsNear('a', 200, 0.25), 'none', 'no peak beside it');
+    assert.equal(panel.harmonicsNear('a', 295, 0.25), 'drawn');
+    assert.equal(note.hidden, false);
+    assert.match(text('.spectrum-harmonics-text'), /300 Hz/);
+    panel.clearHarmonics();
+    assert.equal(note.hidden, true);
+    panel.togglePeakMarks();
+    assert.deepEqual([page.kept, panel.peaksMarked(), document.querySelector('[data-action="peak-marks"]')?.getAttribute('aria-pressed')], [[false], false, 'false']);
+    assert.equal(panel.harmonicsNear('a', 295, 0.25), 'none');
+});
+
+test('the part of the axes on show is told as the picture has it, whole before there is one', () => {
+    const { panel, records, answer } = mount();
+    assert.deepEqual(panel.zoomParts(), { specFreqStart: 0, specFreqEnd: 1, specDbMin: null, specDbMax: null });
+    records.forEach(answer);
+    panel.draw();
+    assert.deepEqual(panel.zoomParts(), { specFreqStart: 0.25, specFreqEnd: 0.5, specDbMin: null, specDbMax: null });
+});

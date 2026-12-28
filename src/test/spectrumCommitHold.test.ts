@@ -79,8 +79,8 @@ test('while the last cursor spectrum is kept its header names that picture\'s ti
 test('the cursor spectrum\'s header takes its time from the picture it heads', async () => {
     const { readFileSync } = await import('node:fs');
     const path = await import('node:path');
-    const source = readFileSync(path.resolve(__dirname, '..', '..', 'src', 'webview', 'runtime', 'comparisonRuntime.ts'), 'utf8');
+    const source = readFileSync(path.resolve(__dirname, '..', '..', 'src', 'webview', 'runtime', 'tracks', 'cursorSpectrumPanel.ts'), 'utf8');
     // Every early return that keeps the picture says so, and the header's time goes through the shown cursor.
-    assert.match(source, /shownSpectrumCursor\.keep\(\);\s*return;/);
-    assert.doesNotMatch(source, /'@ ' \+ formatClockTime\(gs\.startSec \+ spectrumCursorNorm/);
+    assert.match(source, /shownCursor\.keep\(\);\s*return;/);
+    assert.doesNotMatch(source, /'@ ' \+ formatClockTime\(gs\.startSec \+ answers\.cursor/);
 });
