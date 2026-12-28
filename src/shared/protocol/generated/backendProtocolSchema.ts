@@ -966,7 +966,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "type": "object",
             "required": [
                 "wavBase64",
-                "sampleRate"
+                "sampleRate",
+                "startSeconds",
+                "durationSeconds"
             ],
             "properties": {
                 "wavBase64": {
@@ -974,6 +976,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "sampleRate": {
                     "type": "integer"
+                },
+                "startSeconds": {
+                    "type": "number"
+                },
+                "durationSeconds": {
+                    "type": "number"
                 }
             },
             "additionalProperties": false
@@ -4899,6 +4907,8 @@ export interface ExportWavLoopPayload {
 export interface ExportWavLoopResult {
     wavBase64: string;
     sampleRate: number;
+    startSeconds: number;
+    durationSeconds: number;
 }
 
 export interface BandAudioPayload {

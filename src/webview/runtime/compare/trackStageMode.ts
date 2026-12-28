@@ -44,7 +44,7 @@ export type { StageTrack } from './trackStagePainter';
 import { pairLevelFrame, pictureLevelOf, type ExclusionReason, type FigureSet } from '../common/figureModel';
 import { zoomNormalizedRange, ZOOM_IN_FACTOR } from '../common/waveformInteraction';
 import { keyRouterFor } from '../../shell/keyRouter';
-import { COMPARE_KEYS, keyAction } from '../common/shortcuts';
+import { COMPARE_KEYS, keyAction, PRESSABLE } from '../common/shortcuts';
 import { legendHtml, type LegendItem } from './comparePanes';
 import type { LevelInput } from '../common/figureModel';
 import { regionLabel } from './compareBasics';
@@ -489,9 +489,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         root.dataset.figure = 'false';
         root.dataset.figureRows = 'false';
         stack.paint(null);
-        if (!overlayScreen.shown()) return;
-        overlayScreen.hide();
-        conclusion.of(null);
+        conclusion.of(null, !!state.heldStep);
+        if (overlayScreen.shown()) overlayScreen.hide();
     };
     /**
      * What is written of the comparison, now (the slots, the base, the chain and its step shown): never of a later one.
@@ -650,7 +649,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 event.preventDefault();
                 comparison.setGroupBase(!comparison.groupBase());
                 deps.rerender();
-            } else if (action === 'play' && (event.target as Element | null)?.closest?.('button, summary, a')) {
+            } else if (action === 'play' && (event.target as Element | null)?.closest?.(PRESSABLE)) {
                 // A focused button (a legend ▶ among them) takes Space as its own press: the tracks' playback key leaves it alone.
                 return true;
             } else if (action === 'play') {
@@ -1252,7 +1251,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 base: { name: basePath ? named(basePath, role(basePath)).label : strings.stageConclusionGroup, heard },
                 step: at.step ? stepChipLabel(at.step, strings, region) : '',
                 region: region ? `${strings.stepRegion} ${secondsSpanText(region.start, region.end)}` : null,
-            } : null);
+            } : null, !!state.heldStep);
         }
         syncDeltaListen();
         // The spectrograms of the sound the spectrum shown is of, laid over one another: offered where the step shown

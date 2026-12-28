@@ -4,8 +4,9 @@
 // was corrected, re-running the failed job is enough.
 import { pathToFileURL } from 'node:url';
 
-/** Bots whose pull request says itself what it changes and why. */
-const EXEMPT_AUTHORS = ['dependabot[bot]'];
+/** Whether a bot made the pull request, which says itself what it changes and why: Dependabot, or the weekly python-pins.yml. */
+const ofABot = pull => pull.user.login === 'dependabot[bot]'
+    || (pull.user.login === 'github-actions[bot]' && pull.head.ref === 'automation/python-pins');
 
 /** GitHub's longer ways to write "#12" for an issue of this repository. */
 const LONG_REFERENCE = /(?:https:\/\/github\.com\/)?kasahart\/audio-wandas-analyzer(?:\/issues\/|#)(?=\d)/gi;
@@ -19,7 +20,7 @@ export function namedIssues(description) {
 
 /** Why the pull request may not be merged as it is, or null. `isIssue` answers whether a number is an issue here. */
 export async function problemOf(pull, isIssue) {
-    if (EXEMPT_AUTHORS.includes(pull.user.login)) return null;
+    if (ofABot(pull)) return null;
     const named = namedIssues(pull.body);
     if (!named.length) return 'its description names no issue';
     for (const number of named) if (await isIssue(number)) return null;

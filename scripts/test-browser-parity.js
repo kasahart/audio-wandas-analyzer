@@ -430,7 +430,7 @@ const server = http.createServer((req,res) => {
             page.waitForEvent('download', {timeout:15000}),
             page.locator('[data-action="export-wav"]').click(),
         ]);
-        assert.equal(download.suggestedFilename(), 'short-stereo_loop.wav');
+        assert.match(download.suggestedFilename(), /^short-stereo_loop_\d\.\d{3}-\d\.\d{3}s\.wav$/);
         const exported = fs.readFileSync(await download.path());
         assert.equal(exported.toString('ascii', 0, 4), 'RIFF');
         assert.ok(exported.length > 44 && exported.length < bytes.length);

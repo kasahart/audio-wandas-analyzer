@@ -12,10 +12,10 @@ const script = pathToFileURL(path.join(repoRoot, 'scripts', 'check-pr-issue.mjs'
 const FIX = 'Rule: every pull request belongs to an issue of this repository (see AGENTS.md §7, 10). Fix: scripts/check-pr-issue.mjs';
 
 /** What the check says of each pull request, where 12 and 14 are issues and 13 is a pull request. */
-function problems(pulls: { login: string; body: string | null }[]): (string | null)[] {
+function problems(pulls: { login: string; body: string | null; branch?: string }[]): (string | null)[] {
     const run = spawnSync(process.execPath, ['--input-type=module', '-e', `import { problemOf } from ${JSON.stringify(script)};
         const pulls = ${JSON.stringify(pulls)};
-        console.log(JSON.stringify(await Promise.all(pulls.map(({ login, body }) => problemOf({ user: { login }, body }, async number => number === 12 || number === 14)))));`], { encoding: 'utf8' });
+        console.log(JSON.stringify(await Promise.all(pulls.map(({ login, body, branch }) => problemOf({ user: { login }, head: { ref: branch }, body }, async number => number === 12 || number === 14)))));`], { encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
     return JSON.parse(run.stdout) as (string | null)[];
 }
@@ -35,8 +35,9 @@ test('a pull request that names no issue fails: none, a bare number, the templat
     );
 });
 
-test('Dependabot needs no issue', () => {
-    assert.deepEqual(problems([{ login: 'dependabot[bot]', body: 'Bumps x.' }]), [null], FIX);
+test('the bots that update dependencies need no issue', () => {
+    assert.deepEqual(problems([{ login: 'dependabot[bot]', body: 'Bumps x.' }, { login: 'github-actions[bot]', branch: 'automation/python-pins', body: 'Moves the pins.' }]), [null, null], FIX);
+    assert.deepEqual(problems([{ login: 'github-actions[bot]', branch: 'other', body: 'A change.' }]), ['its description names no issue'], FIX);
 });
 
 test('CI runs the check in a job that main requires', () => {

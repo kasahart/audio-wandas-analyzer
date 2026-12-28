@@ -279,6 +279,19 @@ def test_a_regions_peak_uses_the_same_pcm_scale_as_analysis(tmp_path: Path) -> N
     assert peak == pytest.approx(0.5, abs=0.01)
 
 
+@pytest.mark.parametrize("spike", [250, 500])
+def test_a_regions_peak_takes_the_samples_on_both_ends_of_the_region(tmp_path: Path, spike: int) -> None:
+    audio = tmp_path / "spike.wav"
+    samples = np.full(1000, 0.125, dtype=np.float32)
+    samples[spike] = 0.75
+    sf.write(audio, samples, 8000, subtype="FLOAT")
+    fix = "Rule: a sample on an end of the region is inside it. Fix: AnalysisService.region_peak in analysis_service.py"
+    # The region from sample 250 to sample 500.
+    assert region_peak(audio, 0.25, 0.5) == pytest.approx(0.75), fix
+    # One sample inside either end (samples 251 to 499), the spike is not reached.
+    assert region_peak(audio, 0.251, 0.499) == pytest.approx(0.125), fix
+
+
 def test_a_regions_peak_does_not_reread_cached_audio(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     wav = tmp_path / "tone.wav"
     _write_sine_wav(wav, seconds=2.0)
@@ -1177,6 +1190,7 @@ def test_export_wav_loop_preserves_stereo_orientation(tmp_path: Path) -> None:
     sf.write(wav, samples, sample_rate, subtype="PCM_16")
 
     result = handle_export_wav_loop({"filePath": str(wav), "startNorm": 0.25, "endNorm": 0.75})
+    assert (result["startSeconds"], result["durationSeconds"]) == (0.25, 0.5)
     exported, exported_rate = sf.read(io.BytesIO(base64.b64decode(result["wavBase64"])), always_2d=True)
 
     assert exported_rate == sample_rate
