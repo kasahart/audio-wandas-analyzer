@@ -621,11 +621,13 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - 範囲の入力欄はどれも、軸を描いた端をそのまま書きます。書く関数は 1 つ（`src/shared/utils/numberText.ts` の `exactFieldText`：読み戻すとその数になる一番短い書き方）です。入力欄は数を入れる所なので、長いことを理由に丸めません。波形の振幅、スペクトログラムの周波数（箱で拡大したときも）と色、行の時間、カーソルスペクトルの周波数・dB、ペアの図、比較台、入口の図と分布図の、横の軸も縦の軸も同じです（開くのは `shell/rangePopover.ts` の `openAxisPart`、入れた数を窓にするのは `figure/fieldWindow.ts`）。
 - 書く数が長くなるのは、範囲そのものが計算のかけら（拡大の窓の割合×幅、振幅の割合×ピーク、自動の範囲）のときです。そのときは文字ではなく範囲を、作る場所で入力欄の桁にします（`src/webview/figure/fieldWindow.ts` の `fieldWindow`、`figureModel.ts` の `laneAmplitudeRange`）。自動の振幅の範囲は、入力欄が書く桁まで外へ広げます（ピーク 0.73 なら ±0.830。0.8295454… から描いて「0.8295」と書くことはしません）。拡大した窓の端は、入力欄が書く桁（窓の幅の 1/1000、最低 0.001）に丸めてから描きます。どの図も Figure（`src/webview/figure/`）が描き、範囲の欄には絵（図のサービスの返事）の端をそのまま書きます。そのため、拡大した窓に手で入れた数も、その桁までで描いて書きます。窓の幅の 1/1000 より細かい桁は丸めます。それでも、書いた数と描いた数は同じです。
 - 入力欄をそのまま適用すると、範囲は変わりません。端ごとに、入れた数が欄に書いた数と同じなら（`value === shown`、文字でなく数で比べる）、その端の設定（自動、拡大の窓、ナイキストに合わせた上の端）をそのまま残します。
+- 欄の上の Enter は「適用」と同じです。日本語の変換を確かめる Enter では適用しません（`src/webview/shell/rangePopover.ts`）。欄の地と字の色は VS Code の入力欄の色で、それがないブラウザ版ではページの色です。
 - 範囲の入力欄に数を書くコードは、`exactFieldText` 以外で書かず、そこへ届く数を `figureModel` の外で丸めません（`toFixed`・`toPrecision`・`toExponential`・`Math.round` など）。`src/test/rangeFieldBoundary.test.ts` が型と記号で確かめます。描いた端は Figure の検査用の読み出し（`__figureInspect` の `range`）にあり、テストは欄の数をそれと比べます。
 - 熱図の色の範囲は図のサービスが決め、Figure は絵の 1 つの範囲（`range.colour`）から熱図とカラーバーの両方を塗ります。カラーバーだけが別の範囲になる道はありません。入れた範囲がそのまま塗られることは下のテストが確かめます。
 - テスト: `src/test/uiSmoke/colourRangeRounding.spec.ts` › a typed colour range is painted and offered again exactly as typed: −87.25 to −20.125 dB, neither end rounded off (R9)
 - テスト: `src/test/rangeFieldBoundary.test.ts` › every range box writes the ends it is painted with by exactFieldText, and nothing on their way there rounds them outside figureModel (R9)
 - テスト: `src/test/rangeFieldBoundary.test.ts` › the range field scan finds a rounded end: in the field, in a helper, through a local, a destructured const, a spread, another plotText writer, and in openAxisPart's shown ends (R9)
+- テスト: `src/test/uiSmoke/tiles.spec.ts` › Enter in a field of the range box applies it, but not the Enter that confirms a Japanese conversion; its numbers are read on their ground in the browser version and in every VS Code theme
 - テスト: `src/test/uiSmoke/waveformAmplitudeRange.spec.ts` › double-clicking the waveform amplitude axis sets the vertical range from a popover
 
 ## R10 レイアウトが変わったら描き直す

@@ -6,6 +6,7 @@ import { backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHe
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { fillTemplate, getStrings } from '../../shared/i18n/strings';
 import { SESSION_VERSION } from '../../webview/runtime/entry/entrySession';
+import { useVscodeTheme, VSCODE_THEMES, wordsOn, type ThemeKind } from './vscodeThemes';
 import { pressInMenu, showView, viewSwitch } from './viewSwitch';
 
 /**
@@ -692,6 +693,57 @@ test('the tiles\' time, frequency and colour ranges are set once for all; record
         await tiles.stop();
         await stopFigures();
         rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('Enter in a field of the range box applies it, but not the Enter that confirms a Japanese conversion; its numbers are read on their ground in the browser version and in every VS Code theme', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openEntry(page, NAMES.slice(0, 3).map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } })), { language: 'en', session: TABLE_READS_NOTHING });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const tiles = bridgeTiles(page, backend!, { files: NAMES.slice(0, 3).map(name => path.join(folder, name)), notListed: STR.fileNotInSession });
+    const button = page.locator('[data-tiles-ranges] [data-axis="y"]');
+    const pop = page.locator('#entry-tiles-range-popover');
+    const [min, max] = ['min', 'max'].map(end => page.locator(`#entry-tiles-range-${end}`));
+    try {
+        await showView(page, 'tiles');
+        await expect.poll(async () => (await tilesSeen(page)).length === 3 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 60_000 }).toBe(true);
+        const upOf = async (): Promise<unknown[]> => (await tilesSeen(page)).map(tile => tile.seen?.lanes[0].range.y);
+        await button.click();
+        await max.fill('500');
+        await max.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true });
+        await expect(pop, 'Rule: the Enter of a conversion is the conversion\'s (docs/display-rules.md R9). Fix: rangePopover.ts keydown').toBeVisible();
+        await max.press('Enter');
+        const rule = 'Rule: Enter in a range box\'s field does what Apply does (docs/display-rules.md R9). Fix: rangePopover.ts keydown';
+        await expect(pop, rule).toBeHidden();
+        await expect.poll(upOf, { message: rule }).toEqual([[0, 500], [0, 500], [0, 500]]);
+        await expect(button, 'the focus is back on the button that opened the box').toBeFocused();
+        // What Apply refuses, Enter refuses with the same words.
+        await button.press('Enter');
+        await expect(pop).toBeVisible();
+        await min.fill('600');
+        await min.press('Enter');
+        await expect(page.locator('#entry-tiles-range-error')).not.toHaveText('');
+        await expect(pop).toBeVisible();
+
+        const faint = async (): Promise<string[]> => {
+            const words = await wordsOn(page, '#entry-tiles-range-popover input');
+            expect(words.map(word => word.text)).toEqual(['600', '500']);
+            return words.filter(word => word.ratio < 4.5).map(word => `${word.text}: ${word.ink} on ${word.ground}, ${word.ratio}:1`);
+        };
+        const read = 'Rule: numbers are read at 4.5:1 or more on their ground (docs/display-rules.md R5). Fix: rangePopover.ts field(), the page\'s own colours where VS Code gives none';
+        expect(await faint(), `the browser version, dark: ${read}`).toEqual([]);
+        await page.evaluate(() => { document.body.dataset.themeKind = 'light'; });
+        expect(await faint(), `the browser version, light: ${read}`).toEqual([]);
+        await page.evaluate(() => { delete document.body.dataset.themeKind; });
+        for (const kind of Object.keys(VSCODE_THEMES) as ThemeKind[]) {
+            await useVscodeTheme(page, kind);
+            expect(await faint(), `${kind}: ${read}`).toEqual([]);
+        }
+    } finally {
+        await tiles.stop();
+        await stopFigures();
     }
 });
 
