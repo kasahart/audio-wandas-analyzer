@@ -1345,3 +1345,41 @@ def test_a_pair_with_the_base_is_refused_before_either_recording_is_computed_whe
     assert "failedStep" not in refused, rule
     enough = asked(3 * one if before else 2 * one)
     assert enough["ok"], enough
+
+
+def test_a_trigger_before_the_slice_is_refused_before_it_computes_the_signal_it_watches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from services import scan_service
+
+    rule = (
+        "Rule: a trigger computes the steps before it as it is applied, so their memory is asked for first"
+        " (issue #1264). Fix: scan_cached (services/scan_service.py)"
+    )
+    path = _write(tmp_path / "hits.wav", [_hits([0.3, 0.8, 1.3])])
+    recipe = json.loads(json.dumps(ENTRY_RECIPE))
+    trigger = {
+        "id": "node-t",
+        "operation": "wandas.audio.trigger",
+        "version": 1,
+        "inputs": ["node-0"],
+        "params": {"$type": "map", "entries": [["duration", _float(0.2)], ["threshold", _float(0.2)]]},
+    }
+    recipe = {**recipe, "nodes": [recipe["nodes"][0], trigger], "output": "node-t"}
+    applied: list[str] = []
+    upstream_step = scan_service._upstream_step
+
+    def counted(plan: object, stage: str, *rest: object) -> object:
+        applied.append(stage)
+        return upstream_step(plan, stage, *rest)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(scan_service, "_upstream_step", counted)
+    monkeypatch.setattr(scan_service, "SMALL_STEPS_BYTES", 0)
+    needed = len(sf.read(path)[0]) * scan_service.STEP_BYTES_PER_SAMPLE
+    monkeypatch.setattr(scan_service, "free_memory_bytes", lambda: needed - 1)
+    service = AnalysisService(AnalysisEngine())
+    refused = _scan(service, path, recipe=recipe, stage="node-t")
+    assert (refused["ok"], refused.get("misfit"), applied) == (False, "no-memory", []), rule
+    monkeypatch.setattr(scan_service, "free_memory_bytes", lambda: needed)
+    enough = _scan(service, path, recipe=recipe, stage="node-t")
+    assert enough["ok"] and applied == ["node-t"], enough

@@ -721,9 +721,11 @@ def scan_cached(
         # A step before the slice runs over the whole file; nothing after it is needed.
         paired_here = paired_upstream and reference is not None and _on_path(recipe, stage, reference[1]["step"])
         try:
-            # Making a pair computes both recordings up to it.
+            # Making a pair computes both recordings up to it, and a trigger the signal it watches: they have their
+            # room before that. The others are not computed yet when they are applied.
             base_need = _base_need(reference) if paired_here and reference is not None else 0
-            with _room_for_steps(steps_need + base_need if paired_here else 0):
+            at_once = paired_here or _after_events(recipe, stage)
+            with _room_for_steps(steps_need + base_need if at_once else 0):
                 alone = not (paired_here or after_events)
                 steps = _steps_until(recipe, stage, input_name) if offset is not None and alone else []
                 made = _column_spacings(steps, picked, stage)
@@ -746,8 +748,8 @@ def scan_cached(
                 if stage in settled:
                     _check_settled(upstream)
                 length = _length_s(picked)
-                # (A signal too large to be kept is not computed: it needs no room. A pair has its room already.)
-                with _room_for_steps(0 if paired_here or _signal_too_large(upstream) else steps_need):
+                # (A signal too large to be kept is not computed: it needs no room.)
+                with _room_for_steps(0 if at_once or _signal_too_large(upstream) else steps_need):
                     return _stage_result(
                         described, upstream, length, data_key, vs_base=paired_here, cut=cut, heard=heard
                     )
