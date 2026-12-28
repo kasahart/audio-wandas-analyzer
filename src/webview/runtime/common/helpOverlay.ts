@@ -28,6 +28,11 @@ function keyRows(rows: readonly KeyRow[], strings: UiStrings): string {
     return rows.map(row => `<tr><th scope="row">${escapeHtml(keyText(row, strings))}</th><td>${escapeHtml(strings[row.labelKey])}</td></tr>`).join('');
 }
 
+/** A list's items, one per line of `text`. */
+function lineItems(text: string): string {
+    return text.split(/\r?\n/).filter(line => line.trim()).map(line => `<li>${escapeHtml(line)}</li>`).join('');
+}
+
 function symbolRows(list: string): string {
     return list.split('\n').map(line => {
         const [symbol, meaning] = line.split('\t');
@@ -68,7 +73,8 @@ export function installHelpOverlay(document: Document, window: Pick<Window, 'add
         const sections = [...HELP_SECTIONS].sort((a, b) => Number(b.view === current) - Number(a.view === current));
         overlay.innerHTML = `<div class="screen-help-box">
             <div class="screen-help-head"><strong>${escapeHtml(strings.screenHelpTitle)}</strong><span data-screen-help-version>${escapeHtml(version?.textContent ?? '')}</span><button type="button" id="help-close-btn" class="tb-btn" data-action="help-close">${escapeHtml(strings.helpClose)}</button></div>
-            <ol class="screen-help-flow" data-screen-help-flow>${strings.helpFlow.split(/\r?\n/).filter(line => line.trim()).map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ol>
+            <ol class="screen-help-flow" data-screen-help-flow>${lineItems(strings.helpFlow)}</ol>
+            <section class="screen-help-reading" data-screen-help-reading><h3>${escapeHtml(strings.helpSpectrogramTitle)}</h3><ul>${lineItems(strings.helpSpectrogram)}</ul></section>
             <div class="screen-help-tables">
                 ${sections.map(section => `<section data-help-section="${section.view}"${section.view === current ? ' data-screen-help-keys aria-current="true"' : ''}>`
                     + `<h3>${escapeHtml(strings[section.titleKey])}</h3><table>${keyRows(section.rows, strings)}</table></section>`).join('')}

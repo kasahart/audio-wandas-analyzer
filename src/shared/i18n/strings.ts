@@ -766,6 +766,10 @@ export interface UiStrings {
     hintHelpOpen: string;
     /** The help's first lines: the app's flow in three steps, one per line. */
     helpFlow: string;
+    /** The heading over helpSpectrogram. */
+    helpSpectrogramTitle: string;
+    /** What a spectrogram shows, for who sees one for the first time: at most four lines, one per line. */
+    helpSpectrogram: string;
     screenHelpSymbols: string;
     hintRegionMark: string;
     hintStepChip: string;
@@ -2075,6 +2079,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpOpen: '? Help',
         hintHelpOpen: 'How to use, keys and symbols (? / F1)',
         helpFlow: 'Open files or a folder; the row of buttons at the top arranges the recordings (Table, Tiles, Tracks…); listen and look\nCompare: pick the base and the recordings to compare (legend chips, keys 0–3)\nClick a step to see its result; ＋ adds a wandas step; then Export',
+        helpSpectrogramTitle: 'How to read a spectrogram',
+        helpSpectrogram: 'Time runs across. Frequency goes up: low sounds at the bottom, high ones at the top\nThe colour is the level: the louder, the darker in a light theme and the brighter in a dark one\nA horizontal line is a steady tone; a vertical stripe is a knock\nA slanted line is a sound that follows the speed, as when a motor runs up',
         screenHelpSymbols: '☐ / ☑ (first column)\ta row\'s file off / on a track (T, or Enter / Space on it); the head\'s ⊟: some of them\n● ■ ◆ (on a step)\ta step\'s output: a time signal / an image / a spectrum\ndistribution\tthe chosen value per group: bars, a dot per recording when a group has few, a tick per recording below them\nAlt+drag on it\ta range of the value: a chip that narrows the table (× or Esc takes it off)\n┃ (coloured)\ta row with a role, in the role\'s colour\n0–3\tthe roles: 0 the base, 1–3 the recordings to compare (keys 0–3 on a row, or the legend chips in Compare)\nblue\tbase\nyellow / purple / magenta\tcompare 1 / 2 / 3 (badge and line)\ngreen\tΔ (compare − base), not good or bad\norange\ta step that cannot run, or a recording that could not be read',
         hintRegionMark: 'The comparison uses another region than the table; click to go back to it',
         hintStepChip: 'A step of the scan Recipe; … changes its settings',
@@ -3321,6 +3327,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpOpen: '? ヘルプ',
         hintHelpOpen: '使い方・キー・記号（? / F1）',
         helpFlow: 'ファイルかフォルダを開く。上のボタンの列で録音の並べ方（表、図一覧、並べる…）を変え、聴いて見る\n重ねる：基準と比べる録音を選ぶ（凡例のチップ、キー 0–3）\n手順を押すとその手順の結果。＋ で wandas の処理を足し、書き出す',
+        helpSpectrogramTitle: 'スペクトログラムの見方',
+        helpSpectrogram: '横は時間、縦は周波数。下が低い音、上が高い音\n色は音の大きさ。大きいほど、明るいテーマでは濃く、暗いテーマでは明るい\n横に続く線は鳴り続ける音、縦の筋は打音\n斜めの線は回転数や速度につれて変わる音（モーターの立ち上がりなど）',
         screenHelpSymbols: '☐ / ☑（先頭の列）\t行のファイルがトラックにない / ある（T、またはそこで Enter / Space）。見出しの ⊟ は一部だけ\n● ■ ◆（手順の上）\t手順の出力の種類：時間波形 / 画像 / スペクトル\n分布\t選んだ値の群ごとの分布。棒、録音が少ない群は 1 本ずつの点、下に 1 本ずつの目盛\n分布の Alt+ドラッグ\t値の範囲。表を絞るチップになる（× か Esc で解除）\n┃（色付き）\t役割のある行。役割の色\n0–3\t役割。0 が基準、1–3 が比べる録音（行でキー 0–3、または「重ねる」の凡例のチップ）\n青\t基準\n黄 / 紫 / 赤紫\t比較 1 / 2 / 3（番号・線）\n緑\tΔ（比較 − 基準）。良し悪しではない\n橙\t実行できない手順、読めなかった録音',
         hintRegionMark: '比較の区間が表と違う。押すと表の区間に戻す',
         hintStepChip: '一覧の計算に使う手順。… で設定',
