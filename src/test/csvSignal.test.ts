@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { AUDIO_HEAD_BYTES, channelsFromHeader } from '../shared/analysis/audioHeader';
+
+const FIX = 'Fix: src/shared/analysis/csvSignal.ts probeCsv';
+const probe = (text: string) => channelsFromHeader(new TextEncoder().encode(text).subarray(0, AUDIO_HEAD_BYTES), '/d/x.csv');
+const signal = (rows: number, rate: number, time = (at: number): string => String(at / rate)): string =>
+    ['time,x,y', ...Array.from({ length: rows }, (_, at) => `${time(at)},${Math.sin(at).toFixed(4)},-1.5e-3`)].join('\n') + '\n';
+
+test('a CSV of evenly spaced times and numbers is a recording: a channel a column, its rate and length where they are known', () => {
+    assert.deepEqual(probe(signal(100, 1000)), { channels: 2, sampleRate: 1000, durationS: 0.1 }, FIX);
+    // More than what is read: the last line is cut there, and the length is not known.
+    assert.deepEqual(probe(signal(20_000, 48_000)), { channels: 2, sampleRate: 48_000 }, FIX);
+    assert.deepEqual(probe('﻿"t [s]","acc"\r\n"0","1"\r\n"0.5","2"\r\n'), { channels: 1, sampleRate: 2, durationS: 1 }, 'quoted, with a BOM, as a spreadsheet writes it');
+    assert.deepEqual(probe('t,a,b\n10,1,\n11,,NaN\n12,2,3\n'), { channels: 2, sampleRate: 1, durationS: 3 }, 'a sample missing here and there, times that do not start at 0');
+});
+
+test('times rounded as they were written are still even, and name no rate', () => {
+    assert.deepEqual(probe(signal(300, 48_000, at => (at / 48_000).toFixed(6))), { channels: 2 }, FIX);
+    assert.deepEqual(probe(signal(300, 48_000, at => (at / 48_000).toFixed(5))), { channels: 2 }, FIX);
+});
+
+test('a CSV of values is a table: names, dates, uneven or repeated numbers in the first column, or words in another', () => {
+    for (const text of [
+        'filename,score\na.wav,0.1\nb.wav,0.4\n',
+        'time,x\n2026-01-01 00:00:00,1\n2026-01-01 00:00:01,2\n',
+        'score,rpm\n0.1,900\n0.9,900\n0.2,1200\n',
+        'rpm,score\n900,0.1\n900,0.2\n1200,0.4\n',
+        'rpm,score\n900,0.1\n1200,0.2\n3000,0.4\n3100,0.4\n',
+        'id,file\n1,a.wav\n2,b.wav\n3,c.wav\n',
+        'time\n0\n1\n2\n', 'a;b\n0;1\n1;2\n', 'time,x\n0,1\n', 'time,x\n0,\n1,\n', '',
+    ]) assert.deepEqual(probe(text), { table: true }, `${JSON.stringify(text)}. ${FIX}`);
+});
+
+test('rows too long for two of them to be read are left for wandas to judge', () => {
+    const wide = (cell: string): string => Array.from({ length: 9000 }, () => cell).join(',');
+    assert.deepEqual(probe(`t,${wide('ch')}\n0,${wide('0.12345')}\n1,${wide('0.12345')}\n`), { channels: 9000 }, FIX);
+});

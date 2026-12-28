@@ -17,6 +17,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Memos and exclusions stay when the files of a folder change. In the browser version, a folder opened again with a recording added, rewritten or taken away showed none of them. In both versions, a file missing for one visit lost its own for good once anything was changed (#1231).
 - Tracks and Compare: Space on a button or a menu's item that has the focus presses it, as it does everywhere else. In Tracks it started playback, and the button was not pressed (#1233).
 - README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
+- Tracks: Space on a button, a link or a menu's item that has the focus presses it, as it does everywhere else. It started playback, and the button was not pressed (#1233).
+- CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).
 
 ## 0.4.0
 

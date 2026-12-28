@@ -408,6 +408,8 @@ export interface UiStrings {
     dsCsvRead: string;
     dsUnmatched: string;
     hintUnmatched: string;
+    dsNotListed: string;
+    hintNotListed: string;
     dsUnreadable: string;
     hintUnreadable: string;
     dsExcluded: string;
@@ -429,6 +431,8 @@ export interface UiStrings {
     dsReasonRepeated: string;
     dsReasonNoRow: string;
     dsReasonUnreadable: string;
+    dsReasonTable: string;
+    dsReasonTableDetail: string;
     dsCsvRow: string;
     dsReason: string;
     dsComputing: string;
@@ -1780,6 +1784,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCsvRead: 'Read {name}: {matched} of {total} recordings matched',
         dsUnmatched: 'Unmatched {n}',
         hintUnmatched: 'CSV rows and recordings that did not match, and recordings that could not be read',
+        dsNotListed: 'Not listed {n}',
+        hintNotListed: 'Files of the folder that are no row of the table, and why',
         dsUnreadable: 'Unreadable {n}',
         hintUnreadable: 'Recordings that could not be read',
         dsExcluded: 'Excluded {n}',
@@ -1799,6 +1805,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonRepeated: 'Repeated, not used',
         dsReasonNoRow: 'No CSV row',
         dsReasonUnreadable: 'Unreadable',
+        dsReasonTable: 'A table of values',
+        dsReasonTableDetail: 'A CSV recording has evenly spaced times in seconds in its first column and numbers in every other one. To use these values: Add, then "A CSV of values".',
         dsCsvRow: 'CSV row {n}',
         dsReason: 'Reason',
         dsComputing: 'Computing {done} / {n}',
@@ -3039,6 +3047,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCsvRead: '{name} を読みました：{total} 本中 {matched} 本が対応',
         dsUnmatched: '対応なし {n}',
         hintUnmatched: 'CSV と対応しなかった行と録音、読めなかった録音',
+        dsNotListed: '一覧にない {n}',
+        hintNotListed: 'フォルダにあって一覧に出していないファイルと、その理由',
         dsUnreadable: '読めない {n}',
         hintUnreadable: '読めなかった録音',
         dsExcluded: '除外 {n}',
@@ -3058,6 +3068,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonRepeated: '重複で不採用',
         dsReasonNoRow: '属性なし',
         dsReasonUnreadable: '読めない',
+        dsReasonTable: '数値の表',
+        dsReasonTableDetail: 'CSV の録音は、1 列目が等間隔の時刻（秒）、残りの列がすべて数です。この表の値を使うには「追加」の「録音の数値の CSV」で読み込みます。',
         dsCsvRow: 'CSV {n} 行目',
         dsReason: '理由',
         dsComputing: '計算中 {done} / {n}',

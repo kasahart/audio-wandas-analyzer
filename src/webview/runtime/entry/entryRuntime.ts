@@ -34,6 +34,7 @@ import { keyRouterFor } from '../../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
 import { createRedraw, createThrottle } from './entryRedraw';
 import { createSessionSaver, readStoredSession, SESSION_VERSION } from './entrySession';
+import { notListed, notListedCount, writeNotListedButton, type NotListed } from './notListed';
 import { createRowNotes } from './rowNotes';
 import { comparedKeys, settledKey, firstFreeCompareSlot, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsOfFile, trackChanges, withoutFile, withSlot } from '../common/entrySlots';
 import type { ComparisonState, Slots } from '../../state/comparison';
@@ -47,7 +48,7 @@ import {
     rowTitle,
 } from '../../../shared/dataset/datasetTable';
 import { recordingTitles } from '../../../shared/dataset/recordingTitles';
-import { closesEntryDialog, filterChipText, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, baseOptionsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, unmatchedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
+import { closesEntryDialog, filterChipText, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, baseOptionsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
 import { ENTRY_ROW_HEIGHT } from '../common/listSizes';
 import { writeKeptRows } from './keptRows';
 
@@ -140,6 +141,8 @@ export interface EntryScreenDeps {
     comparison: ComparisonState;
     /** The steps: kept with the folder's session here. */
     steps: StepsState<RecipeDocument>;
+    /** The first rows of the folder's CSVs were read: which files are recordings. */
+    csvsRead?(isRecording: (path: string) => boolean): void;
     /** The side panel's width (CSS px), as a drag of its edge sets it. */
     setListWidth?(width: number): void;
     post(message: EntryOpenMessage | EntryProbeMessage | EntryProbeCancelMessage | EntrySaveSessionMessage | EntryCalibrateAllMessage): void;
@@ -524,7 +527,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     // only keeps it over an opening (the folder's session, the webview's own state) and writes its bundle.
     const { steps } = deps;
 
-    let filePaths: string[] = [];
+    /** Every file the host lists, and the recordings among them: a CSV is one once its first rows say so (entryHeaders.ts). */
+    let listing: string[] = [], filePaths: string[] = [];
     /** The names with a folder before them, of the files as listed. */
     let titled: { of: readonly string[]; names: ReadonlyMap<string, string> } | null = null;
     /** What the table asked the host for at open: the folder's session and the host's Recipe (only the latest asking is answered). */
@@ -541,7 +545,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const fileEpoch = (path: string): string => `${calibrationEpoch(path)}.${sourceEpoch(path)}`;
     /** The files' headers (channels, length, sample rate), read at open: the entry reads nothing else of a file. */
     // A header that could not be read is read again once its pause is over (the folder's files as they are then).
-    const headers = createHeaderProbe(sourceEpoch, undefined, () => probe(filePaths));
+    const headers = createHeaderProbe(sourceEpoch, undefined, () => probe(listing));
     let rootPath = '';
 
     // ---- the dataset: the CSV the user picked, and what the user chose to see
@@ -652,7 +656,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      * that is there. At most four files (#883).
      */
     function showSlotted(): void {
-        const files = notShown(Array.from(new Set(slotFiles().filter((path): path is string => !!path && filePaths.includes(path)))));
+        const files = notShown(Array.from(new Set(slotFiles().filter((path): path is string => !!path && listing.includes(path)))));
         if (files.length) deps.setShownMany?.(files, true);
     }
     /** The values the table can show: the CSV's columns of numbers (the entry computes none). */
@@ -702,15 +706,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             },
         };
     }
-    function unreadable(): Array<{ filePath: string; reason: string }> {
-        return filePaths.flatMap(filePath => { const reason = headers.errors.get(filePath); return reason === undefined ? [] : [{ filePath, reason }]; });
-    }
-    /** The CSV rows and recordings that did not match; an unreadable recording is listed once, as unreadable. */
-    function unmatchedItems(): CsvMatch['unmatched'] {
-        if (!attached.csv || !attached.match) return [];
-        const broken = new Set(unreadable().map(item => item.filePath));
-        return attached.match.unmatched.filter(item => !item.filePath || !broken.has(item.filePath));
-    }
+    const leftOut = (): NotListed => notListed(listing, headers, attached);
     /**
      * A row taken (slotted, left out, noted, focused) before its file's channels were known follows it to its ch 1
      * once they are. A channel the file no longer has (rewritten with fewer) leaves its slot and is no longer left
@@ -718,15 +714,24 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      */
     function followChannels(): void {
         const keys = new Set(rows.map(row => row.key));
-        const settled = (key: string): string | null => settledKey(key, keys, headers.channels);
+        const settled = (key: string): string | null => (headers.isTable(fileOfKey(key)) ? null : settledKey(key, keys, headers.channels));
         comparison.setSlots(slots().map(key => (key ? settled(key) : key)));
         rowNotes.settle(settled);
         if (focus.key) focus.key = settled(focus.key) ?? focus.key;
+    }
+    /** The recordings of the listing, as its CSVs are read. */
+    function listRecordings(): void {
+        const recordings = listing.filter(headers.isRecording);
+        if (recordings.length === filePaths.length && recordings.every((path, at) => path === filePaths[at])) return;
+        filePaths = recordings;
+        attached.match = attached.csv && matchCsv(attached.csv, filePaths, rootPath);
+        deps.csvsRead?.(headers.isRecording);
     }
     function rebuild(): void {
         pool = null;
         if (rowsDirty) {
             rowsDirty = false;
+            listRecordings();
             rows = datasetRows(filePaths, rootPath, attached.match?.attributes ?? new Map(), headers.channels, infoOf)
                 .filter(row => readable(row.filePath));
             byKey = new Map(rows.map(row => [row.key, row]));
@@ -741,6 +746,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (!['name', 'ch', 'group', 'value'].includes(chosen.sort.column) && !isInfo(chosen.sort.column)) chosen.sort = { column: 'name', descending: false };
         const groups = groupOptions();
         if (!groups.some(option => option.id === chosen.group)) chosen.group = groups.find(option => option.id.startsWith('csv:') && !attached.csv?.numeric[option.id.slice(4)])?.id ?? 'none';
+        if (chosen.mode === 'unmatched' && !notListedCount(leftOut())) chosen.mode = 'all';
         const onTracks = chosen.tracksOnly ? shownFiles() : null;
         shownRows = chosen.mode === 'excluded' ? visibleRows({ rows: rows.filter(row => excluded.has(row.key)), group: chosen.group, value: chosen.value, filters: [], sort: chosen.sort, excluded: new Set() })
             : visibleRows({ rows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, excluded }).filter(row => !onTracks || onTracks.has(row.filePath));
@@ -804,12 +810,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (chipsBox.innerHTML !== chips) chipsBox.innerHTML = chips;
         writeHtml(confirmBox, chosen.mode === 'all' ? tracksConfirmHtml(tracks.pending?.length, text) : '');
         renderProbing();
-        const unmatchedButton = query<HTMLButtonElement>('[data-action="entry-view-unmatched"]');
-        const unmatchedCount = unmatchedItems().length + unreadable().length;
-        unmatchedButton.hidden = unmatchedCount === 0;
-        unmatchedButton.textContent = (attached.csv ? strings.dsUnmatched : strings.dsUnreadable).replace('{n}', String(unmatchedCount));
-        unmatchedButton.setAttribute('data-hint', attached.csv ? strings.hintUnmatched : strings.hintUnreadable);
-        unmatchedButton.setAttribute('aria-pressed', String(chosen.mode === 'unmatched'));
+        writeNotListedButton(query('[data-action="entry-view-unmatched"]'), leftOut(), !!attached.csv, chosen.mode === 'unmatched', strings);
         const excludedButton = query<HTMLButtonElement>('[data-action="entry-view-excluded"]');
         // Shown only when something is taken out (or its list is open, to come back from it).
         excludedButton.hidden = excluded.size === 0 && chosen.mode !== 'excluded';
@@ -983,7 +984,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     /** Only the rows on screen are drawn (rowWindow): the rest are spacers. */
     function renderRows(view = rowsView ?? datasetView()): void {
         rowsView = view;
-        if (chosen.mode === 'unmatched') { writeKeptRows(body, unmatchedRowsHtml(unmatchedItems(), unreadable(), text)); placeThumbs(); return; }
+        if (chosen.mode === 'unmatched') { writeKeptRows(body, notListedRowsHtml(leftOut(), text)); placeThumbs(); return; }
         const { first, last } = rowWindow(tableWrap.scrollTop, tableWrap.clientHeight, tableLines(view).length, ROW_HEIGHT);
         // The rows are drawn again: a focus on a row's ☐/☑ stays on a mark, so a second Space toggles it back
         // instead of falling to the body (and, docked, to the lanes' playback). It follows the focused row, so after
@@ -1055,7 +1056,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (storedCsv) {
             try { applyCsv(readDatasetCsv(new TextEncoder().encode(storedCsv.text), storedCsv.name)); } catch { /* A CSV that no longer reads is dropped. */ }
         }
-        const kept = readStoredSession(stored, new Set(filePaths));
+        const kept = readStoredSession(stored, new Set(listing));
         if (!kept) return;
         if (kept.value !== undefined) chosen.value = kept.value;
         if (kept.group !== undefined) chosen.group = kept.group;
@@ -1065,7 +1066,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         pictures = kept.pictures !== false;
         distBeside = kept.distBeside ?? null;
         if (kept.slots) { comparison.setSlots(kept.slots); deps.saveSlots(kept.slots); }
-        rowNotes.restore(kept.notes, new Set(filePaths));
+        rowNotes.restore(kept.notes, new Set(listing));
         // A chain saved with the session is the one the comparison opens with.
         const recipe = kept.recipe;
         if (recipe && recipeKey(recipe) !== recipeKey(steps.edited() ?? undefined)) { steps.restore(recipe); deps.saveRecipe?.(recipe); }
@@ -1232,7 +1233,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (!headers.progress()) return;
         deps.post({ type: 'entry-probe-cancel' });
         headers.cancel();
-        render();
+        rowsDirty = true;
+        rebuild();
     }
     /** Moves the focus to a row and brings it on screen (the rows are drawn only where they are seen). */
     function focusRow(key: string | null, center = false): void {
@@ -1816,7 +1818,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     return {
         dispose() { removeKeys(); if (thumbsRest !== undefined) window.clearTimeout(thumbsRest); deps.thumbs?.([], false); conditions.dispose(); distFigure?.dispose(); },
         open(paths: string[], root = '', maximize = false, csv?: { name: string; text: string }): void {
-            filePaths = paths.filter(path => !isMetadataCandidate(path));
+            headers.clear();
+            filePaths = (listing = paths).filter(headers.isRecording);
             rootPath = root;
             // The counts of a file's changes are kept over an opening: the comparison's pictures outlive it, and a
             // count that began again at 0 would name a picture taken before the file was rewritten as the file's now.
@@ -1832,28 +1835,25 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             filterPop.close(); popovers.slotMenu = null; popovers.memoKey = null;
             comparison.setBaseGroup(null);
             session.reset();
-            comparison.setSlots(restoredSlots(deps.loadSlots() ?? [], path => filePaths.includes(path)));
+            comparison.setSlots(restoredSlots(deps.loadSlots() ?? [], path => listing.includes(path)));
             focus.key = null; focus.picked = false;
             const savedRecipe = deps.loadRecipe?.();
             steps.restore(isRecipeChain(savedRecipe) ? savedRecipe : null);
             if (savedRecipe !== undefined && savedRecipe !== null && !steps.edited()) { deps.saveRecipe?.(undefined); deps.announce(strings.stepRecipeWarning); }
             // The CSV picked last time comes back if it still reads (and matches these recordings by its own rules).
-            attached.csv = null; attached.match = null; chosen.value = 'none'; chosen.group = rootPath && filePaths.some(path => path.replaceAll('\\', '/').slice(rootPath.length + 1).includes('/')) ? 'folder:1' : 'none';
+            attached.csv = null; attached.match = null; chosen.value = 'none'; chosen.group = rootPath && listing.some(path => path.replaceAll('\\', '/').slice(rootPath.length + 1).includes('/')) ? 'folder:1' : 'none';
             // A CSV the folder brings is the folder's own: it is not kept as the CSV picked last time, so it never
             // replaces the user's kept CSV nor attaches to the next folder opened.
             brought = csv;
             const kept = csv ?? deps.loadCsv?.();
-            if (kept) {
-                try { attached.csv = readDatasetCsv(new TextEncoder().encode(kept.text), kept.name); } catch { attached.csv = null; deps.saveCsv?.(undefined); }
-            }
+            try { attached.csv = kept ? readDatasetCsv(new TextEncoder().encode(kept.text), kept.name) : null; } catch { attached.csv = null; deps.saveCsv?.(undefined); }
             screen.hidden = false;
             // A folder just opened keeps the table beside the tracks; the switch's Table widens it when asked.
             setMaximized(maximize);
             applyCsv(attached.csv);
             // The folder's session comes back; the headers say each file's channels, length and sample rate. Nothing is computed.
             askSession();
-            headers.clear();
-            probe(filePaths);
+            probe(listing);
             table.setAttribute('tabindex', '0');
             table.focus?.();
         },
@@ -1906,15 +1906,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         distributionWith,
         hasFocus: () => !screen.hidden && screen.contains(document.activeElement),
         addFiles(paths) {
-            const fresh = paths.filter(path => !filePaths.includes(path) && !isMetadataCandidate(path));
+            const fresh = paths.filter(path => !listing.includes(path));
             if (!fresh.length) return;
             if (screen.hidden) { this.open(fresh, '', false); return; }
-            filePaths = [...filePaths, ...fresh];
+            listing = [...listing, ...fresh];
             rowsDirty = true;
             rowNotes.filesCame(fresh);
-            if (attached.csv) attached.match = matchCsv(attached.csv, filePaths, rootPath);
             // A new probe replaces one still running, so it asks again for every header not read yet.
-            probe(filePaths);
+            probe(listing);
             rebuild();
         },
         // With "tracks only" on, the rows follow the tracks.
@@ -1935,7 +1934,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (!message.type.startsWith('entry-')) return false;
             if (message.type === 'entry-calibration-changed') {
                 const { filePath, calibrated } = message as Extract<EntryPublication, { type: 'entry-calibration-changed' }>;
-                if (!filePaths.includes(filePath)) return true;
+                if (!listing.includes(filePath)) return true;
                 // The calibration column says it at once (the file's header is as it was: not read again).
                 if (calibrated !== undefined) headers.calibrated(filePath, calibrated);
                 calibrations.set(filePath, calibrationEpoch(filePath) + 1);
@@ -1945,7 +1944,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             }
             if (message.type === 'entry-calibration-mark') {
                 const { filePath, calibrated } = message as Extract<EntryPublication, { type: 'entry-calibration-mark' }>;
-                if (!filePaths.includes(filePath)) return true;
+                if (!listing.includes(filePath)) return true;
                 // Only the mark (#901): the calibration epoch stays, so no picture of the file is asked for again.
                 headers.calibrated(filePath, calibrated);
                 rowsDirty = true;
@@ -1954,10 +1953,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             }
             if (message.type === 'entry-source-changed') {
                 const { filePath } = message as Extract<EntryPublication, { type: 'entry-source-changed' }>;
-                if (!filePaths.includes(filePath)) return true;
+                if (!listing.includes(filePath)) return true;
                 // The file was written on disk: its header is read again (its rows stay as they were until it is in).
                 sources.set(filePath, sourceEpoch(filePath) + 1);
-                probe(filePaths);
+                probe(listing);
                 rowsDirty = true;
                 resultsRedraw.schedule();
                 return true;
@@ -2090,7 +2089,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             return {
                 open: !screen.hidden && maximized, docked: !screen.hidden && !maximized, cols: Number(screen.dataset.cols ?? 0), rows: rows.length, visible: shownRows.length,
                 slots: slots().slice(), focused: focus.key, value: chosen.value, group: chosen.group, filters: chosen.filters.map(filter => ({ ...filter })),
-                sort: { ...chosen.sort }, excluded: [...excluded], memo: Object.fromEntries(memo), mode: chosen.mode, unmatched: unmatchedItems().length + unreadable().length,
+                sort: { ...chosen.sort }, excluded: [...excluded], memo: Object.fromEntries(memo), mode: chosen.mode, unmatched: notListedCount(leftOut()),
                 csv: attached.csv?.name ?? null, playing: deps.playing?.() ?? null, visibleKeys: shownRows.slice(0, 200).map(row => row.key),
                 dist: seen ? {
                     // (No group until its picture is drawn: `waiting` says so.)

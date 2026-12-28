@@ -24,6 +24,14 @@ test('a table of conditions beside the recordings is not one of them: "Recording
     assert.equal(selection.listedCount, 1);
 });
 
+test('a CSV whose first rows were read as a signal is counted with the recordings', () => {
+    const selection = setup({ listedFilePaths: ['1.csv', '2.csv', 'scores.csv'] });
+    assert.equal(selection.listedCount, 0);
+    assert.equal(selection.recount(path => path !== 'scores.csv'), 0, 'what the count was: there was nothing to offer');
+    assert.equal(selection.listedCount, 2);
+    assert.equal(selection.recount(path => path !== 'scores.csv'), null, 'nothing changed');
+});
+
 test('a new folder starts with no tracks; files listed beside it keep them', () => {
     const selection = setup({ selectedFilePaths: ['a.wav'] });
     selection.showListing('more', ['1.wav', '2.wav', '3.wav', '4.wav', '5.wav'], false);

@@ -140,6 +140,34 @@ test('a row\'s ✎ under a resting pointer: the footer says its new hint, the me
     await expect(page.locator('#hint-footer')).toHaveText('bearing noise');
 });
 
+test('a folder of CSV recordings lists them; a CSV of values among them is no row and is named with why (#1230)', async ({ page }) => {
+    const STR = getStrings('en');
+    const rule = 'Rule: no file of the folder is left out of the table without a word. Fix: entryRuntime.ts listRecordings(), notListed.ts';
+    const files: ScannedFile[] = [['log-1.csv', 1], ['log-2.csv', 2]].map(([name, channels]) => ({ filePath: `/data/${name}`, result: { ok: true, input: { channels: Array.from({ length: Number(channels) }, () => ({})), durationS: 2, fs: 1000 } } }));
+    // `log-2.csv` was compared when the folder was last open.
+    const session = { version: 1, value: 'none', slots: ['/data/log-2.csv#ch2', null, null, null], memo: [['/data/log-1.csv', 'pump']], excluded: [] };
+    await openEntry(page, files, { metadataPath: '/data/scores.csv', headers: { '/data/scores.csv': { table: true } }, session });
+    const names = page.locator('[data-entry-rows] tr.entry-row');
+    await expect(names, rule).toHaveCount(3);
+    await expect.poll(() => names.evaluateAll(rows => rows.map(row => row.getAttribute('data-key'))), rule).toEqual(['/data/log-1.csv', '/data/log-2.csv#ch1', '/data/log-2.csv#ch2']);
+    const kept = await page.evaluate(() => {
+        window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: 'entry-snapshot', actions: [] } }));
+        return document.querySelector('[data-entry-rows] tr[data-key="/data/log-1.csv"] [data-action="entry-row-memo"]')?.getAttribute('data-hint');
+    });
+    expect(kept, 'the memo typed on it last time').toBe('pump');
+    await expect(page.locator('#selection-list-button')).toHaveText(STR.selectionListButton.replace('{n}', '2'));
+    const left = page.locator('[data-action="entry-view-unmatched"]');
+    await expect(left, rule).toHaveText(STR.dsNotListed.replace('{n}', '1'));
+    await left.click();
+    await expect(names, rule).toHaveCount(1);
+    await expect(names).toContainText(['scores.csv']);
+    await expect(names.locator('.entry-why')).toHaveText(STR.dsReasonTable);
+    // Read as the CSV of values, it is in the table: no longer among what is not.
+    await pickCsv(page, 'scores.csv', 'filename,score\nlog-1.csv,0.2\nlog-2.csv,0.7\n');
+    await expect(left).toBeHidden();
+    await expect(names, 'the list that was open has nothing left: the table is back').toHaveCount(3);
+});
+
 test('a picked CSV attaches its attributes by asd-insight\'s rules and lists what did not match with why (I5)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('ja');

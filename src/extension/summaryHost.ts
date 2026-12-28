@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import * as path from 'path';
 import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import type { CalibrationProfile } from '../shared/analysis/analysisTypes';
+import { AUDIO_HEAD_BYTES, channelsFromHeader } from '../shared/analysis/audioHeader';
 import { isMetadataCandidate } from '../shared/analysis/entryMetadata';
 import type { SummaryRequestMessage, SummaryValues } from '../shared/protocol/summaryMessages';
 
@@ -19,6 +20,8 @@ export interface SummaryHostDeps {
     folder(): string | undefined;
     /** Every file the panel lists (absolute paths). */
     files(): string[];
+    /** The first `length` bytes of a listed file. */
+    readHead(filePath: string, length: number): Promise<Uint8Array>;
     /** Lists the folder again: recordings put into it after it was opened join the panel's list (none is taken off it). */
     relist(): Promise<void>;
     /** Where summary tables are kept (the workspace's storage), made if it is not there; none when there is no storage. */
@@ -45,6 +48,8 @@ export function nameBelow(folder: string, filePath: string): string | undefined 
 export class SummaryHost {
     /** The update started last in this panel: its id names it in `status` and `stop`. */
     private buildId: string | undefined;
+    /** Whether each CSV is a recording, by its first rows as they were when an update was last planned or started. */
+    private readonly csvs = new Map<string, boolean>();
 
     constructor(private readonly deps: SummaryHostDeps) {}
 
@@ -52,9 +57,9 @@ export class SummaryHost {
         const { backend } = this.deps;
         switch (message.op) {
             // What an update would read is of the folder as it is now, not as it was when it was opened.
-            case 'plan': await this.deps.relist(); return backend.summary('summary-plan', await this.target());
+            case 'plan': await this.relist(); return backend.summary('summary-plan', await this.target());
             case 'start': {
-                await this.deps.relist();
+                await this.relist();
                 const started = await backend.summary('summary-start', await this.target());
                 this.buildId = started.buildId;
                 return started;
@@ -67,7 +72,7 @@ export class SummaryHost {
                 // `only` (the folder table's filters) narrows the listed recordings; it never adds one.
                 const { indexPath, root } = await this.target();
                 const only = message.only ? new Map(message.only.map((item) => [item.file, item.channels])) : null;
-                const listed = this.recordings().filter((filePath) => !only || only.has(filePath));
+                const listed = (await this.recordings()).filter((filePath) => !only || only.has(filePath));
                 const files = listed.flatMap((filePath) => nameBelow(root, filePath) ?? []);
                 const channels = listed.flatMap((filePath) => {
                     const name = nameBelow(root, filePath);
@@ -95,9 +100,26 @@ export class SummaryHost {
         if (buildId) await this.deps.backend.summary('summary-stop', { buildId });
     }
 
-    /** The recordings listed, as the folder's table lists them: a CSV beside them is a table of their attributes, not one of them. */
-    private recordings(): string[] {
-        return this.deps.files().filter((filePath) => !isMetadataCandidate(filePath));
+    private async relist(): Promise<void> {
+        await this.deps.relist();
+        this.csvs.clear();
+    }
+
+    /** The recordings listed, as the folder's table lists them: a CSV of values beside them is not one of them. */
+    private async recordings(): Promise<string[]> {
+        const files = this.deps.files();
+        for (const filePath of files) {
+            if (isMetadataCandidate(filePath) && !this.csvs.has(filePath)) this.csvs.set(filePath, await this.isRecording(filePath));
+        }
+        return files.filter((filePath) => this.csvs.get(filePath) ?? true);
+    }
+
+    /** One that cannot be read is no recording here; the folder's table says why. */
+    private async isRecording(csv: string): Promise<boolean> {
+        try {
+            const probe = channelsFromHeader(await this.deps.readHead(csv, AUDIO_HEAD_BYTES), csv);
+            return !('table' in probe || 'error' in probe);
+        } catch { return false; }
     }
 
     /** The folder's recordings and its table's file. */
@@ -106,7 +128,7 @@ export class SummaryHost {
         if (!root) throw new Error(this.deps.words().noFolder);
         const storage = await this.deps.storage();
         if (!storage) throw new Error(this.deps.words().noStorage);
-        const files = this.recordings().flatMap((filePath) => nameBelow(root, filePath) ?? []);
+        const files = (await this.recordings()).flatMap((filePath) => nameBelow(root, filePath) ?? []);
         return { indexPath: path.join(storage, summaryIndexName(root)), root, files };
     }
 }

@@ -16,8 +16,8 @@ export interface SelectedFilesRequest {
     clearAll?: true;
 }
 
-/** The recordings among the files the host lists: a table of conditions (CSV) beside them is read, not counted. */
-const rowsOf = (filePaths: readonly string[]): number => filePaths.filter(path => !isMetadataCandidate(path)).length;
+/** A file listed as a recording before anything of it was read: a CSV may be a table of conditions beside them. */
+const surelyRecording = (path: string): boolean => !isMetadataCandidate(path);
 
 /**
  * The files the comparison shows as tracks and what it last agreed with the host about them: the folder label,
@@ -27,6 +27,8 @@ export class SelectionSync {
     readonly listedFilePaths: string[];
     private readonly selection = new OrderedSelection();
     private rootLabelValue: string;
+    /** The files the host lists now, and how many of them are recordings. */
+    private listing: readonly string[];
     private listedCountValue: number;
     private hostSelection = new Set<string>();
     /** The files of the last request to analyse that the host has not answered for yet (a result, or left out). */
@@ -36,7 +38,8 @@ export class SelectionSync {
     constructor(init: SelectionSyncInit) {
         this.rootLabelValue = init.rootLabel;
         this.listedFilePaths = init.listedFilePaths.slice();
-        this.listedCountValue = init.listsFiles ? rowsOf(this.listedFilePaths) : 0;
+        this.listing = init.listsFiles ? this.listedFilePaths : [];
+        this.listedCountValue = this.listing.filter(surelyRecording).length;
         init.selectedFilePaths.forEach(filePath => {
             if (typeof filePath === 'string') this.selection.add(filePath);
         });
@@ -57,7 +60,15 @@ export class SelectionSync {
     showListing(rootLabel: string, filePaths: readonly string[], newFolder: boolean): void {
         this.rootLabelValue = rootLabel;
         if (newFolder) this.selection.clear();
-        this.listedCountValue = rowsOf(filePaths);
+        this.listing = filePaths;
+        this.listedCountValue = filePaths.filter(surelyRecording).length;
+    }
+
+    /** The first rows of the listed CSVs were read: the recordings are counted again. What the count was, where it changed. */
+    recount(isRecording: (path: string) => boolean): number | null {
+        const before = this.listedCountValue;
+        this.listedCountValue = this.listing.filter(isRecording).length;
+        return this.listedCountValue === before ? null : before;
     }
 
     /**

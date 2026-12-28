@@ -675,17 +675,7 @@ export class PanelController implements vscode.Disposable {
                 figure: (command, payload, requestId) => this.backend.figure(command, payload, requestId),
                 cancelFigure: requestIds => this.backend.abandonRequests(requestIds),
                 recipe: () => this.entryRecipe(),
-                readHead: async (filePath, length) => {
-                    this.assertListed(session, filePath);
-                    const handle = await fs.open(filePath, 'r');
-                    try {
-                        const buffer = new Uint8Array(length);
-                        const { bytesRead } = await handle.read(buffer, 0, length, 0);
-                        return buffer.subarray(0, bytesRead);
-                    } finally {
-                        await handle.close();
-                    }
-                },
+                readHead: (filePath, length) => this.readHead(session, filePath, length),
                 // A folder's session and CSV go to files in the workspace storage; the rest to the state database.
                 read: (key) => (this.folderStore && isFolderKey(key) ? this.folderStore.read(key) : this.context.workspaceState.get(key)),
                 write: (key, value) => (this.folderStore && isFolderKey(key) ? this.folderStore.write(key, value) : this.context.workspaceState.update(key, value)),
@@ -762,6 +752,7 @@ export class PanelController implements vscode.Disposable {
             backend: this.backend,
             folder: () => session.directorySelection?.rootPath,
             files: () => session.directorySelection?.allFilePaths ?? [],
+            readHead: (filePath, length) => this.readHead(session, filePath, length),
             relist: () => this.relistFolder(session),
             storage: () => this.storageFolder('summary'),
             calibration: (filePath) => this.calibration.profile(filePath),
@@ -769,6 +760,19 @@ export class PanelController implements vscode.Disposable {
         });
         this.summaries.set(session, summary);
         return summary;
+    }
+
+    /** The first `length` bytes of a file the panel lists. */
+    private async readHead(session: PanelSession<PanelHandle>, filePath: string, length: number): Promise<Uint8Array> {
+        this.assertListed(session, filePath);
+        const handle = await fs.open(filePath, 'r');
+        try {
+            const buffer = new Uint8Array(length);
+            const { bytesRead } = await handle.read(buffer, 0, length, 0);
+            return buffer.subarray(0, bytesRead);
+        } finally {
+            await handle.close();
+        }
     }
 
     /** The webview names files by path; only the ones this panel listed or shows may reach the disk or the backend. */
