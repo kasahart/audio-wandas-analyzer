@@ -784,7 +784,7 @@ test('the frame moved by a run of arrow keys asks for its sound once, when the k
         await answerBandAsks(page);
         await expect(second).toHaveText('⏸');
     });
-    await expect(second, 'Rule: what is played during a drag of the frame is kept at its release (docs/display-rules.md R17). Fix: soundFrame, setListenBand (comparisonRuntime.ts).').toHaveText('…');
+    await expect(second, 'Rule: what is played during a drag of the frame is kept at its release (docs/display-rules.md R17). Fix: soundFrame, listenBand (comparisonRuntime.ts).').toHaveText('…');
     await expect(first).toHaveText('▶');
     await answerBandAsks(page);
     await expect(second).toHaveText('⏸');

@@ -84,6 +84,17 @@ test('the selection toggle hides the file list so the results pane takes the ful
     await expect(sidebar).toBeHidden();
 });
 
+test('a page opened narrower than 1200 px with files listed and none shown opens the list over the figures by itself (D02)', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 800 });
+    // The page is built this way from the start: no report of a size, which would put it right a frame later, comes here.
+    await page.evaluate(() => { Reflect.deleteProperty(window, 'ResizeObserver'); });
+    await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#selection-list-scrim')).toBeVisible();
+    await expect(page.locator('#selection-sidebar')).toBeVisible();
+    // Over them: the figures' pane keeps the page's whole width.
+    expect(Math.round((await page.locator('#selection-results-pane').boundingBox())!.width)).toBe(1000);
+});
+
 test('the empty file list of a narrow page still holds its collapse button', async ({ page }) => {
     await page.setViewportSize({ width: 800, height: 700 });
     await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });

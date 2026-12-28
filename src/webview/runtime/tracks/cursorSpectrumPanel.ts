@@ -273,6 +273,8 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
     function analysisWindowCaption() {
         const gs = trackStore.globalSpan();
         const captions = new Set<string>();
+        // (Asked with no track left too: a hold that waits for nothing any more is let go, and its timer with it.)
+        answers.holding();
         for (const trackId of trackStore.displayOrder) {
             const band = answers.windowBand(trackStore.require(trackId).protocolIndex, 0);
             if (band) {
