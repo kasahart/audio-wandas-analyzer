@@ -54,6 +54,7 @@ export interface UiStrings {
     recordingInterrupted: string;
     recordingLeft: string;
     recordingCut: string;
+    recordingNoRoom: string;
     recordingNotWritten: string;
     recordingDropAsk: string;
     recordingDropSave: string;
@@ -1477,6 +1478,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingInterrupted: 'Recording was cut off, because Python stopped. What had been recorded until then is kept. ',
         recordingLeft: 'An earlier recording had been cut off before it was saved. ',
         recordingCut: 'Recording was cut off, because its temporary file could not be written ({reason}). What had been recorded until then is kept. ',
+        recordingNoRoom: 'Nothing was recorded, because the temporary file could not be written ({reason}).',
         recordingNotWritten: 'The recording could not be saved as {path}: {reason}. It is still kept: choose another place.',
         recordingDropAsk: 'The recording ({time}) is not saved yet. Drop it?',
         recordingDropSave: 'Choose where to save…',
@@ -2739,6 +2741,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingInterrupted: 'Python が止まったため、録音が途中で終わりました。そこまでの音は残っています。',
         recordingLeft: '前の録音が、保存される前に途中で終わっていました。',
         recordingCut: '一時ファイルに書けなくなったため ({reason})、録音が途中で終わりました。そこまでの音は残っています。',
+        recordingNoRoom: '一時ファイルに書けなかったため ({reason})、何も録音できませんでした。',
         recordingNotWritten: '録音を {path} に保存できませんでした: {reason}。録音はまだ残っています。別の保存先を選んでください。',
         recordingDropAsk: '録音 ({time}) はまだ保存していません。捨てますか？',
         recordingDropSave: '保存先を選ぶ…',

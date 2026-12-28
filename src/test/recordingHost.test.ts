@@ -114,6 +114,13 @@ test('a take the opened folder cannot hold is kept, told of and saved where the 
     assert.deepEqual(h.added, ['/tmp/mine.wav']);
 });
 
+test('a take none of which could be written says why, not that the microphone sent nothing (#1228)', async () => {
+    const h = host({ folder: '/data', frames: 0, cut: 'No space left on device' });
+    await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });
+    await assert.rejects(h.recording.handle(keep), /temporary file could not be written \(No space left on device\)/u, FIX);
+    assert.deepEqual([h.asked.at(-1)!.command, h.added], ['record-cancel', []]);
+});
+
 test('the input stops at Stop, before the save dialog waits for the person: nothing heard then joins the take', async () => {
     const h = host({ saveAs: '/tmp/mine.wav' });
     await h.recording.handle({ type: 'recording', requestId: 'o', op: 'open' });

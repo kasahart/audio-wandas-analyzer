@@ -221,6 +221,8 @@ export class RecordingHost {
         const stopped = await backend.record('record-stop', { takeId: take.id, maxFrames });
         if (!stopped.frames) {
             await backend.record('record-cancel', { takeId: take.id });
+            // Sound came, and not one block of it could be written: that is no silent microphone.
+            if (stopped.cut) throw new Error(fillTemplate(this.deps.strings().recordingNoRoom, { reason: stopped.cut }));
             return { seconds: 0 };
         }
         let target = await this.freeName(name);

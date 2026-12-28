@@ -290,7 +290,7 @@ class _Take:
                     left = left[self.raw.write(left) :]  # a disk about to be full takes a part
             except OSError as error:
                 with self.lock:
-                    self.failure = str(error) or type(error).__name__
+                    self.failure = error.strerror or str(error) or type(error).__name__
 
     def callback(self, indata: np.ndarray, frames: int, _time: object, status: object) -> None:
         with self.lock:
