@@ -149,10 +149,10 @@ test.skip(true, 'no tool for this file');
 test('in a skipped file', () => {});
 `);
         const reporter = path.join(repoRoot, 'scripts', 'playwright-skip-reporter.mjs');
-        const run = (ci: boolean, allowlist: object[]): SpawnSyncReturns<string> => {
+        const run = (ci: boolean, allowlist: object[], ...args: string[]): SpawnSyncReturns<string> => {
             writeFileSync(path.join(dir, 'allowlist.json'), JSON.stringify({ skips: allowlist }));
             writeFileSync(path.join(dir, 'pw.config.mjs'), `export default { testDir: '.', outputDir: './out', workers: 1, reporter: [[${JSON.stringify(reporter)}, { allowlist: ${JSON.stringify(path.join(dir, 'allowlist.json'))} }]] };\n`);
-            return spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'playwright.mjs'), 'test', '-c', path.join(dir, 'pw.config.mjs')], {
+            return spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'playwright.mjs'), 'test', '-c', path.join(dir, 'pw.config.mjs'), ...args], {
                 cwd: repoRoot, encoding: 'utf8', env: ci ? { ...withoutCi(), CI: 'true' } : withoutCi(),
             });
         };
@@ -164,8 +164,13 @@ test('in a skipped file', () => {});
         for (const skip of skips) assert.ok(inCi.stdout.includes(`skipped: playwright: ${skip}`) && inCi.stderr.includes(`playwright: ${skip} skipped`), `the gate names ${skip}\n${inCi.stdout}${inCi.stderr}`);
         const locally = run(false, []);
         assert.equal(locally.status, 0, `outside CI a skip is only reported\n${locally.stdout}${locally.stderr}`);
-        const listed = run(true, skips.map(test => ({ runner: 'playwright', test, platform: process.platform, reason: 'why it cannot run here' })));
+        const entries = skips.map(test => ({ runner: 'playwright', test, platform: process.platform, reason: 'why it cannot run here' }));
+        const listed = run(true, entries);
         assert.equal(listed.status, 0, `listed skips pass\n${listed.stdout}${listed.stderr}`);
+        const stale = { runner: 'playwright', test: `${relative}/a.spec.js > a test that runs`, platform: process.platform, reason: 'once' };
+        const parts = ['1/2', '2/2'].map(part => run(true, [...entries, stale], `--shard=${part}`));
+        assert.deepEqual(parts.map(part => part.status).sort(), [0, 1], `in a split run an entry whose test runs fails the part that ran it, and no part fails for the other's entries\n${parts.map(part => part.stdout + part.stderr).join('\n')}`);
+        assert.equal(parts.map(part => part.stderr).join('').match(/remove its entry/gu)?.length, 1);
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
@@ -175,9 +180,24 @@ test('the skip allowlist only shrinks, and verify and test:ui record and check t
     const entries = fromGate('gate.readAllowlist()') as Array<{ runner: string; test: string; platform: string; reason: string }>;
     assert.ok(entries.length <= SKIP_ALLOWLIST_CEILING, `scripts/test-skip-allowlist.json has ${entries.length} entries; the ceiling is ${SKIP_ALLOWLIST_CEILING} and only goes down`);
     for (const entry of entries) assert.match(entry.reason, /#\d+/u, `${entry.test}: an entry names the issue that ends it`);
+    for (const entry of entries.filter(item => item.runner === 'playwright')) {
+        // (In CI the UI tests run in parts, and no part can tell a test that is gone from one of another part.)
+        const [file, title] = [entry.test.split(' > ')[0], entry.test.split(' > ').at(-1)!];
+        assert.ok(readFileSync(path.join(repoRoot, file), 'utf8').replaceAll("\\'", "'").includes(title), `Rule: an entry names a test as it is now. Fix: correct or take out "${entry.test}" in scripts/test-skip-allowlist.json.`);
+    }
     const verify = readFileSync(path.join(repoRoot, 'scripts', 'verify.mjs'), 'utf8');
     assert.match(verify, /\['node:test', \.\.\.node\('--test', \.\.\.nodeTestSkipArgs\(nodeSkips\)/u);
     assert.match(verify, /py\('-m', 'pytest', 'python-backend', [^)]*\.\.\.pytestSkipArgs\(pytestSkips\)\)/u);
     assert.match(verify, /node\('scripts\/test-skips\.mjs', 'check', `node:test=\$\{nodeSkips\}`, `pytest=\$\{pytestSkips\}`\)/u);
     assert.match(readFileSync(path.join(repoRoot, 'playwright.config.ts'), 'utf8'), /\['\.\/scripts\/playwright-skip-reporter\.mjs'\]/u);
+});
+
+test('CI runs the UI tests in parts that together are all of them, behind the one check main requires', () => {
+    const workflow = readFileSync(path.join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8');
+    const job = (name: string): string => new RegExp(`\\n {2}${name}:\\n[\\s\\S]*?(?=\\n {2}[\\w-]+:\\n)`, 'u').exec(workflow)?.[0] ?? '';
+    const rule = 'Rule: every UI test runs in CI, and a failed part fails the required check. Fix: .github/workflows/ci.yml, ';
+    const parts = /\n {8}part: \[([\d, ]+)\]\n/u.exec(job('test-ui-part'))?.[1].split(',').map(Number) ?? [];
+    assert.ok(parts.length > 0 && parts.every((part, at) => part === at + 1), `${rule}number the parts 1, 2, … without a gap`);
+    assert.match(job('test-ui-part'), /run: npm run test:ui -- --shard=\$\{\{ matrix\.part \}\}\/\$\{\{ strategy\.job-total \}\}\n/u, `${rule}each part runs its share of job-total`);
+    assert.match(job('test-ui'), /\n {4}name: test:ui \(Playwright Chromium smoke\)\n {4}needs: test-ui-part\n {4}if: always\(\)\n[\s\S]*needs\.test-ui-part\.result[\s\S]*test "\$PARTS" = success/u, `${rule}keep the required check's name, and let it always run and pass only on success`);
 });
