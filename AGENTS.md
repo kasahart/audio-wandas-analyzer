@@ -155,7 +155,7 @@ Line endings: every text file is LF in the repository and in every checkout, on 
 - `tsconfig` strict mode. No `any` unless interfacing with untyped third-party code.
 - ESLint (`eslint.config.mjs`) must pass; `no-non-null-assertion` holds in every source file (tests may keep `!`).
 - Comments only when *why* is non-obvious; never restate *what*.
-- The extension opens notifications, modals, input boxes and progress through `src/extension/notify.ts` alone, which shows their text as plain text: it often carries the name of a user's file. ESLint refuses the `vscode.window` calls elsewhere in `src/extension/`.
+- The extension opens notifications, modals, input boxes, pick lists and progress through `src/extension/notify.ts` alone, which shows their text as plain text: it often carries the name of a user's file. ESLint refuses the `vscode.window` calls elsewhere in `src/extension/`.
 - Edit existing files in preference to creating new ones.
 - Tests live in `src/test/` and `src/e2e/` and use `node:test` (no Jest, no Mocha).
 

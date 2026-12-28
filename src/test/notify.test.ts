@@ -26,6 +26,10 @@ function loadNotify() {
                 shown.push(options.title ?? '');
                 return task({ report: (step: { message?: string }) => { shown.push(step.message ?? ''); } }, {});
             },
+            showQuickPick: async (items: Array<{ label: string; description?: string }>) => {
+                shown.push(...items.flatMap(item => [item.label, item.description ?? '']));
+                return items[0];
+            },
             showInputBox: async (options: { prompt: string; validateInput: (value: string) => string | undefined }) => {
                 shown.push(options.prompt, options.validateInput('bad') ?? '');
                 assert.equal(options.validateInput('good'), undefined);
@@ -66,6 +70,15 @@ test('a file name reads as it is, in whichever window it is shown', async () => 
         assert.doesNotMatch(each, FORMATTED);
         assert.equal(each.replaceAll('\u200B', ''), text);
     }
+});
+
+test('in a pick list only a choice\'s own icon is drawn as one', async () => {
+    const { notify, shown } = loadNotify();
+    const name = '$(warning) fan.wav';
+    const picked = await notify.pickItem([{ label: name, description: name, value: 1 }, { icon: 'discard', label: name, value: 2 }], {});
+    assert.equal(picked?.value, 1);
+    const plain = '$\u200B(warning) fan.wav';
+    assert.deepEqual(shown, [plain, plain, `$(discard) ${plain}`, '']);
 });
 
 test('a text VS Code would not format is shown unchanged', () => {

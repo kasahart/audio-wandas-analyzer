@@ -13,7 +13,7 @@ import type {
     CalibrationProfile,
     ChannelCalibrationDefinition,
 } from '../shared/analysis/analysisTypes';
-import { askInput, showInformation } from './notify';
+import { askInput, pickItem, showInformation } from './notify';
 
 const CALIBRATION_PROFILES_KEY = 'audioWandasAnalyzer.calibrationProfiles.v1';
 const PROFILE_UNCHANGED = Symbol('profile-unchanged');
@@ -225,16 +225,18 @@ export class CalibrationStore {
 
         const current = profileForChannels(this.profile(filePath), channels);
         const resetAll = Symbol('reset-all');
-        const picked = await vscode.window.showQuickPick(
+        const picked = await pickItem(
             [
                 ...channels.map((channel) => ({
-                    label: `$(settings-gear) ${channelName(channel.channelIndex, channel.label)}`,
+                    icon: 'settings-gear',
+                    label: channelName(channel.channelIndex, channel.label),
                     description: describeChannelCalibration(strings, wording, current.channels[channel.channelIndex], channel.measurement),
                     value: channel.channelIndex,
                 })),
                 // Last: the first entry is the one a bare Enter takes, and this one drops the saved values.
                 {
-                    label: `$(discard) ${wording.calResetAllLabel}`,
+                    icon: 'discard',
+                    label: wording.calResetAllLabel,
                     description: strings.calResetAllDescription,
                     value: resetAll,
                 },
@@ -261,7 +263,7 @@ export class CalibrationStore {
         }
         const existing = current.channels[channelIndex] ?? identityChannel(channel);
         const name = channelName(channelIndex, channel.label);
-        const mode = await vscode.window.showQuickPick(
+        const mode = await pickItem(
             [
                 {
                     label: strings.calModeCalibratedLabel,

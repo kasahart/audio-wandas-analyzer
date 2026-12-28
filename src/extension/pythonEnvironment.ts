@@ -16,7 +16,7 @@ import {
     type PythonInvocation,
     type PythonProbeFailure,
 } from './pythonInterpreter';
-import { showError, showInformation, showWarning, withProgress } from './notify';
+import { pickItem, showError, showInformation, showWarning, withProgress, type PickItem } from './notify';
 
 export { resolvePythonCommand };
 
@@ -219,7 +219,7 @@ class SetupError extends Error {
     }
 }
 
-interface PythonQuickPickItem extends vscode.QuickPickItem {
+interface PythonQuickPickItem extends PickItem {
     pythonCommand?: string;
     action?: 'browse' | 'create-venv';
 }
@@ -507,16 +507,16 @@ export class PythonEnvironment implements vscode.Disposable {
             ...found,
             { label: text.pyPickOther, kind: vscode.QuickPickItemKind.Separator },
             ...(canCreateWorkspaceVenv()
-                ? [{ label: text.pyPickCreateVenv, detail: text.pyPickCreateVenvDetail, action: 'create-venv' as const }]
+                ? [{ icon: 'add', label: text.pyPickCreateVenv, detail: text.pyPickCreateVenvDetail, action: 'create-venv' as const }]
                 : []),
-            { label: text.pyPickBrowse, action: 'browse' },
+            { icon: 'folder', label: text.pyPickBrowse, action: 'browse' },
         ];
     }
 
     /** Lets the user pick an interpreter, or create a workspace `.venv`, and stores it in `pythonCommand`. */
     async selectPythonEnvironment(statusBarItem: vscode.StatusBarItem): Promise<void> {
         const text = strings();
-        const selectedItem = await vscode.window.showQuickPick<PythonQuickPickItem>(await this.environmentChoices(), {
+        const selectedItem = await pickItem(await this.environmentChoices(), {
             placeHolder: text.pyPickPlaceholder,
         });
 

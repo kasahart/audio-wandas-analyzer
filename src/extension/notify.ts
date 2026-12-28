@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 
 /**
- * Everything the extension tells or asks in a notification, a modal or an input box. VS Code formats these texts, and
+ * Everything the extension tells or asks in a notification, a modal, an input box or a pick list. VS Code formats these texts, and
  * they carry names of the user's folders, files and channels, so every text goes through plainText and reads as it is.
  * ESLint refuses the vscode.window calls elsewhere in src/extension/ (eslint.config.mjs).
  */
@@ -53,4 +53,20 @@ export function askInput(options: {
             return refusal === undefined ? undefined : plainText(refusal);
         },
     });
+}
+
+/** A choice of a pick list; `icon` is the name of a codicon to stand before its label. */
+export interface PickItem extends vscode.QuickPickItem {
+    icon?: string;
+}
+
+/** A pick list. VS Code draws `$(name)` in a choice as an icon: only a choice's own `icon` is one, the rest reads as it is. */
+export function pickItem<T extends PickItem>(items: readonly T[], options: vscode.QuickPickOptions): Thenable<Omit<T, 'icon'> | undefined> {
+    const plain = (text: string): string => text.replaceAll('$(', '$\u200B(');
+    return vscode.window.showQuickPick(items.map(({ icon, ...item }) => ({
+        ...item,
+        label: (icon ? `$(${icon}) ` : '') + plain(item.label),
+        ...(item.description === undefined ? {} : { description: plain(item.description) }),
+        ...(item.detail === undefined ? {} : { detail: plain(item.detail) }),
+    })), options);
 }

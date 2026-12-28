@@ -6,10 +6,10 @@ import { sampleOpeningMessage, type SampleOpeningMessage } from '../shared/sampl
 import { sampleSetText } from '../shared/samples/sampleSetText';
 import { writeSampleFolder } from './sampleFolder';
 import { defaultTargetOpenHost, reportOpenFailure } from './targetOpenHost';
-import { showInformation, withProgress } from './notify';
+import { pickItem, showInformation, withProgress } from './notify';
 
 async function pickSampleSet(strings: UiStrings): Promise<SampleSet | undefined> {
-    const choice = await vscode.window.showQuickPick(SAMPLE_SETS.map(set => {
+    const choice = await pickItem(SAMPLE_SETS.map(set => {
         const words = sampleSetText(set.id, strings);
         // Named by the tag the README and the guide use; typing the title or a word of the text finds it too.
         return { label: words.tag, description: words.title + (set.id === 'start' ? ` · ${strings.sampleStartHere}` : ''), detail: words.text, set };

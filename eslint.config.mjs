@@ -54,10 +54,10 @@ const RUNTIME_RULES = [
     ...RUNTIME_SCREENS.map(name => ({ files: [`src/webview/runtime/${name}/**/*.ts`], rules: noScreen(name) })),
 ];
 
-/** Notifications, input boxes and progress: src/extension/notify.ts alone opens them. */
+/** Notifications, input boxes, pick lists and progress: src/extension/notify.ts alone opens them. */
 const NOTIFY_ONLY = {
-    selector: "MemberExpression[object.property.name='window'][property.name=/^(?:show(?:Information|Warning|Error)Message|showInputBox|withProgress)$/]",
-    message: 'Rule: notifications, input boxes and progress show their text as plain text (AGENTS.md section 5, TypeScript). Fix: call showInformation, showWarning, showError, confirmModal, withProgress or askInput of src/extension/notify.ts.',
+    selector: "MemberExpression[object.property.name='window'][property.name=/^(?:show(?:Information|Warning|Error)Message|showInputBox|showQuickPick|withProgress)$/]",
+    message: 'Rule: notifications, input boxes, pick lists and progress show their text as plain text (AGENTS.md section 5, TypeScript). Fix: call showInformation, showWarning, showError, confirmModal, withProgress, askInput or pickItem of src/extension/notify.ts.',
 };
 
 const LAYER_RULES = [
