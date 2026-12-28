@@ -114,6 +114,8 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'PairAnswersResult.frequencyStepHz': ['pair-view.summary'],
     'PairAnswersResult.hopLength': 'the pair spectrum\'s FFT settings as the backend used them; the webview does not read them',
     'ExportWavLoopResult.sampleRate': 'the exported WAV\'s rate, written into the file by the host; not shown',
+    'ExportWavLoopResult.startSeconds': 'the exported region\'s place in the recording, written into the file\'s name by the host; not shown',
+    'ExportWavLoopResult.durationSeconds': 'the exported region\'s place in the recording, written into the file\'s name by the host; not shown',
     'BandAudioResult.sampleRate': 'the rate of the WAV made through the band, to play; read by the audio element, not shown',
     'BandAudioResult.startSeconds': 'where the stretch made through the band starts in the file: maps the audio element\'s own time onto the file\'s for the playback cursor; not shown',
     'BandAudioResult.durationSeconds': 'how long the stretch made through the band is: where its playback ends; not shown',

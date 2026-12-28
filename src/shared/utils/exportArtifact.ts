@@ -4,12 +4,20 @@ import type { ExportReportOptionsMessage, ExportWavLoopMessage } from './audioTa
 
 export type ReportFormat = 'markdown' | 'notebook';
 
-export function wavLoopName(fileName: string, used: Set<string>): string {
+/** Where a region lies in its recording (s). */
+type Stretch = Pick<ExportWavLoopResult, 'startSeconds' | 'durationSeconds'>;
+
+/**
+ * The file a region is written to: the recording's name and the region's times, and a number where that name is taken
+ * already: by another file of this export (`used`; names differing only in case are one file on Windows and macOS) or,
+ * where the host can tell, by one in the folder (`exists`).
+ */
+export async function wavLoopName(fileName: string, { startSeconds, durationSeconds }: Stretch, used: Set<string>, exists?: (name: string) => Promise<boolean>): Promise<string> {
     const leaf = (fileName.split(/[\\/]/).pop() ?? '').replace(/[\u0000-\u001f]/g, '_');
-    const stem = leaf.replace(/\.[^.]+$/, '') || 'audio';
-    let name = `${stem}_loop.wav`;
-    for (let suffix = 2; used.has(name); suffix++) name = `${stem}_loop_${suffix}.wav`;
-    used.add(name);
+    const stem = `${leaf.replace(/\.[^.]+$/, '') || 'audio'}_loop_${startSeconds.toFixed(3)}-${(startSeconds + durationSeconds).toFixed(3)}s`;
+    let name = `${stem}.wav`;
+    for (let suffix = 2; used.has(name.toLowerCase()) || await exists?.(name); suffix++) name = `${stem}_${suffix}.wav`;
+    used.add(name.toLowerCase());
     return name;
 }
 
@@ -33,6 +41,8 @@ export interface WavExportSink {
     isSelected?(source: WavExportSource): boolean;
     prepare?(commands: ReturnType<typeof wavExportCommands>): Promise<void>;
     exportWavLoop(filePath: string, startNorm: number, endNorm: number): Promise<ExportWavLoopResult>;
+    /** Whether the place written to holds a file of this name already; left out where nothing can be overwritten (a download). */
+    exists?(name: string): Promise<boolean>;
     write(source: WavExportSource, name: string, result: ExportWavLoopResult): Promise<void>;
     failed?(source: WavExportSource, error: unknown): boolean;
 }
@@ -47,7 +57,7 @@ export async function exportWavRegions(message: ExportWavLoopMessage, sources: W
         isCurrent: sink.isCurrent,
         isSelected: item => !sink.isSelected || sink.isSelected(item.source),
         analyze: item => sink.exportWavLoop(item.command.filePath, item.command.startNorm, item.command.endNorm),
-        commit: async (item, result) => { await sink.write(item.source, wavLoopName(item.source.fileName, usedNames), result); },
+        commit: async (item, result) => { await sink.write(item.source, await wavLoopName(item.source.fileName, result, usedNames, sink.exists?.bind(sink)), result); },
         failed: failed ? (item, error) => failed(item.source, error) : undefined,
     });
 }

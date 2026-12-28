@@ -142,7 +142,7 @@ def test_every_listed_object_rejects_unknown_keys() -> None:
     assert payload_violation("track-answers", {"cmd": "track-answers", "requestId": "r", "filePath": "a"}) is None
     assert result_violation("release-track-detail", {"requestId": "r"}) is None
     assert result_violation("release-track-detail", {"requestId": "r", "released": True}) == "released"
-    wav = {"requestId": "r", "wavBase64": "", "sampleRate": 8000}
+    wav = {"requestId": "r", "wavBase64": "", "sampleRate": 8000, "startSeconds": 0, "durationSeconds": 1}
     assert result_violation("export-wav-loop", wav) is None
     assert result_violation("export-wav-loop", {**wav, "cmd": "export-wav-loop"}) == "cmd"
 

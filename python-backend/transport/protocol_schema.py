@@ -611,8 +611,13 @@ DEFINITIONS: dict[str, Schema] = {
     },
     "ExportWavLoopResult": {
         "type": "object",
-        "required": ["wavBase64", "sampleRate"],
-        "properties": {"wavBase64": {"type": "string"}, "sampleRate": {"type": "integer"}},
+        "required": ["wavBase64", "sampleRate", "startSeconds", "durationSeconds"],
+        "properties": {
+            "wavBase64": {"type": "string"},
+            "sampleRate": {"type": "integer"},
+            "startSeconds": _NUMBER,
+            "durationSeconds": _NUMBER,
+        },
     },
     # A stretch of a recording through one frequency band, to listen to (AnalysisService.band_audio).
     "BandAudioPayload": {
