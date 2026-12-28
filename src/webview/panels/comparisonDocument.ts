@@ -984,7 +984,7 @@ export function renderComparisonStyles(): string {
         .spec-pop-field { min-height: 28px; width: 120px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--chip-bg); color: var(--text); font: 12px var(--font-mono); }
         .spec-pop-field:hover:not(:disabled) { border-color: var(--text); }
         .spec-pop-field:focus-visible { outline: none; box-shadow: var(--ring); }
-        .spec-pop-field:disabled { color: var(--dim); border-color: var(--dim-line); cursor: not-allowed; }
+        .spec-pop-field:disabled { color: var(--dim); border-color: var(--line); cursor: not-allowed; }
         .spec-pop-field::placeholder { color: var(--dim); }
         .spec-pop-note { color: var(--muted); font-size: 12px; }
         .spec-pop-bar { display: flex; gap: 6px; justify-content: flex-end; }
@@ -1173,7 +1173,8 @@ export function renderComparisonStyles(): string {
         .bottom-controls { position: relative; z-index: 61; flex: none; display: flex; align-items: center; gap: 8px; height: var(--bottom-controls-height); padding: 0 10px; background: var(--panel); border-top: 1px solid var(--line); font-family: var(--font-ui); font-size: 12px; color: var(--text); }
         .bottom-controls[hidden] { display: none; }
         body.has-bottom-controls { --bottom-controls-height: ${BOTTOM_CONTROLS_HEIGHT_PX}px; }
-        .bc-items { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; height: 28px; overflow: hidden; }
+        /* (The margin shows a focus frame whole; a second line of controls begins just past it.) */
+        .bc-items { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; height: 28px; overflow: clip; overflow-clip-margin: 4px; }
         .bc-items > * { flex: none; height: 28px; }
         .bottom-controls button { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 8px; border: 1px solid var(--ctl-line); border-radius: 6px; background: transparent; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
         .bottom-controls button:hover:not(:disabled) { background: var(--ctl-hover); }
