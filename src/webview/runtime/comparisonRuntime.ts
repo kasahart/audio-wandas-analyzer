@@ -1,4 +1,4 @@
-import { channelLabel, channelsForResult, formatClockTime } from '../../shared/utils/format';
+import { channelsForResult, formatClockTime } from '../../shared/utils/format';
 import { spectrogramFailureText } from './tracks/spectrogramRaster';
 import { createFileSaving } from './common/fileSaving';
 import { createTrackExports } from './tracks/trackExports';
@@ -17,6 +17,10 @@ import { createTrackActions } from './tracks/trackActions';
 import { createTrackLookup } from './tracks/trackLookup';
 import { createPressedPlay } from './tracks/pressedPlay';
 import { createComparisonView } from './compare/comparisonView';
+import { createHostResults } from './tracks/hostResults';
+import { createTrackLooks } from './tracks/trackLooks';
+import { createFrameQueue } from './common/frameQueue';
+import { createZoomDrag, toggleFrequencyScale } from './common/pressedSettings';
 import { createTrackSounds } from './tracks/trackSounds';
 import { createBottomBar } from './playback/bottomBar';
 import { createListenBand } from './playback/listenBand';
@@ -61,7 +65,6 @@ import { rangePopoverStrings } from '../../shared/i18n/strings';
 import { installHelpOverlay } from './common/helpOverlay';
 import { type GlobalShortcutAction } from './common/shortcuts';
 import { trackRowFigureId } from './tracks/trackCanvasIds';
-import { FOLDER_JOIN } from '../../shared/dataset/recordingTitles';
 import { attachPlotInteraction, FULL_PLOT_WINDOW } from './common/plotInteraction';
 import { attachHoverHints, createHintFooter, createTaskStatus, attachFocusHint } from './common/hintFooter';
 import { keyRouterFor } from '../shell/keyRouter';
@@ -92,7 +95,7 @@ import { trackLevelInput } from './compare/comparePanes';
 import { createComparedTracks } from './compare/comparedTracks';
 import { createComparisonReport } from './compare/comparisonReport';
 import { type RecipeDocument } from '../../shared/recipe/recipeSelection';
-import { LIGHT_THEME_BODY_SELECTORS, ROLE_COLORS, ownColor, useLightRoleColors } from '../../shared/gui/roleColors';
+import { LIGHT_THEME_BODY_SELECTORS, ownColor, useLightRoleColors } from '../../shared/gui/roleColors';
 import { useLightLevelColors } from '../shell/levelColours';
 import { createTrackStageMode, type TrackStageMode } from './compare/trackStageMode';
 import { LARGE_BASE, LARGE_BASE_S, withinUnasked } from './common/unaskedLimit';
@@ -109,7 +112,7 @@ import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
 import { createSampleOpening, type SampleOpening } from './common/sampleOpening';
 import { sampleSetText } from '../../shared/samples/sampleSetText';
-import type { ComparisonBootstrap, ComparisonTrackState, PersistedWebviewState, TrackId } from './common/types';
+import type { ComparisonBootstrap, PersistedWebviewState, TrackId } from './common/types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const { host: vscode, state: injectedState, strings: STR, window, document } = bootstrap;
     const state = normalizeRuntimeState(injectedState);
@@ -132,6 +135,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     testBridge.provide({ build: () => testSnapshots.build(), fallback: error => testSnapshots.fallback(error) });
     const requestAnimationFrame = window.requestAnimationFrame.bind(window);
     const cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
+    const frames = createFrameQueue(requestAnimationFrame, { all: renderAll, cursor: renderCursorLayers }), scheduleRender = frames.all;
     const performance = window.performance;
     const ResizeObserver = window.ResizeObserver;
     const isSelectionMode = state.mode === 'directory-selection' || vscode.selectionPanel === true;
@@ -242,6 +246,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     layout.onChange(pageLayout.follow);
     const trackStore = new TrackStore(state.results, () => ({ offsetSeconds: 0, hidden: false }));
     const tracks = createTrackLookup(trackStore, () => { scheduleRender(); testBridge.publishAfterFrame(); }, () => state.results);
+    /** The folder's table says a file's name and role, once it is made (the first tracks are drawn before it, and named again after: rowsBox.syncNames). */
+    let entryTitle: (path: string) => string = () => '', trackRole: (filePath: string) => RoleChipRole | undefined = () => undefined;
+    const looks = createTrackLooks({ recordAt: tracks.recordAt, entryTitle: path => entryTitle(path), role: path => stageMode?.role(path) });
     const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url));
     const sounds = createTrackSounds({
         document, strings: STR, trackStore, bandAudio,
@@ -269,31 +276,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** Set once the tile view exists (below). */
     let tilePanel: TilePanel | undefined = undefined;
     let trendPanel: TrendPanel | undefined = undefined;
-    /** What the next frame draws: everything, or only the cursor (a playback frame where nothing else moved). */
-    let pendingRender: 'all' | 'cursor' | null = null;
-    function requestRenderFrame(kind: 'all' | 'cursor') {
-        const queued = pendingRender !== null;
-        if (pendingRender !== 'all') pendingRender = kind;
-        if (queued) {
-            return;
-        }
-        requestAnimationFrame(function () {
-            const next = pendingRender;
-            pendingRender = null;
-            if (next === 'cursor') renderCursorLayers();
-            else renderAll();
-        });
-    }
-    function scheduleRender() {
-        requestRenderFrame('all');
-    }
-    /**
-     * Only the cursor lines are drawn again: the waveform canvases (the cursor is drawn into them) and the
-     * spectrograms' overlays. Repainting every axis, the ruler and the rest each playback frame kept the main thread busy.
-     */
-    function scheduleCursorRender() {
-        requestRenderFrame('cursor');
-    }
     function emitSpectrumZoom() {
         runtimeEvents.emit(() => ({
             type: 'spectrum-zoom',
@@ -323,26 +305,12 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // 'stage': every lane draws one step of the scan Recipe (trackStageMode.ts); it is not kept across sessions.
     /** The steps mode (created once the entry table it reads its Recipe from exists). */
     let stageMode: TrackStageMode | null = null;
-    /** A track's role from the entry table's slots (set once the table exists; tracks drawn before it have none). */
-    let trackRole: (filePath: string) => RoleChipRole | undefined = () => undefined;
     /** What a channel's levels are of (unit, reference, the reference's name): channels of another are on another scale (R4). */
     const levelOf = (ch: ChannelSummary | undefined): string => levelKeyOf(trackLevelInput([ch], undefined));
     const linkedScales = createLinkedScales({
         document, trackStore, on: persistedWebviewState.linkScales === true,
         changed(on) { persistWebviewState({ linkScales: on }); scheduleRender(); cursorAnswers.schedule('immediate'); },
     });
-    /** Every figure's frequency axis to the other scale: each Figure draws again on it, and the setting is kept. */
-    function toggleFrequencyScale(): void {
-        const next = figures.frequencyScale() === 'log' ? 'linear' : 'log';
-        figures.setFrequencyScale(next);
-        persistWebviewState({ frequencyScale: next });
-        // A tile's picture is kept for one scale: the tiles ask for the other's.
-        tilePanel?.refresh();
-        for (const button of Array.from(document.querySelectorAll<HTMLElement>('[data-action="frequency-scale"]'))) {
-            button.setAttribute('data-frequency-scale', next);
-            button.textContent = next === 'linear' ? STR.btnFrequencyLinear : STR.btnFrequencyLog;
-        }
-    }
     const spectrumBands = createSpectrumBands({
         document, strings: STR, initial: persistedWebviewState.spectrumBandsPerOctave, paired: () => !!pairPanel.reference,
         changed(next) {
@@ -356,7 +324,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const waveformView = new WaveformView();
     const viewState = new LaneViewState({
         scheduleRender,
-        scheduleCursorRender,
+        scheduleCursorRender: frames.cursor,
         showTime: updateCursorDisplay,
         loopChanged() {
             bottom.controls?.sync();
@@ -391,7 +359,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** The room between a row's two lanes: the split's height (comparisonDocument.ts `.track-split`). */
     const ROW_SPLIT_PX = 5;
     const shownRows = createShownRows({
-        document, strings: STR, trackStore, titleOf, seriesName: spectrumSeriesLabel, colourOf: trackColor, zoom: waveformView, layout,
+        document, strings: STR, trackStore, titleOf: looks.title, seriesName: looks.channel, colourOf: looks.colour, zoom: waveformView, layout,
         away: compareView.shown,
         autoStft: () => spectrogramSettings.settings.auto,
     });
@@ -416,6 +384,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         said: emitWaveformZoom,
         redraw: scheduleRender,
     });
+    const zoomDrag = createZoomDrag(document, on => { if (on) hintFooter.show(STR.hintZoomDragRows); else hintFooter.clearIfShowing(STR.hintZoomDragRows); });
     /** A row's failed asking is asked again by the store's rule: the rows are shown again once its pause is over. */
     const rowFailures = createFailureHold(() => Date.now(), () => scheduleRender());
     const rowsScreen = createTrackRowsScreen({
@@ -444,8 +413,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         band: hz => listenBand.pick(hz),
         listen: () => listenBand.now(),
-        picksRange: () => !zoomDragging,
-        dragZoomed: () => setZoomDragging(false),
+        picksRange: () => !zoomDrag.on(),
+        dragZoomed: zoomDrag.end,
         loopNow: () => viewState.loop,
         adjusting: (on, row) => listenedFrame.adjusting(on, row ? row.id as TrackId : null),
         offset: row => tracks.runtimeAt(row.index).offsetSeconds,
@@ -454,7 +423,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         layer: (row, channel, lanes) => rowLayer(row, channel, lanes),
         says: (said, reason, row) => row.changed ? STR.sourceChangedLane
             : said === 'failed' ? spectrogramFailureText(STR, reason ?? '') : said === 'too-large' ? STR.rowTooLarge : said === 'too-short' ? STR.rowTooShort : STR.spectrogramLoading,
-        hint: where => { if (where) hintFooter.show(where === 'colour' ? STR.hintSpectrogramColorbar : where === 'axis' ? STR.compareHintAxis : zoomDragging ? STR.hintZoomDragRows : (layout.touchPlays ? STR.hintRowClickPlays : STR.hintRowClickPlaces) + ' / ' + STR.hintRowDrag + ' / ' + STR.hintDoubleClickResetZoom + ' / ' + STR.hintWheelGestures); else hintFooter.clear(); },
+        hint: where => { if (where) hintFooter.show(where === 'colour' ? STR.hintSpectrogramColorbar : where === 'axis' ? STR.compareHintAxis : zoomDrag.on() ? STR.hintZoomDragRows : (layout.touchPlays ? STR.hintRowClickPlays : STR.hintRowClickPlaces) + ' / ' + STR.hintRowDrag + ' / ' + STR.hintDoubleClickResetZoom + ' / ' + STR.hintWheelGestures); else hintFooter.clear(); },
         drawn: () => testBridge.publishAfterFrame(),
         widthChanged: () => { if (!compareView.shown()) rowsWindow.drawRuler(); },
         failures: rowFailures,
@@ -487,22 +456,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     /** A sample set's opening on its way (made below, with the messages): the cursor spectrum's picture may be what it waits for. */
     let pendingSampleOpening: SampleOpening | null = null;
-    /**
-     * A plain drag on a row places what is listened to (its loop, and on the spectrogram its band); the toolbar's Zoom
-     * is armed while this is true: the next plain drag on a row zooms into its box instead, as an Alt+drag does at any
-     * time. The zoom ends it, as do Esc and the button again. The rows ask it at each press.
-     */
-    let zoomDragging = false;
-    function setZoomDragging(next: boolean): void {
-        if (zoomDragging === next) return;
-        zoomDragging = next;
-        document.body.classList.toggle('zoom-dragging', next);
-        for (const button of Array.from(document.querySelectorAll<HTMLElement>('[data-action="zoom-drag"]'))) {
-            button.classList.toggle('is-active', next);
-            button.setAttribute('aria-pressed', String(next));
-        }
-        if (next) hintFooter.show(STR.hintZoomDragRows); else hintFooter.clearIfShowing(STR.hintZoomDragRows);
-    }
     const listenBand = createListenBand({
         audio: bandAudio,
         changing: next => listenedFrame.bandChanging(next),
@@ -585,8 +538,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                         calibrationSignature: record.result.calibrationSignature,
                         channelIndex,
                         offsetSeconds: record.runtime.offsetSeconds,
-                        label: spectrumReadoutTrackLabel(record.result, channelIndex),
-                        color: trackColor(record.protocolIndex),
+                        label: looks.short(record.result, channelIndex),
+                        color: looks.colour(record.protocolIndex),
                     };
                 });
             });
@@ -631,7 +584,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         trackOf: tracks.ofAnswer,
         zoomed: emitSpectrumZoom,
         refresh: refreshSpectrumViews,
-        drawLanes: requestRenderFrame,
+        drawLanes: frames.ask,
         answered: () => testBridge.publishAfterFrame(),
     });
     const spectrumPanel = createCursorSpectrumPanel({
@@ -642,8 +595,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         listenBand: () => listenBand.now(),
         banded: x => listenBand.pick(x),
         fitHeight: pageLayout.fitSpectrum,
-        nameOf: (record, channel) => spectrumSeriesLabel(record.result, channel),
-        colourOf: record => trackColor(record.protocolIndex),
+        nameOf: (record, channel) => looks.channel(record.result, channel),
+        colourOf: record => looks.colour(record.protocolIndex),
         settingsRange: spectrumSettingsRange,
         ranged(x) { pairPanel.across(x); emitSpectrumZoom(); },
         read(hz) { pairPanel.follow(hz); },
@@ -654,19 +607,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function currentSettingsSignature() {
         return spectrogramSettings.dataSignature;
     }
-    /** The entry's name for a file, once the entry is made (the first tracks are drawn before it, and named again after: rowsBox.syncNames). */
-    let entryTitle: (path: string) => string = () => '';
-    /** A track's name as every screen writes it: with its folder where another opened recording has the same name. */
-    function titleOf(result: Pick<ComparisonTrackState, 'fileName' | 'filePath'>): string {
-        const title = entryTitle(result.filePath);
-        // The entry names a file by its path; a host that names it otherwise (the browser build) keeps its own name.
-        return title.includes(FOLDER_JOIN) ? title : result.fileName ?? '';
-    }
-    function spectrumReadoutTrackLabel(result: ComparisonTrackState, channelIndex: number) {
-        const channels = channelsForResult(result);
-        const name = result ? titleOf(result) : '';
-        return channels.length > 1 ? name + ' ' + channelLabel(result, channelIndex) : name;
-    }
     /** The range the spectrogram's display settings give the spectra too: a typed dB range (the first level's), a top frequency. */
     function spectrumSettingsRange(): SettingsRange {
         const display = spectrogramSettings.display;
@@ -676,20 +616,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             ...(display.dbMin != null || display.dbMax != null ? { up: [display.dbMin ?? null, display.dbMax ?? null] as const } : {}),
         };
     }
-    function trackColor(i: number) {
-        // Its role from the entry table's slots (base blue, slots 1–3); a recording without one has its own colour, as in Compare.
-        const filePath = state.results[i]?.filePath;
-        const role = filePath && stageMode ? stageMode.role(filePath) : undefined;
-        return (role !== undefined ? ROLE_COLORS[role] : undefined) || trackOwnColor(i);
-    }
-    /** The track's own colour, which it has without a role: given when the track comes in, kept as tracks come and go. */
-    function trackOwnColor(i: number): string {
-        return ownColor(tracks.runtimeAt(i).ownColorIndex ?? i);
-    }
     const rowsBox = createTrackRowsBox({
-        document, strings: STR, trackStore, titleOf,
+        document, strings: STR, trackStore, titleOf: looks.title,
         roleChip: {
-            html: (filePath, index) => roleChipHtml(filePath, trackRole(filePath), index !== null ? trackOwnColor(index) : ownColor(0), STR),
+            html: (filePath, index) => roleChipHtml(filePath, trackRole(filePath), index !== null ? looks.own(index) : ownColor(0), STR),
             shown(filePath) { const role = trackRole(filePath); return { slot: String(role?.slot ?? ''), text: roleChipText(role) }; },
         },
         // The cursor spectra are drawn in each track's role colour: repaint them (without asking for slices) when a role changes.
@@ -839,7 +769,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // As its track is drawn: its role's colour, else its own (undefined for a file not shown as a track).
             const trackId = trackStore.activeIds().find(id => trackStore.require(id).result.filePath === filePath);
             const index = trackId ? trackStore.protocolIndexForId(trackId) : null;
-            return index !== null ? trackColor(index) : undefined;
+            return index !== null ? looks.colour(index) : undefined;
         },
         setHidden(filePath, hidden) {
             const record = tracks.ofFile(filePath);
@@ -974,7 +904,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         entryScreen.open(allSelectableFilePaths, state.rootPath, false, state.folderCsv);
     }
     const compared = createComparedTracks({
-        tracks: trackStore, comparison, entry: entryScreen, color: trackColor, offsets: tracks.offsets, peakTrack: tracks.peakTrack,
+        tracks: trackStore, comparison, entry: entryScreen, color: looks.colour, offsets: tracks.offsets, peakTrack: tracks.peakTrack,
         askPeak: (of, most) => regionPeaks.peak(of, most),
     });
     // The steps the comparison runs are bounded by the tracks it compares, as its step bar is, not by every file of the table.
@@ -1083,23 +1013,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         // (Files opened by themselves: no file buttons, and the row at the top is the switch's alone.)
         return '<div id="selection-toolbar"></div>' + buildResultsPane(STR.emptyAllExcluded);
-    }
-    /**
-     * The host's sources: the entry table in the side panel lists them; the tracks shown are chosen there. A folder
-     * opened starts with no tracks; files listed beside the current ones (added, dropped) keep the tracks shown.
-     */
-    function showDirectorySelection(rootPath: string, filePaths: string[], label = rootPath, newFolder = true) {
-        state.rootPath = rootPath;
-        // Another folder, or the list cleared: what was chosen, the region and the band were of the recordings before.
-        if (newFolder || !filePaths.length) {
-            chosenRecording.forget();
-            comparison.forgetRegion();
-            listenBand.set(null);
-        }
-        selection.showListing(label, filePaths, newFolder);
-        sources.listed();
-        if (newFolder) sources.offer();
-        scheduleRender();
     }
     function rebuildResultsPane() {
         const stacked = document.getElementById('stacked-wrap');
@@ -1211,7 +1124,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         holdForPage(attachClosingKeys(keyRouterFor(window), {
             document, layout, frame: listenedFrame, playback, covered: pageLayout.covered,
             foldList: () => sources.act('toggle-selection-sidebar'),
-            endZoomDrag() { const on = zoomDragging; setZoomDragging(false); return on; },
+            endZoomDrag: zoomDrag.end,
             restoreSpectrum: () => setSpectrumMaximized(false),
         }));
         attachExclusiveMenus(document.getElementById('toolbar'));
@@ -1333,11 +1246,16 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'toggle-spectrum-maximize': () => setSpectrumMaximized(!layout.spectrumMaximized),
             'toggle-follow-cursor': toggleFollowCursor,
             'link-scales': linkedScales.toggle,
-            'frequency-scale': toggleFrequencyScale,
+            'frequency-scale': () => toggleFrequencyScale(document, STR, figures.frequencyScale(), next => {
+                figures.setFrequencyScale(next);
+                persistWebviewState({ frequencyScale: next });
+                // A tile's picture is kept for one scale: the tiles ask for the other's.
+                tilePanel?.refresh();
+            }),
             'peak-marks': () => spectrumPanel.togglePeakMarks(),
             'harmonics-clear': () => spectrumPanel.clearHarmonics(),
             'listen-band-clear': () => listenBand.set(null),
-            'zoom-drag': () => setZoomDragging(!zoomDragging),
+            'zoom-drag': zoomDrag.toggle,
             'touch-plays': () => layout.setTouchPlays(!layout.touchPlays),
             'sample-note-close': () => sampleNote.show(null),
             'zoom-to-selection': rowsWindow.toSelection,
@@ -1375,7 +1293,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (!compareView.shown()) cursorAnswers.askEvery();
     }
     const exports = createTrackExports({
-        document, window, strings: STR, messaging, saving, announce, taskStatus, trackStore, titleOf,
+        document, window, strings: STR, messaging, saving, announce, taskStatus, trackStore, titleOf: looks.title,
         cursor: () => viewState.cursor,
         loop: () => viewState.loop,
         drawEveryRow: renderEveryLane,
@@ -1424,9 +1342,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (el) {
             el.textContent = formatClockTime(t);
         }
-    }
-    function spectrumSeriesLabel(result: ComparisonTrackState, channelIndex: number) {
-        return titleOf(result) + ' / ' + channelLabel(result, channelIndex);
     }
     function refreshSpectrumViews() {
         // The comparison hides the spectrum panel; it is drawn again on leaving it.
@@ -1510,6 +1425,21 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         shown: set => sampleNote.show(sampleSetText(set, STR).look),
     });
     pendingSampleOpening = sampleOpening;
+    const hostResults = createHostResults({
+        strings: STR, store: trackStore, selection, sources, announce, redraw: scheduleRender, busy: spectrogram.setBusy,
+        forgetChoices() { chosenRecording.forget(); comparison.forgetRegion(); listenBand.set(null); },
+        // A host drops a request whose source was cleared, so waiting for its answer would block every later cursor spectrum.
+        forgetAnswers() { cursorAnswers.invalidate(); cursorAnswers.abandon(); },
+        keep(results) { analysisId = createAnalysisId(); regionPeaks.clear(); state.results = results; },
+        rebuild(reordered) {
+            sounds.letGoneStop();
+            rebuildResultsPane();
+            if (reordered) sounds.replaceAll(() => rowsBox.audioHtml());
+            regionInView.keepTimes(false);
+            updateCursorDisplay(viewState.hover ?? viewState.cursor);
+        },
+        updated() { entryScreen.tracksChanged(); scheduleRender(); cursorAnswers.schedule('immediate'); testBridge.publishAfterFrame(); },
+    });
     messaging.onMessage(function (msg) {
         if (!msg) {
             return;
@@ -1525,7 +1455,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // Another folder (or the list cleared): an opening still on its way, and its note, were for the one before.
             sampleOpening.cancel();
             sampleNote.show(null);
-            showDirectorySelection(msg.rootPath, msg.filePaths, msg.rootLabel, !!msg.entry);
+            hostResults.listed(msg.filePaths, msg.rootLabel ?? msg.rootPath, !!msg.entry);
             // A folder opens on the entry table; files listed beside it (added, dropped) join its "added files" group.
             if (msg.entry && msg.filePaths.length) entryScreen.open(msg.filePaths, msg.rootPath, false, msg.csv);
             else entryScreen.addFiles(msg.filePaths);
@@ -1538,55 +1468,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (stageMode?.handle(msg) || entryScreen.handle(msg)) {
             return;
         }
-        if (msg.type === 'reanalyze-start') {
-            const cnt = typeof msg.count === 'number' ? msg.count : 0;
-            spectrogram.setBusy(true, STR.reanalyzingFiles.replace('{count}', String(cnt)));
-            return;
-        }
-        if (msg.type === 'reanalyze-end') {
-            spectrogram.setBusy(false);
-            return;
-        }
-        if (msg.type === 'analysis-file-progress') {
-            const progMsg = '(' + msg.current + '/' + msg.total + ') ' + (msg.fileName || '');
-            spectrogram.setBusy(true, progMsg);
-            return;
-        }
-        if (msg.type === 'analysis-update' && Array.isArray(msg.results)) {
-            applyAnalysisUpdate(msg.results, isSelectionMode ? msg.selectedFilePaths : undefined);
-        }
+        hostResults.received(msg, isSelectionMode);
     });
-    /** The host's new results: the tracks are rebuilt around them, keeping each track's identity and runtime state. */
-    function applyAnalysisUpdate(results: ComparisonTrackState[], hostSelectedFilePaths: string[] | undefined) {
-        selection.noteAnswer(results.map(result => result.filePath), hostSelectedFilePaths);
-        if (hostSelectedFilePaths) {
-            // A file the host newly selects (opened again with the picker after its track was taken off) is shown
-            // again; one it still reports from before (an update that crossed the removal) stays off.
-            const shownByHost = selection.adoptHostSelection(hostSelectedFilePaths);
-            for (const path of shownByHost) trackStore.allowExplicitSelection(path);
-            // (Such as a sample's: there is something to see now, which the list opened by itself would cover.)
-            if (shownByHost.length) sources.shown();
-            sources.countListed();
-        }
-        spectrogram.setBusy(false);
-        cursorAnswers.invalidate();
-        // A host drops a request whose source was cleared, so waiting for its answer would block every later cursor spectrum.
-        cursorAnswers.abandon();
-        const update = trackStore.applyAnalysisUpdate(results);
-        analysisId = createAnalysisId();
-        regionPeaks.clear();
-        state.results = update.results;
-        sounds.letGoneStop();
-        rebuildResultsPane();
-        if (update.protocolOrderChanged) sounds.replaceAll(() => rowsBox.audioHtml());
-        regionInView.keepTimes(false);
-        updateCursorDisplay(viewState.hover ?? viewState.cursor);
-        announce((STR.announceAnalysisDone || 'Analysis complete: {count} tracks').replace('{count}', String(state.results.length)));
-        entryScreen.tracksChanged();
-        scheduleRender();
-        cursorAnswers.schedule('immediate');
-        testBridge.publishAfterFrame();
-    }
     ensureCalibrationStyles(document);
 }
 
