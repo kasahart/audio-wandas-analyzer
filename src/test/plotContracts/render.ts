@@ -22,7 +22,7 @@ export function renderContractDoc(): string {
         '- 描くために間引いた点は、図のサービスの絵（`Figure…` の型）だけにあります。webview では型 `FigureDrawn`（`protocol_schema.py` の `x-drawn` から作る）で、計算・比較・文字にすることをコンパイラが拒み、`src/webview/figure/` だけが import できます（ESLint、`src/test/figureImportRules.test.ts`）。webview は測定データを持たず、読み値・見出し・書き出しの数はどれも処理部が全データから答えたものです。処理部では、間引いた点を作るのは `figures/thinning.py`、送るのは `figures/picture.py` だけで、`scripts/check_figure_imports.py` が確かめます。',
         '- 処理部のプロトコル（`protocol_schema.py` から作る `backendProtocolSchema.ts`）の結果の数のフィールドが、すべて表の行か、画面に出ない理由（`schema.ts`）に対応していること。',
         '- 出どころが全データの行は、全データと描いた点が違うデータで確かめるテスト（表の ◆）を挙げること。挙げていない行は穴です。',
-        '- 規則が認める例外（`exception`）は、`display-rules.md` のその規則にその文がそのまま書いてあること。',
+        '- 規則が認める例外（`exception`）は、`display-rules.md` か詳しい文書（`display-rules/`）のその規則にその文がそのまま書いてあること。',
         '- テストのない行、間引いた点から求める行、軸の名前に量・単位・基準が欠ける行、全データと描いた点を区別するテストのない行は「穴」（gap）で、グラフごとの `knownGaps` と一致し、どの穴もこれらのどれかで止まっていること。穴の数は `GAP_CEILING` 以下で、減らす方向にだけ変えます。',
         '',
         '重さ：P1 は間引いた点から求めた数がそのまま出るもの、P2 は確かめていないか近似のもの、P3 は見た目や書き方だけのものです。「作業中」は、その行を変えているほかのブランチです（この表は main の今を書いています）。',

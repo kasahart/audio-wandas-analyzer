@@ -1,29 +1,38 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { detailsFile, displayRules } from './helpers/displayRules';
 import { namedTest, testProblem } from './namedTest';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
-const rulesPath = path.join(repoRoot, 'docs', 'display-rules.md');
+const MAIN = 'docs/display-rules.md';
+/** The most characters docs/display-rules.md may have. It only goes down: every change of a chart starts with reading it. */
+const MOST_CHARACTERS = 6900;
 
 interface Rule { id: string; tests: Array<{ file: string; name: string }>; pending: boolean }
 
 function rules(): Rule[] {
-    const found: Rule[] = [];
-    for (const line of readFileSync(rulesPath, 'utf8').split('\n')) {
-        const heading = /^## (R\d+) /.exec(line);
-        if (heading) {
-            found.push({ id: heading[1], tests: [], pending: false });
-            continue;
-        }
-        const rule = found[found.length - 1];
-        const listed = /^- テスト: `([^`]+)` › (.+)$/.exec(line);
-        if (rule && listed) rule.tests.push({ file: listed[1], name: listed[2].trim() });
-        if (rule && line.startsWith('- 未: ')) rule.pending = true;
-    }
-    return found;
+    return displayRules().map(({ id, short, details }) => {
+        const lines = `${short}\n${details}`.split('\n');
+        const listed = lines.map(line => /^- テスト: `([^`]+)` › (.+)$/.exec(line)).filter(found => found !== null);
+        return { id, tests: listed.map(found => ({ file: found[1], name: found[2].trim() })), pending: lines.some(line => line.startsWith('- 未: ')) };
+    });
 }
+
+test('the rules are short enough to be read before any change of a chart: what, why, a test, and where the details are (#1255)', () => {
+    const characters = readFileSync(path.join(repoRoot, MAIN), 'utf8').length;
+    assert.ok(characters <= MOST_CHARACTERS, `Rule: ${MAIN} says what each rule holds and why, and only gets shorter: it has ${characters} characters, ${MOST_CHARACTERS} at most. `
+        + 'Fix: write what one screen does, and its tests, in the rule\'s own file under docs/display-rules/. MOST_CHARACTERS in src/test/displayRules.test.ts goes up only for a new rule.');
+    const found = displayRules();
+    for (const { id, short, details } of found) {
+        const name = detailsFile(id);
+        assert.ok(short.includes(`(${name.replace('docs/', '')})`), `Rule: a rule links to its details. Fix: ${MAIN}, ${id}: add the link to ${name}`);
+        assert.ok(short.includes('- 理由: '), `Rule: a rule says why. Fix: ${MAIN}, ${id}: add 理由`);
+        assert.equal(details.split('\n')[0], `# ${short.split('\n')[0].slice(3)}`, `Rule: a rule has one name. Fix: the heading of ${name}`);
+    }
+    assert.deepEqual(readdirSync(path.join(repoRoot, 'docs', 'display-rules')).sort(), found.map(({ id }) => path.basename(detailsFile(id))), `Rule: every file under docs/display-rules/ is a rule's. Fix: ${MAIN}`);
+});
 
 test('every display rule is numbered in order and names at least one test', () => {
     const found = rules();
@@ -70,5 +79,5 @@ test('a named test\'s body ends where its own call or def does, at any indent, s
 
 /** Every rule's screens and Frame kinds are reached by its tests: a rule is never left marked 未 (not yet checked). */
 test('no display rule is marked 未: each is checked on every screen and Frame kind it names', () => {
-    assert.deepEqual(rules().filter(rule => rule.pending).map(rule => rule.id), [], 'docs/display-rules.md marks these rules 未');
+    assert.deepEqual(rules().filter(rule => rule.pending).map(rule => rule.id), [], 'docs/display-rules/ marks these rules 未');
 });
