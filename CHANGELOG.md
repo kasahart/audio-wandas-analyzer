@@ -2,6 +2,12 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**Fixed**
+
+- **A long recording opens on Tracks with far less memory.** Its overview and waveform took several times the recording's own size (a 3 h stereo recording could be stopped by the system); they are now worked through in parts. Every value is the same as before (#1219).
+
 ## 0.4.0
 
 **New**
