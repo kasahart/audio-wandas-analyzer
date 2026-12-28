@@ -48,7 +48,7 @@ test('results pane marks the selected spectrum kind as pressed', () => {
 test('track audio element carries the track id and escaped source', () => {
     assert.equal(
         trackAudioHtml('track-2', 1, 'vscode-resource:/a&b.wav'),
-        '<audio id="track-audio-1" data-track-id="track-2" preload="metadata" crossorigin="anonymous" src="vscode-resource:/a&amp;b.wav"></audio>',
+        '<audio id="track-audio-1" data-track-id="track-2" preload="none" crossorigin="anonymous" src="vscode-resource:/a&amp;b.wav"></audio>',
     );
 });
 
