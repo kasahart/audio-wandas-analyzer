@@ -16,7 +16,9 @@ from typing import Any
 
 import numpy as np
 import pytest
+import soundfile as sf
 
+from services import analysis_engine
 from services.analysis_engine import AnalysisEngine, compute_spectrogram
 from services.analysis_service import AnalysisService
 from services.analyzer import resolve_stft_params
@@ -48,6 +50,35 @@ def test_the_samples_kept_are_the_recordings_own_and_are_made_once(service: Anal
     again = service.track_answers(SOUND, spectrogram=False)
     assert again["channels"] == answers["channels"]
     assert all(STORE.get(channel["signal"]) is kept[index] for index, channel in enumerate(again["channels"]))
+
+
+def test_a_recording_read_in_parts_gives_the_same_samples_extents_and_facts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    samples = np.random.default_rng(3).uniform(-0.9, 0.9, (30_011, 2)).astype(np.float32)
+    samples[[100, 9_000, 9_001, 30_010], 0] = 1.0  # at full scale in three parts of the four
+    samples[20_000, 1] = -0.95
+    sf.write(tmp_path / "long.wav", samples, 8000, subtype="FLOAT")
+
+    def answers() -> tuple[object, list[SignalData]]:
+        STORE.clear()
+        EXTENTS.clear()
+        service = AnalysisService(AnalysisEngine())
+        channels = service.track_answers(tmp_path / "long.wav")["channels"]
+        signals = [STORE.get(channel["signal"]) for channel in channels]
+        extents = [EXTENTS.get(channel["signalExtent"]) for channel in channels]
+        held = [answer for answer in (*signals, *extents) if isinstance(answer, SignalData)]
+        assert len(held) == 4
+        return service.analyze(tmp_path / "long.wav")["channels"], held
+
+    facts, whole = answers()
+    monkeypatch.setattr(analysis_engine, "PART_SAMPLES", 2 * 8_000)
+    facts_of_parts, parts = answers()
+    assert facts_of_parts == facts
+    for one, other in zip(parts, whole, strict=True):
+        assert one.values.dtype == other.values.dtype and one.values.tobytes() == other.values.tobytes()
+    np.testing.assert_array_equal(parts[0].values, samples[:, 0])
+    np.testing.assert_array_equal(parts[3].values, [samples[:, 1].min(), samples[:, 1].max()])
 
 
 def test_the_levels_kept_are_every_cell_of_the_whole_files_stft(service: AnalysisService) -> None:

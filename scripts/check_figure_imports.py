@@ -60,6 +60,7 @@ FRAME_ARRAYS = frozenset(
 #: The services that read their own Frames for answers outside the comparison and the figure service (rule R).
 FRAME_READERS = {
     "frames/stage_view.py": "read_frame: the one reading for the comparison and the figure service",
+    "services/analysis_engine.py": "a long recording worked through in parts: its samples and its STFT (#1219)",
     "services/analysis_service.py": "the Tracks rows' samples and STFT levels, the region peak, the WAV export",
     "services/analyzer.py": "a recording's summary: each channel's peak, raw and calibrated",
     "services/calibration_profile.py": "the calibration's peak check of the source samples",
