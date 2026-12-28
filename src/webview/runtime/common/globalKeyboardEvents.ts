@@ -42,3 +42,20 @@ export function attachGlobalKeyboardListeners<A extends FocusedElementLike>(rout
     }
     return removeKeys;
 }
+
+/**
+ * VS Code gives its menu bar the focus when Alt goes down and up with nothing between, and a page's mouse is not
+ * forwarded to it: after an Alt+drag the next key (R, Space) went to the menus (#1206). A press or a release of the
+ * pointer with Alt held therefore sends a key that does nothing, which VS Code takes for Alt being used.
+ */
+export function keepAltDragFromMenuBar(view: Window & Pick<typeof globalThis, 'KeyboardEvent'>): () => void {
+    const used = (event: MouseEvent): void => {
+        if (event.altKey) view.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Unidentified', altKey: true }));
+    };
+    view.addEventListener('pointerdown', used, true);
+    view.addEventListener('pointerup', used, true);
+    return () => {
+        view.removeEventListener('pointerdown', used, true);
+        view.removeEventListener('pointerup', used, true);
+    };
+}

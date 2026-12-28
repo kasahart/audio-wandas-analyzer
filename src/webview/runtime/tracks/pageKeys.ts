@@ -5,7 +5,7 @@
  */
 import type { KeyRouter } from '../../shell/keyRouter';
 import { eventTarget } from '../common/domAdapter';
-import { attachGlobalKeyboardListeners } from '../common/globalKeyboardEvents';
+import { attachGlobalKeyboardListeners, keepAltDragFromMenuBar } from '../common/globalKeyboardEvents';
 import type { LayoutSettings } from '../common/layoutSettings';
 import { arrowCursorStep, isTextEntryTag, type GlobalShortcutAction } from '../common/shortcuts';
 import { plotUnderPointer } from '../common/trackPointerEvents';
@@ -99,9 +99,11 @@ export interface TrackKeysDeps {
     askAtCursor(): void;
 }
 
-/** The tracks' keys, at the back of every other. */
+/** The tracks' keys, at the back of every other; and Alt+drag on any plot leaves the keyboard in the page. */
 export function attachTrackKeys(router: Pick<KeyRouter, 'add'>, deps: TrackKeysDeps): () => void {
-    return attachGlobalKeyboardListeners(router, deps.document, {
+    const view = deps.document.defaultView;
+    const releaseAlt = view ? keepAltDragFromMenuBar(view) : undefined;
+    const removeKeys = attachGlobalKeyboardListeners(router, deps.document, {
         helpOverlay: () => deps.document.getElementById('help-overlay'),
         runShortcut: deps.act,
         togglePlayback(target, active) {
@@ -129,4 +131,5 @@ export function attachTrackKeys(router: Pick<KeyRouter, 'add'>, deps: TrackKeysD
         },
         arrowReleased: () => deps.askAtCursor(),
     });
+    return () => { removeKeys(); releaseAlt?.(); };
 }

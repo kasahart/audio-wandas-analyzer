@@ -215,11 +215,18 @@ test('a click, a box and Shift+drag on a row are the screen\'s cursor, time on s
     // A box from a quarter to a half across the waveform: the time on screen, on both lanes.
     const half = await pointOnLane(page, ROW, 'wave', 0.5, 0.9);
     await page.mouse.move(quarter.x, quarter.y - 10);
+    await page.evaluate(() => {
+        const seen: string[] = [];
+        Object.assign(window, { altKeys: seen });
+        for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, event => seen.push(`${type} ${event.key}`));
+    });
     await page.keyboard.down('Alt');
     await page.mouse.down();
     await page.mouse.move(half.x, half.y, { steps: 4 });
     await page.mouse.up();
     await page.keyboard.up('Alt');
+    // Another key between Alt down and up: VS Code does not take the drag for a press of Alt alone, its menu bar's key (#1206).
+    expect(await page.evaluate(() => (window as unknown as { altKeys: string[] }).altKeys)).toEqual(['keydown Alt', 'keydown Unidentified', 'keydown Unidentified', 'keyup Alt']);
     await expect.poll(async () => (await seenFigure(page, ROW)).lanes[1].range?.x.map(end => Math.round(end * 100) / 100), { timeout: 15_000, message: 'both lanes show the box\'s time' }).toEqual([0.5, 1]);
     const zoomed = await drawnRow(page);
     expect(zoomed.lanes[0].range?.x.map(end => Math.round(end * 100) / 100)).toEqual([0.5, 1]);
