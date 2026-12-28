@@ -87,6 +87,18 @@ test('a CSV signal is a recording of the folder, and one written again since is 
     assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav', 'log.csv'], ['a.wav', 'log.csv'], ['a.wav']], `${FIX}: isRecording()`);
 });
 
+test('a CSV of values stays out of a request that was still reading when the folder is listed again', async () => {
+    const scores = 'file,score\na.wav,1\nb.wav,2\n', files = ['a.wav', 'one.csv', 'two.csv', 'three.csv'].map(name => path.join(FOLDER, name));
+    // (The new listing comes at every point of the first request's reading.)
+    for (let later = 0; later < 40; later += 1) {
+        const h = host({ files, heads: { 'one.csv': scores, 'two.csv': scores, 'three.csv': scores } });
+        const first = h.summary.handle(ask('start'));
+        for (let tick = 0; tick < later; tick += 1) await Promise.resolve();
+        await Promise.all([first, h.summary.handle(ask('plan'))]);
+        assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav'], ['a.wav']], `Fix: relist(), recordings() in src/extension/summaryHost.ts (${later})`);
+    }
+});
+
 test('status and stop ask after the update this panel started, and say there is none before one was', async () => {
     const h = host();
     assert.deepEqual(await h.summary.handle(ask('status')), {});

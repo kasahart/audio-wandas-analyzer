@@ -22,6 +22,8 @@ test('a CSV of evenly spaced times and numbers is a recording: a channel a colum
 test('times rounded as they were written are still even, and name no rate', () => {
     assert.deepEqual(probe(signal(300, 48_000, at => (at / 48_000).toFixed(6))), { channels: 2 }, FIX);
     assert.deepEqual(probe(signal(300, 48_000, at => (at / 48_000).toFixed(5))), { channels: 2 }, FIX);
+    assert.deepEqual(probe(signal(300, 48_000, at => (at / 48_000).toExponential(4))), { channels: 2 }, FIX);
+    assert.deepEqual(probe(signal(300, 48_000, at => (at / 48_000).toExponential(18))), { channels: 2, sampleRate: 48_000, durationS: 300 / 48_000 }, `as numpy writes them. ${FIX}`);
 });
 
 test('a CSV of values is a table: names, dates, uneven or repeated numbers in the first column, or words in another', () => {
@@ -31,6 +33,7 @@ test('a CSV of values is a table: names, dates, uneven or repeated numbers in th
         'score,rpm\n0.1,900\n0.9,900\n0.2,1200\n',
         'rpm,score\n900,0.1\n900,0.2\n1200,0.4\n',
         'rpm,score\n900,0.1\n1200,0.2\n3000,0.4\n3100,0.4\n',
+        'eps,loss\n1e-4,0.8\n1e-3,0.4\n1e-2,0.2\n', 'eps,loss\n1e-3,1\n2e-3,2\n5e-3,3\n1e-2,4\n',
         'time,x\n0,1\n1,na\n2,off\n', 'id,file\n1,a.wav\n2,b.wav\n3,c.wav\n',
         'time\n0\n1\n2\n', 'a;b\n0;1\n1;2\n', 'time,x\n0,1\n', 'time,x\n0,\n1,\n', '',
     ]) assert.deepEqual(probe(text), { table: true }, `${JSON.stringify(text)}. ${FIX}`);

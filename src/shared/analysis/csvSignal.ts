@@ -29,7 +29,11 @@ const NO_VALUE = /^(?:NA|N\/A|n\/a|NULL|null|None|<NA>|#NA|#N\/A(?: N\/A)?|-?1\.
 /** No finite number: its number reader takes these in any letters (printf's %E writes NAN and INF). */
 const NOT_FINITE = /^[+-]?(?:nan|inf(?:inity)?)$/i;
 const isBlank = (cell: string): boolean => NO_VALUE.test(cell) || NOT_FINITE.test(cell);
-const decimalsOf = (cell: string): number => (/^[^.eE]*\.(\d*)$/.exec(cell)?.[1].length ?? 0);
+/** The place of the last digit written, and whether by an exponent ("1.25e-3": 5 decimals). */
+function lastDigitOf(cell: string): { decimals: number; exponent: boolean } {
+    const [, decimals = '', exponent] = /^[^.eE]*(?:\.(\d*))?(?:[eE](.*))?$/.exec(cell) ?? [];
+    return { decimals: decimals.length - Number(exponent ?? 0), exponent: exponent !== undefined };
+}
 
 /** `whole`: these bytes are all of the file; else its last line may be cut and is left out. */
 export function probeCsv(bytes: Uint8Array, whole: boolean): ChannelProbe {
@@ -45,10 +49,12 @@ export function probeCsv(bytes: Uint8Array, whole: boolean): ChannelProbe {
     const interval = (times[times.length - 1] - times[0]) / (times.length - 1);
     const steps = times.slice(1).map((time, at) => time - times[at]);
     if (!(interval > 0) || steps.some(step => step <= 0)) return { table: true };
-    // Times written with few decimals lie off the grid by as much as their last digit.
-    const digit = 10 ** -Math.max(...rows.map(([time]) => decimalsOf(time)));
-    const allowed = Math.max(MOST_OFF_GRID * interval, Math.min(digit, interval));
-    if (times.some((time, at) => Math.abs(time - times[0] - at * interval) > allowed * (1 + EVEN))) return { table: true };
+    // Times written with few decimals lie off the grid by as much as their last digit: the finest one of the column (0.5 is
+    // 0.500 beside 0.125), or with an exponent each time's own (1e-3 beside 1e-2).
+    const digits = rows.map(([time]) => lastDigitOf(time));
+    const finest = Math.max(0, ...digits.filter(digit => !digit.exponent).map(digit => digit.decimals));
+    const allowed = digits.map(digit => Math.max(MOST_OFF_GRID * interval, Math.min(10 ** -(digit.exponent ? digit.decimals : finest), interval)));
+    if (times.some((time, at) => Math.abs(time - times[0] - at * interval) > allowed[at] * (1 + EVEN))) return { table: true };
     const probe = { channels: names.length - 1 };
     // A rate is named only where the times say it: rounded ones give it no better than the whole file does.
     if (steps.some(step => Math.abs(step - interval) > EVEN * interval)) return probe;
