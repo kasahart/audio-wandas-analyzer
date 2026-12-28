@@ -1858,9 +1858,38 @@ def test_cancel_drops_a_queued_request(monkeypatch, capsys):
 
     main(FakeService(), workers=1, drain=True)  # type: ignore[arg-type]
 
-    responses = _replies(capsys.readouterr().out)
-    assert [response["requestId"] for response in responses] == ["first"]
+    out = capsys.readouterr().out
+    assert [response["requestId"] for response in _replies(out)] == ["first"]
     assert "b.wav" not in calls
+    # The host keeps the file of a request it gave up on until it is told of its end, also of one that never began.
+    about = [m["type"] for m in map(json.loads, out.splitlines()) if m.get("requestId") == "queued"]
+    assert about == ["dropped"]
+
+
+def test_a_request_cancelled_as_a_worker_takes_it_still_says_that_it_began(capsys):
+    from backend_server import _Lanes, _run
+
+    taken = threading.Event()
+    proceed = threading.Event()
+
+    class FakeService:
+        def analyze(self, file_path, **_options):
+            return {"filePath": file_path}
+
+    def run(job):
+        taken.set()
+        assert proceed.wait(10)
+        _run({"cmd": "analyze", "requestId": "r1", "filePath": "a.wav"}, job, FakeService())  # type: ignore[arg-type]
+
+    lanes = _Lanes(1)
+    lanes.submit("r1", frozenset({"a"}), run)
+    assert taken.wait(10)
+    assert lanes.cancel(["r1"]) == [], "a request a worker has taken runs to its end"
+    proceed.set()
+    lanes.close(drain=True)
+
+    messages = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [message["type"] for message in messages] == ["started", "dropped"]
 
 
 def test_a_cancelled_running_request_sends_no_reply(capsys):
@@ -1883,7 +1912,10 @@ def test_a_cancelled_running_request_sends_no_reply(capsys):
     proceed.set()
     lanes.close(drain=True)
 
-    assert _replies(capsys.readouterr().out) == []
+    out = capsys.readouterr().out
+    assert _replies(out) == []
+    # The host is told when it has ended: until then its file may be what the memory goes to.
+    assert json.loads(out.splitlines()[-1]) == {"type": "dropped", "requestId": "r1"}
 
 
 def test_a_request_queued_behind_a_barrier_reports_started_only_when_it_runs(monkeypatch, capsys):

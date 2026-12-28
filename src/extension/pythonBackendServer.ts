@@ -16,6 +16,7 @@ import {
     type BackendDiagnostic,
 } from './backendIpc';
 import {
+    BackendKilledError,
     parseBackendNotification,
     parseBackendResult,
     PendingBackendRequests,
@@ -58,6 +59,10 @@ export class PythonBackendServer extends AnalysisClient {
     private readonly abandoned = new Set<string>();
     /** Arms a pending request's timeout once Python reports that a worker has begun it. */
     private readonly armOnStart = new Map<string, () => void>();
+    /** The file of each pending request, and whether Python has begun it: what a killed process was working on. */
+    private readonly requestFiles = new Map<string, { file: string; begun: boolean }>();
+    /** The same for each request given up on, until Python says `dropped` at its end: one that runs on takes memory too. */
+    private readonly abandonedFiles = new Map<string, { file: string; begun: boolean }>();
     private readyAt = 0;
     private crashes = 0;
     private restartNotBefore = 0;
@@ -187,11 +192,17 @@ export class PythonBackendServer extends AnalysisClient {
         const abandoned = this.pending.get(requestId);
         if (!abandoned) return;
         this.pending.delete(requestId);
+        const ofFile = this.requestFiles.get(requestId);
+        // Also one not begun as far as is known here: Python's word that it began may still be on its way.
+        if (ofFile) this.abandonedFiles.set(requestId, ofFile);
         abandoned.reject(reason);
         this.abandoned.add(requestId);
         if (this.abandoned.size > PythonBackendServer.ABANDONED_LIMIT) {
             const oldest = this.abandoned.values().next();
-            if (!oldest.done) this.abandoned.delete(oldest.value);
+            if (!oldest.done) {
+                this.abandoned.delete(oldest.value);
+                this.abandonedFiles.delete(oldest.value);
+            }
         }
         const control: BackendCancelControl = { cmd: 'cancel', requestIds: [requestId] };
         // Without a backend there is nothing left to stop.
@@ -222,6 +233,8 @@ export class PythonBackendServer extends AnalysisClient {
             this.writeLine({ cmd: command, requestId: id, ...payload });
         });
         const entry = this.pending.get(id);
+        const ofFile = 'filePath' in payload && typeof payload.filePath === 'string' ? { file: payload.filePath, begun: false } : undefined;
+        if (ofFile) this.requestFiles.set(id, ofFile);
         const ownsId = (): boolean => entry !== undefined && this.pending.get(id) === entry;
         const timeoutMs = this.requestTimeoutsMs[command];
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -245,8 +258,14 @@ export class PythonBackendServer extends AnalysisClient {
         } finally {
             clearTimeout(timer);
             if (arm && this.armOnStart.get(id) === arm) this.armOnStart.delete(id);
+            if (ofFile && this.requestFiles.get(id) === ofFile) this.requestFiles.delete(id);
             subscription?.dispose();
         }
+    }
+
+    private filesBegun(): string[] {
+        const begun = [...this.abandonedFiles.values(), ...this.requestFiles.values()].filter(request => request.begun);
+        return [...new Set(begun.map(({ file }) => path.basename(file)))];
     }
 
     private ensureRunning(): Promise<void> {
@@ -304,6 +323,7 @@ export class PythonBackendServer extends AnalysisClient {
             });
             this.proc = child;
             this.abandoned.clear();
+            this.abandonedFiles.clear();
             // EPIPE when the process dies with a write in flight; 'close' reports the exit itself.
             child.stdin.on('error', (err) => { this.events.log?.(`[ts] backend stdin error: ${err.message}`); });
 
@@ -339,6 +359,7 @@ export class PythonBackendServer extends AnalysisClient {
                             onNotification: (message) => {
                                 if (message.type === 'heartbeat') { this.onHeartbeat(); }
                                 if (message.type === 'started') { this.onStarted(message.requestId); }
+                                if (message.type === 'dropped') { this.abandonedFiles.delete(message.requestId); }
                             },
                             onDiagnostic: (diagnostic) => { this.reportDiagnostic(diagnostic); },
                         });
@@ -418,8 +439,9 @@ export class PythonBackendServer extends AnalysisClient {
                 const suffix = signal ? `signal ${signal}` : `code ${code ?? 'unknown'}`;
                 const crashed = startupFinished && wasCurrent;
                 const tail = stderrTail.text();
+                const exitError = (message: string): Error => signal === 'SIGKILL' ? new BackendKilledError(message, this.filesBegun()) : new Error(message);
                 const error = startupFinished
-                    ? new Error(`PythonBackendServer exited unexpectedly (${suffix})${tail ? `:\n${tail}` : ''}`)
+                    ? exitError(`PythonBackendServer exited unexpectedly (${suffix})${tail ? `:\n${tail}` : ''}`)
                     : backendStartupError(`Python backend exited before ready (${suffix})`, startupStderr);
                 failStartup(error);
                 if (wasCurrent) {
@@ -469,6 +491,8 @@ export class PythonBackendServer extends AnalysisClient {
     }
 
     private onStarted(requestId: string): void {
+        const ofFile = this.requestFiles.get(requestId) ?? this.abandonedFiles.get(requestId);
+        if (ofFile) ofFile.begun = true;
         const arm = this.armOnStart.get(requestId);
         this.armOnStart.delete(requestId);
         arm?.();
@@ -476,6 +500,7 @@ export class PythonBackendServer extends AnalysisClient {
 
     private reportDiagnostic(diagnostic: BackendDiagnostic): void {
         if (diagnostic.kind === 'orphan-response' && diagnostic.requestId && this.abandoned.delete(diagnostic.requestId)) {
+            this.abandonedFiles.delete(diagnostic.requestId);
             return;
         }
         const request = diagnostic.requestId ? ` requestId=${diagnostic.requestId}` : '';

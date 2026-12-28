@@ -97,8 +97,11 @@ export interface RecordingPort {
     unavailable(): string | undefined;
     budget(): Promise<RecordingBudget>;
     inputs(): Promise<RecordingInput[]>;
-    /** Opens `inputId` (or the default input) and calls `progress` as samples arrive. Throws RecordingRefused with a sentence to show. */
-    open(inputId: string | undefined, progress: (update: CaptureProgress) => void): Promise<Capture>;
+    /**
+     * Opens `inputId` (or the default input) and calls `progress` as samples arrive. Throws RecordingRefused with a
+     * sentence to show. `ended`: the take cannot go on (its recorder is gone); the session then keeps what it has.
+     */
+    open(inputId: string | undefined, progress: (update: CaptureProgress) => void, ended?: () => void): Promise<Capture>;
 }
 
 /**
@@ -383,7 +386,7 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
             showLevel(update.peakDbfs, update.channelPeaksDbfs);
             showTime();
             if (opened.frames >= limitOf(opened)) void stop(true);
-        });
+        }, () => { if (fed.take && take === fed.take) void stop().catch(fail); });
         if (mine !== generation) { capture.discard(); return; }
         // An input faster than the host reads (a 192 kHz interface) would record a take it cannot open.
         if (budget.maxSampleRateHz && capture.rate > budget.maxSampleRateHz) {

@@ -84,6 +84,9 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   音を取り、開いているフォルダへ保存して「＋ファイルを追加」と同じく加える。録音は入力であって答えではないので
   wandas は通らない。両 host の WAV は同じバイト列で、`src/test/fixtures/recording-wav-parity.json` の 1 つの
   ハッシュに TS（`recordingWav.ts`）と Python（`recording_wav.py`）の両方を合わせる。
+  VS Code 版の音は一時ファイルに書き、その横の覚え書き（`recorder.py` の `_Note`）を録音中のプロセスが OS のロックで持つ。
+  録音中に Python が落ちたら、port が `ended` で知らせ、次のプロセスが同じ `record-stop` でそこまでを保存する。VS Code ごと
+  落ちたときは、次の録音の前に `record-inputs` の `left` を見て保存する。保存していない録音は消さない。
   帯の文言と決まりを host ごとに複製しない。決まりの検査は `src/test/recordingSession.test.ts`（偽の port）、
   port ごとの検査は `browserCapture.test.ts`、`panelCapture.test.ts`、`recordingHost.test.ts`、
   `python-backend/test_recorder.py`（偽の sounddevice）と `src/test/uiSmoke/recording.spec.ts`（本物の Chromium と偽マイク、
