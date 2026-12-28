@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSharedScale, SCALE_MOST } from '../webview/runtime/common/sharedScale';
-import { filledEnds, inOrder, longestOf, tileAcross, type TileRow } from '../webview/runtime/tiles/tilePanel';
+import type { TileRow } from '../webview/runtime/tiles/tilePanel';
+import { filledEnds, inOrder, longestOf, tileAcross } from '../webview/runtime/tiles/tileRanges';
 import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow } from '../webview/runtime/common/tileLayout';
 import { neighbourOf, tilesByGroup } from '../webview/runtime/entry/entryRuntime';
 import { tileSpec, tileView } from '../webview/screens/tileFigure';
@@ -172,14 +173,14 @@ test('by group the tiles of a group lie together, also when two groups\' names c
 
 test('the tiles\' time range: one typed for all (a blank end at the screen\'s), else to the longest recording (together), else each its own', () => {
     const row = (seconds?: number): TileRow => ({ key: String(seconds), filePath: 'f', channel: 0, name: 'f', value: '', slot: -1, memo: '', group: '', ...(seconds === undefined ? {} : { seconds }) });
-    assert.equal(longestOf([row(), row(1), row(2), row(Number.NaN), row(0.5)]), 2, 'Fix: tilePanel.ts longestOf (lengths not known are left out)');
+    assert.equal(longestOf([row(), row(1), row(2), row(Number.NaN), row(0.5)]), 2, 'Fix: tileRanges.ts longestOf (lengths not known are left out)');
     assert.equal(longestOf([row()]), null);
-    assert.deepEqual(tileAcross('together', null, 2), [0, 2], 'Fix: tilePanel.ts tileAcross: fit together = 0 to the longest');
+    assert.deepEqual(tileAcross('together', null, 2), [0, 2], 'Fix: tileRanges.ts tileAcross: fit together = 0 to the longest');
     assert.equal(tileAcross('own', null, 2), null, 'each its own: no range for all');
     assert.deepEqual(tileAcross('own', [0.2, 0.4], 2), [0.2, 0.4], 'a typed range holds whatever the fit');
-    assert.deepEqual(tileAcross('together', [0.5, null], 2), [0.5, 2], 'Rule: a blank end is the screen\'s own end (R4). Fix: tilePanel.ts filledEnds');
+    assert.deepEqual(tileAcross('together', [0.5, null], 2), [0.5, 2], 'Rule: a blank end is the screen\'s own end (R4). Fix: tileRanges.ts filledEnds');
     assert.deepEqual(filledEnds([null, 2000], [0, 8000]), [0, 2000]);
-    assert.deepEqual(tileAcross('together', [1.5, null], 0.5), [0, 0.5], 'Rule: a typed range whose blank end no longer lies after the other is not drawn (no inverted range is asked). Fix: tilePanel.ts tileAcross');
+    assert.deepEqual(tileAcross('together', [1.5, null], 0.5), [0, 0.5], 'Rule: a typed range whose blank end no longer lies after the other is not drawn (no inverted range is asked). Fix: tileRanges.ts tileAcross');
     assert.deepEqual(filledEnds(null, [0, 8000]), [0, 8000]);
     assert.equal(inOrder([3, 2]), false);
     assert.equal(inOrder([3, null]), true);
