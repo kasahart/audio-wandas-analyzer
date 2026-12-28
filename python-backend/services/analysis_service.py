@@ -108,6 +108,9 @@ class RegionPeakResult(TypedDict):
 class WavLoopExportResult(TypedDict):
     wavBase64: str
     sampleRate: int
+    #: Where the samples written lie in the recording (s); the file's name says it.
+    startSeconds: float
+    durationSeconds: float
 
 
 class BandAudioResult(TypedDict):
@@ -1172,6 +1175,8 @@ class AnalysisService:
         return {
             "wavBase64": base64.b64encode(buffer.getvalue()).decode("ascii"),
             "sampleRate": sample_rate,
+            "startSeconds": start_sample / float(cached.frame.sampling_rate),
+            "durationSeconds": frame_count / float(cached.frame.sampling_rate),
         }
 
     def band_audio(
