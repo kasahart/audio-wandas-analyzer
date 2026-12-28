@@ -39,9 +39,10 @@ export interface TrackRowEventsDeps {
     hint(text: string): void;
 }
 
-export function attachTrackRowEvents(deps: TrackRowEventsDeps): void {
+/** Returns what takes the rows' key context off the page again. */
+export function attachTrackRowEvents(deps: TrackRowEventsDeps): () => void {
     const { document, strings, rows } = deps;
-    attachTrackLaneActions(rows, {
+    const removeKeys = attachTrackLaneActions(rows, {
         trackIdFromElement: deps.trackOf,
         trackIndexForId: (trackId) => deps.tracks.protocolIndexForId(trackId),
     }, {
@@ -116,4 +117,5 @@ export function attachTrackRowEvents(deps: TrackRowEventsDeps): void {
             onReorder: deps.reorder,
         });
     }
+    return removeKeys;
 }

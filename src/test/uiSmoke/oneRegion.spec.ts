@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
 import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
-import { showView } from './viewSwitch';
+import { showView, viewSwitch } from './viewSwitch';
 import { pressStepTool } from './stepTools';
 
 /**
@@ -192,6 +192,45 @@ test('the region keeps its seconds when a track is moved in time', async ({ page
     await frame(page, 0.5, 1);
     await act(page, [{ action: 'set-track-offset', trackIndex: 1, payload: { offsetSeconds: 1 } }]);
     await regionIs(page, 0.5, 1);
+});
+
+test('Esc closes a track\'s … menu alone: the region stays, and the focus is back on its button (#1200)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await showView(page, 'tracks');
+    await frame(page, 0.5, 1);
+    await showView(page, 'tracks');
+    const more = page.locator('details.track-more').first(), button = more.locator('summary');
+    await button.click();
+    await expect(more).toHaveAttribute('open', '');
+    await page.keyboard.press('Escape');
+    await expect(more, 'Rule: one Esc closes one thing, the front one (docs/design-spec.md). Fix: the popover layer in trackLaneActions.ts').not.toHaveAttribute('open', '');
+    await expect(button).toBeFocused();
+    await regionIs(page, 0.5, 1);
+    // Opened with the keys, a second track's menu closes the first: the one Esc closes is the one at hand.
+    await showView(page, 'tracks');
+    const next = page.locator('details.track-more').nth(1);
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(more).toHaveAttribute('open', '');
+    await next.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(next).toHaveAttribute('open', '');
+    await expect(more, 'Rule: one track menu is open at a time (#1200). Fix: the toggle listener in trackLaneActions.ts').not.toHaveAttribute('open', '');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Escape');
+    await expect(next).not.toHaveAttribute('open', '');
+    await expect(next.locator('summary')).toBeFocused();
+    // Left open on the way to another view, it takes no Esc there.
+    await showView(page, 'tracks');
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(more).toHaveAttribute('open', '');
+    await viewSwitch(page, 'compare').dispatchEvent('click');
+    await expect(viewSwitch(page, 'compare')).toHaveAttribute('aria-checked', 'true');
+    await expect(button).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(viewSwitch(page, 'compare'), 'Esc leaves the comparison').toHaveAttribute('aria-checked', 'false');
 });
 
 test('Compare\'s recipe menu saves the steps on the bar, and the file opened again gives the same steps and region (#1150)', async ({ page }) => {

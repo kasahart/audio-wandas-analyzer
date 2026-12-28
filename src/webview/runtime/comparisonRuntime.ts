@@ -1075,7 +1075,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             document,
             window,
         );
-        attachTrackRowEvents({
+        holdForPage(attachTrackRowEvents({
             document, strings: STR, rows: tracksWrapper, tracks: trackStore, playback, trackOf: tracks.fromElement, indexOf: tracks.indexFromElement,
             offsetSeconds: index => tracks.runtimeAt(index).offsetSeconds,
             setOffset: trackActions.setOffset, moveTrack: trackActions.moveBy, stepTrack: trackActions.step, reorder: trackActions.reorder, removeTrack: trackActions.remove,
@@ -1092,7 +1092,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
                 if (layout.spectrumCollapsed) layout.setSpectrumCollapsed(false);
             },
             hint: text => hintFooter.show(text),
-        });
+        }));
         // The rows are Figures and answer their own gestures (screens/trackRows.ts). What is left to the shared plot
         // gestures here is the rows' one time axis: the ruler's range (a double-click on it; where it has none, the zoom
         // is reset) and the wheel on the ruler and beside the rows (their headers). In the steps mode the time axis is

@@ -67,4 +67,27 @@ test('a used offset item and a press elsewhere close the track\'s time offset me
     menu.open = true;
     doc.getElementById('outside')!.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
     assert.equal(menu.open, false);
+    // Esc closes it alone and gives the focus back; with the menu closed, or on a screen not shown, it goes on.
+    const rule = 'Rule: one Esc closes one thing, the front one (docs/design-spec.md). Fix: the popover layer in trackLaneActions.ts';
+    const esc = () => { const event = new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); doc.body.dispatchEvent(event); return event.defaultPrevented; };
+    // (jsdom lays nothing out: whether the menu has a box is said here.)
+    let boxes = 1;
+    menu.getClientRects = () => ({ length: boxes }) as DOMRectList;
+    menu.open = true;
+    assert.equal(esc(), true, rule);
+    assert.equal(menu.open, false, rule);
+    assert.equal(doc.activeElement, menu.querySelector('summary'), rule);
+    assert.equal(esc(), false, rule);
+    menu.open = true;
+    boxes = 0;
+    assert.equal(esc(), false, rule);
+});
+
+test('opening a track\'s … menu closes the one another track had open, however it was opened', () => {
+    const dom = new JSDOM('<body><div id="wrap"><details id="a" class="track-more" open><summary>…</summary></details><details id="b" class="track-more" open><summary>…</summary></details></div></body>');
+    const doc = dom.window.document;
+    attachTrackLaneActions(doc.getElementById('wrap') as unknown as HTMLElement, { trackIdFromElement: () => null, trackIndexForId: () => null }, {} as TrackLaneHandlers);
+    const a = doc.getElementById('a') as HTMLDetailsElement, b = doc.getElementById('b') as HTMLDetailsElement;
+    b.dispatchEvent(new dom.window.Event('toggle'));
+    assert.deepEqual([a.open, b.open], [false, true], 'Rule: one track menu is open at a time (#1200). Fix: the toggle listener in trackLaneActions.ts');
 });
