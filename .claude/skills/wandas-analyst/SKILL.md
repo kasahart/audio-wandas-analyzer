@@ -276,6 +276,7 @@ CHECKS: {主張 / 変えた設定 / 元の値 / 変えた後の値 / 残った�
 ```python
 import json
 import re
+from pathlib import Path
 from uuid import uuid4
 
 def md_cell(source: str) -> dict:
