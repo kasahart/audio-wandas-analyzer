@@ -184,13 +184,14 @@ test('定義.json gives the calibration of every file compared and of its base, 
     const pascal = { channelIndex: 1, source: 'manual' as const, factor: 10, unit: 'Pa', referenceValue: 2e-5 };
     const row = (calibrations: ReportRow['calibrations']): ReportRow => ({ label: 'x', value: '', memo: '', channel: 2, calibrations, cells: [], base: { kind: 'file', file: 'run1', channel: 2, filters: [], files: ['run1.wav'] } });
     const base = { path: '/d/run1.wdf', channels: [{ ...pascal, source: 'embedded' as const }] };
-    const rows: Record<string, ReportRow> = { '/d/run2.wav': row([{ path: '/d/run2.wav', channels: [pascal] }, base]), '/d/run3.wav': row([{ path: '/d/run3.wav', channels: [] }, base]) };
+    const rows: Record<string, ReportRow> = { '/d/run2.wav': row([{ path: '/d/run2.wav', channels: [pascal] }, base]), '/d/run3.wav': row([{ path: '/d/run3.wav', channels: null }, base]) };
     const said = reportDefinitions(reportInput({ row: path => rows[path] }));
     assert.deepEqual(said.calibrations, [
         { file: 'run2.wav', path: '/d/run2.wav', channels: [{ channel: 2, factor: 10, unit: 'Pa', reference: 2e-5 }] },
         { file: 'run1.wdf', path: '/d/run1.wdf', inFile: true, channels: [] },
-        { file: 'run3.wav', path: '/d/run3.wav', channels: [] },
+        { file: 'run3.wav', path: '/d/run3.wav', channels: null },
     ], 'Rule: whoever runs the Recipe again gets the calibration the numbers are of (#1290). Fix: calibrationsIn() in compareReport.ts.');
+    assert.match(String(said.calibrationsSay), /not named is uncalibrated.*inFile.*null: not known/u);
     for (const note of Object.values(said.recipes as Record<string, string>)) assert.match(note, /it holds no calibration.*with_calibration/u);
     assert.doesNotMatch(JSON.stringify(reportDefinitions(reportInput()).recipes), /with_calibration/u, 'nothing is calibrated: nothing to give');
 });

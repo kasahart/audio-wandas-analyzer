@@ -175,7 +175,7 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
         ...(input.selection ? { selection: input.selection } : {}),
         // Events picked out on the comparison: the figure is without them, the Recipe file (one for all recordings) is not.
         ...(input.excluded?.length ? { excludedEvents: input.excluded.map(item => ({ step: item.trigger, file: baseName(item.path), path: item.path, channel: item.channel, eventIds: [...item.ids] })) } : {}),
-        // Factor, unit and level reference (0 dB) of each file's channels, as entered in the app. A channel not named is uncalibrated, or of an `inFile` file has what the file holds.
+        calibrationsSay: "each file's calibration as entered in the app: factor, unit and level reference (0 dB) of a channel; a channel not named is uncalibrated, or of a file with inFile has what the file itself holds; channels null: not known when this was written",
         calibrations: calibrationsIn(input),
         comparisons: compared(input).map(({ slot, path }) => { const row = input.row(path); return { slot, file: row.label, channel: row.channel, base: row.base }; }),
     };
