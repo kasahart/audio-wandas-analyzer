@@ -397,6 +397,17 @@ test('invalid additions preserve existing tracks, batch continues and count cap 
     assert.equal(app.revoked.length, 0);
 });
 
+test('a file changed or gone since it was opened says so, not the browser\'s own words about permissions (#1243)', async () => {
+    const app = harness();
+    app.picker.files = ['NotReadableError', 'NotFoundError', 'AbortError'].map(name => ({
+        name: `${name}.wav`, size: 100, arrayBuffer: async () => { throw new DOMException('due to permission problems', name); },
+    }));
+    app.picker.onchange!(); await flush();
+    assert.ok(app.status.includes(getStrings('en').browserFileChanged), app.status);
+    assert.match(app.status, /NotReadableError\.wav \(\+1\)/u);
+    assert.match(app.status, /AbortError\.wav.*permission problems/u, 'any other failure keeps its own words');
+});
+
 test('file pre-checks know the session limits without asking the Worker, so they answer while Python starts (#884)', async () => {
     const app = harness();
     // Python is still starting: the Worker answers nothing.

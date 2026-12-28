@@ -190,6 +190,27 @@ test('CSV recordings in subfolders are grouped by them, as other recordings are:
     await expect(page.locator('[data-action="entry-group"]'), 'Rule: a grouping does not go while the CSVs are read. Fix: groupOptions() in entryRuntime.ts').toHaveValue('folder:1');
 });
 
+test('a recording that could not be read is told of in every arrangement of the folder, and its button opens the list with why, in the screen\'s language (#1243)', async ({ page }) => {
+    const STR = getStrings('ja');
+    const rule = 'Rule: a file left out is never only counted. Fix: writeNotListedButton (notListed.ts), \'entry-view-unmatched\' (entryRuntime.ts), fileFaults.ts';
+    const good: ScannedFile[] = Array.from({ length: 20 }, (_, at) => ({ filePath: `/data/good-${at}.wav`, result: { ok: true, input: { channels: [{}], durationS: 2, fs: 8000 } } }));
+    const broken: ScannedFile[] = [['cut.wav', 'no fmt chunk'], ['empty.wav', 'an empty file'], ['gone.wav', "ENOENT: no such file or directory, open '/data/gone.wav'"], ['odd.wav', 'another reason']].map(([name, reason]) => ({ filePath: `/data/${name}`, result: { ok: false, reason } }));
+    await openEntry(page, [...good, ...broken], { language: 'ja' });
+    const button = page.locator('[data-action="entry-view-unmatched"]'), rows = page.locator('[data-entry-rows] tr.entry-row');
+    for (const stop of ['trend', 'tiles', 'table']) {
+        await page.locator(`#arrange-switch [data-stop="${stop}"]`).click();
+        await expect(page.locator('#entry-screen')).toHaveAttribute('data-row', stop);
+        await expect(button, `${rule} (${stop})`).toBeVisible();
+        await expect(button).toHaveText(STR.dsUnreadable.replace('{n}', '4'));
+        await button.click();
+        await expect(page.locator('#entry-screen'), `${rule} (${stop})`).toHaveAttribute('data-row', 'table');
+        await expect(rows.locator('.entry-why-detail'), rule).toHaveText([STR.faultHeader, STR.faultEmpty, STR.faultGone, 'another reason']);
+        await expect(rows.first()).toBeVisible();
+        await button.click();
+        await expect(rows, 'pressed again over the table, its rows are back').toHaveCount(20);
+    }
+});
+
 test('a picked CSV attaches its attributes by asd-insight\'s rules and lists what did not match with why (I5)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('ja');

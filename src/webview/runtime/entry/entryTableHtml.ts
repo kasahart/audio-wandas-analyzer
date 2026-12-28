@@ -16,6 +16,7 @@ import { withMinus } from '../../../shared/utils/numberText';
 import { summarizeAudioCandidates } from '../../../shared/dataset/asdData';
 import { graphemes } from '../../../shared/utils/graphemes';
 import { HEAD_LEAST, sharedEnd, shortTailLength, tailLength } from '../common/nameTail';
+import { faultText } from '../common/fileFaults';
 import type { NotListed } from './notListed';
 import { groupOf, infoNumber, middleEllipsis, rowTitle, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type SortColumn, type Unmatched, type ValueId } from '../../../shared/dataset/datasetTable';
 
@@ -90,7 +91,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
             <label class="entry-cond entry-tiles-groups" data-cond="tile-groups" data-for="tiles" data-keep="35" data-tiles-groups hidden><input type="checkbox" data-action="entry-tiles-groups"><span data-tiles-groups-name></span></label>
             <label class="entry-cond entry-tiles-groups" data-cond="dist-beside" data-for="table tiles" data-keep="24" data-entry-dist-beside${hintAttr(strings.hintCondDistribution)}><input type="checkbox" data-action="entry-dist-beside"><span>${escapeHtml(strings.condDistribution)}</span></label>
             <label class="entry-cond entry-tiles-groups" data-cond="pictures" data-for="table distribution" data-keep="25" data-entry-pictures${hintAttr(strings.hintCondPictures)}><input type="checkbox" data-action="entry-pictures" checked><span>${escapeHtml(strings.condPictures)}</span></label>
-            <button type="button" class="entry-cond entry-filter" data-cond="unmatched" data-for="table tiles distribution" data-keep="20" data-action="entry-view-unmatched" aria-pressed="false" hidden></button>
+            <button type="button" class="entry-cond entry-filter" data-cond="unmatched" data-for="trend table tiles distribution" data-keep="78" data-action="entry-view-unmatched" aria-pressed="false" hidden></button>
             <button type="button" class="entry-cond entry-filter" data-cond="excluded" data-for="table tiles distribution" data-keep="21" data-action="entry-view-excluded" aria-pressed="false"${hintAttr(strings.hintExcluded)}></button>
             <button type="button" class="entry-cond entry-filters-brief" data-cond="filters-brief" data-for="table tiles distribution" data-action="entry-filters-brief" aria-haspopup="true" hidden></button>
             <span class="entry-cond entry-chips" data-cond="filters" data-for="table tiles distribution" data-keep="100" data-entry-chips></span>
@@ -110,6 +111,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
     <div class="entry-confirm" data-entry-confirm></div>
     <div class="entry-trend" data-trend hidden>
         <div class="entry-trend-notes" data-trend-notes></div>
+        <details class="entry-trend-failures" data-trend-failures hidden><summary>${escapeHtml(strings.trendFailures)}</summary><ul data-trend-failures-list></ul></details>
         <div class="entry-trend-usual" data-trend-usual hidden></div>
         <div class="entry-trend-empty" data-trend-empty hidden></div>
         <div class="entry-trend-readout"><span class="entry-trend-legend" data-trend-legend></span><span data-plot-readout></span></div>
@@ -370,7 +372,7 @@ export function notListedRowsHtml({ unmatched, unreadable, tables }: NotListed, 
     const name = (path: string): string => path.slice(path.replace(/\\/g, '/').lastIndexOf('/') + 1);
     const detailOf = (item: Unmatched): string => item.candidates ? summarizeAudioCandidates(item.candidates, { separator: strings.dsListSeparator, more: strings.dsMoreCandidates }) : item.detail;
     return [
-        ...unreadable.map(item => `<tr class="entry-row is-unmatched"><td class="entry-name" title="${escapeHtml(item.filePath)}">${escapeHtml(middleEllipsis(name(item.filePath)))}</td><td class="entry-why">${escapeHtml(strings.dsReasonUnreadable)}</td><td class="entry-why-detail">${escapeHtml(item.reason)}</td></tr>`),
+        ...unreadable.map(item => `<tr class="entry-row is-unmatched"><td class="entry-name" title="${escapeHtml(item.filePath)}">${escapeHtml(middleEllipsis(name(item.filePath)))}</td><td class="entry-why">${escapeHtml(strings.dsReasonUnreadable)}</td><td class="entry-why-detail" title="${escapeHtml(item.reason)}">${escapeHtml(faultText(item.reason, strings))}</td></tr>`),
         ...tables.map(filePath => `<tr class="entry-row is-unmatched"><td class="entry-name" title="${escapeHtml(filePath)}">${escapeHtml(middleEllipsis(name(filePath)))}</td><td class="entry-why">${escapeHtml(strings.dsReasonTable)}</td><td class="entry-why-detail" title="${escapeHtml(strings.dsReasonTableDetail)}">${escapeHtml(strings.dsReasonTableDetail)}</td></tr>`),
         ...unmatched.map(item => `<tr class="entry-row is-unmatched"${item.filePath ? ` data-file-path="${escapeHtml(item.filePath)}"` : ''}><td class="entry-name">${escapeHtml(item.filePath ? middleEllipsis(name(item.filePath)) : strings.dsCsvRow.replace('{n}', String(item.row)))}</td>`
             + `<td class="entry-why">${escapeHtml(reason[item.reason])}</td><td class="entry-why-detail" title="${escapeHtml(detailOf(item))}">${escapeHtml(detailOf(item))}</td></tr>`),

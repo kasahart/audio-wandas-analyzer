@@ -4067,6 +4067,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "images",
                 "rows",
                 "failed",
+                "failures",
                 "untimed",
                 "silent",
                 "sourceChanged",
@@ -4229,6 +4230,25 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "failed": {
                     "type": "integer",
                     "minimum": 0
+                },
+                "failures": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "path",
+                            "reason"
+                        ],
+                        "properties": {
+                            "path": {
+                                "type": "string"
+                            },
+                            "reason": {
+                                "type": "string"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
                 },
                 "untimed": {
                     "type": "integer",
@@ -5655,6 +5675,10 @@ export interface SummaryTrendResult {
 }[];
     rows: number;
     failed: number;
+    failures: {
+    path: string;
+    reason: string;
+}[];
     untimed: number;
     silent: number;
     sourceChanged: number;
