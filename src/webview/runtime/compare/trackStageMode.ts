@@ -16,6 +16,7 @@
 import type { ExportedFile } from '../common/hostMessaging';
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import { roleSlot } from '../common/entrySlots';
+import type { ComparisonState } from '../../state/comparison';
 import { LARGE_BASE, LARGE_BASE_S } from '../common/unaskedLimit';
 import { offsetText, secondsSpanText } from '../../../shared/utils/numberText';
 import type { UiStrings } from '../../../shared/i18n/strings';
@@ -105,8 +106,9 @@ export interface TrackStageDeps {
      * comparison has nothing of it to show (the host still reading it, the browser build's Python starting).
      */
     tracksRead?(): { read: number; total: number };
-    /** The entry table's slots 0–3, the base of a compared file and its name. */
-    slots(): (string | null)[];
+    /** What is compared: the recordings in their slots, the one compared now, and whether the base is the group's. */
+    comparison: ComparisonState;
+    /** The base of a compared file and its name. */
     basePaths(comparePath: string, group?: boolean): string[];
     /** The base group's recordings left out by the table's answers (another reference or axis), with why. */
     baseLeft?(comparePath: string, group: boolean): ReadonlyArray<{ path: string; reason: ExclusionReason }>;
@@ -289,12 +291,13 @@ const sameRegion = (one: EntryRegion | null, other: EntryRegion | null): boolean
 export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const { strings, document } = deps;
     const state = initialStageState();
+    const { comparison } = deps;
     /** Every plot of the comparison back to its whole. */
     const wholeZoom = (): void => { Object.assign(state, WHOLE_ZOOM); stack.wholeZoom(); lanesScreen.reset(); };
     const limits = (): StepLimits => stepLimits({ sampleRate: deps.sampleRate(), fastestRate: deps.fastestRate?.(), channels: deps.channels?.(), failed: deps.recipe()?.failed });
     /** The part of the files compared: the region's, as far as they have it. */
     // (Of the slots alone: asked for every picture. A line that is hidden or not read gives way in regionReached.)
-    const comparedSlot = (): string | null => { const slots = deps.slots(); return comparedPathOf(slots, slots.filter((line): line is string => !!line), state.held, state.compared); };
+    const comparedSlot = (): string | null => { const slots = comparison.slots(); return comparedPathOf(slots, slots.filter((line): line is string => !!line), state.held, comparison.compared()); };
     const liveRegion = (): EntryRegion | null => (state.regionSet ? deps.regionReached(state.regionSet, comparedSlot()) : null);
     const basis = (filePath: string): string => deps.basis?.(filePath) ?? '';
     const offsetOf = (line: string): number => deps.offsets?.().get(fileOfKey(line)) ?? 0;
@@ -486,7 +489,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // (The figure's lines share one base, the active comparison's: every row of the report is written against it.
         // The input shown is no step of the Recipe: said as none.)
         const stage = chosen();
-        const write = deps.report(liveRegion(), { groupBase: state.groupBase, stage: stage === INPUT_STAGE ? null : stage, compared: comparedPath(deps.tracks()), eventsOut });
+        const write = deps.report(liveRegion(), { groupBase: comparison.groupBase(), stage: stage === INPUT_STAGE ? null : stage, compared: comparedPath(deps.tracks()), eventsOut });
         if (!screen.shown()) { write(null); return; }
         deps.busy?.(strings.exportPngBusy);
         void Promise.all([screen.exportPng(FIGURE_PNG_SIZE, 'report', stepBar.conditions()), screen.exportCsv()]).then(([png, table]) => {
@@ -549,7 +552,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                     select.value = choices.value;
                     // B compares against the group over the table's base recording: no choice is shown as the one in
                     // use then, so choosing that recording (or any) is a change that ends the override (#1050).
-                    if (state.groupBase && choices.value === 'row') select.selectedIndex = -1;
+                    if (comparison.groupBase() && choices.value === 'row') select.selectedIndex = -1;
                 }
             }
         }
@@ -561,7 +564,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         if (!select) return;
         query<HTMLElement>('[data-stage-base-info]').hidden = true;
         // A base chosen here is the one compared against: B's group override ends with it.
-        state.groupBase = false;
+        comparison.setGroupBase(false);
         deps.chooseBase?.(select.value);
         deps.rerender();
     });
@@ -579,7 +582,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         deps.play(path, { start, end: start + marks.trigger.duration });
     });
     /** The compared file: the slot held or tapped, else the first slot among the tracks. */
-    const comparedPath = (tracks: readonly StageTrack[]): string | null => comparedPathOf(deps.slots(), tracks.map(track => track.key), state.held, state.compared);
+    const comparedPath = (tracks: readonly StageTrack[]): string | null => comparedPathOf(comparison.slots(), tracks.map(track => track.key), state.held, comparison.compared());
     // The comparison's keys (COMPARE_KEYS): 1–3 tap = compare that slot, hold = compare it until released; B switches
     // the base between the slot-0 file and the group median; + / − / R zoom as on the lanes; D fixes the difference
     // as a row of the entry table; Esc goes back to the entry table.
@@ -618,7 +621,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 deps.rerender();
             } else if (action === 'toggle-base') {
                 event.preventDefault();
-                state.groupBase = !state.groupBase;
+                comparison.setGroupBase(!comparison.groupBase());
                 deps.rerender();
             } else if (action === 'play' && (event.target as Element | null)?.closest?.('button, summary, a')) {
                 // A focused button (a legend ▶ among them) takes Space as its own press: the tracks' playback key leaves it alone.
@@ -646,8 +649,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             deps.window.clearTimeout?.(pressing.timer);
             if (state.held !== null) state.held = null;
             else {
-                state.compared = pressing.slot;
-                const line = deps.slots()[pressing.slot];
+                comparison.setCompared(pressing.slot);
+                const line = comparison.slots()[pressing.slot];
                 if (line) deps.comparedChanged?.(line);
             }
             pressing = null;
@@ -657,18 +660,18 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     });
     /** A line's slot: the slot that holds its row (#1027; a file of one channel's row is its path). */
     function role(line: string): number | undefined {
-        const at = deps.slots().indexOf(line);
+        const at = comparison.slots().indexOf(line);
         return at >= 0 ? at : undefined;
     }
     /** 「この録音と重ねる」: the recording is compared, from its own slot, `slot`'s, or the first free one. */
     function layOver(path: string, slot?: number): void {
         const own = role(path);
-        const at = own ?? slot ?? [1, 2, 3].find(item => !deps.slots()[item]);
+        const at = own ?? slot ?? [1, 2, 3].find(item => !comparison.slots()[item]);
         if (!at) return;
         if (own === undefined) deps.setRole?.(path, at);
         state.held = null;
-        state.compared = at;
-        deps.comparedChanged?.(deps.slots()[at] ?? path);
+        comparison.setCompared(at);
+        deps.comparedChanged?.(comparison.slots()[at] ?? path);
         deps.rerender();
     }
     function chosen(): string | null {
@@ -769,7 +772,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // paired with it there, so the base is one recording, and it is the reference rather than a curve of its own.
         const shownIndex = steps.findIndex(step => step.id === id);
         const slotStep = steps.find((step, index) => step.reference === 'slot' && !step.bypassed && step.invalid === undefined && index <= shownIndex);
-        const referencePath = slotStep && !state.groupBase ? deps.slots()[0] ?? null : null;
+        const referencePath = slotStep && !comparison.groupBase() ? comparison.slots()[0] ?? null : null;
         const needBase = !!slotStep && !referencePath;
         if (cannot || needBase) {
             leaveFigure();
@@ -790,12 +793,12 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // unit ratio or reference (R1): the table's answers, of the channels' levels and the scan's axis, say nothing of
         // it, so every member the table left out on another reference or axis is asked for and counted by its picture.
         const pairStage = pairLevelFrame(id === INPUT_STAGE ? INPUT_FRAME : steps.find(step => step.id === id)?.output);
-        const tableLeft = comparePath && !referencePath ? deps.baseLeft?.(comparePath, state.groupBase) ?? [] : [];
+        const tableLeft = comparePath && !referencePath ? deps.baseLeft?.(comparePath, comparison.groupBase()) ?? [] : [];
         // A step held: the picture without it, as scanned for that (the lanes and the plot framed green meanwhile).
         const heldStep = state.heldStep;
         const held_ = heldStep ? holdSpec(heldStep) : undefined;
         // Each file is drawn as the channel it is compared as (a channel row's slot, and its base's members of that channel).
-        const channelFor = (path: string): number | null => deps.stageChannel?.(path, comparePath, state.groupBase) ?? null;
+        const channelFor = (path: string): number | null => deps.stageChannel?.(path, comparePath, comparison.groupBase()) ?? null;
         const plain = (ch: number | null): StageSpec => (held_ && heldStep ? holdSpec(heldStep, ch) : undefined) ?? spec(id, ch);
         // Measured against the base slot: the base recording's chain up to that step goes with the request.
         const specOf = (ch: number | null): StageSpec => {
@@ -862,9 +865,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // A group's member is a file path; where that file is on screen as a line of the same channel (slot 0's row
         // under B), the member is that line, so it is one recording, drawn once, in the base (#1027).
         const memberLine = (path: string): string => tracks.find(track => track.key !== path && track.key !== comparePath && track.filePath === path && channelFor(track.key) === channelFor(path))?.key ?? path;
-        const allBase = comparePath && !referencePath ? [...new Set([...deps.basePaths(comparePath, state.groupBase), ...relevel].map(memberLine))] : [];
+        const allBase = comparePath && !referencePath ? [...new Set([...deps.basePaths(comparePath, comparison.groupBase()), ...relevel].map(memberLine))] : [];
         // A base group of more than LARGE_BASE recordings is not scanned until 「基準の群 n 本を解析する」.
-        const gateKey = comparePath ? `${comparePath}|${state.groupBase}|${allBase.length}|${allBase[0] ?? ''}|${allBase.at(-1) ?? ''}` : null;
+        const gateKey = comparePath ? `${comparePath}|${comparison.groupBase()}|${allBase.length}|${allBase[0] ?? ''}|${allBase.at(-1) ?? ''}` : null;
         state.gateKey = gateKey;
         const cost = deps.cost?.(allBase) ?? { seconds: 0, ms: allBase.length * 150 };
         const gated = (allBase.length > LARGE_BASE || cost.seconds > LARGE_BASE_S) && !(gateKey !== null && state.baseAllowed.has(gateKey));
@@ -1031,7 +1034,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const bypassed = steps.filter(step => step.bypassed).map(step => stepChipLabel(step, strings, state.regionSet));
         headline(stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, named }, bypassed, region));
         root.dataset.compared = comparePath ? String(role(comparePath) ?? '') : '';
-        root.dataset.base = state.groupBase || !deps.slots()[0] ? 'group' : 'file';
+        root.dataset.base = comparison.groupBase() || !comparison.slots()[0] ? 'group' : 'file';
         const aggregate = each ? strings.stageBaseEach : strings.stageBaseAggregate;
         query<HTMLElement>('[data-stage-base-aggregate]').textContent = aggregate;
         if (onFigure) {
@@ -1177,7 +1180,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // Sounds of a base group, and its spectrograms or one lane each, are drawn each as it is: its heading counts its
             // files, and names no median.
             // Of a recording's own pair, the base is that pair too: its channel word says so ("ch2/ch1", #1027).
-            baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, state.groupBase, counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, (at.signals || at.images || at.apart) && at.count > 1)) : ''),
+            baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, comparison.groupBase(), counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, (at.signals || at.images || at.apart) && at.count > 1)) : ''),
             style(path, line) {
                 if (line === 'delta') return { colour: DIFF_COLOR, width: 1.5 };
                 if (line === 'base') return { colour: ROLE_COLORS[0], width: 2 };
@@ -1187,7 +1190,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             },
             legend({ baseTitle, word }) {
                 const namedOnFigure = (path: string, slot: number | undefined): ReturnType<typeof named> => { const name = named(path, slot); const said = word(path); return said ? { ...name, label: `${name.label}${said}` } : name; };
-                const group = !!comparePath && (state.groupBase || !deps.slots()[0]);
+                const group = !!comparePath && (comparison.groupBase() || !comparison.slots()[0]);
                 const moved = group ? allowed.filter(path => offsetOf(path)).length : 0;
                 const items = overlayLegendItems({ comparePath, referencePath: at.referencePath, role, named: namedOnFigure, strings }, others, {
                     title: comparePath ? baseTitle : '',
@@ -1212,7 +1215,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         if (!sound || !spectrumOfSound(sound) || at.referencePath) { stack.paint(null); return; }
         if (!compared || !comparePath || !(allowed.length + at.unreadable.length || at.gated)) { stack.paint({ none: 'roles' }); return; }
         // (One base recording that cannot be read is no group: the base's heading says why it is left out.)
-        if (!one) { stack.paint(!state.groupBase && deps.slots()[0] ? null : { none: 'group' }); return; }
+        if (!one) { stack.paint(!comparison.groupBase() && comparison.slots()[0] ? null : { none: 'group' }); return; }
         const entry = deps.recipe();
         const pictureOf = (path: string): StageSpec | undefined => { const own = spectrogramSpec(at.unplaced(path), sound.id, entry?.runRecipe ?? entry?.recipe); return own && placedSpec(own, deps.offsets?.(), fileOfKey(path), undefined); };
         if (!pictureOf(one) || !pictureOf(comparePath)) { stack.paint(null); return; }
@@ -1228,7 +1231,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             for (const { wanted, paths } of asked.values()) at.want(wanted, paths);
         }
         const recording = (path: string, colour: string): StackRecording => ({ path, image: paint.keyOf(path, pictured), name: named(path, role(path)).label + offsetNote(path), short: paint.beside(path), colour });
-        const slots = deps.slots(), outside = [...recordings.compare.slice(1), ...recordings.others];
+        const slots = comparison.slots(), outside = [...recordings.compare.slice(1), ...recordings.others];
         stack.paint({ of: {
             base: recording(one, ROLE_COLORS[0]),
             compare: recording(comparePath, colorOf(role, comparePath, trackOf(comparePath)?.color ?? ROLE_COLORS[1])),
@@ -1246,13 +1249,13 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         exportFigure,
         active: () => state.on,
         // A file's role, for its track beside the comparison: as its role chip reads it (compare slots before the base).
-        role: filePath => roleSlot(deps.slots(), filePath),
+        role: filePath => roleSlot(comparison.slots(), filePath),
         showCompared(filePath, line) {
-            const slots = deps.slots(), holds = (at: number): boolean => { const own = slots[at]; return !!own && fileOfKey(own) === filePath; };
+            const slots = comparison.slots(), holds = (at: number): boolean => { const own = slots[at]; return !!own && fileOfKey(own) === filePath; };
             // (Two channels of one recording in two slots: the row asked for, else the one compared now.)
-            const slot = [1, 2, 3].find(at => !!line && slots[at] === line && holds(at)) ?? [state.compared, 1, 2, 3].find(at => at > 0 && holds(at));
-            if (slot === undefined || slot === state.compared) return;
-            state.compared = slot;
+            const slot = [1, 2, 3].find(at => !!line && slots[at] === line && holds(at)) ?? [comparison.compared(), 1, 2, 3].find(at => at > 0 && holds(at));
+            if (slot === undefined || slot === comparison.compared()) return;
+            comparison.setCompared(slot);
             if (state.on) deps.rerender();
         },
         playTarget: () => comparedPath(deps.tracks()),
@@ -1265,6 +1268,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         hasRegion: () => liveRegion() !== null,
         open(next) {
             openStageState(state, next);
+            comparison.opened();
             stack.wholeZoom();
             lanesScreen.reset();
             this.setActive(true);
@@ -1303,8 +1307,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 // Files, as the host has them: a line (a channel row's key, #1027) is of its file.
                 comparing: shownCompare.path ? fileOfKey(shownCompare.path) : null,
                 comparingLine: shownCompare.path,
-                base: deps.slots()[0] ? fileOfKey(deps.slots()[0] ?? '') : null,
-                baseLine: deps.slots()[0] ?? null,
+                base: comparison.slots()[0] ? fileOfKey(comparison.slots()[0] ?? '') : null,
+                baseLine: comparison.slots()[0] ?? null,
                 headline: query<HTMLElement>('[data-stage-headline]').textContent ?? '',
                 stage: state.on ? chosen() : null,
                 frame: view?.frame ?? null,

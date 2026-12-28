@@ -30,10 +30,8 @@ export interface TrackStageState {
     diffY: NormalizedRange;
     /** The lanes' own zoom while they sit under a trigger's events: their time is the recording's, not the trigger's. */
     lanesWindow: PlotWindow;
-    /** The slot compared (1–3), the one held for a moment, and whether the base is the group median though slot 0 is set (0). */
-    compared: number;
+    /** The slot held to compare it for a moment, over the one the comparison is on (state/comparison.ts). */
     held: number | null;
-    groupBase: boolean;
     /** The app's one region as the step bar last had it (s; null: the whole recordings). */
     regionSet: EntryRegion | null;
     /** The step held to see the chain without it. */
@@ -47,7 +45,7 @@ export interface TrackStageState {
 export const WHOLE_ZOOM: Pick<TrackStageState, 'window' | 'diffY' | 'lanesWindow'> = { window: FULL_PLOT_WINDOW, diffY: FULL_PLOT_WINDOW.y, lanesWindow: FULL_PLOT_WINDOW };
 
 export function initialStageState(): TrackStageState {
-    return { on: false, stage: null, overlaid: true, showDiff: false, ...WHOLE_ZOOM, compared: 1, held: null, groupBase: false, regionSet: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
+    return { on: false, stage: null, overlaid: true, showDiff: false, ...WHOLE_ZOOM, held: null, regionSet: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
 }
 
 /**
@@ -55,7 +53,7 @@ export function initialStageState(): TrackStageState {
  * the result, such as the average spectrum, where a difference can be seen). The rest of what it showed before is forgotten.
  */
 export function openStageState(state: TrackStageState, stage: string | undefined): void {
-    Object.assign(state, { stage: stage ?? state.stage, compared: 1, held: null, groupBase: false, heldStep: null, ...WHOLE_ZOOM, overlaid: true });
+    Object.assign(state, { stage: stage ?? state.stage, held: null, heldStep: null, ...WHOLE_ZOOM, overlaid: true });
 }
 
 /**

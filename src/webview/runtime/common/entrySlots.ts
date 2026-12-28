@@ -4,13 +4,9 @@
  */
 import { fileOfKey, rowKey } from '../../../shared/dataset/datasetTable';
 import { ownColor, ROLE_COLORS } from '../../../shared/gui/roleColors';
+import { emptySlots, type Slots } from '../../state/comparison';
 
-export type Slots = (string | null)[];
-
-export const SLOT_COUNT = 4;
 export const ROLE_ORDER = [1, 2, 3, 0] as const;
-
-export const emptySlots = (): Slots => Array.from({ length: SLOT_COUNT }, () => null);
 
 export const slotFiles = (slots: readonly (string | null)[]): (string | null)[] => slots.map(key => (key ? fileOfKey(key) : null));
 

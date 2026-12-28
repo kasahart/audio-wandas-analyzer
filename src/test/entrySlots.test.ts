@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    channelRowKey, comparedKeys, settledKey, emptySlots, firstFreeCompareSlot, recordingColor, restoredSlots, roleKey, roleSlot, slotFiles, slotsForFiles, slotsOfFile, trackChanges, withoutFile, withSlot,
+    channelRowKey, comparedKeys, settledKey, firstFreeCompareSlot, recordingColor, restoredSlots, roleKey, roleSlot, slotFiles, slotsForFiles, slotsOfFile, trackChanges, withoutFile, withSlot,
 } from '../webview/runtime/common/entrySlots';
+import { emptySlots } from '../webview/state/comparison';
 import { ownColor, ROLE_COLORS } from '../shared/gui/roleColors';
 
 test('a row put in a slot leaves any other; the same row again takes it out', () => {

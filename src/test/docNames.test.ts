@@ -20,7 +20,6 @@ const NOT_IN_REPOSITORY: ReadonlyArray<{ doc: string; name: string; why: string 
     { doc: 'docs/plot-contracts-guide.md', name: 'plotContracts.test.js', why: 'tsc\'s output of plotContracts.test.ts, under dist/' },
     { doc: 'docs/ux-cognitive-audit.md', name: 'UX_AUDIT_REPORT.md', why: 'the report the audit writes, not kept in the repository' },
     { doc: 'docs/architecture.md', name: 'comparisonRuntime.js', why: 'the tree of dist/webview/, which scripts/build-webview.js writes' },
-    { doc: 'docs/figure-design.md', name: 'src/webview/state', why: 'the folder the table plans, marked まだ無い there' },
     { doc: 'docs/display-rules.md', name: 'waveformLayer.ts', why: 'R16 names how the implementation before the figure rebuild (#805) did it, as history' },
     { doc: 'docs/display-rules.md', name: 'moveLaneDrag', why: 'R17 names how the implementation before the figure rebuild (#805) did it, as history' },
 ];
