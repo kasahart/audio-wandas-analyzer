@@ -2436,8 +2436,11 @@ export function createFigure(options: FigureOptions): Figure {
         return [x ? (picture.axis.x === 'date' ? `${dateText(x[0])}–${dateText(x[1])}` : secondsSpanText(x[0], x[1])) : '', y ? `${rowText(y[0])}–${rowText(y[1])}` : ''].filter(text => text).join(' · ');
     };
     const tellFraming = (drag: Parameters<FigureSignals['framing']>[0]): void => { for (const listener of [...listeners.framing]) listener(drag); };
-    /** Whether a zoom's box on this lane is a waveform's too low to be meant as amplitudes: it zooms the time alone. */
-    const zoomsTimeOnly = (lane: LaneView, from: number, to: number): boolean => lane.lane.kind === 'band' && Math.abs(to - from) <= RANGE_UP_MIN_PX;
+    /** Whether a zoom's box on this lane is a waveform's too low to be meant as amplitudes: it zooms the time alone. What of the box is past the lane's frame counts for nothing, as in the zoom. */
+    const zoomsTimeOnly = (lane: LaneView, from: number, to: number): boolean => {
+        const inFrame = (y: number): number => Math.max(lane.frame.top, Math.min(lane.frame.top + lane.frame.height, y));
+        return lane.lane.kind === 'band' && Math.abs(inFrame(to) - inFrame(from)) <= RANGE_UP_MIN_PX;
+    };
     /** Whether the screen takes a stretch of this lane (FigureOptions.picksRange). */
     const takesRange = (lane: string): boolean => listeners.range.size > 0 && options.picksRange?.(lane) !== null;
     const onMove = (event: MouseEvent): void => {
