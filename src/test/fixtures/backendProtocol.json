@@ -307,7 +307,9 @@
       "response": {
         "requestId": "export-wav-loop",
         "wavBase64": "UklGRg==",
-        "sampleRate": 16000
+        "sampleRate": 16000,
+        "startSeconds": 0.5,
+        "durationSeconds": 1.0
       }
     },
     {
@@ -431,7 +433,9 @@
       "response": {
         "requestId": "export-wav-loop",
         "wavBase64": "UklGRg==",
-        "sampleRate": "16000"
+        "sampleRate": "16000",
+        "startSeconds": 0.5,
+        "durationSeconds": 1.0
       },
       "violation": "sampleRate"
     },
@@ -439,7 +443,9 @@
       "command": "export-wav-loop",
       "response": {
         "requestId": "export-wav-loop",
-        "wavPath": "/tmp/loop.wav"
+        "wavPath": "/tmp/loop.wav",
+        "startSeconds": 0.5,
+        "durationSeconds": 1.0
       },
       "violation": "sampleRate"
     },
@@ -534,6 +540,8 @@
         "requestId": "export-wav-loop",
         "wavBase64": "UklGRg==",
         "sampleRate": 16000,
+        "startSeconds": 0.5,
+        "durationSeconds": 1.0,
         "channels": 2
       },
       "violation": "channels"

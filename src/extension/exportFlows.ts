@@ -19,8 +19,9 @@ export interface ExportHost {
     pickRecipeDestination(fileName: string): Promise<vscode.Uri | undefined>;
     pickFileDestination(fileName: string): Promise<vscode.Uri | undefined>;
     writeFile(uri: vscode.Uri, content: Uint8Array): Thenable<void>;
-    /** Moves a file of this computer to where the person said, in place of one there. */
+    /** Moves a file of this computer into the folder the person picked; fails where one of its name is there. */
     moveFile(from: string, to: vscode.Uri): Thenable<void>;
+    exists(uri: vscode.Uri): Promise<boolean>;
     showInformation(message: string): void;
     showError(message: string): void;
     language(): string;
@@ -76,7 +77,16 @@ const defaultHost: ExportHost = {
         });
     },
     writeFile: (uri, content) => vscode.workspace.fs.writeFile(uri, content),
-    moveFile: (from, to) => vscode.workspace.fs.rename(vscode.Uri.file(from), to, { overwrite: true }),
+    moveFile: (from, to) => vscode.workspace.fs.rename(vscode.Uri.file(from), to, { overwrite: false }),
+    async exists(uri) {
+        try {
+            await vscode.workspace.fs.stat(uri);
+            return true;
+        } catch (error) {
+            if (error instanceof vscode.FileSystemError && error.code === 'FileNotFound') return false;
+            throw error;
+        }
+    },
     showInformation: (message) => { void vscode.window.showInformationMessage(message); },
     showError: (message) => { void vscode.window.showErrorMessage(message); },
     language: () => vscode.env.language,
@@ -108,6 +118,7 @@ export class ExportFlows {
                         throw error;
                     }
                 },
+                exists: name => this.host.exists(vscode.Uri.joinPath(outputFolder, name)),
                 write: async (_source, name, result) => {
                     if (result.wavPath === undefined) throw new Error('export-wav-loop answered without its file');
                     try {

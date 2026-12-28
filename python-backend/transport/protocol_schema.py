@@ -618,11 +618,13 @@ DEFINITIONS: dict[str, Schema] = {
     # be more than Node's longest string. Without it the WAV is in the answer (``wavBase64``): the browser version.
     "ExportWavLoopResult": {
         "type": "object",
-        "required": ["sampleRate"],
+        "required": ["sampleRate", "startSeconds", "durationSeconds"],
         "properties": {
             "wavBase64": {"type": "string"},
             "wavPath": {"type": "string"},
             "sampleRate": {"type": "integer"},
+            "startSeconds": _NUMBER,
+            "durationSeconds": _NUMBER,
         },
     },
     # A stretch of a recording through one frequency band, to listen to (AnalysisService.band_audio).
