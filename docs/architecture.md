@@ -87,6 +87,7 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   VS Code 版の音は一時ファイルに書き、その横の覚え書き（`recorder.py` の `_Note`）を録音中のプロセスが OS のロックで持つ。
   録音中に Python が落ちたら、port が `ended` で知らせ、次のプロセスが同じ `record-stop` でそこまでを保存する。VS Code ごと
   落ちたときは、次の録音の前に `record-inputs` の `left` を見て保存する。保存していない録音は消さない。
+  保存先に書けないとき `record-stop` は `notWritten` に理由を返して音を持ち続け、拡張が別の保存先を聞く。捨てるのは人が選んだときだけ。
   帯の文言と決まりを host ごとに複製しない。決まりの検査は `src/test/recordingSession.test.ts`（偽の port）、
   port ごとの検査は `browserCapture.test.ts`、`panelCapture.test.ts`、`recordingHost.test.ts`、
   `python-backend/test_recorder.py`（偽の sounddevice）と `src/test/uiSmoke/recording.spec.ts`（本物の Chromium と偽マイク、
