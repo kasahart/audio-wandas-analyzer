@@ -75,6 +75,12 @@ test('a chain with a step on the base slot, saved from the step bar, opens as th
     }
 });
 
+test('a chain that ends with a trigger\'s events, saved from the step bar, opens as the chain it was', () => {
+    const entry = bundled('entry-scan.recipe.json');
+    const chain: RecipeDocument = { ...entry, nodes: recipeNodes(entry).map(node => (node.id === 'node-2' ? { ...node, operation: 'wandas.audio.trigger', params: { $type: 'map' as const, entries: [] } } : node)) };
+    assert.deepEqual(openedRecipe(JSON.parse(JSON.stringify(chain))), { recipe: chain, range: null }, 'Rule: stepsSavedEvents says that such a file opens again (#1150). Fix: recipeOpen.ts');
+});
+
 test('what cannot be one chain on each recording says why', () => {
     assert.deepEqual(openedRecipe({ hello: 1 }), { reason: 'not-recipe' });
     const three = bundled('coherence.recipe.json');

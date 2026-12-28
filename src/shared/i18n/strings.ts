@@ -1236,6 +1236,8 @@ export interface UiStrings {
     stepsSavedWithout: string;
     /** Added to stepsSaved or stepsSavedWithout ({said}) when the file cannot open in the step bar again. */
     stepsSavedOneWay: string;
+    /** The same, when the chain ends with a trigger's events, which wandas does not give as a Recipe's result. */
+    stepsSavedEvents: string;
     hintSpecZoomOut: string;
     hintSpecZoomIn: string;
     hintSpecZoomReset: string;
@@ -2490,6 +2492,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintSaveSteps: 'Save the steps on the bar, with the region, as a wandas .recipe.json. Steps that are off or cannot run, and events left out, are not in it. Run by itself it also uses the first and last {ends} s of each recording, which Compare does not, so its numbers differ a little',
         stepsSaved: 'Recipe saved: {name}',
         stepsSavedWithout: 'Recipe saved: {name}. Not in it, as they are off or cannot run: {steps}',
+        stepsSavedEvents: '{said}. It opens in the step bar again, but does not run in wandas: it ends with a trigger\'s events. A step after them, such as their average, makes it run',
         stepsSavedOneWay: '{said}. It runs in wandas, but cannot open in the step bar again: the base and the compared recording take different channels',
         hintSpecZoomOut: 'Zoom the spectrum out',
         hintSpecZoomIn: 'Zoom the spectrum in (or drag a box on the spectrum)',
@@ -3732,6 +3735,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintSaveSteps: 'バーの手順を、区間も含めて wandas の .recipe.json に保存する。切ってある手順、実行できない手順、除いたイベントの指定は入らない。単独で実行すると、比較では使わない録音の始めと終わりの {ends} 秒も計算に入り、値が少し変わります',
         stepsSaved: 'レシピを保存しました: {name}',
         stepsSavedWithout: 'レシピを保存しました: {name}。切ってあるか実行できないため、入っていない手順: {steps}',
+        stepsSavedEvents: '{said}。手順バーでは開き直せるが、トリガーのイベントで終わるため wandas では実行できない。平均など、イベントを受け取る手順を後ろに足すと実行できる',
         stepsSavedOneWay: '{said}。wandas では実行できるが、基準と比較の録音で使うチャンネルが違うため、手順バーでは開き直せない',
         hintSpecZoomOut: 'スペクトルをズームアウト',
         hintSpecZoomIn: 'スペクトルをズームイン（スペクトル上のドラッグでも可）',

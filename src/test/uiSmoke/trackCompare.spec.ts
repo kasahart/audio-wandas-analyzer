@@ -1339,6 +1339,11 @@ test('a trigger added from ＋ fires at half the tracks\' peak, draws each event
     const trigger = await chip.getAttribute('data-step-id');
     await expect(bar).toHaveAttribute('data-stage', trigger!);
     await expect.poll(async () => (await stageScans(page)).at(-1)?.recipe?.nodes.map(node => node.operation.split('.').pop())).toEqual(['get_channel', 'highpass_filter', 'time_slice', 'trigger']);
+    // Its Recipe file is for the step bar: wandas runs a Recipe only to a Frame, and the save says so.
+    await bar.locator('[data-action="step-preset-open"]').click();
+    await bar.locator('[data-action="step-save-recipe"]').click();
+    await expect(page.locator('body'), 'Rule: a saved Recipe that wandas cannot run says so (#1150). Fix: saveRecipe in comparisonReport.ts')
+        .toContainText(getStrings('en').stepsSavedEvents.replace('{said}', getStrings('en').stepsSaved.replace('{name}', `${getStrings('en').stepRecipeName}.recipe.json`)));
     const event = (id: number, peak: number): Record<string, unknown> => ({ id, time: 0.3 + id * 0.5, xs: [-0.01, 0, 0.05, 0.19], values: [0, peak, -peak / 2, 0] });
     await answer(page, { frame: 'ChannelFrameSegments', kind: 'line', x: 'time', xScale: 'linear', quantity: 'value', unit: 'FS', xs: [-0.01, 0, 0.05, 0.19], events: [event(0, 0.5), event(1, 0.4), event(2, 0.45)] });
     // Each recording's events are its lines: no difference between them, the headline counts them.

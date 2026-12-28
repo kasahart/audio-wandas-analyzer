@@ -4,7 +4,7 @@
  */
 import { eventsKey, excludedList } from '../../../shared/recipe/eventExclusion';
 import { openedRecipe } from '../../../shared/recipe/recipeOpen';
-import { activeSlotReferenced, recipeNodes, recipeSteps } from '../../../shared/recipe/recipeSteps';
+import { activeSlotReferenced, endsInEvents, recipeNodes, recipeSteps } from '../../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { ComparisonState } from '../../state/comparison';
 import type { ReportRow } from '../common/reportRow';
@@ -14,7 +14,7 @@ import { reportFiles, reportFolderName, reportRecipes, type ReportFile, type Rep
 import type { TrackStageDeps } from './trackStageMode';
 
 export interface ComparisonReportDeps {
-    strings: ReportStrings & { reportSaved: string; stepRecipeName: string; stepsSaved: string; stepsSavedWithout: string; stepsSavedOneWay: string } & StepBarStrings;
+    strings: ReportStrings & { reportSaved: string; stepRecipeName: string; stepsSaved: string; stepsSavedWithout: string; stepsSavedOneWay: string; stepsSavedEvents: string } & StepBarStrings;
     comparison: Pick<ComparisonState, 'slots'>;
     /** The table's words of the recordings, and its Recipe. */
     entry: {
@@ -68,7 +68,8 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
             const files = reportRecipes(words), said = without.length ? strings.stepsSavedWithout.replace('{steps}', () => without.join(', ')) : strings.stepsSaved;
             // (The base and a compared recording on different channels: one chain of the bar cannot say that.)
             const oneWay = files.map(file => openedRecipe(JSON.parse(file.text))).some(again => 'reason' in again && again.reason === 'pair');
-            const done = oneWay ? strings.stepsSavedOneWay.replace('{said}', () => said) : said;
+            const but = words.recipe && endsInEvents(words.recipe) ? strings.stepsSavedEvents : oneWay ? strings.stepsSavedOneWay : '{said}';
+            const done = but.replace('{said}', () => said);
             // One is a file, several (slots of different channels, a region from before 0 s) a folder of them.
             if (files.length === 1) deps.saveFile(files[0].name, files[0].text, done);
             else if (files.length) deps.save(reportFolderName(words.recipeName, words.now), files, done);
