@@ -24,6 +24,7 @@ import { answerKey, createAnswerStore, type AnswerKey } from '../common/answerSt
 import { createEachFrame } from '../common/eachFrame';
 import { levelIdentityOf } from '../common/figureModel';
 import { createTileMaking, type TileMaking, type TileMakingDeps } from './tileMaking';
+import { endsOf, filledEnds, inOrder, longestOf, tileAcross, type TileEnds, type TileFit } from './tileRanges';
 import { createSharedScale } from '../common/sharedScale';
 import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow, type TileChoice, type TileSection, type TileSize, type TileSizeName } from '../common/tileLayout';
 import { createRowThumbs, type RowThumbs, type ThumbPlace, type ThumbRow } from '../common/rowThumbs';
@@ -57,42 +58,6 @@ const REMEMBERED = 4096;
  */
 export interface TileRow { key: string; filePath: string; channel: number; name: string; value: string; slot: number; memo: string; group: string; seconds?: number }
 
-/** How the tiles of recordings of other lengths lie in time: from 0 to the longest one's end, or each over its own length. */
-export type TileFit = 'together' | 'own';
-/** Ends typed for all tiles (null: that end automatic); null: none typed. */
-export type TileEnds = readonly [number | null, number | null] | null;
-
-/** The longest of the tiles' recordings (s), from the table's own lengths; null where none is known. */
-export function longestOf(tiles: readonly TileRow[]): number | null {
-    let longest: number | null = null;
-    for (const row of tiles) if (row.seconds !== undefined && Number.isFinite(row.seconds) && row.seconds > 0 && (longest === null || row.seconds > longest)) longest = row.seconds;
-    return longest;
-}
-
-/** Ends typed with a blank one: the blank end is the screen's automatic one, so every tile ends at one place (R4). */
-export function filledEnds(typed: TileEnds, auto: TileEnds): TileEnds {
-    if (!typed) return auto;
-    return [typed[0] ?? auto?.[0] ?? null, typed[1] ?? auto?.[1] ?? null];
-}
-
-/** Whether ends lie in order (an end left automatic is in order). */
-export const inOrder = (ends: TileEnds): boolean => !ends || ends[0] === null || ends[1] === null || ends[1] > ends[0];
-
-/**
- * The time range every tile is drawn over: one typed for all, else from 0 to the longest recording's end (fit
- * together), else none (each its own). A typed range whose blank end no longer lies after the other (the longest
- * recording went) is not drawn: the fit's own range is, until the typed one fits again.
- */
-export function tileAcross(fit: TileFit, typed: TileEnds, longest: number | null): TileEnds {
-    const whole: TileEnds = longest !== null ? [0, longest] : null;
-    const filled = typed ? filledEnds(typed, whole) : null;
-    if (filled && inOrder(filled)) return filled;
-    return fit === 'together' ? whole : null;
-}
-
-/** Ends of a view as typed for all (null where both ends are automatic). */
-const endsOf = (ends: ReadonlyArray<number | null> | undefined): TileEnds => (ends && ends.some(end => end !== null) ? [ends[0] ?? null, ends[1] ?? null] : null);
-
 export interface TilePanelDeps {
     document: Document;
     ResizeObserver?: typeof ResizeObserver;
@@ -123,6 +88,8 @@ export interface TilePanelDeps {
     soundStarts(): void;
     /** The tile playing changed (the table's ▶ of its row turns to ■, and back). */
     playingChanged(): void;
+    /** The tile's sound went on: where it is (soundingAt) is written again. */
+    soundMoved(): void;
     /** Whether a press on a tile's picture plays it (the screen's "touch plays"); left out: it does not. */
     touchPlays?(): boolean;
     /** The page's frame; left out: the tiles have none, and a drag on one is the box zoom. */
@@ -190,6 +157,8 @@ export interface TilePanel {
     pictureGone(): void;
     /** The recording whose tile plays (or is about to); null: none. */
     playing(): string | null;
+    /** Where the tile that plays is (s of its recording); null: nothing sounds yet. */
+    soundingAt(): number | null;
     /** Stops a tile's sound (a track starts playing). */
     stopSound(): void;
     /**
@@ -1160,6 +1129,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     const followSound = createEachFrame(document.defaultView, () => {
         if (playingFile === null) return false;
         paintMarks([playingFile]);
+        deps.soundMoved();
         return true;
     });
 
@@ -1631,6 +1601,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         },
         pictureGone() { if (beside && playingKey === beside.key) stopSound(); beside = null; },
         playing: () => (playingKey === null ? null : rowOf(playingKey)?.filePath ?? null),
+        soundingAt,
         stopSound,
         playSlot(slot) {
             const row = slotRows[slot];

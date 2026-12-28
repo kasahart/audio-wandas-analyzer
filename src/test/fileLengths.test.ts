@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, '..', '..');
 const MOST_LINES: Readonly<Record<string, number>> = {
     'src/webview/runtime/comparisonRuntime.ts': 1377,
     'src/webview/runtime/entry/entryRuntime.ts': 2109,
-    'src/webview/runtime/tiles/tilePanel.ts': 1682,
+    'src/webview/runtime/tiles/tilePanel.ts': 1653,
 };
 
 const linesOf = (file: string): number => fs.readFileSync(path.join(root, file), 'utf8').split('\n').length - 1;
