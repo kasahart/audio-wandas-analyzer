@@ -1207,3 +1207,94 @@ def test_a_step_over_the_store_budget_is_not_named_by_a_key_it_was_refused(tmp_p
     finally:
         STORE.resize(STAGE_BUDGET)
         STORE.clear()
+
+
+@pytest.mark.parametrize("channels", [1, 2, 3, 7])
+def test_a_long_signals_channels_are_averaged_in_parts_to_the_same_bytes_as_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, channels: int
+) -> None:
+    from frames import stage_view
+
+    noise = np.random.default_rng(1).standard_normal((channels, 50_001)).astype(np.float32) * 0.1
+    path = _write(tmp_path / "noise.wav", list(noise))
+    filtered = wd.read(path).high_pass_filter(20.0)
+    whole = np.mean(np.asarray(filtered.data, dtype=np.float64).reshape(channels, -1), axis=0)
+    # Parts that do not divide the recording: the last one is shorter.
+    monkeypatch.setattr(stage_view, "_PART_SAMPLES", 7_000 * channels)
+    reading = stage_view.read_frame(filtered)
+    assert reading is not None and reading.mode == "signal"
+    assert reading.values.tobytes() == whole.tobytes(), (
+        "Rule: a long signal read in parts gives the same bytes as at once (issue #1264)."
+        " Fix: _mean_signal (frames/stage_view.py)"
+    )
+
+
+def test_a_long_signal_is_read_without_holding_it_several_times_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tracemalloc
+
+    from frames import stage_view
+
+    monkeypatch.setattr(stage_view, "_PART_SAMPLES", 1 << 16)
+    count = 3_000_000
+    frame = wd.from_numpy(np.zeros((2, count), dtype=np.float32), sampling_rate=48000).cache()
+    tracemalloc.start()
+    try:
+        reading = stage_view.read_frame(frame)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert reading is not None and reading.values.size == count
+    # The mean itself (8 bytes a sample) and one copy of the float32 samples of both channels (8 more).
+    assert peak < 20 * count, (
+        f"{peak / count:.0f} bytes a sample. Rule: a signal's reading holds the mean and no second copy of the channels"
+        " in float64, nor a time for each sample (issue #1264). Fix: _mean_signal (frames/stage_view.py)"
+    )
+
+
+@pytest.mark.parametrize("stage", ["node-0", "node-1"])
+def test_a_signal_too_large_to_be_kept_is_told_before_it_is_computed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    from frames import stage_view
+    from services import scan_service
+
+    path = _write(tmp_path / "tone.wav", [_sine(1000, 0.5), _sine(700, 0.5)])
+    kept = _scan(AnalysisService(AnalysisEngine()), path, stage=stage)["stage"]
+    STORE.clear()
+
+    def computed(*_args: object) -> object:
+        raise AssertionError(
+            "Rule: a time signal larger than the store keeps is not computed to be thrown away (issue #1264)."
+            " Fix: _signal_too_large (services/scan_service.py)"
+        )
+
+    monkeypatch.setattr(scan_service, "computed_once", computed)
+    monkeypatch.setattr(stage_view, "computed_once", computed)
+    monkeypatch.setattr(STORE, "_budget", 1000)
+    result = _scan(AnalysisService(AnalysisEngine()), path, stage=stage)
+    assert result["ok"] and result["stageDataTooLarge"] is True, result
+    # In the same words as of one that is kept, but for its values' name.
+    assert result["stage"] == {name: value for name, value in kept.items() if name != "data"}
+
+
+def test_the_steps_of_a_long_recording_are_refused_before_they_are_computed_where_the_memory_is_not_enough(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from services import scan_service
+
+    rule = (
+        "Rule: the memory a long recording's steps take is compared with what is free before they are computed"
+        " (issue #1264). Fix: _room_for_steps (services/scan_service.py)"
+    )
+    service = AnalysisService(AnalysisEngine())
+    path = _write(tmp_path / "tone.wav", [_sine(1000, 0.5), _sine(700, 0.5)])
+    needed = 2 * 2 * RATE * scan_service.STEP_BYTES_PER_SAMPLE
+    monkeypatch.setattr(scan_service, "SMALL_STEPS_BYTES", 0)
+    monkeypatch.setattr(scan_service, "free_memory_bytes", lambda: needed - 1)
+    refused = _scan(service, path)
+    assert (refused["ok"], refused.get("misfit")) == (False, "no-memory"), rule
+    assert "lasting" not in refused and "failedStep" not in refused, "asked again, it may have room. " + rule
+    # Enough, and a system that does not say.
+    for free in (needed, None):
+        monkeypatch.setattr(scan_service, "free_memory_bytes", lambda free=free: free)
+        assert _scan(service, path)["ok"], rule

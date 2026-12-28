@@ -549,6 +549,8 @@ export interface UiStrings {
     stageRegionEnd: string;
     stageTooShort: string;
     stageRegionOutside: string;
+    /** The steps of a long recording need more memory than is free: told before they are computed. */
+    stageNoMemory: string;
     stageNoOverlap: string;
     /** Why no recording has a value of a sharpness: each ends before {s} s. */
     stageUnsettled: string;
@@ -1911,6 +1913,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageRegionEnd: 'the region is past the end of the recording',
         stageTooShort: 'too short for this step (the first and last 0.15 s of a recording are not used)',
         stageRegionOutside: 'at its time offset the recording has no part of the region',
+        stageNoMemory: 'there is not enough free memory for a recording this long',
         stageNoOverlap: 'at their time offsets the recording and the base have no time in common',
         stageUnsettled: 'the first {s} s is left out because the calculation is still settling, and the part compared is no longer than that',
         stageSettling: 'First {s} s left out: the calculation is settling',
@@ -3178,6 +3181,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageRegionEnd: '区間が録音の終わりより後ろです',
         stageTooShort: 'この手順には短すぎます（録音の始めと終わりの 0.15 秒は使いません）',
         stageRegionOutside: '時間オフセットを入れると、この録音は区間に入りません',
+        stageNoMemory: 'この長さの録音を計算するには、メモリの空きが足りません',
         stageNoOverlap: '時間オフセットを入れると、録音と基準に同じ時刻の部分がありません',
         stageUnsettled: '始めの {s} 秒は計算の立ち上がりなので除きます。比べる部分がそれより長くありません',
         stageSettling: '始めの {s} 秒は計算の立ち上がりなので除く',

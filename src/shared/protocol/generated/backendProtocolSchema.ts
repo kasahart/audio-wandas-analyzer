@@ -3309,7 +3309,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "region-outside",
                         "no-overlap",
                         "window-overlap",
-                        "unsettled"
+                        "unsettled",
+                        "no-memory"
                     ]
                 }
             },
@@ -5419,7 +5420,7 @@ export interface ScanResult {
     stageDataTooLarge?: boolean;
     failedStep?: string;
     lasting?: boolean;
-    misfit?: "region-end" | "too-short" | "order" | "region-outside" | "no-overlap" | "window-overlap" | "unsettled";
+    misfit?: "region-end" | "too-short" | "order" | "region-outside" | "no-overlap" | "window-overlap" | "unsettled" | "no-memory";
 }
 
 export interface BackendErrorPayload {

@@ -68,7 +68,8 @@ class MachineTurn:
         return held
 
 
-#: Of a large STFT and its levels (``AnalysisEngine.large_stft``). A file of each user's own.
-LARGE_STFT = MachineTurn(
-    Path(tempfile.gettempdir()) / f"wavegaze-large-stft-{os.getuid() if hasattr(os, 'getuid') else 'user'}.lock"
+#: Of a large STFT and its levels (``AnalysisEngine.large_stft``), and of the steps of a long recording in the
+#: comparison (``scan_service``). A file of each user's own.
+LARGE_COMPUTATION = MachineTurn(
+    Path(tempfile.gettempdir()) / f"wavegaze-large-computation-{os.getuid() if hasattr(os, 'getuid') else 'user'}.lock"
 )

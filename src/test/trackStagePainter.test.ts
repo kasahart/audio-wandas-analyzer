@@ -139,6 +139,7 @@ test('no recording computed: the reason in the app\'s words, the host\'s own whe
         assert.equal(text('region-end'), said.stageNothingComputedWhy.replace('{why}', said.stageRegionEnd));
         assert.equal(text('too-short'), said.stageNothingComputedWhy.replace('{why}', said.stageTooShort));
         assert.equal(text('region-outside'), said.stageNothingComputedWhy.replace('{why}', said.stageRegionOutside));
+        assert.equal(text('no-memory'), said.stageNothingComputedWhy.replace('{why}', said.stageNoMemory));
         assert.equal(text('no-overlap'), said.stageNothingComputedWhy.replace('{why}', said.stageNoOverlap));
         assert.equal(text('unsettled'), said.stageNothingComputedWhy.replace('{why}', said.stageUnsettled.replace('{s}', '0.3')));
         assert.equal(text('order'), said.stepCannotShow.replace('{why}', said.stageOrder));

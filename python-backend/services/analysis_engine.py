@@ -24,7 +24,7 @@ from services.calibration_profile import (
     resolve_calibration_profile,
 )
 from services.free_memory import free_memory_bytes
-from services.machine_turn import LARGE_STFT
+from services.machine_turn import LARGE_COMPUTATION
 
 StftKey = tuple[str, int, int, str]
 SpectrumSliceKey = tuple[str, int, str, int, int, int | None]
@@ -486,7 +486,7 @@ class AnalysisEngine:
         are computed one after another, those of the tiles' worker processes too, since each is held to the memory
         free now (``stft_fits``)."""
         cells = (length // hop_length + 2) * (n_fft // 2 + 1) * channels
-        with LARGE_STFT.taken() if cells * STFT_BYTES_PER_CELL > SMALL_STFT_BYTES else nullcontext():
+        with LARGE_COMPUTATION.taken() if cells * STFT_BYTES_PER_CELL > SMALL_STFT_BYTES else nullcontext():
             yield
 
     @contextmanager

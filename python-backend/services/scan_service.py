@@ -47,6 +47,7 @@ from wandas.processing.semantic import thaw_params
 from frames import analysis_spec as spec
 from frames.level_identity import level_identity
 from frames.stage_view import (
+    SIGNAL_VALUE_BYTES,
     FrameReading,
     StageView,
     ValueCountError,
@@ -55,12 +56,15 @@ from frames.stage_view import (
     describe,
     first_is_silence,
     half_window_s,
+    is_time_signal,
     read_frame,
     without_first,
 )
 from services.analyzer import has_full_scale
-from services.backend_errors import InputError, lasting_failure
+from services.backend_errors import InputError, MemoryBudgetError, lasting_failure
 from services.calibration_profile import CalibrationStatus, resolve_calibration_profile
+from services.free_memory import free_memory_bytes
+from services.machine_turn import LARGE_COMPUTATION
 from services.stage_combine import STORE, stage_data
 from services.timeline import (
     Cut,
@@ -144,7 +148,9 @@ class ScanResult(TypedDict):
 #: recording has no part of the region; at theirs, it and the base recording have no common part. With ``failedStep``:
 #: the step's overlap of its windows leaves the time of its values unknown (a roughness takes 0 or 0.5). The sound ends
 #: before the step's calculation settles (SETTLING_MARK), so no value of it is left.
-Misfit = Literal["region-end", "too-short", "order", "region-outside", "no-overlap", "window-overlap", "unsettled"]
+Misfit = Literal[
+    "region-end", "too-short", "order", "region-outside", "no-overlap", "window-overlap", "unsettled", "no-memory"
+]
 
 #: A step whose first values are of a calculation still settling comes as two nodes: the calculation, named by the
 #: step's id and this mark, and wandas' trim of its start, which has the step's id (src/shared/recipe/settledStart.ts).
@@ -157,6 +163,35 @@ class MisfitError(InputError):
     def __init__(self, misfit: Misfit, message: str) -> None:
         super().__init__(message)
         self.misfit: Misfit = misfit
+
+
+#: What computing the steps before the slice takes at most for each sample of the recording: 14 bytes measured (a
+#: high-pass over 60 min stereo at 48 kHz, 4.5 GiB beside the recording). Without such steps the region alone is
+#: computed and kept: its float32 samples, twice for a moment.
+STEP_BYTES_PER_SAMPLE = 14
+SLICE_BYTES_PER_SAMPLE = 8
+
+#: Steps that take less than this (26 minutes of stereo at 48 kHz) are computed without asking how much memory is
+#: free, beside any other.
+SMALL_STEPS_BYTES = 2 << 30
+
+
+@contextmanager
+def _room_for_steps(needed: int) -> Iterator[None]:
+    """Around computing a long recording's steps: raises MemoryBudgetError before anything is computed where the free
+    memory is not enough (issue #1264): the system ends a process that takes more than there is. One at a time, since
+    each is held to the memory free now."""
+    if needed <= SMALL_STEPS_BYTES:
+        yield
+        return
+    with LARGE_COMPUTATION.taken():
+        free = free_memory_bytes()
+        if free is not None and needed > free:
+            raise MemoryBudgetError(
+                f"The steps of this recording need about {needed / 2**30:.1f} GiB of memory;"
+                f" {free / 2**30:.1f} GiB is free"
+            )
+        yield
 
 
 def _unsettled() -> MisfitError:
@@ -698,8 +733,16 @@ def scan_cached(
             raise StepFailure(stage, error) from error
     try:
         result = plans["region"].apply({input_name: picked})
+        if stage == plans["region"].output and _signal_too_large(result):
+            return _stage_result(described, result, None, data_key)
         # Computed once: every later step and branch reads it, and a lazy frame would rerun the steps before.
-        region_frame = computed_once(result)
+        if any(node != CHANNEL_NODE for node in plans["upstream"]):
+            heard_channels = 1 if CHANNEL_NODE in plans["upstream"] else picked.n_channels
+            needed = picked.n_samples * heard_channels * STEP_BYTES_PER_SAMPLE
+        else:
+            needed = int(result.n_samples) * int(result.n_channels) * SLICE_BYTES_PER_SAMPLE
+        with _room_for_steps(int(needed)):
+            region_frame = computed_once(result)
     except (RecipeExecutionError, ValueError) as error:
         named = _named_node(error)
         if named in settled:
@@ -1077,6 +1120,11 @@ def _data_key(
     return hashlib.sha256(json.dumps(identity, sort_keys=True, default=str).encode()).hexdigest()
 
 
+def _signal_too_large(frame: object) -> bool:
+    """Whether ``frame`` is a time signal of more samples than the store ever keeps of one step."""
+    return is_time_signal(frame) and int(frame.n_samples) * SIGNAL_VALUE_BYTES > STORE.budget
+
+
 def _stage_result(
     described: ScanInput,
     frame: object,
@@ -1094,12 +1142,17 @@ def _stage_result(
     The step's own values are kept (stage_combine) and the description names them (``data``) only once the store
     holds them: a key the store refused (over its budget) would be asked for, answered missing and scanned again,
     over and over. Refused, the result says so (``stageDataTooLarge``) and the comparison draws no median or Δ of it.
+    A time signal's size is known before it is computed: one too large is not computed to be thrown away.
 
     ``watched``: the time signal a trigger watched, which names the unit when no event was found. ``vs_base``: the
     step's pair is the recording over the base slot's. ``cut``: how the recording was cut on the tracks' timeline.
     ``heard``: the sound its columns are of.
     """
-    reading = read_frame(frame, signal_s, 0.0 if cut is None else cut.silence)
+    too_large = _signal_too_large(frame) and not STORE.has(data_key)
+    if too_large:
+        reading = FrameReading("signal", np.empty(0), np.empty(0))
+    else:
+        reading = read_frame(frame, signal_s, 0.0 if cut is None else cut.silence)
     view = describe(frame, reading)
     if reading is None or view.get("x") != "time":
         # What is made of columns over time and is over no time itself (a spectrum of a trend) has none to leave out.
@@ -1113,10 +1166,9 @@ def _stage_result(
     if watched is not None and view.get("events") == [] and not view.get("unit"):
         view["unit"] = channel_unit(watched)
     view = _against_base(view, vs_base)
-    too_large = False
     if STORE.has(data_key):
         view["data"] = data_key
-    else:
+    elif not too_large:
         data = stage_data(frame, view, signal_s, reading, cut=cut, heard=heard)
         if data is not None:
             STORE.put(data_key, data)
@@ -1215,6 +1267,8 @@ def scan(
             result["failedStep"] = error.step
             if isinstance(error.__cause__, ValueCountError):
                 result["misfit"] = "window-overlap"
+        elif isinstance(error, MemoryBudgetError):
+            result["misfit"] = "no-memory"
         elif lasting_failure(error):
             result["lasting"] = True
             if isinstance(error, MisfitError):
