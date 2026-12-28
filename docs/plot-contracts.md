@@ -43,7 +43,7 @@
 | 値 | 何の数か | 計算する場所 | 出どころ | テスト | 穴 |
 | --- | --- | --- | --- | --- | --- |
 | 目盛り | 時間の目盛り | `webview/runtime/tracks/rowsWindow.ts:drawRuler`<br>`webview/runtime/tracks/timeRuler.ts:timeRulerTicks`<br>`webview/runtime/tracks/timeRuler.ts:linearWindowEnds` | 軸の範囲・窓：見えている時間の窓から、図の部品と同じ規則（figure/ticks.ts の alongAxisTicks）で決め、行の幅の上のその時刻の位置に描く。 | `timeRuler.test.ts` › the ruler's ticks are the Figure's time ticks, each at its time's place over the rows' width |  |
-| 軸の名前 | 時間の軸の名前（定規の右端） | `webview/runtime/tracks/rowsWindow.ts:drawRuler`<br>`webview/runtime/tracks/timeRuler.ts:paintTimeRuler` | 文字：「時間 [s]」。定規の右端に、どの軸の名前とも同じ合わせ方（fitAxisTitle）で描く。ダブルクリックで時間の範囲を入れる（openTimeRangePopup）。 | `timeRuler.test.ts` › the ruler names its axis at its right end, fitted as every axis name is, and leaves out a number the name would cover |  |
+| 軸の名前 | 時間の軸の名前（定規の右端） | `webview/runtime/tracks/rowsWindow.ts:drawRuler`<br>`webview/runtime/tracks/timeRuler.ts:paintTimeRuler` | 文字：「時間 [s]」。定規の右端に、どの軸の名前とも同じ合わせ方（fitAxisTitle）で描く。ダブルクリックで時間の範囲を入れる（rowsWindow.ts の openTimeRange）。 | `timeRuler.test.ts` › the ruler names its axis at its right end, fitted as every axis name is, and leaves out a number the name would cover |  |
 
 ## トラック表示の PNG 書き出し
 
