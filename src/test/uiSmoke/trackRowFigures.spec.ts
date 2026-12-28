@@ -6,7 +6,7 @@ import { getStrings } from '../../shared/i18n/strings';
 import { buildUiSmokeRowFiguresHtml } from './buildHtml';
 import { backendRequired } from './entryHelpers';
 import { bridgeComparison, backendPython, RealBackend } from './realBackend';
-import { answerBandAsks, laneOf, pointOnLane, pointOnRowAxis, seenFigure, type Seen } from './tracksFigures';
+import { answerBandAsks, laneOf, pointOnLane, pointOnRowAxis, ROW_WAVE, seenFigure, type Seen } from './tracksFigures';
 
 /**
  * The Tracks screen's rows on the Figure path: a channel's waveform and spectrogram are one Figure,
@@ -247,7 +247,7 @@ const loopSpan = async (page: Page): Promise<[number, number]> => {
     const ends = [...(await loopText(page) ?? '').matchAll(/(\d+):(\d+\.\d+)/g)].map(end => Number(end[1]) * 60 + Number(end[2]));
     return [ends[0], ends[1]];
 };
-const boxDrawn = (page: Page): Promise<unknown> => page.locator(ROW).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { box: unknown } }).__figureInspect().box);
+const boxDrawn = (page: Page): Promise<{ height: number } | null> => page.locator(ROW).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { box: { height: number } | null } }).__figureInspect().box);
 
 test('a drag on a row shows the loop while it is dragged, never a zoom box; dragging an end moves that end; let go where pressed puts the loop back (R17)', async ({ page }) => {
     test.skip(!ready(), 'no Python backend here');
@@ -389,6 +389,43 @@ test('the toolbar\'s Box zoom armed, the next plain drag on a row zooms into its
     await page.keyboard.up('Alt');
     await expect.poll(shown, { timeout: 15_000, message: `${rule} (Alt+drag)` }).toEqual([0.65, 0.8]);
     expect(await loopText(page)).toBeNull();
+    expect(await stop()).toEqual([]);
+});
+
+test('a box zoom drawn nearly level on a waveform zooms the time alone, its amplitudes as they were; a higher box zooms both (R13)', async ({ page }) => {
+    test.skip(!ready(), 'no Python backend here');
+    const stop = await openRows(page);
+    await drawnRow(page);
+    const rule = 'Rule: on a waveform a zoom\'s box 8 px high or lower is not meant as amplitudes (docs/display-rules.md R13). Fix: zoomsTimeOnly (src/webview/figure/figure.ts).';
+    const lane = async () => (await seenFigure(page, ROW)).lanes[0];
+    const time = async () => (await lane()).range?.x.map(end => Math.round(end * 100) / 100);
+    const whole = (await lane()).range?.y;
+    const button = page.locator('[data-action="zoom-drag"]');
+    /** Drags across a quarter of the waveform, `high` px up, and gives the height of the box drawn on the way. */
+    const drag = async (high: number): Promise<number | undefined> => {
+        const from = await pointOnLane(page, ROW, ROW_WAVE, 0.25, 0.4), to = await pointOnLane(page, ROW, ROW_WAVE, 0.5, 0.4);
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y - high, { steps: 4 });
+        const box = await boxDrawn(page);
+        await page.mouse.up();
+        return box?.height;
+    };
+    for (const [by, high] of [['Box zoom', 3], ['Alt', 8]] as const) {
+        if (by === 'Alt') await page.keyboard.down('Alt'); else await button.click();
+        expect(await drag(high), `${rule} (${by}, ${high} px: the box says so, over the whole height)`).toBeCloseTo((await lane()).frame.height, 0);
+        if (by === 'Alt') await page.keyboard.up('Alt');
+        await expect.poll(time, { timeout: 15_000, message: rule }).toEqual([0.5, 1]);
+        await drawnRow(page);
+        expect((await lane()).range?.y, `${rule} (${by}, ${high} px)`).toEqual(whole);
+        await page.locator('[data-action="zoom-reset"]').first().click();
+        await expect.poll(time, { timeout: 15_000 }).toEqual([0, 2]);
+        await drawnRow(page);
+    }
+    await button.click();
+    expect(await drag(12)).toBeCloseTo(12, 0);
+    await expect.poll(time, { timeout: 15_000 }).toEqual([0.5, 1]);
+    await expect.poll(async () => { const now = (await lane()).range?.y; return !!now && !!whole && now[1] - now[0] < (whole[1] - whole[0]) / 2; }, { timeout: 15_000, message: 'a higher box zooms the amplitudes too' }).toBe(true);
     expect(await stop()).toEqual([]);
 });
 

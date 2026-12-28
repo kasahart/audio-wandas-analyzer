@@ -238,6 +238,9 @@
 どのグラフも、縦軸と横軸に量の名前と単位を書きます。熱図は色の意味もカラーバーに量・単位・両端の値で書きます。カラーバーは、Tracks の行のスペクトログラムでも比較台の熱図でも Figure が描きます（Tracks の行では行の右）。カラーバーの名前は省きません。色の目盛りの横に入らないときは、目盛りの上の行に図の幅で書き、それでも入らなければ軸の名前と同じく小さくし、量と単位の 2 行に分け、量を縮めます（`axisTitle.ts` の `fitAxisTitle`）。カラーバーが色の意味を量と単位で書くことは、Figure のテストが確かめます（`src/test/figureImageLane.test.ts`）。dB は wandas のレベル基準（「dB SPL re 20 µPa」など）で書きます。dB でも振幅でも、未校正なら未校正と書きます。重ねた線には凡例を付けます。カーソルスペクトルは軸が低いので、レベルの名前を凡例の頭にも書きます。
 
 **比較台の図（仕様 2）。** 1 つの段の値の軸は 1 つの単位・基準だけです。合わせる先は比較 1 の録音で、単位・基準が違う録音は載せず、中央値と Δ からも外し、外した本数と理由を基準の見出しに書きます（図のサービスの計算ア、`python-backend/figures/members.py`。Webview は数えず、返った件数と理由を書くだけです）。右の第 2 の軸は出しません。校正済みと未校正は同じ軸に載り、軸の名前は、その軸の線に校正済みが 1 本でもあれば校正済みの言葉で書き、そのとき未校正の線は凡例と読み値に自分で未校正と書きます（校正の言葉も計算アが返します）。
+- **並べた図は、それぞれ自分の名前を持ちます。** Tracks の下のパネルで参照（◎）を選ぶと、カーソルのスペクトルの右に、利得・位相・コヒーレンスの図が並びます。この図は見出しの行を「伝達関数とコヒーレンス」で始め、そのあとに平均の回数、Δf、使った時間を書きます。幅が足りないときは、名前より先に後ろの字を省きます。パネルの見出し「カーソル時刻のパワースペクトル」はスペクトルの側の幅だけに置きます。伝達関数は区間（なければ録音の重なり）全体から計算し、カーソルでは変わらないからです。
+- テスト: `src/test/toolbarHtml.test.ts` › the pair figure's header starts with its name, in both languages; the panel's heading is the power spectrum's (R4)
+- テスト: `src/test/uiSmoke/pairSpectrum.spec.ts` › a reference lane splits the spectrum section into the power spectrum and the pair view
 - テスト: `src/test/compareOverlayFigure.test.ts` › the calibration words and the Δ headline are the picture's: an uncalibrated line on an axis named calibrated says so, and the headline is in the readout's form
 - 拡大・スクロール・大きさの変更で新しい絵を待つ間も、基準の見出しは前の絵の数（中央値の本数、除いた数と理由）を出したままにします。その間も図は前の絵を新しい範囲で出しているので、見出しはその絵の数です（`src/webview/screens/compareOverlay.ts` の `countsNow`）。理由：前は待つたびに数が消えて見出しが 1 行に縮み、その下の図が操作のたびに上下に跳ねました。軸のダブルクリックが軸から外れることもありました（#834）。図の宣言や答えが変わって絵そのものが変わるときは、新しい絵が届くまで数を出しません。
 - テスト: `src/test/uiSmoke/trackCompare.spec.ts` › a zoom on the comparison keeps the base's heading and the plot where they are while the zoomed picture is on its way
@@ -774,6 +777,9 @@ Webview は全データの集まり（線の全部の値、マスの全部の行
 - テスト: `src/test/plotInteraction.test.ts` › during a drag on one surface the keys over another plot step and zoom nothing; let go there, it reads where it was let go without a move (R7)
 - テスト: `src/test/uiSmoke/plotContract.spec.ts` › a trigger's events plot and the lanes under it answer the same gestures as every plot (R13)
 - テスト: `src/test/uiSmoke/figureDistributionKind.spec.ts` › a table column's distribution is the Figure's, in the distribution's box: its groups, counts, reads and picks are the figure service's
+- **波形をほぼ真横に囲んだ拡大は、時間だけを拡大します。** 時間信号のレーンで、矩形ズーム（「囲んで拡大」、Alt+ドラッグ）の箱の、レーンの枠の中にある高さが 8 px 以下なら、振幅の範囲は変えません（端の近くから枠の外へ引いたときも、枠の中の高さで決めます）。手で真横に引いても数 px は揺れるので、その高さは振幅のつもりではないからです。スペクトログラムのドラッグが帯を選ぶときの境目と同じ数です（`src/webview/figure/figure.ts` の `RANGE_UP_MIN_PX`）。引いている間の箱も、そのときはレーンの高さいっぱいに描くので、離す前に分かります。8 px より高い箱は、振幅も拡大します。
+- テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a box zoom drawn nearly level on a waveform zooms the time alone, its amplitudes as they were; a higher box zooms both (R13)
+- テスト: `src/test/figureBandLane.test.ts` › a level zoom box begun by a waveform's edge zooms the time alone however far past the edge it goes (R13)
 - テスト: `src/test/uiSmoke/allButtons.spec.ts` › an Alt+drag on a row's spectrogram zooms into its time and frequencies; a double-click shows the whole again (R13)
 - テスト: `src/test/uiSmoke/plotContract.spec.ts` › the track view's waveform and spectrogram lanes answer the same gestures as every plot: readout in the toolbar above them (R13)
 - テスト: `src/test/plotGestures.test.ts` › no webview module listens for pointer or key events of a plot outside the shared plot gestures, except those listed with why (R7, R13)

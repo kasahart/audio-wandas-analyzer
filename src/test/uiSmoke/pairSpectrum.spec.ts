@@ -42,6 +42,16 @@ test('a reference lane splits the spectrum section into the power spectrum and t
 
     await expect(page.locator('#pair-spectrum-summary')).toHaveText(/^H1 · \d+ avg · Δf \d+(\.\d)? Hz · \d+\.\d\d–\d+\.\d\d s$/u);
     await expect(page.locator('.pair-legend-item')).toHaveCount(laneCount - 1);
+    // The figure starts with its own name, whole; the panel's heading, the power spectrum's, ends where that figure begins.
+    const named = 'Rule: the pair figure has its name, and the panel\'s heading is the spectrum\'s alone (docs/display-rules.md R4). Fix: resultsPaneHtml.ts #pair-spectrum-name, comparisonDocument.ts .spectrum-section-title';
+    const name = page.locator('#pair-spectrum-header > :first-child'), heading = page.locator('.spectrum-section-title');
+    await expect(name, named).toHaveText('Transfer function and coherence');
+    await expect(heading).toHaveText('Power spectrum at cursor (all tracks overlaid)');
+    const whole = (element: Element): boolean => element.scrollWidth <= element.clientWidth;
+    expect([await name.evaluate(whole), await heading.evaluate(whole)], named).toEqual([true, true]);
+    const headingEnds = async (): Promise<number> => { const [over, pane] = [(await heading.boundingBox())!, (await page.locator('#pair-spectrum-wrap').boundingBox())!]; return over.x + over.width - pane.x; };
+    expect(await headingEnds(), named).toBeLessThanOrEqual(1);
+    expect(await headingEnds(), named).toBeGreaterThan(-12);
 
     // One Figure of three lanes, gain, phase and γ², one above another on one frequency axis: a line a response on each.
     const pair = await drawnFigure(page, PAIR_FIGURE, laneCount - 1);
@@ -98,6 +108,7 @@ test('a reference lane splits the spectrum section into the power spectrum and t
     await page.mouse.up();
     await settled(page);
     expect(await overlayWidth()).toBeLessThan(before - 100);
+    expect(await headingEnds(), `${named} (the divider dragged)`).toBeLessThanOrEqual(1);
 
     await buttons.first().click();
     await expect(page.locator('#pair-spectrum-wrap')).toBeHidden();

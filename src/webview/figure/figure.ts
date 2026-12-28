@@ -673,9 +673,9 @@ const NARROW_PX = 480, NARROW_MARGIN = { left: 48, right: 0 };
 export const BINS_HEADING_ROOM = 16;
 const LANE_GAP = 22;
 /**
- * An Alt+drag box on an image lane picks a stretch up (FigureRange.y) when it is taller than this (CSS px: a hand
- * moving across shakes a few px up and down), and does not reach within RANGE_UP_EDGE of both its bottom and its top
- * (then it is the whole height: across only).
+ * An Alt+drag box on an image lane picks a stretch up (FigureRange.y), and a zoom's box on a waveform lane zooms its
+ * amplitude, when it is taller than this (CSS px: a hand moving across shakes a few px up and down). A stretch
+ * reaching within RANGE_UP_EDGE of both the lane's bottom and its top is the whole height: across only.
  */
 const RANGE_UP_MIN_PX = 8;
 const RANGE_UP_EDGE = 0.04;
@@ -2436,6 +2436,11 @@ export function createFigure(options: FigureOptions): Figure {
         return [x ? (picture.axis.x === 'date' ? `${dateText(x[0])}–${dateText(x[1])}` : secondsSpanText(x[0], x[1])) : '', y ? `${rowText(y[0])}–${rowText(y[1])}` : ''].filter(text => text).join(' · ');
     };
     const tellFraming = (drag: Parameters<FigureSignals['framing']>[0]): void => { for (const listener of [...listeners.framing]) listener(drag); };
+    /** Whether a zoom's box on this lane is a waveform's too low to be meant as amplitudes: it zooms the time alone. What of the box is past the lane's frame counts for nothing, as in the zoom. */
+    const zoomsTimeOnly = (lane: LaneView, from: number, to: number): boolean => {
+        const inFrame = (y: number): number => Math.max(lane.frame.top, Math.min(lane.frame.top + lane.frame.height, y));
+        return lane.lane.kind === 'band' && Math.abs(inFrame(to) - inFrame(from)) <= RANGE_UP_MIN_PX;
+    };
     /** Whether the screen takes a stretch of this lane (FigureOptions.picksRange). */
     const takesRange = (lane: string): boolean => listeners.range.size > 0 && options.picksRange?.(lane) !== null;
     const onMove = (event: MouseEvent): void => {
@@ -2484,11 +2489,12 @@ export function createFigure(options: FigureOptions): Figure {
                 // The pointer is where the drag is now: what is read once it ends is read there, not where it began.
                 pointer = at;
                 // An Alt+drag that picks a stretch (range) is shaded as it goes, as the stretch picked is drawn: the
-                // whole height of a lines lane (a stretch across), the box itself on an image lane (across and up).
+                // whole height of a lines lane (a stretch across), the box itself on an image lane (across and up). A
+                // zoom's box that takes the time alone is drawn over the whole height too.
                 const picking = press.alt && takesRange(press.lane.id);
                 const frame = press.lane.frame;
-                box = picking && !press.lane.lane.image
-                    ? { lane: press.lane.id, from: { x: press.x, y: frame.top }, to: { x: at.x, y: frame.top + frame.height }, band: true }
+                box = (picking && !press.lane.lane.image) || (!picking && zoomsTimeOnly(press.lane, press.y, at.y))
+                    ? { lane: press.lane.id, from: { x: press.x, y: frame.top }, to: { x: at.x, y: frame.top + frame.height }, ...(picking ? { band: true } : {}) }
                     : { lane: press.lane.id, from: { x: press.x, y: press.y }, to: at, ...(picking ? { band: true } : {}) };
                 const label = picking ? pickedText(press.lane, { x: press.x, y: press.y }, at, !press.acrossOnly) : '';
                 if (label) box.label = label;
@@ -2623,7 +2629,7 @@ export function createFigure(options: FigureOptions): Figure {
         const x = endsOf(wx, { start: Math.max(0, wx.fraction(across[0])), end: Math.min(1, wx.fraction(across[1])) });
         const next: FigureView = { x, lanes: view.lanes ?? [] };
         // (A distribution's count axis always shows every count: a box zooms its value axis only.)
-        if (y1 - y0 > 0.005 && !lane.lane.bins) {
+        if (y1 - y0 > 0.005 && !lane.lane.bins && !zoomsTimeOnly(lane, done.y, to.y)) {
             const up = [shownY.at(y0), shownY.at(y1)];
             next.lanes = withY(lane.id, endsOf(wy, { start: Math.max(0, wy.fraction(up[0])), end: Math.min(1, wy.fraction(up[1])) }));
         }

@@ -13,6 +13,7 @@ import test from 'node:test';
 import type { FigureDrawPayload, FigureDrawResult, FigureReadPayload, FigureReadResult, FigureSpec } from '../shared/protocol/generated/backendProtocolSchema';
 import type { FigureRequestMessage } from '../shared/protocol/figureMessages';
 import { BUSY_WAIT_MS, createFigureAnswers } from '../webview/answers/figureRequests';
+import type { FigureView } from '../webview/figure/index';
 import { figurePage, type FigurePage } from './helpers/figureStandIn';
 
 const SIZE = { size: { width: 56 + 600 + 14, height: 10 + 200 + 30 } };
@@ -110,6 +111,27 @@ test('a read on a band lane carries the pointer\'s time and value; the readout w
     const asked = step.message.payload as FigureReadPayload;
     assert.deepEqual(asked.step, { lane: 'sound', line: 'cmp', key: 'rec', version: 'cmp@v1', index: 8001, steps: 1 });
     assert.deepEqual([asked.dataId, asked.generation], ['data-p1', figure.inspect().generation]);
+});
+
+test('a level zoom box begun by a waveform\'s edge zooms the time alone however far past the edge it goes (R13)', () => {
+    const bottom = FRAME.top + FRAME.height;
+    const zoomed = (from: number, to: number): FigureView | undefined => {
+        const page = figurePage();
+        const { figure } = shown(page);
+        const views: FigureView[] = [];
+        figure.on('view', view => { views.push(view); });
+        page.mouse(figure.canvas, 'mousedown', xPx(1), from, { altKey: true });
+        page.mouse(page.document, 'mousemove', xPx(2), to, { buttons: 1, altKey: true });
+        page.mouse(page.document, 'mouseup', xPx(2), to, { altKey: true });
+        return views[0];
+    };
+    const rule = 'Rule: a waveform\'s zoom box 8 px high or lower inside the lane\'s frame is not meant as amplitudes (docs/display-rules.md R13). Fix: zoomsTimeOnly (src/webview/figure/figure.ts).';
+    for (const [from, to] of [[100, 105], [bottom - 2, bottom + 18], [FRAME.top + 2, FRAME.top - 18]]) {
+        const view = zoomed(from, to);
+        assert.deepEqual(view?.x?.map(end => Math.round(end ?? NaN)), [1, 2], 'the time is zoomed');
+        assert.deepEqual(view?.lanes ?? [], [], `${rule} (from ${from} to ${to} px)`);
+    }
+    assert.equal(zoomed(bottom - 30, bottom + 18)?.lanes?.length, 1, 'a higher box zooms the amplitudes too');
 });
 
 /** The page's requests with a clock of the test's own: what waits to run, and its delay. */
