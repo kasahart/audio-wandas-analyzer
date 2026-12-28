@@ -191,7 +191,21 @@ test('harmonic lines stay as the cursor goes to another time, and the header the
     await expect(words).toHaveAttribute('data-hint', /Click a ▼/);
     expect(harmonics(await guidesOf(page))[0], 'the lines themselves stay').toEqual(['harmonic:1', 500]);
 
-    // A click on another peak of the spectrum shown now: they are of this time.
+    // As the hint says, a click on the ▼ at the same place (a steady tone's) takes them from the spectrum shown now.
+    await drawnFigure(page);
+    await clickPeak(0);
+    await expect(words, 'Rule: a click on a ▼ takes lines of another time anew, also at their own first line. Fix: pointClicked (runtime/tracks/cursorSpectrumPanel.ts).').toHaveText('Harmonic lines: multiples of 500 Hz');
+    await expect(words).not.toHaveAttribute('data-hint');
+    expect(harmonics(await guidesOf(page)).length).toBe(8);
+    // Of the spectrum shown, the same click takes them away as ever.
+    await clickPeak(0);
+    await expect(page.locator('#spectrum-harmonics')).toBeHidden();
+
+    // Taken here, then on at one more time: a click on another peak takes them anew too.
+    await clickPeak(0);
+    const third = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.3);
+    await page.mouse.click(third.x, third.y);
+    await expect.poll(async () => { await answerSlices(page); return words.textContent(); }).toContain('(from the spectrum at');
     await drawnFigure(page);
     await clickPeak(1);
     await expect(words, 'lines taken from the spectrum shown name no time').toHaveText('Harmonic lines: multiples of 1 kHz');

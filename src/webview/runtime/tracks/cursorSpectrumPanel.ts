@@ -6,7 +6,7 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { channelsForResult, formatClockTime } from '../../../shared/utils/format';
 import { frequencyText, secondsText, withMinus } from '../../../shared/utils/numberText';
-import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine } from '../../charts/cursorSpectrum';
+import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine, type HarmonicsClick } from '../../charts/cursorSpectrum';
 import { markShown, type FigureInspection, type FigurePick } from '../../figure/index';
 import type { SettingsRange, TracksFigureDeps, TracksFigurePaint, TracksFigureScreen } from '../../screens/tracksFigure';
 import type { TrackId } from '../common/types';
@@ -75,6 +75,9 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
     /** The time of the picture on show: while the last one is kept, its own. */
     const shownSeconds = (): number => secondsAt(deps.hidden() ? answers.cursor() : shownCursor.at(answers.cursor()));
 
+    /** Whether the harmonic lines were taken from the spectrum of this time, as the header writes the two: times written alike are never called another time. */
+    const takenAt = (of: { readonly seconds: number }, seconds: number): boolean => formatClockTime(of.seconds) === formatClockTime(seconds);
+
     /** The Figure, in the element the page has for it now; null where there is none. */
     function screen(): TracksFigureScreen | null {
         const host = document.getElementById('spectrum-overlay-plot');
@@ -107,7 +110,8 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
     }
     /**
      * A click on a point of the figure: its harmonic lines start from the line's peak mark beside it (or from the
-     * point), and a click on their first line takes them away (charts/cursorSpectrum.ts). A double click resets the
+     * point), and a click on their first line takes them away (charts/cursorSpectrum.ts), or takes them anew from a peak
+     * there when they are of another time than the spectrum shown. A double click resets the
      * zoom, so its first press is taken back.
      */
     function pointClicked(pick: FigurePick): (() => void) | void {
@@ -116,12 +120,19 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         if (!lane?.range) return;
         const before = harmonics;
         const marks = lane.guides.flatMap(guide => (guide.line !== undefined && guide.upPx !== undefined && markShown(guide.upPx, lane.frame) ? [{ line: guide.line, at: guide.at }] : []));
-        const after = harmonicsAfterClick(before, {
+        const click: HarmonicsClick = {
             line: pick.line, x: pick.point.x, near: pick.near, lane: lane.lines.map(line => line.id), range: lane.range.x, log: lane.xLog,
             // The marks shown: one zoomed out of the lane's frame is not drawn, so a click is not beside it.
             peaks: marks.filter(mark => mark.line === pick.line).map(mark => mark.at),
             marks,
-        });
+        };
+        let after = harmonicsAfterClick(before, click);
+        if (before && !after && !takenAt(before, shownSeconds())) {
+            // On their first line, but they are of another time: a peak of the spectrum shown is beside the click
+            // (a steady tone has it at the same place), so they are taken from it anew, as the header's hint says.
+            const anew = harmonicsAfterClick(null, click);
+            if (anew && marks.some(mark => mark.line === anew.line && mark.at === anew.at)) after = anew;
+        }
         // A click that changes nothing (the plot's empty part) asks for no picture, and a double click has nothing to take back.
         if (after === before) return;
         harmonics = after && { ...after, seconds: shownSeconds() };
@@ -156,8 +167,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         const text = holder.querySelector<HTMLElement>('.spectrum-harmonics-text');
         if (!shown || !text || !harmonics) return;
         const frequency = frequencyText(harmonics.at), time = formatClockTime(harmonics.seconds);
-        // Compared as the header writes them: two times it writes alike are never called another time.
-        const elsewhere = formatClockTime(secondsAt(cursor)) !== time;
+        const elsewhere = !takenAt(harmonics, secondsAt(cursor));
         const fill = (words: string): string => words.replace('{frequency}', () => frequency).replace('{time}', () => time);
         text.textContent = fill(elsewhere ? strings.harmonicsShownFrom : strings.harmonicsShown);
         if (elsewhere) text.setAttribute('data-hint', fill(strings.hintHarmonicsFrom)); else text.removeAttribute('data-hint');
