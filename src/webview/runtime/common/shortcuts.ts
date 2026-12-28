@@ -138,6 +138,8 @@ export interface KeydownEventLike {
 export interface KeydownContext {
     helpOpen: boolean;
     textEntryFocused: boolean;
+    /** A button or a menu's item has the focus: Space is its own press (docs/design-spec.md D17). */
+    pressableFocused: boolean;
     trackCanvasFocused: boolean;
 }
 
@@ -148,10 +150,14 @@ export interface FocusedElementLike {
     closest?(selector: string): unknown;
 }
 
+/** What Space presses while it has the focus (not a link, which only Enter opens). */
+export const PRESSABLE = 'button, summary, [role="button"], [role^="menuitem"], [role="option"], [role="checkbox"], [role="switch"], [role="tab"]';
+
 export function keydownContextFor(active: FocusedElementLike | null, helpOverlay: { hidden: boolean } | null): KeydownContext {
     return {
         helpOpen: !!(helpOverlay && !helpOverlay.hidden),
         textEntryFocused: isTextEntryTag(active && active.tagName),
+        pressableFocused: !!active?.closest?.(PRESSABLE),
         // The canvas of a row's Figure.
         trackCanvasFocused: !!(active && active.tagName === 'CANVAS' && !!active.closest?.('.track-row-figure')),
     };
@@ -173,7 +179,7 @@ export function keydownIntent(e: KeydownEventLike, ctx: KeydownContext): Keydown
     if (action) {
         return { kind: 'shortcut', action };
     }
-    if (e.code === 'Space' && !ctx.textEntryFocused) {
+    if (e.code === 'Space' && !ctx.textEntryFocused && !ctx.pressableFocused) {
         return { kind: 'toggle-playback', target: ctx.trackCanvasFocused ? 'focused-track' : 'current' };
     }
     if (ctx.trackCanvasFocused && arrow !== null) {

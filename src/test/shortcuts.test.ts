@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { keyText } from '../webview/runtime/common/helpOverlay';
 import { arrowCursorStep, globalShortcutAction, isTextEntryTag, keydownContextFor, keydownIntent, SHORTCUT_ROWS, type KeydownContext } from '../webview/runtime/common/shortcuts';
@@ -62,7 +63,7 @@ test('arrowCursorStep moves one pixel of the zoomed view, or 0.1 s with Shift (R
     assert.equal(arrowCursorStep(true, 0, 0, 1, 500), 0.001, FOCUS_EXCEPTION);
 });
 
-const idle: KeydownContext = { helpOpen: false, textEntryFocused: false, trackCanvasFocused: false };
+const idle: KeydownContext = { helpOpen: false, textEntryFocused: false, pressableFocused: false, trackCanvasFocused: false };
 const key = (k: string, code: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) =>
     ({ key: k, code, ctrlKey: false, metaKey: false, altKey: false, ...mods });
 
@@ -91,6 +92,15 @@ test('keydownIntent toggles the focused track on Space, otherwise the current tr
     assert.equal(keydownIntent(key(' ', 'Space'), { ...idle, textEntryFocused: true }), null);
 });
 
+test('Space is the press of the button that has the focus, never playback; the letter keys go on working there (D17)', () => {
+    const rule = 'Rule: on a button, Space presses it (docs/design-spec.md D17). Fix: keydownIntent in shortcuts.ts';
+    assert.equal(keydownIntent(key(' ', 'Space'), { ...idle, pressableFocused: true }), null, rule);
+    assert.deepEqual(keydownIntent(key('+', 'Equal'), { ...idle, pressableFocused: true }), { kind: 'shortcut', action: 'zoom-in' });
+    const { document } = new JSDOM('<button id="b"><span id="in"></span></button><details><summary id="s"></summary></details><a id="a" href="#"></a><div role="menuitemradio" id="m"></div><div id="sep" role="separator" tabindex="0"></div><canvas id="c"></canvas>').window;
+    const pressable = ['b', 's', 'a', 'm', 'sep', 'c'].filter(id => keydownContextFor(document.getElementById(id), null).pressableFocused);
+    assert.deepEqual(pressable, ['b', 's', 'm'], rule);
+});
+
 test('keydownIntent moves the time cursor with arrows only while a track canvas has focus (R7)', () => {
     assert.deepEqual(keydownIntent(key('ArrowLeft', 'ArrowLeft'), { ...idle, trackCanvasFocused: true }), { kind: 'cursor-step', direction: -1 }, FOCUS_EXCEPTION);
     assert.deepEqual(keydownIntent(key('ArrowRight', 'ArrowRight'), { ...idle, trackCanvasFocused: true }), { kind: 'cursor-step', direction: 1 }, FOCUS_EXCEPTION);
@@ -104,7 +114,7 @@ function focused(id: string, tagName: string, classes: string[] = []) {
 
 test('keydownContextFor derives the keyboard context from the focused element and the help', () => {
     assert.deepEqual(keydownContextFor({ ...focused('t0', 'CANVAS'), closest: (selector: string) => (selector === '.track-row-figure' ? {} : null) }, { hidden: true }), {
-        helpOpen: false, textEntryFocused: false, trackCanvasFocused: true,
+        helpOpen: false, textEntryFocused: false, pressableFocused: false, trackCanvasFocused: true,
     });
     assert.equal(keydownContextFor(focused('q', 'input'), null).textEntryFocused, true);
     assert.equal(keydownContextFor(null, { hidden: false }).helpOpen, true);

@@ -11,10 +11,14 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - **A long recording opens on Tracks with far less memory.** Its overview and waveform took several times the recording's own size (a 3 h stereo recording could be stopped by the system); they are now worked through in parts. Every value is the same as before (#1219).
 - VS Code: listening through a band and *Export WAV* work for long stretches. From about 17 minutes of stereo (35 for the export) nothing came back and the wait ended in a time-out (#1224).
 - Opening a folder works when one of its subfolders cannot be read (`lost+found`, a restricted folder on a share): the rest is listed, and a message names what was left out. Nothing was listed before. The browser version does the same (#1229).
+- Compare: a step pressed for a moment before it is dragged moves. The sentence above the steps went away while the step was held, the bar jumped up from under the pointer, and the drag never began (#1285).
 - When the computer runs out of memory and the system stops Python, the panel says so in the display language, with the recording it was working on and what helps, instead of "exited unexpectedly (signal SIGKILL)". Linux and macOS; the technical words stay in the log (#1221).
+- Trend: a damaged file of the folder's summary no longer blocks the view for good. The summary starts empty and *Update summary* computes it again (#1241).
 - Tiles: the position in the bar at the bottom goes along with the tile that plays. It stood where Tracks or Compare last played (#1226).
 - VS Code: exporting a second region of a recording as WAV into the same folder no longer replaces the first. The name now says the region (`fan_loop_0.500-1.200s.wav`), and where a file of that name is there already the new one gets a number (#1232).
 - Memos and exclusions stay when the files of a folder change. In the browser version, a folder opened again with a recording added, rewritten or taken away showed none of them. In both versions, a file missing for one visit lost its own for good once anything was changed (#1231).
+- Tracks and Compare: Space on a button or a menu's item that has the focus presses it, as it does everywhere else. In Tracks it started playback, and the button was not pressed (#1233).
+- README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
 
 ## 0.4.0
 
