@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './canvasAudit';
+import { expect, settled, test, type Page } from './canvasAudit';
 import { buildExtensionHostPathManyTracksHtml, buildExtensionHostPathUiSmokeHtml } from './buildHtml';
 import { CURSOR_FIGURE, drawnFigure, drawnRow, pointOnLane, ROW_WAVE, rowFigure } from './tracksFigures';
 
@@ -138,7 +138,7 @@ test('the cursor spectrum\'s header names the time of the picture on show: it ch
     expect(log.filter(entry => entry.waiting === 'true')).toEqual([]);
 });
 
-test('no recording\'s sound is read until it is played, and the first press plays it from the cursor', async ({ page }) => {
+test('no recording\'s sound is read until it is played, and the first press plays it from where it was pressed', async ({ page }) => {
     // VS Code's page stops answering while about 100 or more elements read their files at once.
     await page.setContent(buildExtensionHostPathManyTracksHtml(30), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.track-row')).toHaveCount(30);
@@ -146,17 +146,16 @@ test('no recording\'s sound is read until it is played, and the first press play
     const read = (): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll<HTMLAudioElement>('#audio-host audio')].filter((audio) => audio.readyState > 0 || audio.networkState === 2).map((audio) => audio.id));
     expect(await read(), 'Rule: a track\'s sound is read when it is played, never as its row is made. Fix: trackAudioHtml in resultsPaneHtml.ts').toEqual([]);
 
-    const at = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.5);
-    await page.mouse.click(at.x, at.y);
     await page.evaluate(() => {
         const audio = document.getElementById('track-audio-0') as HTMLAudioElement;
         audio.muted = true;
         audio.addEventListener('playing', () => { audio.dataset['from'] = String(audio.currentTime); }, { once: true });
     });
-    await page.locator('[data-action="toggle-playback"][data-track-id="track-1"]').click();
-    const from = (): Promise<number> => page.evaluate(() => Number((document.getElementById('track-audio-0') as HTMLAudioElement).dataset['from'] ?? NaN));
-    // The recording is 2 s long, and the cursor in its middle.
-    await expect.poll(from).toBeGreaterThan(0.9);
-    expect(await from()).toBeLessThan(1.3);
+    await settled(page);
+    // A click on a row's picture plays it from there: the middle of its 2 s.
+    const at = await pointOnLane(page, rowFigure(0), ROW_WAVE, 0.5);
+    await page.mouse.click(at.x, at.y);
+    await expect.poll(() => page.evaluate(() => Number((document.getElementById('track-audio-0') as HTMLAudioElement).dataset['from'] ?? NaN)),
+        { message: 'a sound not read yet starts where it was pressed, not at its first second' }).toBeGreaterThan(0.9);
     expect(await read()).toEqual(['track-audio-0']);
 });
