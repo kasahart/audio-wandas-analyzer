@@ -864,7 +864,8 @@ export function renderComparisonStyles(): string {
         .stage-lanes-marks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
         /* The comparison's first line. Its place is kept while its words are on their way: nothing below it moves. */
         .stage-conclusion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; flex: none; margin: 6px var(--page-side) 2px; padding: 6px 12px; border-left: 3px solid var(--accent); background: var(--panel); border-radius: 4px; }
-        .stage-conclusion[hidden] { display: none; }
+        .stage-conclusion[hidden]:not(.is-kept) { display: none; }
+        .stage-conclusion.is-kept { visibility: hidden; }
         .stage-conclusion-words { flex: 1 1 36ch; min-width: min(36ch, 100%); }
         .stage-conclusion-words > p { margin: 0; overflow: hidden; }
         /* One line, in which only the recordings' names give way: the numbers are never cut. */
