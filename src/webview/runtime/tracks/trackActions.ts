@@ -18,8 +18,10 @@ export interface TrackActionsDeps {
     ask(none?: boolean): void;
     /** How many of the files listed are chosen is shown again. */
     count(): void;
-    /** A track goes: its sound, what is kept and asked of it, and what the host holds for its file. */
+    /** A track goes: its sound, and what is kept and asked of it. */
     leaving(record: TrackRecord): void;
+    /** What the host holds for a file taken off is let go, once the track is off: a host may answer with the tracks left before this returns. */
+    release(filePath: string): void;
     /** Gone, for the folder's table: its tracks and roles; and for the table's marks, after any change. */
     gone(filePath: string): void;
     changed(): void;
@@ -103,6 +105,7 @@ export function createTrackActions(deps: TrackActionsDeps) {
             record.runtime.hidden = true;
             const place = store.displayOrder.indexOf(id);
             store.remove(id);
+            deps.release(result.filePath);
             // Off the track view is off the entry table's tracks and slots too.
             selection.remove(result.filePath);
             deps.count();

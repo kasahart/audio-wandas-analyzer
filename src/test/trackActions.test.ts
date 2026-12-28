@@ -20,7 +20,9 @@ function mount() {
     const actions = createTrackActions({
         document, strings: STR, store, tracks,
         selection: { has: path => chosen.has(path), add: path => { chosen.add(path); }, remove: path => { chosen.delete(path); }, clear: () => { chosen.clear(); } },
-        ask: none => { calls.push(none ? 'ask none' : 'ask'); }, count: () => undefined, leaving: record => { calls.push('leaves ' + record.result.filePath); }, gone: path => { calls.push('gone ' + path); },
+        ask: none => { calls.push(none ? 'ask none' : 'ask'); }, count: () => undefined, leaving: record => { calls.push('leaves ' + record.result.filePath); },
+        // (A host may answer at once with the tracks left: the one released is off by then.)
+        release: path => { calls.push(`release ${path}, ${store.activeIds().length} left`); }, gone: path => { calls.push('gone ' + path); },
         changed: say('table'), offsetChanged: say('offset'), syncShown: say('shown'), redraw: () => undefined, askAtCursor: say('cursor'), announce: text => { calls.push(text); }, say: text => { calls.push(text); },
     });
     const rows = () => [...document.querySelectorAll('p')].map(row => row.id.slice(-1)).join('');
@@ -72,7 +74,7 @@ test('a track taken off is let go of before it is forgotten, and leaves the tabl
     const { store, actions, ids, rows, chosen, calls } = mount();
     actions.remove(ids[1]);
     assert.deepEqual([rows(), [...chosen], store.activeIds()], ['02', ['/a.wav'], [ids[0], ids[2]]]);
-    assert.deepEqual(calls, ['leaves /b.wav', 'gone /b.wav', STR.announceTrackRemoved.replace('{n}', '2'), 'shown', 'cursor']);
+    assert.deepEqual(calls, ['leaves /b.wav', 'release /b.wav, 2 left', 'gone /b.wav', STR.announceTrackRemoved.replace('{n}', '2'), 'shown', 'cursor']);
     calls.length = 0;
     actions.remove(ids[1]);
     assert.deepEqual(calls, [], 'once');

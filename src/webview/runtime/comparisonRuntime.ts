@@ -750,8 +750,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             messaging.post({ type: 'release-track-detail', analysisId, settingsSignature: currentSettingsSignature(), trackIndex, filePath });
             // A track taken off frees what the host holds for it, which may be why another row failed: those are asked again now.
             rowFailures.clear();
-            messaging.releaseSource(filePath);
         },
+        release: filePath => messaging.releaseSource(filePath),
         gone: filePath => entryScreen.trackRemoved(filePath),
         changed: () => entryScreen.tracksChanged(),
         offsetChanged() { regionInView.keepTimes(true); cursorAnswers.invalidate(); rowsBox.syncOffsets(); },
