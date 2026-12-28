@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createBandAudio } from '../webview/runtime/playback/bandAudio';
+import { createBandAudio, soundsIn } from '../webview/runtime/playback/bandAudio';
 
 test('a recording\'s clip is kept for the same ask, and made again once the recording holds other samples (R1)', async () => {
     const rule = 'Rule: a sound is of the recording as it is now (docs/display-rules.md R1). Fix: drop() in src/webview/runtime/playback/bandAudio.ts, and its call on entry-source-changed (comparisonRuntime.ts).';
@@ -51,4 +51,10 @@ test('a clip that is the host\'s file is played at its address, and the host is 
     await assert.rejects(fourth);
     answer(fourthId);
     assert.deepEqual(released(), [firstId, secondId, fourthId], 'answered after it was cleared');
+});
+
+test('an element that began inside a clip (a tile adds #t=) plays that clip', () => {
+    const audio = { getAttribute: () => 'file:a.wav#t=1.5' };
+    const sounding = soundsIn({ querySelectorAll: () => [audio] } as unknown as Document);
+    assert.deepEqual([sounding('file:a.wav'), sounding('file:b.wav')], [true, false]);
 });

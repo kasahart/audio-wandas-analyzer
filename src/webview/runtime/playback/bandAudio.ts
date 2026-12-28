@@ -131,9 +131,9 @@ export function createBandAudio(
     };
 }
 
-/** Whether an audio element of the page has that address (the tracks' own and the tiles'). */
+/** Whether an audio element of the page has that address (the tracks' own and the tiles', which add `#t=` to start inside it). */
 export const soundsIn = (document: Document) => (url: string): boolean =>
-    [...document.querySelectorAll('audio')].some(audio => audio.getAttribute('src') === url);
+    [...document.querySelectorAll('audio')].some(audio => audio.getAttribute('src')?.split('#')[0] === url);
 
 /** A WAV sent as base64 (the browser version), as a blob: URL an <audio> element plays (the Webview's CSP lets media come from blob:). */
 export function wavUrl(wavBase64: string): string {

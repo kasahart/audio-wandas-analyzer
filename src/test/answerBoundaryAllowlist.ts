@@ -33,7 +33,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/common/layoutSettings.ts#listeners': notAnswer('layout change listeners'),
     'src/webview/runtime/playback/playbackController.ts#listeners': notAnswer('playback change listeners'),
     'src/webview/runtime/playback/playbackController.ts#clips': notAnswer('the band clip each audio element plays instead of its recording (an address to play and where it is in the file), and the recording\'s own address to put back'),
-    'src/webview/runtime/playback/bandAudio.ts#kept': notAnswer('the last sound made through the band for each recording, to play: a blob: address and where it is in the file, no value shown; dropped when the band changes'),
+    'src/webview/runtime/playback/bandAudio.ts#kept': notAnswer('the last sound made through the band for each recording, to play: an address (blob: in the browser version, the host\'s file in VS Code) and where it is in the file, no value shown; dropped when the band changes'),
     'src/webview/runtime/playback/bandAudio.ts#ofHost': notAnswer('the clips that are files of the host, by address: the request to name when the page is done with one'),
     'src/webview/runtime/common/hostMessaging.ts#saving': notAnswer('exported files on their way to disk by request id: the promise each answer settles'),
     'src/webview/runtime/playback/bandAudio.ts#waiting': notAnswer('band clips on their way by request id: the promise each answer settles'),
