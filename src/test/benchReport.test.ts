@@ -91,7 +91,7 @@ test('with no figure on show a report is of words only: its files are 報告.csv
     const definitions = JSON.parse(textOf(files[3])) as Record<string, unknown>;
     // 定義.json names the Recipe files written (both), not one of a fixed name.
     assert.deepEqual(definitions, JSON.parse(JSON.stringify(reportDefinitions(reportInput(), [], ['entry-scan.recipe.json', 'entry-scan.ch2.recipe.json']))));
-    assert.deepEqual(Object.keys(definitions), ['region', 'recipes', 'steps', 'selection', 'calibrations', 'comparisons']);
+    assert.deepEqual(Object.keys(definitions), ['region', 'recipes', 'steps', 'selection', 'calibrationsSay', 'calibrations', 'comparisons']);
     assert.deepEqual(definitions['region'], { startS: 0.5, endS: 1.5 });
     assert.deepEqual((definitions['comparisons'] as Array<{ slot: number; file: string }>).map(item => [item.slot, item.file]), [[1, 'run2'], [2, 'run3 ch2']]);
 });
