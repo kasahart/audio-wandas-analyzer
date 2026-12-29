@@ -507,6 +507,41 @@ test('selectPythonEnvironment lists only environments that exist, plus create an
     }
 });
 
+test('with packages missing the list offers to install them into the environment in use, one chosen by hand too (#1384)', async () => {
+    const { pythonEnvironment, quickPickCalls, updates, restore } = loadPythonEnvironmentModule({
+        currentPythonCommand: '/opt/mine/bin/python',
+        platform: 'linux',
+        warningAnswers: [undefined],
+        showQuickPickResult: { action: 'install' },
+        spawnImpl: () => fakeProcess((proc) => {
+            proc.stdout.emit('data', Buffer.from(checkOutput(['wandas>=0.16.0'])));
+            proc.emit('close', 0);
+        }),
+    });
+    const FIX = 'Fix: environmentChoices and selectPythonEnvironment in src/extension/pythonEnvironment.ts';
+    const reselected: string[] = [];
+    pythonEnvironment.onDidReselectPythonCommand(command => { reselected.push(command); });
+    const shown = async (): Promise<Array<{ label: string; description?: string }>> => {
+        await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+        return (quickPickCalls.at(-1) as { items: Array<{ label: string; description?: string }> }).items;
+    };
+    try {
+        const ready = await shown();
+        assert.deepEqual([ready[0].label, ready[0].description], ['/opt/mine/bin/python', 'Current'], FIX);
+        assert.ok(!ready.some(item => item.label.includes('Install')), 'nothing is missing: no such item');
+        reselected.length = 0;
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('/opt/mine/bin/python', statusItem() as never), false);
+        const missing = await shown();
+        assert.equal(missing[0].label, '$(cloud-download) Install the packages...', FIX);
+        assert.match(missing[0].description ?? '', /mine/u);
+        // Chosen, the environment is checked again: its notification has the Install button.
+        assert.deepEqual(reselected, ['/opt/mine/bin/python'], FIX);
+        assert.deepEqual(updates, [], 'the setting stays');
+    } finally {
+        restore();
+    }
+});
+
 test('selectPythonEnvironment updates workspace pythonCommand from quick pick environment folder', async () => {
     const { pythonEnvironment, updates, restore } = loadPythonEnvironmentModule({
         showQuickPickResult: { label: '.venv', pythonCommand: '.venv' },
@@ -1668,8 +1703,9 @@ test('the shared environment takes the place of a choice this workspace holds, a
     assert.deepEqual(warningButtons, [['Install', 'Use the WaveGaze Environment', 'Select Environment']], 'the user chose this Python: installing into it comes first');
     assert.deepEqual(started, ['python3 check', 'shared check']);
     assert.deepEqual(updates, [{ key: 'pythonCommand', value: shared, target: 'global' }, { key: 'pythonCommand', value: undefined, target: 'workspace' }]);
+    // (The settings here keep the workspace's python3: it is still the one in use, and lacks its packages.)
     await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
-    assert.deepEqual((quickPickCalls[0].items as Array<{ label: string }>).map(({ label }) => label), ['WaveGaze environment', 'Other', '$(add) Create .venv and install packages', '$(folder) Browse...']);
+    assert.deepEqual((quickPickCalls[0].items as Array<{ label: string }>).map(({ label }) => label), ['$(cloud-download) Install the packages...', 'python3', 'WaveGaze environment', 'Other', '$(add) Create .venv and install packages', '$(folder) Browse...']);
 });
 
 test('after an update the shared environment gets only what it lacks, and is checked again', async (t) => {
