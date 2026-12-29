@@ -4,7 +4,7 @@ import { entry100Results, openEntry } from './entryHelpers';
 
 const ground = (locator: Locator): Promise<string> => locator.evaluate(element => getComputedStyle(element).backgroundColor);
 
-test('beside the button that warns of the Python environment the words at the top keep their room: until the page is wide enough they are said at the bottom', async ({ page }) => {
+test('beside the button that warns of the Python environment the words are said at the bottom at every width, clear of it', async ({ page }) => {
     await openEntry(page, entry100Results()!);
     await expect(page.locator('body')).toHaveClass(/has-bottom-controls/u);
     await page.evaluate(() => {
@@ -13,11 +13,11 @@ test('beside the button that warns of the Python environment the words at the to
         button.className = 'tb-btn is-warning';
         document.getElementById('hint-footer')!.textContent = 'Drag: zoom into the box';
     });
-    for (const width of [1360, 1500, 1719, 1720, 2000]) {
+    for (const width of [1360, 1720, 2000]) {
         await page.setViewportSize({ width, height: 900 });
         const hint = (await page.locator('#hint-footer').boundingBox())!;
-        expect(hint.width, `Rule: a hint has room to be read (${width} px). Fix: bottomStyles.ts oneBar`).toBeGreaterThan(300);
-        expect(hint.y < 100, `at the top only from 1720 px (${width} px)`).toBe(width >= 1720);
+        expect(hint.width, `Rule: a hint has room to be read (${width} px). Fix: bottomStyles.ts ONE_BAR`).toBeGreaterThan(300);
+        expect(hint.y, `not over the button that warns (${width} px)`).toBeGreaterThan(800);
     }
 });
 
@@ -46,7 +46,10 @@ test('what became of an opened file or an export is read clear of every button, 
                 if (words && covers(document.getElementById('hint-footer')!.getBoundingClientRect())) covered.push('the hint');
                 return said.scrollWidth > said.clientWidth + 1 || said.scrollHeight > said.clientHeight + 1 ? [...covered, 'cut'] : covered;
             }, { hint, host });
-            expect(wrong, `Rule: a passing word covers nothing that is used (docs/design-spec.md, D01; ${width} px, hint "${hint}"${host ? ', the host\'s line' : ''}). Fix: bottomStyles.ts oneBar`).toEqual([]);
+            await page.locator('#task-status').evaluate(element => { element.textContent = 'very-long-name '.repeat(20); });
+            const help = (await page.locator('#help-open-btn').boundingBox())!;
+            expect(help.x + help.width, `Rule: Help stays on the page beside words of any length (${width} px). Fix: bottomStyles.ts #task-status`).toBeLessThanOrEqual(width);
+            expect(wrong, `Rule: a passing word covers nothing that is used (docs/design-spec.md, D01; ${width} px, hint "${hint}"${host ? ', the host\'s line' : ''}). Fix: bottomStyles.ts ONE_BAR`).toEqual([]);
         }
     }
 });
