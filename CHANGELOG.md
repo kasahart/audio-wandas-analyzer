@@ -2,7 +2,7 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
-## Unreleased
+## 0.5.0
 
 **New**
 
@@ -53,7 +53,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Python 3.9 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
 - Before an install would replace a newer wandas with an older one, the message names the installed version and says so, and a separate environment is offered first (#1237).
 - Three dead ends of the Python setup are gone: on an Intel Mac pip no longer tries to compile numba, an environment without pip gets Python's own, and the setup log is readable on a Japanese Windows (#1238).
-- Updated to wandas 0.16.0 (#1227).
+- The Python item in the status bar shows a folder name with `$(…)` in it as it is; it was drawn as an icon (#1304).
 - VS Code: when Python is stopped or restarted while the summary table or the tiles are made, the processes it had started end too. Each stayed in memory with 200 to 300 MB until the computer was restarted (#1379).
 - **Save as recipe** of a transfer function works when the response's sampling rate is much higher than the reference's; it failed with an error (#1367).
 - **A region exported as WAV keeps values past full scale.** It was always written as 16-bit PCM, which cut off everything beyond ±1: of a CSV of a ±10 m/s² vibration, 95 % of the samples. It is 32-bit float now, except of a file of 16 bits or less, whose regions are written as before. The browser version exports up to 64 MiB at a time (was 32), so a region of a 24-bit file that could be exported still can (#1291).
