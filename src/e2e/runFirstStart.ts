@@ -13,7 +13,8 @@ import { DEVCONTAINER_EXTENSION_HOST_ENV_KEYS, LOCALE_ENV, LOCALE_LAUNCH_ARGS, d
  * PATH holds that one and the system's own programs only, as the packages of today do not depend on what a developer
  * has. CI runs it every week, because a new release of a package or of Python can stop new users with no change of ours.
  */
-const STARTS = ['no-python', 'one-press', 'chosen-folder', 'no-network'];
+// (The last one puts the packages into the given Python itself.)
+const STARTS = ['no-python', 'one-press', 'no-network', 'chosen-folder'];
 /** Those where no command finds Python. */
 const WITHOUT_PYTHON = new Set(['no-python', 'chosen-folder']);
 
