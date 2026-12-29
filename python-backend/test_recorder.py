@@ -479,7 +479,9 @@ recorder = Recorder(lambda: module)
 opened = recorder.start("ALSA/Mic")
 streams[0].feed(1.0, 0.25)
 # In the file, not only off the queue: the writing thread takes a block off it before it writes it.
-while os.path.getsize(recorder._take.raw.name) < RATE * opened["channels"] * 4:
+# (A block that cannot be written never gets there: the tests then say how much did.)
+until = time.monotonic() + 30
+while os.path.getsize(recorder._take.raw.name) < RATE * opened["channels"] * 4 and time.monotonic() < until:
     time.sleep(0.01)
 print(json.dumps(opened), flush=True)
 time.sleep(60)
