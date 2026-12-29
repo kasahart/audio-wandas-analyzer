@@ -1027,13 +1027,21 @@ test('a failed pip install shows a short message with Show Log; pip output goes 
 
 test('why pip failed is said where its output tells, and Try Again repeats the setup (#1394)', async (t) => {
     // As pip 26 writes it; its last line speaks of the package.
-    const offline = `WARNING: Retrying (Retry(total=0)) after connection broken by 'NameResolutionError("Failed to resolve 'pypi.org' ([Errno 11001] getaddrinfo failed)")': /simple/numpy/\nERROR: No matching distribution found for numpy>=2.0.2\n`;
+    const unknown = 'ERROR: Could not find a version that satisfies the requirement numpy>=2.0.2 (from versions: none)\nERROR: No matching distribution found for numpy>=2.0.2\n';
+    const offline = `WARNING: Retrying (Retry(total=0)) after connection broken by 'NameResolutionError("Failed to resolve 'pypi.org' ([Errno 11001] getaddrinfo failed)")': /simple/numpy/\n${unknown}`;
     const cases: Array<[output: string, message: RegExp, first: string]> = [
         [offline, /was not reached/u, 'Try Again'],
         [`${offline}error: subprocess-exited-with-error\n`, /was not reached/u, 'Try Again'],
         ['ERROR: Could not install packages due to an OSError: [Errno 28] No space left on device\n', /disk is full/u, 'Try Again'],
         ['error: subprocess-exited-with-error\nERROR: Failed building wheel for numpy\n', /not available for this Python/u, 'Get Python'],
-        ['ERROR: No matching distribution found for numpy>=2.0.2\n', /not available for this Python/u, 'Get Python'],
+        // A proxy that answers 403 or 407: pip says no more than this.
+        [unknown, /was not reached/u, 'Try Again'],
+        ['ERROR: HTTP error 403 while getting https://files.pythonhosted.org/numpy.whl\n', /was not reached/u, 'Try Again'],
+        [`ERROR: Ignored the following versions that require a different python version: 2.0.2 Requires-Python >=3.9\n${unknown}`, /not available for this Python/u, 'Get Python'],
+        ['ERROR: Could not find a version that satisfies the requirement numpy>=2.0.2 (from versions: 1.26.4)\nERROR: No matching distribution found for numpy>=2.0.2\n', /not available for this Python/u, 'Get Python'],
+        [`WARNING: pip is configured with locations that require TLS/SSL, however the ssl module in Python is not available.\n${unknown}`, /not available for this Python/u, 'Get Python'],
+        // An attempt that was repeated with success, then another reason.
+        [`${offline.split('\n')[0]}\nERROR: Could not install packages due to an OSError: [WinError 5] Access is denied\n`, /See the log/u, 'Try Again'],
         ['ERROR: something else\n', /See the log/u, 'Try Again'],
     ];
     for (const [output, message, first] of cases) {

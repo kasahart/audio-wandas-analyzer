@@ -397,18 +397,22 @@ function interruptedError(run: LoggedRun, timeoutMs: number): SetupError | undef
 }
 
 /**
- * Why pip failed, where its output tells and the person can do something about it: no way to the package server, a full
- * disk, or a package that is not made for this Python (too new, 32-bit), which pip then tries to compile. pip's own last
- * line names none of them ("No matching distribution found for numpy" without a network).
+ * Why pip failed, where its output tells and the person can do something about it: a full disk, no way to the package
+ * server, or a package that is not made for this Python (too new, 32-bit), which pip then tries to compile. pip's own
+ * last line names none of them ("No matching distribution found for numpy" without a network).
  */
 function installFailure(output: string): SetupError {
     const text = strings();
     if (/No space left on device|\[Errno 28\]|\[WinError 112\]/u.test(output)) { return new SetupError(text.pyDiskFull); }
-    // Before the failed build: a build that could not fetch its own tools says both.
-    // pip says "connection broken by" for each attempt (no name, a proxy, a certificate), and the error's name where it gives up in the middle of a file.
-    if (/connection broken by|Could not fetch URL|(?:Connection|Timeout|Proxy|SSL|Protocol|Resolution)Error|IncompleteRead/u.test(output)) { return new SetupError(text.pyNoNetwork); }
-    if (/subprocess-exited-with-error|metadata-generation-failed|Failed (?:building|to build)/iu.test(output)) { return new SetupError(text.pyNotForThisPython, false, true); }
-    if (output.includes('No matching distribution found')) { return new SetupError(text.pyNotForThisPython, false, true); }
+    const notForThisPython = (): SetupError => new SetupError(text.pyNotForThisPython, false, true);
+    if (output.includes('ssl module in Python is not available')) { return notForThisPython(); }
+    // A WARNING is an attempt that pip repeated, perhaps with success. Where it gave up it names the error, or it knows
+    // no version of a package at all: every other refusal (a proxy's 403 or 407) shows only so. A build that could not
+    // fetch its own tools says that too, so this comes before the failed build.
+    const final = output.split(/\r?\n/u).filter(line => !/^\s*WARNING:/u.test(line)).join('\n');
+    if (/HTTP error \d|(?:Connection|Timeout|Proxy|SSL|Protocol|Resolution)Error|IncompleteRead/u.test(final)
+        || (final.includes('(from versions: none)') && !final.includes('require a different python version'))) { return new SetupError(text.pyNoNetwork); }
+    if (/subprocess-exited-with-error|metadata-generation-failed|Failed (?:building|to build)|No matching distribution found/iu.test(final)) { return notForThisPython(); }
     return new SetupError(text.pyInstallFailed);
 }
 

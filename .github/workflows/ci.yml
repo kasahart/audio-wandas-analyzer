@@ -286,6 +286,8 @@ jobs:
         include:
           - { os: windows-latest, python: '3.x' }
           - { os: windows-latest, python: '3.11' }
+          # Anaconda's Python, started without its environment being activated.
+          - { os: windows-latest, python: conda }
           - { os: ubuntu-latest, python: '3.x' }
     steps:
       - uses: actions/checkout@v7
@@ -296,6 +298,7 @@ jobs:
           cache: npm
 
       - id: python
+        if: matrix.python != 'conda'
         uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
@@ -309,6 +312,7 @@ jobs:
         env:
           PYTHON: ${{ steps.python.outputs.python-path }}
         run: |
+          PYTHON="${PYTHON:-$CONDA/python.exe}"
           npm run compile
           "$PYTHON" -m zipfile -e audio-wandas-analyzer-*.vsix unpacked
           # python.org installs into a folder named like the program: Programs\Python\Python315.

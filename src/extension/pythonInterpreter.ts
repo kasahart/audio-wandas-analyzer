@@ -24,8 +24,9 @@ export function isLikelyCommand(value: string): boolean {
 
 /** What is at `target` on this computer. */
 export function kindOf(target: string): 'file' | 'folder' | undefined {
-    // The Microsoft Store's python.exe cannot be followed (stat fails), and runs all the same: it is seen without following.
-    for (const look of [fs.statSync, fs.lstatSync]) {
+    // The Microsoft Store's python.exe cannot be followed (stat fails), and runs all the same: it is seen without
+    // following. Elsewhere a link that leads nowhere is an environment whose Python is gone: nothing that runs.
+    for (const look of process.platform === 'win32' ? [fs.statSync, fs.lstatSync] : [fs.statSync]) {
         try {
             return look(target).isDirectory() ? 'folder' : 'file';
         } catch { /* The next look, else nothing is there. */ }

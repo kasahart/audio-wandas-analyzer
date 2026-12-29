@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import {
+    kindOf,
     DEFAULT_PYTHON_COMMAND,
     extensionPythonCandidates,
     fallbackPythonCommands,
@@ -79,6 +81,17 @@ test('a chosen folder is a virtual environment, an installed Python or a conda e
     for (const [chosen, platform, files, runs] of cases) {
         assert.equal(resolvePythonCommand(chosen, platform, undefined, has(...files)), runs, 'Fix: resolvePythonCommand in src/extension/pythonInterpreter.ts');
     }
+});
+
+test('an environment whose Python is gone is not one that runs (#1394)', { skip: process.platform === 'win32' && 'a file link needs an administrator there' }, (t) => {
+    const folder = mkdtempSync(path.join(os.tmpdir(), 'broken-venv-'));
+    t.after(() => { rmSync(folder, { recursive: true, force: true }); });
+    mkdirSync(path.join(folder, 'bin'));
+    symlinkSync(path.join(folder, 'removed'), path.join(folder, 'bin', 'python'));
+    const fix = 'Fix: kindOf in src/extension/pythonInterpreter.ts';
+    assert.equal(kindOf(resolvePythonCommand(folder)), undefined, fix);
+    writeFileSync(path.join(folder, 'bin', 'python3'), '');
+    assert.equal(resolvePythonCommand(folder), path.join(folder, 'bin', 'python3'), fix);
 });
 
 test('on Windows the fallback tries py -3 and then python, each started as a command with its own arguments', async () => {
