@@ -55,11 +55,17 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
         const warning = of.status === 'warning';
         return { text: buildPythonButtonText(of.pythonCommand, warning), tooltip: buildPythonTooltip(of.pythonCommand, of.tooltip), warning };
     };
+    /** How many of the files chosen are read. (None while packages are missing: a file that failed for it counts as read otherwise.) */
+    function progress(): { read: number; total: number } {
+        const { read, total } = selection.readProgress(deps.ready);
+        return { read: python?.packagesMissing ? 0 : read, total };
+    }
     // A host with nothing listed yet shows its own start prompt where the tracks will appear.
     // Files chosen and not read yet (the host reading them, the browser build's Python starting): the tracks are on
     // their way, so the hint is not to choose them (#853).
     function emptyText(): string {
-        const { read, total } = selection.readProgress(deps.ready);
+        const { read, total } = progress();
+        if (read < total && python?.packagesMissing) return strings.analysisPythonNotReady;
         if (read < total) return strings.tracksReading.replace('{done}', String(read)).replace('{n}', String(total));
         return selection.listedCount || !deps.emptyMessage ? strings.emptyNoTracks : deps.emptyMessage;
     }
@@ -176,10 +182,15 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
             setHint(button, tooltip);
             button.classList.toggle('is-warning', warning);
         }
+        sayEmpty();
+    }
+    function sayEmpty(): void {
+        const empty = document.querySelector('#empty-state p');
+        if (empty) empty.textContent = emptyText();
     }
 
     return {
-        emptyText, layoutHtml, attach, act, offer, countListed, showPython,
+        emptyText, sayEmpty, progress, layoutHtml, attach, act, offer, countListed, showPython,
         /** Another folder is listed, or more files: the row over the list and the words where no track is follow. `first`: there was nothing to offer until now. */
         listed(first = false): void {
             const folderButton = requiredElementById(document, 'selection-toolbar').querySelector<HTMLElement>('[data-action="open-folder"]');
@@ -191,8 +202,7 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
             const layoutClasses = requiredElementById(document, 'directory-selection-layout').classList;
             layoutClasses.toggle('is-empty', !selection.listedCount);
             layoutClasses.toggle('lists-nothing', selection.listsNothing);
-            const empty = document.querySelector('#empty-state p');
-            if (empty) empty.textContent = emptyText();
+            sayEmpty();
             countListed();
             if (first) offer();
         },

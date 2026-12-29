@@ -44,8 +44,7 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
         }
         logPerf(`[py] ${line.startsWith('[perf]') ? line.slice(7) : line}`);
     }, () => {
-        if (deactivated) { return; }
-        pythonEnvironment.setStatusBarNormal(pythonStatusBarItem, pythonEnvironment.interpreterLabel());
+        if (!deactivated) { pythonEnvironment.backendStarted(pythonStatusBarItem); }
     }, {
         current: filePath => ({ calibrationProfile: calibration.profile(filePath), analysisRevision: calibration.analysisRevision(filePath) }),
         discardStale: async (filePath, error, attempted) => attempted.calibrationProfile !== undefined
@@ -178,6 +177,7 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
             if (state.status === 'warning') { openedWithoutPython = true; }
             updateStatusBarVisibility();
         }),
+        pythonEnvironment.onInstallingPackages(ended => { backend.restUntil(ended); }),
         pythonEnvironment.onDidReselectPythonCommand(() => {
             backend.dispose();
             void warmPythonBackend(pythonEnvironment.getPythonCommand());

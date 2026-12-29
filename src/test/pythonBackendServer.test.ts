@@ -714,6 +714,28 @@ test('a request queued behind a long barrier is not timed until Python starts it
     } finally { server.dispose(); }
 });
 
+test('while the backend rests for an install none is started; what was asked meanwhile runs when the install has ended (#1371)', async () => {
+    const { server, children } = recipeRestartHarness(false, false);
+    try {
+        await server.warmup();
+        let end!: () => void;
+        server.restUntil(new Promise(resolve => { end = resolve; }));
+        const asked = server.warmup();
+        await settle();
+        assert.equal(children.length, 1, 'Fix: ensureRunning in pythonBackendServer.ts waits for restUntil');
+        end();
+        await asked;
+        assert.equal(children.length, 2);
+        // Closed during an install: what waits is dropped, and no Python is left behind.
+        server.restUntil(new Promise(resolve => { end = resolve; }));
+        const dropped = assert.rejects(server.warmup(), /disposed/);
+        server.dispose();
+        end();
+        await dropped;
+        assert.equal(children.length, 2);
+    } finally { server.dispose(); }
+});
+
 test('a backend crash after ready reports its stderr, logs it and holds off the restart', async () => {
     const logged: string[] = [];
     const crashes: Error[] = [];

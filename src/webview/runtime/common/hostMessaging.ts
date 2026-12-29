@@ -80,7 +80,7 @@ export type HostInboundMessage =
     | PairSpectrumPublication
     | RegionPeakPublication
     | BandAudioPublication
-    | { type: 'python-environment-state'; pythonCommand: string; status: string; tooltip: string }
+    | { type: 'python-environment-state'; pythonCommand: string; status: string; tooltip: string; packagesMissing?: boolean }
     | {
         type: 'comparison-panel-test-action';
         actionId?: string;

@@ -188,6 +188,8 @@ export interface PythonEnvironmentState {
     pythonCommand: string;
     status: 'normal' | 'warning';
     tooltip: string;
+    /** Packages are to be installed first: until then no recording is read. */
+    packagesMissing?: true;
 }
 
 /**
@@ -408,6 +410,15 @@ export class PythonEnvironment implements vscode.Disposable {
     private latestDependencyCheckRequestId = 0;
     /** This window waits for another that works on the shared environment (useSharedWhenReady). */
     private waitingForShared = false;
+    /** The interpreter in use runs, and lacks packages (or has them too old): the last check said so and none was installed since. */
+    private packagesMissing = false;
+    private readonly installingEmitter = new vscode.EventEmitter<Promise<void>>();
+    /**
+     * Fires when packages are about to be installed into the interpreter in use, with a promise that resolves when the
+     * install has ended, whatever became of it. The backend rests until then: it holds the old packages (and, on
+     * Windows, their files, which pip then cannot replace).
+     */
+    readonly onInstallingPackages = this.installingEmitter.event;
     /** The candidate the last check found running, for the selection it was found for (getPythonCommand). */
     private found: { selection: string; candidate: PythonInvocation } | undefined;
     readonly onDidChangePythonEnvironmentState = this.pythonEnvironmentStateEmitter.event;
@@ -543,6 +554,11 @@ export class PythonEnvironment implements vscode.Disposable {
         this.pythonEnvironmentStateEmitter.fire(this.currentPythonEnvironmentState);
     }
 
+    /** The backend started: normal, unless the packages are still to be installed (it runs with older ones, and no recording is read). */
+    backendStarted(item: vscode.StatusBarItem): void {
+        if (!this.packagesMissing) { this.setStatusBarNormal(item, this.interpreterLabel()); }
+    }
+
     setStatusBarWarning(
         item: vscode.StatusBarItem,
         pythonCommand: string,
@@ -552,7 +568,7 @@ export class PythonEnvironment implements vscode.Disposable {
         item.tooltip = tooltip;
         item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
         item.show();
-        this.currentPythonEnvironmentState = { pythonCommand, status: 'warning', tooltip };
+        this.currentPythonEnvironmentState = { pythonCommand, status: 'warning', tooltip, ...(this.packagesMissing ? { packagesMissing: true } : {}) };
         this.pythonEnvironmentStateEmitter.fire(this.currentPythonEnvironmentState);
     }
 
@@ -709,6 +725,7 @@ export class PythonEnvironment implements vscode.Disposable {
                 return false;
             }
             this.logProbeFailures(failures);
+            this.packagesMissing = !!found && found.result.missingPackages.length > 0;
             if (!found) {
                 this.found = undefined;
                 throw new NoPythonRunsError(failures.map(failure => ({ label: this.startedAs(failure.candidate), error: failure.error })));
@@ -739,6 +756,7 @@ export class PythonEnvironment implements vscode.Disposable {
                 return false;
             }
             if (error instanceof UntrustedWorkspacePathError) {
+                this.packagesMissing = false; // It was not checked: what the one before it lacked is not its.
                 this.setStatusBarWarning(statusBarItem, selection, text.pyTooltipUntrustedWorkspacePath);
                 void this.showProblem('warning', error.message, ['select'], statusBarItem);
                 return false;
@@ -885,10 +903,11 @@ export class PythonEnvironment implements vscode.Disposable {
         }
 
         try {
-            await this.installPackages(python, missingPackages);
+            await this.installRequired(python, missingPackages);
             if (!isLatestRequest()) {
                 return false;
             }
+            this.packagesMissing = false;
             this.setStatusBarNormal(statusBarItem, pythonCommand);
             void showInformation(text.pyInstallSucceeded);
             return true;
@@ -956,6 +975,19 @@ export class PythonEnvironment implements vscode.Disposable {
             return false;
         } finally {
             release?.();
+        }
+    }
+
+    /** Installs packages the backend runs with: while they go into the interpreter in use, it rests (onInstallingPackages). */
+    private async installRequired(python: PythonInvocation, packages: string[]): Promise<void> {
+        let ended: () => void = () => undefined;
+        if (invocationText(python) === this.interpreterLabel()) {
+            this.installingEmitter.fire(new Promise(resolve => { ended = resolve; }));
+        }
+        try {
+            await this.installPackages(python, packages);
+        } finally {
+            ended();
         }
     }
 
@@ -1068,7 +1100,7 @@ export class PythonEnvironment implements vscode.Disposable {
                 if (!this.sharedExists()) { throw new SetupError(fillTemplate(text.pyVenvMoved, { path: this.sharedPath })); }
             }
             const packages = missing ?? requiredPackageRequirements();
-            if (packages.length > 0) { await this.installPackages(pythonInvocation(this.sharedPath), packages); }
+            if (packages.length > 0) { await this.installRequired(pythonInvocation(this.sharedPath), packages); }
             createdHere = false;
             await this.keptWhenNotStored(this.sharedPath, () => this.storeSharedEnvironment());
             if (packages.length > 0) { void showInformation(text.pyInstallSucceeded); }

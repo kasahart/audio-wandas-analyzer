@@ -53,6 +53,8 @@ export class PythonBackendServer extends AnalysisClient {
     private pending = new PendingBackendRequests<Record<string, unknown>, BackendCommand>('r');
     private startPromise: Promise<void> | null = null;
     private disposalGeneration = 0;
+    /** Set while no backend may run (restUntil). */
+    private resting: Promise<void> | undefined;
     private lastHeartbeatAt = 0;
     private watchdogTimer: ReturnType<typeof setInterval> | null = null;
     /** Requests given up on whose reply may still be on its way; it is dropped rather than reported as an orphan. */
@@ -169,6 +171,13 @@ export class PythonBackendServer extends AnalysisClient {
         this.rejectAll(new Error('PythonBackendServer disposed'));
     }
 
+    /** Stops the backend, and starts none before `ended`; what is asked meanwhile waits for it. */
+    restUntil(ended: Promise<void>): void {
+        this.dispose();
+        const resting = ended.then(() => { if (this.resting === resting) { this.resting = undefined; } });
+        this.resting = resting;
+    }
+
     /** Stops a request Python may be stuck in: kills the backend and sends its other requests to a fresh one. */
     protected override cancelRequest(requestId: string, reason: Error): void {
         const cancelled = this.pending.get(requestId);
@@ -268,7 +277,15 @@ export class PythonBackendServer extends AnalysisClient {
         return [...new Set(begun.map(({ file }) => path.basename(file)))];
     }
 
+    private async startAfterRest(rest: Promise<void>): Promise<void> {
+        const generation = this.disposalGeneration;
+        await rest;
+        if (generation !== this.disposalGeneration) { throw new Error('PythonBackendServer disposed'); }
+        return this.ensureRunning();
+    }
+
     private ensureRunning(): Promise<void> {
+        if (this.resting) { return this.startAfterRest(this.resting); }
         if (this.startPromise) {
             return this.startPromise;
         }

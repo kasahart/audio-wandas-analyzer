@@ -592,6 +592,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return;
         }
         sources.showPython(pythonEnvironmentStateFromMessage(msg));
+        if (stageMode?.active()) stageMode.paint();
     });
     testBridge.onActions(function (msg) {
         try {
@@ -606,7 +607,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     const trackActions = createTrackActions({
         document, strings: STR, store: trackStore, tracks, selection, announce, say: sayHere,
-        ask: none => messaging.post({ type: 'analyze-selected-files', ...selection.nextRequest(analysis.session, none) }),
+        ask: none => { messaging.post({ type: 'analyze-selected-files', ...selection.nextRequest(analysis.session, none) }); sources.sayEmpty(); },
         count: () => sources.countListed(),
         leaving(record) {
             const { protocolIndex: trackIndex, result: { filePath } } = record;
@@ -885,7 +886,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         recipeChanged: recipe => steps.edit(recipe),
         tracks: compared.lines,
         // A file chosen is read once its track is in (or failed): the host answers each analysis with it.
-        tracksRead: () => selection.readProgress(tracks.isTrack),
+        tracksRead: () => ({ ...sources.progress(), text: sources.emptyText() }),
         sampleRate: compared.rate,
         fastestRate: compared.fastest,
         // A file's pictures are of its version and calibration (the track's analysis; the host's word of a change): a change asks them again.

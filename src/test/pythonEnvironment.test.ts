@@ -1508,6 +1508,60 @@ test('the dependency check tells a newer wandas from an older or missing one', a
     }
 });
 
+test('a backend that starts with packages too old leaves the warning, until they are installed (#1371)', async () => {
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
+        platform: 'linux',
+        warningAnswers: [undefined, 'Install'],
+        spawnImpl: (...spawnArgs: unknown[]) => fakeProcess((proc) => {
+            if ((spawnArgs[1] as string[])[0] === '-c') { proc.stdout.emit('data', Buffer.from(checkOutput(['wandas>=0.16.0']))); }
+            proc.emit('close', 0);
+        }),
+    });
+    const item = statusItem();
+    const candidates = pythonEnvironment.getPythonCandidates(), label = 'python3';
+    const installs: string[] = [];
+    pythonEnvironment.onInstallingPackages(ended => { installs.push('begun'); void ended.then(() => installs.push('ended')); });
+    try {
+        // The notification closed without an answer; listing the folder starts the backend with the old wandas.
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies(candidates, item as never), false);
+        pythonEnvironment.backendStarted(item as never);
+        assert.equal(item.text, `Python: ${label} $(warning)`, 'Fix: PythonEnvironment.backendStarted');
+        assert.equal(pythonEnvironment.getCurrentPythonEnvironmentState().packagesMissing, true);
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies(candidates, item as never), true);
+        assert.deepEqual(installs, ['begun', 'ended'], 'the backend rests from before the install to its end');
+        pythonEnvironment.setStatusBarWarning(item as never, label, 'stopped');
+        assert.equal(pythonEnvironment.getCurrentPythonEnvironmentState().packagesMissing, undefined, 'a Python that stopped lacks nothing');
+        pythonEnvironment.backendStarted(item as never);
+        assert.equal(item.text, `Python: ${label}`);
+    } finally {
+        restore();
+    }
+});
+
+test('an interpreter refused in an untrusted workspace is not said to lack the packages of the one before it (#1371)', async () => {
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
+        platform: 'linux',
+        trusted: false,
+        workspaceFolderRoot: makeWorkspace(['.venv']),
+        warningAnswers: [undefined, undefined],
+        spawnImpl: () => fakeProcess((proc) => {
+            proc.stdout.emit('data', Buffer.from(checkOutput(['wandas>=0.16.0'])));
+            proc.emit('close', 0);
+        }),
+    });
+    const item = statusItem();
+    try {
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', item as never), false);
+        assert.equal(pythonEnvironment.getCurrentPythonEnvironmentState().packagesMissing, true);
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('.venv', item as never), false);
+        const state = pythonEnvironment.getCurrentPythonEnvironmentState();
+        assert.match(state.tooltip, /Restricted Mode/);
+        assert.equal(state.packagesMissing, undefined);
+    } finally {
+        restore();
+    }
+});
+
 test('an environment without pip gets Python\'s own once, and the install is started again', async () => {
     for (const [ensured, sequence, expected] of [
         [0, ['pip', 'ensurepip', 'pip'], true],

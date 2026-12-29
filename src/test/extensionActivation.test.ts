@@ -37,6 +37,7 @@ function loadActivation(options: {
         dependencyChecks: [] as string[],
         backendWarmupCalls: 0,
         backendDisposeCalls: 0,
+        backendRests: [] as Array<Promise<void>>,
         defaultInterpreterLookups: 0,
         statusShown: false,
         statusShowCalls: 0,
@@ -57,6 +58,7 @@ function loadActivation(options: {
         tabs?: Listener;
         environment?: Listener;
         reselected?: Listener<string>;
+        installing?: Listener<Promise<void>>;
         trustGranted?: Listener;
         welcomeVisibility?: Listener<{ visible: boolean }>;
     } = {};
@@ -181,6 +183,7 @@ function loadActivation(options: {
                         this.onReady();
                     }
                     dispose(): void { state.backendDisposeCalls += 1; }
+                    restUntil(ended: Promise<void>): void { state.backendRests.push(ended); }
                 },
             };
         }
@@ -215,6 +218,11 @@ function loadActivation(options: {
                     }
                     onDidChangeDefaultInterpreter() { return { dispose() {} }; }
                     setStatusBarNormal(): void { listeners.environment?.({}); }
+                    backendStarted(): void { listeners.environment?.({}); }
+                    onInstallingPackages(listener: Listener<Promise<void>>) {
+                        listeners.installing = listener;
+                        return { dispose() {} };
+                    }
                     setStatusBarWarning(): void {}
                 },
                 setStatusBarImporting: () => {},
@@ -400,6 +408,18 @@ function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
     const promise = new Promise<T>((done) => { resolve = done; });
     return { promise, resolve };
 }
+
+test('packages installed into the interpreter in use stop the backend that runs with the older ones (#1371)', () => {
+    const harness = loadActivation();
+    try {
+        harness.activate();
+        const ended = Promise.resolve();
+        harness.listeners.installing?.(ended);
+        assert.deepEqual(harness.state.backendRests, [ended]);
+    } finally {
+        harness.restore();
+    }
+});
 
 test('analysis waits for the dependency check (and install) before starting the backend', async () => {
     const check = deferred<boolean>();
