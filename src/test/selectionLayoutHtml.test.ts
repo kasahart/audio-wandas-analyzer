@@ -39,7 +39,7 @@ test('selection layout renders the selection actions', () => {
 test('what brings recordings in is in one menu, every export in another, each control once', () => {
     const dom = new JSDOM(selectionLayoutHtml({ ...parts, samples: 'all', record: 'saves' }, strings));
     const inMenu = (id: string): string[] => [...dom.window.document.querySelectorAll(`#selection-toolbar #${id} [data-action]`)].map(element => element.getAttribute('data-action') ?? '');
-    const rule = 'Rule: the top row has one Add menu and one Export menu (docs/display-rules.md, 「足すものは「＋ 追加」」). Fix: src/webview/runtime/common/selectionLayoutHtml.ts';
+    const rule = 'Rule: the top row has one Add menu and one Export menu (docs/display-rules/R07.md, 「足すものは「＋ 追加」」). Fix: src/webview/runtime/common/selectionLayoutHtml.ts';
     assert.deepEqual([...new Set(inMenu('add-menu'))].sort(), ['entry-pick-csv', 'open-file', 'open-folder', 'open-samples'], rule);
     const exports = inMenu('export-menu');
     assert.equal(new Set(exports).size, exports.length, rule);

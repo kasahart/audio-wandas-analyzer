@@ -130,7 +130,7 @@ test('opened from the tracks, Compare goes back to the tracks on Esc, playback g
 test('Compare opened from the table goes back to the table on Esc, the first time too, when no recording had a role', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await comparedTrack(page, false);
-    const rule = 'Rule: Esc goes back to where Compare was opened (docs/display-rules.md, 並べ方の行き来). Fix: openedFrom in goTo (arrange/arrangements.ts) and compare/comparisonView.ts.';
+    const rule = 'Rule: Esc goes back to where Compare was opened (docs/display-rules/R10.md, 並べ方の行き来). Fix: openedFrom in goTo (arrange/arrangements.ts) and compare/comparisonView.ts.';
     await showView(page, 'table');
     await showView(page, 'compare');
     await expect(page.locator('.track-stage')).toBeVisible();
@@ -177,7 +177,7 @@ test('a selection on the tracks becomes the comparison\'s region as it opens, on
         type: 'comparison-panel-test-action', actions: [{ action: 'set-loop-region', payload: { start: .25, end: .5 } }],
     } })));
     await showView(page, 'compare');
-    await expect(root, 'Rule: a frame drawn again in Tracks is the region of Compare (docs/display-rules.md, 区間は一つ). Fix: setRegion in src/webview/state/comparison.ts').toHaveAttribute('data-region', '0.50–1.00');
+    await expect(root, 'Rule: a frame drawn again in Tracks is the region of Compare (docs/display-rules/R06.md, 区間は一つ). Fix: setRegion in src/webview/state/comparison.ts').toHaveAttribute('data-region', '0.50–1.00');
     await expect.poll(async () => ((await posted(page)).filter(message => message.type === 'compare-scan').at(-1) as { region?: unknown } | undefined)?.region).toEqual({ start: 0.5, end: 1 });
     // Changed in Compare, it is the frame of Tracks too.
     const region = bar.locator('.step-chip', { hasText: STR.stepRegion });

@@ -7,10 +7,10 @@ import { showView, VIEW_SWITCH, viewSwitch } from './viewSwitch';
 import { pressStepTool } from './stepTools';
 
 /**
- * The app has one region (docs/display-rules.md, 区間は一つ): made, changed or taken away on whichever screen, it is the
+ * The app has one region (docs/display-rules/R06.md, 区間は一つ): made, changed or taken away on whichever screen, it is the
  * frame's width in Tracks, the region chip in Compare, what plays and what is computed.
  */
-const RULE = 'Rule: the app has one region, the same on every screen (docs/display-rules.md, 区間は一つ). Fix: setRegion in src/webview/state/comparison.ts';
+const RULE = 'Rule: the app has one region, the same on every screen (docs/display-rules/R06.md, 区間は一つ). Fix: setRegion in src/webview/state/comparison.ts';
 const STR = getStrings('en');
 let scanned: ScannedFile[] | undefined;
 test.beforeAll(() => { scanned = entry100Results(); });
@@ -127,7 +127,7 @@ test('the region compared ends with the recording being compared, not with a sho
     await frame(page, 0.5, 1.5);
     await showView(page, 'compare');
     const stage = page.locator('.track-stage');
-    const why = 'Rule: the region is computed as far as the recording being compared has it (docs/display-rules.md, 区間は一つ). Fix: reached in src/webview/runtime/tracks/regionInView.ts';
+    const why = 'Rule: the region is computed as far as the recording being compared has it (docs/display-rules/R06.md, 区間は一つ). Fix: reached in src/webview/runtime/tracks/regionInView.ts';
     // (The one just given a role is the one compared.)
     await expect(stage, why).toHaveAttribute('data-region', '0.50–1.50');
     await page.keyboard.press('1');
@@ -182,7 +182,7 @@ test('▶ on a recording the region has nothing of plays nothing and says so; on
         head.writeUInt32LE(8000, 24); head.writeUInt32LE(8000, 28); head.writeUInt16LE(1, 32); head.writeUInt16LE(8, 34); head.write('data', 36); head.writeUInt32LE(size, 40);
         return `data:audio/wav;base64,${Buffer.concat([head, Buffer.alloc(size, 128)]).toString('base64')}`;
     };
-    const why = 'Rule: a recording with nothing in the region is not played, from its beginning least of all (docs/display-rules.md, 区間は一つ). Fix: outsideRegion in src/webview/runtime/tracks/trackSounds.ts';
+    const why = 'Rule: a recording with nothing in the region is not played, from its beginning least of all (docs/display-rules/R06.md, 区間は一つ). Fix: outsideRegion in src/webview/runtime/tracks/trackSounds.ts';
     const paths = await twoTracks(page, [1, 2], [silence(1), silence(2)]);
     await frame(page, 1.2, 1.8);
     // Audio that says whether it plays, without a sound device.

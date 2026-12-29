@@ -213,7 +213,7 @@ test('the frame and the cursor stay at the times they were set at when a track\'
     test.skip(!ready(), `no Python backend with wandas for the two recordings: ${fixtureError}`);
     await open(page);
     await showView(page, 'tracks');
-    const rule = 'Rule: a region is seconds of the tracks\' time axis (docs/display-rules.md, 時間オフセット). Fix: keepTimes in src/webview/runtime/tracks/regionInView.ts';
+    const rule = 'Rule: a region is seconds of the tracks\' time axis (docs/display-rules/R06.md, 時間オフセット). Fix: keepTimes in src/webview/runtime/tracks/regionInView.ts';
     await act(page, [{ action: 'set-loop-region', payload: { start: 1 / 3, end: 2 / 3 } }]);
     const loop = page.locator('#loop-time-display'), before = await loop.textContent();
     expect(before).toMatch(/0:01\.00.*0:02\.00/u);
@@ -230,7 +230,7 @@ test('the frame and the cursor stay at the times they were set at when a track\'
 test('an event left out is the one picked, whichever recording is compared and wherever a track is moved: in another part of it all are in again, and said to be', async ({ page }) => {
     test.setTimeout(120_000);
     test.skip(!backend && !backendRequired(), fixtureError);
-    const RULE = 'Rule: an event left out names the event picked (docs/display-rules.md, 区間は一つ). Fix: eventsOf in src/webview/runtime/compare/trackStageMode.ts';
+    const RULE = 'Rule: an event left out names the event picked (docs/display-rules/R06.md, 区間は一つ). Fix: eventsOf in src/webview/runtime/compare/trackStageMode.ts';
     const clicked = (clicks: readonly number[]): Float64Array => {
         const sound = Float64Array.from({ length: RATE * SECONDS }, (_, at) => 0.001 * Math.sin(at));
         for (const at of clicks) for (let k = 0; k < 40; k++) sound[Math.round(at * RATE) + k] = 0.8 * (k % 2 ? -1 : 1);

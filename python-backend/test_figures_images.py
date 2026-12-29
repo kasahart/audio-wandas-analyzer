@@ -375,7 +375,7 @@ def test_a_drawn_level_cell_none_of_whose_answer_cells_has_a_value_has_none_and_
 
 def test_a_cell_read_again_by_name_is_the_column_it_was_read_in_where_several_columns_are_at_one_place() -> None:
     """Rule: a trend's recordings made at one time share that time's column in equal parts and each keeps the
-    time as its place, so a named read says its column too (see docs/display-rules.md: 列の縁を答えが自分で
+    time as its place, so a named read says its column too (see docs/display-rules/R02.md: 列の縁を答えが自分で
     持つ熱図). Fix: pick.pick_cell."""
     from figures.pick import CellNameAsk, pick_cell
 
@@ -397,7 +397,7 @@ def test_a_cell_read_again_by_name_is_the_column_it_was_read_in_where_several_co
 
 
 def test_a_step_across_passes_a_blank_column_of_an_image_that_says_its_columns_edges() -> None:
-    """Rule: ← / → go to the next recording, not into the stretch with none (see docs/display-rules.md: 列の縁を
+    """Rule: ← / → go to the next recording, not into the stretch with none (see docs/display-rules/R02.md: 列の縁を
     答えが自分で持つ熱図). Fix: pick.pick_cell (CellStepAsk)."""
     from figures.pick import CellStepAsk, pick_cell
 
@@ -419,7 +419,7 @@ def test_a_step_across_passes_a_blank_column_of_an_image_that_says_its_columns_e
 
 def test_presses_sent_together_step_over_as_many_recordings_as_sent_one_by_one() -> None:
     """Rule: every step asked is counted over the columns with an answer, so ← / → pressed twice land on the same
-    recording whether the presses reach the service together or one by one (規則 R7; docs/display-rules.md: 列の
+    recording whether the presses reach the service together or one by one (規則 R7; docs/display-rules/R02.md: 列の
     縁を答えが自分で持つ熱図). Fix: pick.pick_cell (CellStepAsk) counts each step past the blank columns."""
     from figures.pick import CellStepAsk, pick_cell
 

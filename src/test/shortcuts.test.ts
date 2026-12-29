@@ -6,6 +6,7 @@ import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { keyText } from '../webview/runtime/common/helpOverlay';
 import { arrowCursorStep, globalShortcutAction, isTextEntryTag, keydownContextFor, keydownIntent, SHORTCUT_ROWS, type KeydownContext } from '../webview/runtime/common/shortcuts';
+import { displayRules } from './helpers/displayRules';
 
 test('globalShortcutAction maps both key variants of each documented shortcut', () => {
     assert.equal(globalShortcutAction('+'), 'zoom-in');
@@ -31,12 +32,11 @@ test('isTextEntryTag treats form fields as text entry regardless of case', () =>
     assert.equal(isTextEntryTag(undefined), false);
 });
 
-/** The keyboard-focus exception of docs/display-rules.md R7: a focused lane's ← / → move its time cursor, not the readout. */
-const FOCUS_EXCEPTION = 'R7\'s keyboard-focus exception (docs/display-rules.md): a lane with the keyboard focus moves its time cursor with ← / →, one pixel of the zoomed view, 0.1 s with Shift: it is transport (where to listen), not reading; the readout steps by keys on a plot that is not a lane. Change the rule there first if this is meant.';
+/** The keyboard-focus exception of docs/display-rules/R07.md: a focused lane's ← / → move its time cursor, not the readout. */
+const FOCUS_EXCEPTION = 'R7\'s keyboard-focus exception (docs/display-rules/R07.md): a lane with the keyboard focus moves its time cursor with ← / →, one pixel of the zoomed view, 0.1 s with Shift: it is transport (where to listen), not reading; the readout steps by keys on a plot that is not a lane. Change the rule there first if this is meant.';
 
 test('R7 states the keyboard-focus exception these tests hold, with its reason (transport, not reading) and where keys read instead', () => {
-    const rules = readFileSync(path.resolve(__dirname, '..', '..', 'docs', 'display-rules.md'), 'utf8');
-    const r7 = rules.slice(rules.indexOf('## R7 '), rules.indexOf('\n## ', rules.indexOf('## R7 ') + 1));
+    const r7 = displayRules().find(rule => rule.id === 'R7')!.details;
     for (const phrase of [
         'キーボードのフォーカスの例外（← / →）',
         '← / → は再生の時刻カーソルを動かします。これは読み取りではなく再生の操作（聞く位置を動かすこと）だからです',

@@ -154,7 +154,6 @@ export function compareStyles(narrow: number): string {
         .stage-delta-listen[aria-disabled="true"] { opacity: 0.5; cursor: default; }
         .stage-delta-listen[aria-pressed="true"] { border-color: #1f6feb; box-shadow: inset 0 0 0 1px #1f6feb; }
 
-        /* Only while the lanes sit under a trigger's events plot; its room is kept while empty so the lanes stay put. */
         .track-stage-bar { flex-shrink: 0; font-family: var(--font-ui); }
 `;
 }

@@ -158,7 +158,7 @@ def test_the_lag_between_two_recordings_is_the_same_wherever_the_region_starts(f
         kept = _kept(_scan(service, files["b"], CORRELATION, reference=base, offsetSeconds=offset, region=region))
         lags.add(round(float(kept.xs[int(np.argmax(kept.values))]) * RATE))
     assert len(lags) == 1, (
-        f"lags of {sorted(lags)} samples. Rule: moving the region leaves the pair as it is (docs/display-rules.md, "
+        f"lags of {sorted(lags)} samples. Rule: moving the region leaves the pair as it is (docs/display-rules/R06.md, "
         "時間オフセット). Fix: at_base_sample in python-backend/services/timeline.py"
     )
 
@@ -179,7 +179,7 @@ def test_the_lag_stays_after_a_resampling_before_the_slice(files, service) -> No
         kept = _kept(_scan(service, files["b"], recipe, "node-9", reference=base, offsetSeconds=0.001, region=region))
         lags.add(round(float(kept.xs[int(np.argmax(kept.values))]) * 22050))
     assert len(lags) == 1, (
-        f"lags of {sorted(lags)} samples. Rule: moving the region leaves the pair as it is (docs/display-rules.md, "
+        f"lags of {sorted(lags)} samples. Rule: moving the region leaves the pair as it is (docs/display-rules/R06.md, "
         "時間オフセット). Fix: _at_slice in python-backend/services/scan_service.py"
     )
 
@@ -291,8 +291,8 @@ def test_the_lag_is_right_after_a_trim_before_the_slice(files, service) -> None:
         kept = _kept(_scan(service, files["b"], recipe, "node-9", reference=base, offsetSeconds=-0.0665, **region))
         lag = round(float(kept.xs[int(np.argmax(kept.values))]) * RATE)
         assert lag == LATE - 3192, (
-            f"{lag} samples with {region or 'no region'}. Rule: a pair is of the same times (docs/display-rules.md, "
-            "時間オフセット). Fix: _at_slice in python-backend/services/scan_service.py"
+            f"{lag} samples with {region or 'no region'}. Rule: a pair is of the same times ("
+            "docs/display-rules/R06.md, 時間オフセット). Fix: _at_slice in python-backend/services/scan_service.py"
         )
 
 
@@ -314,7 +314,7 @@ def test_a_region_before_0_s_is_of_its_own_times_after_a_trim(files, service) ->
             np.asarray(kept.values).reshape(-1),
             noise[first : first + round((0.6 - start) * RATE)],
             atol=1e-6,
-            err_msg="Rule: a region is of the tracks' times (docs/display-rules.md, 時間オフセット). "
+            err_msg="Rule: a region is of the tracks' times (docs/display-rules/R06.md, 時間オフセット). "
             "Fix: _slice_begins in python-backend/services/scan_service.py",
         )
 
@@ -332,7 +332,7 @@ def test_a_region_in_what_a_trim_left_out_answers_alike_before_and_after_0_s(fil
     )
     keys = ("ok", "reason", "failedStep")
     assert [before.get(key) for key in keys] == [after.get(key) for key in keys], (
-        "Rule: a region is of the tracks' times (docs/display-rules.md, 時間オフセット). "
+        "Rule: a region is of the tracks' times (docs/display-rules/R06.md, 時間オフセット). "
         "Fix: source_slice in python-backend/services/timeline.py"
     )
 
