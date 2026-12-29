@@ -45,9 +45,9 @@ const REQUIRED_PACKAGES = [
     {
         modules: ['wandas', 'mosqito', 'librosa'],
         distribution: 'wandas',
-        requirement: 'wandas[psychoacoustic,effects]>=0.16.0,<0.17.0',
-        minimum: [0, 16, 0],
-        maximum: [0, 17, 0],
+        requirement: 'wandas[psychoacoustic,effects]>=0.17.0,<0.18.0',
+        minimum: [0, 17, 0],
+        maximum: [0, 18, 0],
     },
 ] as const;
 /** The oldest Python the backend runs on (pyproject.toml `requires-python`). */

@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "pyodideVersion": "314.0.3",
   "pythonVersion": "3.14.0",
-  "wandasVersion": "0.16.0",
-  "upstreamHarness": "https://github.com/kasahart/wandas/blob/v0.16.0/scripts/run_pyodide_tests.mjs",
-  "upstreamCommit": "d6c2f6f06288ada620c0fd2f16c5190f9e5ac00e",
+  "wandasVersion": "0.17.0",
+  "upstreamHarness": "https://github.com/kasahart/wandas/blob/v0.17.0/scripts/run_pyodide_tests.mjs",
+  "upstreamCommit": "59f7e3ac4d9ef023ab358f231f821491b2ec08ae",
   "nativePackages": [
     "attrs",
     "certifi",
@@ -38,7 +38,7 @@
     "xarray"
   ],
   "pureWheels": [
-    "wandas-0.16.0-py3-none-any.whl",
+    "wandas-0.17.0-py3-none-any.whl",
     "cattrs-26.1.0-py3-none-any.whl",
     "dask-2026.7.1-py3-none-any.whl",
     "locket-1.0.0-py2.py3-none-any.whl",
@@ -298,12 +298,12 @@
       "version": "2026.2.0"
     },
     {
-      "path": "wandas-0.16.0-py3-none-any.whl",
-      "url": "https://files.pythonhosted.org/packages/1e/51/5a8b5b7190335b63133c33a5d2c6108d11d901a3c93de4b60ea34996398b/wandas-0.16.0-py3-none-any.whl",
-      "sha256": "0d69e48f5582868033ad67c4f382cf08fdcc0b07afc71425fc8c400a3196cf8a",
-      "bytes": 375432,
+      "path": "wandas-0.17.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/3c/cd/2a368414cceba3483de3fa5417abf9b07ca0f20503ecfc5e1640260a212b/wandas-0.17.0-py3-none-any.whl",
+      "sha256": "2e65e13177a456e3eac9ffc3213d00707d9a2601ee6340e5b92f5689acc3d9cf",
+      "bytes": 388446,
       "component": "wandas",
-      "version": "0.16.0"
+      "version": "0.17.0"
     },
     {
       "path": "cattrs-26.1.0-py3-none-any.whl",

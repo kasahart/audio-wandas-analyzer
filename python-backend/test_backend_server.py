@@ -842,7 +842,7 @@ def test_the_apps_spectrum_and_transfer_recipes_on_a_file_shorter_than_their_win
     for recipe, inputs in ((spectrum, {"signal": mono}), (transfer, {"reference": stereo})):
         error = _recipe_error(recipe, **inputs)
         assert error["kind"] == "analysis-settings", error
-        assert "noverlap" in error["message"]
+        assert "n_fft" in error["message"]
 
 
 @pytest.mark.parametrize(

@@ -2,7 +2,7 @@
 // Do not edit; run `python -m services.operation_catalog --write` in python-backend/.
 import type { CatalogFrame, CatalogOperation } from '../recipeCatalog';
 
-export const WANDAS_VERSION = "0.16.0";
+export const WANDAS_VERSION = "0.17.0";
 
 export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
     {
@@ -546,7 +546,7 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
     },
     {
         "id": "wandas.audio.resampling",
-        "version": 1,
+        "version": 2,
         "input": "ChannelFrame",
         "output": "ChannelFrame",
         "params": [
@@ -695,7 +695,7 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
     },
     {
         "id": "wandas.audio.loudness_zwtv",
-        "version": 2,
+        "version": 3,
         "input": "ChannelFrame",
         "output": "ChannelFrame",
         "params": [
@@ -755,7 +755,7 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
     },
     {
         "id": "wandas.audio.sharpness_din",
-        "version": 2,
+        "version": 3,
         "input": "ChannelFrame",
         "output": "ChannelFrame",
         "params": [
@@ -889,8 +889,8 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
             {
                 "name": "fmax",
                 "required": false,
-                "default": 20000,
-                "kind": "float"
+                "kind": "float",
+                "nullable": true
             },
             {
                 "name": "n",

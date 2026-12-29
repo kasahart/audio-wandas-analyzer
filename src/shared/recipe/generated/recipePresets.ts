@@ -360,7 +360,7 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
                 {
                     "id": "node-1",
                     "operation": "wandas.audio.loudness_zwtv",
-                    "version": 2,
+                    "version": 3,
                     "inputs": [
                         "node-0"
                     ],
