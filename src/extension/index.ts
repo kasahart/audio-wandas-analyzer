@@ -98,7 +98,7 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
                 readyOnce = true;
                 // (Later, only what was asked for while it was not ready is read: the pages stay as the user has them.)
                 void (again ? panelController.openAgain() : panelController.readWhatPythonCouldNot())
-                    .catch(error => { logChannel.error(`Opening again failed: ${String(error)}`); });
+                    .catch(error => { logChannel.error(`${again ? 'Opening the pages again' : 'Reading what Python could not'} failed: ${String(error)}`); });
             }
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);

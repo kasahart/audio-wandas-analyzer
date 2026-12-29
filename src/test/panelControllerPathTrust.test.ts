@@ -162,17 +162,18 @@ test('opening every page again passes over one closed meanwhile, and one that fa
 test('a recording ticked while Python was not ready is read once it is, and so is one ticked again (#1378)', async () => {
     let ready = false;
     const asked: string[][] = [];
-    const env = folderPanel({ analysing: filePaths => { asked.push(filePaths); return ready ? {} : { error: 'not ready', pythonNotReady: true }; }, keepsResults: true });
+    const env = folderPanel({ listing: root => ({ [root]: [['a.wav', FileType.File], ['b.wav', FileType.File]] }), analysing: filePaths => { asked.push(filePaths); return ready ? {} : { error: 'not ready', pythonNotReady: true }; }, keepsResults: true });
     await env.controller.analyzeTarget(uri(env.root) as vscode.Uri);
     const tick = (requestId: string, filePaths: string[]) => env.send({ type: 'analyze-selected-files', requestId, filePaths });
-    await tick('on', [env.inside]);
-    assert.equal(env.shown()[0].error, 'not ready');
+    const both = [env.inside, path.join(env.root, 'b.wav')];
+    await tick('on', both);
+    assert.deepEqual(env.shown().map(result => result.error), ['not ready', 'not ready']);
     ready = true;
     await env.controller.readWhatPythonCouldNot();
-    assert.equal(env.shown()[0].error, undefined, 'Fix: readWhatPythonCouldNot in src/extension/panelController.ts');
-    assert.ok(env.published.some(message => message['type'] === 'analysis-update'));
+    assert.deepEqual(env.shown().map(result => result.error), [undefined, undefined], 'Fix: readWhatPythonCouldNot in src/extension/panelController.ts');
+    assert.equal(env.published.filter(message => message['type'] === 'analysis-update').length, 1);
     await env.controller.readWhatPythonCouldNot();
-    assert.deepEqual(asked, [[env.inside], [env.inside]], 'one that was read is not read again');
+    assert.deepEqual(asked, [both, both], 'read together, and one that was read is not read again');
 
     // Unticked when Python came back: nothing shown is to be read, and the kept failure is no answer.
     ready = false;
