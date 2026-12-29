@@ -28,7 +28,7 @@ export interface ComparisonState {
     readonly compared: () => number;
     setCompared(slot: number): void;
     /**
-     * The app's one region (docs/display-rules.md, 区間は一つ), in seconds of the tracks' shared time axis; null: the
+     * The app's one region (docs/display-rules/R06.md, 区間は一つ), in seconds of the tracks' shared time axis; null: the
      * whole recordings. It is the frame's width in Tracks, the region chip in Compare, what plays, what is computed and
      * what is written out.
      */

@@ -111,7 +111,7 @@ test('a row on the Figure path draws its waveform and spectrogram from the answe
     expect(seen.lanes[1].range?.y).toEqual([0, RATE / 2]);
     expect(seen.lanes[1].yLog).toBe(false);
     // The time grid down the waveform is drawn over its band, as the old lanes drew it: a tone fills the lane, and a
-    // line under it would not show, so no time could be read down the row (docs/display-rules.md, Tracks 行の縦線).
+    // line under it would not show, so no time could be read down the row (docs/display-rules/R03.md, Tracks 行の縦線).
     const wave = seen.lanes[0];
     const line = (wave.grid ?? []).find(px => px > wave.frame.left + 4 && px < wave.frame.left + wave.frame.width - 4);
     expect(line, 'a time grid line down the waveform').toBeDefined();

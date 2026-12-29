@@ -21,7 +21,7 @@ test('a region of 0.50 to 1.50 s and a band of 1500 to 2500 Hz are typed under D
     await ends(page, 'band').nth(0).fill('1500');
     await ends(page, 'band').nth(1).fill('2500');
     await page.locator('[data-action="play-band-set"]').click();
-    const rule = 'Rule: what is typed is the app\'s one region and band, as a drag sets them (docs/display-rules.md, 区間は一つ). Fix: bottomBar.ts stretchTyped()';
+    const rule = 'Rule: what is typed is the app\'s one region and band, as a drag sets them (docs/display-rules/R06.md, 区間は一つ). Fix: bottomBar.ts stretchTyped()';
     await expect(page.locator('#loop-time-display'), rule).toContainText('0:00.50');
     await expect(page.locator('#loop-time-display')).toContainText('0:01.50');
     await expect(page.locator('[data-bc-band-said]'), rule).toContainText('1.5–2.5 kHz');
