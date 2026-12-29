@@ -143,6 +143,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const pendingTreePaths = new Set<string>();
     /** The sample set pressed last. */
     let sampleSet: SampleSet | null = null;
+    /** `selectionRequests` as it was pressed: the page asks once for its tracks, and a selection after that is of something else. */
+    let sampleRequest = 0;
     let selectionRequests = 0;
     /**
      * The files the page asked for last, until their turn comes: what it is told is selected meanwhile. Told of the
@@ -545,8 +547,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (!set) return;
             announce(strings.browserPreparing);
             // The set still being read, pressed again; another one takes its place.
-            if (loading && sampleSet === set) return;
-            sampleSet = set;
+            if (loading && sampleSet === set && selectionRequests <= sampleRequest + 1) return;
+            sampleSet = set; sampleRequest = selectionRequests;
             // Building a set takes a moment: the status line says so first. Of several presses, the last one's opens.
             setTimeout(() => { if (sampleSet === set) openSampleFolder(set); }, 0);
         },

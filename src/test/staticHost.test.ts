@@ -616,6 +616,19 @@ test('another sample set pressed while one is read takes its place: its own scor
     for (const message of app.received.slice(from).filter(item => item.type === 'analysis-update')) {
         assert.deepEqual([...message.selectedFilePaths as string[]].sort(), [...openings()[1].tracks].sort(), `the page is told its own choice while it waits. ${rule}`);
     }
+    // Another recording of the list is being read: the set opened before is pressed again, and opens; once more, and it is on its way.
+    app.blockedWorkerCommands.add('load');
+    const more = (listings().at(-1)!.filePaths as string[]).filter(path => !openings()[1].tracks.includes(path)).slice(0, 1);
+    app.host.postMessage({ type: 'analyze-selected-files', requestId: 'more', filePaths: [...openings()[1].tracks, ...more] });
+    await until(() => !!app.host.recording!.busy!());
+    app.host.openSamples!('inspect');
+    await until(() => openings().length === 3);
+    assert.equal(openings().length, 3, `also a set that was opened before. ${rule}`);
+    app.host.postMessage({ type: 'analyze-selected-files', requestId: 'again', filePaths: [...openings()[2].tracks, ...more] });
+    await flush();
+    app.host.openSamples!('inspect');
+    await new Promise(resolve => { setTimeout(resolve, 20); });
+    assert.equal(openings().length, 3, 'the set being read, pressed again, goes on');
 });
 
 test('● Record while files load: the host says "Preparing…" in the footer\'s visible status, not only to a screen reader', async () => {
