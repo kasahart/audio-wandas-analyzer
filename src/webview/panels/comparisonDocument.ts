@@ -186,14 +186,17 @@ export function renderComparisonStyles(): string {
                 --accent-ink:      HighlightText;
                 --rest:            Canvas;
             }
-            /* (A shadow is not drawn here.) */
-            :is(.tb-btn, .track-btn, .bottom-controls button, .entry-screen button)[aria-pressed="true"], .tb-btn.is-active { outline: 2px solid Highlight; outline-offset: -3px; }
+            /* (A shadow is not drawn here: what is on is filled, and the frame outside it is left to the focus.) */
+            :is(.tb-btn, .track-btn, .bottom-controls button:not(.bc-play), .entry-screen button)[aria-pressed="true"], .tb-btn.is-active, .entry-screen .entry-ftracks.is-on,
+            .step-bar .step-chip.is-current, .entry-more[open] > summary, .role-chip-item.is-current { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+            :is(.tb-btn, .track-btn, .bottom-controls button:not(.bc-play), .entry-screen button)[aria-pressed="true"] *, .step-bar .step-chip.is-current > * { color: HighlightText !important; }
             /* (Words on a ground of the page's own get a backing here that hides them.) */
             :is(.bottom-controls .bc-play, .entry-screen .entry-primary, #empty-state .empty-add, .track-btn.is-playing) { background: ButtonFace !important; color: ButtonText !important; }
             :is(.entry-screen .entry-primary, #empty-state .empty-add):is(:disabled, [aria-disabled="true"]) { color: GrayText !important; }
             .entry-table .entry-row.is-focused { outline: 2px solid Highlight; outline-offset: -2px; }
-            :is(button, summary, select, input, a, canvas, [tabindex]):focus-visible { outline: 2px solid Highlight !important; outline-offset: 1px; }
-            :is(.entry-more[open] > summary, .role-chip-item.is-current, .bc-role[aria-pressed="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
+            /* (A clear border is drawn here: only the picked tile keeps its line.) */
+            .entry-tile:not(.is-picked) > :is(.entry-tile-tools, .entry-tile-caption) { border-bottom-color: Canvas !important; }
+            :is(button, summary, select, input, a, canvas, [tabindex]):focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px !important; }
         }
         body.vscode-high-contrast .tb-btn,
         body.vscode-high-contrast .track-btn,
@@ -476,6 +479,7 @@ export function renderComparisonStyles(): string {
         .entry-tile.is-one-line > .entry-tile-caption { order: 1; flex: 1 1 0; min-width: 0; margin-left: 0 !important; height: 28px; line-height: 28px; }
         .entry-tile.is-one-line > .entry-tile-tools { flex: none; padding-right: 8px; border-bottom: 2px solid transparent; }
         .entry-tile.is-one-line.is-picked > .entry-tile-tools { border-bottom-color: var(--text); }
+        .entry-tile.is-one-line.is-picked > :is(.entry-tile-tools, .entry-tile-caption) { background: var(--ctl); }
         .entry-tile-figure { position: relative; transform-origin: 0 0; }
         .entry-tile-note { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; color: var(--muted); font-size: 12px; border: 1px dashed var(--line); box-sizing: border-box; }
         .entry-tile-note[hidden] { display: none; }
@@ -1007,7 +1011,7 @@ export function renderComparisonStyles(): string {
         .entry-screen select option { background: var(--panel); color: var(--text); }
         /* A pressed toggle keeps its pressed look under the pointer: greyed on hover it read as off. */
         .entry-screen button:hover:not(:disabled):not([aria-pressed="true"]), .track-stage-bar button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--chip-hover-bg); border-color: var(--chip-hover-line); }
-        .entry-screen button:focus-visible, .entry-screen select:focus-visible, .track-stage-bar button:focus-visible, .track-stage-bar input:focus-visible { outline: none; box-shadow: var(--ring); }
+        .entry-screen button:focus-visible, .entry-screen select:focus-visible, .track-stage-bar button:focus-visible, .track-stage-bar input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
         .entry-screen button:disabled, .track-stage-bar button:disabled { color: var(--dim); border-color: var(--dim-line); cursor: not-allowed; }
         /* The next step of a screen is on the accent, not blue: blue is the base's colour (docs/design-spec.md, D06). */
         .entry-screen .entry-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
@@ -1176,7 +1180,7 @@ export function renderComparisonStyles(): string {
         }
         @media (width < 360px) { .arrange-stops > button { padding: 0; } .arrange-line { margin: 0 1px; } }
         body:is(.vscode-high-contrast, .vscode-high-contrast-light) .arrange-stops > button { border: 1px solid var(--ctl-line); }
-        @media (forced-colors: active) { .arrange-stops > button { border: 1px solid ButtonBorder; } .arrange-plate { border: 2px solid Highlight; } }
+        @media (forced-colors: active) { .arrange-stops > button { border: 1px solid ButtonBorder; } .arrange-plate { border: 2px solid Highlight; } .arrange-switch:not(.is-moving, .is-dragging) .arrange-stops > button[aria-checked="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
         /* The bottom row: hints on the left, the version small at the right end. */
         /* The controls at hand (bottomControls.ts): one line over the footer, the same in every arrangement. */
         .bottom-controls { position: relative; z-index: 61; flex: none; display: flex; align-items: center; gap: 8px; height: var(--bottom-controls-height); padding: 0 10px; background: var(--panel); border-top: 1px solid var(--line); font-family: var(--font-ui); font-size: 12px; color: var(--text); }
@@ -1191,7 +1195,7 @@ export function renderComparisonStyles(): string {
         .bottom-controls button:disabled { opacity: 0.45; cursor: not-allowed; }
         .bottom-controls button[aria-disabled="true"] { opacity: 0.5; }
         .bottom-controls .bc-play { display: inline-flex; align-items: center; gap: 6px; min-width: 84px; justify-content: center; border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
-        .bottom-controls .bc-play:hover:not(:disabled) { opacity: 0.88; }
+        .bottom-controls .bc-play:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--accent); filter: brightness(0.9); }
         .bottom-controls .bc-play[aria-pressed="true"] { background: transparent; color: var(--text); }
         .bc-play-mark { font-size: 12px; }
         .bc-modes { display: inline-flex; }
@@ -1217,7 +1221,7 @@ export function renderComparisonStyles(): string {
         .bc-role-head:empty { display: none; }
         .bc-role-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .bottom-controls .bc-role.is-empty { flex: 0 1 88px; background: transparent; color: var(--muted); }
-        .bottom-controls .bc-role[aria-pressed="true"] { background: var(--rest); font-weight: 700; }
+        .bottom-controls .bc-role[aria-pressed="true"] { background: var(--ctl-hover); box-shadow: var(--on-line); font-weight: 700; }
         /* A narrow chip keeps the end that tells its recording from the others, and gives up the head before it. */
         @container (max-width: 130px) { .bc-role-head { display: none; } }
         @container (max-width: 54px) { .bc-role-name { display: none; } }
@@ -1295,7 +1299,7 @@ export function renderComparisonStyles(): string {
             body.has-bottom-controls:has(#selection-python-environment.is-warning) :is(#hint-footer, #app-footer [role="status"]) { right: 1032px; }
             /* "All is ready" is seen on the page: said to a screen reader alone. */
             body.has-bottom-controls #app-footer [data-browser-about-bar] > [role="status"][data-quiet="true"] { clip-path: inset(50%); }
-            body.has-bottom-controls #app-footer [data-browser-about-bar] > [role="status"][data-quiet="false"] { color: var(--text); }
+            body.has-bottom-controls #app-footer [data-browser-about-bar] > [role="status"][data-quiet="false"] { color: var(--entry-flag); }
             /* What the host said (a failure) and a hint at once: a line each, neither hides the other. */
             body.has-bottom-controls #hint-footer:not(:empty):has(~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-quiet="true"])) { height: 22px; padding: 5px 0 1px; white-space: nowrap; text-overflow: ellipsis; }
             body.has-bottom-controls #hint-footer:not(:empty) ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-quiet="true"]) { top: calc(var(--recording-bar-height) + 22px); height: 22px; padding: 1px 0 5px; white-space: nowrap; text-overflow: ellipsis; }
@@ -1338,7 +1342,7 @@ export function renderComparisonStyles(): string {
         .track-btn:disabled { opacity: 0.4; cursor: not-allowed; }
         .track-btn:hover:not(:disabled) { background: var(--ctl-hover); }
         .track-mark { padding: 0; border-color: transparent; background: transparent; color: var(--text); }
-        .track-btn.is-playing { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+        .track-btn.is-playing, .track-btn.is-playing:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
         .track-offset { display: none; align-items: center; gap: 2px; margin-top: 3px; }
         .track-row.is-shifted .track-offset { display: flex; }
         .track-more { position: relative; display: inline-block; }
