@@ -209,7 +209,7 @@ test('.vscodeignore excludes development-only assets from the published VSIX', (
 test('a workflow that may write runs actions pinned to commits, with their version beside them', () => {
     const folder = '.github/workflows';
     const writing = fs.readdirSync(path.join(repoRoot, folder)).map(name => `${folder}/${name}`)
-        .filter(file => /^ +[\w-]+: write\b/mu.test(readText(file)));
+        .filter(file => /^ +[\w-]+: write\b|^ *permissions:.*\bwrite/mu.test(readText(file)));
     // The ones known to hold a token that writes: the search above must keep finding them.
     for (const name of ['claude', 'claude-code-review', 'pages', 'python-pins', 'release', 'report-scheduled-ci']) assert.ok(writing.includes(`${folder}/${name}.yml`), name);
     for (const file of writing) {
