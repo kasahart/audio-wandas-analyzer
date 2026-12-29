@@ -273,6 +273,60 @@ jobs:
       - name: Run E2E
         run: npm run verify:e2e
 
+  first-start:
+    # The newest Python and today's packages, as a new user gets them: a release of theirs can stop new users with no
+    # change of ours, so this runs weekly, by hand and before a version is published, not on every push.
+    name: first start (${{ matrix.os }}, Python ${{ matrix.python }})
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, python: '3.x' }
+          - { os: windows-latest, python: '3.11' }
+          - { os: ubuntu-latest, python: '3.x' }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - id: python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - run: npm ci
+
+      - run: npm run package:vsix
+
+      - name: Lay the package and Python out as on a user's computer
+        shell: bash
+        env:
+          PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          npm run compile
+          "$PYTHON" -m zipfile -e audio-wandas-analyzer-*.vsix unpacked
+          # python.org installs into a folder named like the program: Programs\Python\Python315.
+          "$PYTHON" - <<'PY'
+          import os, subprocess, sys
+          folder = os.path.abspath("Python%d%d" % sys.version_info[:2])
+          if os.name == "nt":
+              subprocess.run(["cmd", "/c", "mklink", "/J", folder, sys.prefix], check=True)
+          else:
+              os.symlink(sys.prefix, folder)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write(f"PYTHON_FOLDER={folder}\n")
+          PY
+
+      - name: Start as a new user does
+        shell: bash
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node dist/e2e/runFirstStart.js "$PWD/unpacked/extension" "$PYTHON_FOLDER"
+
   browser-parity:
     name: Static Worker/native parity (headless)
     runs-on: ubuntu-latest

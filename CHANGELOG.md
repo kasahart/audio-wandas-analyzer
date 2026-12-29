@@ -29,6 +29,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- **The first start says what is wrong and offers the next step** (#1394). Without Python the message has *Get Python*; without a network, with a full disk or with a Python the packages are not made for, it says so, and *Try Again* goes on from there. *Browse...* takes the folder Python is installed in (`Python312`, a conda environment), which was "not found", and a folder without Python no longer replaces the environment in use.
 - Tracks and Tiles: the spectrogram of a whole long recording (over about 30 s at 48 kHz) shows its short sounds. It was made of about 720 short windows and left out the sound between them: of 40 bursts of 0.2 s in an hour, 1 was seen. All the sound is computed now, and each column has the highest level of its stretch, so the background looks brighter than before; the readout says so ("highest in 5.0 s"). The levels shown of such a recording's overview change; zoomed in, at the cursor's spectrum and in shorter recordings they do not. An hour of stereo takes about 25 s to draw the first time instead of about 5 s (#1299).
 - Tracks: in a short window (200 % zoom, an editor over an open terminal) the open cursor spectrum no longer squeezes the tracks to a strip of 40 to 60 px. They keep 120 px, and the page is scrolled to what does not fit (#1235).
 - A CSV of values that cannot be read says why in the display language; the English screens said it in Japanese (#1242).

@@ -11,6 +11,7 @@ import {
     firstRunningPython,
     invocationText,
     pythonCandidates,
+    resolvePythonCommand,
     type PythonInvocation,
 } from '../extension/pythonInterpreter';
 import { testPythonCommand } from './helpers/python';
@@ -62,6 +63,23 @@ function fakeProbe(works: readonly string[] = []) {
         },
     };
 }
+
+test('a chosen folder is a virtual environment, an installed Python or a conda environment, also when it is named like an interpreter (#1394)', () => {
+    const has = (...files: string[]) => (target: string) => (files.includes(target) ? 'file' as const : files.some(file => file.startsWith(`${target}\\`) || file.startsWith(`${target}/`)) ? 'folder' as const : undefined);
+    const home = 'C:\\Users\\me\\AppData\\Local\\Programs\\Python';
+    const cases: Array<[chosen: string, platform: NodeJS.Platform, files: string[], runs: string]> = [
+        [`${home}\\Python312`, 'win32', [`${home}\\Python312\\python.exe`, `${home}\\Python312\\Scripts\\pip.exe`], `${home}\\Python312\\python.exe`],
+        ['C:\\miniconda3\\envs\\audio', 'win32', ['C:\\miniconda3\\envs\\audio\\python.exe'], 'C:\\miniconda3\\envs\\audio\\python.exe'],
+        ['C:\\w\\.venv\\Scripts', 'win32', ['C:\\w\\.venv\\Scripts\\python.exe'], 'C:\\w\\.venv\\Scripts\\python.exe'],
+        ['C:\\w\\.venv', 'win32', ['C:\\w\\.venv\\Scripts\\python.exe'], 'C:\\w\\.venv\\Scripts\\python.exe'],
+        ['/usr', 'linux', ['/usr/bin/python3'], '/usr/bin/python3'],
+        ['/opt/python3.12', 'linux', ['/opt/python3.12/bin/python3', '/opt/python3.12/bin/python'], '/opt/python3.12/bin/python'],
+        ['/usr/bin/python3.12', 'linux', ['/usr/bin/python3.12'], '/usr/bin/python3.12'],
+    ];
+    for (const [chosen, platform, files, runs] of cases) {
+        assert.equal(resolvePythonCommand(chosen, platform, undefined, has(...files)), runs, 'Fix: resolvePythonCommand in src/extension/pythonInterpreter.ts');
+    }
+});
 
 test('on Windows the fallback tries py -3 and then python, each started as a command with its own arguments', async () => {
     assert.deepEqual(fallbackPythonCommands('win32'), [{ command: 'py', args: ['-3'] }, { command: 'python', args: [] }]);
