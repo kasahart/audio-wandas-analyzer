@@ -32,8 +32,8 @@ test('isTextEntryTag treats form fields as text entry regardless of case', () =>
     assert.equal(isTextEntryTag(undefined), false);
 });
 
-/** The keyboard-focus exception of docs/display-rules.md R7: a focused lane's ← / → move its time cursor, not the readout. */
-const FOCUS_EXCEPTION = 'R7\'s keyboard-focus exception (docs/display-rules.md): a lane with the keyboard focus moves its time cursor with ← / →, one pixel of the zoomed view, 0.1 s with Shift: it is transport (where to listen), not reading; the readout steps by keys on a plot that is not a lane. Change the rule there first if this is meant.';
+/** The keyboard-focus exception of docs/display-rules/R07.md: a focused lane's ← / → move its time cursor, not the readout. */
+const FOCUS_EXCEPTION = 'R7\'s keyboard-focus exception (docs/display-rules/R07.md): a lane with the keyboard focus moves its time cursor with ← / →, one pixel of the zoomed view, 0.1 s with Shift: it is transport (where to listen), not reading; the readout steps by keys on a plot that is not a lane. Change the rule there first if this is meant.';
 
 test('R7 states the keyboard-focus exception these tests hold, with its reason (transport, not reading) and where keys read instead', () => {
     const r7 = displayRules().find(rule => rule.id === 'R7')!.details;

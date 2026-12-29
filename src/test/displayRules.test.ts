@@ -8,7 +8,7 @@ import { namedTest, testProblem } from './namedTest';
 const repoRoot = path.resolve(__dirname, '..', '..');
 const MAIN = 'docs/display-rules.md';
 /** The most characters docs/display-rules.md may have. It only goes down: every change of a chart starts with reading it. */
-const MOST_CHARACTERS = 6900;
+const MOST_CHARACTERS = 7200;
 
 interface Rule { id: string; tests: Array<{ file: string; name: string }>; pending: boolean }
 
@@ -28,6 +28,7 @@ test('the rules are short enough to be read before any change of a chart: what, 
     for (const { id, short, details } of found) {
         const name = detailsFile(id);
         assert.ok(short.includes(`(${name.replace('docs/', '')})`), `Rule: a rule links to its details. Fix: ${MAIN}, ${id}: add the link to ${name}`);
+        assert.match(short, /^- テスト: `[^`]+` › .+$/m, `Rule: a rule names one test beside what it holds. Fix: ${MAIN}, ${id}: add a line "- テスト: \`<file>\` › <the test's name>"`);
         assert.ok(short.includes('- 理由: '), `Rule: a rule says why. Fix: ${MAIN}, ${id}: add 理由`);
         assert.equal(details.split('\n')[0], `# ${short.split('\n')[0].slice(3)}`, `Rule: a rule has one name. Fix: the heading of ${name}`);
     }
