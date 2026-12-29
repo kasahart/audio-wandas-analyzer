@@ -47,6 +47,9 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - VS Code: with packages missing, the list behind the Python item in the status bar begins with **Install the packages...**, as the page says; it had no such item. The list also names the environment in use when it was chosen by hand (#1384).
 - VS Code: a recording ticked while Python was not ready is read as soon as it is. It kept saying that Python was not ready, also after it was ticked again, until the folder was opened anew (#1378).
 - Trend: when Python ends while the summary is updated, **Update** is there again and what was read is shown. The update went on for good, and only opening the folder anew helped (#1383).
+- **Analyze File or Folder**, in the side bar too, can open a single file on Windows and Linux. The dialog there showed folders only; now it asks first which of the two (#1385).
+- A FLAC file with an ID3 tag before it is read. It was listed as unreadable (#1386).
+- The first page of an exported result (`0-result.html`) underlines each recording's name in the colour of its line in the figure, as Compare does (#1388).
 - Python 3.9 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
 - Before an install would replace a newer wandas with an older one, the message names the installed version and says so, and a separate environment is offered first (#1237).
 - Three dead ends of the Python setup are gone: on an Intel Mac pip no longer tries to compile numba, an environment without pip gets Python's own, and the setup log is readable on a Japanese Windows (#1238).

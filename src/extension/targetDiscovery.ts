@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { DirectoryTreeNode } from '../shared/analysis/analysisTypes';
 import { getStrings } from '../shared/i18n/strings';
+import { pickItem } from './notify';
 import { isDesktopSourceFile, DESKTOP_SOURCE_DIALOG_EXTENSIONS, type SelectionTargetKind } from '../shared/utils/audioTarget';
 
 const DIRECTORY_READ_CONCURRENCY = 8;
@@ -148,8 +149,17 @@ export async function pickAudioTarget(
     targetKind?: SelectionTargetKind,
     showOpenDialog: OpenDialog = vscode.window.showOpenDialog,
     language: string = vscode.env.language,
+    platform: NodeJS.Platform = process.platform,
 ): Promise<vscode.Uri | undefined> {
     const strings = getStrings(language);
+    // Only macOS has a dialog for both: asked for both, VS Code shows the one for folders on Windows and Linux.
+    if (!targetKind && platform !== 'darwin') {
+        targetKind = (await pickItem([
+            { icon: 'file-media', label: strings.dialogSelectAudioFile, kindOfTarget: 'file' as const },
+            { icon: 'folder', label: strings.dialogSelectAudioDirectory, kindOfTarget: 'directory' as const },
+        ], { placeHolder: strings.dialogAnalyzeAudioTarget }))?.kindOfTarget;
+        if (!targetKind) { return undefined; }
+    }
     const selected = await showOpenDialog({
         canSelectMany: false,
         canSelectFiles: targetKind !== 'directory',

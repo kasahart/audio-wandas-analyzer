@@ -92,13 +92,17 @@ function ogg(bytes: Uint8Array): ChannelProbe {
     return { unknown: true };
 }
 
-function mp3(bytes: Uint8Array): ChannelProbe {
+/** Where the ID3v2 tags at the start of the file end (0: there is none; two programs can each have put one). A tag's size is "syncsafe": 7 bits a byte. */
+function tagEnd(bytes: Uint8Array): number {
     let at = 0;
-    if (text(bytes, 0, 3) === 'ID3') {
-        // The tag's size is "syncsafe": 7 bits a byte.
-        at = 10 + ((bytes[6] & 0x7f) << 21 | (bytes[7] & 0x7f) << 14 | (bytes[8] & 0x7f) << 7 | (bytes[9] & 0x7f));
+    while (at + 10 <= bytes.length && text(bytes, at, 3) === 'ID3') {
+        at += 10 + ((bytes[at + 6] & 0x7f) << 21 | (bytes[at + 7] & 0x7f) << 14 | (bytes[at + 8] & 0x7f) << 7 | (bytes[at + 9] & 0x7f));
     }
-    for (; at + 4 <= bytes.length; at++) {
+    return at;
+}
+
+function mp3(bytes: Uint8Array): ChannelProbe {
+    for (let at = tagEnd(bytes); at + 4 <= bytes.length; at++) {
         if (bytes[at] === 0xff && (bytes[at + 1] & 0xe0) === 0xe0 && (bytes[at + 1] & 0x06) !== 0) {
             // Channel mode 3 is mono; stereo, joint stereo and dual channel are two.
             return { channels: (bytes[at + 3] >> 6) === 3 ? 1 : 2 };
@@ -110,9 +114,13 @@ function mp3(bytes: Uint8Array): ChannelProbe {
 /** The channel count in a file's first bytes (of `fileSize` in all); `unknown` for a format read here only by its decoder (M4A), `error` when the header is broken. */
 export function channelsFromHeader(bytes: Uint8Array, fileName: string, fileSize: number = bytes.length): ChannelProbe {
     if (bytes.length >= 12 && (text(bytes, 0, 4) === 'RIFF' || text(bytes, 0, 4) === 'RF64') && text(bytes, 8, 4) === 'WAVE') return wav(bytes, fileSize);
-    if (bytes.length >= 4 && text(bytes, 0, 4) === 'fLaC') return flac(bytes);
-    if (bytes.length >= 28 && text(bytes, 0, 4) === 'OggS') return ogg(bytes);
+    // (Some programs write an ID3 tag before a FLAC file's own marker, and the decoder steps over it.)
+    const tag = tagEnd(bytes);
     const extension = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
+    // A tag (its cover art) can reach past the bytes read; the decoder still reads the file.
+    if (extension === '.flac' && tag > 0 && tag + 26 > bytes.length && bytes.length >= AUDIO_HEAD_BYTES) return { unknown: true };
+    if (text(bytes, tag, 4) === 'fLaC') return flac(bytes.subarray(tag));
+    if (bytes.length >= 28 && text(bytes, 0, 4) === 'OggS') return ogg(bytes);
     if (extension === '.mp3') return mp3(bytes);
     if (extension === '.csv') return probeCsv(bytes, bytes.length < AUDIO_HEAD_BYTES);
     if (extension === '.wav' || extension === '.flac' || extension === '.ogg') return { error: bytes.length ? `not a ${extension.slice(1).toUpperCase()} header` : 'an empty file' };

@@ -15,8 +15,8 @@ export type ReportPageStrings = Pick<UiStrings,
 
 /** What Compare says of the picture on show, in its own words, taken at the click. */
 export interface ReportResult {
-    /** The conclusion's sentence; empty where there is none. */
-    said: string;
+    /** The conclusion's sentence, in pieces: a recording's name has the colour of its line in the figure. Empty where there is none. */
+    said: ReadonlyArray<{ text: string; color?: string }>;
     /** What the sentence is of; with none, the Δ as the figure words it, or why there is none. */
     of: string;
     /** The steps up to the one on screen. */
@@ -64,7 +64,7 @@ export interface ReportPageInput {
     now: Date;
 }
 
-const STYLE = 'body{margin:0 auto;padding:24px;max-width:960px;font:15px/1.6 system-ui,sans-serif;color:#1c2128;background:#fff}h1{font-size:24px;line-height:1.4;margin:0 0 4px}h2{font-size:16px;margin:24px 0 6px}p{margin:4px 0}'
+const STYLE = 'body{margin:0 auto;padding:24px;max-width:960px;font:15px/1.6 system-ui,sans-serif;color:#1c2128;background:#fff}h1{font-size:24px;line-height:1.4;margin:0 0 4px}h1 b{font-weight:inherit;border-bottom:4px solid;box-shadow:0 1px 0 #59636e;-webkit-box-decoration-break:clone;box-decoration-break:clone}h2{font-size:16px;margin:24px 0 6px}p{margin:4px 0}'
     + 'img{display:block;width:100%;height:auto;margin:16px 0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d0d7de;padding:4px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f6f8fa;font-weight:600}'
     + 'dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}.files td:first-child{white-space:nowrap}.warn{border-left:4px solid #bc4c00;padding-left:8px}footer{margin-top:24px;color:#59636e;font-size:13px}@media print{body{padding:0}h2,img,table{break-inside:avoid}}';
 
@@ -89,7 +89,9 @@ function minuteText(at: Date): string {
 
 export function reportPageHtml(input: ReportPageInput, strings: ReportPageStrings): string {
     const { result } = input, text = escapeHtml;
-    const said = result.said || strings.reportPageNoResult;
+    const said = result.said.map(piece => piece.text).join('') || strings.reportPageNoResult;
+    // (Underlined as on Compare's first line, so the sentence and the figure's lines are told together: R7. The grey edge shows a pale colour on white.)
+    const heading = result.said.map(piece => (piece.color ? `<b style="border-color:${text(piece.color)}">${text(piece.text)}</b>` : text(piece.text))).join('') || text(said);
     const row = (cells: readonly string[], tag = 'td'): string => `<tr>${cells.map(cell => `<${tag}>${text(cell)}</${tag}>`).join('')}</tr>`;
     const recordings = row(['', strings.entryColFile, ...input.columns, strings.entryBase, ...(input.offsets ? [strings.reportOffset] : []), strings.reportMemo], 'th')
         + input.recordings.map(item => row([strings.dsSlotCompare.replace('{n}', String(item.slot)), item.name, ...input.columns.map((_, index) => item.cells[index] ?? ''), item.base, ...(input.offsets ? [String(item.offsetS)] : []), item.memo])).join('');
@@ -102,7 +104,7 @@ export function reportPageHtml(input: ReportPageInput, strings: ReportPageString
     ];
     return `<!DOCTYPE html>\n<html lang="${text(strings.uiLocale)}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">`
         + `<meta name="viewport" content="width=device-width, initial-scale=1"><title>${text(said)}</title><style>${STYLE}</style></head><body>\n`
-        + `<h1>${text(said)}</h1>\n${result.of ? `<p${result.of.startsWith(strings.stageConclusionUncalibrated) ? ' class="warn"' : ''}>${text(result.of)}</p>\n` : ''}`
+        + `<h1>${heading}</h1>\n${result.of ? `<p${result.of.startsWith(strings.stageConclusionUncalibrated) ? ' class="warn"' : ''}>${text(result.of)}</p>\n` : ''}`
         + (input.png ? `<img alt="${text(said)}" src="data:image/png;base64,${text(input.png)}">\n` : '')
         + `<h2>${text(strings.reportPageRecordings)}</h2>\n<table>${recordings}</table>\n`
         + `<h2>${text(strings.reportPageOf)}</h2>\n<dl>${facts.map(([name, words]) => `<dt>${text(name)}</dt><dd>${text(words)}</dd>`).join('')}</dl>\n`

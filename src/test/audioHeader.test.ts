@@ -44,6 +44,13 @@ test('FLAC, Ogg and MP3 headers; a format without one here is unknown', () => {
     const samples = 600 * 48000;
     flac[21] = Math.floor(samples / 2 ** 32) & 0x0f; flac[22] = (samples >>> 24) & 0xff; flac[23] = (samples >>> 16) & 0xff; flac[24] = (samples >>> 8) & 0xff; flac[25] = samples & 0xff;
     assert.deepEqual(channelsFromHeader(flac, 'a.flac'), { channels: 4, durationS: 600, sampleRate: 48000 });
+    // An ID3 tag before the marker is stepped over (#1386); one longer than the bytes read leaves the file to the decoder.
+    const tagged = (size: number, after: Uint8Array = flac): Uint8Array => new Uint8Array([...ascii('ID3'), 4, 0, 0, 0, size >> 14, (size >> 7) & 0x7f, size & 0x7f, ...new Array<number>(size).fill(0), ...after]);
+    const FIX = 'Fix: tagEnd in src/shared/analysis/audioHeader.ts';
+    assert.deepEqual(channelsFromHeader(tagged(300), 'a.flac'), { channels: 4, durationS: 600, sampleRate: 48000 }, FIX);
+    assert.deepEqual(channelsFromHeader(tagged(300, tagged(20)), 'a.flac'), { channels: 4, durationS: 600, sampleRate: 48000 }, `two tags. ${FIX}`);
+    for (const size of [64 * 1024 - 30, 70 * 1024]) { assert.deepEqual(channelsFromHeader(tagged(size).subarray(0, 64 * 1024), 'a.flac'), { unknown: true }, FIX); }
+    assert.ok('error' in channelsFromHeader(tagged(300).subarray(0, 310), 'a.flac'), 'a whole file that ends with its tag');
     const ogg = new Uint8Array(60);
     ogg.set(ascii('OggS'));
     ogg[26] = 1;

@@ -7,6 +7,7 @@ import type { HeadlinePeak } from '../../figure/index';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { graphemes } from '../../../shared/utils/graphemes';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { ROLE_COLORS } from '../../../shared/gui/roleColors';
 import { roleName } from '../common/bottomControls';
 import { HEAD_LEAST, NAME_TAIL, sharedEnd, tailLength } from '../common/nameTail';
 
@@ -71,8 +72,8 @@ export interface ConclusionLine {
     of(next: Compared | null, held?: boolean): void;
     /** The Figure's peak, or what is listened to, changed. */
     paint(peak: HeadlinePeak | null, playing: 'compared' | 'base' | null, band: boolean): void;
-    /** What the line says now, for the report's page: the sentence (empty with none), and what it is of, or the Δ as the Figure words it. */
-    words(): { said: string; of: string };
+    /** What the line says now, for the report's page: the sentence (empty with none; each recording's name with its line's colour, as painted now), and what it is of, or the Δ as the Figure words it. */
+    words(): { said: ReadonlyArray<{ text: string; color?: string }>; of: string };
 }
 
 export function createConclusionLine(line: HTMLElement, strings: Strings): ConclusionLine {
@@ -105,6 +106,12 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             listen.hidden = !band;
             base.hidden = !band || !now?.base.heard;
         },
-        words: () => ({ said: !now ? '' : say.textContent ?? '', of: !now ? '' : note.textContent || delta.textContent || '' }),
+        words: () => ({
+            said: !now ? [] : [...say.childNodes].map(node => {
+                const slot = node instanceof HTMLElement ? node.dataset.slot : undefined;
+                return { text: node.textContent ?? '', ...(slot === undefined ? {} : { color: ROLE_COLORS[Number(slot)] }) };
+            }),
+            of: !now ? '' : note.textContent || delta.textContent || '',
+        }),
     };
 }
