@@ -1510,6 +1510,7 @@ test('the dependency check tells a newer wandas from an older or missing one', a
 
 test('a backend that starts with packages too old leaves the warning, until they are installed (#1371)', async () => {
     const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
+        platform: 'linux',
         warningAnswers: [undefined, 'Install'],
         spawnImpl: (...spawnArgs: unknown[]) => fakeProcess((proc) => {
             if ((spawnArgs[1] as string[])[0] === '-c') { proc.stdout.emit('data', Buffer.from(checkOutput(['wandas>=0.16.0']))); }
@@ -1517,8 +1518,7 @@ test('a backend that starts with packages too old leaves the warning, until they
         }),
     });
     const item = statusItem();
-    // (`python3`, or `py -3` on Windows.)
-    const candidates = pythonEnvironment.getPythonCandidates(), label = pythonEnvironment.interpreterLabel();
+    const candidates = pythonEnvironment.getPythonCandidates(), label = 'python3';
     const installs: string[] = [];
     pythonEnvironment.onInstallingPackages(ended => { installs.push('begun'); void ended.then(() => installs.push('ended')); });
     try {
