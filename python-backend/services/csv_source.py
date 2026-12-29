@@ -49,7 +49,7 @@ _TIME_UNIT = re.compile(
     re.IGNORECASE,
 )
 #: A unit of numbers that wandas would read as seconds.
-_OTHER_TIME_UNIT = re.compile(r"(?:^|[\[(])\s*(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)\s*[\])]?$", re.IGNORECASE)
+_OTHER_TIME_UNIT = re.compile(r"(?:^|[\[(/_])\s*(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)\s*[\])]?$", re.IGNORECASE)
 
 _NAMES_A_TIME = re.compile(
     r"time|sec|date|elapsed|経過|[時秒日]|^(?:t|[mμu]?s)\b|[\[(]\s*[mμu]?s\s*[\])]", re.IGNORECASE
@@ -122,8 +122,7 @@ def _head(source: Path | bytes, encoding: str | None) -> str:
 def _layout(text: str) -> tuple[str, int, list[tuple[int, list[str]]]]:
     """The delimiter, the place of the first row of numbers, and the rows. The numbers are the run of rows of one
     length that begin with a time and have the most rows of nothing but numbers (a table above the names has fewer),
-    with the rows right above it that begin with a time too: a word or a missing cell in the first of them makes it no
-    row of names. The delimiter is the one that gives the most such rows."""
+    with the damaged ones right above it (_first_row). The delimiter is the one that gives the most such rows."""
     found = []
     for mark in _DELIMITERS:
         rows = list(_rows(io.StringIO(text, newline=""), mark))
@@ -136,11 +135,29 @@ def _layout(text: str) -> tuple[str, int, list[tuple[int, list[str]]]]:
                 if (numeric, count) > (whole, size):
                     whole, size, start = numeric, count, at
             at += count
-        while size and start > 0 and lengths[start - 1]:
-            start -= 1
-        found.append((whole, size, mark, start if size else 1, rows))
+        found.append((whole, size, mark, _first_row([cells for _, cells in rows], start) if size else 1, rows))
     _, _, mark, start, rows = max(found, key=lambda one: one[:2])
     return mark, start, rows
+
+
+def _names_a_time(cell: str) -> bool:
+    return _NAMES_A_TIME.search(unicodedata.normalize("NFKC", cell)) is not None
+
+
+def _first_row(rows: list[list[str]], start: int) -> int:
+    """Where the numbers begin, from the place of their longest run: a row above it is one of them too, not one of
+    names, if it begins with a time (a word or a missing cell follows), or if only its time is damaged: numbers follow,
+    below another row of numbers or the name of the time."""
+    size, at = len(rows[start]), start
+    while at > 0:
+        cells = rows[at - 1]
+        timed = len(cells) > 1 and _is_time(cells[0])
+        if not timed and (len(cells) != size or _names_a_time(cells[0]) or not all(map(_is_sample, cells[1:]))):
+            break
+        at -= 1
+        if timed or (at > 0 and len(rows[at - 1]) == size and _names_a_time(rows[at - 1][0])):
+            start = at
+    return start
 
 
 def _steps_per_second(label: str) -> float:
@@ -226,7 +243,7 @@ def _refuse_unit(name: str, rows: list[tuple[int, list[str]]]) -> None:
         raise CsvFaultError(
             "time-not-seconds", f"The time in line {line} is not in seconds: {name}", line=line, value=name[:80]
         )
-    if _NAMES_A_TIME.search(unicodedata.normalize("NFKC", name)):
+    if _names_a_time(name):
         return
     for line, cells in reversed(rows[:-1]):
         if len(cells) != len(rows[-1][1]):
@@ -235,7 +252,7 @@ def _refuse_unit(name: str, rows: list[tuple[int, list[str]]]) -> None:
             raise CsvFaultError(
                 "time-unit", f"The time's unit is in line {line}, above another row of text: remove that row", line=line
             )
-        if _NAMES_A_TIME.search(unicodedata.normalize("NFKC", cells[0])):
+        if _names_a_time(cells[0]):
             return  # What is above it is of the measurement, not of this column.
 
 

@@ -67,14 +67,15 @@ function unitsPerSecond(name: string): number {
 }
 const isBlank = (cell: string): boolean => NO_VALUE.test(cell) || NOT_FINITE.test(cell);
 /** A unit of numbers that wandas would read as seconds: opening the file says so (_OTHER_TIME_UNIT of csv_source.py). */
-const OTHER_TIME_UNIT = /(?:^|[[(])\s*(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)\s*[\])]?$/i;
+const OTHER_TIME_UNIT = /(?:^|[[(/_])\s*(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)\s*[\])]?$/i;
 const NAMES_A_TIME = /time|sec|date|elapsed|経過|[時秒日]|^(?:t|[mμu]?s)(?![\p{L}\p{N}_])|[[(]\s*[mμu]?s\s*[\])]/iu;
+const namesATime = (cell: string): boolean => NAMES_A_TIME.test(cell.normalize('NFKC'));
 /** Whether opening the file says that the time's unit is another one, or in a row above one that names no time (_refuse_unit). */
 function unitRefused(name: string, above: readonly string[][], columns: number): boolean {
     const isOther = (cell: string): boolean => OTHER_TIME_UNIT.test(cell.normalize('NFKC'));
     if (isOther(name)) return true;
     // From the numbers up to the row that names the time: what is above that one is of the measurement.
-    for (let at = above.length - 1, label = name; at >= 0 && !NAMES_A_TIME.test(label.normalize('NFKC')); at--) {
+    for (let at = above.length - 1, label = name; at >= 0 && !namesATime(label); at--) {
         if (above[at].length !== columns) continue;
         label = above[at][0];
         if (isOther(label) || unitsPerSecond(label) !== 1) return true;
@@ -87,6 +88,17 @@ function lastDigitOf(cell: string): { decimals: number; exponent: boolean } {
     return { decimals: decimals.length - Number(exponent ?? 0), exponent: exponent !== undefined };
 }
 
+/** Where the numbers begin, from the place of their longest run: the damaged rows above it are of them (_first_row of csv_source.py). */
+function firstRow(rows: readonly string[][], run: number): number {
+    let start = run;
+    const size = rows[run].length;
+    for (let at = run - 1; at >= 0; at--) {
+        const [time, ...samples] = rows[at], timed = samples.length > 0 && isTime(time);
+        if (!timed && (rows[at].length !== size || namesATime(time) || !samples.every(isSample))) break;
+        if (timed || (rows[at - 1]?.length === size && namesATime(rows[at - 1][0]))) start = at;
+    }
+    return start;
+}
 /** Where the numbers begin, and how many of their rows have nothing but numbers: _layout of csv_source.py. */
 function numbersOf(rows: readonly string[][]): { first: number; whole: number } {
     const isLine = (row: readonly string[] | undefined): boolean => row !== undefined && row.length > 1 && isTime(row[0]);
@@ -100,8 +112,7 @@ function numbersOf(rows: readonly string[][]): { first: number; whole: number } 
         }
         at = end;
     }
-    while (size && isLine(rows[first - 1])) first--;
-    return { first, whole };
+    return { first: size ? firstRow(rows, first) : first, whole };
 }
 
 /** `whole`: these bytes are all of the file; else its last line may be cut and is left out. */

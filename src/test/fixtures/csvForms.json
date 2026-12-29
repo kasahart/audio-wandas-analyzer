@@ -514,5 +514,57 @@
       ],
       "samples": 5
     }
+  },
+  {
+    "name": "a damaged time among the first rows",
+    "text": "time,x\n0,0\n0.001,1\nBAD,2\n0.003,3\n0.004,4\n0.005,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 4,
+      "value": "BAD"
+    }
+  },
+  {
+    "name": "a damaged time in the first row",
+    "text": "time,x\nBAD,0\n0.001,1\n0.002,2\n0.003,3\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 2,
+      "value": "BAD"
+    }
+  },
+  {
+    "name": "channels named by numbers",
+    "text": "機種,GL840\n時間,1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "minutes behind a stroke",
+    "text": "Time / min,x\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 1,
+      "value": "Time / min"
+    }
   }
 ]
