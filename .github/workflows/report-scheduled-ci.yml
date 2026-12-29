@@ -16,14 +16,15 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: report-scheduled-ci
-
 jobs:
   report:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # On the job, not the workflow: every CI run starts this workflow, and one whose job is skipped would push a waiting
+    # report out of the group.
+    concurrency:
+      group: report-scheduled-ci
     permissions:
       contents: read
       actions: read
