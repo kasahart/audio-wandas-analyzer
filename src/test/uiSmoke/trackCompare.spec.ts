@@ -1017,7 +1017,7 @@ test('a note coming into the comparison\'s row (a step bypassed) moves neither i
         const words = STR.stepBypassing.replace('{ops}', 'HPF 20 Hz');
         await expect(note).toHaveText(words);
         await settled(page);
-        expect(await places(), `Rule: a word in the row over the plots moves nothing (docs/display-rules.md R7) at ${width} px. Fix: comparisonDocument.ts .track-stage-words`).toEqual(before);
+        expect(await places(), `Rule: a word in the row over the plots moves nothing (docs/display-rules.md R7) at ${width} px. Fix: compareStyles.ts .track-stage-words`).toEqual(before);
         await note.hover();
         await expect(page.locator('#hint-footer')).toHaveText(words.trim());
         await bypass();

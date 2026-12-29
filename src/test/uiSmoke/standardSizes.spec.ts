@@ -42,7 +42,7 @@ const over = (page: Page): Promise<string[]> => page.evaluate(() => {
     return cut;
 });
 
-const RULE = 'Rule: the standard set of docs/design-spec.md D23. Fix: src/webview/panels/comparisonDocument.ts';
+const RULE = 'Rule: the standard set of docs/design-spec.md D23. Fix: the *Styles.ts of the control\'s folder under src/webview/runtime';
 for (const [width, height] of [[1400, 900], [900, 700], [390, 800]]) {
     test(`at ${width}×${height}, in the four kinds of theme, every arrangement keeps its controls inside the page and its words readable (D23)`, async ({ page }) => {
         test.setTimeout(90_000);

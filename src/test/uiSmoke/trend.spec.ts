@@ -113,7 +113,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     // In a window as narrow as a side panel the state's words give way: Update summary is whole and can be pressed.
     for (const width of [560, 420, 320]) {
         await page.setViewportSize({ width, height: 900 });
-        await expect.poll(() => update.evaluate(button => { const box = button.getBoundingClientRect(); return [box.left + 2, box.right - 2].every(x => button.contains(document.elementFromPoint(x, box.top + box.height / 2))); }), { message: `Rule: a condition is never under the row's end (${width} px). Fix: comparisonDocument.ts .entry-trend-bar` }).toBe(true);
+        await expect.poll(() => update.evaluate(button => { const box = button.getBoundingClientRect(); return [box.left + 2, box.right - 2].every(x => button.contains(document.elementFromPoint(x, box.top + box.height / 2))); }), { message: `Rule: a condition is never under the row's end (${width} px). Fix: trendStyles.ts .entry-trend-bar` }).toBe(true);
     }
     await page.setViewportSize({ width: 1280, height: 900 });
 

@@ -19,7 +19,7 @@ const group = (name: string, content: string, classes = ''): string => '<div cla
 
 /**
  * Every export of the page, each group headed by what it is of: the tracks' figures and sound, the comparison on
- * screen, the folder's table. What cannot be written now is not offered (the classes; comparisonDocument.ts).
+ * screen, the folder's table. What cannot be written now is not offered (the classes; cursorSpectrumStyles.ts).
  */
 export function exportGroupsHtml(strings: UiStrings): string {
     const item = (action: string, name: string, hint: string, classes = ''): string => '<button class="tb-btn' + classes + '" ' + action + hintAttr(hint) + '>' + escapeHtml(name) + '</button>';

@@ -330,7 +330,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     // Focused as the comparison opens from the table (not a stop of Tab): the controls are the next ones Tab reaches.
     root.innerHTML = `<div class="track-stage-controls" role="group" aria-label="${escapeHtml(strings.btnStage)}" tabindex="-1">`
         + stepsFoldHtml(strings)
-        // How the figures are drawn: buttons in the row, or behind 「表示」 where the page is narrow (comparisonDocument.ts).
+        // How the figures are drawn: buttons in the row, or behind 「表示」 where the page is narrow (compareStyles.ts).
         + `<span class="stage-view"><button type="button" class="tb-btn stage-view-open" data-action="stage-view-menu" aria-expanded="false" aria-controls="stage-view-choices">${escapeHtml(strings.stageViewMenu)} ▾</button><span class="stage-view-choices" id="stage-view-choices">`
         + `<button type="button" class="tb-btn" data-action="stage-layout" aria-pressed="true">${escapeHtml(strings.stageLayoutSide)}</button>`
         + `<button type="button" class="tb-btn" data-action="stage-diff" aria-pressed="false">${escapeHtml(strings.compareDiffShow)}</button>`

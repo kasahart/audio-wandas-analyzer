@@ -166,7 +166,7 @@ test('Tracks in a narrow window: a track\'s name and buttons stand over its figu
         const [head, box, ruler] = [(await row.locator('.track-header').boundingBox())!, (await canvas.boundingBox())!, (await page.locator('#ruler-canvas').boundingBox())!];
         return { plot: lane.frame.width, left: Math.round(box.x + lane.frame.left), ruler: Math.round(ruler.x), header: head.width, top: Math.round(box.y - head.y) };
     };
-    const FIX = 'Rule: the figures take the width a narrow window has (docs/design-spec.md, D02). Fix: comparisonDocument.ts, TRACK_NARROW, and arrangeGeometry.ts trackHeaderBeside.';
+    const FIX = 'Rule: the figures take the width a narrow window has (docs/design-spec.md, D02). Fix: trackStyles.ts, TRACK_NARROW, and arrangeGeometry.ts trackHeaderBeside.';
     for (const [width, least] of [[390, 250], [600, 450]]) {
         await page.setViewportSize({ width, height: 800 });
         await expect.poll(async () => (await places()).plot, { message: `${FIX} (${width} px)` }).toBeGreaterThanOrEqual(least);

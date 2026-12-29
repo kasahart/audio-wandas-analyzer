@@ -8,7 +8,7 @@ import { showView } from './viewSwitch';
  * VS Code theme, with VS Code's own style for a webview's elements in the page: the colours come from the theme there,
  * so a pair that reads well in one kind can be unreadable in another.
  */
-const RULE = 'Rule: words and numbers are read at 4.5:1 or more on their ground in the light, the dark and both high-contrast themes (docs/display-rules.md R5). Fix: src/webview/panels/comparisonDocument.ts, ';
+const RULE = 'Rule: words and numbers are read at 4.5:1 or more on their ground in the light, the dark and both high-contrast themes (docs/display-rules.md R5). Fix: src/webview/runtime/common/baseStyles.ts, ';
 const KINDS = Object.keys(VSCODE_THEMES) as ThemeKind[];
 const FILES: ScannedFile[] = Array.from({ length: 4 }, (_, at) => ({ filePath: `/w/line/fan-0${at + 1}.wav`, result: { ok: true, input: { channels: ['L'], durationS: 2, fs: 16000 } } }));
 const faint = (words: Words[]): string[] => words.filter(word => word.ratio < 4.5).map(word => `${word.of} "${word.text}": ${word.ink} on ${word.ground}, ${word.ratio}:1`);

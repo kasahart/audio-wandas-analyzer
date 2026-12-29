@@ -245,7 +245,7 @@ test('the tiles fill the width of their area at any width; dragged, they are str
     try {
         await showView(page, 'tiles');
         await expect.poll(drawn, { timeout: 120_000 }).toBe(true);
-        await expect(side, 'Rule: the tiles have the whole width: the distribution has an arrangement of its own. Fix: comparisonDocument.ts .is-dist-beside').toBeHidden();
+        await expect(side, 'Rule: the tiles have the whole width: the distribution has an arrangement of its own. Fix: distributionStyles.ts .is-dist-beside').toBeHidden();
         const wide = await room();
         expect(wide.inner).toBeGreaterThan(1300);
         expect(wide.columns).toBe(4);

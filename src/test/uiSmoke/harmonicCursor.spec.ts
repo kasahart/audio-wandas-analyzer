@@ -151,7 +151,7 @@ test('the ▼ peaks button is on the cursor spectrum\'s own bar; drawn harmonic 
         const header = await page.locator('#spectrum-overlay-header').boundingBox();
         const clear = await note.locator('[data-action="harmonics-clear"]').boundingBox();
         return !!header && !!clear && clear.width > 0 && clear.x + clear.width <= header.x + header.width + 0.5;
-    }, 'Rule: the harmonic lines\' ✕ stays whole in a narrow pane. Fix: .spectrum-harmonics CSS (panels/comparisonDocument.ts).').toBe(true);
+    }, 'Rule: the harmonic lines\' ✕ stays whole in a narrow pane. Fix: .spectrum-harmonics CSS (cursorSpectrumStyles.ts).').toBe(true);
     await page.setViewportSize({ width: 1200, height: 900 });
 
     await note.locator('[data-action="harmonics-clear"]').focus();

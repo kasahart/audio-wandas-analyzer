@@ -75,7 +75,7 @@ test('the bar is one line right above the footer, 40 px high, whole at 1400 px a
             await page.setViewportSize({ width, height: width === 1400 ? 900 : 700 });
             // (Touch plays is a setting, left alone once chosen: the first to give way.)
             const mayWait = width === 900 ? ['touch'] : [];
-            await expect.poll(async () => (await laid(page)).more.filter(name => !mayWait.includes(name!)), { message: `${RULE} At ${width} px every other part is in the row (${arrangement}). Fix: comparisonDocument.ts .bottom-controls / .bc-items` }).toEqual([]);
+            await expect.poll(async () => (await laid(page)).more.filter(name => !mayWait.includes(name!)), { message: `${RULE} At ${width} px every other part is in the row (${arrangement}). Fix: bottomStyles.ts .bottom-controls / .bc-items` }).toEqual([]);
             // (The bar lays itself out a frame after the window's new width.)
             await expect.poll(async () => (await laid(page)).oneLine, { message: `${RULE} One line at ${width} px (${arrangement}).` }).toBe(true);
             const seen = await laid(page);
@@ -109,7 +109,7 @@ test('the bar is one line right above the footer, 40 px high, whole at 1400 px a
     const pop = bar(page).locator('[data-bc-pop]');
     await expect(pop).toBeVisible();
     expect(await pop.evaluate(element => element.scrollHeight > element.clientHeight), 'the window is too low for all of it').toBe(true);
-    expect(await pop.evaluate(element => element.getBoundingClientRect().top), 'Rule: every item of an open menu can be seen and pressed. Fix: .bc-pop in src/webview/panels/comparisonDocument.ts').toBeGreaterThanOrEqual(0);
+    expect(await pop.evaluate(element => element.getBoundingClientRect().top), 'Rule: every item of an open menu can be seen and pressed. Fix: .bc-pop in src/webview/runtime/common/bottomStyles.ts').toBeGreaterThanOrEqual(0);
     await page.keyboard.press('Escape');
     await page.setViewportSize({ width: 320, height: 600 });
     // A region set while its words wait under Details: Details says so (it decides what is heard), and no longer once it is cleared.
@@ -388,7 +388,7 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     await page.setViewportSize({ width: 390, height: 800 });
     for (const slot of [1, 2]) {
         const tail = role(page, slot).locator('.bc-role-tail');
-        await expect(tail, `Rule: at 390 px a filled role shows the end of its recording's name, not only its number. ${FIX} --bc-filled, comparisonDocument.ts .bc-roles`).toBeVisible();
+        await expect(tail, `Rule: at 390 px a filled role shows the end of its recording's name, not only its number. ${FIX} --bc-filled, bottomStyles.ts .bc-roles`).toBeVisible();
         expect((await tail.boundingBox())!.width).toBeGreaterThan(30);
     }
     const ends = await bar(page).evaluate(element => ({ bar: element.getBoundingClientRect().right, more: element.querySelector('[data-bc-more]')!.getBoundingClientRect().right }));

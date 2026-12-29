@@ -1,6 +1,6 @@
 /**
  * Every row of the table is exactly this tall, whatever it holds (#781): a value that arrives, a tool that shows on
- * hover or a level's own calibration word never moves the rows under it. The CSS sets it (comparisonDocument.ts) and
+ * hover or a level's own calibration word never moves the rows under it. The CSS sets it (entryTableStyles.ts) and
  * rowWindow counts with it, so the spacers stand for exactly the rows they replace.
  */
 export const ENTRY_ROW_HEIGHT = 29;
