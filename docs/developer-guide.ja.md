@@ -137,9 +137,24 @@ python3 -m http.server 8080 --directory browser-dist
 4. 生成物や read-only 扱いの場所を変更していないこと
 5. 挙動やワークフローが変わったならドキュメントも更新したこと（画面の言葉や操作が変わったら [通しシナリオ](./e2e-scenarios.ja.md) の手順と期待も）
 
-リリースの前には、[通しシナリオ](./e2e-scenarios.ja.md) を本物の VS Code で行い、結果を記録します。機能ごとの細かい手動確認は [手動確認の手順](./manual-check.ja.md) にあります。
+## 10. 版を公開する
 
-## 10. どこから読めばよいか迷ったら
+版は、短い間だけ使う枝 `release/vX.Y.Z` から公開します。その間も `main` への合併は続けます。`develop` の枝はありません。
+
+**`main` にあるものを版にするとき**
+
+1. `package.json` と `package-lock.json` の版を上げ、[CHANGELOG.md](../CHANGELOG.md) の **Unreleased** をその版の見出しに変える PR を `main` に合併します。そのあとの PR は、新しい **Unreleased** を作ります。
+2. その合併コミットから `release/vX.Y.Z` を作ります。
+3. その枝を確かめます。Actions > CI > Run workflow をその枝で動かし（macOS も含みます）、[通しシナリオ](./e2e-scenarios.ja.md) を本物の VS Code で行って結果を記録します。機能ごとの細かい手動確認は [手動確認の手順](./manual-check.ja.md) にあります。
+4. この版で直すものが見つかったら、先に `main` で直し、CHANGELOG の行はこの版の見出しの下に書きます。次に、そのコミットを `git cherry-pick -x` で公開用の枝へ移す PR を出し、触ったところを確かめ直します。ほかの変更は入れません。
+5. 公開が決まったら、公開用の枝の先端に `vX.Y.Z` のタグを打ちます。タグを打つと GitHub と Marketplace に公開されるので、試しに打ってはいけません。
+6. [リリースの workflow](../.github/workflows/release.yml) が緑になったら、枝を消します。コミットはタグに残ります。
+
+**公開済みの版を急いで直すとき**（`main` に、まだ出せない変更があるとき）: `main` で直し、公開済みの版のタグから `release/vX.Y.Z` を作ります。その枝への PR で、直しと、新しい版の番号と CHANGELOG の節を入れ、手順 5 へ進みます。公開したら CHANGELOG の節を `main` にも入れ、その行を **Unreleased** から外します。版の番号も、`main` のほうが進んでいなければ合わせます。
+
+タグが `release/vX.Y.Z` の先端にないとき、またはそこの `package.json` の版が違うときは、何も作らないうちに workflow が止まります（`scripts/check-release-tag.mjs`）。
+
+## 11. どこから読めばよいか迷ったら
 
 次の順で見るのがおすすめです。
 
