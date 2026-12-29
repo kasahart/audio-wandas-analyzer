@@ -13,7 +13,7 @@ whatever the zone of the machine that draws it.
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import PurePath
 
 # A date as year, month, day (four, two and two digits, apart or with one of - _ . between), not inside a longer
@@ -34,7 +34,7 @@ def time_in_name(name: str) -> float | None:
         # Digits after a date that are no time of day ("_2401", a serial number) leave the date as it is written.
         for clock in ((hour, minute, second), (0, 0, 0)):
             try:
-                return datetime(year, month, day, *clock, tzinfo=UTC).timestamp()
+                return datetime(year, month, day, *clock, tzinfo=timezone.utc).timestamp()
             except ValueError:
                 continue
     return None

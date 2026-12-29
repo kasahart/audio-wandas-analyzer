@@ -12,11 +12,14 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from pathlib import Path
-from typing import Literal, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Literal, TypedDict
 
 from services.backend_errors import InputError
 from services.calibration_profile import ResolvedChannelCalibration, resolve_channel_from_summary
 from services.summary_index import DEFAULT_DEFINITION, Row, Summary, SummaryIndex, levels
+
+if TYPE_CHECKING:
+    from typing_extensions import NotRequired
 
 #: calibrated: the levels are in the profile's unit. uncalibrated: as read. sourceChanged: the profile's calibration
 #: was confirmed for other content, so the levels are as read. invalid: the profile cannot be applied (``reason``).

@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from dataclasses import replace
 from pathlib import Path
-from typing import NotRequired, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 import numpy as np
 
@@ -28,6 +28,9 @@ from services.recording_time import time_in_name
 from services.summary_index import DEFAULT_DEFINITION, SummaryIndex, definition_key, levels
 from services.summary_rows import listed_rows, resolved_calibration
 from services.tracks_answers import ImageData, LineData, answer_key, level_extent
+
+if TYPE_CHECKING:
+    from typing_extensions import NotRequired
 
 #: The bands the image is of: 1/N-octave, N of ``DEFAULT_DEFINITION["bands"]``.
 IMAGE_BANDS = 3

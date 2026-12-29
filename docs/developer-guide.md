@@ -21,7 +21,7 @@ Start here for the bigger picture:
 ## 2. Supported dev environment
 
 - **Node.js**: 22
-- **Python**: 3.11
+- **Python**: 3.11. The app also runs on 3.10, which is not officially supported: ruff and pyright check for it (`pyproject.toml`), and the CI job `python-3-10` runs the Python tests there. Ask the maintainer before ending it.
 - **Recommended environment**: the repository devcontainer
 
 Fresh setup:

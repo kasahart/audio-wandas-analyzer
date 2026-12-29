@@ -10,7 +10,7 @@ that cell's level, not one frame's; a recording opened as a track is read frame 
 
 from __future__ import annotations
 
-from typing import NotRequired, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 import numpy as np
 
@@ -28,6 +28,9 @@ from services.tracks_answers import (
     keep_track_image_extent,
     level_extent,
 )
+
+if TYPE_CHECKING:
+    from typing_extensions import NotRequired
 
 #: The most cells a tile's picture is kept with, across and up. A tile on screen, and its larger view, are narrower
 #: and lower than this in pixels, so the figure service still thins what it draws.

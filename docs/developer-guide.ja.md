@@ -21,7 +21,7 @@ WaveGaze Audio Analyzer は VS Code 拡張機能です。
 ## 2. 対応する開発環境
 
 - **Node.js**: 22
-- **Python**: 3.11
+- **Python**: 3.11。アプリは 3.10 でも動きますが、正式な対応ではありません。ruff と pyright が 3.10 で検査し（`pyproject.toml`）、CI の `python-3-10` が Python のテストを 3.10 で動かします。やめるときは、先にメンテナーに確かめてください。
 - **推奨環境**: このリポジトリの devcontainer
 
 初回セットアップ:

@@ -376,7 +376,8 @@ def test_outputs_keep_the_recordings_path_and_extension_so_no_two_share_one() ->
 
 def test_the_bundles_wandas_range_is_the_analyzers() -> None:
     import re
-    import tomllib
+
+    tomllib = pytest.importorskip("tomllib")  # Python 3.11
 
     spec = importlib.util.spec_from_file_location("run_recipe", REPO / "python-backend" / "batch" / "run_recipe.py")
     assert spec and spec.loader

@@ -25,7 +25,7 @@ import time
 import traceback
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, TypedDict
 
 import dask.array as da
 import dask.config
@@ -77,6 +77,8 @@ from services.timeline import (
 )
 
 if TYPE_CHECKING:
+    from typing_extensions import NotRequired
+
     from services.analysis_engine import AnalysisEngine, CachedAnalysis
 
 TIME_SLICE_OPERATION = "wandas.frame.time_slice"

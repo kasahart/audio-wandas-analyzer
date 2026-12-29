@@ -2,7 +2,7 @@
 name = "audio-wandas-analyzer-backend"
 version = "0.0.0"
 description = "Python backend for the audio-wandas-analyzer VS Code extension."
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 dependencies = [
     "numpy>=2.0.2",
     "scipy>=1.13",
@@ -33,7 +33,7 @@ py-modules = []
 
 [tool.ruff]
 line-length = 120
-target-version = "py311"
+target-version = "py310"
 src = ["python-backend"]
 extend-exclude = [".venv", "dist", "node_modules", ".vscode-test", ".worktrees"]
 
@@ -62,5 +62,5 @@ markers = [
 include = ["python-backend", "scripts/check_test_proofs.py", "scripts/check_figure_imports.py"]
 exclude = ["python-backend/test_*.py", "python-backend/conftest.py", "**/__pycache__"]
 extraPaths = ["python-backend"]
-pythonVersion = "3.11"
+pythonVersion = "3.10"
 typeCheckingMode = "basic"

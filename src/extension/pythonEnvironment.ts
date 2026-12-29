@@ -51,7 +51,7 @@ const REQUIRED_PACKAGES = [
     },
 ] as const;
 /** The oldest Python the backend runs on (pyproject.toml `requires-python`). */
-const MINIMUM_PYTHON = [3, 11] as const;
+const MINIMUM_PYTHON = [3, 10] as const;
 const INSTALL_TIMEOUT_MS = 20 * 60 * 1000;
 const CREATE_VENV_TIMEOUT_MS = 5 * 60 * 1000;
 const PYTHON_EXTENSION_TIMEOUT_MS = 5000;
