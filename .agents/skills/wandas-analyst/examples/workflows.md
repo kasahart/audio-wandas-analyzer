@@ -27,22 +27,35 @@ RECOMMENDED_ANALYSES: [level, spectral, temporal]
 import wandas as wd
 import numpy as np
 
-day = wd.read_wav("day.wav")
-night = wd.read_wav("night.wav")
+# どの値も 1 チャンネル目から求める
+day = wd.read_wav("day.wav").get_channel(0)
+night = wd.read_wav("night.wav").get_channel(0)
+
+
+def leq(signal):
+    # 1 チャンネル目の Leq。A 特性をかけた信号の実効値から求める。Fast の出力の平均は、短い区間では低く出る
+    return 20 * np.log10(signal.a_weighting().rms[0] / signal.channels[0].ref)
+
+
+def l90(spl):
+    # Fast の出力は 0 から立ち上がるので、始めの 1 秒を除く。1 秒以下の録音では求めない（nan）
+    settled = spl.data[..., int(spl.sampling_rate):]
+    return np.percentile(settled, 10) if settled.size else np.nan
+
 
 # dB(A) 時系列
 spl_day = day.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
 spl_night = night.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
 
 print("=== 昼間 ===")
-print(f"Leq: {10 * np.log10(np.mean(10 ** (spl_day.data / 10))):.1f} dB(A)")
+print(f"Leq: {leq(day):.1f} dB(A)")
 print(f"Lmax: {np.max(spl_day.data):.1f} dB(A)")
-print(f"L90:  {np.percentile(spl_day.data, 10):.1f} dB(A)")
+print(f"L90:  {l90(spl_day):.1f} dB(A)")
 
 print("=== 夜間 ===")
-print(f"Leq: {10 * np.log10(np.mean(10 ** (spl_night.data / 10))):.1f} dB(A)")
+print(f"Leq: {leq(night):.1f} dB(A)")
 print(f"Lmax: {np.max(spl_night.data):.1f} dB(A)")
-print(f"L90:  {np.percentile(spl_night.data, 10):.1f} dB(A)")
+print(f"L90:  {l90(spl_night):.1f} dB(A)")
 ```
 
 **Findings:**

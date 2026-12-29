@@ -81,7 +81,9 @@ import numpy as np
 # 物理単位付きフレーム（ch_units='Pa' で参照値 2e-5 が自動設定）
 frame = wd.from_numpy(signal_pa, sampling_rate=sr, ch_units=["Pa"])
 spl = frame.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
-print(f"Leq: {10 * np.log10(np.mean(10 ** (spl.data / 10))):.1f} dB(A)")
+# Leq は A 特性をかけた信号の実効値から求める（1 チャンネル目）
+leq = 20 * np.log10(frame.a_weighting().rms[0] / frame.channels[0].ref)
+print(f"Leq: {leq:.1f} dB(A)")
 print(f"Lmax: {np.max(spl.data):.1f} dB(A)")
 ```
 
@@ -132,7 +134,8 @@ harmonic.describe()
 |--------|------|
 | `.band_pass_filter(low=100, high=5000)` | `.band_pass_filter(low_cutoff=100, high_cutoff=5000)` |
 | `.fft().a_weighting()` | `a_weighting()` は ChannelFrame にのみ適用可能 |
-| Leq を dB 値の算術平均で求める | エネルギー平均: `10 * np.log10(np.mean(10 ** (spl.data / 10)))` |
+| Leq を `sound_level` の出力の平均で求める | dB 値の算術平均は誤り。エネルギー平均も、時定数の立ち上がりの分だけ短い録音で低く出る（Fast で 3 秒なら約 0.2 dB、0.5 秒なら約 1.2 dB）。A 特性をかけた信号の実効値から求める: `20 * np.log10(frame.a_weighting().rms / [c.ref for c in frame.channels])` |
+| Lmin や L90 を `sound_level` の出力全体から求める | 出力は 0 から立ち上がるので、始めの 1 秒（Fast の場合）を除いてから求める。1 秒以下の録音からは求めない |
 | `normalize()` が RMS 正規化 | デフォルトはピーク正規化（`norm=inf`） |
 | カットオフをナイキスト以上に設定 | `cutoff < sampling_rate / 2` を確認 |
 | `loudness_zwst().plot()` を呼ぶ | `loudness_zwst` は NDArrayReal を返す。フレームではない |
