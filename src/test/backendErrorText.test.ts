@@ -26,7 +26,7 @@ test('a backend error reads as the summary of its kind in the UI language, then 
     const error = rejectedWith({ code: 'input-error', kind: 'analysis-settings', message: SCIPY });
 
     assert.equal(userErrorText(error, en), `These settings don't fit this file (e.g. its length or sample rate). Review the settings, Recipe or region.\n${SCIPY}`);
-    assert.equal(userErrorText(error, ja), `この解析設定はこのファイルに合いません（長さやサンプリングレートなど）。設定・Recipe・区間を見直してください。\n${SCIPY}`);
+    assert.equal(userErrorText(error, ja), `この解析設定はこのファイルに合いません（長さやサンプリング周波数など）。設定・Recipe・区間を見直してください。\n${SCIPY}`);
 });
 
 test('the settings summary names no single cause: a filter cutoff above Nyquist is not fixed by a smaller FFT', () => {
