@@ -98,7 +98,7 @@ roughness_spec.plot(cmap="viridis", title="Roughness [asper/Bark]")
 ### コヒーレンスのマトリクス表示
 
 ```python
-combined = ref.add_channel(meas)
+combined = ref.concat_frame(meas, suffix_on_dup="_meas")
 coh = combined.coherence(n_fft=2048)
 coh.plot_matrix()
 ```

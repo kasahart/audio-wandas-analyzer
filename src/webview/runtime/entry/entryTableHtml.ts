@@ -15,6 +15,7 @@ import { withMinus } from '../../../shared/utils/numberText';
 import { summarizeAudioCandidates } from '../../../shared/dataset/asdData';
 import { graphemes } from '../../../shared/utils/graphemes';
 import { HEAD_LEAST, sharedEnd, shortTailLength, tailLength } from '../common/nameTail';
+import type { NotListed } from './notListed';
 import { groupOf, infoNumber, middleEllipsis, rowTitle, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type SortColumn, type Unmatched, type ValueId } from '../../../shared/dataset/datasetTable';
 
 export type EntryStrings = UiStrings;
@@ -362,14 +363,15 @@ export function datasetRowsHtml(view: DatasetScreenView, first: number, last: nu
     return spacer(first) + rows + spacer(lines.length - last);
 }
 
-/** The CSV rows and recordings that did not match, and the recordings that could not be read, with why. */
-export function unmatchedRowsHtml(items: readonly Unmatched[], unreadable: ReadonlyArray<{ filePath: string; reason: string }>, strings: EntryStrings): string {
+/** The recordings that could not be read, the tables of values, and the CSV rows and recordings that did not match, with why. */
+export function notListedRowsHtml({ unmatched, unreadable, tables }: NotListed, strings: EntryStrings): string {
     const reason: Record<Unmatched['reason'], string> = { missing: strings.dsReasonMissing, ambiguous: strings.dsReasonAmbiguous, repeated: strings.dsReasonRepeated, 'no-row': strings.dsReasonNoRow };
     const name = (path: string): string => path.slice(path.replace(/\\/g, '/').lastIndexOf('/') + 1);
     const detailOf = (item: Unmatched): string => item.candidates ? summarizeAudioCandidates(item.candidates, { separator: strings.dsListSeparator, more: strings.dsMoreCandidates }) : item.detail;
     return [
         ...unreadable.map(item => `<tr class="entry-row is-unmatched"><td class="entry-name" title="${escapeHtml(item.filePath)}">${escapeHtml(middleEllipsis(name(item.filePath)))}</td><td class="entry-why">${escapeHtml(strings.dsReasonUnreadable)}</td><td class="entry-why-detail">${escapeHtml(item.reason)}</td></tr>`),
-        ...items.map(item => `<tr class="entry-row is-unmatched"${item.filePath ? ` data-file-path="${escapeHtml(item.filePath)}"` : ''}><td class="entry-name">${escapeHtml(item.filePath ? middleEllipsis(name(item.filePath)) : strings.dsCsvRow.replace('{n}', String(item.row)))}</td>`
+        ...tables.map(filePath => `<tr class="entry-row is-unmatched"><td class="entry-name" title="${escapeHtml(filePath)}">${escapeHtml(middleEllipsis(name(filePath)))}</td><td class="entry-why">${escapeHtml(strings.dsReasonTable)}</td><td class="entry-why-detail" title="${escapeHtml(strings.dsReasonTableDetail)}">${escapeHtml(strings.dsReasonTableDetail)}</td></tr>`),
+        ...unmatched.map(item => `<tr class="entry-row is-unmatched"${item.filePath ? ` data-file-path="${escapeHtml(item.filePath)}"` : ''}><td class="entry-name">${escapeHtml(item.filePath ? middleEllipsis(name(item.filePath)) : strings.dsCsvRow.replace('{n}', String(item.row)))}</td>`
             + `<td class="entry-why">${escapeHtml(reason[item.reason])}</td><td class="entry-why-detail" title="${escapeHtml(detailOf(item))}">${escapeHtml(detailOf(item))}</td></tr>`),
     ].join('');
 }

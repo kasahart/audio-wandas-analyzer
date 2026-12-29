@@ -5,6 +5,7 @@ import type { UiStrings } from '../../../shared/i18n/strings';
 import type { PictureGestures } from '../../screens/pictureFrame';
 import type { ComparisonState } from '../../state/comparison';
 import type { BandClip, BandClipAsk, ListenBand } from '../playback/bandAudio';
+import { endMargin } from '../playback/playback';
 import type { ListenBandState } from '../playback/listenBand';
 import type { LoopRegion } from '../common/types';
 import type { TileEnds } from './tileRanges';
@@ -14,6 +15,8 @@ import type { TileEnds } from './tileRanges';
  * time of its own recording as Tracks does (a recording moved in time there is moved here too), and plays it alone.
  */
 export interface TileFrame {
+    /** How far a recording is moved on the tracks' shared time (s). */
+    offsetOf(filePath: string): number;
     /** The region in a recording's own seconds; null: none is placed. */
     region(filePath: string): { start: number; end: number } | null;
     band(): ListenBand | null;
@@ -47,6 +50,7 @@ export function createTileFrame(deps: TileFrameDeps): TileFrame {
         return region && { start: region.start - at, end: region.end - at };
     };
     return {
+        offsetOf: filePath => deps.offsetOf(filePath),
         region: filePath => inFile(filePath, comparison.region()),
         band: () => band.now(),
         heardRegion: filePath => inFile(filePath, deps.regionOff() ? null : comparison.region()),
@@ -104,8 +108,16 @@ export function createTileHeard<Row extends Heard>({ strings, frame, lengthOf, t
         // An end at or past the recording's own end: it plays to its end (its own end is the sound's end).
         return [start, end !== null && (seconds === null || end < seconds) ? end : null];
     };
+    /** Whether what is played of the recording has a sound at that second of it; null: its length is not known yet. */
+    const hasSoundAt = (row: Row, at: number): boolean | null => {
+        const seconds = lengthOf(row), span = shownSpan(row);
+        if (span === 'none') return false;
+        if (seconds === null) return null;
+        // (Within a rounding of its first second counts as in it; its last moments are too short to be heard.)
+        return at >= (span?.[0] ?? 0) - 1e-6 && at < (span?.[1] ?? seconds - endMargin(seconds));
+    };
     /** What a tile's sound is of, as set: neither a recording's length found out later nor another tile's picture changes it. */
     const shownKey = (row: Row): string => JSON.stringify([frame?.heardRegion(row.filePath) ?? typed(row), bandOf()]);
     const nothingShown = (row: Row): string => (frame?.heardRegion(row.filePath) ? strings.nothingInFrame : strings.tilesNothingShown).replace('{name}', () => row.name);
-    return { bandOf, shownSpan, shownKey, nothingShown };
+    return { bandOf, shownSpan, shownKey, hasSoundAt, nothingShown };
 }

@@ -6,8 +6,8 @@
 import wandas as wd
 import numpy as np
 
-# 物理単位付きで読み込み（WAV が Pa スケールの場合）
-frame = wd.read_wav("noise.wav", normalize=True)
+# 整数 PCM の WAV は、フルスケールを 1 とした [-1, 1] で読まれる。係数（フルスケールが何 Pa か）で音圧にする
+frame = wd.read_wav("noise.wav").with_calibration([wd.ChannelCalibration(factor=20.0, unit="Pa")])
 # または numpy から作成:
 # frame = wd.from_numpy(data_pa, sampling_rate=sr, ch_units=["Pa"])
 
@@ -15,7 +15,7 @@ frame = wd.read_wav("noise.wav", normalize=True)
 spl = frame.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
 
 # 統計量
-print(f"Leq:  {np.mean(spl.data):.1f} dB(A)")
+print(f"Leq:  {10 * np.log10(np.mean(10 ** (spl.data / 10))):.1f} dB(A)")
 print(f"Lmax: {np.max(spl.data):.1f} dB(A)")
 print(f"Lmin: {np.min(spl.data):.1f} dB(A)")
 
@@ -108,6 +108,6 @@ music = wd.read_wav("music.wav")
 harmonic = music.hpss_harmonic(kernel_size=31)
 percussive = music.hpss_percussive(kernel_size=31)
 
-harmonic.describe(title="Harmonic Component")
-percussive.describe(title="Percussive Component")
+harmonic.describe()
+percussive.describe()
 ```

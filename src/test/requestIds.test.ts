@@ -15,7 +15,7 @@ function page() {
     const peaks = createRegionPeaks(message => { asked['region peak'] = message.requestId; });
     const peak = () => peaks.peak([{ filePath: '/a.wav', track, channels: [0], startNorm: 0, endNorm: 1 }], 9);
     peak();
-    createBandAudio(message => { asked['band audio'] = message.requestId; }, () => '', () => undefined)
+    createBandAudio(message => { asked['band audio'] = message.requestId; }, () => '', () => undefined, () => false)
         .clip({ filePath: '/a.wav', sourceVersion: 'v1', startNorm: 0, endNorm: 1, band: { low: 100, high: 200 } }).catch(() => undefined);
     createFigureAnswers({ cancels: true, holdsReadsWhileComputing: false, post: message => { if (message.type === 'figure-request') asked['figure'] = message.requestId; } })
         .figure().dispose();
