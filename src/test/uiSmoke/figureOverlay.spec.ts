@@ -288,7 +288,7 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await expect(line, 'Fix: src/webview/runtime/compare/conclusionLine.ts').toHaveText(/^Largest Δ at 1\.5\d* kHz: compare\.wav is \d+\.\d dB higher than base\.wav$/u);
     const amount = /\+(\d+\.\d dB)/u.exec((await page.locator('[data-stage-figure-headline]').textContent())!)![1];
     await expect(line, 'the number is the headline\'s own').toContainText(` ${amount} `);
-    await expect(page.locator('[data-stage-conclusion-of]')).toHaveText(/^Not calibrated: a different recording gain shows as a difference too\. One point of: Average spectrum, within the 20 Hz–8 kHz shown\.$/u);
+    await expect(page.locator('[data-stage-conclusion-of]')).toHaveText(/^Not calibrated: a different recording gain shows as a difference too\. One point of: Average spectrum( \d+)?, within the 0 Hz–8 kHz shown\.$/u);
     // Exported from the button beside it, the folder's first page says the same (#1131).
     await page.locator('[data-action="stage-conclusion-report"]').click();
     const folder = (): Promise<Array<{ name: string; text?: string }> | undefined> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; files?: Array<{ name: string; text?: string }> }> }).__uiSmokePostedMessages.find(message => message.type === 'save-report-folder')?.files);

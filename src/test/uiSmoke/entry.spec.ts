@@ -774,7 +774,7 @@ test('the step bar names the steps in Japanese', async ({ page }) => {
     await openEntry(page, scanned!, { language: 'ja', recipe });
     await openStepsView(page, scanned!, SPECTRUM_VIEW);
     const bar = page.locator('.track-stage-bar');
-    await expect(bar.locator('.step-preset')).toHaveText('レシピ: 全体のスペクトル');
+    await expect(bar.locator('.step-preset')).toHaveText('レシピ: 平均スペクトル（20 Hz 以上）');
     await expect(bar.locator('[data-step-input]')).toHaveText('入力');
     await expect(bar.locator('.step-chip:not([data-step-input])')).toHaveText(['ハイパス 20 Hz', '平均スペクトル（FFT 1024 点）']);
 });
