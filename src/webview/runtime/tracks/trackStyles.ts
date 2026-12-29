@@ -65,7 +65,6 @@ export function trackStyles(narrow: number, headerWidth: number): string {
         .track-offset-input { width: 5em; font-size: inherit; font-family: var(--font-mono); text-align: right; background: var(--vscode-input-background, var(--surface)); color: var(--vscode-input-foreground, var(--text)); border: 1px solid var(--vscode-input-border, var(--edge)); border-radius: 2px; }
         .track-canvas-stack { flex: 1; position: relative; min-width: 0; }
         /* A trigger's tracks: a mark per event over the lane (▶ plays it, × leaves it out), the lane's count in its corner. */
-        .stage-event-marks { position: absolute; top: 0; pointer-events: none; }
         .stage-event-mark { position: absolute; top: 2px; transform: translateX(-50%); display: flex; gap: 1px; pointer-events: auto; }
         .stage-event-mark button { box-sizing: border-box; min-width: 24px; height: 24px; font: 12px/1 sans-serif; padding: 0 3px; border: 1px solid var(--edge); border-radius: 3px; background: var(--track-bg); color: var(--text); cursor: pointer; }
         .stage-event-mark.is-out [data-action="stage-event-play"] { opacity: 0.5; }

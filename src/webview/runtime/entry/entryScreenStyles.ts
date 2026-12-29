@@ -33,7 +33,6 @@ export function entryScreenStyles(): string {
         .entry-more-over > .entry-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; }
         .entry-more-group { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
         .entry-more-head { color: var(--muted); font-size: 12px; }
-        .entry-more-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
         .entry-screen .entry-more-group button { display: inline-flex; align-items: center; text-align: left; white-space: nowrap; }
         #add-menu [data-entry-source] { overflow-wrap: anywhere; white-space: normal; }
         /* In the side panel the bar leaves the panel's own collapse button its corner. */

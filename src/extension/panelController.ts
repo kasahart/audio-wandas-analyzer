@@ -91,9 +91,8 @@ export interface PanelHandle extends PanelPort {
 /** A CSV a folder brings with it (a sample set's scores): attached to that folder only, never kept as the user's CSV. */
 export type FolderCsv = { name: string; text: string };
 
-/** How a target opens: every file as a track at once, or a folder with the CSV it brings and, for a sample set, what it shows as it opens. */
+/** How a folder opens: with the CSV it brings and, for a sample set, what it shows as it opens. */
 export interface AnalyzeTargetOptions {
-    autoSelectAllDirectoryFiles?: boolean;
     folderCsv?: FolderCsv;
     /** Sent to the folder's page once that page says it is ready, and never again (sampleOpening.ts). */
     sampleOpening?: SampleOpeningMessage;
@@ -376,10 +375,6 @@ export class PanelController implements vscode.Disposable {
             const filePaths = collectAudioFilePaths(tree);
             if (filePaths.length === 0) {
                 throw new Error(fillTemplate(this.strings().noSupportedAudioFiles, { path: targetUri.fsPath }));
-            }
-            if (options.autoSelectAllDirectoryFiles) {
-                await this.analyzeMultipleFiles(filePaths, existingPanel, revision);
-                return;
             }
             await this.endRecording(existingPanel);
             const panel = this.panelFactory.showDirectory(

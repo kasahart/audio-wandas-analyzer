@@ -80,12 +80,10 @@ export function cursorSpectrumStyles(): string {
         #spectrum-axis-legend[hidden] { display: none; }
         .spectrum-axis-legend-item { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; min-width: 0; overflow: hidden; }
         .spectrum-axis-legend-swatch { flex: none; width: 10px; height: 2px; border-radius: 1px; }
-        .spectrum-axis-legend-mark { color: var(--muted); }
         /* Whole entries until the row is full: the ones past its end are left out, not each squeezed to a few letters. */
         .spectrum-axis-legend-label { display: inline-flex; flex: none; margin-right: 4px; }
         .spectrum-axis-legend-file { max-width: 10em; overflow: hidden; text-overflow: ellipsis; }
         .spectrum-axis-legend-channel { flex: none; white-space: pre; }
-        .spectrum-axis-legend-reference { color: var(--muted); flex: none; margin-right: 4px; }
         /* Gain, phase and γ² one above another, the lanes of one Figure (screens/tracksFigure.ts) that fills the box. */
         #pair-spectrum-plot { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         #pair-spectrum-figure { flex: 1 1 auto; height: auto; min-height: 0; }

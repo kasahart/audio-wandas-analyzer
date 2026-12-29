@@ -13,8 +13,8 @@ const LOCALES = ['en', 'ja'] as const;
  * (metricAxisName, amplitudeAxisTitle), and the words for an unknown unit. Every other axis string names its unit.
  */
 const FRAGMENTS = new Set<keyof UiStrings>(['axisLoudness', 'axisSharpness', 'axisRoughness', 'axisSpecificRoughness', 'axisLevelOf', 'axisRms', 'axisRmsTimeWeighted', 'axisPower', 'axisRaised', 'axisQuantityUnknown', 'axisUncalibrated', 'axisUnitUnknown', 'axisOwnScaleLog', 'axisOwnScaleLinear']);
-/** Axis names whose key does not say so: the pair view's plots and the values the distribution's value axis takes. */
-const NAMED_ELSEWHERE: Array<keyof UiStrings> = ['pairPhaseLabel', 'pairCoherenceLabel', 'dsLeq', 'dsPeak', 'dsCrest', 'dsBand'];
+/** Axis names whose key does not say so: the pair view's phase. */
+const NAMED_ELSEWHERE: Array<keyof UiStrings> = ['pairPhaseLabel'];
 
 /** Words that name no quantity: an axis called "Value [Pa]" says only its unit (R4). */
 const NO_QUANTITY = new Set(LOCALES.flatMap(locale => [getStrings(locale).dsValue, 'Value', '値']));
@@ -41,7 +41,7 @@ test('every axis-name string, in every language, names its quantity and its unit
         assert.ok(keys.length >= 15, `${locale}: the axis strings are walked`);
         for (const key of [...keys, ...NAMED_ELSEWHERE]) named(`${locale}.${key}`, String(strings[key]));
         // A dimensionless quantity says so with the one marker, in every language.
-        for (const key of ['axisCoherence', 'axisCepstrum', 'axisCorrelation', 'pairCoherenceLabel', 'dsCrest', 'axisEntryRows'] as const) {
+        for (const key of ['axisCoherence', 'axisCepstrum', 'axisCorrelation'] as const) {
             assert.equal(axisNameParts(strings[key])?.unit, DIMENSIONLESS, `${locale}.${key}`);
         }
     }

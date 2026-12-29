@@ -44,16 +44,13 @@
         "音声",
         "音響"
     ],
-    "activationEvents": [
-        "workspaceContains:media/debug/chirp-200-3200.wav"
-    ],
+    "activationEvents": [],
     "main": "./dist/extension/bootstrap.js",
     "capabilities": {
         "untrustedWorkspaces": {
             "supported": "limited",
             "restrictedConfigurations": [
-                "audioWandasAnalyzer.pythonCommand",
-                "audioWandasAnalyzer.debugFilePath"
+                "audioWandasAnalyzer.pythonCommand"
             ],
             "description": "%capabilities.untrustedWorkspaces.description%"
         },
@@ -71,10 +68,6 @@
                 "title": "%command.analyzeThisTarget.title%"
             },
             {
-                "command": "audioWandasAnalyzer.analyzeDebugFile",
-                "title": "%command.analyzeDebugFile.title%"
-            },
-            {
                 "command": "audioWandasAnalyzer.selectPythonEnvironment",
                 "title": "%command.selectPythonEnvironment.title%"
             },
@@ -88,12 +81,6 @@
             }
         ],
         "menus": {
-            "commandPalette": [
-                {
-                    "command": "audioWandasAnalyzer.analyzeDebugFile",
-                    "when": "false"
-                }
-            ],
             "explorer/context": [
                 {
                     "command": "audioWandasAnalyzer.analyzeThisTarget",
@@ -170,11 +157,6 @@
                     "default": "python3",
                     "scope": "machine-overridable",
                     "description": "%configuration.pythonCommand.description%"
-                },
-                "audioWandasAnalyzer.debugFilePath": {
-                    "type": "string",
-                    "default": "media/debug",
-                    "description": "%configuration.debugFilePath.description%"
                 },
                 "audioWandasAnalyzer.cacheMemoryMb": {
                     "type": "number",

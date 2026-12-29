@@ -16,10 +16,8 @@ export function compareStyles(narrow: number): string {
         .entry-batch-opt { display: flex; align-items: center; gap: 6px; }
         .compare-play { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 6px !important; background: transparent; color: var(--text); border: 1px solid var(--edge); border-radius: 4px; font-size: 12px; line-height: 16px; cursor: pointer; }
         .compare-play:hover { border-color: var(--accent); color: var(--accent-text); }
-        .compare-zoom-box { position: absolute; border: 1px dashed var(--text); pointer-events: none; }
-        .compare-zoom-box[hidden] { display: none; }
         .entry-side { position: relative; }
-        .track-stage-bar[hidden], .track-stage[hidden], .track-stage-panel[hidden], .track-stage-diff[hidden] { display: none; }
+        .track-stage-bar[hidden], .track-stage[hidden], .track-stage-panel[hidden] { display: none; }
         .track-stage { position: relative; z-index: 20; display: flex; flex-direction: column; flex-shrink: 0; font-family: var(--font-ui); font-size: 12px; color: var(--text); }
         /* Short of room, the note and the readout take a line of their own under the buttons (still above the plots), never past the row's end; a note coming or going moves no control. */
         .track-stage-controls:focus { outline: none; }
@@ -56,7 +54,7 @@ export function compareStyles(narrow: number): string {
         /* The spectrum overlay and its Δ lane on the new path: one Figure drawn at its box's size (screens/compareOverlay.ts). */
         .track-stage-figure { flex: 1 1 0; width: 100%; min-height: 0; position: relative; overflow: hidden; }
         .track-stage-figure > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-        .track-stage-figure[hidden], .track-stage-figure-head[hidden] { display: none; }
+        .track-stage-figure[hidden] { display: none; }
         /* The two spectrograms laid over one another, above the comparison's lines: its row of words (what is drawn, and the readout, R7), then its Figure. */
         .track-stage-stack { display: flex; flex-direction: column; flex: 1 1 auto; min-height: min-content; border-bottom: 1px solid var(--line); }
         .track-stage-stack[hidden] { display: none; }
@@ -156,17 +154,7 @@ export function compareStyles(narrow: number): string {
         .stage-delta-listen[aria-disabled="true"] { opacity: 0.5; cursor: default; }
         .stage-delta-listen[aria-pressed="true"] { border-color: #1f6feb; box-shadow: inset 0 0 0 1px #1f6feb; }
 
-        .track-stage-diff { display: flex; flex-direction: column; flex: 0 0 35%; min-height: 0; border-top: 1px solid var(--line); }
-        .track-stage-diff > canvas { flex: 1 1 0; width: 100%; min-height: 0; }
-        .track-stage-diff-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 0 2px; }
-        .track-stage-diff-head > [data-stage-diff-headline] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .track-stage-diff-head > .plot-readout { justify-content: flex-end; }
         /* Only while the lanes sit under a trigger's events plot; its room is kept while empty so the lanes stay put. */
-        .track-stage-lanes-head { display: none; min-height: 18px; padding: 0 12px 2px; justify-content: flex-end; align-items: center; }
-        .track-stage[data-layout="overlay"][data-marked="true"] .track-stage-lanes-head { display: flex; }
-        .track-stage-lanes-head > .plot-readout { justify-content: flex-end; }
         .track-stage-bar { flex-shrink: 0; font-family: var(--font-ui); }
-        .entry-zoom-box { position: absolute; border: 1px dashed var(--text); pointer-events: none; z-index: 2; }
-        .entry-zoom-box[hidden] { display: none; }
 `;
 }

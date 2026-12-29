@@ -1,4 +1,3 @@
-import type { UiStrings } from '../../../shared/i18n/strings';
 import type { SpectrogramSettings } from '../../../shared/analysis/analysisTypes';
 import { savedViewSettings, type ViewSettings } from '../../../shared/analysis/savedViewSettings';
 import type {
@@ -82,12 +81,6 @@ export class PersistedStateStore {
         this.state = { ...this.state, ...patch };
         this.host.setState(this.state);
     }
-}
-
-export interface RuntimeResources {
-    state: RuntimeState;
-    strings: UiStrings;
-    persisted: PersistedStateStore;
 }
 
 export function reorderInPlace(order: number[], fromStateIndex: number, toStateIndex: number): number[] {

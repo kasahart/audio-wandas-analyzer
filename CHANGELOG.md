@@ -15,6 +15,10 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - **Compare 2 is a pale purple on dark themes and a deep purple on light ones**, on every screen. With red-green colour blindness (about 5 % of men) it could not be told from the base's blue (#1292).
 - The setting `audioWandasAnalyzer.pythonCommand` belongs to the computer: Settings Sync no longer copies it to others, and a remote window (SSH, WSL, container) takes it from the remote's settings (#1293).
 
+**Removed**
+
+- The setting `audioWandasAnalyzer.debugFilePath`, a developer's leftover that did nothing for a user (#1247).
+
 **Fixed**
 
 - Tracks and Tiles: the spectrogram of a whole long recording (over about 30 s at 48 kHz) shows its short sounds. It was made of about 720 short windows and left out the sound between them: of 40 bursts of 0.2 s in an hour, 1 was seen. All the sound is computed now, and each column has the highest level of its stretch, so the background looks brighter than before; the readout says so ("highest in 5.0 s"). The levels shown of such a recording's overview change; zoomed in, at the cursor's spectrum and in shorter recordings they do not. An hour of stereo takes about 25 s to draw the first time instead of about 5 s (#1299).

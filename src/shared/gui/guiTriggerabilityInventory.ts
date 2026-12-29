@@ -40,7 +40,6 @@ export const GUI_TRIGGERABILITY_SCOPED_COMMAND_IDS = [
 ] as const;
 
 export const GUI_TRIGGERABILITY_EXCLUDED_COMMAND_IDS = [
-    'audioWandasAnalyzer.analyzeDebugFile',
 ] as const;
 
 export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [

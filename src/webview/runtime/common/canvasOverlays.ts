@@ -22,13 +22,6 @@ export function waveformCursorLineStyle(textColor: string): DashedLineStyle {
     return textColor ? { color: textColor, alpha: CURSOR_LINE_STYLE.alpha } : CURSOR_LINE_STYLE;
 }
 
-export interface ClientRectLike {
-    left: number;
-    top: number;
-    width: number;
-    height: number;
-}
-
 export function drawDashedTimeLine(
     ctx: CanvasRenderingContext2D,
     norm: number,

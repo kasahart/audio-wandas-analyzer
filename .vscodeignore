@@ -30,6 +30,7 @@ manual-check-files/**
 e2e-files/**
 playwright-report/**
 media/debug.wav
+media/debug/**
 media/readme-*.png
 media/readme-*.gif
 media/Marketplace-icon.svg

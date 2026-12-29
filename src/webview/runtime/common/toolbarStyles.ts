@@ -21,10 +21,9 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
         #toolbar .tb-more > summary.is-holding { border-color: var(--text); }
         .tb-menu-over { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
         .tb-menu-over:not(:has(> [data-cond])) { display: none; }
-        .tb-menu-popover .tb-menu-over .tb-btn, .tb-menu-popover .tb-menu-line .tb-btn { width: auto; }
+        .tb-menu-popover .tb-menu-over .tb-btn { width: auto; }
         .tb-menu-group { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
         .tb-menu-head { color: var(--muted); font-size: 12px; }
-        .tb-menu-line { display: flex; flex-wrap: wrap; gap: 6px; }
         /* In Compare the row lies in the comparison's own line of controls: one line for both. */
         .track-stage-controls > #toolbar, .track-stage-controls > #toolbar > .tb-conds { display: contents; }
         .tb-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -46,7 +45,6 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
         /* ● Record while a take is open: pressed, in the recording colour, so it does not look ready to start another. */
         .tb-btn.is-recording { background: var(--recording); color: var(--recording-ink); border-color: transparent; }
         .tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-        .tb-sep { width: 1px; height: 16px; background: var(--line); margin: 0 2px; }
         .tb-menu { position: relative; display: inline-flex; }
         .tb-menu > summary { list-style: none; }
         .tb-menu > summary::-webkit-details-marker { display: none; }
@@ -59,13 +57,6 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
         }
         .tb-menu-popover .tb-btn { width: 100%; text-align: left; }
-        .tb-menu-row { display: flex; align-items: center; gap: 6px; }
-        .tb-menu-row .tb-label:first-child { width: 58px; }
-        .tb-menu-row .tb-btn { width: auto; }
-        .tb-menu-row select {
-            flex: 1; min-width: 0; min-height: 28px; font-size: 12px; padding: 2px 4px; border-radius: 3px;
-            border: 1px solid var(--edge); background: var(--surface); color: var(--text);
-        }
         #cursor-display { font-size: 12px; font-family: var(--font-mono); color: var(--muted); min-width: 80px; }
         /* The plots' readout (R7) keeps its room in the toolbar whether shown or not (hidden only from sight), so a hover
            never wraps the toolbar and moves the plots under the pointer: the toolbar wraps by its basis, never by its

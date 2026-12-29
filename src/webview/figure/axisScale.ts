@@ -12,9 +12,6 @@ export interface AxisPart {
     end: number;
 }
 
-/** The whole axis (0–1). */
-export const WHOLE_PART: AxisPart = { start: 0, end: 1 };
-
 /** An axis from `low` to `high`: a value's fraction along it and the value at a fraction (log: geometric). */
 export interface AxisScale {
     low: number;
