@@ -153,11 +153,31 @@ def needs_install(item):
     maximum = tuple(item["maximum"]) if "maximum" in item else None
     return current < minimum or (maximum is not None and current >= maximum)
 
+def newer_than_allowed(item):
+    # The version of a package that an install would replace with an older one; None otherwise.
+    if "maximum" not in item:
+        return None
+    try:
+        installed = importlib.metadata.version(item["distribution"])
+    except importlib.metadata.PackageNotFoundError:
+        return None
+    return installed if version_key(installed) >= tuple(item["maximum"]) else None
+
 missing = list(dict.fromkeys(item["requirement"] for item in required if needs_install(item)))
+newer = [item["distribution"] + " " + newer_than_allowed(item) for item in required if newer_than_allowed(item)]
 in_virtual_env = sys.prefix != getattr(sys, "base_prefix", sys.prefix)
 marker = os.path.join(sysconfig.get_path("stdlib"), "EXTERNALLY-MANAGED")
-print(json.dumps({"missing": missing, "externallyManaged": not in_virtual_env and os.path.isfile(marker)}))
+print(json.dumps({"missing": missing, "newer": newer, "externallyManaged": not in_virtual_env and os.path.isfile(marker)}))
 `;
+
+/** What an interpreter that runs still needs. */
+export interface DependencyCheck {
+    missingPackages: string[];
+    /** Packages it has in a newer version than the app works with, as "wandas 0.17.0": installing would replace them with older ones. */
+    newerPackages: string[];
+    /** PEP 668: the operating system's Python, into which pip does not install. */
+    externallyManaged: boolean;
+}
 
 export interface PythonEnvironmentState {
     pythonCommand: string;
@@ -648,18 +668,18 @@ export class PythonEnvironment implements vscode.Disposable {
                 this.found = undefined;
                 throw new NoPythonRunsError(failures.map(failure => ({ label: this.startedAs(failure.candidate), error: failure.error })));
             }
-            const { candidate, result: { missingPackages, externallyManaged } } = found;
+            const { candidate, result } = found;
             this.found = { selection, candidate };
             const pythonCommand = invocationText(candidate);
 
-            if (missingPackages.length === 0) {
+            if (result.missingPackages.length === 0) {
                 this.setStatusBarNormal(statusBarItem, pythonCommand);
                 return true;
             }
 
             this.setStatusBarWarning(statusBarItem, pythonCommand);
             return await this.promptAndInstallDependencies(
-                candidate, missingPackages, externallyManaged, statusBarItem, isLatestRequest,
+                candidate, result, statusBarItem, isLatestRequest,
             );
         } catch (error) {
             if (!isLatestRequest()) {
@@ -716,7 +736,7 @@ export class PythonEnvironment implements vscode.Disposable {
      */
     checkMissingDependencies(
         candidate: string | PythonInvocation,
-    ): Promise<{ missingPackages: string[]; externallyManaged: boolean }> {
+    ): Promise<DependencyCheck> {
         // Resolved outside the promise: a refused workspace path (UntrustedWorkspacePathError) is thrown, not probed.
         const resolved = resolveConfiguredInvocation(candidate);
         const resolvedPythonCommand = invocationText(resolved);
@@ -763,17 +783,19 @@ export class PythonEnvironment implements vscode.Disposable {
                 }
 
                 try {
-                    const parsed = JSON.parse(stdout.trim()) as { tooOld?: unknown; missing?: unknown; externallyManaged?: unknown } | null;
+                    const parsed = JSON.parse(stdout.trim()) as { tooOld?: unknown; missing?: unknown; newer?: unknown; externallyManaged?: unknown } | null;
                     if (typeof parsed?.tooOld === 'string') {
                         reject(new PythonTooOldError(parsed.tooOld));
                         return;
                     }
                     const missing = parsed?.missing;
-                    if (!Array.isArray(missing) || !missing.every((entry) => typeof entry === 'string')) {
+                    const newer = parsed?.newer ?? [];
+                    const isTexts = (value: unknown): value is string[] => Array.isArray(value) && value.every(entry => typeof entry === 'string');
+                    if (!isTexts(missing) || !isTexts(newer)) {
                         reject(new Error('dependency check returned an invalid package list'));
                         return;
                     }
-                    resolve({ missingPackages: missing, externallyManaged: parsed?.externallyManaged === true });
+                    resolve({ missingPackages: missing, newerPackages: newer, externallyManaged: parsed?.externallyManaged === true });
                 } catch (error) {
                     const message = error instanceof Error ? error.message : String(error);
                     reject(new Error(`Failed to parse dependency check output: ${message}`));
@@ -784,21 +806,20 @@ export class PythonEnvironment implements vscode.Disposable {
 
     private async promptAndInstallDependencies(
         python: PythonInvocation,
-        missingPackages: string[],
-        externallyManaged: boolean,
+        { missingPackages, newerPackages, externallyManaged }: DependencyCheck,
         statusBarItem: vscode.StatusBarItem,
         isLatestRequest: () => boolean,
     ): Promise<boolean> {
         const text = strings();
         const pythonCommand = invocationText(python);
-        const choices = [
-            ...(externallyManaged ? [] : [text.pyBtnInstall]),
-            ...(canCreateWorkspaceVenv() ? [text.pyBtnCreateVenv] : []),
-            text.pyBtnSelect,
-        ];
+        const install = externallyManaged ? [] : [text.pyBtnInstall];
+        const apart = [...(canCreateWorkspaceVenv() ? [text.pyBtnCreateVenv] : []), text.pyBtnSelect];
+        // Installing here would put an older version in the place of the user's own: the ways that leave it come first.
+        const replaces = newerPackages.length > 0;
+        const choices = replaces ? [...apart, ...install] : [...install, ...apart];
         const message = externallyManaged
             ? fillTemplate(text.pyExternallyManaged, { command: pythonCommand })
-            : fillTemplate(text.pyMissingPackages, { command: pythonCommand, packages: missingPackages.join(', ') });
+            : fillTemplate(replaces ? text.pyReplacesPackages : text.pyMissingPackages, { command: pythonCommand, packages: missingPackages.join(', '), installed: newerPackages.join(', ') });
         const answer = await showWarning(message, ...choices);
 
         if (!isLatestRequest() || answer === undefined) {

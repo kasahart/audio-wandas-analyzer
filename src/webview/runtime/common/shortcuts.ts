@@ -61,7 +61,7 @@ export const ENTRY_KEYS: readonly KeyRow<EntryKeyAction>[] = [
     { shortcut: 'Click (tile)', labelKey: 'helpEntryTouch' },
     { shortcut: 'T', labelKey: 'helpEntryTrack', bind: { t: 'track', T: 'track' } },
     { shortcut: 'M', labelKey: 'helpEntryMemo', bind: { m: 'memo', M: 'memo' } },
-    { shortcut: 'Delete', labelKey: 'helpEntryExclude', bind: { Delete: 'exclude' } },
+    { shortcut: 'Delete / Backspace', labelKey: 'helpEntryExclude', bind: { Delete: 'exclude', Backspace: 'exclude' } },
     { shortcut: 'Esc', labelKey: 'helpEntryEsc' },
 ];
 

@@ -11,6 +11,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **Fixed**
 
 - Tracks and Tiles: the spectrogram of a whole long recording (over about 30 s at 48 kHz) shows its short sounds. It was made of about 720 short windows and left out the sound between them: of 40 bursts of 0.2 s in an hour, 1 was seen. All the sound is computed now, and each column has the highest level of its stretch, so the background looks brighter than before; the readout says so ("highest in 5.0 s"). The levels shown of such a recording's overview change; zoomed in, at the cursor's spectrum and in shorter recordings they do not. An hour of stereo takes about 25 s to draw the first time instead of about 5 s (#1299).
+- Keyboard: ↓, Space and the other keys go on from the table after a memo, the role menu or a column's filter closes; the analysis settings take the focus as they open and give it back to their button; Backspace excludes a row as Delete does. Read by a screen reader, ▶, ■ and ☑ say which recording they are for (#1234).
 - Compare: a step's chip is not drawn anew while it is pressed or dragged. When an answer came just then, the drag was lost (#1250).
 - Compare: 1–6 and 0 pressed right after opening it choose what to compare. They could go to the button last pressed in Tracks and give that recording a role (#1250).
 - Tracks: opening a track's **…** menu while another's is open no longer closes both now and then, and after a pause the analysis window shows on every channel, not on the first alone for a moment (#1250).
@@ -18,6 +19,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Compare: a long recording's sound after a filter takes about a third less memory. One too long to be kept (over about 35 minutes at 48 kHz) is told at once: 60 minutes of stereo took 13 s and 6 GiB before it said so. Where the free memory is not enough for the steps of a long recording, Compare says so before it computes them (#1264).
 - VS Code: STFT settings that a long recording has no memory for are told before anything is computed. 60 minutes with 50 % overlap took 25 s and 9 GiB and then showed no spectrogram, or Python was killed. The waveform is drawn, and the row says which setting fits (#1220).
 - Python 3.10 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
+- Before an install would replace a newer wandas with an older one, the message names the installed version and says so, and a separate environment is offered first (#1237).
 - Updated to wandas 0.16.0 (#1227).
 - **A region exported as WAV keeps values past full scale.** It was always written as 16-bit PCM, which cut off everything beyond ±1: of a CSV of a ±10 m/s² vibration, 95 % of the samples. It is 32-bit float now, except of a file of 16 bits or less, whose regions are written as before. The browser version exports up to 64 MiB at a time (was 32), so a region of a 24-bit file that could be exported still can (#1291).
 - Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
@@ -25,6 +27,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Loudness and sharpness failed on almost every recording: whenever the length, or the region's, was not a whole number of 2 ms steps, and on every recording above 48 kHz (which is now resampled to 48 kHz for them). Values that were shown before stay the same (#1227).
 - VS Code: listening through a band and *Export WAV* work for long stretches. From about 17 minutes of stereo (35 for the export) nothing came back and the wait ended in a time-out (#1224).
 - A WAV that ends early (a copy that stopped halfway, a recorder that lost power) is marked *Cut off* on its row and its track, with both lengths. The table showed the length the header says, 2.00 s for a file of which 1.00 s is there. A file whose header was never finished is listed under *Unmatched* with the reason, not as 0.00 s; one written to a pipe shows its real length instead of 22369.6 s (#1240).
+- The Recipe for many files: `run_recipe.py` goes on when the system ends the process of one recording (no memory left for it). It stopped with no `results_index.csv`; the recording is in the index as failed now, with the reason, and the others have run (#1279).
 
 ## 0.4.1
 

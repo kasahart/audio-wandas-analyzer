@@ -22,6 +22,11 @@ dev = [
     "h5netcdf[h5py]>=1.6.4",
 ]
 
+[tool.uv]
+# Only for `node scripts/update-python-pins.mjs`. A numba without an upper limit on numpy is an old one that never saw
+# the newest numpy; without this line uv goes back to it to move numpy. Raise it with numba's pin.
+constraint-dependencies = ["numba>=0.68.1"]
+
 [tool.setuptools]
 # The backend is run as scripts under python-backend/; no importable package is shipped.
 py-modules = []

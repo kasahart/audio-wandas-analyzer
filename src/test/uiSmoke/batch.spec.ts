@@ -53,6 +53,22 @@ test('the bundle is for the filtered rows, said as recordings and channels, or f
     expect(targets.length - 1).toBe(visible);
     expect(targets.slice(1).every(line => /^L2_[^,]+\.wav,2,[^,]+\.ch2\.recipe\.json,,,,,S\d+$/.test(line))).toBe(true);
     expect(JSON.parse(filtered.files[0].text!).nodes[0].operation).toBe('wandas.frame.get_channel');
+    // Opened by the keyboard and closed by Esc, the keys go on from the table (#1234).
+    const rule = 'Rule: a popover takes the focus as it opens and leaves it on the table. Fix: entryRuntime.ts renderPopovers()';
+    const row = page.locator('[data-entry-rows] tr.is-focused');
+    await page.locator('[data-entry-rows] tr.entry-row .entry-nm').first().click();
+    for (const pressBlank of [false, true]) {
+        await page.locator('#export-menu > summary').click();
+        await page.locator('#export-menu [data-action="entry-batch"]').press('Enter');
+        await expect(pop.locator('[data-entry-batch-scope]:checked'), rule).toBeFocused();
+        if (pressBlank) await pop.locator('b').first().click();
+        await page.keyboard.press('Escape');
+        await expect(pop).toBeHidden();
+        await expect(page.locator('[data-entry-table]'), rule).toBeFocused();
+        const before = await row.getAttribute('data-key');
+        await page.keyboard.press('ArrowDown');
+        await expect(row, rule).not.toHaveAttribute('data-key', before!);
+    }
     // All: every recording, whole (its channels together), with the Recipe as it is.
     // The table's exports are in its 書き出し menu.
     await page.locator('#export-menu > summary').click();

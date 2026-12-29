@@ -1509,10 +1509,13 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (popovers.batch) return document.querySelector<HTMLElement>('#export-menu > summary') ?? query<HTMLElement>('.entry-bar');
         return null;
     }
+    /** The keys go on from the table (or the tiles): what had the focus is gone. */
+    const focusList = (): void => query<HTMLElement>(deps.tileColumns?.() != null ? '[data-entry-tiles]' : '[data-entry-table]').focus({ preventScroll: true });
     /** The open popover, drawn only when it opens or changes, so what is typed in it is kept while the table redraws. */
     function renderPopovers(): void {
-        screen.querySelector('[data-entry-pop]')?.remove();
-        if (!filterPop.draft() && !popovers.slotMenu && !popovers.memoKey && !popovers.batch) return;
+        const old = screen.querySelector('[data-entry-pop]'), at = document.activeElement, hadFocus = !!old && (!at || at === document.body || old.contains(at));
+        old?.remove();
+        if (!filterPop.draft() && !popovers.slotMenu && !popovers.memoKey && !popovers.batch) { if (hadFocus) focusList(); return; }
         const pop = document.createElement('div');
         pop.className = 'entry-pop';
         pop.setAttribute('data-entry-pop', '');
@@ -1528,13 +1531,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         pop.style.left = `${Math.max(4, Math.min(left, screen.clientWidth - pop.offsetWidth - 4))}px`;
         const below = box ? box.bottom - outer.top + 2 : 80;
         pop.style.top = `${below + pop.offsetHeight > screen.clientHeight - 4 && box ? Math.max(4, box.top - outer.top - pop.offsetHeight - 2) : below}px`;
-        (pop.querySelector<HTMLElement>('[data-entry-memo-text], [data-entry-fsearch], [data-entry-flow], .entry-mi') ?? pop).focus?.();
+        (pop.querySelector<HTMLElement>('[data-entry-memo-text], [data-entry-fsearch], [data-entry-flow], .entry-mi, [data-entry-batch-scope]:checked') ?? pop).focus?.();
     }
     function closePopovers(): boolean {
         if (!filterPop.draft() && !popovers.slotMenu && !popovers.memoKey && !popovers.batch) return false;
         filterPop.close(); popovers.slotMenu = null; popovers.batch = null;
         if (popovers.memoKey) closeMemo(); else renderPopovers();
-        redraw.after(() => (body.querySelector<HTMLElement>('.is-focused') ?? table).focus?.());
         return true;
     }
     /** The memo popover closes with its text kept, which shows on its row (✎ lit, its text as the hint). */
@@ -1545,9 +1547,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         render();
     }
     function saveMemo(): void {
-        if (!popovers.memoKey) return;
         const textarea = screen.querySelector<HTMLTextAreaElement>('[data-entry-memo-text]');
-        if (!textarea) return;
+        if (!popovers.memoKey || !textarea) return;
         const note = textarea.value.trim();
         if (note) memo.set(popovers.memoKey, note); else memo.delete(popovers.memoKey);
     }
@@ -1627,8 +1628,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             closeUndo();
             if (!excluded.size) chosen.mode = 'all';
             rebuild();
-            // The button pressed is gone: the keys go on from the table (or the tiles).
-            query<HTMLElement>(deps.tileColumns?.() != null ? '[data-entry-tiles]' : '[data-entry-table]').focus();
+            focusList();
         },
         // Under a tile the button is the tile's: every row of the recording comes back (as every row of it went).
         'entry-row-restore': withKey(key => {
