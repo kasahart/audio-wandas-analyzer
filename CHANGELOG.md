@@ -4,10 +4,26 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+**New**
+
+- **Hear the same moment of two recordings one after the other**: a role (0–3) pressed in the bottom bar while another recording plays goes on from the same time, in Tracks, Compare and Tiles. It used to begin again where playing had started. Time offsets are counted, the loop and the band stay, and a recording that has no sound at that time plays from the start and says so (#1306).
+
+**Fixed**
+
+- CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).
+- Python 3.10 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
+- Updated to wandas 0.16.0 (#1227).
+- Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
+- Loudness and sharpness failed on almost every recording: whenever the length, or the region's, was not a whole number of 2 ms steps, and on every recording above 48 kHz (which is now resampled to 48 kHz for them). Values that were shown before stay the same (#1227).
+- **The Recipe for many files: the exported folder hands on the calibration.** Run outside the app it gave the values of uncalibrated recordings (a loudness of 13.5 sone for 50.9), and said nothing. `targets.csv` has each channel's factor, unit and reference now, and `run_recipe.py` applies them before the Recipe (a file with other content than it was calibrated with is an error); the folder Compare exports has them in its definitions file. The README names the recordings that are uncalibrated and installs the extras of wandas the Recipe needs, and `results_index.csv` says what caused a failure. The numbers in the app do not change; a bundle exported before has to be exported again (#1290).
+- The Recipe for many files: `run_recipe.py` goes on when the system ends the process of one recording (no memory left for it). It stopped with no `results_index.csv`; the recording is in the index as failed now, with the reason, and the others have run (#1279).
+- VS Code: listening through a band and *Export WAV* work for long stretches. From about 17 minutes of stereo (35 for the export) nothing came back and the wait ended in a time-out (#1224).
+
+## 0.4.1
+
 **Fixed**
 
 - VS Code: a recording is no longer lost when Python stops while it is made (out of memory on another recording, or restarted because it did not answer). The recording ends there, and what had been recorded is saved and added as on Stop, with a word that it was cut off. If VS Code itself was gone too, the next Record saves it first (#1225).
-- **The Recipe for many files: the exported folder hands on the calibration.** Run outside the app it gave the values of uncalibrated recordings (a loudness of 13.5 sone for 50.9), and said nothing. `targets.csv` has each channel's factor, unit and reference now, and `run_recipe.py` applies them before the Recipe (a file with other content than it was calibrated with is an error); the folder Compare exports has them in its definitions file. The README names the recordings that are uncalibrated and installs the extras of wandas the Recipe needs, and `results_index.csv` says what caused a failure. The numbers in the app do not change; a bundle exported before has to be exported again (#1290).
 - Tracks: about 100 or more tracks no longer freeze the panel. Every row read its sound file as it was made; a recording's sound is now read when it is played (#1217).
 - VS Code: a recording that could not be saved (a write-protected card, a full disk, a drive that was pulled) is no longer deleted. The panel says why and asks for another place, and closing the save dialog asks before the recording is dropped. When the disk of its temporary file fills while recording, what had been written is saved (#1228).
 - **A long recording opens on Tracks with far less memory.** Its overview and waveform took several times the recording's own size (a 3 h stereo recording could be stopped by the system); they are now worked through in parts. Every value is the same as before (#1219).
@@ -16,12 +32,14 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - When the computer runs out of memory and the system stops Python, the panel says so in the display language, with the recording it was working on and what helps, instead of "exited unexpectedly (signal SIGKILL)". Linux and macOS; the technical words stay in the log (#1221).
 - Trend: a damaged file of the folder's summary no longer blocks the view for good. The summary starts empty and *Update summary* computes it again (#1241).
 - Tiles: the position in the bar at the bottom goes along with the tile that plays. It stood where Tracks or Compare last played (#1226).
+- Tracks: **the waveforms stay when several long recordings or many channels are shown.** All rows shared 768 MiB for their samples and levels, and what came last pushed out the others, also rows on the screen; what does not fit in memory is now kept in temporary files on the disk (up to 16 GiB, always leaving 2 GiB free; gone when Python lets go of the row or ends), so a recording of over an hour is drawn too. A row that really has no room says so, in the waveform's own place, instead of "Too long to draw" over the spectrogram, and is asked again when another row leaves the screen. The browser version has no disk to use: only the words and their place change there (#1222).
 - VS Code: exporting a second region of a recording as WAV into the same folder no longer replaces the first. The name now says the region (`fan_loop_0.500-1.200s.wav`), and where a file of that name is there already the new one gets a number (#1232).
 - Memos and exclusions stay when the files of a folder change. In the browser version, a folder opened again with a recording added, rewritten or taken away showed none of them. In both versions, a file missing for one visit lost its own for good once anything was changed (#1231).
 - Tracks and Compare: Space on a button or a menu's item that has the focus presses it, as it does everywhere else. In Tracks it started playback, and the button was not pressed (#1233).
 - README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
-- The Recipe for many files: `run_recipe.py` goes on when the system ends the process of one recording (no memory left for it). It stopped with no `results_index.csv`; the recording is in the index as failed now, with the reason, and the others have run (#1279).
 - Trend and Tiles: a recording too long for the computer's memory no longer ends the whole update every time. It is counted as failed and the others go on (#1223).
+- The Python setup runs its commands in the extension's own folder, as the analysis already did (#1296).
+- Notifications, input boxes and pick lists show the names of files and channels exactly as they are (#1297, #1300).
 
 ## 0.4.0
 
