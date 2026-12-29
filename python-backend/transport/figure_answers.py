@@ -185,6 +185,7 @@ def track_image_answer_of(key: str, data: ImageData) -> ImageAnswer | None:
         x_edges=data.x_edges,
         log_extent=data.log_extent,
         log_extent_known=data.log_extent_known,
+        column_span=data.column_span,
     )
 
 

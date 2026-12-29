@@ -14,7 +14,7 @@ import soundfile as sf
 import wandas as wd
 
 from frames.level_spread import LevelSpread, level_spread
-from services.analysis_engine import AnalysisEngine, CachedAnalysis, sample_parts
+from services.analysis_engine import AnalysisEngine, CachedAnalysis, column_span, sample_parts
 from services.analyzer import (
     SPECTROGRAM_TIME_BIN_LIMIT,
     AnalysisResult,
@@ -365,7 +365,13 @@ class AnalysisService:
             max_frequency_hz = bands.max_frequency_hz
             self.engine.put_spectrum_slice(cached, slice_key, rows, max_frequency_hz)
         else:
-            kept = self.engine.kept_spectrogram(cached, (resolved.signature, window_size, hop_size, window_name))
+            # (Not of an overview with gaps: its columns are the largest values of a stretch, no window's spectrum.)
+            gaps = hop_size > window_size
+            kept = (
+                None
+                if gaps
+                else self.engine.kept_spectrogram(cached, (resolved.signature, window_size, hop_size, window_name))
+            )
             column = _kept_column(kept, start_sample, end_sample, analysis_frame.n_samples)
             if kept is not None and column is not None:
                 # The window is one frame of the STFT the file already keeps (its spectrogram row): wandas reads that
@@ -933,6 +939,7 @@ class AnalysisService:
                                 duration,
                                 level_extents[index],
                                 spread=spreads[index],
+                                column_span=column_span(n_fft, hop, rate),
                             )
                             keep_track_image_extent(
                                 image_extent_keys[index],

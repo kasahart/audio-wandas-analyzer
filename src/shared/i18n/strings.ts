@@ -695,6 +695,8 @@ export interface UiStrings {
     stageNoDelta: string;
     /** A plot's readout where the pointer is over a gap of the line and no point with a value is within reach (R7): answered, no value; a blank readout is a read still on its way. */
     plotNoValue: string;
+    /** After a value read on the spectrogram of a long recording: it is the largest of a stretch ({span}) of it. */
+    plotLargestIn: string;
     stageTooLarge: string;
     /** A figure that did not fit beside the others being computed, asked twice. */
     stageBusy: string;
@@ -2087,6 +2089,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisUnitUnknown: 'unit unknown',
         stageNoDelta: '— (Δ only between pictures of one kind on the same axes)',
         plotNoValue: '— (no value here)',
+        plotLargestIn: ' (highest in {span})',
         stageTooLarge: '— (too much data to take the median and Δ at full resolution)',
         stageBusy: '— (busy with other figures: change the view to try again)',
         stageExportChanged: 'Not written: the data changed since the picture. It is drawn again; export again.',
@@ -3393,6 +3396,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisUnitUnknown: '単位不明',
         stageNoDelta: '— 差は同じ種類・同じ軸の結果どうしでだけ出せます',
         plotNoValue: '— ここに値はありません',
+        plotLargestIn: '（{span} の間の最大）',
         stageTooLarge: '— データが多すぎて、元の分解能で中央値と差を出せません',
         stageBusy: '— ほかの図の計算で混んでいます。表示を変えるとやり直します',
         stageExportChanged: '書き出していません。図を描いた後でデータが変わりました。描き直したので、もう一度書き出してください。',

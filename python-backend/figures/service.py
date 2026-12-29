@@ -1520,6 +1520,7 @@ class FigureService:
                 "value": cell.value,
                 **({"xStep": cell.x_step} if cell.x_step is not None else {}),
                 **({"yStep": cell.y_step} if cell.y_step is not None else {}),
+                **({"xSpan": answer.column_span} if answer.column_span is not None else {}),
                 "key": plan.key,
             },
         }

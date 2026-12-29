@@ -102,6 +102,8 @@ export interface FigureWords extends LineAxisWords {
     /** A band lane's axis up (a time signal's values), named with its unit where it has one. */
     waveRangeAxisAmplitude: string;
     axisDelta: string;
+    /** After a cell's value that is the largest of a stretch ({span}) of a long recording. */
+    plotLargestIn: string;
     /** What a Δ is the difference of ('Compare {n} − Base'), said on every Δ axis and its headline as `{pair}` (#848). */
     deltaPair: string;
     /** A bins lane's axis up (a distribution's counts: {unit}) and what is counted (recordings). */
@@ -1379,7 +1381,7 @@ export function createFigure(options: FigureOptions): Figure {
             const rowText = (y: number): string => (rows === 'quefrency' ? quefrencyText(y, mark.point.yStep) : rows === 'bark' ? amountText(y, 'Bark') : frequencyText(y, mark.point.yStep));
             const where = mark.point.y !== undefined ? [when(), rowText(mark.point.y)] : band ? [when()] : [acrossText(lane, mark.point.x, mark.point.xStep)];
             // As every plot's readout row writes it: the line's name (of the recording the point was read of), then where and what (R7).
-            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value].filter(Boolean).join(' / ');
+            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value + (mark.point.xSpan === undefined ? '' : words.plotLargestIn.replace('{span}', secondsText(mark.point.xSpan, spacingDecimals(mark.point.xSpan / 10, 1))))].filter(Boolean).join(' / ');
         }
         if (selected) return '';
         if (said === 'no-value') return words.plotNoValue;

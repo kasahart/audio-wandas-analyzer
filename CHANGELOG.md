@@ -16,6 +16,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Tracks and Tiles: the spectrogram of a whole long recording (over about 30 s at 48 kHz) shows its short sounds. It was made of about 720 short windows and left out the sound between them: of 40 bursts of 0.2 s in an hour, 1 was seen. All the sound is computed now, and each column has the highest level of its stretch, so the background looks brighter than before; the readout says so ("highest in 5.0 s"). The levels shown of such a recording's overview change; zoomed in, at the cursor's spectrum and in shorter recordings they do not. An hour of stereo takes about 25 s to draw the first time instead of about 5 s (#1299).
 - Tracks: in a short window (200 % zoom, an editor over an open terminal) the open cursor spectrum no longer squeezes the tracks to a strip of 40 to 60 px. They keep 120 px, and the page is scrolled to what does not fit (#1235).
 - A CSV of values that cannot be read says why in the display language; the English screens said it in Japanese (#1242).
 - Recordings that could not be read are told of with why. **Unreadable** is there in Trend too, and pressed in Trend, Distribution or Tiles it opens its list in the table (nothing was shown there before); the reasons are in the display language. Trend lists what failed under its notes, Compare says what it has words for ("too short for this step") after the recording's name, and the browser version says that a file was changed, moved or deleted after it was opened (#1243).

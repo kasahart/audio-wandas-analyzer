@@ -123,7 +123,7 @@ def keep_live(owner: str, start_frame: int, samples: np.ndarray, rate: int) -> L
     import wandas as wd
 
     from frames.level_spread import level_spread
-    from services.analysis_engine import compute_spectrogram
+    from services.analysis_engine import column_span, compute_spectrogram
     from services.analyzer import resolve_stft_params, spectrogram_frame_centers
     from services.stage_combine import _channel_identity
     from services.tracks_answers import answer_key, keep_track_image, keep_track_signal, level_extent
@@ -162,6 +162,7 @@ def keep_live(owner: str, start_frame: int, samples: np.ndarray, rate: int) -> L
                 level_extent(levels[index]),
                 start,
                 level_spread(levels[index], identities[index][1]),
+                column_span(n_fft, hop, rate),
             )
             if kept:
                 channel["image"] = image_key

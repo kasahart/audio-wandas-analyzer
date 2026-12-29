@@ -305,13 +305,13 @@ def test_a_long_recordings_stft_with_gaps_is_the_same_in_parts_bit_for_bit(
     whole = compute_spectrogram(frame, n_fft, hop, "hann")
     values = np.asarray(whole.data)
     for part_samples in (1, 5 * 2 * hop, 7 * 2 * hop):
-        monkeypatch.setattr(analysis_engine, "PART_SAMPLES", part_samples)
+        monkeypatch.setattr(analysis_engine, "OVERVIEW_PART_SAMPLES", part_samples)
         parts = compute_spectrogram(frame, n_fft, hop, "hann")
         found = np.asarray(parts.data)
         assert found.dtype == values.dtype == np.complex128
         assert found.tobytes() == values.tobytes(), (
             "Rule: a long recording's overview has the values of the STFT taken at once, bit for bit."
-            " Fix: _sparse_stft_in_parts (services/analysis_engine.py)"
+            " Fix: _overview (services/analysis_engine.py)"
         )
         np.testing.assert_array_equal(np.asarray(parts.dB), np.asarray(whole.dB))
         np.testing.assert_array_equal(parts.frame_center_times, whole.frame_center_times)
@@ -324,6 +324,7 @@ def test_a_long_recordings_stft_with_gaps_is_the_same_in_parts_bit_for_bit(
 
 def test_the_overview_of_a_long_recording_does_not_hold_it_again(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(analysis_engine, "PART_SAMPLES", 1 << 18)
+    monkeypatch.setattr(analysis_engine, "OVERVIEW_PART_SAMPLES", 1 << 17)
     frame = wd.from_numpy(np.zeros((2, 6_000_000), dtype=np.float32), sampling_rate=48_000).cache()
     compute_spectrogram(frame[:, :600_000], 256, 8_500, "hann")  # what wandas and SciPy keep from a first use
     tracemalloc.start()
@@ -336,5 +337,46 @@ def test_the_overview_of_a_long_recording_does_not_hold_it_again(monkeypatch: py
         tracemalloc.stop()
     assert peak < 24_000_000, (
         f"{peak / 1e6:.0f} MB for a 48 MB recording. Rule: the overview's memory follows the windows it reads, not the"
-        " recording's length (issue #1219). Fix: _sparse_stft_in_parts, sample_parts (services/analysis_engine.py)"
+        " recording's length (issue #1219). Fix: _overview, sample_parts (services/analysis_engine.py)"
     )
+
+
+def test_every_short_sound_of_a_long_recording_is_in_its_overview() -> None:
+    from services.analyzer import resolve_stft_params
+
+    rate, seconds = 8000, 1200
+    n_fft, hop, window = resolve_stft_params(rate * seconds, None)
+    assert hop > 4 * n_fft
+    samples = np.random.default_rng(3).normal(0, 1e-4, rate * seconds).astype(np.float32)
+    # Between two windows of the automatic settings: one there alone would see none of them.
+    starts = [(column * hop + hop // 2 - n_fft // 4) for column in range(5, 700, 60)]
+    burst = 0.1 * np.sin(2 * np.pi * 1000 * np.arange(n_fft // 2) / rate)
+    for start in starts:
+        samples[start : start + burst.size] += burst.astype(np.float32)
+    # The recording's last samples too.
+    samples[-burst.size :] += burst.astype(np.float32)
+    overview = compute_spectrogram(wd.from_numpy(samples[np.newaxis], sampling_rate=rate), n_fft, hop, window)
+    row = int(np.argmin(np.abs(np.asarray(overview.freqs) - 1000)))
+    levels = np.asarray(overview.dB).reshape(-1, overview.n_frames)[row]
+    seen = np.flatnonzero(levels > -40)
+    centres = np.arange(overview.n_frames) * hop
+    for start in [*starts, samples.size - burst.size]:
+        middle = start + burst.size // 2
+        assert np.abs(centres[seen] - middle).min() <= hop / 2 + n_fft, (
+            f"The burst at {start / rate:.1f} s is not in the overview. Rule: a long recording's overview is of all its"
+            " sound (docs/display-rules.md R2, issue #1299). Fix: _overview (services/analysis_engine.py)"
+        )
+    assert seen.size <= 2 * (len(starts) + 1), "and it is where it was, no more"
+
+
+def test_a_gap_in_the_samples_leaves_a_column_its_other_windows() -> None:
+    samples = np.random.default_rng(5).standard_normal(40_000)
+    samples[10_000:10_050] = np.nan
+    frame = wd.from_numpy(samples[np.newaxis], sampling_rate=8000)
+    values = np.asarray(compute_spectrogram(frame, 256, 2_000, "hann").data)
+    assert np.isfinite(values).all(), "a stretch with some sound has a level"
+    samples[8_000:12_500] = np.nan
+    gap = np.asarray(
+        compute_spectrogram(wd.from_numpy(samples[np.newaxis], sampling_rate=8000), 256, 2_000, "hann").data
+    )
+    assert np.isnan(gap.reshape(129, -1)[:, 5]).all() and np.isfinite(gap.reshape(129, -1)[:, 0]).all()

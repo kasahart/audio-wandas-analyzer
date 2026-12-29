@@ -199,6 +199,15 @@
 - テスト: `python-backend/test_summary_trend.py` › test_a_recording_of_a_lower_sample_rate_leaves_the_others_their_usual_in_its_missing_bands
 - テスト: `python-backend/test_summary_trend.py` › test_a_far_recording_is_drawn_band_by_band_as_its_levels_minus_the_usual_at_its_column
 
+**長い録音の全体のスペクトログラム。** 自動の設定では約 720 列だけを描くので、長い録音では列の間隔が窓より長くなります。その間の音も全部計算します。窓を半分ずつ重ねた録音全体の STFT を wandas で計算し、1 列には、その列の時間（列の中心の前後、間隔の半分ずつ）の中で一番大きい値を周波数ごとに残します（`analysis_engine.py` の `compute_spectrogram`、`_overview`）。0.2 秒の音も全体図に写り、拡大する場所がわかります。背景の雑音は、1 つの窓だけの値より大きく（明るく）なります。
+
+- 録音を少しずつ計算し、どこで区切っても値は 1 ビットまで同じです。間隔が窓以下の STFT（短い録音、十分に拡大した範囲など）は、1 列が 1 つの窓の値のままです。
+- 列の値は「その時刻の値」ではないので、読み値に「（5.0 s の間の最大）」のように書きます（`xSpan`）。カーソルスペクトルはこの列を使わず、カーソルの窓を計算します（`analysis_service.py` の `slice_rows`）。
+- テスト: `python-backend/test_analysis_engine.py` › test_every_short_sound_of_a_long_recording_is_in_its_overview
+- テスト: `python-backend/test_analysis_engine.py` › test_a_long_recordings_stft_with_gaps_is_the_same_in_parts_bit_for_bit
+- テスト: `python-backend/test_track_lane_answers.py` › test_an_overviews_cells_say_the_stretch_they_are_the_largest_of_and_the_cursor_spectrum_is_of_its_own_window
+- テスト: `src/test/figureImageLane.test.ts` › a cell that is the largest of a stretch of a long recording says so in the readout (#1299)
+
 ## R3 拡大しても同じ規則で、範囲の中を全解像度で作り直す
 
 拡大やパンでは、見えている範囲のデータを元の解像度から作り直し、R2 と同じ規則で描きます。拡大前の粗い線を引き伸ばしません。
