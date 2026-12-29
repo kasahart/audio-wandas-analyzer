@@ -921,7 +921,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const lacks = (wanted: StageSpec, paths: readonly string[]): boolean => paths.some(path => source.result(wanted, path) === undefined && !lasting(wanted, path));
         const want = (wanted: StageSpec, paths: readonly string[]): boolean => {
             const lacking = lacks(wanted, paths);
-            if (lacking && !asking) asking = source.ensure(wanted, paths);
+            // A recording refused for the memory is not waited for (lasting), yet asked again after the pause.
+            if ((lacking || paths.some(path => source.failure(wanted, path) !== undefined)) && !asking) asking = source.ensure(wanted, paths);
             return lacking;
         };
         const onScreen = new Set(tracks.map(track => track.key));

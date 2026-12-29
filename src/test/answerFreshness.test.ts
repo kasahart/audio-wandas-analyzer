@@ -133,3 +133,34 @@ test('a file calibrated anew while the folder is open is another basis, track or
     epoch = 1;
     assert.notEqual(basisOf('/b.wav'), first, 'the old pictures are not the file\'s');
 });
+
+test('a recording refused for the memory says so, also while it is asked again, and nobody waits for it; it is drawn once there is room (#1350)', () => {
+    const rule = 'Rule: a refusal for the memory is said at once and kept on screen over its retries (issue #1350). Fix: refused (src/webview/runtime/compare/stageSource.ts)';
+    let now = 0;
+    const posted: Array<{ requestId?: string }> = [];
+    const stages = createStageSource('t', message => posted.push(message), () => undefined, () => '', () => now);
+    const spec = { key: 'spec', message: { stage: 's1' } };
+    const draw = (): unknown[] => {
+        stages.drawing();
+        const { state, retryAt } = stages.answer(spec, '/long.wav') as { state: string; retryAt?: number };
+        return [state, retryAt, stages.failure(spec, '/long.wav'), stages.view(spec, '/long.wav')];
+    };
+    const answer = (result: object): void => {
+        const requestId = posted.at(-1)?.requestId;
+        stages.handle({ type: 'compare-scan-result', requestId, filePath: '/long.wav', result } as { type: string });
+        stages.handle({ type: 'compare-scan-done', requestId } as { type: string });
+    };
+    const said = ['failed', Infinity, 'no-memory', null];
+    draw();
+    stages.ensure(spec, ['/long.wav']);
+    answer({ ok: false, reason: 'not enough memory', misfit: 'no-memory' });
+    assert.deepEqual(draw(), said, rule);
+    assert.equal(stages.ensure(spec, ['/long.wav']), false, 'not asked again at once');
+    now += FAILED_RETRY_MS;
+    assert.deepEqual(draw(), said, `the pause over. ${rule}`);
+    assert.equal(stages.ensure(spec, ['/long.wav']), true, 'asked again after the pause: it may have room');
+    assert.deepEqual(draw(), said, `asked again. ${rule}`);
+    answer({ ok: true, input: { id: 'v1' }, stage });
+    assert.equal(draw()[0], 'ready', `there is room. ${rule}`);
+    assert.equal(stages.failure(spec, '/long.wav'), undefined);
+});
