@@ -9,7 +9,7 @@ import { buttonMatching } from '../common/domAdapter';
 import { isPythonEnvError } from '../common/pythonEnvironmentLabels';
 import type { ComparisonTrackState, TrackId } from '../common/types';
 import { channelMetricSummaryHtml } from './calibrationDecorations';
-import { channelLaneHtml, trackNameHtml, trackRowHtml } from './trackLaneHtml';
+import { channelLaneHtml, shownNames, trackNameHtml, trackRowHtml, type ShownNames } from './trackLaneHtml';
 import type { TrackRecord, TrackStore } from './trackStore';
 
 export interface TrackRowsBoxDeps {
@@ -66,7 +66,7 @@ export function createTrackRowsBox(deps: TrackRowsBoxDeps): TrackRowsBox {
             referenceButtonHtml: channels.length > 1 ? deps.pairReferenceButton(trackId, channelIndex) : undefined,
         });
     };
-    const rowHtml = (record: TrackRecord): string => {
+    const rowHtml = (record: TrackRecord, names: ShownNames): string => {
         const { id: trackId, protocolIndex: trackIndex, result } = record, channels = channelsForResult(result);
         return trackRowHtml({
             trackId,
@@ -82,15 +82,19 @@ export function createTrackRowsBox(deps: TrackRowsBoxDeps): TrackRowsBox {
             playable: !!result.audioSource,
             lanesHtml: channels.map((_, channelIndex) => laneHtml(record, channelIndex)).join(''),
             referenceButtonHtml: channels.length === 1 ? deps.pairReferenceButton(trackId, 0) : undefined,
-            otherNames: otherNames(trackId),
+            namesShown: names,
         }, strings);
     };
-    /** The file names of the tracks shown (not hidden) besides `trackId`: a header keeps the parts of its name that differ from them (#943). */
-    function otherNames(trackId: TrackId): string[] {
-        return trackStore.displayOrder.filter(other => other !== trackId && !trackStore.require(other).runtime.hidden).map(other => titleOf(trackStore.require(other).result));
+    let shownNow: { key: string; names: ShownNames } | null = null;
+    /** The names of the tracks shown (not hidden): a header keeps the parts of its name that differ from the others (#943). The same object while they are the same. */
+    function namesShown(): ShownNames {
+        const names = trackStore.displayOrder.map(id => trackStore.require(id)).filter(record => !record.runtime.hidden).map(record => titleOf(record.result));
+        const key = names.join('\n');
+        if (shownNow?.key !== key) shownNow = { key, names: shownNames(names) };
+        return shownNow.names;
     }
-    /** The other names each header's name element was drawn against (one built with its row has none yet). */
-    const nameDrawnFor = new WeakMap<Element, string>();
+    /** What each header's name element was drawn from (one built with its row has none yet). */
+    const nameDrawnFor = new WeakMap<Element, { own: string; names: ShownNames }>();
     const errorOverlay = (index: number, error: string): HTMLElement => {
         const overlay = document.createElement('div');
         overlay.id = 'track-error-overlay-' + index;
@@ -111,24 +115,28 @@ export function createTrackRowsBox(deps: TrackRowsBoxDeps): TrackRowsBox {
         return overlay;
     };
     return {
-        html: () => trackStore.displayOrder.map(trackId => rowHtml(trackStore.require(trackId))).join(''),
+        html() {
+            const names = namesShown();
+            return trackStore.displayOrder.map(trackId => rowHtml(trackStore.require(trackId), names)).join('');
+        },
         audioHtml: () => trackStore.activeIds().map(trackId => {
             const { protocolIndex, result } = trackStore.require(trackId);
             return result.audioSource ? deps.audioHtml(trackId, protocolIndex, result.audioSource) : '';
         }).join(''),
         syncNames() {
+            const names = namesShown();
             trackStore.displayOrder.forEach(trackId => {
                 const { protocolIndex, result } = trackStore.require(trackId);
                 const name = document.querySelector('#track-row-' + protocolIndex + ' .track-title-row .track-name');
                 if (!name) return;
                 // Drawn again only when the names it is drawn against changed (this runs on every render).
-                const others = otherNames(trackId), own = titleOf(result), key = [own, ...others].join('\n');
-                if (nameDrawnFor.get(name) === key) return;
+                const own = titleOf(result), last = nameDrawnFor.get(name);
+                if (last?.own === own && last.names === names) return;
                 const fresh = document.createElement('div');
-                fresh.innerHTML = trackNameHtml(own, result.filePath, others);
+                fresh.innerHTML = trackNameHtml(own, result.filePath, names);
                 const drawn = fresh.firstElementChild;
                 if (!drawn) return;
-                nameDrawnFor.set(drawn, key);
+                nameDrawnFor.set(drawn, { own, names });
                 name.replaceWith(drawn);
             });
         },

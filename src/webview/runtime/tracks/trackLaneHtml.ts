@@ -60,8 +60,8 @@ export interface TrackRowSpec {
     roleChipHtml: string;
     /** Set on mono tracks, whose one lane has no header of its own. */
     referenceButtonHtml?: string;
-    /** The file names of the other tracks shown: the header keeps every part of the name that tells it from them. */
-    otherNames?: readonly string[];
+    /** The names of the tracks shown: the header keeps every part of its name that tells it from the others. */
+    namesShown?: ShownNames;
 }
 
 export type TrackRowStrings = Pick<UiStrings,
@@ -92,6 +92,26 @@ const PART_INNER = 4;
 /** A gap between kept parts this short is drawn: its ellipsis would take as much room. */
 const GAP_DRAWN = 2;
 
+/**
+ * The names of the tracks shown, which each header's name is told apart from: made once for all of them, so each name
+ * is split into its characters once however many tracks there are (#1218).
+ */
+export interface ShownNames {
+    names: ReadonlySet<string>;
+    /** Each name without its extension: its characters, and the names that have it. */
+    stems: ReadonlyMap<string, { characters: readonly string[]; names: ReadonlySet<string> }>;
+}
+
+export function shownNames(names: readonly string[]): ShownNames {
+    const stems = new Map<string, { characters: readonly string[]; names: Set<string> }>();
+    for (const name of new Set(names)) {
+        const stem = stemOf(name), same = stems.get(stem);
+        if (same) same.names.add(name);
+        else stems.set(stem, { characters: graphemes(stem), names: new Set([name]) });
+    }
+    return { names: new Set(names), stems };
+}
+
 /** One run of a header's name: kept (always drawn whole) or not (it gives way to an ellipsis first). */
 interface NamePart { from: number; to: number; kept: boolean }
 
@@ -105,32 +125,41 @@ interface NamePart { from: number; to: number; kept: boolean }
  * characters of it: 20260901 against 20260902 keeps 0901, Mic1 against Mic2 keeps Mic1. Each part is short, so the
  * parts of a name that differs two ways (a date and a run number) fit the header together.
  */
-function nameParts(characters: readonly string[], others: readonly (readonly string[])[]): NamePart[] {
+function nameParts(characters: readonly string[], others: Iterable<readonly string[]>): NamePart[] {
     const length = characters.length;
+    const separator = characters.map(character => NAME_SEPARATOR.test(character));
+    /** The ways a name was found to differ: another name that differs the same way keeps the same parts. */
+    const seen = new Set<number>();
     const keep = new Array<boolean>(length).fill(false);
     const mark = (from: number, to: number): void => { for (let index = Math.max(0, from); index < Math.min(length, to); index++) keep[index] = true; };
     let compared = false;
     for (const other of others) {
-        if (other.length === length && other.every((character, index) => character === characters[index])) continue;
-        compared = true;
         let at = 0;
         while (at < length && at < other.length && characters[at] === other[at]) at++;
+        if (at === length && other.length === length) continue;
+        compared = true;
+        let back = 0;
+        while (back < length && back < other.length && characters[length - 1 - back] === other[other.length - 1 - back]) back++;
         // A name the other one starts with differs where it ends: its last word is what tells it.
         if (at >= length) at = length - 1;
         // Where this name has a separator, the difference is in a word next to it: the word after it when the other
         // name ends there (…_080000_filtered against …_080000), the word before it when the other one goes on with that
         // word (Mic1_ against Mic10_), and the word before it with the separator when the other one has another
         // separator there (L1_… against L1-…).
+        const ended = at >= other.length, otherSeparator = separator[at] && !ended && NAME_SEPARATOR.test(other[at]);
+        const way = (at * (length + 1) + back) * 3 + (ended ? 2 : otherSeparator ? 1 : 0);
+        if (seen.has(way)) continue;
+        seen.add(way);
         let withSeparator = false;
-        if (NAME_SEPARATOR.test(characters[at])) {
-            if (at >= other.length) { while (at < length - 1 && NAME_SEPARATOR.test(characters[at])) at++; }
-            else if (at > 0) { withSeparator = NAME_SEPARATOR.test(other[at]); at--; }
+        if (separator[at]) {
+            if (ended) { while (at < length - 1 && separator[at]) at++; }
+            else if (at > 0) { withSeparator = otherSeparator; at--; }
         }
         // The word the difference is in, between separators (or the name's ends).
         let to = at + 1;
-        while (to < length && !NAME_SEPARATOR.test(characters[to])) to++;
+        while (to < length && !separator[to]) to++;
         let from = at;
-        while (from > 0 && !NAME_SEPARATOR.test(characters[from - 1])) from--;
+        while (from > 0 && !separator[from - 1]) from--;
         // A long word (MicFrontLeft20260901080000) keeps only the characters around the difference, inside the word.
         // Another keeps its end from the difference on, at least PART_INNER characters of it (TRACK_NAME_TAIL for the
         // name's last word, the run number): the day of a date (0901), the month and day (0801) where the month differs.
@@ -139,15 +168,13 @@ function nameParts(characters: readonly string[], others: readonly (readonly str
         if (withSeparator) mark(at + 1, at + 2);
         // Where the two differ last, after the first difference's word (a speed and a date: fan_1500rpm_20260901
         // against fan_3000rpm_20260914): that word's part too, or the date would give way and the two read alike.
-        let back = 0;
-        while (back < length && back < other.length && characters[length - 1 - back] === other[other.length - 1 - back]) back++;
         let last = length - 1 - back;
-        while (last > to && NAME_SEPARATOR.test(characters[last])) last--;
+        while (last > to && separator[last]) last--;
         if (last > to) {
             let lastTo = last + 1;
-            while (lastTo < length && !NAME_SEPARATOR.test(characters[lastTo])) lastTo++;
+            while (lastTo < length && !separator[lastTo]) lastTo++;
             let lastFrom = last;
-            while (lastFrom > 0 && !NAME_SEPARATOR.test(characters[lastFrom - 1])) lastFrom--;
+            while (lastFrom > 0 && !separator[lastFrom - 1]) lastFrom--;
             if (lastTo - lastFrom > PART_REACH) mark(Math.max(lastFrom, last - PART_BEFORE), Math.min(lastTo, last + PART_AFTER));
             else mark(Math.max(lastFrom, Math.min(last, lastTo - (lastTo === length ? TRACK_NAME_TAIL : PART_INNER))), lastTo);
         }
@@ -189,23 +216,24 @@ function stemOf(fileName: string): string {
 
 /**
  * A track's name in its narrow header (the title row less the handle and the chip, about 80 px). A long one is drawn
- * as runs: the parts nameParts keeps (the run number, or the parts that tell it from `others`, the names of the other
- * tracks shown) are drawn whole, the runs between give way to an ellipsis, and the extension is not drawn (every
- * track is a recording; the full path is the hint). So tracks of files named alike (…run001.wav, …run002.wav,
- * …20260901_080000.wav) stay told apart. The whole name is in `.track-name-full` (read by screen readers, and by the
+ * as runs: the parts nameParts keeps (the run number, or the parts that tell it from the others of `shown`, the names of
+ * the tracks shown, its own among them or not) are drawn whole, the runs between give way to an ellipsis, and the
+ * extension is not drawn (every track is a recording; the full path is the hint). So tracks of files named alike
+ * (…run001.wav, …run002.wav, …20260901_080000.wav) stay told apart. The whole name is in `.track-name-full` (read by screen readers, and by the
  * PNG export: `trackNameText`).
  */
-export function trackNameHtml(fileName: string, filePath: string, others: readonly string[] = []): string {
+export function trackNameHtml(fileName: string, filePath: string, shown: ShownNames = shownNames([])): string {
     const stem = stemOf(fileName);
     const extension = fileName.slice(stem.length);
     // Counted in characters as seen (graphemes), so a cut never splits a surrogate pair or a base from its
     // combining mark (a macOS name in NFD: カ + ゙): the runs are separate boxes that would not join again.
-    const characters = graphemes(stem);
-    const stems = others.map(stemOf);
+    const own = shown.stems.get(stem);
+    const characters = own?.characters ?? graphemes(stem);
     // Files that differ only in their extension (a recording and its .wdf) are told by it: it is drawn, kept, after
     // the name (with the name's end when no other name shown has another stem). Names are compared without it.
-    const byExtension = others.some((other, index) => other !== fileName && stems[index] === stem);
-    const parts = nameParts(characters, stems.map(graphemes));
+    const besides = (names: ReadonlySet<string>): boolean => names.size > (names.has(fileName) ? 1 : 0);
+    const byExtension = !!own && besides(own.names);
+    const parts = nameParts(characters, [...shown.stems.values()].map(other => other.characters));
     const runs = parts.map(part => ({ text: characters.slice(part.from, part.to).join(''), kept: part.kept }));
     if (byExtension) {
         const last = runs.at(-1);
@@ -215,7 +243,7 @@ export function trackNameHtml(fileName: string, filePath: string, others: readon
     // A name a little longer than the run number is one box, which gives way at its end. Beside other names, only
     // one short enough to be drawn whole, extension and all: a longer or wider one (前方マイク_001 beside
     // 後方マイク_002) is drawn in parts, so the part that tells it from them is not what gives way.
-    const whole = others.some(other => other !== fileName)
+    const whole = besides(shown.names)
         ? runs.every(run => run.kept) && drawnWidth(graphemes(fileName)) <= WHOLE_BESIDE_OTHERS
         : characters.length <= TRACK_NAME_TAIL + 4;
     if (whole) return '<div class="track-name"' + hintAttr(filePath) + '>' + escapeHtml(fileName) + '</div>';
@@ -241,7 +269,7 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + '<div class="track-header">'
         + '  <div class="track-title-row">'
         + '    <div class="track-drag-handle" draggable="true" data-track-id="' + trackId + '" aria-label="' + escapeHtml(strings.ariaDragHandle) + '" data-hint="' + escapeHtml(strings.ariaDragHandle) + '">≡</div>'
-        + '    ' + trackNameHtml(spec.fileName, spec.filePath, spec.otherNames ?? [])
+        + '    ' + trackNameHtml(spec.fileName, spec.filePath, spec.namesShown)
         + '  </div>'
         // The badges are on the line under the name, which leaves the name the header's width less the handle and the
         // chip: about twice the room, enough for the date of a name that holds one (#943).

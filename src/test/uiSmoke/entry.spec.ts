@@ -88,15 +88,18 @@ test('the table shows each file\'s own information from its header (length, samp
     const uncalibrated = (await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(async row => ((await info(row))[2] === STR.entryUncalibrated ? row : -1)))).find(row => row >= 0)!;
     const second = (await rows(page).nth(uncalibrated).getAttribute('data-file-path'))!;
     const before = await info(uncalibrated);
-    const probes = (await posted(page)).filter(message => message.type === 'entry-probe').length;
+    // (Counted for this file: a header that failed, here of another file, is read again 5 s later by the clock.)
+    const readings = async (...types: string[]): Promise<number> => (await posted(page) as Array<{ type: string; filePaths?: string[] }>).filter(message => types.includes(message.type) && !!message.filePaths?.includes(second)).length;
+    const probes = await readings('entry-probe');
+    expect(probes).toBe(1);
     await page.evaluate(message => window.postMessage(message, '*'), { type: 'entry-calibration-changed', filePath: second, calibrated: [calibratedAt(0), calibratedAt(1)] });
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryCalibrated]);
-    expect((await posted(page)).filter(message => message.type === 'entry-probe').length).toBe(probes);
+    expect(await readings('entry-probe')).toBe(probes);
     // Only the mark changed (a read named another content, #901): the row says uncalibrated, and nothing is read or scanned again.
-    const asked = (await posted(page)).filter(message => message.type === 'entry-probe' || message.type === 'compare-scan').length;
+    const asked = await readings('entry-probe', 'compare-scan');
     await page.evaluate(filePath => window.postMessage({ type: 'entry-calibration-mark', filePath, calibrated: [] }, '*'), second);
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryUncalibrated]);
-    expect((await posted(page)).filter(message => message.type === 'entry-probe' || message.type === 'compare-scan').length,
+    expect(await readings('entry-probe', 'compare-scan'),
         'Rule: a mark-only change keeps the pictures\' basis (#901). Fix: entryRuntime handles entry-calibration-mark without bumping the calibration epoch').toBe(asked);
     await page.evaluate(message => window.postMessage(message, '*'), { type: 'entry-calibration-mark', filePath: second, calibrated: [calibratedAt(0), calibratedAt(1)] });
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryCalibrated]);
