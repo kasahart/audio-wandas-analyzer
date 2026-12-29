@@ -356,7 +356,8 @@ diff -r results results_in_text && rm -r results_in_text
 `results/` を退けてから実行するので、Notebook だけで全部の数値を作り直せるかも分かる。
 
 - エラーで止まったら、`rm -rf results && mv results_in_text results` で戻し、コードを直して組み立てからやり直す。
-- `diff` に違いが出たら、文章の数値が古いか、数値を書き出すセルが Notebook にない。後者はセルを足し、`results_in_text` を消して組み立てからやり直す。
+- `Only in results_in_text`、または `results` がないと出たら、その数値を書き出すセルが Notebook にない。上と同じように戻し、セルを足して組み立てからやり直す（戻さないと、組み立てが数値を読めない）。
+- 値の違いだけなら、文章の数値が古い。`rm -r results_in_text` のあと、組み立てからやり直す。
 
 ---
 
