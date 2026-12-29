@@ -11,6 +11,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **Fixed**
 
 - CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).
+- VS Code: STFT settings that a long recording has no memory for are told before anything is computed. 60 minutes with 50 % overlap took 25 s and 9 GiB and then showed no spectrogram, or Python was killed. The waveform is drawn, and the row says which setting fits (#1220).
 - Python 3.10 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
 - Updated to wandas 0.16.0 (#1227).
 - Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).

@@ -87,6 +87,10 @@ class AnswerStore(Generic[Kept]):
             self._budget = budget
         self._fit()
 
+    def has_room(self, nbytes: int) -> bool:
+        """Whether an answer of ``nbytes`` that can be on disk could be kept, once older ones are let go."""
+        return nbytes <= self._budget or (self._disk is not None and self._disk.has_room(nbytes))
+
     def put(self, key: str, data: Kept) -> None:
         with self._lock:
             if key in self._items:

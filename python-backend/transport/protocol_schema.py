@@ -469,9 +469,12 @@ DEFINITIONS: dict[str, Schema] = {
             "windowSize": {"type": "integer"},
             "hopSize": {"type": "integer"},
             "windowed": {"type": "boolean"},
-            # Why no channel names levels though they were asked for (the recording is shorter than half the STFT's
-            # window). Without it, a channel with no key was refused by the store (too large to keep).
-            "noLevels": {"type": "string", "enum": ["too-short"]},
+            # Why no channel names levels though they were asked for: the recording is shorter than half the STFT's
+            # window, or that STFT does not fit in the memory. Without it, a channel with no key was refused by the
+            # store (too large to keep).
+            "noLevels": {"type": "string", "enum": ["too-short", "no-memory"]},
+            # With "no-memory": the largest overlap that fits; absent where none does.
+            "fittingOverlapPercent": {"type": "integer"},
             "calibrationSignature": {"type": "string"},
             "analysisRevision": {"$ref": "#/$defs/AnalysisRevision"},
             "sourceVersion": {"type": "string"},

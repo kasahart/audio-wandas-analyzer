@@ -194,9 +194,8 @@ class BrowserEngine(AnalysisEngine):
         super().clear()
         self._passing.clear()
 
-    def check_stft_budget(self, length: int, channels: int, n_fft: int, hop_length: int) -> None:
-        if self.estimated_bytes(stft_working_bytes(length, channels, n_fft, hop_length)) > MAX_ESTIMATED_BYTES:
-            raise MemoryBudgetError("STFT exceeds prototype estimated memory budget; lower the overlap")
+    def stft_fits(self, length: int, channels: int, n_fft: int, hop_length: int, *, small_too: bool = False) -> bool:
+        return self.estimated_bytes(stft_working_bytes(length, channels, n_fft, hop_length)) <= MAX_ESTIMATED_BYTES
 
     def discard_spectrograms(self, file_path: str | Path) -> None:
         cached = self.get_file(file_path)
@@ -214,16 +213,9 @@ class BrowserEngine(AnalysisEngine):
 
     def get_spectrogram(self, file_path, n_fft, hop_length, window, calibration_profile=None, source_version=None):
         cached = self.get_file(file_path)
-        length, channels = cached.frame.n_samples, cached.frame.n_channels
         key = (n_fft, hop_length, window)
         if any(old[1:] != key for old in cached.spectrograms):
             self.discard_spectrograms(file_path)
-        existing = self.get_cached_spectrogram(
-            file_path, n_fft, hop_length, window, calibration_profile, source_version
-        )
-        if existing is not None:
-            return existing
-        self.check_stft_budget(length, channels, n_fft, hop_length)
         return super().get_spectrogram(file_path, n_fft, hop_length, window, calibration_profile, source_version)
 
 

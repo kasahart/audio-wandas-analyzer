@@ -307,7 +307,8 @@ export async function executeLazyAnalysis(
         settingsSignature: message.settingsSignature, trackIndex: message.trackIndex, filePath: message.filePath,
         sourceVersion: kept.sourceVersion, stftSignature: kept.stftSignature, analysisRevision: kept.analysisRevision,
         scale: message.answers, ...timed, channels: kept.channels, sampleRateHz: kept.sampleRateHz, durationSeconds: kept.durationSeconds,
-        windowSize: kept.windowSize, hopSize: kept.hopSize, windowed: kept.windowed, ...(kept.noLevels ? { noLevels: kept.noLevels } : {}) };
+        windowSize: kept.windowSize, hopSize: kept.hopSize, windowed: kept.windowed, ...(kept.noLevels ? { noLevels: kept.noLevels } : {}),
+        ...(kept.fittingOverlapPercent === undefined ? {} : { fittingOverlapPercent: kept.fittingOverlapPercent }) };
 }
 
 export function lazyAnalysisError(message: TrackDetailRequest | SpectrumSliceRequest, reason: string) {
