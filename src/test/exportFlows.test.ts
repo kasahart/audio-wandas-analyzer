@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import type { ExportFlows, ExportHost } from '../extension/exportFlows';
@@ -26,7 +26,7 @@ function load() {
         require: (name: string) => name === 'vscode'
             ? { Uri: { joinPath: (folder: { fsPath: string }, name: string) => ({ fsPath: `${folder.fsPath}/${name}` }) } }
             // eslint-disable-next-line @typescript-eslint/no-require-imports
-            : name === 'path' ? require('node:path') : name === '../shared/utils/exportArtifact' ? require('../shared/utils/exportArtifact') : require('../shared/i18n/strings'),
+            : name === 'path' ? require('node:path') : name === './soundFiles' ? require('../extension/soundFiles') : name === '../shared/utils/exportArtifact' ? require('../shared/utils/exportArtifact') : require('../shared/i18n/strings'),
     });
     return exports.ExportFlows!;
 }
@@ -34,18 +34,21 @@ function load() {
 test('desktop export honors per-file timeline regions and still supports legacy normalized requests', async () => {
     const Flows = load();
     const calls: Array<[string, number, number]> = [];
-    const writes: string[] = [];
+    const writes: string[] = [], moved: string[] = [];
     const notices: string[] = [];
     const host = {
         pickOutputFolder: async () => ({ fsPath: '/export' }),
-        writeFile: async (uri: { fsPath: string }) => { writes.push(uri.fsPath); },
+        moveFile: async (from: string, to: { fsPath: string }) => { moved.push(readFileSync(from, 'utf8')); rmSync(from); writes.push(to.fsPath); },
         exists: async (uri: { fsPath: string }) => writes.includes(uri.fsPath),
         showInformation: (message: string) => { notices.push(message); },
         showError: (reason: string) => { throw new Error(reason); },
         language: () => 'ja',
     } as unknown as ExportHost;
-    const flows = new Flows({ exportWavLoop: async (...args: [string, number, number]) => {
-        calls.push(args); return { wavBase64: Buffer.from('WAV').toString('base64'), sampleRate: 8000, startSeconds: args[1] * 10, durationSeconds: (args[2] - args[1]) * 10 };
+    const flows = new Flows({ exportWavLoop: async (filePath: string, start: number, end: number, wavPath?: string) => {
+        calls.push([filePath, start, end]);
+        assert.ok(wavPath, 'Rule: Python writes a sound to a file, as a long one is no string Node can read (#1224). Fix: ExportFlows names it (src/extension/soundFiles.ts).');
+        writeFileSync(wavPath, `WAV of ${filePath}`);
+        return { wavPath, sampleRate: 8000, startSeconds: start * 10, durationSeconds: (end - start) * 10 };
     } }, host);
     const message: ExportWavLoopMessage = {
         type: 'export-wav-loop', filePaths: ['/short.wav', '/long.wav'], startNorm: 0.2, endNorm: 0.6,
@@ -54,6 +57,7 @@ test('desktop export honors per-file timeline regions and still supports legacy 
     await exportWav(flows, message);
     assert.deepEqual(calls, [['/short.wav', 0.5, 1], ['/long.wav', 0.2, 0.6]]);
     assert.deepEqual(writes, ['/export/short_loop_5.000-10.000s.wav', '/export/long_loop_2.000-6.000s.wav']);
+    assert.deepEqual(moved, ['WAV of /short.wav', 'WAV of /long.wav']);
     assert.deepEqual(notices, ['WAV を書き出しました (2 ファイル) → /export']);
     calls.length = 0;
     await exportWav(flows, { type: 'export-wav-loop', filePaths: ['/short.wav'], startNorm: 0.1, endNorm: 0.9 });

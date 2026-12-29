@@ -6,6 +6,16 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Python 3.10 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
+- Updated to wandas 0.16.0 (#1227).
+- Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
+- Loudness and sharpness failed on almost every recording: whenever the length, or the region's, was not a whole number of 2 ms steps, and on every recording above 48 kHz (which is now resampled to 48 kHz for them). Values that were shown before stay the same (#1227).
+- VS Code: listening through a band and *Export WAV* work for long stretches. From about 17 minutes of stereo (35 for the export) nothing came back and the wait ended in a time-out (#1224).
+
+## 0.4.1
+
+**Fixed**
+
 - VS Code: a recording is no longer lost when Python stops while it is made (out of memory on another recording, or restarted because it did not answer). The recording ends there, and what had been recorded is saved and added as on Stop, with a word that it was cut off. If VS Code itself was gone too, the next Record saves it first (#1225).
 - Tracks: about 100 or more tracks no longer freeze the panel. Every row read its sound file as it was made; a recording's sound is now read when it is played (#1217).
 - VS Code: a recording that could not be saved (a write-protected card, a full disk, a drive that was pulled) is no longer deleted. The panel says why and asks for another place, and closing the save dialog asks before the recording is dropped. When the disk of its temporary file fills while recording, what had been written is saved (#1228).
@@ -21,9 +31,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Tracks and Compare: Space on a button or a menu's item that has the focus presses it, as it does everywhere else. In Tracks it started playback, and the button was not pressed (#1233).
 - README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
 - Trend and Tiles: a recording too long for the computer's memory no longer ends the whole update every time. It is counted as failed and the others go on (#1223).
-- Updated to wandas 0.16.0 (#1227).
-- Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
-- Loudness and sharpness failed on almost every recording: whenever the length, or the region's, was not a whole number of 2 ms steps, and on every recording above 48 kHz (which is now resampled to 48 kHz for them). Values that were shown before stay the same (#1227).
+- The Python setup runs its commands in the extension's own folder, as the analysis already did (#1296).
+- Notifications, input boxes and pick lists show the names of files and channels exactly as they are (#1297, #1300).
 
 ## 0.4.0
 

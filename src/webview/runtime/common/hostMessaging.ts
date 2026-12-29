@@ -198,7 +198,7 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
         case 'region-peak-error':
             return hasString(value, 'requestId') && hasString(value, 'error');
         case 'band-audio-result':
-            return hasString(value, 'requestId') && hasString(value, 'wavBase64') && hasNumber(value, 'sampleRate')
+            return hasString(value, 'requestId') && (hasString(value, 'wavBase64') || hasString(value, 'url')) && hasNumber(value, 'sampleRate')
                 && hasNumber(value, 'startSeconds') && hasNumber(value, 'durationSeconds');
         case 'band-audio-error':
             return hasString(value, 'requestId') && hasString(value, 'error');
