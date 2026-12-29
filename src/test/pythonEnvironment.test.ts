@@ -1070,6 +1070,26 @@ test('why pip failed is said where its output tells, and Try Again repeats the s
     }
 });
 
+test('Try Again after a failed install into the chosen environment installs again and starts the backend (#1394)', async () => {
+    let installs = 0;
+    const { pythonEnvironment, warningMessages, infoMessages, restore } = loadPythonEnvironmentModule({
+        warningAnswers: ['Install'], errorAnswers: ['Try Again'],
+        spawnImpl: (...spawnArgs: unknown[]) => fakeProcess((proc) => {
+            const isPip = (spawnArgs[1] as string[])[1] === 'pip';
+            if (!isPip) { proc.stdout.emit('data', Buffer.from(checkOutput(['numpy>=2.0.2']))); }
+            proc.emit('close', isPip && ++installs === 1 ? 1 : 0);
+        }),
+    });
+    try {
+        const started = new Promise<string>(resolve => { pythonEnvironment.onDidReselectPythonCommand(resolve); });
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), false);
+        assert.equal(await started, 'python3');
+        assert.deepEqual([installs, warningMessages.length, infoMessages], [2, 1, ['Python packages installed.']], 'Fix: installMissing in src/extension/pythonEnvironment.ts');
+    } finally {
+        restore();
+    }
+});
+
 test('cancelling the install progress stops pip', async () => {
     let pipProcess: FakeProcess | undefined;
     const { pythonEnvironment, infoMessages, errorMessages, restore } = loadPythonEnvironmentModule({

@@ -957,6 +957,12 @@ export class PythonEnvironment implements vscode.Disposable {
             return false;
         }
 
+        return this.installMissing(python, missingPackages, statusBarItem, isLatestRequest);
+    }
+
+    /** Installs what the check found missing; a failure is shown, with a button that does this again. True when it went in. */
+    private async installMissing(python: PythonInvocation, missingPackages: string[], statusBarItem: vscode.StatusBarItem, isLatestRequest: () => boolean): Promise<boolean> {
+        const pythonCommand = invocationText(python);
         try {
             await this.installRequired(python, missingPackages);
             if (!isLatestRequest()) {
@@ -964,11 +970,14 @@ export class PythonEnvironment implements vscode.Disposable {
             }
             this.packagesMissing = false;
             this.setStatusBarNormal(statusBarItem, pythonCommand);
-            void showInformation(text.pyInstallSucceeded);
+            void showInformation(strings().pyInstallSucceeded);
             return true;
         } catch (error) {
             if (isLatestRequest()) {
-                this.reportSetupFailure(error, pythonCommand, statusBarItem, async () => { this.reselectedEmitter.fire(pythonCommand); });
+                this.reportSetupFailure(error, pythonCommand, statusBarItem, async () => {
+                    // Nobody waits for this one: the backend is told to start. With another interpreter chosen since, that one is checked.
+                    if (!isLatestRequest() || await this.installMissing(python, missingPackages, statusBarItem, isLatestRequest)) { this.reselectedEmitter.fire(pythonCommand); }
+                });
             }
             return false;
         }
