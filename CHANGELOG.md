@@ -11,6 +11,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Changed**
 
+- **Compare 2 is a pale purple on dark themes and a deep purple on light ones**, on every screen. With red-green colour blindness (about 5 % of men) it could not be told from the base's blue (#1292).
 - The setting `audioWandasAnalyzer.pythonCommand` belongs to the computer: Settings Sync no longer copies it to others, and a remote window (SSH, WSL, container) takes it from the remote's settings (#1293).
 
 **Fixed**
