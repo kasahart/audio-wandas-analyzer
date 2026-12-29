@@ -180,7 +180,7 @@ export interface UiStrings {
     reanalyzingStft: string;
     /** A lane whose file changed on disk after it was analysed: nothing more is asked of it until it is analysed again. */
     sourceChangedLane: string;
-    /** A row whose answers are over what the backend keeps: it draws nothing and says so. */
+    /** A row's lane whose samples or levels found no room, in memory or on disk, beside the other rows': it draws nothing and says so. */
     rowTooLarge: string;
     /** A row's spectrogram lane of a recording shorter than the STFT's window (the FFT size was set for longer ones). */
     rowTooShort: string;
@@ -367,7 +367,6 @@ export interface UiStrings {
     stepNeedFrame: string;
     stepNeedSound: string;
     stepFailedOn: string;
-    stepNeedOverlap: string;
     stepAfterBroken: string;
     stepOctaveBroken: string;
     entryChainBroken: string;
@@ -414,6 +413,8 @@ export interface UiStrings {
     dsCsvRead: string;
     dsUnmatched: string;
     hintUnmatched: string;
+    dsNotListed: string;
+    hintNotListed: string;
     dsUnreadable: string;
     hintUnreadable: string;
     dsExcluded: string;
@@ -435,6 +436,8 @@ export interface UiStrings {
     dsReasonRepeated: string;
     dsReasonNoRow: string;
     dsReasonUnreadable: string;
+    dsReasonTable: string;
+    dsReasonTableDetail: string;
     dsCsvRow: string;
     dsReason: string;
     dsComputing: string;
@@ -839,6 +842,9 @@ export interface UiStrings {
     clipBadgeTitle: string;
     clipBadgePossibleTitle: string;
     clipBadgeOverTitle: string;
+    /** The mark of a file that ends before the length its header says, on its row and its track. */
+    cutBadge: string;
+    cutBadgeTitle: string;
     peakLabel: string;
     calibrationBadgeUncalibratedHint: string;
     calibrationBadgeRawHint: string;
@@ -1076,6 +1082,8 @@ export interface UiStrings {
     tilesCannotPlay: string;
     tilesNothingShown: string;
     nothingInFrame: string;
+    /** The recording ({name}) to go on with has no sound where the other one was: it is played from the start. */
+    nothingAtThisTime: string;
     tileLengthUnknown: string;
     /** The frame ▶ plays of every tile ({frame}: its stretch and band), on the button that takes it away. */
     /** What the mouse does on a tile, beside hintPictureDrag. */
@@ -1350,6 +1358,7 @@ export interface UiStrings {
     pyTooltipMissingDeps: string;
     pyTooltipMissingInterpreter: string;
     pyTooltipNoInterpreterRuns: string;
+    pyTooltipTooOld: string;
     pyTooltipPipUnavailable: string;
     pyTooltipCheckFailed: string;
     pyTooltipImporting: string;
@@ -1370,6 +1379,8 @@ export interface UiStrings {
     pyInterpreterNotFound: string;
     /** No candidate interpreter ran; {tried} lists each with why (pyCandidateNotFound, pyCandidateFailed). */
     pyNoInterpreterRuns: string;
+    /** As pyNoInterpreterRuns, where at least one ran but is older than {minimum} (listed as "Python 3.10.12"). */
+    pyTooOld: string;
     pyCandidateNotFound: string;
     pyCandidateFailed: string;
     pyPipUnavailable: string;
@@ -1575,7 +1586,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         settingsApplyHint: 'These recompute when you press Apply; the display below changes as you type.',
         reanalyzingStft: 'Recomputing STFT…',
         sourceChangedLane: 'The file changed after it was analysed',
-        rowTooLarge: 'Too long to draw',
+        rowTooLarge: 'Not enough memory and disk space to draw this',
         rowTooShort: 'Shorter than the FFT size: choose a smaller one (⚙)',
         rowDrawFailed: '— (could not be drawn)',
         reanalyzeChanged: 'Analyse again',
@@ -1748,7 +1759,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedFrame: '{op} cannot take the result before it. Move it or remove it.',
         stepNeedSound: '{op} measures a sound, and the result before it is a metric\'s values. Remove one of the two.',
         stepFailedOn: 'Failed on a file ({reason}). Change the step or remove it.',
-        stepNeedOverlap: 'its overlap must be 0 or 0.5: with another the time of each value is unknown',
         stepAfterBroken: 'The step before ({op}) cannot run, so this one cannot either.',
         stepOctaveBroken: "The steps cannot run, so the table's 1/3-octave values cannot be computed.",
         entryChainBroken: "The steps cannot run · the table keeps the previous chain's values",
@@ -1791,7 +1801,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCsvError: 'Could not read the CSV: {reason}',
         dsCsvRead: 'Read {name}: {matched} of {total} recordings matched',
         dsUnmatched: 'Unmatched {n}',
-        hintUnmatched: 'CSV rows and recordings that did not match, and recordings that could not be read',
+        hintUnmatched: 'CSV rows and recordings that did not match, and files of the folder that are no row of the table',
+        dsNotListed: 'Not listed {n}',
+        hintNotListed: 'Files of the folder that are no row of the table, and why',
         dsUnreadable: 'Unreadable {n}',
         hintUnreadable: 'Recordings that could not be read',
         dsExcluded: 'Excluded {n}',
@@ -1811,6 +1823,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonRepeated: 'Repeated, not used',
         dsReasonNoRow: 'No CSV row',
         dsReasonUnreadable: 'Unreadable',
+        dsReasonTable: 'A table of values',
+        dsReasonTableDetail: 'A CSV recording has evenly spaced times in seconds in its first column and numbers in every other one. To use these values: Add, then "A CSV of values".',
         dsCsvRow: 'CSV row {n}',
         dsReason: 'Reason',
         dsComputing: 'Computing {done} / {n}',
@@ -2166,6 +2180,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         clipBadgeTitle: 'Clipped: {n} samples of a channel are at full scale (3 or more)',
         clipBadgePossibleTitle: 'Possibly clipped: {n} of a channel\'s samples at full scale (3 or more is CLIP)',
         clipBadgeOverTitle: 'Goes over 1 (full scale): {n} samples of a channel. A float file can hold them; playback or a 16-bit file cuts them',
+        cutBadge: 'Cut off',
+        cutBadgeTitle: 'The file ends early: {seconds} s of the {declared} s its header says. The copy or the recording may have stopped halfway',
         peakLabel: 'Max',
         calibrationBadgeUncalibratedHint: 'Uncalibrated full scale (dBFS)',
         calibrationBadgeRawHint: 'Uncalibrated raw input units (dB re 1 input unit)',
@@ -2213,7 +2229,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeCompare: 'In Compare playback keeps to the region (its chip in the step bar, the frame in Tracks); without one it plays the whole recording.',
         roleBarLabel: 'Roles',
         roleBarCompare: '＋ Compare',
-        hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops)',
+        hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops). While another recording plays, it goes on from the same time',
         hintRoleBarEmpty: 'Role {slot} ({role}) is empty. Press to give it to the chosen recording',
         roleBarNoChosen: 'Pick a recording first (a row, a tile or a track): the role goes to it.',
         playBarDetails: 'Details',
@@ -2373,6 +2389,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} has no sound in the time shown',
         tileLengthUnknown: '{name}: its length could not be read, so the frame\'s time could not be cut from it',
         nothingInFrame: '{name} has no sound in the frame\'s time',
+        nothingAtThisTime: '{name} has no sound at this time: played from the start',
         hintTileClick: 'Click: pick the recording',
         hintTileClickPlays: 'Click: pick the recording and play it, again stops it (inside the frame: play the frame from there)',
         hintTileDoubleClick: 'Double-click: larger view',
@@ -2623,6 +2640,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyTooltipMissingDeps: 'Python packages are missing or incompatible. Click to select an environment or install them.',
         pyTooltipMissingInterpreter: 'The Python interpreter was not found. Click to select another environment.',
         pyTooltipNoInterpreterRuns: 'No Python interpreter could be run. Click to select an environment.',
+        pyTooltipTooOld: 'Python {minimum} or later is needed. Click to select an environment.',
         pyTooltipPipUnavailable: 'pip is not available in this environment. Click to select another environment.',
         pyTooltipCheckFailed: 'The Python environment check failed. Click to select another environment.',
         pyTooltipImporting: 'Importing the Python analysis modules in the background.',
@@ -2636,12 +2654,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPickWorkspaceVenv: 'Virtual environment in this workspace',
         pyPickCurrent: 'Current',
         pyPickOther: 'Other',
-        pyPickCreateVenv: '$(add) Create .venv and install packages',
+        pyPickCreateVenv: 'Create .venv and install packages',
         pyPickCreateVenvDetail: 'Runs python -m venv .venv in the workspace and installs the required packages',
-        pyPickBrowse: '$(folder) Browse...',
+        pyPickBrowse: 'Browse...',
         pyPickBrowseOpenLabel: 'Select Python environment',
         pyInterpreterNotFound: 'Python interpreter not found: {command}. Select an environment, or try the browser version, which needs no Python.',
         pyNoInterpreterRuns: 'No Python interpreter could be run. Tried: {tried}. Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.',
+        pyTooOld: 'WaveGaze Audio Analyzer needs Python {minimum} or later. Tried: {tried}. Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.',
         pyCandidateNotFound: 'not found',
         pyCandidateFailed: 'did not run: {detail}',
         pyPipUnavailable: 'pip is not available in {command}. Select another environment or create a .venv.',
@@ -2840,7 +2859,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         settingsApplyHint: 'ここは「適用」で再計算します。下の表示は入力するとすぐ変わります',
         reanalyzingStft: 'STFT を再計算中…',
         sourceChangedLane: 'ファイルが解析の後に変わりました',
-        rowTooLarge: '長すぎて描けません',
+        rowTooLarge: 'メモリとディスクの空きが足りず、描けません',
         rowTooShort: 'FFT サイズより短い録音です。小さいサイズを選んでください（⚙）',
         rowDrawFailed: '—（描けませんでした）',
         reanalyzeChanged: '解析し直す',
@@ -3013,7 +3032,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedFrame: '{op} は前の手順の結果に使えません。動かすか、削除してください',
         stepNeedSound: '{op} は音から計算する手順です。前の結果は音ではなく測った値なので、どちらかを削除してください',
         stepFailedOn: 'ファイルで失敗（{reason}）。設定を変えるか、この手順を削除してください',
-        stepNeedOverlap: '重なり（overlap）は 0 か 0.5 にしてください。ほかの値では、どの時刻の値か決められません',
         stepAfterBroken: '前の手順（{op}）が成立しないので表示できません',
         stepOctaveBroken: '手順が成立しないので、表の 1/3 oct の値を計算できません',
         entryChainBroken: '手順が成立しません · 表は前の手順の値です',
@@ -3056,7 +3074,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCsvError: 'CSV を読めませんでした：{reason}',
         dsCsvRead: '{name} を読みました：{total} 本中 {matched} 本が対応',
         dsUnmatched: '対応なし {n}',
-        hintUnmatched: 'CSV と対応しなかった行と録音、読めなかった録音',
+        hintUnmatched: 'CSV と対応しなかった行と録音、フォルダにあって一覧に出していないファイル',
+        dsNotListed: '一覧にない {n}',
+        hintNotListed: 'フォルダにあって一覧に出していないファイルと、その理由',
         dsUnreadable: '読めない {n}',
         hintUnreadable: '読めなかった録音',
         dsExcluded: '除外 {n}',
@@ -3076,6 +3096,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonRepeated: '重複で不採用',
         dsReasonNoRow: '属性なし',
         dsReasonUnreadable: '読めない',
+        dsReasonTable: '数値の表',
+        dsReasonTableDetail: 'CSV の録音は、1 列目が等間隔の時刻（秒）、残りの列がすべて数です。この表の値を使うには「追加」の「録音の数値の CSV」で読み込みます。',
         dsCsvRow: 'CSV {n} 行目',
         dsReason: '理由',
         dsComputing: '計算中 {done} / {n}',
@@ -3431,6 +3453,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         clipBadgeTitle: '音割れ: 上限に達した点が 1 チャンネルに {n} 個 (3 個以上)',
         clipBadgePossibleTitle: '音割れの可能性: 上限に達した点が 1 チャンネルに {n} 個 (3 個以上で CLIP)',
         clipBadgeOverTitle: '1 (上限) を超えた点が 1 チャンネルに {n} 個。float のファイルは 1 を超える値も持てますが、再生や 16 bit での保存では切れます',
+        cutBadge: '途中まで',
+        cutBadgeTitle: 'ファイルが途中で終わっています。ヘッダーの長さ {declared} 秒のうち、{seconds} 秒しかありません。コピーか録音が途中で止まった可能性があります',
         peakLabel: '最大値',
         calibrationBadgeUncalibratedHint: '未校正のフルスケール (dBFS)',
         calibrationBadgeRawHint: '未校正の生の入力単位 (dB re 1 input unit)',
@@ -3478,7 +3502,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeCompare: '重ねるでは、区間（手順バーのチップ、並べるの枠）を鳴らします。区間がなければ録音全体です。',
         roleBarLabel: '役割',
         roleBarCompare: '＋ 比較',
-        hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）',
+        hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）。ほかの録音が鳴っている間に押すと、同じ時刻から続けます',
         hintRoleBarEmpty: '役割 {slot}（{role}）は空です。押すと、選んでいる録音に付けます',
         roleBarNoChosen: '先に録音を選んでください（行・タイル・トラック）。役割はその録音に付きます。',
         playBarDetails: '詳しく',
@@ -3638,6 +3662,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} は表示中の時間に録音がありません',
         tileLengthUnknown: '{name}: 録音の長さを読めないため、枠の時間を切り出せません',
         nothingInFrame: '{name} は枠の時間に録音がありません',
+        nothingAtThisTime: '{name} にはこの時刻の音がないので、始めから鳴らします',
         hintTileClick: 'クリック: 録音を選ぶ',
         hintTileClickPlays: 'クリック: 録音を選んで鳴らす、もう一度で止める（枠の中: 枠のそこから鳴らす）',
         hintTileDoubleClick: 'ダブルクリック: 大きく見る',
@@ -3888,6 +3913,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyTooltipMissingDeps: 'Python パッケージが不足しているか互換性がありません。クリックして環境を選択するかインストールします。',
         pyTooltipMissingInterpreter: 'Python インタープリターが見つかりません。クリックして別の環境を選択します。',
         pyTooltipNoInterpreterRuns: 'Python インタープリターを起動できませんでした。クリックして環境を選択します。',
+        pyTooltipTooOld: 'Python {minimum} 以降が必要です。クリックして環境を選択します。',
         pyTooltipPipUnavailable: 'この環境では pip を使えません。クリックして別の環境を選択します。',
         pyTooltipCheckFailed: 'Python 環境の確認に失敗しました。クリックして別の環境を選択します。',
         pyTooltipImporting: 'Python の解析モジュールをバックグラウンドで読み込んでいます。',
@@ -3901,12 +3927,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPickWorkspaceVenv: 'このワークスペースの仮想環境',
         pyPickCurrent: '現在の設定',
         pyPickOther: 'その他',
-        pyPickCreateVenv: '$(add) .venv を作成してパッケージをインストール',
+        pyPickCreateVenv: '.venv を作成してパッケージをインストール',
         pyPickCreateVenvDetail: 'ワークスペースで python -m venv .venv を実行し、必要なパッケージをインストールします',
-        pyPickBrowse: '$(folder) 参照...',
+        pyPickBrowse: '参照...',
         pyPickBrowseOpenLabel: 'Python 環境を選択',
         pyInterpreterNotFound: 'Python インタープリターが見つかりません: {command}。環境を選択するか、Python 不要のブラウザ版で試せます。',
         pyNoInterpreterRuns: 'Python インタープリターを起動できませんでした。試したもの: {tried}。audioWandasAnalyzer.pythonCommand に Python 環境フォルダかインタープリターを設定するか（「環境を選択」で設定できます）、Python 不要のブラウザ版で試せます。',
+        pyTooOld: 'WaveGaze Audio Analyzer には Python {minimum} 以降が必要です。試したもの: {tried}。audioWandasAnalyzer.pythonCommand に Python 環境フォルダかインタープリターを設定するか（「環境を選択」で設定できます）、Python 不要のブラウザ版で試せます。',
         pyCandidateNotFound: '見つかりません',
         pyCandidateFailed: '起動できません: {detail}',
         pyPipUnavailable: '{command} では pip を使えません。別の環境を選択するか .venv を作成してください。',

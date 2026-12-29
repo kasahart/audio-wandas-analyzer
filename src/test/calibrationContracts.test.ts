@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { isConfigureCalibrationMessage } from '../shared/utils/audioTarget';
+import { cutBadgeHtml } from '../webview/runtime/common/cutBadge';
 import { calibrationBadgeHtml, calibrationRequest, calibrationSummary, channelMetricSummaryHtml, clipBadgeHtml, peakText } from '../webview/runtime/tracks/calibrationDecorations';
 import type { ComparisonTrackState } from '../webview/runtime/common/types';
 import { BackendRequestError } from '../shared/protocol/backendProtocol';
@@ -187,9 +188,12 @@ function loadCalibrationStoreWith(vscodeMock: unknown): typeof import('../extens
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
     const originalLoad = NodeModule._load;
-    const modulePath = require.resolve('../extension/calibrationStore');
-    const cached = require.cache[modulePath];
-    delete require.cache[modulePath];
+    const kept = ['calibrationStore', 'notify'].map(name => {
+        const modulePath = require.resolve(`../extension/${name}`);
+        const cached = require.cache[modulePath];
+        delete require.cache[modulePath];
+        return { modulePath, cached };
+    });
     NodeModule._load = function(request, parent, isMain): unknown {
         if (request === 'vscode') return vscodeMock;
         return originalLoad.call(this, request, parent, isMain);
@@ -199,7 +203,7 @@ function loadCalibrationStoreWith(vscodeMock: unknown): typeof import('../extens
         return require('../extension/calibrationStore') as typeof import('../extension/calibrationStore');
     } finally {
         NodeModule._load = originalLoad;
-        if (cached) require.cache[modulePath] = cached; else delete require.cache[modulePath];
+        for (const { modulePath, cached } of kept) if (cached) require.cache[modulePath] = cached; else delete require.cache[modulePath];
     }
 }
 
@@ -744,6 +748,8 @@ test('the calibration command follows the panel in front, its live results and r
         } };
         return originalLoad.call(this, request, parent, isMain);
     };
+    // notify.ts may have been loaded by an earlier test with another vscode.
+    delete require.cache[require.resolve('../extension/notify')];
     let runtime: typeof import('../extension/calibrationPanelRuntime');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     try { runtime = require('../extension/calibrationPanelRuntime'); }
@@ -981,4 +987,10 @@ test('an analysis tells the policy the content it read, under a stored calibrati
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(told, [['/tmp/a.wav', profile, 'sha256:read'], ['/tmp/a.wav', undefined, 'sha256:read']],
         'Rule: the content an analysis read binds the profile it applied, and is told under no calibration too, since a later calibration is compared with it (#901). Fix: AnalysisClient.analyzeWithContext calls contextPolicy.analysed after every analysis that names its content');
+});
+
+test('a file that ends before its header says has a mark that says both lengths; any other has none', () => {
+    assert.equal(cutBadgeHtml(2, undefined, STR), '');
+    assert.match(cutBadgeHtml(1, 2, STR), /1\.00 s of the 2\.00 s[^>]*>Cut off</);
+    assert.match(cutBadgeHtml(1, 2, getStrings('ja')), /2\.00 秒のうち、1\.00 秒/);
 });

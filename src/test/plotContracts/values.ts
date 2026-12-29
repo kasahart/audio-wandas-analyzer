@@ -28,6 +28,8 @@ export const VALUE_HELPERS: readonly string[] = [
 
 /** Functions that write a number nobody reads as a value of a chart, each with why. */
 export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
+    'src/shared/analysis/audioHeader.ts:wavLength': 'the reason a file whose header was never finished cannot be used, with about how long it is: words, no chart\'s value',
+    'src/webview/runtime/common/cutBadge.ts:text': 'the two lengths in the hint of the mark of a file that ends early: said beside the table\'s own length, no chart\'s value',
     'src/webview/runtime/entry/entryRuntime.ts:writeDistNote': 'how many recordings the distribution has in view, when too many to show as pictures: a count, no measured value',
     'src/webview/runtime/compare/stageStack.ts:writeMissing': 'the recordings not in the picture laid over one another: their names, and the number of the role one takes (R6)',
     'src/webview/runtime/arrange/arrangeTravel.ts:words': 'the number of a recording\'s role (0–3) on its sheet while it goes from one arrangement to another, beside its name and its value exactly as the table wrote them (EntryTile.value); it computes and formats no value',

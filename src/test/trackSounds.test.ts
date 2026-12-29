@@ -29,8 +29,8 @@ function mount() {
         invalidateSpectrumRequests: () => undefined, scheduleRender: () => undefined, refreshSpectrum: () => undefined,
         requestAnimationFrame: callback => { page.frame = callback; return 1; }, cancelAnimationFrame: () => undefined,
         band: () => ({ heard: () => null, sounding: () => undefined }), region: () => page.region,
-        tile: () => ({ playing: () => page.tile, soundingAt: () => page.tileAt, stopSound() { if (page.tile) calls.push('tile stops'); page.tile = null; } }),
-        say: text => { calls.push(text); }, failed: text => { calls.push(text); }, syncBar: () => undefined, fileChanged: () => { calls.push('file'); },
+        tile: () => ({ playing: () => page.tile, soundingAt: () => page.tileAt, placeAt: () => page.tileAt, stopSound() { if (page.tile) calls.push('tile stops'); page.tile = null; } }),
+        offsetOf: path => (path === '/b.wav' ? 10 : 0), say: text => { calls.push(text); }, failed: text => { calls.push(text); }, syncBar: () => undefined, fileChanged: () => { calls.push('file'); },
     });
     sounds.attach();
     sounds.syncButtons();
@@ -70,6 +70,33 @@ test('the position written is of what sounds: a tile\'s while one plays, and a p
     page.tile = null;
     sounds.syncFile();
     assert.equal(position(), '▶ 0:01.50');
+});
+
+test('a track heard in place of another, or of a tile, goes on at the time they share, their offsets counted', () => {
+    const rule = 'Rule: a role pressed while another recording sounds goes on at the time as aligned in the figure (docs/display-rules.md R1). Fix: src/webview/runtime/tracks/trackSounds.ts sharedTime / playInstead';
+    const { document, store, sounds, a, b, page, calls } = mount();
+    const audio = (index: number) => document.querySelector<HTMLAudioElement>(`#track-audio-${index}`)!;
+    store.require(b).runtime.offsetSeconds = 3;
+    assert.equal(sounds.sharedTime(), null);
+    sounds.player.toggle(a);
+    audio(0).currentTime = 5;
+    assert.ok(Math.abs(sounds.sharedTime()! - 5) < 1e-9);
+    sounds.playInstead(b, sounds.sharedTime()!);
+    assert.ok(Math.abs(audio(1).currentTime - 2) < 1e-9, rule);
+    assert.deepEqual([audio(0).paused, sounds.sounding()], [true, b]);
+    calls.length = 0;
+    // Past the end of the first: it has no sound there.
+    audio(1).currentTime = 8;
+    sounds.playInstead(a, sounds.sharedTime()!);
+    assert.equal(audio(0).currentTime, 0);
+    assert.ok(calls.includes('a.wav has no sound at this time: played from the start'), rule);
+    // A tile of the moved recording (10 s, as the page says) sounds: the shared time counts it.
+    sounds.player.stop(a);
+    Object.assign(page, { tile: '/b.wav', tileAt: 0.5 });
+    assert.equal(sounds.sharedTime(), 10.5);
+    sounds.playInstead(b, 10.5);
+    assert.ok(Math.abs(audio(1).currentTime - 7.5) < 1e-9, rule);
+    assert.equal(page.tile, null);
 });
 
 test('a recording none of which is in the region plays nothing, and the page says why', () => {

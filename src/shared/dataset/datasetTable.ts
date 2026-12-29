@@ -61,6 +61,9 @@ export function recordingKey(filePath: string, rootPath: string): string {
     return root && path.startsWith(root + '/') ? path.slice(root.length + 1) : path.slice(path.lastIndexOf('/') + 1);
 }
 
+/** How many levels of subfolders the files lie in. */
+export const folderLevels = (filePaths: readonly string[], rootPath: string): number => filePaths.reduce((most, path) => Math.max(most, recordingKey(path, rootPath).split('/').length - 1), 0);
+
 /** Matches the CSV's rows to the recordings by asd-insight's rule; the first row for a recording wins. */
 export function matchCsv(csv: DatasetCsv, filePaths: readonly string[], rootPath: string): CsvMatch {
     const files = new Map(filePaths.map(filePath => [recordingKey(filePath, rootPath), filePath]));
@@ -98,9 +101,10 @@ export interface DatasetRow {
 
 /**
  * A row's file information: the length and sample rate (the header's) and whether its channel has a calibration, with the
- * word the screen writes for that (`calibration`: what its cell shows and a filter's check list matches).
+ * word the screen writes for that (`calibration`: what its cell shows and a filter's check list matches). `declaredS`: the
+ * length the header says, where the file ends before it.
  */
-export interface FileInfo { durationS?: number; sampleRate?: number; calibrated?: boolean; calibration?: string }
+export interface FileInfo { durationS?: number; declaredS?: number; sampleRate?: number; calibrated?: boolean; calibration?: string }
 /** The columns of a file's own information. */
 export type InfoId = 'duration' | 'fs' | 'calibration';
 export const INFO_COLUMNS: readonly InfoId[] = ['duration', 'fs', 'calibration'];

@@ -22,9 +22,7 @@ from transport.protocol_schema import DEFINITIONS, first_violation
 @pytest.fixture(autouse=True)
 def _empty_store():  # noqa: ANN202 - the kept lines are the process's one store: leave none for other tests
     yield
-    budget = STORE.budget
-    STORE.resize(0)
-    STORE.resize(budget)
+    STORE.clear()
 
 
 def _write(path: Path, amplitude: float = 0.25) -> Path:

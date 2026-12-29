@@ -63,3 +63,29 @@ test('a header asked for before the file was written again is not taken for the 
     assert.deepEqual(probe.start(['/a'], () => 'probe-2')?.filePaths, ['/a'],
         'Rule: an answer is of the version it was asked under (docs/plot-layers.md, layer 1). Fix: the version take() keeps in src/webview/runtime/entry/entryHeaders.ts');
 });
+
+test('a CSV is listed once its first rows are read as a recording, a table never, and one whose reading was stopped as the other files not read are', () => {
+    let version = 0;
+    const probe = createHeaderProbe(() => version);
+    const listed = (): string[] => ['/a.wav', '/s.csv', '/t.csv'].filter(probe.isRecording);
+    assert.deepEqual(listed(), ['/a.wav'], 'nothing is read yet: a CSV may be a table');
+    probe.start(['/a.wav', '/s.csv', '/t.csv'], () => 'p1');
+    probe.take({ type: 'entry-probe-result', requestId: 'p1', filePath: '/s.csv', channels: 2 });
+    probe.take({ type: 'entry-probe-result', requestId: 'p1', filePath: '/t.csv', table: true });
+    probe.take({ type: 'entry-probe-result', requestId: 'p1', filePath: '/a.wav', channels: 1 });
+    probe.take({ type: 'entry-probe-done', requestId: 'p1' });
+    assert.deepEqual(listed(), ['/a.wav', '/s.csv']);
+    assert.equal(probe.isTable('/t.csv'), true);
+    assert.equal(probe.start(['/a.wav', '/s.csv', '/t.csv'], () => 'p2'), null, 'a table is read: not asked for again');
+    // Written again, each as the other.
+    version = 1;
+    probe.start(['/s.csv', '/t.csv'], () => 'p3');
+    probe.take({ type: 'entry-probe-result', requestId: 'p3', filePath: '/s.csv', table: true });
+    probe.take({ type: 'entry-probe-result', requestId: 'p3', filePath: '/t.csv', channels: 3 });
+    assert.deepEqual(listed(), ['/a.wav', '/t.csv']);
+    assert.equal(probe.channels.has('/s.csv'), false, 'a table has no channels');
+    probe.clear();
+    probe.start(['/s.csv'], () => 'p4');
+    probe.cancel();
+    assert.deepEqual(listed(), ['/a.wav', '/s.csv', '/t.csv']);
+});

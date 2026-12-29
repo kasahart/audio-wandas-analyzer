@@ -36,7 +36,7 @@ test('a folder opened is answered with the host\'s Recipe and the folder\'s stor
         scan: async () => { reached.push('scan'); return { ok: false, reason: 'x' }; },
         figure: async () => { reached.push('figure'); return {}; },
         readFile: async () => { reached.push('readFile'); return new Uint8Array(); },
-        readHead: async () => { reached.push('readHead'); return new Uint8Array(); },
+        readHead: async () => { reached.push('readHead'); return { bytes: new Uint8Array(), size: 0 }; },
         recipe: async () => recipe,
         read: (key: string) => store.get(key),
         write: () => { reached.push('write'); },

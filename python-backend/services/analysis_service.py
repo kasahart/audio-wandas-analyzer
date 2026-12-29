@@ -105,17 +105,22 @@ class RegionPeakResult(TypedDict):
     peak: float
 
 
-class WavLoopExportResult(TypedDict):
+class WavSound(TypedDict, total=False):
+    """A WAV: at the path the host named for it, or in the answer when it named none."""
+
+    wavPath: str
     wavBase64: str
+
+
+class WavLoopExportResult(WavSound):
     sampleRate: int
     #: Where the samples written lie in the recording (s); the file's name says it.
     startSeconds: float
     durationSeconds: float
 
 
-class BandAudioResult(TypedDict):
-    #: The stretch as a WAV of 32-bit floats (the samples as the file holds them, through the band only).
-    wavBase64: str
+class BandAudioResult(WavSound):
+    #: The stretch is a WAV of 32-bit floats (the samples as the file holds them, through the band only).
     sampleRate: int
     #: Where the stretch starts in the file, and how long it is (seconds of the file's own time).
     startSeconds: float
@@ -155,6 +160,15 @@ _MIN_BAND_SLICE_SAMPLES = 64
 PEAK_MIN_PROMINENCE_DB = 15.0
 PEAK_COUNT = 8
 PEAK_OVER_MEDIAN_DB = 20.0
+
+
+def _wav(data: np.ndarray, rate: int, subtype: str, path: str | None) -> WavSound:
+    if path is not None:
+        sf.write(path, data, rate, format="WAV", subtype=subtype)
+        return {"wavPath": path}
+    buffer = io.BytesIO()
+    sf.write(buffer, data, rate, format="WAV", subtype=subtype)
+    return {"wavBase64": base64.b64encode(buffer.getvalue()).decode("ascii")}
 
 
 def spectral_peaks(levels_db: np.ndarray, freqs: np.ndarray) -> tuple[int, ...]:
@@ -305,6 +319,10 @@ class AnalysisService:
             calibration_profile=resolved,
             raw_peaks=cached.source_peaks,
         )
+        # (Longer by a sample at least: a file cut inside its last sample lacks nothing that could be read.)
+        declared = cached.declared_seconds
+        if declared is not None and declared - result["durationSeconds"] > 1 / result["sampleRateHz"]:
+            result["declaredSeconds"] = declared
         result["analysisRevision"] = _analysis_revision(analysis_revision)
         result["sourceVersion"] = cached.version
         result["sourceContentId"] = cached.content_id
@@ -1156,6 +1174,7 @@ class AnalysisService:
         *,
         start_norm: float,
         end_norm: float,
+        wav_path: str | None = None,
     ) -> WavLoopExportResult:
         cached = self.engine.get_file(file_path)
         sample_rate = max(1, round(cached.frame.sampling_rate))
@@ -1170,10 +1189,8 @@ class AnalysisService:
 
         range_frame = cached.frame[:, start_sample:end_sample]
         data = channels_first(range_frame.data, cached.frame.n_channels, frame_count).T
-        buffer = io.BytesIO()
-        sf.write(buffer, data, sample_rate, format="WAV", subtype="PCM_16")
         return {
-            "wavBase64": base64.b64encode(buffer.getvalue()).decode("ascii"),
+            **_wav(data, sample_rate, "PCM_16", wav_path),
             "sampleRate": sample_rate,
             "startSeconds": start_sample / float(cached.frame.sampling_rate),
             "durationSeconds": frame_count / float(cached.frame.sampling_rate),
@@ -1188,6 +1205,7 @@ class AnalysisService:
         low_hz: float,
         high_hz: float,
         source_version: object = None,
+        wav_path: str | None = None,
     ) -> BandAudioResult:
         """A stretch of the recording (the file's 0..1) as it sounds through one frequency band, for listening: the
         file's own samples, uncalibrated as it plays them, through wandas' Butterworth band-pass filter (zero phase).
@@ -1218,10 +1236,8 @@ class AnalysisService:
         except ValueError as error:
             # The zero-phase filter needs a few dozen samples on each side; a stretch of a handful has none to spare.
             raise InputError(f"The stretch to listen to ({count} samples) is too short to filter") from error
-        buffer = io.BytesIO()
-        sf.write(buffer, np.asarray(data, dtype=np.float32), max(1, round(rate)), format="WAV", subtype="FLOAT")
         return {
-            "wavBase64": base64.b64encode(buffer.getvalue()).decode("ascii"),
+            **_wav(np.asarray(data, dtype=np.float32), max(1, round(rate)), "FLOAT", wav_path),
             "sampleRate": max(1, round(rate)),
             "startSeconds": start_sample / rate,
             "durationSeconds": count / rate,

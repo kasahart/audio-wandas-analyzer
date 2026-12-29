@@ -824,6 +824,56 @@ test('a frequency range typed on a low-rate tile\'s own axis, up to its top, hol
     }
 });
 
+test('a role pressed while another tile sounds goes on from the same time; one too short for it plays from the start and says so (R1)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    const SAME = 'Rule: a role pressed while another recording sounds goes on from the same time (docs/display-rules.md R1). Fix: playSlot / begin in src/webview/runtime/tiles/tilePanel.ts';
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-instead-'));
+    const lengths = [2, 1];
+    const files: ScannedFile[] = lengths.map((seconds, index) => {
+        const filePath = path.join(root, `s_${index + 1}.wav`);
+        writeFileSync(filePath, wav(0.1, 500 + 200 * index, RATE, 1, seconds));
+        return { filePath, result: { ok: true, input: { channels: [{}], durationS: seconds, fs: RATE } } };
+    });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const address = (file: string): string => `data:audio/wav;base64,${readFileSync(file).toString('base64')}`;
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: address });
+    const sound = page.locator('audio[data-tiles-sound]');
+    const source = (): Promise<string> => sound.evaluate(element => element.getAttribute('src') ?? '');
+    const put = async (seconds: number): Promise<void> => {
+        await expect.poll(() => sound.evaluate(element => (element as HTMLAudioElement).readyState)).toBeGreaterThan(0);
+        await sound.evaluate((element, at) => { (element as HTMLAudioElement).currentTime = at; }, seconds);
+    };
+    const roles = page.locator('#bottom-controls [data-action="role-chip"]');
+    try {
+        await showView(page, 'tiles');
+        await expect.poll(async () => (await tilesSeen(page)).length === 2 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
+        for (const index of [0, 1]) {
+            await page.locator(`.entry-tile[data-key^="${files[index].filePath}"] [data-tile-caption]`).click();
+            await page.keyboard.press(String(index));
+        }
+        await roles.nth(0).click();
+        await put(0.5);
+        await roles.nth(1).click();
+        await expect(roles.nth(1)).toHaveAttribute('aria-pressed', 'true');
+        expect(await source(), SAME).toBe(`${address(files[1].filePath)}#t=0.5`);
+        await put(0.75);
+        await roles.nth(0).click();
+        expect(await source(), SAME).toBe(`${address(files[0].filePath)}#t=0.75`);
+        await put(1.5);
+        await roles.nth(1).click();
+        expect(await source(), SAME).toBe(address(files[1].filePath));
+        await expect.poll(() => page.locator('#a11y-announce').evaluate(element => element.textContent ?? ''), SAME).toContain(STR.nothingAtThisTime.replace('{name}', '').trim());
+        await roles.nth(1).click();
+        await expect(page.locator('.entry-tile.is-playing'), 'the role that sounds stops').toHaveCount(0);
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
 test('a tile plays only the time shown; a filled role plays from its chip in the bar at the bottom, the picked tile staying and nothing following', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
