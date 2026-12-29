@@ -20,7 +20,8 @@ leq = 20 * np.log10(frame.a_weighting().rms[0] / frame.channels[0].ref)
 settled = spl.data[..., int(spl.sampling_rate):]  # Fast の出力は 0 から立ち上がるので、始めの 1 秒を Lmin から除く
 print(f"Leq:  {leq:.1f} dB(A)")
 print(f"Lmax: {np.max(spl.data):.1f} dB(A)")
-print(f"Lmin: {np.min(settled):.1f} dB(A)")
+if settled.size:  # 1 秒以下の録音からは Lmin を求めない
+    print(f"Lmin: {np.min(settled):.1f} dB(A)")
 
 # 時系列プロット
 spl.plot(title="Sound Pressure Level [dB(A)]")
