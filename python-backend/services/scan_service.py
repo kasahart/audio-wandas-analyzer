@@ -120,6 +120,9 @@ class ScanInput(TypedDict):
     region: NotRequired[ScanRegionEcho | None]
     #: Scanned against the base slot's recording: the status of the base channel the pair is made with.
     baseCalibrationStatus: NotRequired[CalibrationStatus]
+    #: Scanned against the base slot's recording: that recording as it was read for the pair (its level is of the
+    #: channel the pair is made with). It is asked for in no scan of its own.
+    base: NotRequired[ScanInput]
     #: The file's content as read (``CachedAnalysis.content_id``); absent where it is not known.
     sourceContentId: NotRequired[str]
 
@@ -688,7 +691,10 @@ def scan_cached(
         # The content scanned, so the host binds a calibration stored before contents were named to it (#901).
         described["sourceContentId"] = cached.content_id
     if reference is not None:
-        described["baseCalibrationStatus"] = _reference_status(reference)
+        base_read = _reference_input(reference)
+        described["baseCalibrationStatus"] = "uncalibrated" if base_read is None else base_read["calibrationStatus"]
+        if base_read is not None:
+            described["base"] = base_read
     known = {*plans["upstream"], plans["region"].output, *(step for step, _ in plans["steps"])}
     # The step's full-resolution values are kept under this key for the comparison's medians and differences.
     data_key = _data_key(cached, recipe, region, selected, calibration_profile, stage, reference, offset)
@@ -1042,21 +1048,37 @@ def _paired_upstream_step(
     return current
 
 
-def _reference_status(reference: tuple[CachedAnalysis, ScanReference]) -> CalibrationStatus:
-    """The calibration status of the base slot's channel a pair is made with (its Recipe's get_channel, else ch1)."""
+def _reference_input(reference: tuple[CachedAnalysis, ScanReference]) -> ScanInput | None:
+    """The base slot's recording as it was read. Its unit, reference and status are those of the channel a pair is
+    made with (its Recipe's get_channel, else ch1); None: it has no such channel, which the pair then fails on."""
     cached, described = reference
+    source = cached.frame
     resolved = resolve_calibration_profile(
-        described.get("calibration"),
-        cached.frame,
-        source_peaks=cached.source_peaks,
-        source_content_id=cached.content_id,
+        described.get("calibration"), source, source_peaks=cached.source_peaks, source_content_id=cached.content_id
     )
     try:
         index = int(_node_params(described["recipe"], CHANNEL_NODE).get("channel_idx", 0))  # type: ignore[call-overload]
     except Exception:  # noqa: BLE001 - a Recipe that names no channel pairs the base's first.
         index = 0
-    channels = resolved.channels
-    return channels[index].status if 0 <= index < len(channels) else "uncalibrated"
+    if not 0 <= index < source.n_channels:
+        return None
+    channel = resolved.apply(source).channels[index]
+    unit, ref, level_label = level_identity(channel.unit, channel.ref, channel.level_reference.label)
+    read: ScanInput = {
+        "id": cached.input_id,
+        "fs": int(round(float(source.sampling_rate))),
+        "channels": list(range(source.n_channels)),
+        "durationS": round(source.n_samples / float(source.sampling_rate), 6),
+        "unit": unit,
+        "ref": ref,
+        "levelReferenceLabel": level_label,
+        "calibrationStatus": resolved.channels[index].status,
+        "fullScale": has_full_scale(source, index),
+        "channelCalibration": [item.status for item in resolved.channels],
+    }
+    if cached.content_id:
+        read["sourceContentId"] = cached.content_id
+    return read
 
 
 def _reference_frame(

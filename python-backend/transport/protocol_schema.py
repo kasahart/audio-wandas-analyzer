@@ -1458,6 +1458,8 @@ DEFINITIONS: dict[str, Schema] = {
             # Scanned against the base slot's recording: the status of the base channel it is paired with, since
             # a pair's values are calibrated only when both of its sides are.
             "baseCalibrationStatus": {"type": "string", "enum": ["uncalibrated", "calibrated"]},
+            # The base slot's recording itself as it was read for the pair: no scan of its own answers for it.
+            "base": {"$ref": "#/$defs/ScanInput"},
             # The region the scan was asked for, its ends exactly as sent (null = the whole file).
             "region": {"anyOf": [{"$ref": "#/$defs/ScanRegion"}, _NULL]},
         },
