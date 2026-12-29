@@ -271,6 +271,7 @@ export interface UiStrings {
     reportPageTable: string;
     reportPageCsv: string;
     reportPageDefinitions: string;
+    reportPageManifest: string;
     reportPageMade: string;
     stepRegion: string;
     stepAll: string;
@@ -1680,7 +1681,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportPageFigure: 'The figure above.',
         reportPageTable: 'Every value of the figure’s lines.',
         reportPageCsv: 'The recordings and what each is compared with, as a table.',
-        reportPageDefinitions: 'What the comparison is of, for a program to read.',
+        reportPageDefinitions: 'What the comparison is of, with notes for whoever repeats it.',
+        reportPageManifest: 'The conditions for a program or an AI agent to read. Its name and keys are the same in every language.',
         reportPageMade: 'Written {when} by WaveGaze.',
         stepRegion: 'Region',
         stepAll: 'all',
@@ -2957,7 +2959,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportPageFigure: '上の図。',
         reportPageTable: '図の線のすべての値。',
         reportPageCsv: '録音と、それぞれの比べる相手の表。',
-        reportPageDefinitions: '何を比べたか（プログラムで読むため）。',
+        reportPageDefinitions: '何を比べたかと、計算し直すときの注意。',
+        reportPageManifest: 'プログラムや AI が読むための条件。名前と項目名は、どの言語でも同じです。',
         reportPageMade: 'WaveGaze が {when} に作成。',
         stepRegion: '区間',
         stepAll: '全体',

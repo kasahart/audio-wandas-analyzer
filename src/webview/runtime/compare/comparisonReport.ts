@@ -7,7 +7,7 @@ import { openedRecipe } from '../../../shared/recipe/recipeOpen';
 import { activeSlotReferenced, endsInEvents, recipeNodes, recipeSteps } from '../../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { ComparisonState } from '../../state/comparison';
-import type { ReportRow } from '../common/reportRow';
+import type { ReportRows } from '../common/reportRow';
 import type { StepBarStrings } from '../steps/stepBarModel';
 import { stepChipLabel } from '../steps/stepLabels';
 import { reportFiles, reportFolderName, reportRecipes, type ReportFile, type ReportInput, type ReportStrings } from './compareReport';
@@ -17,11 +17,9 @@ export interface ComparisonReportDeps {
     strings: ReportStrings & { reportSaved: string; stepRecipeName: string; stepsSaved: string; stepsSavedWithout: string; stepsSavedOneWay: string; stepsSavedEvents: string } & StepBarStrings;
     comparison: Pick<ComparisonState, 'slots'>;
     /** The table's words of the recordings, and its Recipe. */
-    entry: {
+    entry: ReportRows & {
         compareData(): { recipe?: RecipeDocument | null };
-        conditionColumns(): readonly string[];
         selection(): ReportInput['selection'];
-        reportRow(path: string, byGroup?: boolean, against?: string | null): ReportRow;
     };
     /** The Recipe the comparison runs. */
     runRecipe(): RecipeDocument | undefined;
@@ -36,7 +34,7 @@ export interface ComparisonReportDeps {
 export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackStageDeps, 'report' | 'saveRecipe'> {
     const { strings } = deps;
     type Asked = Parameters<NonNullable<TrackStageDeps['saveRecipe']>>;
-    const taken = (region: Asked[0], shown: Asked[1], runs?: Asked[2]): Omit<ReportInput, 'figure' | 'result'> => {
+    const taken = (region: Asked[0], shown: Asked[1], runs?: Asked[2]): Omit<ReportInput, 'figure' | 'result' | 'manifest'> => {
         const data = deps.entry.compareData();
         // What the comparison is of (its recordings, bases, region, chain, memos), taken now, at the click: every
         // row read here, none when the figure's exports come (the slots or the chain may be others by then).
@@ -53,7 +51,7 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
     };
     return {
         report(region, shown) {
-            const words = taken(region, shown);
+            const words = { ...taken(region, shown), manifest: { lines: shown.lines, appVersion: document.getElementById('app-version')?.textContent?.replace(/^v/u, '') || null, nameOf: (filePath: string) => deps.entry.nameBelow(filePath) } };
             // The figure on show as the figure service wrote it. No number is made here.
             return figure => {
                 const { folder, files } = reportFiles({ ...words, result: shown.result, figure }, strings);

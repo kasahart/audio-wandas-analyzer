@@ -24,7 +24,7 @@ import { channelOfRow, createEntryBase } from './entryBase';
 import { HostRequests } from '../common/hostRequests';
 import { LARGE_BASE } from '../common/unaskedLimit';
 import { runnableRecipe, stepLimits } from '../steps/stepBar';
-import type { ReportRow } from '../common/reportRow';
+import type { ReportRows } from '../common/reportRow';
 import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeChain, recipeKey, recipeNodes } from '../../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import { baseName, isMetadataCandidate } from '../../../shared/analysis/entryMetadata';
@@ -45,7 +45,7 @@ import {
     annotatedCsv, datasetRows, filteredRows, fileOfKey, folderLevels, groupOf as datasetGroupOf, isInfo, matchCsv, readDatasetCsv, tableCsv, valueOf, visibleRows,
     type ColumnId, type DatasetCsv, type DatasetFilter, type DatasetRow, type FileInfo, type GroupId, type InfoId, type ValueId,
     type ValueRange,
-    rowTitle,
+    recordingKey, rowTitle,
 } from '../../../shared/dataset/datasetTable';
 import { recordingTitles } from '../../../shared/dataset/recordingTitles';
 import { closesEntryDialog, filterChipText, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, baseOptionsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
@@ -204,7 +204,7 @@ export interface EntryScreenDeps {
     recordingColor?(filePath: string): string | undefined;
 }
 
-export interface EntryScreen {
+export interface EntryScreen extends ReportRows {
     /** Lists `filePaths` from the opened folder `rootPath`, below which tables name recordings by path; maximized unless told not to. */
     /** `csv`: an attribute CSV the folder brings, attached to it alone (else the CSV kept from last time comes back). */
     open(filePaths: string[], rootPath?: string, maximize?: boolean, csv?: { name: string; text: string }): void;
@@ -290,14 +290,6 @@ export interface EntryScreen {
     channelCount(line: string): number | undefined;
     /** The channel a line (a channel row's key or a file's path) is drawn with when `comparePath` is compared (null: its channels together). */
     stageChannel(path: string, comparePath: string | null, group?: boolean): number | null;
-    /** A compared recording as the report writes it: its name, value on show, memo, channel, base and condition cells. */
-    /**
-     * `byGroup`: the comparison measures against the group though slot 0 holds a recording (its B switch). `against`:
-     * the recording whose base the comparison's figure has (the active one's; every line of the figure shares it).
-     */
-    reportRow(path: string, byGroup?: boolean, against?: string | null): ReportRow;
-    /** The table's condition columns (the CSV's and the folders'), as the report heads them. */
-    conditionColumns(): string[];
     /** How much audio these files are and about how long reading them takes, by the lengths their headers say. */
     cost(paths: readonly string[]): { seconds: number; ms: number };
     /** A compared file's name (with its channel), its value on show and its memo. */
@@ -2040,6 +2032,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 cells: row ? [...columns.map(column => row.attributes?.[column] ?? ''), ...row.folders] : [],
             };
         },
+        nameBelow: filePath => recordingKey(filePath, rootPath),
         conditionColumns,
         rowInfo: path => rowInfo(path),
         cost: paths => readCost(paths, path => headers.info.get(path)?.durationS),
