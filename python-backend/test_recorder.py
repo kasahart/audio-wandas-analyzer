@@ -470,7 +470,7 @@ def test_a_take_of_more_than_two_channels_shows_each_channels_waveform_only() ->
 
 
 _TAKE_IN_ANOTHER_PROCESS = """
-import json, sys, time
+import json, os, sys, time
 sys.path.insert(0, sys.argv[1])
 from test_recorder import RATE, _sounddevice
 from services.recorder import Recorder
@@ -478,9 +478,11 @@ module, streams = _sounddevice()
 recorder = Recorder(lambda: module)
 opened = recorder.start("ALSA/Mic")
 streams[0].feed(1.0, 0.25)
-while recorder._take.blocks.qsize():
+# In the file, not only off the queue: the writing thread takes a block off it before it writes it.
+# (A block that cannot be written never gets there: the tests then say how much did.)
+until = time.monotonic() + 30
+while os.path.getsize(recorder._take.raw.name) < RATE * opened["channels"] * 4 and time.monotonic() < until:
     time.sleep(0.01)
-recorder._take.raw.flush()
 print(json.dumps(opened), flush=True)
 time.sleep(60)
 """

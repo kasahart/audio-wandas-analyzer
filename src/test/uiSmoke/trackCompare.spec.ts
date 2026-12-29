@@ -1590,6 +1590,35 @@ test('a region past the end of every recording says that none could be computed,
     await expect(message).not.toContainText(STR.stepNotDrawable.split('{frame}')[0].trim());
 });
 
+test('recordings too long for the free memory say so, also while they are asked again (#1350)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const STR = getStrings('en');
+    await openComparison(page, 'en', scanned, true);
+    const bar = page.locator('.track-stage-bar');
+    await pressStepTool(bar.locator('[data-step-id="node-0"]'), 'step-insert');
+    await bar.locator('.step-menu-item[data-op="wandas.audio.lowpass_filter"]').click();
+    await bar.locator('[data-step-hold="node-2"]').click();
+    await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
+    const refuse = async (): Promise<number> => {
+        const scans = await stageScans(page);
+        await page.evaluate(request => {
+            for (const filePath of request.filePaths) window.postMessage({ type: 'compare-scan-result', requestId: request.requestId, filePath, result: { ok: false, reason: 'not enough memory', misfit: 'no-memory' } }, '*');
+            window.postMessage({ type: 'compare-scan-done', requestId: request.requestId }, '*');
+        }, scans.at(-1)!);
+        return scans.length;
+    };
+    const message = page.locator('.track-stage [data-stage-message]');
+    const said = STR.stageNothingComputedWhy.replace('{why}', STR.stageNoMemory);
+    const asked = await refuse();
+    await expect(message).toHaveText(said);
+    // Asked again after the pause: the reason stays, over the retry and the next refusal.
+    await expect.poll(async () => (await stageScans(page)).length, { timeout: 15_000 }).toBeGreaterThan(asked);
+    expect((await stageScans(page)).at(-1)?.stage).toBe('node-2');
+    await expect(message).toHaveText(said);
+    await refuse();
+    await expect(message).toHaveText(said);
+});
+
 test('a recording of the folder that is not compared, too short or at another rate, takes no step out of the others\' comparison', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     // Listed first, 100 samples at 1 kHz: shorter than the average spectrum's FFT, its half rate under the lowpass's cutoff.
