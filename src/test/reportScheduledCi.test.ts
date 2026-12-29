@@ -12,12 +12,15 @@ const script = pathToFileURL(path.join(repoRoot, 'scripts', 'report-scheduled-ci
 const TITLE = 'The weekly CI run failed';
 
 interface Report { number?: number; title?: string; body?: string; comment?: string; close?: boolean }
-function reportOf(conclusion: string, openIssues: object[]): Report | null {
-    const run = { conclusion, created_at: '2026-12-28T11:39:23Z', html_url: 'https://example.test/run', head_sha: 'abc' };
+function runReport(conclusion: string | null, openIssues: object[], other = {}) {
+    const run = { id: 9, event: 'schedule', status: 'completed', conclusion, created_at: '2026-12-28T11:39:23Z', html_url: 'https://example.test/run', head_sha: 'abc', ...other };
     const jobs = [['verify (ubuntu-latest)', 'success'], ['verify (macos-latest)', 'cancelled'], ['deploy', 'skipped'], ['e2e', 'failure']]
         .map(([name, ended]) => ({ name, conclusion: conclusion === 'success' ? 'success' : ended, html_url: `https://example.test/${name}` }));
-    const done = spawnSync(process.execPath, ['--input-type=module', '-e', `import { reportOf } from ${JSON.stringify(script)};
+    return spawnSync(process.execPath, ['--input-type=module', '-e', `import { reportOf } from ${JSON.stringify(script)};
         console.log(JSON.stringify(reportOf(...${JSON.stringify([run, jobs, openIssues])})));`], { encoding: 'utf8' });
+}
+function reportOf(conclusion: string, openIssues: object[]): Report | null {
+    const done = runReport(conclusion, openIssues);
     assert.equal(done.status, 0, done.stderr);
     return JSON.parse(done.stdout) as Report | null;
 }
@@ -37,6 +40,14 @@ test('the next failure is said in the same issue, and the next pass closes it; a
     assert.match(again?.comment ?? '', /e2e/u);
     assert.deepEqual(reportOf('success', [ours]), { number: 7, comment: '[The run of 2026-12-28](https://example.test/run) passed.', close: true });
     assert.equal(reportOf('success', []), null);
+});
+
+test('a run named by hand that still runs, or is not a weekly one, is refused and neither opens nor closes an issue', () => {
+    const running = runReport(null, [], { status: 'in_progress' });
+    assert.deepEqual([running.status, running.stdout], [1, '']);
+    assert.match(running.stderr, /Run 9 is not a weekly run that has ended \(event schedule, status in_progress\)/u);
+    const pullRequest = runReport('success', [ours], { event: 'pull_request' });
+    assert.deepEqual([pullRequest.status, pullRequest.stdout], [1, '']);
 });
 
 test('the workflow reports the scheduled runs of CI only, and ci.yml asks for no more than reading', () => {

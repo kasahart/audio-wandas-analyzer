@@ -10,6 +10,10 @@ const OPENED_BY = 'github-actions[bot]';
 
 /** What to do about a run that ended: its conclusion, link and jobs, and the open issues. Null: nothing. */
 export function reportOf(run, jobs, openIssues) {
+    // A run named by hand can be any: one still running has no conclusion, and a pull request's says nothing of the weekly one.
+    if (run.event !== 'schedule' || run.status !== 'completed') {
+        throw new Error(`Run ${run.id} is not a weekly run that has ended (event ${run.event}, status ${run.status}).`);
+    }
     const open = openIssues.find(issue => issue.title === TITLE && issue.user.login === OPENED_BY && !issue.pull_request);
     const link = `[The run of ${run.created_at.slice(0, 10)}](${run.html_url})`;
     if (run.conclusion === 'success') return open ? { number: open.number, comment: `${link} passed.`, close: true } : null;
