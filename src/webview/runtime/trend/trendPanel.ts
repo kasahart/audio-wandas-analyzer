@@ -360,6 +360,14 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         });
     };
 
+    /** The update that was followed is gone (Python ended, a new one knows of none): Update is there again, and what it had written is read. */
+    const lost = (error?: unknown): void => {
+        updating = false;
+        showButtons();
+        if (error !== undefined) fail(error);
+        reread(error !== undefined);
+    };
+
     const follow = (build: SummaryStatusResult, mine = ++following): void => {
         if (!open || mine !== following) return;
         if (build.running) {
@@ -369,7 +377,10 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             if (timer !== undefined) window.clearTimeout(timer);
             timer = window.setTimeout(() => {
                 timer = undefined;
-                void ask('status').then(status => { if (status.build) follow(status.build, mine); }, fail);
+                void ask('status').then(status => {
+                    if (status.build) follow(status.build, mine);
+                    else if (open && mine === following) lost();
+                }, error => { if (open && mine === following) lost(error); });
             }, STATUS_MS);
             return;
         }
@@ -404,8 +415,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         void ask('status').then(status => {
             if (!open) return;
             if (status.build?.running || (updating && status.build)) follow(status.build);
-            else if (updating) { updating = false; showButtons(); reread(); }
-        }, () => undefined);
+            else if (updating) lost();
+        }, error => { if (open && updating) lost(error); });
     };
 
     const onClick = (event: Event): void => {
