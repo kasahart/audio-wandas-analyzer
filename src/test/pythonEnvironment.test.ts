@@ -1632,29 +1632,40 @@ test('two windows that create the shared environment at once: one makes it, the 
     assert.equal(infoMessages.filter(message => message.startsWith('The Python environment is being created already')).length, 1);
 });
 
-test('while another window works on the shared environment, this one says what to do, and installs nothing into it', async (t) => {
-    const { root, storagePath, shared, started, spawnImpl } = sharedStorage(t, () => checkOutput([]));
-    makeVenv(shared);
-    writeFileSync(`${shared}.lock`, 'another-computer\n1');
-    const busy = 'The Python environment is being created already, perhaps in another window. ';
-    for (const [workspacePythonCommand, said] of [[undefined, 'It is used here too when it is ready.'], ['.venv', 'This workspace has its own choice of Python: when the environment is ready, choose it here again.']] as const) {
-        const { pythonEnvironment, infoMessages, restore } = loadPythonEnvironmentModule({
+test('while another window works on the shared environment, this one installs nothing into it, and takes it up when it is ready', async (t) => {
+    const cases = [
+        { missing: [], workspacePythonCommand: undefined, took: { updates: [], reselected: 1 } },
+        { missing: [], workspacePythonCommand: '.venv', took: { updates: ['global', 'workspace'], reselected: 0 } },
+        // The setup in the other window failed: this one keeps what it has.
+        { missing: ['numpy>=2.0.2'], workspacePythonCommand: '.venv', took: { updates: [], reselected: 0 } },
+    ];
+    for (const { missing, workspacePythonCommand, took } of cases) {
+        const { root, storagePath, shared, started, spawnImpl } = sharedStorage(t, () => checkOutput(missing));
+        makeVenv(shared);
+        writeFileSync(`${shared}.lock`, 'another-computer\n1');
+        const { pythonEnvironment, infoMessages, updates, restore } = loadPythonEnvironmentModule({
             storagePath, spawnImpl, workspaceFolderRoot: root, currentPythonCommand: shared, workspacePythonCommand, showQuickPickResult: { action: 'shared' },
         });
+        let reselected = 0;
+        pythonEnvironment.onDidReselectPythonCommand(() => { reselected++; });
         try {
             await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
             assert.equal(await pythonEnvironment.installOptionalPackage('sounddevice'), false);
-            assert.deepEqual(infoMessages, [busy + said, 'Packages are being installed into the WaveGaze environment already, perhaps from another window. Try again when that is done.']);
+            assert.deepEqual(infoMessages, [
+                'The Python environment is being created already, perhaps in another window. It is used here too when it is ready.',
+                'Packages are being installed into the WaveGaze environment already, perhaps from another window. Try again when that is done.',
+            ]);
+            assert.deepEqual([started, updates, reselected], [[], [], 0], 'nothing while it is held');
+            rmSync(`${shared}.lock`);
+            for (let index = 0; index < 300 && !started.length; index++) { await new Promise(resolve => setTimeout(resolve, 10)); }
+            await settle();
+            assert.deepEqual({ updates: updates.map(({ target }) => target), reselected }, took);
+            assert.equal(await pythonEnvironment.installOptionalPackage('sounddevice'), true);
+            assert.deepEqual([started, existsSync(`${shared}.lock`)], [['shared check', 'shared pip'], false]);
         } finally {
             restore();
         }
     }
-    assert.deepEqual(started, []);
-    rmSync(`${shared}.lock`);
-    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({ storagePath, spawnImpl, currentPythonCommand: shared });
-    t.after(restore);
-    assert.equal(await pythonEnvironment.installOptionalPackage('sounddevice'), true);
-    assert.deepEqual([started, existsSync(`${shared}.lock`)], [['shared pip'], false]);
 });
 
 test('a cancelled creation of the shared environment leaves nothing behind and can be repeated', async (t) => {

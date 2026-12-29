@@ -1402,8 +1402,6 @@ export interface UiStrings {
     pyPickSharedDescription: string;
     pyPickCreateSharedDetail: string;
     pySharedBusy: string;
-    /** The same where this workspace's own choice of Python hides the user setting that the other window stores. */
-    pySharedBusyAgain: string;
     pySharedInstalling: string;
     pyVenvMoved: string;
     pyBtnSelect: string;
@@ -2697,7 +2695,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPickSharedDescription: 'Used for every folder',
         pyPickCreateSharedDetail: 'Made once in the extension\'s own storage and used for every folder',
         pySharedBusy: 'The Python environment is being created already, perhaps in another window. It is used here too when it is ready.',
-        pySharedBusyAgain: 'The Python environment is being created already, perhaps in another window. This workspace has its own choice of Python: when the environment is ready, choose it here again.',
         pySharedInstalling: 'Packages are being installed into the WaveGaze environment already, perhaps from another window. Try again when that is done.',
         pyVenvMoved: 'This Python wrote the environment to another place than {path} (Python from the Microsoft Store does). Install Python from python.org, or create a .venv in the folder you have open (Select Environment).',
         pyBtnSelect: 'Select Environment',
@@ -3983,7 +3980,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPickSharedDescription: 'どのフォルダでも使います',
         pyPickCreateSharedDetail: '拡張機能の保存場所に 1 回だけ作り、どのフォルダでも使います',
         pySharedBusy: 'Python の環境は、いま作成中です（別のウィンドウのこともあります）。できあがると、ここでも使います。',
-        pySharedBusyAgain: 'Python の環境は、いま作成中です（別のウィンドウのこともあります）。このワークスペースでは別の Python を選んであるので、できあがったら、ここでもう一度選んでください。',
         pySharedInstalling: 'WaveGaze の環境に、いまパッケージをインストール中です（別のウィンドウのこともあります）。終わってから、もう一度試してください。',
         pyVenvMoved: 'この Python は {path} とは別の場所に環境を作りました（Microsoft Store の Python で起こります）。python.org の Python を入れるか、「環境を選択」で、開いているフォルダに .venv を作ってください。',
         pyBtnSelect: '環境を選択',

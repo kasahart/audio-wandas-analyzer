@@ -19,7 +19,7 @@ import {
     type PythonProbeFailure,
 } from './pythonInterpreter';
 import { pickItem, showError, showInformation, showWarning, withProgress, type PickItem } from './notify';
-import { takeSetupLock } from './setupLock';
+import { setupLockFree, takeSetupLock } from './setupLock';
 
 export { resolvePythonCommand };
 
@@ -406,6 +406,8 @@ export class PythonEnvironment implements vscode.Disposable {
     private readonly pythonEnvironmentStateEmitter = new vscode.EventEmitter<PythonEnvironmentState>();
     private currentPythonEnvironmentState: PythonEnvironmentState | undefined;
     private latestDependencyCheckRequestId = 0;
+    /** This window waits for another that works on the shared environment (useSharedWhenReady). */
+    private waitingForShared = false;
     /** The candidate the last check found running, for the selection it was found for (getPythonCommand). */
     private found: { selection: string; candidate: PythonInvocation } | undefined;
     readonly onDidChangePythonEnvironmentState = this.pythonEnvironmentStateEmitter.event;
@@ -1048,7 +1050,8 @@ export class PythonEnvironment implements vscode.Disposable {
         await fs.promises.mkdir(this.storagePath, { recursive: true });
         const release = takeSetupLock(`${this.sharedPath}.lock`);
         if (!release) {
-            void showInformation(this.pythonSettings().hidden ? text.pySharedBusyAgain : text.pySharedBusy);
+            void showInformation(text.pySharedBusy);
+            void this.useSharedWhenReady(statusBarItem);
             return;
         }
         let createdHere = false;
@@ -1085,11 +1088,32 @@ export class PythonEnvironment implements vscode.Disposable {
         }
     }
 
+    /**
+     * Takes up the shared environment that another window is working on. Where the user setting that window stores
+     * changes nothing here (it is the shared environment already, or this workspace's own choice hides it), this
+     * window waits and selects it itself; a setup that failed there, or another choice made here meanwhile, ends that.
+     */
+    private async useSharedWhenReady(statusBarItem: vscode.StatusBarItem): Promise<void> {
+        const before = this.pythonSettings();
+        if (this.waitingForShared || (before.globalValue !== this.sharedPath && !before.hidden)) { return; }
+        this.waitingForShared = true;
+        try {
+            await setupLockFree(`${this.sharedPath}.lock`);
+            const ready = (await this.sharedMissingPackages())?.length === 0;
+            if (!ready || this.pythonSettings().workspaceValue !== before.workspaceValue) { return; }
+            await this.keptWhenNotStored(this.sharedPath, () => this.storeSharedEnvironment());
+        } catch (error) {
+            this.reportSetupFailure(error, this.interpreterLabel(), statusBarItem);
+        } finally {
+            this.waitingForShared = false;
+        }
+    }
+
     /** The user setting, and whether this workspace's own choice hides it. */
     private pythonSettings() {
         const config = vscode.workspace.getConfiguration('audioWandasAnalyzer');
         const { globalValue, workspaceValue } = config.inspect<string>('pythonCommand') ?? {};
-        return { config, globalValue, hidden: vscode.workspace.isTrusted && workspaceValue !== undefined };
+        return { config, globalValue, workspaceValue, hidden: vscode.workspace.isTrusted && workspaceValue !== undefined };
     }
 
     /** Stores the shared environment in the user settings, and takes away this workspace's own choice, which would hide it. */

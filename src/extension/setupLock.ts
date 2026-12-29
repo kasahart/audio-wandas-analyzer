@@ -64,3 +64,9 @@ export function takeSetupLock(lock: string, now = Date.now()): (() => void) | un
     }
     return undefined;
 }
+
+/** Resolves when nobody holds `lock` any more: given back, or left behind. */
+export async function setupLockFree(lock: string): Promise<void> {
+    // unref: a window that closes does not wait.
+    while (isHeld(lock, Date.now())) { await new Promise(resolve => setTimeout(resolve, 500).unref()); }
+}
