@@ -12,6 +12,9 @@ const developerVirtualEnv = process.env['VIRTUAL_ENV'];
 delete process.env['VIRTUAL_ENV'];
 after(() => { if (developerVirtualEnv !== undefined) process.env['VIRTUAL_ENV'] = developerVirtualEnv; });
 
+/** This repository, which is the extension's folder when it runs from source. */
+const EXTENSION_PATH = path.resolve(__dirname, '..', '..');
+
 type FakeProcess = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; killed: boolean; kill(): void };
 
 function fakeProcess(script?: (proc: FakeProcess) => void): FakeProcess {
@@ -254,7 +257,7 @@ function loadPythonEnvironmentModule(options: {
 
     return {
         pythonEnvironmentModule,
-        pythonEnvironment: new pythonEnvironmentModule.PythonEnvironment(options.platform),
+        pythonEnvironment: new pythonEnvironmentModule.PythonEnvironment(EXTENSION_PATH, options.platform),
         updates,
         warningMessages,
         warningButtons,
@@ -270,8 +273,8 @@ function loadPythonEnvironmentModule(options: {
         openedExternal,
         restore: () => {
             NodeModule._load = originalLoad;
-            // The module captured this harness's vscode stub, so the next harness loads it afresh.
-            delete require.cache[require.resolve('../extension/pythonEnvironment')];
+            // The modules captured this harness's vscode stub, so the next harness loads them afresh.
+            for (const name of ['pythonEnvironment', 'notify']) { delete require.cache[require.resolve(`../extension/${name}`)]; }
         },
     };
 }
@@ -678,25 +681,27 @@ test('the dependency check script runs in a real interpreter and reports PEP 668
     assert.equal(typeof parsed.externallyManaged, 'boolean');
 });
 
-test('checkMissingDependencies runs import probe outside the workspace root', async () => {
-    let spawnOptions: { cwd?: string } | undefined;
+test('every setup command is started in the extension folder', async () => {
+    const root = makeWorkspace();
+    const started: Array<{ args: string; cwd: string | undefined }> = [];
     const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
-        workspaceFolderRoot: '/workspace/project',
+        workspaceFolderRoot: root,
+        warningAnswers: ['Create .venv and Install'],
         spawnImpl: (...spawnArgs: unknown[]) => {
-            spawnOptions = spawnArgs[2] as { cwd?: string } | undefined;
+            const args = spawnArgs[1] as string[];
+            started.push({ args: args.slice(0, 2).join(' ').split('\n')[0].trim(), cwd: (spawnArgs[2] as { cwd?: string }).cwd });
             return fakeProcess((proc) => {
-                proc.stdout.emit('data', Buffer.from(checkOutput([])));
+                if (args.includes('-c')) { proc.stdout.emit('data', Buffer.from(checkOutput(['numpy>=2.0.2']))); }
                 proc.emit('close', 0);
             });
         },
     });
-
     try {
-        await pythonEnvironment.checkMissingDependencies('python3');
-        assert.equal(spawnOptions?.cwd, os.tmpdir());
-        assert.notEqual(spawnOptions?.cwd, '/workspace/project');
+        await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never);
+        assert.deepEqual(started, ['-c', '-m venv', '-m pip'].map(args => ({ args, cwd: EXTENSION_PATH })));
     } finally {
         restore();
+        rmSync(root, { recursive: true, force: true });
     }
 });
 
@@ -1155,7 +1160,7 @@ test('separate PythonEnvironment instances keep their own dependency checks and 
             return proc;
         },
     });
-    const second = new pythonEnvironmentModule.PythonEnvironment();
+    const second = new pythonEnvironmentModule.PythonEnvironment(EXTENSION_PATH);
     const firstItem = statusItem();
     const secondItem = statusItem();
     const secondStates: Array<{ pythonCommand: string; status: string; tooltip: string }> = [];

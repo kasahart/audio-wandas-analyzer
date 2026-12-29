@@ -6,6 +6,7 @@ import { isDesktopSourceFile } from '../shared/utils/audioTarget';
 import { openSamples } from './openSamples';
 import { getDebugTargetUri, pickAudioTarget } from './targetDiscovery';
 import { defaultTargetOpenHost, reportOpenFailure, type TargetOpenHost } from './targetOpenHost';
+import { showError } from './notify';
 
 export interface AudioTargetController {
     analyzeTarget(
@@ -79,13 +80,13 @@ async function analyzeDebugTarget(
 ): Promise<void> {
     const target = configuredDebugTarget(context);
     if (!target) {
-        void vscode.window.showErrorMessage(getStrings(vscode.env.language).debugPathNotConfigured);
+        void showError(getStrings(vscode.env.language).debugPathNotConfigured);
         return;
     }
     try {
         await vscode.workspace.fs.stat(target);
     } catch {
-        void vscode.window.showErrorMessage(
+        void showError(
             fillTemplate(getStrings(vscode.env.language).debugPathNotFound, { path: target.fsPath }),
         );
         return;
@@ -108,7 +109,7 @@ export async function autoOpenDebugTarget(
         await vscode.workspace.fs.stat(target);
         await controller.analyzeTarget(target, undefined, { autoSelectAllDirectoryFiles });
     } catch (error) {
-        void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+        void showError(error instanceof Error ? error.message : String(error));
     }
 }
 

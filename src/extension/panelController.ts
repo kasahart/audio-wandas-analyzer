@@ -55,6 +55,7 @@ import {
     type OpenDialog,
     type TargetFileSystem,
 } from './targetDiscovery';
+import { askModal, showError, showInformation, showWarning, withProgress } from './notify';
 
 export interface PanelBackend extends Pick<AnalysisClient,
     | 'requestTrackAnswers'
@@ -185,10 +186,10 @@ const defaultHost: PanelControllerHost = {
     fileSystem: vscode.workspace.fs,
     showOpenDialog: (options) => vscode.window.showOpenDialog(options),
     executeCommand: (command, ...args) => vscode.commands.executeCommand(command, ...args),
-    showInformation: (message) => { void vscode.window.showInformationMessage(message); },
-    showError: (message) => { void vscode.window.showErrorMessage(message); },
+    showInformation: (message) => { void showInformation(message); },
+    showError: (message) => { void showError(message); },
     language: () => vscode.env.language,
-    withProgress: (options, task) => vscode.window.withProgress(options, task),
+    withProgress: (options, task) => withProgress(options, task),
     watchFolder: (folder, changed) => {
         const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), '*'));
         const on = (uri: vscode.Uri): void => changed(uri.fsPath);
@@ -702,19 +703,19 @@ export class PanelController implements vscode.Disposable {
             strings: () => this.strings(),
             pythonLabel: () => this.pythonEnvironment.interpreterLabel?.() ?? 'Python',
             offerInstall: async (message, install) => {
-                const answer = await vscode.window.showWarningMessage(message, install);
+                const answer = await showWarning(message, install);
                 if (answer !== install || !this.pythonEnvironment.installOptionalPackage) return;
                 if (await this.pythonEnvironment.installOptionalPackage('sounddevice')) this.host.showInformation(this.strings().pyInstallSucceeded);
             },
             remote: () => vscode.env.remoteName,
-            showWarning: (message) => { void vscode.window.showWarningMessage(message); },
+            showWarning: (message) => { void showWarning(message); },
             folder: () => session.directorySelection?.rootPath,
             saveAs: async (name) => (await vscode.window.showSaveDialog({
                 defaultUri: vscode.Uri.file(name), filters: { WAV: ['wav'] }, saveLabel: this.strings().recordingSaveLabel,
             }))?.fsPath,
             dropUnsaved: async (time) => {
                 const text = this.strings();
-                return await vscode.window.showWarningMessage(fillTemplate(text.recordingDropAsk, { time }), { modal: true }, text.recordingDropSave, text.recordingDrop) === text.recordingDrop;
+                return await askModal(fillTemplate(text.recordingDropAsk, { time }), text.recordingDropSave, text.recordingDrop) === text.recordingDrop;
             },
             exists: async (filePath) => fs.access(filePath).then(() => true, () => false),
             notify: (message) => this.host.showInformation(message),

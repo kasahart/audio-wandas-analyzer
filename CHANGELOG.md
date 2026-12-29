@@ -2,7 +2,7 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
-## Unreleased
+## 0.4.1
 
 **Fixed**
 
@@ -22,6 +22,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
 - CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).
 - Trend and Tiles: a recording too long for the computer's memory no longer ends the whole update every time. It is counted as failed and the others go on (#1223).
+- The Python setup runs its commands in the extension's own folder, as the analysis already did (#1296).
+- Notifications, input boxes and pick lists show the names of files and channels exactly as they are (#1297, #1300).
 
 ## 0.4.0
 
