@@ -704,7 +704,7 @@ test('every setup command is started in the extension folder', async () => {
     const started: Array<{ args: string; cwd: string | undefined }> = [];
     const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
         workspaceFolderRoot: root,
-        showQuickPickResult: { action: 'create-venv' },
+        showQuickPickResult: { action: 'create-venv' }, platform: 'linux',
         spawnImpl: (...spawnArgs: unknown[]) => {
             const args = spawnArgs[1] as string[];
             started.push({ args: args.slice(0, 2).join(' ').split('\n')[0].trim(), cwd: (spawnArgs[2] as { cwd?: string }).cwd });
@@ -975,7 +975,7 @@ test('Create .venv and install packages makes a workspace venv, installs the REA
     const spawned: Array<{ command: string; args: string[] }> = [];
     const { pythonEnvironment, updates, progressTitles, infoMessages, restore } = loadPythonEnvironmentModule({
         workspaceFolderRoot: root,
-        showQuickPickResult: { action: 'create-venv' },
+        showQuickPickResult: { action: 'create-venv' }, platform: 'linux',
         spawnImpl: (...spawnArgs: unknown[]) => {
             const command = spawnArgs[0] as string;
             const args = spawnArgs[1] as string[];
