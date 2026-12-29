@@ -733,10 +733,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // New results or conditions: the compared tracks' pictures follow.
         compareChanged() { scheduleRender(); },
         openFiles: (filePaths, { stage }) => compareView.openFromTable(filePaths, stage),
-        announce(text) {
-            announce(text);
-            hintFooter.show(text);
-        },
+        announce: sayHere,
+        csvsRead: isRecording => { const before = selection.recount(isRecording); if (before !== null) sources.listed(before === 0); },
         saveFolder: (folder, files, said) => saving.sayOnceSaved(messaging.saveReportFolder(folder, files), said),
         download(csv, fileName) {
             saving.save({ name: fileName, csv }, STR.exportCsvDone);

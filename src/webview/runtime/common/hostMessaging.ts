@@ -239,6 +239,7 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
                 && (value.durationS === undefined || (typeof value.durationS === 'number' && Number.isFinite(value.durationS) && value.durationS >= 0))
                 && (value.sampleRate === undefined || (typeof value.sampleRate === 'number' && Number.isFinite(value.sampleRate) && value.sampleRate > 0))
                 && (value.calibrated === undefined || isChannels(value.calibrated))
+                && (value.table === undefined || value.table === true)
                 && (value.error === undefined || typeof value.error === 'string');
         case 'entry-calibration-changed':
             return hasString(value, 'filePath') && (value.calibrated === undefined || isChannels(value.calibrated));
