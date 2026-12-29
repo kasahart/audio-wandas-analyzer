@@ -103,6 +103,8 @@ Open `http://localhost:8080` over HTTP. Runtime preparation downloads hash-locke
 
 Run `AWA_VERIFY_BROWSER=1 npm run verify` after preparation to include browser asset integrity and native/Worker numerical parity checks. Use `npm run test:ui` for Chromium UI tests and `npm run verify:e2e` for VS Code extension-host tests.
 
+The `first start` jobs of [CI](../.github/workflows/ci.yml) install the packaged extension and today's packages from nothing, as a new user does (`src/e2e/runFirstStart.ts`: no Python, one press, a chosen folder, no network). They run weekly, by hand and before a version is published: a release of Python or of a package can stop new users with no change here.
+
 The [Pages workflow](../.github/workflows/pages.yml) builds pull requests and deploys the exact main commit after its CI succeeds. Only `browser-dist/`, including public runtime assets and notices, is published. See [architecture.md](./architecture.md) for shared host contracts and runtime ownership.
 
 ## 6. Important repository rules

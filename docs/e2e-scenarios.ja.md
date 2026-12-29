@@ -10,7 +10,8 @@
 | --- | --- | --- |
 | 単体テスト（`npm run verify`） | 計算の値、画面の部品、拡張機能とバックエンドのやり取り | 本物のブラウザーの描画、マウス、音 |
 | 画面テスト（`npm run test:ui`、`src/test/uiSmoke/`） | Chromium でのマウスとキーの操作、並べ方の行き来、枠、表。一部は本物のバックエンドの絵を使う | VS Code の中で動くこと。音の再生は代役がほとんどで、鳴った音の中身は見ない |
-| VS Code の自動テスト（`npm run verify:e2e`、`src/e2e/suite/index.ts` の 21 項目） | 本物の VS Code と本物のバックエンドで、解析・表・手順・WAV の書き出しが動くこと。`Space` で再生と一時停止ができること | 操作の多くはメッセージで送るので、マウスで届くかは見ない。初めての導入と再起動も見ない |
+| VS Code の自動テスト（`npm run verify:e2e`、`src/e2e/suite/index.ts` の 21 項目） | 本物の VS Code と本物のバックエンドで、解析・表・手順・WAV の書き出しが動くこと。`Space` で再生と一時停止ができること | 操作の多くはメッセージで送るので、マウスで届くかは見ない。再起動も見ない |
+| 初めての導入（`src/e2e/runFirstStart.ts`、CI の `first start`、毎週と公開の前） | 何もない Windows と Linux で、パッケージ済みの拡張機能から最初の録音が出るまで。Python がない、フォルダを選ぶ、通信がない、も通す | 知らせのボタンはテストが選ぶので、読んで分かるかは見ない。拡張機能ビューからの導入も見ない |
 | ブラウザー版の自動テスト（`npm run test:browser`、`scripts/test-browser-journey.js` など） | ブラウザー版で、フォルダを開く、比べる、手順を足す、書き出すまでの通し。値が VS Code 版と同じこと | 音、校正（ブラウザー版にない） |
 | **この文書** | 本物の VS Code での本物のマウスとキー、スピーカーへ出た音の中身、代わりの入力からの録音、再起動のあとの状態、初めての導入、迷わず目的に着けるか | 値の細かい正しさ（上の層が受け持つ） |
 
@@ -132,7 +133,7 @@ for c in range(x.shape[1]):
   - 4 で録音が出るまでに、開き直しは要らない。
 - **音の判定**：`fan-whine` には 2,800 Hz がある（2 kHz より上でいちばん強い）。`fan-normal` を録ったものでは、2,800 Hz のまわりは 2,400 Hz のまわりより強くない。スクリプトの引数に `2800 2400` を足して見る。
 - **今ある自動テスト**：`src/test/pythonEnvironment.test.ts` › no folder open and a Python of the operating system: one press makes the shared environment and stores it for every folder、`src/test/sampleFolder.test.ts`。
-- **次に自動化すること**：空のプロファイルに VSIX を入れて起動し、サンプルを開くコマンドが動くまで（パッケージは入れておく）。
+- **次に自動化すること**：拡張機能ビューから VSIX を入れ、サンプルを開くコマンドが動くまで（環境を作るところは CI の `first start` が見る）。
 
 ## E2E-02 12 台から怪しい 1 台を見つけ、違いを確かめて渡す
 

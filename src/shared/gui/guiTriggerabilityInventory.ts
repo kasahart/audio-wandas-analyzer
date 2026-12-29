@@ -385,6 +385,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         regressionLayers: ['node:test'],
     },
     {
+        id: 'python-setup-next-step',
+        label: 'The next step in a message about a Python setup that stopped: Get Python opens the download page, Try Again repeats the setup, Browse... opens the dialog again after a folder without Python',
+        entryPoints: ['notification'],
+        triggers: ['python-setup-get-python', 'python-setup-retry', 'python-folder-browse-again'],
+        regressionLayers: ['node:test'],
+    },
+    {
         id: 'directory-selection',
         label: 'Choose the tracks on the entry table, in the side panel or maximized (the switch\'s Table, a double click on its row of conditions, its edge dragged past 60 %; Esc, or the switch\'s Tracks, puts it back): a click on a row\'s ○/● shows or takes off its file\'s track, ● marking the rows on a track; the head\'s ○/◐/● shows every listed row (more than 30 once confirmed) or takes them all off; slots 0–3 (a row\'s slot menu, or the keys) and a row\'s ▶ show files as tracks too',
         entryPoints: ['selection-toolbar', 'track-control', 'keyboard'],

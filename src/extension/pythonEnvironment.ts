@@ -11,6 +11,7 @@ import {
     firstRunningPython,
     invocationText,
     isLikelyCommand,
+    kindOf,
     pythonInvocation,
     resolvePythonCommand,
     virtualEnvPythonCommand,
@@ -52,6 +53,8 @@ const REQUIRED_PACKAGES = [
 ] as const;
 /** The oldest Python the backend runs on (pyproject.toml `requires-python`). */
 const MINIMUM_PYTHON = [3, 10] as const;
+/** The oldest Python a person who has none is told to install: the README's. */
+const RECOMMENDED_PYTHON = '3.11';
 const INSTALL_TIMEOUT_MS = 20 * 60 * 1000;
 const CREATE_VENV_TIMEOUT_MS = 5 * 60 * 1000;
 const PYTHON_EXTENSION_TIMEOUT_MS = 5000;
@@ -199,11 +202,13 @@ export interface PythonEnvironmentState {
 class NoPythonRunsError extends Error {
     readonly tooltip: string;
 
-    constructor(failures: readonly { label: string; error: unknown }[]) {
+    /** `wholeSystem`: the system's own commands were tried too, so Python has to be installed first. */
+    constructor(failures: readonly { label: string; error: unknown }[], readonly wholeSystem: boolean) {
         const text = strings();
         const tooOld = failures.some(({ error }) => error instanceof PythonTooOldError);
-        super(fillTemplate(tooOld ? text.pyTooOld : text.pyNoInterpreterRuns, {
+        super(fillTemplate(tooOld ? text.pyTooOld : wholeSystem ? text.pyNoPython : text.pyNoInterpreterRuns, {
             minimum: MINIMUM_PYTHON.join('.'),
+            recommended: RECOMMENDED_PYTHON,
             tried: failures.map(({ label, error }) => `${label} (${probeFailureReason(error)})`).join('; '),
         }));
         this.name = 'NoPythonRunsError';
@@ -262,7 +267,7 @@ class ExternallyManagedError extends Error {
 
 /** A setup step failed in a way the user can only act on, so `message` is already the localized notification text. */
 class SetupError extends Error {
-    constructor(message: string, readonly cancelled = false) {
+    constructor(message: string, readonly cancelled = false, readonly otherPython = false) {
         super(message);
         this.name = 'SetupError';
     }
@@ -312,7 +317,10 @@ export function setStatusBarImporting(item: vscode.StatusBarItem, pythonCommand:
     item.backgroundColor = undefined;
 }
 
-type ProblemAction = 'select' | 'shared' | 'show-log' | 'open-browser';
+type ProblemAction = 'select' | 'shared' | 'show-log' | 'open-browser' | 'get-python' | 'retry';
+
+/** Where a person without Python gets it. */
+export const PYTHON_DOWNLOAD_URL = 'https://www.python.org/downloads/';
 
 /** The browser version, which needs no Python; offered when no interpreter is found. */
 export const BROWSER_VERSION_URL = 'https://kasahart.github.io/audio-wandas-analyzer/';
@@ -386,6 +394,26 @@ function interruptedError(run: LoggedRun, timeoutMs: number): SetupError | undef
     if (run.cancelled) { return new SetupError(text.pyInstallCancelled, true); }
     if (run.timedOut) { return new SetupError(fillTemplate(text.pyInstallTimedOut, { minutes: Math.round(timeoutMs / 60000) })); }
     return undefined;
+}
+
+/**
+ * Why pip failed, where its output tells and the person can do something about it: a full disk, no way to the package
+ * server, or a package that is not made for this Python (too new, 32-bit), which pip then tries to compile. pip's own
+ * last line names none of them ("No matching distribution found for numpy" without a network).
+ */
+function installFailure(output: string): SetupError {
+    const text = strings();
+    if (/No space left on device|\[Errno 28\]|\[WinError 112\]/u.test(output)) { return new SetupError(text.pyDiskFull); }
+    const notForThisPython = (): SetupError => new SetupError(text.pyNotForThisPython, false, true);
+    if (output.includes('ssl module in Python is not available')) { return notForThisPython(); }
+    // A WARNING is an attempt that pip repeated, perhaps with success. Where it gave up it names the error, or it knows
+    // no version of a package at all: every other refusal (a proxy's 403 or 407) shows only so. A build that could not
+    // fetch its own tools says that too, so this comes before the failed build.
+    const final = output.split(/\r?\n/u).filter(line => !/^\s*WARNING:/u.test(line)).join('\n');
+    if (/HTTP error \d|(?:Connection|Timeout|Proxy|SSL|Protocol|Resolution)Error|IncompleteRead/u.test(final)
+        || (final.includes('(from versions: none)') && !final.includes('require a different python version'))) { return new SetupError(text.pyNoNetwork); }
+    if (/subprocess-exited-with-error|metadata-generation-failed|Failed (?:building|to build)|No matching distribution found/iu.test(final)) { return notForThisPython(); }
+    return new SetupError(text.pyInstallFailed);
 }
 
 /** Every requirement the backend needs; the same list the README's pip install line quotes. */
@@ -645,19 +673,28 @@ export class PythonEnvironment implements vscode.Disposable {
 
         let chosen = selectedItem.pythonCommand;
         if (selectedItem.action === 'browse') {
-            const selectedFolder = await vscode.window.showOpenDialog({
-                canSelectMany: false,
-                canSelectFiles: false,
-                canSelectFolders: true,
-                openLabel: text.pyPickBrowseOpenLabel,
-            });
-            chosen = selectedFolder?.[0]?.fsPath;
+            chosen = await this.browseForPython();
         }
 
         if (!chosen) {
             return;
         }
         await this.storePythonCommand(chosen);
+    }
+
+    /** The folder of a Python, chosen in a dialog; one without an interpreter is not stored in place of the choice before it. */
+    private async browseForPython(): Promise<string | undefined> {
+        const text = strings();
+        for (;;) {
+            const folder = (await vscode.window.showOpenDialog({
+                canSelectMany: false,
+                canSelectFiles: false,
+                canSelectFolders: true,
+                openLabel: text.pyPickBrowseOpenLabel,
+            }))?.[0]?.fsPath;
+            if (!folder || kindOf(resolvePythonCommand(folder)) === 'file') { return folder; }
+            if (await showWarning(fillTemplate(text.pyNoPythonInFolder, { path: folder }), text.pyPickBrowse) !== text.pyPickBrowse) { return undefined; }
+        }
     }
 
     private async storePythonCommand(chosen: string): Promise<void> {
@@ -685,6 +722,7 @@ export class PythonEnvironment implements vscode.Disposable {
         message: string,
         actions: ProblemAction[],
         statusBarItem: vscode.StatusBarItem,
+        retry?: () => Promise<void>,
     ): Promise<void> {
         const text = strings();
         const labels: Record<ProblemAction, string> = {
@@ -692,6 +730,8 @@ export class PythonEnvironment implements vscode.Disposable {
             'shared': this.sharedButton(),
             'show-log': text.pyBtnShowLog,
             'open-browser': text.pyBtnOpenBrowser,
+            'get-python': text.pyBtnGetPython,
+            'retry': text.pyBtnRetry,
         };
         const buttons = actions.map(action => labels[action]);
         const answer = severity === 'warning'
@@ -706,6 +746,10 @@ export class PythonEnvironment implements vscode.Disposable {
             this.pythonSetupLog().show(true);
         } else if (chosen === 'open-browser') {
             await vscode.env.openExternal(vscode.Uri.parse(BROWSER_VERSION_URL));
+        } else if (chosen === 'get-python') {
+            await vscode.env.openExternal(vscode.Uri.parse(PYTHON_DOWNLOAD_URL));
+        } else if (chosen === 'retry') {
+            await retry?.();
         }
     }
 
@@ -739,7 +783,8 @@ export class PythonEnvironment implements vscode.Disposable {
             this.packagesMissing = !!found && found.result.missingPackages.length > 0;
             if (!found) {
                 this.found = undefined;
-                throw new NoPythonRunsError(failures.map(failure => ({ label: this.startedAs(failure.candidate), error: failure.error })));
+                const wholeSystem = fallbackPythonCommands(this.platform).every(fallback => tried.some(candidate => invocationText(candidate) === invocationText(fallback)));
+                throw new NoPythonRunsError(failures.map(failure => ({ label: this.startedAs(failure.candidate), error: failure.error })), wholeSystem);
             }
             const { candidate, result } = found;
             this.found = { selection, candidate };
@@ -762,8 +807,7 @@ export class PythonEnvironment implements vscode.Disposable {
             if (error instanceof NoPythonRunsError) {
                 this.setStatusBarWarning(statusBarItem, selection, error.tooltip);
                 // A chosen interpreter that is gone leaves (some of) the system's untried, which may make the shared environment.
-                const untried = !fallbackPythonCommands(this.platform).every(fallback => tried.some(candidate => invocationText(candidate) === invocationText(fallback)));
-                void this.showProblem('warning', error.message, [...(untried ? ['shared' as const] : []), 'select', 'open-browser', 'show-log'], statusBarItem);
+                void this.showProblem('warning', error.message, [error.wholeSystem ? 'get-python' : 'shared', 'select', 'open-browser', 'show-log'], statusBarItem);
                 return false;
             }
             if (error instanceof UntrustedWorkspacePathError) {
@@ -913,6 +957,12 @@ export class PythonEnvironment implements vscode.Disposable {
             return false;
         }
 
+        return this.installMissing(python, missingPackages, statusBarItem, isLatestRequest);
+    }
+
+    /** Installs what the check found missing; a failure is shown, with a button that does this again. True when it went in. */
+    private async installMissing(python: PythonInvocation, missingPackages: string[], statusBarItem: vscode.StatusBarItem, isLatestRequest: () => boolean): Promise<boolean> {
+        const pythonCommand = invocationText(python);
         try {
             await this.installRequired(python, missingPackages);
             if (!isLatestRequest()) {
@@ -920,17 +970,21 @@ export class PythonEnvironment implements vscode.Disposable {
             }
             this.packagesMissing = false;
             this.setStatusBarNormal(statusBarItem, pythonCommand);
-            void showInformation(text.pyInstallSucceeded);
+            void showInformation(strings().pyInstallSucceeded);
             return true;
         } catch (error) {
             if (isLatestRequest()) {
-                this.reportSetupFailure(error, pythonCommand, statusBarItem);
+                this.reportSetupFailure(error, pythonCommand, statusBarItem, async () => {
+                    // Nobody waits for this one: the backend is told to start. With another interpreter chosen since, that one is checked.
+                    if (!isLatestRequest() || await this.installMissing(python, missingPackages, statusBarItem, isLatestRequest)) { this.reselectedEmitter.fire(pythonCommand); }
+                });
             }
             return false;
         }
     }
 
-    private reportSetupFailure(error: unknown, pythonCommand: string, statusBarItem: vscode.StatusBarItem): void {
+    /** Says what failed; `retry` does the same setup again (the network is back, a package of the system was installed). */
+    private reportSetupFailure(error: unknown, pythonCommand: string, statusBarItem: vscode.StatusBarItem, retry: () => Promise<void>): void {
         const text = strings();
         if (error instanceof SetupError && error.cancelled) {
             void showInformation(error.message);
@@ -951,14 +1005,15 @@ export class PythonEnvironment implements vscode.Disposable {
             return;
         }
         if (error instanceof NoPythonRunsError) {
-            void this.showProblem('warning', error.message, ['select', 'open-browser', 'show-log'], statusBarItem);
+            void this.showProblem('warning', error.message, ['get-python', 'select', 'open-browser', 'show-log'], statusBarItem);
             return;
         }
         const message = error instanceof SetupError ? error.message : text.pyInstallFailed;
         if (!(error instanceof SetupError)) {
             this.pythonSetupLog().appendLine(error instanceof Error ? error.message : String(error));
         }
-        void this.showProblem('error', message, ['show-log', 'select'], statusBarItem);
+        const otherPython = error instanceof SetupError && error.otherPython;
+        void this.showProblem('error', message, [otherPython ? 'get-python' : 'retry', 'select', 'show-log'], statusBarItem, retry);
     }
 
     /**
@@ -1030,7 +1085,7 @@ export class PythonEnvironment implements vscode.Disposable {
         if (interrupted) { throw interrupted; }
         if (run.output.includes('No module named pip')) { throw new PipNotAvailableError(pythonCommand); }
         if (run.output.includes('externally-managed-environment')) { throw new ExternallyManagedError(pythonCommand); }
-        if (run.code !== 0) { throw new SetupError(strings().pyInstallFailed); }
+        if (run.code !== 0) { throw installFailure(run.output); }
     }
 
     private async createVenv(base: PythonInvocation, venvPath: string): Promise<void> {
@@ -1082,7 +1137,7 @@ export class PythonEnvironment implements vscode.Disposable {
     private async venvBase(): Promise<PythonInvocation> {
         const candidates = [this.interpreterInUse(), ...fallbackPythonCommands(this.platform)].filter(candidate => candidate.command !== this.sharedPath);
         const { found, failures } = await firstRunningPython(candidates, candidate => this.checkMissingDependencies(candidate));
-        if (!found) { throw new NoPythonRunsError(failures.map(failure => ({ label: this.startedAs(failure.candidate), error: failure.error }))); }
+        if (!found) { throw new NoPythonRunsError(failures.map(failure => ({ label: this.startedAs(failure.candidate), error: failure.error })), true); }
         return found.candidate;
     }
 
@@ -1117,7 +1172,7 @@ export class PythonEnvironment implements vscode.Disposable {
             if (packages.length > 0) { void showInformation(text.pyInstallSucceeded); }
         } catch (error) {
             if (createdHere) { await this.removeVenv(this.sharedPath); }
-            this.reportSetupFailure(error, this.interpreterLabel(), statusBarItem);
+            this.reportSetupFailure(error, this.interpreterLabel(), statusBarItem, () => this.useSharedEnvironment(statusBarItem));
         } finally {
             release();
         }
@@ -1152,7 +1207,7 @@ export class PythonEnvironment implements vscode.Disposable {
             if (!ready || chosenMeanwhile) { return; }
             await this.keptWhenNotStored(this.sharedPath, () => this.storeSharedEnvironment());
         } catch (error) {
-            this.reportSetupFailure(error, this.interpreterLabel(), statusBarItem);
+            this.reportSetupFailure(error, this.interpreterLabel(), statusBarItem, () => this.useSharedEnvironment(statusBarItem));
         } finally {
             this.waitingForShared = false;
         }
@@ -1197,7 +1252,7 @@ export class PythonEnvironment implements vscode.Disposable {
             if (createdHere) {
                 await this.removeVenv(venvPath);
             }
-            this.reportSetupFailure(error, invocationText(base), statusBarItem);
+            this.reportSetupFailure(error, invocationText(base), statusBarItem, () => this.createWorkspaceVenvAndInstall(base, statusBarItem));
         }
     }
 }

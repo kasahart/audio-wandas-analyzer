@@ -22,31 +22,47 @@ export function isLikelyCommand(value: string): boolean {
     return /^(?:python(?:\d+(?:\.\d+)?)?|py(?:\.exe)?|python(?:\d+(?:\.\d+)?)?\.exe)$/iu.test(value);
 }
 
+/** What is at `target` on this computer. */
+export function kindOf(target: string, platform: NodeJS.Platform = process.platform): 'file' | 'folder' | undefined {
+    // The Microsoft Store's python.exe cannot be followed (stat fails), and runs all the same: it is seen without
+    // following. Elsewhere a link that leads nowhere is an environment whose Python is gone: nothing that runs.
+    for (const look of platform === 'win32' ? [fs.statSync, fs.lstatSync] : [fs.statSync]) {
+        try {
+            return look(target).isDirectory() ? 'folder' : 'file';
+        } catch { /* The next look, else nothing is there. */ }
+    }
+    return undefined;
+}
+
+/**
+ * Where a folder the user may choose keeps its interpreter: a virtual environment, then a Python installation or a
+ * conda environment (on Windows `python.exe` lies directly in it), then the folder of the programs itself.
+ */
+const interpretersIn = (platform: NodeJS.Platform): string[] => (platform === 'win32'
+    ? ['Scripts/python.exe', 'python.exe']
+    : ['bin/python', 'bin/python3', 'python', 'python3']);
+
 /**
  * The program `pythonCommand` names: a command (python3) as it is, an interpreter path as it is (relative ones
- * against `workspaceRoot`), and an environment folder as the interpreter inside it (`Scripts\python.exe` on
- * Windows, `bin/python` elsewhere).
+ * against `workspaceRoot`), and a folder as the interpreter inside it (interpretersIn; where none is there, the one a
+ * virtual environment would have). A folder may be named like an interpreter: python.org installs into `Python312`.
  */
 export function resolvePythonCommand(
     pythonCommand: string,
     platform: NodeJS.Platform = process.platform,
     workspaceRoot?: string,
+    kind: (target: string) => ReturnType<typeof kindOf> = kindOf,
 ): string {
     const pathApi = platform === 'win32' ? path.win32 : path.posix;
     if (isLikelyCommand(pythonCommand)) {
         return pythonCommand;
     }
-    if (isPythonExecutablePath(pythonCommand)) {
-        if (workspaceRoot && !pathApi.isAbsolute(pythonCommand)) {
-            return pathApi.join(workspaceRoot, pythonCommand);
-        }
-        return pythonCommand;
+    const target = workspaceRoot && !pathApi.isAbsolute(pythonCommand) ? pathApi.join(workspaceRoot, pythonCommand) : pythonCommand;
+    if (isPythonExecutablePath(pythonCommand) && kind(target) !== 'folder') {
+        return target;
     }
-    const relativeInterpreterPath = pathApi.join(pythonCommand, platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-    if (workspaceRoot && !pathApi.isAbsolute(relativeInterpreterPath)) {
-        return pathApi.join(workspaceRoot, relativeInterpreterPath);
-    }
-    return relativeInterpreterPath;
+    const candidates = interpretersIn(platform).map(name => pathApi.join(target, name));
+    return candidates.find(candidate => kind(candidate) === 'file') ?? candidates[0];
 }
 
 /** The activated virtual environment (`VIRTUAL_ENV`), when its interpreter exists. */

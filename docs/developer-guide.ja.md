@@ -103,6 +103,8 @@ python3 -m http.server 8080 --directory browser-dist
 
 準備後に `AWA_VERIFY_BROWSER=1 npm run verify` を実行すると、ブラウザー用アセットの整合性と native / Worker 間の数値一致も検証します。Chromium の UI テストは `npm run test:ui`、VS Code extension host のテストは `npm run verify:e2e` を使用します。
 
+[CI](../.github/workflows/ci.yml) の `first start` は、パッケージ済みの拡張機能とその日のパッケージを、初めての人と同じように何もない所へ入れて試します（`src/e2e/runFirstStart.ts`：Python がない、ボタン 1 つ、フォルダを選ぶ、通信がない）。毎週、手動、版を公開する前に動きます。Python やパッケージの新しい版が、こちらの変更なしに初めての人を止めることがあるためです。
+
 [Pages workflow](../.github/workflows/pages.yml) は PR をビルドし、main の CI が成功したコミットを公開します。公開対象は、公開ランタイムとライセンス表記を含む `browser-dist/` のみです。共通ホスト契約とランタイムの管理は [architecture.md](./architecture.md) を参照してください。
 
 ## 6. リポジトリ上の重要ルール
