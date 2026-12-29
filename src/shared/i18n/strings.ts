@@ -1391,6 +1391,8 @@ export interface UiStrings {
     pyPipUnavailable: string;
     pyCheckFailed: string;
     pyMissingPackages: string;
+    /** As pyMissingPackages, where {installed} is newer than the app works with and an install would replace it. */
+    pyReplacesPackages: string;
     pyExternallyManaged: string;
     pyBtnInstall: string;
     pyBtnCreateVenv: string;
@@ -2674,6 +2676,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPipUnavailable: 'pip is not available in {command}. Select another environment or create a .venv.',
         pyCheckFailed: 'Could not check the Python packages in {command}. See the log for details.',
         pyMissingPackages: 'WaveGaze Audio Analyzer needs compatible Python packages in {command}: {packages}',
+        pyReplacesPackages: '{command} has {installed}, which is newer than WaveGaze Audio Analyzer works with: it needs {packages}. Installing here would replace yours with an older version. A separate environment leaves it as it is.',
         pyExternallyManaged: '{command} is managed by the operating system (PEP 668), so packages cannot be installed into it. Create a .venv or select another environment.',
         pyBtnInstall: 'Install',
         pyBtnCreateVenv: 'Create .venv and Install',
@@ -3950,6 +3953,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPipUnavailable: '{command} では pip を使えません。別の環境を選択するか .venv を作成してください。',
         pyCheckFailed: '{command} の Python パッケージを確認できませんでした。詳細はログを参照してください。',
         pyMissingPackages: 'WaveGaze Audio Analyzer には {command} に互換性のある Python パッケージが必要です: {packages}',
+        pyReplacesPackages: '{command} には {installed} が入っていて、WaveGaze Audio Analyzer が使える版より新しいものです。必要なのは {packages} です。ここにインストールすると古い版に置き換わります。別の環境を使えば、今の版はそのまま残ります。',
         pyExternallyManaged: '{command} は OS が管理している環境 (PEP 668) のため、パッケージをインストールできません。.venv を作成するか別の環境を選択してください。',
         pyBtnInstall: 'インストール',
         pyBtnCreateVenv: '.venv を作成してインストール',

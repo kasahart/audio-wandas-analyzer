@@ -31,8 +31,8 @@ function fakeProcess(script?: (proc: FakeProcess) => void): FakeProcess {
     return proc;
 }
 
-function checkOutput(missing: string[], externallyManaged = false): string {
-    return `${JSON.stringify({ missing, externallyManaged })}\n`;
+function checkOutput(missing: string[], externallyManaged = false, newer: string[] = []): string {
+    return `${JSON.stringify({ missing, newer, externallyManaged })}\n`;
 }
 
 function statusItem() {
@@ -618,6 +618,7 @@ test('checkMissingDependencies reports missing or incompatible requirements from
         const result = await pythonEnvironment.checkMissingDependencies('python3');
         assert.deepEqual(result, {
             missingPackages: ['wandas[psychoacoustic,effects]>=0.16.0,<0.17.0'],
+            newerPackages: [],
             externallyManaged: true,
         });
     } finally {
@@ -639,7 +640,7 @@ test('checkMissingDependencies uses import and version checks instead of pip', a
 
     try {
         const result = await pythonEnvironment.checkMissingDependencies('python3');
-        assert.deepEqual(result, { missingPackages: [], externallyManaged: false });
+        assert.deepEqual(result, { missingPackages: [], newerPackages: [], externallyManaged: false });
         assert.equal(spawnedArgs[0], '-c');
         assert.match(String(spawnedArgs[1]), /numpy>=2\.0\.2/u);
         assert.match(String(spawnedArgs[1]), /soundfile>=0\.12/u);
@@ -1432,4 +1433,55 @@ test('a module lying in the temporary folder is not the one a setup command impo
     // True only when pip was started and ended without an error.
     assert.equal(await pythonEnvironment.installOptionalPackage('sounddevice'), true);
     assert.equal(existsSync(imported) ? readFileSync(imported, 'utf8') : '', '');
+});
+
+test('a wandas newer than the app works with is named, and an environment apart is offered before replacing it', async () => {
+    const wandas = 'wandas[psychoacoustic,effects]>=0.16.0,<0.17.0';
+    const said = `python3 has wandas 0.17.0, which is newer than WaveGaze Audio Analyzer works with: it needs ${wandas}. Installing here would replace yours with an older version. A separate environment leaves it as it is.`;
+    const root = makeWorkspace();
+    try {
+        for (const [workspaceFolderRoot, buttons] of [
+            [root, ['Create .venv and Install', 'Select Environment', 'Install']],
+            [undefined, ['Select Environment', 'Install']],
+        ] as const) {
+            const { pythonEnvironment, warningMessages, warningButtons, restore } = loadPythonEnvironmentModule({
+                workspaceFolderRoot,
+                spawnImpl: () => fakeProcess((proc) => {
+                    proc.stdout.emit('data', Buffer.from(checkOutput([wandas], false, ['wandas 0.17.0'])));
+                    proc.emit('close', 0);
+                }),
+            });
+            try {
+                assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), false);
+                assert.deepEqual(warningMessages, [said]);
+                assert.deepEqual(warningButtons, [buttons]);
+            } finally {
+                restore();
+            }
+        }
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('the dependency check tells a newer wandas from an older or missing one', async () => {
+    let script = '';
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
+        spawnImpl: (...spawnArgs: unknown[]) => {
+            script = String((spawnArgs[1] as unknown[])[1]);
+            return fakeProcess((proc) => { proc.stdout.emit('data', Buffer.from(checkOutput([]))); proc.emit('close', 0); });
+        },
+    });
+    try { await pythonEnvironment.checkMissingDependencies('python3'); } finally { restore(); }
+    const python = testPythonCommand();
+    assert.ok(python, 'a Python interpreter (AGENTS.md section 3)');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { spawnSync } = require('node:child_process') as typeof import('node:child_process');
+    for (const [version, newer] of [['0.17.0', ['wandas 0.17.0']], ['1.0.0rc1', ['wandas 1.0.0rc1']], ['0.16.2', []], ['0.15.0', []], [null, []]] as const) {
+        const installed = version === null ? 'raise m.PackageNotFoundError(name)' : `return "${version}"`;
+        const stub = `import importlib.metadata as m\nold = m.version\ndef version(name):\n    if name == "wandas": ${installed}\n    return old(name)\nm.version = version\n`;
+        const run: { status: number | null; stdout: string; stderr: string } = spawnSync(python.command, [...python.args, '-c', stub + script], { encoding: 'utf8' });
+        assert.equal(run.status, 0, run.stderr);
+        assert.deepEqual((JSON.parse(run.stdout) as { newer: string[] }).newer, newer, String(version));
+    }
 });
