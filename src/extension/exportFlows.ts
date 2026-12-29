@@ -7,6 +7,7 @@ import type { ReportFormat } from '../shared/utils/exportArtifact';
 import { userErrorText, type ExportWavLoopResult } from '../shared/protocol/backendProtocol';
 import { dropSoundFile, newSoundFile } from './soundFiles';
 import type { ReportArtifactFile, WavExportPlan } from '../shared/session/comparisonSessionController';
+import { pickItem, showError, showInformation } from './notify';
 
 export interface WavExportBackend {
     exportWavLoop(filePath: string, startNorm: number, endNorm: number, wavPath?: string): Promise<ExportWavLoopResult>;
@@ -39,7 +40,7 @@ const defaultHost: ExportHost = {
     },
     async pickReportFormat() {
         const strings = getStrings(vscode.env.language);
-        const selected = await vscode.window.showQuickPick(
+        const selected = await pickItem(
             [
                 { label: strings.reportFormatMarkdown, value: 'markdown' as const },
                 { label: strings.reportFormatNotebook, value: 'notebook' as const },
@@ -87,8 +88,8 @@ const defaultHost: ExportHost = {
             throw error;
         }
     },
-    showInformation: (message) => { void vscode.window.showInformationMessage(message); },
-    showError: (message) => { void vscode.window.showErrorMessage(message); },
+    showInformation: (message) => { void showInformation(message); },
+    showError: (message) => { void showError(message); },
     language: () => vscode.env.language,
 };
 

@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { getStrings } from '../shared/i18n/strings';
 import { ComparisonPanel } from '../webview/panels/ComparisonPanel';
 import type { CalibrationStore } from './calibrationStore';
+import { pickItem, showInformation } from './notify';
 
 /**
  * The Configure Calibration command: it acts on the comparison panel in front. A panel's own calibration button
@@ -50,17 +51,17 @@ export class CalibrationPanels implements vscode.Disposable {
         const strings = getStrings(vscode.env.language);
         const panel = this.activePanel;
         if (!panel) {
-            void vscode.window.showInformationMessage(strings.calibrationNoPanel);
+            void showInformation(strings.calibrationNoPanel);
             return;
         }
         const available = ComparisonPanel.getResults(panel).filter((result) => !result.error && result.channels.length > 0);
         if (available.length === 0) {
-            void vscode.window.showInformationMessage(strings.calibrationNoChannels);
+            void showInformation(strings.calibrationNoChannels);
             return;
         }
         let selected = available[0];
         if (available.length > 1) {
-            const picked = await vscode.window.showQuickPick(
+            const picked = await pickItem(
                 available.map((result) => ({ label: result.fileName, description: result.filePath, result })),
                 { placeHolder: strings.calibrationPickTrack, matchOnDescription: true },
             );

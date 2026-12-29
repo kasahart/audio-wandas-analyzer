@@ -103,7 +103,7 @@ import wandas as wd
 
 ref = wd.read_wav("ref.wav")
 meas = wd.read_wav("meas.wav")
-combined = ref.add_channel(meas)
+combined = ref.concat_frame(meas, suffix_on_dup="_meas")
 coh = combined.coherence(n_fft=2048)
 coh.plot(title="Coherence")
 ```
@@ -111,7 +111,7 @@ coh.plot(title="Coherence")
 ### 伝達関数推定
 
 ```python
-combined = input_sig.add_channel(output_sig)
+combined = input_sig.concat_frame(output_sig, suffix_on_dup="_out")
 tf = combined.transfer_function(n_fft=2048)
 tf.plot_matrix()  # チャンネル間マトリクス表示
 ```
