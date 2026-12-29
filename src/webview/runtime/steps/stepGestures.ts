@@ -61,18 +61,18 @@ export function attachStepHold(element: HTMLElement, view: Pick<Window, 'setTime
 }
 
 /**
- * Whether a chip is pressed or dragged. The bar is not drawn anew meanwhile (a chip replaced under the pointer loses its
- * click, its drag or its drop: #1250); `released` draws what waited.
+ * Whether a chip or a button of the bar is pressed, or a chip dragged. The bar is not drawn anew meanwhile (what is
+ * replaced under the pointer loses its click, its drag or its drop: #1250, #1327); `released` draws what waited.
  */
 export function attachStepGrip(element: HTMLElement, view: Pick<Window, 'addEventListener' | 'setTimeout'>, released: () => void): () => boolean {
     let grip: 'none' | 'pressed' | 'moving' = 'none';
     const release = (): void => {
         if (grip === 'none') return;
         grip = 'none';
-        // After the click that follows the release, which the chip pressed has to be there for.
+        // After the click that follows the release, which what was pressed has to be there for.
         view.setTimeout(released, 0);
     };
-    element.addEventListener('pointerdown', event => { if (event.button === 0 && (event.target as HTMLElement).closest('.step-chip')) grip = 'pressed'; });
+    element.addEventListener('pointerdown', event => { if (event.button === 0 && (event.target as HTMLElement).closest('.step-chip, button')) grip = 'pressed'; });
     element.addEventListener('dragstart', () => { if (grip === 'pressed') grip = 'moving'; });
     // (The browser cancels the pointer as a drag begins: that one goes on until its drop or its end.)
     view.addEventListener('pointercancel', () => { if (grip === 'pressed') release(); });

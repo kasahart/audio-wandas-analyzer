@@ -10,6 +10,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Compare: **＋** and the other buttons of the step bar act on every press. When an answer redrew the bar between press and release, the press was lost (#1327).
 - Compare: a step's chip is not drawn anew while it is pressed or dragged. When an answer came just then, the drag was lost (#1250).
 - Compare: 1–6 and 0 pressed right after opening it choose what to compare. They could go to the button last pressed in Tracks and give that recording a role (#1250).
 - Tracks: opening a track's **…** menu while another's is open no longer closes both now and then, and after a pause the analysis window shows on every channel, not on the first alone for a moment (#1250).
