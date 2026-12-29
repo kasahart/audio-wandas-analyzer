@@ -2,6 +2,12 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**Fixed**
+
+- CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).
+
 ## 0.4.1
 
 **Fixed**
@@ -20,7 +26,6 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Memos and exclusions stay when the files of a folder change. In the browser version, a folder opened again with a recording added, rewritten or taken away showed none of them. In both versions, a file missing for one visit lost its own for good once anything was changed (#1231).
 - Tracks and Compare: Space on a button or a menu's item that has the focus presses it, as it does everywhere else. In Tracks it started playback, and the button was not pressed (#1233).
 - README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
-- CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).
 - Trend and Tiles: a recording too long for the computer's memory no longer ends the whole update every time. It is counted as failed and the others go on (#1223).
 - The Python setup runs its commands in the extension's own folder, as the analysis already did (#1296).
 - Notifications, input boxes and pick lists show the names of files and channels exactly as they are (#1297, #1300).
