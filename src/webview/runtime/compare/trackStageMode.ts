@@ -38,7 +38,7 @@ import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
 import { reportCalibrated, type ReportLevels, type ReportResult } from './reportPage';
 import { createStepsFold, stepsFoldHtml } from './stepsFold';
 import { createStageStack } from './stageStack';
-import { colorOf, emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
+import { colorOf, emptyStageText, leftFailedText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
 
 export type { StageTrack } from './trackStagePainter';
 import { pairLevelFrame, pictureLevelOf, type ExclusionReason, type FigureSet } from '../common/figureModel';
@@ -404,7 +404,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // (On an event's line of a trigger's, what a click on it does.)
         hint: where => { if (where) deps.hint(where === 'picture' ? deps.pictureHint() : where !== 'plot' ? strings.compareHintAxis : figureEvent ? (figureEvent.out ? strings.stageEventClickIn : strings.stageEventClickOut) : strings.compareHintPlot); },
         // The UI's strings, by the names the Figure's words have (figure.ts FigureWords).
-        answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, leftOtherReference: strings.stageLeftOtherReference, leftFailed: strings.stageLeftFailed, label: strings.ariaStageOverlayCanvas, ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
+        answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, leftOtherReference: strings.stageLeftOtherReference, label: strings.ariaStageOverlayCanvas, ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
         // The Figure's range goes with the comparison's zoom it was set under: a zoom of every plot back to the whole
         // (WHOLE_ZOOM: a step or the region changed, the comparison opened) puts another window in its place.
         zoom: () => state.window,
@@ -1209,6 +1209,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             name: path => named(path, role(path)).label,
             beside: path => { const slot = role(path); return `${slot === undefined ? '' : `${slot} `}${pairWords(deps.rowInfo?.(path)?.label ?? baseName(fileOfKey(path)))}`; },
             note: path => offsetNote(path, at.referencePath),
+            failed: path => leftFailedText(strings, source.failure(at.specFor(path), path)),
             // The base's heading: its n and who it left out why, as the figure service counted them; the table's while a
             // picture is on its way.
             // Sounds of a base group, and its spectrograms or one lane each, are drawn each as it is: its heading counts its

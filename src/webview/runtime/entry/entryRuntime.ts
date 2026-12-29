@@ -29,7 +29,7 @@ import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeCh
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import { baseName, isMetadataCandidate } from '../../../shared/analysis/entryMetadata';
 import { roleColorOf } from '../../../shared/gui/roleColors';
-import { CSVColumnCountError, csvColumnCountMessage } from '../../../shared/dataset/csvDiagnostics';
+import { csvErrorText } from '../../../shared/dataset/csvDiagnostics';
 import { keyRouterFor } from '../../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
 import { createRedraw, createThrottle } from './entryRedraw';
@@ -158,8 +158,8 @@ export interface EntryScreenDeps {
     openFiles(filePaths: string[], comparison: CompareData): void;
     /** New results or conditions while the comparison is open, so it can redraw. */
     compareChanged?(): void;
-    /** The files the table is narrowed to (`narrowed()`) changed. */
-    narrowedChanged?(): void;
+    /** `narrowedChanged`: the files the table is narrowed to (`narrowed()`) changed. `showTable`: what was pressed over another arrangement opens in the table. */
+    narrowedChanged?(): void; showTable?(): void;
     /** The table was drawn again: its rows, their order or the row picked may have changed (the tile view follows). */
     painted?(): void;
     /** How many tiles the tile view shows in a row while it is open (the arrow keys then move among tiles); null: the table is shown. */
@@ -1475,8 +1475,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 applyCsv(read, { name: file.name, text: new TextDecoder('utf-8').decode(bytes) });
                 deps.announce(strings.dsCsvRead.replace('{name}', file.name).replace('{matched}', String(attached.match?.attributes.size ?? 0)).replace('{total}', String(filePaths.length)));
             } catch (error) {
-                const reason = error instanceof CSVColumnCountError ? csvColumnCountMessage(error.diagnostic, strings) : error instanceof Error ? error.message : String(error);
-                deps.announce(strings.dsCsvError.replace('{reason}', reason));
+                deps.announce(strings.dsCsvError.replace('{reason}', () => csvErrorText(error, strings)));
             }
         });
     }
@@ -1567,7 +1566,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const actions: Record<string, (target: HTMLElement) => void> = {
         'entry-filters-clear': () => { choose({ mode: 'all', filters: [], tracksOnly: false }, true); query<HTMLElement>('[data-entry-table]').focus({ preventScroll: true }); },
         'entry-list-width': target => deps.setListWidth?.(Number(target.dataset.width)),
-        'entry-view-unmatched': () => choose({ mode: chosen.mode === 'unmatched' ? 'all' : 'unmatched' }, true),
+        'entry-view-unmatched': () => { const open = chosen.mode === 'unmatched' && conditions.inspect().stop === 'table'; choose({ mode: open ? 'all' : 'unmatched' }, true); if (!open) deps.showTable?.(); },
         'entry-view-excluded': () => choose({ mode: chosen.mode === 'excluded' ? 'all' : 'excluded' }, true),
         'entry-probe-cancel': () => cancelProbe(),
         'entry-export-csv': exportCsv,

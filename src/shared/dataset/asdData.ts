@@ -5,7 +5,7 @@
  * asd-insight has it; only the type names, the derived-column support (unused here) and the import paths
  * differ.
  */
-import { CSVColumnCountError, columnCountDiagnostic } from './csvDiagnostics';
+import { CSVColumnCountError, CsvFaultError, columnCountDiagnostic } from './csvDiagnostics';
 
 export type DataRow = Record<string, string>;
 export type Dataset = { name: string; columns: string[]; rows: DataRow[] };
@@ -57,7 +57,7 @@ function csvDelimiter(text: string): ',' | '\t' {
 
 export function parseCSV(input: string, name = 'data.csv'): Dataset {
     const text = input.replace(/^﻿/, '');
-    if (!text.trim()) throw new Error('CSVが空です。ヘッダーとデータ行を用意してください。');
+    if (!text.trim()) throw new CsvFaultError('csvFaultEmpty');
     const delimiter = csvDelimiter(text);
     const columns: string[] = [];
     const rows: DataRow[] = [];
@@ -76,9 +76,9 @@ export function parseCSV(input: string, name = 'data.csv'): Dataset {
         if (!blank) {
             if (!hasHeader) {
                 const headers = cells.map(cell => cell.trim());
-                if (headers.length > MAX_CSV_COLUMNS) throw new Error('初版では128列まで読めます。');
-                if (headers.some(header => !header)) throw new Error('空の列名があります。各列に名前を付けてください。');
-                if (new Set(headers).size !== headers.length) throw new Error('同じ列名が複数あります。列名を一意にしてください。');
+                if (headers.length > MAX_CSV_COLUMNS) throw new CsvFaultError('csvFaultTooManyColumns');
+                if (headers.some(header => !header)) throw new CsvFaultError('csvFaultUnnamedColumn');
+                if (new Set(headers).size !== headers.length) throw new CsvFaultError('csvFaultRepeatedColumn');
                 columns.push(...headers);
                 hasHeader = true;
                 headerLine = recordStartLine;
@@ -123,20 +123,20 @@ export function parseCSV(input: string, name = 'data.csv'): Dataset {
         }
         if (closed) {
             if (c === ' ' || c === '\t') continue;
-            throw new Error('引用符の後に不正な文字があります。CSVの書式を確認してください。');
+            throw new CsvFaultError('csvFaultAfterQuote');
         }
         if (c === '"') {
-            if (field.length) throw new Error('セル途中の引用符は二重引用符で囲んでください。');
+            if (field.length) throw new CsvFaultError('csvFaultQuoteInside');
             quoted = true;
             continue;
         }
         field += c;
     }
-    if (quoted) throw new Error('閉じられていない引用符があります。CSVの書式を確認してください。');
+    if (quoted) throw new CsvFaultError('csvFaultOpenQuote');
     if (field.length || record.length || closed) addRow(text.length);
-    if (!rows.length) throw new Error('データ行がありません。');
+    if (!rows.length) throw new CsvFaultError('csvFaultNoRows');
     const result = { name, columns, rows };
-    if (!profileColumns(result).some(profile => profile.numeric)) throw new Error('数値として読める列がありません。小数点は「.」で、桁区切りなしで入力してください。');
+    if (!profileColumns(result).some(profile => profile.numeric)) throw new CsvFaultError('csvFaultNoNumbers');
     return result;
 }
 

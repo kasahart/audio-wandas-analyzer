@@ -146,13 +146,23 @@ export function waitingText(strings: Pick<UiStrings, 'figureAnalysing' | 'figure
     const doing = left > 0 ? strings.figureAnalysing.replace('{n}', String(of)).replace('{left}', String(left)) : strings.figureDrawing;
     return before ? strings.figureBefore.replace('{doing}', doing) : doing;
 }
-/** What the comparison says when no recording could be computed: why, in the app's words where it has them (ScanResult.misfit), else the host's reason. */
-export function nothingComputedText(strings: Pick<UiStrings, 'stageNothingComputed' | 'stageNothingComputedWhy' | 'stageRegionEnd' | 'stageTooShort' | 'stageRegionOutside' | 'stageNoMemory' | 'stageNoOverlap' | 'stageUnsettled' | 'stepCannotShow' | 'stageOrder'>, why: string | undefined): string {
-    if (why === 'order') return strings.stepCannotShow.replace('{why}', () => strings.stageOrder);
-    const said = why === 'region-end' ? strings.stageRegionEnd : why === 'too-short' ? strings.stageTooShort
+type MisfitStrings = Pick<UiStrings, 'stageRegionEnd' | 'stageTooShort' | 'stageRegionOutside' | 'stageNoMemory' | 'stageNoOverlap' | 'stageUnsettled' | 'stageOrder'>;
+/** Why a recording has no picture, in the app's words where it has them (ScanResult.misfit). */
+function misfitText(strings: MisfitStrings, why: string | undefined): string | undefined {
+    return why === 'region-end' ? strings.stageRegionEnd : why === 'too-short' ? strings.stageTooShort
         : why === 'region-outside' ? strings.stageRegionOutside : why === 'no-overlap' ? strings.stageNoOverlap
-        : why === 'no-memory' ? strings.stageNoMemory : why === 'unsettled' ? strings.stageUnsettled.replace('{s}', String(SETTLING_S)) : why;
+        : why === 'no-memory' ? strings.stageNoMemory : why === 'unsettled' ? strings.stageUnsettled.replace('{s}', String(SETTLING_S)) : why === 'order' ? strings.stageOrder : undefined;
+}
+/** What the comparison says when no recording could be computed: why, in the app's words where it has them, else the host's reason. */
+export function nothingComputedText(strings: MisfitStrings & Pick<UiStrings, 'stageNothingComputed' | 'stageNothingComputedWhy' | 'stepCannotShow'>, why: string | undefined): string {
+    if (why === 'order') return strings.stepCannotShow.replace('{why}', () => strings.stageOrder);
+    const said = misfitText(strings, why) ?? why;
     return said ? strings.stageNothingComputedWhy.replace('{why}', () => said) : strings.stageNothingComputed;
+}
+/** What is said after the name of a recording that could not be computed while others are drawn: why, where the app has words for it. */
+export function leftFailedText(strings: MisfitStrings & Pick<UiStrings, 'stageLeftFailed' | 'stageLeftFailedWhy'>, why: string | undefined): string {
+    const said = misfitText(strings, why);
+    return said ? strings.stageLeftFailedWhy.replace('{why}', () => said) : strings.stageLeftFailed;
 }
 
 /** What the comparison says with no figure to show: with no recording to compare, how to choose one; a trigger that found no event says so (and what to do); else that the step is not drawn. */

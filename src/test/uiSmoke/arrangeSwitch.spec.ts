@@ -42,7 +42,8 @@ const places = (page: Page) => page.evaluate(() => {
 test('the switch goes between the folder\'s arrangements and the tracks by a press or [ and ], follows Esc and a double click on the row of conditions, and the table keeps its slots and picked row', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
-    await openEntry(page, scanned!, { recipe });
+    // (Only recordings that can be read: the screen reads a header that failed again 5 s later, by the clock and not by the switch.)
+    await openEntry(page, scanned!.filter(file => file.result.ok !== false), { recipe });
     await onStop(page, 'table');
     await expect(stop(page, 'table')).toHaveAttribute('aria-checked', 'true');
     // A picked row with the role Compare 1: what the table holds before the round trip.

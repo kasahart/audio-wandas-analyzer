@@ -5,6 +5,7 @@ import { createNonce } from './nonce';
 import { TRAVEL_LAYER_CLASS } from '../runtime/arrange/arrangeSwitch';
 import { TRACK_NARROW, trackHeaderBeside } from '../runtime/arrange/arrangeGeometry';
 import { BOTTOM_CONTROLS_HEIGHT_PX } from '../runtime/common/bottomControls';
+import { TRACKS_MIN_VISIBLE } from '../runtime/common/pageLayout';
 import { LINE_GAP_PX, LINE_PX } from '../runtime/entry/entryConditions';
 import { THUMB, THUMB_COLUMN_PX } from '../runtime/common/rowThumbs';
 import { ENTRY_HEAD_LINE_PX, ENTRY_HEAD_LINES, ENTRY_ROW_HEIGHT } from '../runtime/common/listSizes';
@@ -346,6 +347,8 @@ export function renderComparisonStyles(): string {
         .entry-trend-bar > button { flex: none; }
         .entry-trend-notes { color: var(--muted); font-size: 12px; white-space: pre-line; }
         .entry-trend-notes:empty { display: none; }
+        .entry-trend-failures { color: var(--muted); font-size: 12px; } .entry-trend-failures summary { cursor: pointer; width: fit-content; }
+        .entry-trend-failures ul { margin: 2px 0; padding-left: 20px; max-height: 96px; overflow-y: auto; }
         .entry-trend-empty { color: var(--muted); padding: 24px 0; text-align: center; }
         .entry-trend-figure { position: relative; }
         .entry-trend-readout { min-height: 16px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
@@ -1222,6 +1225,17 @@ export function renderComparisonStyles(): string {
         #ruler-row { display: flex; border-bottom: 1px solid var(--line); flex-shrink: 0; }
         #ruler-spacer { width: ${trackHeaderBeside(Infinity)}px; flex-shrink: 0; border-right: 1px solid var(--line); background: var(--track-header-bg); }
         #ruler-canvas { flex: 1; height: 20px; display: block; }
+
+        /*
+         * A short window (200 % zoom, an editor over an open terminal) with the cursor spectrum open: the tracks keep
+         * the room pageLayout.ts TRACKS_MIN_VISIBLE names, and what does not fit is scrolled to, the bars going out of
+         * view first. In a higher window the menus of the bars may reach over the list beside, so nothing is cut there.
+         */
+        @media (max-height: 620px) {
+            body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) { overflow: hidden auto; }
+            body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) > #tracks-wrapper { min-height: ${TRACKS_MIN_VISIBLE}px; }
+            body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) > :is(#selection-toolbar, #toolbar, #sample-note) { flex-shrink: 0; }
+        }
 
         .track-row { display: flex; border-bottom: 1px solid var(--line); flex-shrink: 0; position: relative; }
         /* The recording chosen (the table's picked row, its tile): a bar at its header's edge, in the text's colour (no role's). */

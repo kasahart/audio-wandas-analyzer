@@ -7,10 +7,20 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **New**
 
 - **Hear the same moment of two recordings one after the other**: a role (0–3) pressed in the bottom bar while another recording plays goes on from the same time, in Tracks, Compare and Tiles. It used to begin again where playing had started. Time offsets are counted, the loop and the band stay, and a recording that has no sound at that time plays from the start and says so (#1306).
+- **One Python environment for every folder.** *Create Environment (about 570 MB)* makes it once in the extension's own storage and stores it in your user settings. The button is there without an open folder too, where a Python managed by the operating system (Ubuntu's, for example) led to a dead end. A `.venv` in the workspace can still be made and chosen under *Select Environment*, and an environment chosen before stays in use (#1293).
+
+**Changed**
+
+- **Compare 2 is a pale purple on dark themes and a deep purple on light ones**, on every screen. With red-green colour blindness (about 5 % of men) it could not be told from the base's blue (#1292).
+- The setting `audioWandasAnalyzer.pythonCommand` belongs to the computer: Settings Sync no longer copies it to others, and a remote window (SSH, WSL, container) takes it from the remote's settings (#1293).
 
 **Fixed**
 
 - Tracks and Tiles: the spectrogram of a whole long recording (over about 30 s at 48 kHz) shows its short sounds. It was made of about 720 short windows and left out the sound between them: of 40 bursts of 0.2 s in an hour, 1 was seen. All the sound is computed now, and each column has the highest level of its stretch, so the background looks brighter than before; the readout says so ("highest in 5.0 s"). The levels shown of such a recording's overview change; zoomed in, at the cursor's spectrum and in shorter recordings they do not. An hour of stereo takes about 25 s to draw the first time instead of about 5 s (#1299).
+- Tracks: in a short window (200 % zoom, an editor over an open terminal) the open cursor spectrum no longer squeezes the tracks to a strip of 40 to 60 px. They keep 120 px, and the page is scrolled to what does not fit (#1235).
+- A CSV of values that cannot be read says why in the display language; the English screens said it in Japanese (#1242).
+- Recordings that could not be read are told of with why. **Unreadable** is there in Trend too, and pressed in Trend, Distribution or Tiles it opens its list in the table (nothing was shown there before); the reasons are in the display language. Trend lists what failed under its notes, Compare says what it has words for ("too short for this step") after the recording's name, and the browser version says that a file was changed, moved or deleted after it was opened (#1243).
+- Tracks: opening 1,000 tracks no longer stops the panel for most of a minute over their names. The names shown are the same (#1218).
 - Compare: **＋** and the other buttons of the step bar act on every press. When an answer redrew the bar between press and release, the press was lost (#1327).
 - Browser version: a sample set pressed while another is still being read opens in its place, with its own scores and tracks. The press was lost, or recordings of the set before stayed (#1216).
 - Keyboard: ↓, Space and the other keys go on from the table after a memo, the role menu or a column's filter closes; the analysis settings take the focus as they open and give it back to their button; Backspace excludes a row as Delete does. Read by a screen reader, ▶, ■ and ☑ say which recording they are for (#1234).

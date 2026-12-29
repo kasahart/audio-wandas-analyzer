@@ -88,15 +88,18 @@ test('the table shows each file\'s own information from its header (length, samp
     const uncalibrated = (await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(async row => ((await info(row))[2] === STR.entryUncalibrated ? row : -1)))).find(row => row >= 0)!;
     const second = (await rows(page).nth(uncalibrated).getAttribute('data-file-path'))!;
     const before = await info(uncalibrated);
-    const probes = (await posted(page)).filter(message => message.type === 'entry-probe').length;
+    // (Counted for this file: a header that failed, here of another file, is read again 5 s later by the clock.)
+    const readings = async (...types: string[]): Promise<number> => (await posted(page) as Array<{ type: string; filePaths?: string[] }>).filter(message => types.includes(message.type) && !!message.filePaths?.includes(second)).length;
+    const probes = await readings('entry-probe');
+    expect(probes).toBe(1);
     await page.evaluate(message => window.postMessage(message, '*'), { type: 'entry-calibration-changed', filePath: second, calibrated: [calibratedAt(0), calibratedAt(1)] });
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryCalibrated]);
-    expect((await posted(page)).filter(message => message.type === 'entry-probe').length).toBe(probes);
+    expect(await readings('entry-probe')).toBe(probes);
     // Only the mark changed (a read named another content, #901): the row says uncalibrated, and nothing is read or scanned again.
-    const asked = (await posted(page)).filter(message => message.type === 'entry-probe' || message.type === 'compare-scan').length;
+    const asked = await readings('entry-probe', 'compare-scan');
     await page.evaluate(filePath => window.postMessage({ type: 'entry-calibration-mark', filePath, calibrated: [] }, '*'), second);
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryUncalibrated]);
-    expect((await posted(page)).filter(message => message.type === 'entry-probe' || message.type === 'compare-scan').length,
+    expect(await readings('entry-probe', 'compare-scan'),
         'Rule: a mark-only change keeps the pictures\' basis (#901). Fix: entryRuntime handles entry-calibration-mark without bumping the calibration epoch').toBe(asked);
     await page.evaluate(message => window.postMessage(message, '*'), { type: 'entry-calibration-mark', filePath: second, calibrated: [calibratedAt(0), calibratedAt(1)] });
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryCalibrated]);
@@ -185,6 +188,27 @@ test('CSV recordings in subfolders are grouped by them, as other recordings are:
     const files: ScannedFile[] = ['line-A/log.csv', 'line-B/log.csv'].map(name => ({ filePath: `/entry100/${name}`, result: { ok: true, input: { channels: [{}], durationS: 2, fs: 1000 } } }));
     await openEntry(page, files);
     await expect(page.locator('[data-action="entry-group"]'), 'Rule: a grouping does not go while the CSVs are read. Fix: groupOptions() in entryRuntime.ts').toHaveValue('folder:1');
+});
+
+test('a recording that could not be read is told of in every arrangement of the folder, and its button opens the list with why, in the screen\'s language (#1243)', async ({ page }) => {
+    const STR = getStrings('ja');
+    const rule = 'Rule: a file left out is never only counted. Fix: writeNotListedButton (notListed.ts), \'entry-view-unmatched\' (entryRuntime.ts), fileFaults.ts';
+    const good: ScannedFile[] = Array.from({ length: 20 }, (_, at) => ({ filePath: `/data/good-${at}.wav`, result: { ok: true, input: { channels: [{}], durationS: 2, fs: 8000 } } }));
+    const broken: ScannedFile[] = [['cut.wav', 'no fmt chunk'], ['empty.wav', 'an empty file'], ['gone.wav', "ENOENT: no such file or directory, open '/data/gone.wav'"], ['odd.wav', 'another reason']].map(([name, reason]) => ({ filePath: `/data/${name}`, result: { ok: false, reason } }));
+    await openEntry(page, [...good, ...broken], { language: 'ja' });
+    const button = page.locator('[data-action="entry-view-unmatched"]'), rows = page.locator('[data-entry-rows] tr.entry-row');
+    for (const stop of ['trend', 'tiles', 'table']) {
+        await page.locator(`#arrange-switch [data-stop="${stop}"]`).click();
+        await expect(page.locator('#entry-screen')).toHaveAttribute('data-row', stop);
+        await expect(button, `${rule} (${stop})`).toBeVisible();
+        await expect(button).toHaveText(STR.dsUnreadable.replace('{n}', '4'));
+        await button.click();
+        await expect(page.locator('#entry-screen'), `${rule} (${stop})`).toHaveAttribute('data-row', 'table');
+        await expect(rows.locator('.entry-why-detail'), rule).toHaveText([STR.faultHeader, STR.faultEmpty, STR.faultGone, 'another reason']);
+        await expect(rows.first()).toBeVisible();
+        await button.click();
+        await expect(rows, 'pressed again over the table, its rows are back').toHaveCount(20);
+    }
 });
 
 test('a picked CSV attaches its attributes by asd-insight\'s rules and lists what did not match with why (I5)', async ({ page }) => {

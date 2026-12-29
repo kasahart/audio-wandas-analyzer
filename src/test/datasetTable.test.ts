@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { auditAudioMatches, finiteNumber, parseCSV, resolveAudio, summarizeAudioCandidates, AUDIO_REASON_CANDIDATE_LIMIT } from '../shared/dataset/asdData';
-import { CSVColumnCountError, csvColumnCountMessage } from '../shared/dataset/csvDiagnostics';
+import { CSVColumnCountError, csvColumnCountMessage, csvErrorText, type CsvFault } from '../shared/dataset/csvDiagnostics';
 import { annotatedCsv, tableCsv, baseGroupMembers, columnValues, datasetRows, inValueRange, matchCsv, middleEllipsis, readDatasetCsv, valueOf, visibleRows, type ColumnId, type DatasetFilter, type DatasetRow } from '../shared/dataset/datasetTable';
 import { csvRecords } from '../shared/utils/csv';
 import { getStrings } from '../shared/i18n/strings';
@@ -75,7 +75,7 @@ test('audit lists missing, ambiguous, unused and repeated attachments before imp
 test('a CSV is read as asd-insight reads it: strict numbers, one numeric column needed, column counts checked', () => {
     assert.equal(finiteNumber('1.2e-3'), 0.0012);
     for (const text of ['1,000', '0x10', 'Inf', 'NaN', '']) assert.equal(finiteNumber(text), null);
-    assert.throws(() => parseCSV('name,label\na,b'), /数値として読める列がありません/);
+    assert.throws(() => parseCSV('name,label\na,b'), /csvFaultNoNumbers/);
     assert.throws(() => parseCSV('score,label\n1,OK,extra', 'bad.csv'), (error: unknown) => {
         assert.ok(error instanceof CSVColumnCountError);
         // The message follows the UI's language: the same facts in English and Japanese.
@@ -84,16 +84,44 @@ test('a CSV is read as asd-insight reads it: strict numbers, one numeric column 
         assert.match(csvColumnCountMessage(error.diagnostic, getStrings('ja')), /^データ行 1（ファイル2行目）の列数がヘッダーと一致しません。.*カンマ（,）/);
         return true;
     });
-    assert.throws(() => parseCSV('score,score\n1,2'), /同じ列名/);
+    assert.throws(() => parseCSV('score,score\n1,2'), /csvFaultRepeatedColumn/);
     const tsv = parseCSV('\n\nscore\tlabel\n0.5\t"a\tb"\n');
     assert.deepEqual(tsv.columns, ['score', 'label']);
     assert.equal(tsv.rows[0].label, 'a\tb');
 });
 
+test('each reason a CSV cannot be read is said in the UI\'s language (#1242)', () => {
+    const read = (text: string) => (): unknown => readDatasetCsv(bytes(text), 'a.csv');
+    const faults: Record<CsvFault, () => unknown> = {
+        csvFaultNotCsv: () => readDatasetCsv(bytes('score\n1'), 'data.txt'),
+        csvFaultTooLarge: () => readDatasetCsv(new Uint8Array(20 * 1024 ** 2 + 1), 'big.csv'),
+        csvFaultNotUtf8: () => readDatasetCsv(new Uint8Array([0x82, 0xa0, 0x2c, 0x31]), 'sjis.csv'),
+        csvFaultEmpty: read(' \n'),
+        csvFaultTooManyColumns: read(Array.from({ length: 129 }, (_, at) => `c${at}`).join(',') + '\n'),
+        csvFaultUnnamedColumn: read('score,,x\n1,2,3'),
+        csvFaultRepeatedColumn: read('score,score\n1,2'),
+        csvFaultAfterQuote: read('score\n"1"x'),
+        csvFaultQuoteInside: read('score\n1"2'),
+        csvFaultOpenQuote: read('score\n"1'),
+        csvFaultNoRows: read('score\n'),
+        csvFaultNoNumbers: read('name\na'),
+    };
+    for (const [fault, run] of Object.entries(faults) as Array<[CsvFault, () => unknown]>) {
+        assert.throws(run, (error: unknown) => {
+            const [en, ja] = (['en', 'ja'] as const).map(language => csvErrorText(error, getStrings(language)));
+            assert.equal(en, getStrings('en')[fault]);
+            assert.equal(ja, getStrings('ja')[fault]);
+            assert.doesNotMatch(en, /[ぁ-んァ-ヶ一-龠]/u, 'Rule: English words on the English page. Fix: strings.ts');
+            assert.match(ja, /[ぁ-んァ-ヶ一-龠]/u);
+            return true;
+        }, fault);
+    }
+});
+
 test('a picked CSV must be UTF-8, at most 20 MB, a .csv or .tsv', () => {
-    assert.throws(() => readDatasetCsv(new Uint8Array([0x82, 0xa0, 0x2c, 0x31]), 'sjis.csv'), /UTF-8/);
-    assert.throws(() => readDatasetCsv(bytes('score\n1'), 'data.txt'), /CSVまたはTSV/);
-    assert.throws(() => readDatasetCsv(new Uint8Array(20 * 1024 ** 2 + 1), 'big.csv'), /20MB/);
+    assert.throws(() => readDatasetCsv(new Uint8Array([0x82, 0xa0, 0x2c, 0x31]), 'sjis.csv'), /csvFaultNotUtf8/);
+    assert.throws(() => readDatasetCsv(bytes('score\n1'), 'data.txt'), /csvFaultNotCsv/);
+    assert.throws(() => readDatasetCsv(new Uint8Array(20 * 1024 ** 2 + 1), 'big.csv'), /csvFaultTooLarge/);
     const csv = readDatasetCsv(bytes('\uFEFFaudio_file,line,score\nL1/a.wav,L1,0.2\n'), 'motor.csv');
     assert.deepEqual([csv.audioColumn, csv.idColumn, csv.attributes], ['audio_file', 'audio_file', ['line', 'score']]);
     assert.deepEqual(csv.numeric, { audio_file: false, line: false, score: true });

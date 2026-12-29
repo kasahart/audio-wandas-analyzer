@@ -1818,6 +1818,7 @@ DEFINITIONS: dict[str, Schema] = {
             "images",
             "rows",
             "failed",
+            "failures",
             "untimed",
             "silent",
             "sourceChanged",
@@ -1896,6 +1897,14 @@ DEFINITIONS: dict[str, Schema] = {
             },
             "rows": {"type": "integer", "minimum": 0},
             "failed": {"type": "integer", "minimum": 0},
+            "failures": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["path", "reason"],
+                    "properties": {"path": {"type": "string"}, "reason": {"type": "string"}},
+                },
+            },
             "untimed": {"type": "integer", "minimum": 0},
             "silent": {"type": "integer", "minimum": 0},
             "sourceChanged": {"type": "integer", "minimum": 0},

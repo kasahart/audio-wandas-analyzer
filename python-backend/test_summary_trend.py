@@ -114,6 +114,8 @@ def test_failed_untimed_and_silent_recordings_are_counted_not_drawn(tmp_path: Pa
     made = trend(index_path, {})
 
     assert (made["rows"], made["failed"], made["untimed"], made["silent"]) == (5, 1, 1, 1)
+    assert [failure["path"] for failure in made["failures"]] == ["m_20260304.wav"]
+    assert made["failures"][0]["reason"], "the reason the update stored is said with the name"
     assert [line["count"] for line in made["lines"]] == [2, 2]
 
 

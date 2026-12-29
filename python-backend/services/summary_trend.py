@@ -49,6 +49,9 @@ FARTHEST = 20
 #: How many recordings' names and times the reply shows, so that the reader can check how the names were read.
 EXAMPLES = 3
 
+#: How many failed recordings the reply names, each with why (all are counted).
+FAILURES = 100
+
 
 class TrendLine(TypedDict):
     #: The kept line's key for a figure. Absent for a line of one recording (a line is drawn through two points or
@@ -127,6 +130,12 @@ class TrendExample(TypedDict):
     time: str
 
 
+class TrendFailure(TypedDict):
+    path: str
+    #: Why, as the update stored it.
+    reason: str
+
+
 class Trend(TypedDict):
     lines: list[TrendLine]
     images: list[TrendImage]
@@ -134,6 +143,8 @@ class Trend(TypedDict):
     #: as a plan counts them), have no time in the name, have a silent channel. A recording is counted once.
     rows: int
     failed: int
+    #: The first of the failed recordings by name (at most ``FAILURES``), each with why.
+    failures: list[TrendFailure]
     untimed: int
     silent: int
     #: Recordings whose stored calibration is for other content, or cannot be applied: drawn as read (uncalibrated).
@@ -320,6 +331,7 @@ def trend(
         "images": [],
         "rows": 0,
         "failed": 0,
+        "failures": [],
         "untimed": 0,
         "silent": 0,
         "sourceChanged": 0,
@@ -345,6 +357,7 @@ def trend(
     banded: dict[tuple[int, str, float, str, bool], tuple[list[list[float]], list[float]]] = {}
     answer["rows"] = len(stored)
     counted: dict[str, set[str]] = {name: set() for name in ("failed", "untimed", "silent", "sourceChanged", "invalid")}
+    failures: list[TrendFailure] = []
     unbanded: set[tuple[int, str, float, str, bool]] = set()
     # Per the same, its recordings: a recording of several channels left out is counted once.
     paths: dict[tuple[int, str, float, str, bool], set[str]] = {}
@@ -352,8 +365,9 @@ def trend(
     for row in stored:
         summary = row["summary"]
         if summary is None or row["status"] != "ok":
-            if row["path"] not in answered:
+            if row["path"] not in answered and row["path"] not in counted["failed"]:
                 counted["failed"].add(row["path"])
+                failures.append({"path": row["path"], "reason": row["reason"]})
             continue
         calibration, state, _why = resolved_calibration(summary, row["channel"], calibrations.get(row["path"]))
         if state in ("sourceChanged", "invalid"):
@@ -462,6 +476,7 @@ def trend(
                 said["key"] = key
             answer["lines"].append(said)
     answer["failed"] = len(counted["failed"])
+    answer["failures"] = sorted(failures, key=lambda item: item["path"])[:FAILURES]
     answer["untimed"] = len(counted["untimed"])
     answer["silent"] = len(counted["silent"])
     answer["sourceChanged"] = len(counted["sourceChanged"])

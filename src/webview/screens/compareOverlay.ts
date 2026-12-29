@@ -71,6 +71,8 @@ export interface OverlayPaint {
     beside(path: string): string;
     /** What is said after a recording's name in the readout, a lane's name and a file written (its time offset), where the legend says it apart. */
     note?(path: string): string;
+    /** What is said after the name of a recording the service drew no line of because no picture of it can be had (failed): why. */
+    failed?(path: string): string;
     /** The base's heading: its counts as the service made them (null while no picture of what is shown is in). */
     baseName(counts: OverlayCounts | null): string;
     /** A line's colour and width (the recording it is of; null for the base's median and the Δ). */
@@ -112,8 +114,6 @@ export interface CompareOverlayDeps {
     words: FigureWords;
     /** Said after the name of a recording the service drew no line of because it is in another unit or reference (仕様 2). */
     leftOtherReference?: string;
-    /** Said after the name of a recording the service drew no line of because no picture of it can be had (failed). */
-    leftFailed?: string;
     label: string;
     /** The page's hint for where the pointer is (over the plot, over a spectrogram, over an axis), or none when it leaves. */
     hint?: (where: 'plot' | 'picture' | 'axis' | 'colour' | null) => void;
@@ -245,7 +245,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
      */
     const leftOut = (members: FigureMembers | null, path: string): string => {
         const reason = members?.shown.excluded.find(item => pathFor(item.key) === path)?.reason;
-        return reason === 'other-reference' ? deps.leftOtherReference ?? '' : reason === 'failed' ? deps.leftFailed ?? '' : '';
+        return reason === 'other-reference' ? deps.leftOtherReference ?? '' : reason === 'failed' ? paint?.failed?.(path) ?? '' : '';
     };
     const lineOfPath = (path: string): string | undefined => [...pathOfLine].find(([, of]) => of === path)?.[0];
     /** The base as one recording that is the comparison's own (nothing compared): named as that recording. */

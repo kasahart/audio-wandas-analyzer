@@ -1,0 +1,43 @@
+name: Report the weekly CI run
+
+# A workflow of its own, not a job of ci.yml: release.yml calls ci.yml with read access only, and GitHub refuses a
+# called workflow in which any job asks for more, even one that would not run.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  # By hand, for a run named by its number (to try it, or for a run it missed).
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The number of the CI run to report
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # On the job, not the workflow: every CI run starts this workflow, and one whose job is skipped would push a waiting
+    # report out of the group.
+    concurrency:
+      group: report-scheduled-ci
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Open, continue or close the issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+        run: node scripts/report-scheduled-ci.mjs

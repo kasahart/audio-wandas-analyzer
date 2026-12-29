@@ -30,7 +30,7 @@ function mount(offsets: number[], extra: Partial<TrackExportsDeps> = {}) {
         askCursorSpectra: () => false, drawCursorSpectrum: () => undefined,
         ...extra,
     });
-    return { exports, posted, statuses, saved, waits, loop };
+    return { exports, posted, statuses, saved, waits, loop, records };
 }
 
 test('the loop as WAV: each recording\'s own part of it by its offset, one it does not reach left out; none, no loop: said', () => {
@@ -86,4 +86,15 @@ test('the report is of every track, named after the first', () => {
     assert.equal(message['type'], 'export-report-options');
     assert.equal(message['defaultName'], '0');
     assert.match(String(message['markdownContent']), /0\.wav[\s\S]*1\.wav/);
+});
+
+test('a track hidden is not in the loop\'s WAV files; with every track hidden there is nothing to write, and that is said (#1252)', () => {
+    const { exports, posted, loop, records } = mount([0, 0]);
+    loop.now = { start: 0, end: 0.25 };
+    records[1].runtime.hidden = true;
+    exports.wavLoop();
+    assert.deepEqual(posted.pop()!['filePaths'], ['/r/0.wav'], 'Rule: an export holds what is shown (#1252). Fix: src/webview/runtime/tracks/trackExports.ts: wavLoop leaves hidden tracks out');
+    records[0].runtime.hidden = true;
+    exports.wavLoop();
+    assert.deepEqual(posted.pop(), { type: 'show-info', message: strings.exportWavNoOverlap });
 });
