@@ -728,5 +728,49 @@
       ],
       "samples": 5
     }
+  },
+  {
+    "name": "a table that begins with a time above the names",
+    "text": "Trigger time,Pre\n0,100\n\nTime,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "the same above names in other words",
+    "text": "Sampling time,Channels\n0.001,2\nX_Value,Voltage\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "Voltage"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a damaged time below a row of units",
+    "text": "time,x\n,V\nBAD,1\n0.001,2\n0.002,3\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 3,
+      "value": "BAD"
+    }
   }
 ]

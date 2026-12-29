@@ -87,6 +87,8 @@ function unitRefused(names: readonly string[], above: readonly string[][], numbe
     }
     return false;
 }
+/** No value, or a mark for none (--, ***). */
+const isMark = (cell: string): boolean => isBlank(cell) || !/[\p{L}\p{N}]/u.test(cell);
 /** The place of the last digit written, and whether by an exponent ("1.25e-3": 5 decimals). */
 function lastDigitOf(cell: string): { decimals: number; exponent: boolean } {
     const [, decimals = '', exponent] = /^[^.eE]*(?:\.(\d*))?(?:[eE](.*))?$/.exec(cell) ?? [];
@@ -100,15 +102,17 @@ function firstRow(rows: readonly string[][], run: number): number {
     for (let at = run - 1; at >= 0; at--) {
         const [time, ...samples] = rows[at], timed = samples.length > 0 && isTime(time);
         if (!timed && (rows[at].length !== size || namesATime(time) || !samples.every(isSample))) break;
-        const belowNames = rows[at - 1]?.length === size && samples.some(isNumber);
-        if (timed || (belowNames && (isBlank(time) || !/[\p{L}\p{N}]/u.test(time) || namesATime(rows[at - 1][0])))) start = at;
+        const above = rows[at - 1]?.length === size && samples.some(isNumber) ? rows[at - 1] : [''];
+        const isUnits = isMark(above[0]) && !above.every(cell => isMark(cell) || isTime(cell));
+        if (timed || (above.length === size && (isMark(time) || isUnits || namesATime(above[0])))) start = at;
     }
-    // Whatever the rows between: right below names that begin with the time's, numbers are the recording's.
-    const below = rows.slice(0, start).findIndex(([time, ...samples], at) => {
-        const [name, ...others] = rows[at - 1] ?? [''];
-        return samples.length === size - 1 && others.length === size - 1 && namesATime(name) && !others.some(isTime) && isTime(time) && samples.every(isNumber);
-    });
-    return below < 0 ? start : below;
+    // Whatever the damaged rows between: right below the last names, if they name the time, numbers are the recording's.
+    for (let at = start; at > 0; at--) {
+        const names = rows[at - 1], [time, ...samples] = rows[at];
+        if (names.length !== size || names.some(cell => isTime(cell) || isMark(cell))) continue;
+        return namesATime(names[0]) && samples.length === size - 1 && isTime(time) && samples.every(isNumber) ? at : start;
+    }
+    return start;
 }
 /** Where the numbers begin, and how many of their rows have nothing but numbers: _layout of csv_source.py. */
 function numbersOf(rows: readonly string[][]): { first: number; whole: number } {

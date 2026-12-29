@@ -154,8 +154,8 @@ def _names_a_time(cell: str) -> bool:
 def _first_row(rows: list[list[str]], start: int) -> int:
     """Where the numbers begin, from the place of their longest run: a row above it is one of them too, not one of
     names, if it begins with a time (a word or a missing cell follows), or if only its time is damaged: numbers follow,
-    below another row of numbers, the name of the time, or, where the time is missing, any names. (A row of nothing
-    below the names is an empty row of units.)"""
+    below another row of numbers, the name of the time or its units, or, where the time is missing, any names. (A row
+    of nothing below the names is an empty row of units.)"""
     size, at = len(rows[start]), start
     while at > 0:
         cells = rows[at - 1]
@@ -163,15 +163,16 @@ def _first_row(rows: list[list[str]], start: int) -> int:
         if not timed and (len(cells) != size or _names_a_time(cells[0]) or not all(map(_is_sample, cells[1:]))):
             break
         at -= 1
-        below_names = at > 0 and len(rows[at - 1]) == size and any(map(_is_number, cells[1:]))
-        if timed or (below_names and (_is_blank(cells[0]) or _names_a_time(rows[at - 1][0]))):
+        above = rows[at - 1] if at > 0 and len(rows[at - 1]) == size and any(map(_is_number, cells[1:])) else [""]
+        is_units = _is_blank(above[0]) and not all(_is_blank(cell) or _is_time(cell) for cell in above)
+        if timed or (len(above) == size and (_is_blank(cells[0]) or is_units or _names_a_time(above[0]))):
             start = at
-    # Whatever the rows between: right below names that begin with the time's, numbers are the recording's.
-    for at in range(1, start):
-        (name, *others), (time, *samples) = rows[at - 1], rows[at]
-        named = _names_a_time(name) and not any(map(_is_time, others))
-        if named and len(others) == len(samples) == size - 1 and _is_time(time) and all(map(_is_number, samples)):
-            return at
+    # Whatever the damaged rows between: right below the last names, if they name the time, numbers are the recording's.
+    for at in range(start, 0, -1):
+        names, (time, *samples) = rows[at - 1], rows[at]
+        if len(names) == size and not any(_is_time(cell) or _is_blank(cell) for cell in names):
+            whole = len(samples) == size - 1 and _is_time(time) and all(map(_is_number, samples))
+            return at if whole and _names_a_time(names[0]) else start
     return start
 
 
