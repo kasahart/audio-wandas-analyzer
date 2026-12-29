@@ -298,6 +298,35 @@ test('a channel whose answers the store refused says it is too large; a row out 
     assert.ok(rows.inspect('t1', 0));
 });
 
+test('a waveform with no room to be kept says so in its own lane, and the spectrogram stays in its place under it', () => {
+    const { rows, posted, said, page } = rowsOn();
+    rows.show([TRACK]);
+    rows.handle({ type: 'track-answers-result', requestId: posted[0].requestId, ...reply('img'), channels: [{ channelIndex: 0, signal: 'sig0', image: 'img0' }, { channelIndex: 1, image: 'img1' }] });
+    assert.deepEqual(said.slice(-2), [[0, null, undefined], [1, 'too-large', undefined, 'wave']]);
+    const { spec } = page.draws().at(-1)?.message.payload as FigureDrawPayload;
+    assert.deepEqual(spec.lanes.map(lane => lane.id), ['wave', 'spectrogram'], 'the lanes of the row, the upper one empty');
+    assert.deepEqual(spec.keys.map(key => key.state), ['too-large', 'usable']);
+});
+
+test('answers that found no room beside the other rows are asked again once one of those is shown no more, and not before', () => {
+    const page = figurePage();
+    const posted: TrackRowsRequest[] = [], released: number[] = [], hosts: Record<string, HTMLElement> = {};
+    const { rows } = rowsOn({
+        document: page.document, answers: page.answers, host: (track, channel) => hosts[`${track.id}/${channel}`] ??= page.document.body.appendChild(page.document.createElement('div')),
+        post: request => { posted.push(request); released.push(page.posted.filter(message => message.type === 'figure-request' && message.command === 'figure-release').length); },
+    });
+    const other: TrackRowsTrack = { ...TRACK, id: 't2', index: 1, filePath: '/b.wav' };
+    const lacking = { channels: [{ channelIndex: 0, signal: 'sig0', image: 'img0' }, { channelIndex: 1, image: 'img1' }] };
+    rows.show([TRACK, other]);
+    rows.handle({ type: 'track-answers-result', requestId: posted[0].requestId, ...reply('a') });
+    rows.handle({ type: 'track-answers-result', requestId: posted[1].requestId, ...reply('b'), ...lacking });
+    rows.show([TRACK, other]);
+    assert.equal(posted.length, 2, 'the same rows: there is no more room than before');
+    rows.show([other]);
+    assert.deepEqual(posted.slice(2).map(request => request.filePath), ['/b.wav']);
+    assert.deepEqual(released, [0, 0, 2], 'Rule: a row gone lets go of its answers before another asks for their room. Fix: showRows() in src/webview/screens/trackRows.ts.');
+});
+
 test('linked, each lane names the other rows\' kept answers of its kind for its scale and lists them among its keys; unlinked, it names none', () => {
     const shows = { waveform: true, spectrogram: true };
     const alone = trackRow({ signal: 'sig0', image: 'img0' }, shows);

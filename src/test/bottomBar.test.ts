@@ -12,7 +12,7 @@ const strings = getStrings('en');
 /** Two recordings as tracks, /a.wav and /b.wav, 10 s long; every part notes what it is asked. */
 function mount(options: { stop?: string; touchPlays?: boolean; hidden?: string[]; tilePlaying?: string } = {}) {
     const calls: string[] = [];
-    const page = { loop: null as LoopRegion | null, sounding: null as TrackId | null, chosen: null as string | null, tile: options.tilePlaying ?? null };
+    const page = { loop: null as LoopRegion | null, sounding: null as TrackId | null, chosen: null as string | null, tile: options.tilePlaying ?? null, path: null as string | null, at: null as number | null };
     const tracks = ['a', 'b'].map(name => ({ id: name as unknown as TrackId, result: { filePath: `/${name}.wav` }, runtime: { hidden: options.hidden?.includes(name) === true } }));
     const comparison = createComparisonState();
     const layout = { touchPlays: options.touchPlays === true, setTouchPlays(next: boolean) { layout.touchPlays = next; } };
@@ -27,9 +27,9 @@ function mount(options: { stop?: string; touchPlays?: boolean; hidden?: string[]
         tracks: { displayOrder: tracks.map(track => track.id), require: id => tracks.find(track => track.id === id)!, activeIds: () => tracks.map(track => track.id), globalSpan: () => ({ startSec: 0, spanSec: 10 }) },
         recordOf: filePath => tracks.find(track => track.result.filePath === filePath),
         entry: { isListed: () => true, roleNames: () => ['Base'], fileTitle: filePath => filePath.slice(1), playTarget: () => '/b.wav', playPicked: () => false, pickedLine: () => null, pickHidden: () => false, setTrackRole: (filePath, slot) => { calls.push(`role ${slot} ${filePath}`); } },
-        compare: () => ({ hasRegion: () => false, playTarget: () => '/a.wav#ch1', play: line => { calls.push(`compare plays ${line ?? 'its own'}`); return true; } }),
-        tiles: { playing: () => page.tile, stopSound: () => { calls.push('tile stopped'); page.tile = null; }, chains: () => true, setChain: () => undefined, playSlot: slot => { calls.push(`tile of role ${slot}`); }, heardChanged: () => { calls.push('tile goes on'); } },
-        playingPath: () => null, sounding: () => page.sounding, eventHeard: () => null,
+        compare: () => ({ hasRegion: () => false, playTarget: () => '/a.wav#ch1', play: (line, at) => { calls.push(`compare plays ${line ?? 'its own'}${at ? ` at ${at}` : ''}`); return true; } }),
+        tiles: { playing: () => page.tile, stopSound: () => { calls.push('tile stopped'); page.tile = null; }, chains: () => true, setChain: () => undefined, playSlot: (slot, at) => { calls.push(`tile of role ${slot}${at === null ? '' : ` at ${at}`}`); }, heardChanged: () => { calls.push('tile goes on'); } },
+        playingPath: () => page.path, sounding: () => page.sounding, sharedTime: () => page.at, playInstead: (id, at) => { calls.push(`${String(id)} instead at ${at}`); }, eventHeard: () => null,
         chosen: () => page.chosen, choose: filePath => { calls.push(`chose ${filePath}`); }, showTrack: filePath => { calls.push(`shown ${filePath}`); },
         loop: () => page.loop, heardChanged: () => undefined, toggleFollow: () => { calls.push('follow'); },
         topFrequency: () => 8000, redraw: () => undefined,
@@ -72,6 +72,26 @@ test('a role with a recording is gone to, and heard where a press plays; one wit
     page.chosen = '/a.wav';
     bar.act({ kind: 'role', slot: 2 });
     assert.deepEqual(calls, [`said ${strings.roleBarNoChosen}`, 'role 2 /a.wav', 'shown /a.wav']);
+});
+
+test('a role pressed while another recording sounds is heard in its place from the same time; the one that sounds stops', () => {
+    const [base, compared] = [0, 1] as const;
+    const rule = 'Rule: a role pressed while another recording sounds goes on from the same time (docs/display-rules.md R1). Fix: src/webview/runtime/playback/bottomBar.ts roleAtHand';
+    for (const [stop, wanted] of [['tracks', ['chose /b.wav', 'b instead at 2.5']], ['compare', ['chose /b.wav', 'compare plays /b.wav at 2.5']], ['tiles', ['tile of role 1 at 2.5']], ['table', ['chose /b.wav']]] as const) {
+        const { bar, calls, comparison, page } = mount({ touchPlays: true, stop });
+        comparison.setSlots(['/a.wav', '/b.wav', null, null]);
+        Object.assign(page, { path: '/a.wav', sounding: 'a', at: 2.5 });
+        bar.act({ kind: 'role', slot: compared });
+        assert.deepEqual(calls, [...wanted], rule);
+        calls.length = 0;
+        bar.act({ kind: 'role', slot: base });
+        assert.deepEqual(calls.filter(call => !call.startsWith('chose')), stop === 'table' ? [] : ['toggle a'], 'the role that sounds stops');
+    }
+    // A tile's sound going on in Tracks is stopped by its role, and starts no track.
+    const { bar, calls, comparison } = mount({ touchPlays: true, tilePlaying: '/b.wav' });
+    comparison.setSlots([null, '/b.wav', null, null]);
+    bar.act({ kind: 'role', slot: 1 });
+    assert.deepEqual(calls, ['chose /b.wav', 'tile stopped']);
 });
 
 test('a region and a band typed are kept within the recordings; one wholly outside is refused in words', () => {

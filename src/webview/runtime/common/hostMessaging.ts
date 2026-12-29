@@ -199,7 +199,7 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
         case 'region-peak-error':
             return hasString(value, 'requestId') && hasString(value, 'error');
         case 'band-audio-result':
-            return hasString(value, 'requestId') && hasString(value, 'wavBase64') && hasNumber(value, 'sampleRate')
+            return hasString(value, 'requestId') && (hasString(value, 'wavBase64') || hasString(value, 'url')) && hasNumber(value, 'sampleRate')
                 && hasNumber(value, 'startSeconds') && hasNumber(value, 'durationSeconds');
         case 'band-audio-error':
             return hasString(value, 'requestId') && hasString(value, 'error');
@@ -238,8 +238,10 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
             return hasString(value, 'requestId') && hasString(value, 'filePath')
                 && (value.channels === undefined || (typeof value.channels === 'number' && Number.isInteger(value.channels) && value.channels > 0))
                 && (value.durationS === undefined || (typeof value.durationS === 'number' && Number.isFinite(value.durationS) && value.durationS >= 0))
+                && (value.declaredS === undefined || (typeof value.declaredS === 'number' && Number.isFinite(value.declaredS) && value.declaredS >= 0))
                 && (value.sampleRate === undefined || (typeof value.sampleRate === 'number' && Number.isFinite(value.sampleRate) && value.sampleRate > 0))
                 && (value.calibrated === undefined || isCalibrations(value.calibrated))
+                && (value.table === undefined || value.table === true)
                 && (value.error === undefined || typeof value.error === 'string');
         case 'entry-calibration-changed':
             return hasString(value, 'filePath') && (value.calibrated === undefined || isCalibrations(value.calibrated));

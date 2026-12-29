@@ -25,8 +25,8 @@ const NEXT_MS = 30;
 const LOST_MS = 120_000;
 /** Presses, keys and scrolls are a hand on the page. */
 const HANDS = ['pointerdown', 'pointerup', 'keydown', 'wheel'] as const;
-/** Messages with an id that no answer names (the tracks chosen: `busy` says while they are read), and answers in parts. */
-const UNANSWERED = new Set(['analyze-selected-files']), STREAMED = new Set(['compare-scan-result', 'entry-probe-result']);
+/** Messages with an id that no answer names (the tracks chosen: `busy` says while they are read; a sound let go), and answers in parts. */
+const UNANSWERED = new Set(['analyze-selected-files', 'release-band-audio']), STREAMED = new Set(['compare-scan-result', 'entry-probe-result']);
 
 export interface AheadPicturesDeps {
     document: Document;

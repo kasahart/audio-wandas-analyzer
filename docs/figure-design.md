@@ -318,7 +318,7 @@ read(絵の id, 段の id, 位置, 縮尺)
 
 ### 答えの保持
 
-答え（Frame）の保持は `services/`（`answer_store.py`）にあります。図のサービスは「鍵で答えを引く」インターフェース（`figures/answers.py`）だけを自分のフォルダに持ち、`transport/` が実物を渡します。これで `figures/` は `services/` を import しません。
+答え（Frame）の保持は `services/`（`answer_store.py`）にあります。メモリの予算に入りきらないとき、Tracks の行のサンプルとレベルはディスクの一時ファイルへ移し（`services/disk_arrays.py`。値は同じまま）、画面に出ている行がほかの行に押し出されないようにします。比較の手順の答えは手放し、画面がもう一度頼みます。図のサービスは「鍵で答えを引く」インターフェース（`figures/answers.py`）だけを自分のフォルダに持ち、`transport/` が実物を渡します。これで `figures/` は `services/` を import しません。
 
 wandas にまだ無い 1 層目の演算（録音をまたぐ中央値、レベルの Δ、四分位）は、`services/combine_ops.py` の 1 か所にあります。wandas か wandas-extras に入ったら、ここを差し替えます。
 

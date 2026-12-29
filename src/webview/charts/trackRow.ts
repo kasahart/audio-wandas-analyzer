@@ -9,8 +9,9 @@
  * its start. Where the recording lies on the screen's shared time axis (its offset) is the screen's: it asks for the
  * range across in the recording's own time.
  *
- * A lane the row does not show, or whose answer is not kept (on its way, failed, too large to keep), is not in the
- * spec; with neither there is no spec and the screen says why in the row.
+ * A lane the row does not show, or whose answer is not kept (on its way, failed, no room to keep it), is not in the
+ * spec; with neither there is no spec and the screen says why in the row. A waveform lane with no samples kept stays
+ * as an empty lane over its spectrogram, which then keeps its place; the screen says why in the empty one.
  */
 import type { FigureLane, FigureSpec } from '../figure/index';
 
@@ -19,6 +20,9 @@ export const TRACK_SPECTROGRAM_LANE = 'spectrogram';
 /** The one line of each lane (a lane is one channel's). */
 export const TRACK_WAVE_LINE = 'signal';
 export const TRACK_SPECTROGRAM_LINE = 'levels';
+
+/** What the empty waveform lane names in place of its samples' key. */
+const NO_SAMPLES_KEY = 'too-large|samples';
 
 /** The kept answers of one channel (their keys; a key's version is the key itself). */
 export interface TrackRowAnswers {
@@ -53,6 +57,8 @@ export const trackRow = (answers: TrackRowAnswers, shows: { waveform: boolean; s
         lanes.push({ id: TRACK_WAVE_LANE, kind: 'band', lines: [{ id: TRACK_WAVE_LINE, of: { key: answers.signal } }], ...shared(answers.signal, linked?.signals) });
         keys.push(answers.signal);
     }
+    const noSamples = shows.waveform && answers.signal === undefined && shows.spectrogram && answers.image !== undefined;
+    if (noSamples) lanes.push({ id: TRACK_WAVE_LANE, kind: 'band', lines: [{ id: TRACK_WAVE_LINE, of: { key: NO_SAMPLES_KEY } }] });
     if (shows.spectrogram && answers.image !== undefined) {
         // The band ▶ plays through: the figure service draws a line across the spectrogram at each of its edges.
         lanes.push({ id: TRACK_SPECTROGRAM_LANE, kind: 'image', lines: [{ id: TRACK_SPECTROGRAM_LINE, of: { key: answers.image } }], ...shared(answers.image, linked?.images), ...(listen ? { listen: { low: listen.low, high: listen.high } } : {}) });
@@ -63,5 +69,5 @@ export const trackRow = (answers: TrackRowAnswers, shows: { waveform: boolean; s
     const calibrated = answers.calibrated === undefined ? {} : { calibrated: answers.calibrated };
     const own = keys.map(key => ({ key, state: stale ? 'stale' as const : 'usable' as const, version: key, ...calibrated }));
     const named = [...new Set(others)].filter(key => !keys.includes(key)).map(key => ({ key, state: 'usable' as const, version: key }));
-    return { lanes, keys: [...own, ...named] };
+    return { lanes, keys: [...(noSamples ? [{ key: NO_SAMPLES_KEY, state: 'too-large' as const, version: '0' }] : []), ...own, ...named] };
 };

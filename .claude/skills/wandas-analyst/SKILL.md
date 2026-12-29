@@ -255,7 +255,7 @@ notebook = {
 }
 
 # ファイルに書き込む（Write ツールを使う）
-with open("analysis_report.ipynb", "w") as f:
+with open("analysis_report.ipynb", "w", encoding="utf-8") as f:
     json.dump(notebook, f, ensure_ascii=False, indent=2)
 ```
 
