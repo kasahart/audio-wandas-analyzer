@@ -39,7 +39,7 @@ export function spectrogramSettingsPopoverHtml(strings: SpectrogramSettingsPopov
         '<label class="spec-pop-row"' + hoverHintAttr(hint) + '><span>' + escapeHtml(label) + '</span>' + control + '</label>';
     const number = (id: string, placeholder: string, label: string, extra = ''): string =>
         '<input type="number" class="spec-pop-field" id="' + id + '" step="1"' + extra + ' placeholder="' + escapeHtml(placeholder) + '" aria-label="' + escapeHtml(label) + '"' + hintAttr(strings.hintSpecDisplay) + '>';
-    return '<div id="spec-settings-popover" class="spec-pop" role="dialog" aria-label="' + escapeHtml(strings.btnAnalysisSettings) + '" hidden>'
+    return '<div id="spec-settings-popover" tabindex="-1" class="spec-pop" role="dialog" aria-label="' + escapeHtml(strings.btnAnalysisSettings) + '" hidden>'
         + '<label class="spec-pop-check"' + hoverHintAttr(strings.hintSpecAuto) + '><input type="checkbox" id="spec-auto"' + hintAttr(strings.hintSpecAuto) + '> ' + escapeHtml(strings.specSettingsAuto) + '</label>'
         + '<fieldset id="spec-stft-fields" class="spec-pop-group">'
         + '<legend>' + escapeHtml(strings.specSettingsStftLegend) + '</legend>'
