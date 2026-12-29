@@ -370,7 +370,6 @@ export interface UiStrings {
     stepNeedFrame: string;
     stepNeedSound: string;
     stepFailedOn: string;
-    stepNeedOverlap: string;
     stepAfterBroken: string;
     stepOctaveBroken: string;
     entryChainBroken: string;
@@ -1764,7 +1763,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedFrame: '{op} cannot take the result before it. Move it or remove it.',
         stepNeedSound: '{op} measures a sound, and the result before it is a metric\'s values. Remove one of the two.',
         stepFailedOn: 'Failed on a file ({reason}). Change the step or remove it.',
-        stepNeedOverlap: 'its overlap must be 0 or 0.5: with another the time of each value is unknown',
         stepAfterBroken: 'The step before ({op}) cannot run, so this one cannot either.',
         stepOctaveBroken: "The steps cannot run, so the table's 1/3-octave values cannot be computed.",
         entryChainBroken: "The steps cannot run · the table keeps the previous chain's values",
@@ -3039,7 +3037,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedFrame: '{op} は前の手順の結果に使えません。動かすか、削除してください',
         stepNeedSound: '{op} は音から計算する手順です。前の結果は音ではなく測った値なので、どちらかを削除してください',
         stepFailedOn: 'ファイルで失敗（{reason}）。設定を変えるか、この手順を削除してください',
-        stepNeedOverlap: '重なり（overlap）は 0 か 0.5 にしてください。ほかの値では、どの時刻の値か決められません',
         stepAfterBroken: '前の手順（{op}）が成立しないので表示できません',
         stepOctaveBroken: '手順が成立しないので、表の 1/3 oct の値を計算できません',
         entryChainBroken: '手順が成立しません · 表は前の手順の値です',
