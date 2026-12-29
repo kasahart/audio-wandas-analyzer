@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import fs, { existsSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import test, { type TestContext } from 'node:test';
@@ -32,7 +32,7 @@ test('a setup lock is held by one at a time, given back, and taken over from a p
 /** A folder with a lock whose process ended. */
 function leftLock(t: TestContext): { folder: string; lock: string } {
     const folder = mkdtempSync(path.join(os.tmpdir(), 'awa-setup-lock-'));
-    const original = { writeFileSync: fs.writeFileSync, renameSync: fs.renameSync };
+    const original = { writeFileSync: fs.writeFileSync, renameSync: fs.renameSync, rmSync: fs.rmSync };
     t.after(() => { Object.assign(fs, original); rmSync(folder, { recursive: true, force: true }); });
     const lock = path.join(folder, 'python-env.lock');
     writeFileSync(lock, `${os.hostname()}\n${spawnSync(process.execPath, ['-e', '']).pid}`);
@@ -66,18 +66,28 @@ test('several windows that find the same lock left behind: one takes it over, an
     assert.deepEqual(readdirSync(folder), []);
 });
 
-test('while one window takes a left lock over, others wait; a guard left behind does not stop them for good', async (t) => {
+/** Makes a window end in the middle of taking `lock` over; the file it leaves beside the lock is returned. */
+function endWhileTakingOver(folder: string, lock: string): string {
+    const { rmSync: remove } = fs;
+    fs.rmSync = () => { throw new Error('ended'); };
+    assert.throws(() => takeSetupLock(lock), /ended/u);
+    fs.rmSync = remove;
+    const claim = readdirSync(folder).find(name => name !== path.basename(lock));
+    assert.ok(claim);
+    return path.join(folder, claim);
+}
+
+test('while one window takes a left lock over, others wait; if it ends in the middle, the next takes over from it', async (t) => {
     const { folder, lock } = leftLock(t);
-    const guard = `${lock}.takeover`;
-    writeFileSync(guard, 'another-computer\n1');
-    assert.equal(takeSetupLock(lock), undefined);
+    const left = fs.readFileSync(lock);
+    const claim = endWhileTakingOver(folder, lock);
+    assert.equal(takeSetupLock(lock), undefined, 'the process of the claim still runs');
     let free = false;
     const waiting = setupLockFree(lock).then(() => { free = true; });
     await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(free, false);
 
-    const longAgo = new Date(Date.now() - 2 * 60 * 1000);
-    utimesSync(guard, longAgo, longAgo);
+    writeFileSync(claim, `${left.toString()}\nended too`);
     const release = takeSetupLock(lock);
     assert.ok(release);
     assert.deepEqual(readdirSync(folder), ['python-env.lock']);
@@ -86,4 +96,26 @@ test('while one window takes a left lock over, others wait; a guard left behind 
     const running = setInterval(() => undefined, 100);
     await waiting;
     clearInterval(running);
+});
+
+test('two windows that find the same takeover left in the middle: one takes the lock', (t) => {
+    const { folder, lock } = leftLock(t);
+    const left = fs.readFileSync(lock);
+    writeFileSync(endWhileTakingOver(folder, lock), `${left.toString()}\nended too`);
+    const files = readdirSync(folder).map(name => path.join(folder, name));
+    const { writeFileSync: write } = fs;
+    let other: (() => void) | undefined;
+    // The other window does all of it between this one's look at the left takeover and its own claim.
+    fs.writeFileSync = (...args) => {
+        if (!files.includes(String(args[0]))) {
+            fs.writeFileSync = write;
+            other = takeSetupLock(lock);
+        }
+        write(...args);
+    };
+    assert.equal(takeSetupLock(lock), undefined);
+    assert.ok(other);
+    assert.deepEqual(readdirSync(folder), ['python-env.lock'], 'the other window still holds it');
+    other();
+    assert.deepEqual(readdirSync(folder), []);
 });
