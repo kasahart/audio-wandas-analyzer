@@ -20,6 +20,7 @@ import type { FigureTypedAxis, FigureView } from '../../figure/index';
 import { loopAfterDrag, loopAfterGrip } from '../../screens/loopDrag';
 import type { PictureGestures } from '../../screens/pictureFrame';
 import { createTileHeard, type TileFrame } from './tileHeard';
+import { soundLength } from './soundLength';
 import { answerKey, createAnswerStore, type AnswerKey } from '../common/answerStore';
 import { createEachFrame } from '../common/eachFrame';
 import { levelIdentityOf } from '../common/figureModel';
@@ -159,14 +160,16 @@ export interface TilePanel {
     playing(): string | null;
     /** Where the tile that plays is (s of its recording); null: nothing sounds yet. */
     soundingAt(): number | null;
+    /** The same, or where the sound on its way was asked from; null: from the start of what is played. */
+    placeAt(): number | null;
     /** Stops a tile's sound (a track starts playing). */
     stopSound(): void;
     /**
      * Plays the recording in a role (0–3), or stops it when it plays: where the person is (the picked tile and the
      * scroll stay), nothing follows it, and it plays on where its row is not among the tiles. Nothing while the tiles
-     * are not shown or the role is empty.
+     * are not shown or the role is empty. `at`: from that second of the tracks' shared time (no sound there: from the start, said).
      */
-    playSlot(slot: number): void;
+    playSlot(slot: number, at?: number | null): void;
     /** The person went on to Tracks or Compare: the tiles close, the one sounding plays to its end, and nothing follows it there. */
     left(): void;
     /** Whether the next tile is picked and played when a tile's sound ends (「続けて再生する」). */
@@ -270,6 +273,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     let spanSaid: string | null = null;
     /** The second of the recording the sound was asked from (a place clicked in the frame); null: from the start of what is played. */
     let startAt: number | null = null;
+    let instead = false; // Whether that place is the one another recording sounded at: where this one has none, that is said.
     /** The second of the recording the sound's address begins at (a stretch made for the frame). */
     let soundStart = 0;
     /** Which sound is the last one started: a stretch made for one stopped meanwhile starts nothing. */
@@ -1113,6 +1117,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     };
     /** Where the tile that plays is (s of its recording); null: nothing sounds yet. */
     const soundingAt = (): number | null => (sound?.getAttribute('src') && awaiting === null ? soundStart + sound.currentTime : null);
+    /** (A sound on its way, or not read yet, is where it was asked from.) */
+    const placeAt = (): number | null => (sound?.readyState ? soundingAt() ?? startAt : startAt);
     /** The frame on every picture, painted again. */
     const paintFrames = (): void => {
         if (!open) return;
@@ -1142,6 +1148,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         spanStart = null;
         spanSaid = null;
         startAt = null;
+        instead = false;
         // Addresses asked for alone were for this sound: a reply to one after a stop starts nothing.
         listening.clear();
         if (sound && sound.getAttribute('src')) { sound.pause(); sound.removeAttribute('src'); sound.load(); }
@@ -1199,29 +1206,21 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
 
     /** Lengths (s) read from the sounds themselves (soundLength), by file. */
     const soundLengths = new Map<string, number>();
-    /** The length a sound says it has, for a recording whose header and picture have not said it. */
-    const soundLength = (source: string, name: string): Promise<number> => new Promise((resolve, reject) => {
-        const probe = document.createElement('audio');
-        const said = (): void => {
-            const found = probe.duration;
-            if (Number.isFinite(found) && found > 0) resolve(found); else reject(new Error(strings.tileLengthUnknown.replace('{name}', () => name)));
-            probe.removeAttribute('src');
-        };
-        probe.addEventListener('loadedmetadata', said, { once: true });
-        probe.addEventListener('error', said, { once: true });
-        probe.preload = 'metadata';
-        probe.src = source;
-    });
+    /** The recording's length is read from its sound (and kept), then `next`; not told, `failed`. Neither once another sound is asked for. */
+    const readLength = (row: TileRow, source: string, next: () => void, failed: (error: unknown) => void): void => {
+        const turn = soundTurn, now = (run: () => void): void => { if (turn === soundTurn) run(); };
+        soundLength(document, source, strings.tileLengthUnknown.replace('{name}', () => row.name)).then(found => { soundLengths.set(row.filePath, found); now(next); }, (error: unknown) => now(() => failed(error)));
+    };
     /** A recording's length (s): the table's, else its kept picture's, else its sound's; null: not known. */
     const lengthOf = (row: TileRow): number | null => {
         const own = row.seconds ?? kept.value(of(row))?.durationSeconds ?? soundLengths.get(row.filePath);
         return own !== undefined && Number.isFinite(own) && own > 0 ? own : null;
     };
     /** What a tile's sound is of. (Outside the tiles, a row's ▶ or its small picture: the tiles' time is not on screen.) */
-    const { bandOf, shownSpan, shownKey, nothingShown } = createTileHeard({ strings, frame: deps.frame, lengthOf, typed: row => (beside === row ? null : typedDrawn('x')), longest });
+    const { bandOf, shownSpan, shownKey, hasSoundAt, nothingShown } = createTileHeard({ strings, frame: deps.frame, lengthOf, typed: row => (beside === row ? null : typedDrawn('x')), longest });
 
     /** Plays a tile (a slot's row by its button: `slot`) over the time shown, or from the second `at` in it: its address known, at once; else once the host has said it. */
-    const startSound = (key: string, byChain = false, slot = false, at: number | null = null): void => {
+    const startSound = (key: string, byChain = false, slot = false, at: number | null = null, inPlace = false): void => {
         const row = rowOf(key);
         if (!row) return;
         stopSound();
@@ -1236,6 +1235,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         deps.soundStarts();
         alone = slot;
         startAt = at;
+        instead = inPlace && at !== null;
         setPlaying(key);
         chained = byChain;
         if (source === undefined) {
@@ -1280,6 +1280,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             return;
         }
         // Only the time shown: the address says where to start and where to stop (a media fragment, #t=start,end).
+        const there = row && instead && startAt !== null ? hasSoundAt(row, startAt) : true;
+        if (row && there === null) { readLength(row, source, () => begin(key, source), () => { startAt = null; begin(key, source); }); return; }
+        if (row && !there) { startAt = null; deps.say(strings.nothingAtThisTime.replace('{name}', () => row.name)); }
         const from = startAt !== null && startAt > (span?.[0] ?? 0) && startAt < (span?.[1] ?? Infinity) ? startAt : null;
         spanStart = span ? from ?? span[0] : null;
         spanEnd = span ? span[1] : null;
@@ -1292,10 +1295,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             if (span && seconds === null) {
                 // The stretch is asked for as parts of the recording: with its length not known, that is read first
                 // (never the whole recording in place of the stretch).
-                soundLength(source, row.name).then(found => {
-                    soundLengths.set(row.filePath, found);
-                    if (turn === soundTurn && playingKey === key) begin(key, source);
-                }, failed);
+                readLength(row, source, () => begin(key, source), failed);
                 return;
             }
             const part = (at: number | null | undefined, whole: number): number => (at === null || at === undefined || seconds === null ? whole : Math.max(0, Math.min(1, at / seconds)));
@@ -1517,8 +1517,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         },
         heardChanged() {
             const key = playingKey, row = key === null ? undefined : rowOf(key);
-            // (A sound on its way, or not read yet, is where it was asked from.)
-            if (key !== null && row && shownKey(row) !== spanSaid) startSound(key, chained, alone, sound?.readyState ? soundingAt() ?? startAt : startAt);
+            if (key !== null && row && shownKey(row) !== spanSaid) startSound(key, chained, alone, placeAt());
             paintFrames();
         },
         rowsChanged() {
@@ -1602,12 +1601,13 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         pictureGone() { if (beside && playingKey === beside.key) stopSound(); beside = null; },
         playing: () => (playingKey === null ? null : rowOf(playingKey)?.filePath ?? null),
         soundingAt,
+        placeAt,
         stopSound,
-        playSlot(slot) {
+        playSlot(slot, at = null) {
             const row = slotRows[slot];
             if (!open || !row || screen.classList.contains('is-trend')) return;
             if (playingFile !== null && playingFile === row.filePath) stopSound();
-            else startSound(row.key, false, true);
+            else startSound(row.key, false, true, at === null ? null : at - (deps.frame?.offsetOf(row.filePath) ?? 0), true);
         },
         left() { alone = playingKey !== null; chained = false; setOpen(false, true); },
         chains: () => chain,

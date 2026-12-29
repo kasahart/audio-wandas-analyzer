@@ -61,6 +61,9 @@ export function recordingKey(filePath: string, rootPath: string): string {
     return root && path.startsWith(root + '/') ? path.slice(root.length + 1) : path.slice(path.lastIndexOf('/') + 1);
 }
 
+/** How many levels of subfolders the files lie in. */
+export const folderLevels = (filePaths: readonly string[], rootPath: string): number => filePaths.reduce((most, path) => Math.max(most, recordingKey(path, rootPath).split('/').length - 1), 0);
+
 /** Matches the CSV's rows to the recordings by asd-insight's rule; the first row for a recording wins. */
 export function matchCsv(csv: DatasetCsv, filePaths: readonly string[], rootPath: string): CsvMatch {
     const files = new Map(filePaths.map(filePath => [recordingKey(filePath, rootPath), filePath]));

@@ -41,9 +41,9 @@ export interface EntryProbeCancelMessage {
     type: 'entry-probe-cancel';
 }
 
-/** Host → webview: one file's header: its channels, unknown (a format read only by its decoder), or why it could not be read; `calibrated`: the channels (from 0) with a calibration. */
+/** Host → webview: one file's header: its channels, that it is a table of values and no recording (a CSV), unknown (a format read only by its decoder), or why it could not be read; `calibrated`: the channels (from 0) with a calibration. */
 export type EntryProbePublication =
-    | { type: 'entry-probe-result'; requestId: string; filePath: string; channels?: number; durationS?: number; declaredS?: number; sampleRate?: number; calibrated?: number[]; unknown?: true; error?: string }
+    | { type: 'entry-probe-result'; requestId: string; filePath: string; channels?: number; durationS?: number; declaredS?: number; sampleRate?: number; calibrated?: number[]; table?: true; unknown?: true; error?: string }
     | { type: 'entry-probe-done'; requestId: string };
 
 /** Webview → host: keep this condition table for the next session (null forgets it). */

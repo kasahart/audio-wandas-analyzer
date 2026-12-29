@@ -1,8 +1,10 @@
 /**
  * A recording's channel count from the first bytes of its file, without decoding any audio: WAV (RIFF, RF64
  * and their extensible form), FLAC, Ogg (Vorbis, Opus) and MP3. The entry table splits its rows by channel
- * from this as soon as a folder opens, so "ch 2 only" can be chosen before anything is computed.
+ * from this as soon as a folder opens, so "ch 2 only" can be chosen before anything is computed. A CSV has no header: its
+ * first rows say whether it is a recording at all (csvSignal.ts).
  */
+import { probeCsv } from './csvSignal';
 
 /** How many bytes are read: enough for the header chunks of every format here, a little cover art before an MP3 frame included. */
 export const AUDIO_HEAD_BYTES = 64 * 1024;
@@ -11,8 +13,9 @@ export const AUDIO_HEAD_BYTES = 64 * 1024;
  * A header's channel count, and what else the header says of the file: its length (WAV, FLAC) and its sample rate
  * (WAV, FLAC, Ogg), which the entry table shows as the file's own information (nothing is decoded or computed).
  * `declaredS`: the length a WAV's header says where the file ends before it (`durationS` is then what is there).
+ * `table`: a CSV of values, no recording.
  */
-export type ChannelProbe = { channels: number; durationS?: number; declaredS?: number; sampleRate?: number } | { unknown: true } | { error: string };
+export type ChannelProbe = { channels: number; durationS?: number; declaredS?: number; sampleRate?: number } | { table: true } | { unknown: true } | { error: string };
 
 /** `probe` with the header's sample rate, where it is a rate at all. */
 const rated = (probe: ChannelProbe, rate: number): ChannelProbe => ('channels' in probe && rate > 0 ? { ...probe, sampleRate: rate } : probe);
@@ -111,6 +114,7 @@ export function channelsFromHeader(bytes: Uint8Array, fileName: string, fileSize
     if (bytes.length >= 28 && text(bytes, 0, 4) === 'OggS') return ogg(bytes);
     const extension = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
     if (extension === '.mp3') return mp3(bytes);
+    if (extension === '.csv') return probeCsv(bytes, bytes.length < AUDIO_HEAD_BYTES);
     if (extension === '.wav' || extension === '.flac' || extension === '.ogg') return { error: bytes.length ? `not a ${extension.slice(1).toUpperCase()} header` : 'an empty file' };
     return { unknown: true };
 }

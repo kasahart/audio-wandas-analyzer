@@ -151,7 +151,7 @@ export interface TrackStageDeps {
      * where it was stopped; `event`: a trigger's event, heard over its own stretch, the region left as it is;
      * `fromStart`: from the recording's (or the region's) start, wherever that was.
      */
-    play?(path: string, event?: EntryRegion | null, fromStart?: boolean): void;
+    play?(path: string, event?: EntryRegion | null, fromStart?: boolean, at?: number | null): void;
     /** The recording playing, for the legend's ■. */
     playing?(): string | null;
     /** Stops what sounds or waits to sound, wherever it was started; false: nothing did. */
@@ -247,7 +247,7 @@ export interface TrackStageMode {
     /** Shows the comparison of the slot (1–3) that holds a recording, as a tap on its number does; a recording in none of them changes nothing. */
     showCompared(filePath: string, line?: string): void;
     /** Plays a line's recording over the comparison's region, as its legend's ▶ does (again stops it); without a line, the recording compared, as Space does. False where there is none to play. */
-    play(line?: string): boolean;
+    play(line?: string, at?: number | null): boolean;
     /** The row play() plays when none is named: the recording compared now, or null. */
     playTarget(): string | null;
     /** Whether the comparison has a region of its own (playback keeps to it). */
@@ -1305,10 +1305,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             if (state.on) deps.rerender();
         },
         playTarget: () => comparedPath(deps.tracks()),
-        play(line) {
+        play(line, at) {
             const path = line ?? comparedPath(deps.tracks());
             if (!path || !deps.play) return false;
-            deps.play(path);
+            deps.play(path, null, false, at);
             return true;
         },
         hasRegion: () => liveRegion() !== null,
