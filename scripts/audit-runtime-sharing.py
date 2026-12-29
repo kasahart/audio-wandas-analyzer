@@ -19,7 +19,6 @@ EXCLUDED = (
     "src/e2e/",
     "src/testing/",
     "src/tools/",
-    "src/shared/gui-core/",
     "src/webview/runtime/common/testBridge.ts",
 )
 IMPORT = re.compile(r"^\s*(?:import|export)\s+[^;]*?\bfrom\s*[\'\"]([^\'\"]+)[\'\"]", re.M)

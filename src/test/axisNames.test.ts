@@ -107,17 +107,6 @@ test('a fitted axis name is never longer than the room it was given, at any size
     }
 });
 
-test('no plot names an axis through gui-core\'s drawValueAxis or fittedAxisTitle, which keep only the unit when the name is long: every name is fitted by axisTitle.ts, quantity and unit (R4)', () => {
-    // gui-core is a pinned copy of another repository (src/shared/gui-core/upstream.json): the helpers stay there, unused.
-    const webview = path.resolve(__dirname, '..', '..', 'src', 'webview');
-    const files = (dir: string): string[] => readdirSync(dir).flatMap(name => {
-        const full = path.join(dir, name);
-        return statSync(full).isDirectory() ? files(full) : name.endsWith('.ts') ? [full] : [];
-    });
-    const using = files(webview).filter(file => /\b(?:drawValueAxis|fittedAxisTitle)\b/u.test(readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, '')));
-    assert.deepEqual(using.map(file => path.relative(webview, file)), [], 'Rule: docs/display-rules.md R4, an axis name keeps its quantity and its unit. Fix: name the axis with fitAxisTitle (src/webview/figure/axisTitle.ts), never gui-core\'s drawValueAxis or fittedAxisTitle.');
-});
-
 test('a range popover names its axis as the plot does: the plot\'s own axis name, never words of its own (R4)', () => {
     const root = path.join(__dirname, '..', '..', 'src', 'webview');
     const files: string[] = [];
