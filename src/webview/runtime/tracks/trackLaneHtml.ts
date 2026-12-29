@@ -233,6 +233,8 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         ? ' &nbsp; ' + channelMetricSummaryHtml(channels[0], strings.peakLabel)
         : '';
     const disabled = spec.playable ? '' : ' disabled';
+    // Each row has the same buttons: read out, a button says whose it is.
+    const label = (words: string): string => ' aria-label="' + escapeHtml(words + ': ' + spec.fileName) + '"';
     // Without decoded audio the buttons say why they do nothing (a disabled button still shows its hint).
     const playHint = (hint: string): string => spec.playable ? hint : strings.trackNoAudio;
     return '<div class="track-row" id="track-row-' + i + '" data-track-id="' + trackId + '" data-file-path="' + escapeHtml(spec.filePath) + '">'
@@ -248,10 +250,10 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + calibrationBadgeHtml(channels, strings) + monoSummary + '</div>'
         + '  <div class="track-btns">'
         // As everywhere a recording is named: ☑ (off: its row goes), its role (its colour without one: the entry table's 0–3), ▶.
-        + '    <button class="track-btn track-mark" data-action="remove-track" role="checkbox" aria-checked="true" data-track-id="' + trackId + '"' + hintAttr(strings.hintRemoveTrack) + ' aria-label="' + escapeHtml(strings.ariaRemoveTrack) + '">☑</button>'
+        + '    <button class="track-btn track-mark" data-action="remove-track" role="checkbox" aria-checked="true" data-track-id="' + trackId + '"' + hintAttr(strings.hintRemoveTrack) + label(strings.ariaRemoveTrack) + '>☑</button>'
         + '    ' + spec.roleChipHtml
-        + '    <button class="track-btn" data-action="toggle-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackPlayTitle)) + ' aria-label="' + escapeHtml(strings.ariaTrackPlay) + '"' + disabled + '>▶</button>'
-        + '    <button class="track-btn" data-action="stop-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackStopTitle)) + ' aria-label="' + escapeHtml(strings.ariaTrackStop) + '"' + disabled + '>■</button>'
+        + '    <button class="track-btn" data-action="toggle-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackPlayTitle)) + label(strings.ariaTrackPlay) + disabled + '>▶</button>'
+        + '    <button class="track-btn" data-action="stop-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackStopTitle)) + label(strings.ariaTrackStop) + disabled + '>■</button>'
         + '    ' + calibrationButtonHtml(trackId, strings)
         // Shown only once the file changed on disk after it was analysed (the runtime unhides it): its one way on.
         + '    <button class="track-btn" data-action="reanalyze-changed" data-track-id="' + trackId + '"' + hintAttr(strings.reanalyzeChangedHint) + ' hidden>' + escapeHtml(strings.reanalyzeChanged) + '</button>'

@@ -85,6 +85,11 @@ test('a track row writes its sample rate as every plot writes a frequency (plotT
     }
 });
 
+test('a row\'s ☑, ▶ and ■ say whose they are: every row has the same buttons', () => {
+    const html = trackRowHtml(baseRow, rowStrings);
+    for (const words of ['Remove', 'Play track', 'Stop track']) assert.ok(html.includes(`aria-label="${words}: a&amp;b.wav"`), `${words}. Fix: trackLaneHtml.ts trackRowHtml`);
+});
+
 test('track row disables transport buttons without audio', () => {
     const html = trackRowHtml({ ...baseRow, playable: false }, rowStrings);
     assert.equal(html.match(/ disabled>/g)?.length, 2);
