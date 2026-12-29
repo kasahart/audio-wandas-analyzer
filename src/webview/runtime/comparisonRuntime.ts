@@ -6,7 +6,7 @@ import { createComparisonState } from '../state/comparison';
 import { createStepsState } from '../state/steps';
 import { createRegionPeaks } from './common/regionPeak';
 import { followSystemTheme } from './common/systemTheme';
-import { createBandAudio, wavUrl } from './playback/bandAudio';
+import { createBandAudio, soundsIn, wavUrl } from './playback/bandAudio';
 import { createSourcesPanel } from './entry/sourcesPanel';
 import { createConditionBar } from './common/conditionBar';
 import { createSpectrogramControls } from './tracks/spectrogramControls';
@@ -256,7 +256,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document, store: trackStore, view: () => viewState,
         left: () => cursorAnswers.invalidate(true), moved: () => regionInView.cursorMoved(), askAtCursor: () => cursorAnswers.schedule('immediate'),
     });
-    const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url));
+    const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url), soundsIn(document));
     const sounds = createTrackSounds({
         document, strings: STR, trackStore, bandAudio,
         resultAt: tracks.resultAt,
@@ -273,7 +273,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         holdsLoop: () => listenedFrame.moving(),
         band: () => listenBand,
         region: () => regionInView.heard(),
-        tile: () => tilePanel,
+        tile: () => tilePanel, offsetOf: filePath => tracks.offsetOf(filePath),
         say: text => sayHere(text),
         failed(text) { announce(text); messaging.post({ type: 'show-info', message: text }); },
         syncBar: () => bottom.controls?.sync(),
@@ -733,10 +733,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // New results or conditions: the compared tracks' pictures follow.
         compareChanged() { scheduleRender(); },
         openFiles: (filePaths, { stage }) => compareView.openFromTable(filePaths, stage),
-        announce(text) {
-            announce(text);
-            hintFooter.show(text);
-        },
+        announce: sayHere,
+        csvsRead: isRecording => { const before = selection.recount(isRecording); if (before !== null) sources.listed(before === 0); },
         saveFolder: (folder, files, said) => saving.sayOnceSaved(messaging.saveReportFolder(folder, files), said),
         download(csv, fileName) {
             saving.save({ name: fileName, csv }, STR.exportCsvDone);
@@ -789,7 +787,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function sayHere(text: string) { announce(text); hintFooter.show(text); }
     const bottomBar = createBottomBar({
         document, strings: STR, say: sayHere, arrangement: arrangements.now, playback, band: listenBand, region: regionInView, comparison, layout, tracks: trackStore, recordOf: tracks.ofFile,
-        entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath: sounds.playingFile, sounding: sounds.sounding, eventHeard: regionInView.event,
+        entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath: sounds.playingFile, sounding: sounds.sounding, sharedTime: sounds.sharedTime, playInstead: sounds.playInstead, eventHeard: regionInView.event,
         chosen: chosenRecording.file,
         choose: (filePath, line) => chosenRecording.choose(filePath, 'bar', line),
         showTrack: filePath => trackActions.setShown([filePath], true),

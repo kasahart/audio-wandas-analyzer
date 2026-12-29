@@ -400,7 +400,10 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                     isSelected: item => sources.get(item.filePath) === selected.find(source => source.path === item.filePath),
                     prepare: async commands => { await audioWorker.request({ cmd: 'export-plan', commands }); },
                     exportWavLoop: (filePath, start, end) => analysisClient.exportWavLoop(filePath, start, end),
-                    write: async (_source, name, result) => { regions.add(name, result.wavBase64); },
+                    write: async (_source, name, result) => {
+                        if (result.wavBase64 === undefined) throw new Error('export-wav-loop answered without its sound');
+                        regions.add(name, result.wavBase64);
+                    },
                 },
                 complete(): void {
                     if (regions.complete()) announce(strings.browserExported);

@@ -395,6 +395,59 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     expect(ends.more, 'Details stays inside the bar').toBeLessThanOrEqual(ends.bar);
 });
 
+test('a role pressed while another recording sounds goes on from the same time, in Tracks and Compare; one too short for it plays from the start and says so (R1)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const SAME = 'Rule: a role pressed while another recording sounds goes on from the same time (docs/display-rules.md R1). Fix: roleAtHand in src/webview/runtime/playback/bottomBar.ts, playInstead in playbackController.ts';
+    await openEntry(page, scanned!);
+    const rows = page.locator('[data-entry-rows] tr.entry-row');
+    const files = [await rows.nth(0).getAttribute('data-file-path'), await rows.nth(2).getAttribute('data-file-path')] as string[];
+    for (const [slot, row] of [[0, 0], [1, 2]]) {
+        await rows.nth(row).locator('.entry-nm').click();
+        await role(page, slot).click();
+    }
+    // The base is 2 s long, the one compared 1 s.
+    await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map((filePath, index) => ({
+        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2 - index, channelCount: 1, sampleCount: 16000 * (2 - index),
+        channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
+    })) } })), files);
+    for (const name of ['tracks', 'compare']) {
+        await stop(page, name).click();
+        await onStop(page, name);
+        await page.evaluate(() => {
+            for (const id of ['track-audio-0', 'track-audio-1']) {
+                document.getElementById(id)?.remove();
+                const audio = document.createElement('audio');
+                audio.id = id;
+                let paused = true, at = 0;
+                Object.defineProperty(audio, 'paused', { configurable: true, get: () => paused });
+                Object.defineProperty(audio, 'currentTime', { configurable: true, get: () => at, set: (next: number) => { at = next; } });
+                audio.play = async () => { paused = false; };
+                audio.pause = () => { paused = true; };
+                document.getElementById('audio-host')!.appendChild(audio);
+            }
+        });
+        const put = (track: number, seconds: number): Promise<void> => page.evaluate(([index, at]) => { (document.getElementById(`track-audio-${index}`) as HTMLAudioElement).currentTime = at; }, [track, seconds]);
+        const at = (track: number): Promise<number> => page.evaluate(index => (document.getElementById(`track-audio-${index}`) as HTMLAudioElement).currentTime, track);
+        await role(page, 0).click();
+        await expect(role(page, 0)).toHaveAttribute('aria-pressed', 'true');
+        await put(0, 0.6);
+        await role(page, 1).click();
+        await expect(role(page, 1), `${SAME} (${name})`).toHaveAttribute('aria-pressed', 'true');
+        await expect(role(page, 0)).toHaveAttribute('aria-pressed', 'false');
+        expect(await at(1), `${SAME} (${name})`).toBeCloseTo(0.6, 6);
+        await put(1, 0.7);
+        await role(page, 0).click();
+        await expect(role(page, 0)).toHaveAttribute('aria-pressed', 'true');
+        expect(await at(0), `${SAME} (${name})`).toBeCloseTo(0.7, 6);
+        await put(0, 1.5);
+        await role(page, 1).click();
+        await expect(page.locator('#hint-footer'), `${SAME}, notThere in trackSounds.ts (${name})`).toHaveText(STR.nothingAtThisTime.replace('{name}', files[1].split('/').at(-1)!));
+        expect(await at(1)).toBe(0);
+        await role(page, 1).click();
+        await expect(role(page, 1), 'the role that sounds stops').toHaveAttribute('aria-pressed', 'false');
+    }
+});
+
 test('a recording given a role from the bar in Tracks, its row not ticked, is a track then: Compare has it', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!);

@@ -163,6 +163,7 @@ def handle_band_audio(service: AnalysisService, command: Command) -> Mapping[str
         low_hz=float(command["lowHz"]),
         high_hz=float(command["highHz"]),
         source_version=command.get("sourceVersion"),
+        wav_path=command.get("wavPath"),
     )
 
 
@@ -171,6 +172,7 @@ def handle_export_wav_loop(service: AnalysisService, command: Command) -> Mappin
         str(command["filePath"]),
         start_norm=float(command["startNorm"]),
         end_norm=float(command["endNorm"]),
+        wav_path=command.get("wavPath"),
     )
 
 

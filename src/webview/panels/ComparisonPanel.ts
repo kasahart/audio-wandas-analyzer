@@ -13,6 +13,7 @@ import type {
 } from '../runtime/common/types';
 import { createLatestAnswers, type LatestAnswers } from '../../shared/answers/latestAnswers';
 import type { ViewSettings } from '../../shared/analysis/savedViewSettings';
+import { soundFolder } from '../../extension/soundFiles';
 import { hasPlayableAudio } from '../../shared/utils/audioTarget';
 import { renderComparisonDocument } from './comparisonDocument';
 export { renderComparisonStyles } from './comparisonDocument';
@@ -418,6 +419,9 @@ export class ComparisonPanel {
         roots.set(mediaRoot.toString(), mediaRoot);
         const webviewBuiltRoot = vscode.Uri.joinPath(extensionUri, 'dist', 'webview');
         roots.set(webviewBuiltRoot.toString(), webviewBuiltRoot);
+
+        const sounds = vscode.Uri.file(soundFolder());
+        roots.set(sounds.toString(), sounds);
 
         results.forEach((result) => {
             const audioDir = vscode.Uri.file(path.dirname(result.filePath));
