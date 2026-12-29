@@ -48,18 +48,33 @@ _FLOAT32_EXACT_SUBTYPES = frozenset(
 )
 
 
+#: Sample formats whose every value a 16-bit PCM file holds exactly: a region of one is exported as 16-bit PCM, of any
+#: other (finer steps, values past full scale, physical values of a CSV or a .wdf) as 32-bit float (region_subtype).
+#: A lossy codec is not among them: what it decodes to may pass full scale.
+_PCM16_EXACT_SUBTYPES = frozenset({"PCM_S8", "PCM_U8", "PCM_16", "ULAW", "ALAW", "ALAC_16"})
+
+
+def _source_subtype(source: str | Path | bytes, file_type: str | None = None) -> str | None:
+    """The sample format (libsndfile's subtype) a source's header names; None for a CSV and one that cannot be told."""
+    suffix = (file_type or (Path(source).suffix if isinstance(source, str | Path) else "")).lower()
+    if suffix == ".csv":
+        return None
+    try:
+        return wd.inspect(source, file_type=file_type).get("subtype")
+    except (sf.LibsndfileError, OSError, RuntimeError, ValueError):
+        return None
+
+
+def region_subtype(source: str | Path | bytes, file_type: str | None = None) -> str:
+    """The sample format a region of ``source`` is exported in, so that no sample is cut off at full scale."""
+    return "PCM_16" if _source_subtype(source, file_type) in _PCM16_EXACT_SUBTYPES else "FLOAT"
+
+
 def source_dtype(source: str | Path | bytes, file_type: str | None = None) -> np.dtype:
     """The dtype that holds every sample of ``source`` exactly: float32 for a format that fits in it (16- or 24-bit
     PCM convert to float32 exactly, a float32 WAV is one), float64 for any other (a 64-bit float WAV, 32-bit PCM, a
     CSV's decimal values). A source whose format cannot be told is read in float64."""
-    suffix = (file_type or (Path(source).suffix if isinstance(source, str | Path) else "")).lower()
-    if suffix == ".csv":
-        return FLOAT64
-    try:
-        subtype = wd.inspect(source, file_type=file_type).get("subtype")
-    except (sf.LibsndfileError, OSError, RuntimeError, ValueError):
-        return FLOAT64
-    return FLOAT32 if subtype in _FLOAT32_EXACT_SUBTYPES else FLOAT64
+    return FLOAT32 if _source_subtype(source, file_type) in _FLOAT32_EXACT_SUBTYPES else FLOAT64
 
 
 #: wandas' own file format: a Frame saved whole, with its units, calibration and history (``Frame.save``).
@@ -243,6 +258,8 @@ class CachedAnalysis:
     content_id: str = ""
     #: The length the file's own header says (a WAV's): longer than the frame where the file ends early.
     declared_seconds: float | None = None
+    #: The sample format a region of it is exported in (region_subtype).
+    region_subtype: str = "FLOAT"
     spectrograms: dict[StftKey, wd.SpectrogramFrame] = field(default_factory=dict)
     spectrogram_nbytes: dict[StftKey, int] = field(default_factory=dict)
     spectrum_slices: OrderedDict[SpectrumSliceKey, tuple[np.ndarray, float]] = field(default_factory=OrderedDict)
@@ -348,6 +365,7 @@ class AnalysisEngine:
                 input_id=json.dumps([str(path), *identity]),
                 content_id=content_id,
                 declared_seconds=_declared_seconds(path),
+                region_subtype=region_subtype(path),
             )
             with self._lock:
                 self._files[path] = cached

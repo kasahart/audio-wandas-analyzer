@@ -14,7 +14,7 @@ import numpy as np
 import soundfile as sf
 import wandas as wd
 
-from services.analysis_engine import AnalysisEngine, CachedAnalysis, source_dtype
+from services.analysis_engine import AnalysisEngine, CachedAnalysis, region_subtype, source_dtype
 from services.analysis_service import AnalysisService, pair_overlap, pair_stft_params
 from services.analyzer import resolve_stft_params, sample_range
 from services.backend_errors import INTERNAL_ERROR, InputError, MemoryBudgetError, UnreadableFileError, error_payload
@@ -36,7 +36,8 @@ MIN_SAMPLE_RATE_HZ = 1000
 MAX_SAMPLE_RATE_HZ = 96000
 MAX_TOTAL_INPUT_BYTES = 256 * MIB
 MAX_SOURCES = 8
-MAX_EXPORT_BYTES = 32 * MIB
+# Twice what 16-bit samples took: a region of any other source is 32-bit float, and none that fitted is refused.
+MAX_EXPORT_BYTES = 64 * MIB
 # About as much decoded audio as the estimate below admits: three 5-minute 48 kHz stereo tracks load, a fourth does not.
 MAX_TOTAL_DECODED_BYTES = 384 * MIB
 # Measured peak wasm heaps stayed below 75 % of this estimate (four 5-minute 48 kHz stereo tracks: 1.5 GiB),
@@ -149,6 +150,7 @@ class BrowserEngine(AnalysisEngine):
             input_id=(content_id := f"sha256:{hashlib.sha256(payload).hexdigest()}"),
             content_id=content_id,
             declared_seconds=declared_seconds(payload[:WAV_HEAD_BYTES], len(payload)),
+            region_subtype=region_subtype(payload, suffix),
         )
         if passing:
             self._passing.add(path)
@@ -336,7 +338,9 @@ def prepare_export_json(raw: str) -> str:
     for command in commands:
         cached = engine.get_file(command["filePath"])
         start, end = sample_range(command["startNorm"], command["endNorm"], cached.frame.n_samples)
-        sizes.append(max(0, end - start) * cached.frame.n_channels * 2 + 44)
+        # The samples, and at most this much header (a float WAV has a peak a channel in it).
+        sample_bytes = 2 if cached.region_subtype == "PCM_16" else 4
+        sizes.append((max(0, end - start) * sample_bytes + 8) * cached.frame.n_channels + 128)
     estimated = engine.estimated_bytes(sum(sizes) * 4 + max(sizes) * 6)
     if estimated > MAX_ESTIMATED_BYTES or sum(sizes) > MAX_EXPORT_BYTES:
         raise MemoryBudgetError("Export exceeds browser memory budget; choose a smaller region or fewer tracks")
