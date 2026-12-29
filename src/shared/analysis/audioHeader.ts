@@ -92,9 +92,14 @@ function ogg(bytes: Uint8Array): ChannelProbe {
     return { unknown: true };
 }
 
-/** Where an ID3v2 tag at the start of the file ends (0: there is none). Its size is "syncsafe": 7 bits a byte. */
-const tagEnd = (bytes: Uint8Array): number => (bytes.length >= 10 && text(bytes, 0, 3) === 'ID3'
-    ? 10 + ((bytes[6] & 0x7f) << 21 | (bytes[7] & 0x7f) << 14 | (bytes[8] & 0x7f) << 7 | (bytes[9] & 0x7f)) : 0);
+/** Where the ID3v2 tags at the start of the file end (0: there is none; two programs can each have put one). A tag's size is "syncsafe": 7 bits a byte. */
+function tagEnd(bytes: Uint8Array): number {
+    let at = 0;
+    while (at + 10 <= bytes.length && text(bytes, at, 3) === 'ID3') {
+        at += 10 + ((bytes[at + 6] & 0x7f) << 21 | (bytes[at + 7] & 0x7f) << 14 | (bytes[at + 8] & 0x7f) << 7 | (bytes[at + 9] & 0x7f));
+    }
+    return at;
+}
 
 function mp3(bytes: Uint8Array): ChannelProbe {
     for (let at = tagEnd(bytes); at + 4 <= bytes.length; at++) {
