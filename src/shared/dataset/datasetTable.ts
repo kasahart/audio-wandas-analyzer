@@ -101,9 +101,10 @@ export interface DatasetRow {
 
 /**
  * A row's file information: the length and sample rate (the header's) and whether its channel has a calibration, with the
- * word the screen writes for that (`calibration`: what its cell shows and a filter's check list matches).
+ * word the screen writes for that (`calibration`: what its cell shows and a filter's check list matches). `declaredS`: the
+ * length the header says, where the file ends before it.
  */
-export interface FileInfo { durationS?: number; sampleRate?: number; calibrated?: boolean; calibration?: string }
+export interface FileInfo { durationS?: number; declaredS?: number; sampleRate?: number; calibrated?: boolean; calibration?: string }
 /** The columns of a file's own information. */
 export type InfoId = 'duration' | 'fs' | 'calibration';
 export const INFO_COLUMNS: readonly InfoId[] = ['duration', 'fs', 'calibration'];

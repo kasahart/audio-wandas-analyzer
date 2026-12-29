@@ -845,6 +845,9 @@ export interface UiStrings {
     clipBadgeTitle: string;
     clipBadgePossibleTitle: string;
     clipBadgeOverTitle: string;
+    /** The mark of a file that ends before the length its header says, on its row and its track. */
+    cutBadge: string;
+    cutBadgeTitle: string;
     peakLabel: string;
     calibrationBadgeUncalibratedHint: string;
     calibrationBadgeRawHint: string;
@@ -2184,6 +2187,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         clipBadgeTitle: 'Clipped: {n} samples of a channel are at full scale (3 or more)',
         clipBadgePossibleTitle: 'Possibly clipped: {n} of a channel\'s samples at full scale (3 or more is CLIP)',
         clipBadgeOverTitle: 'Goes over 1 (full scale): {n} samples of a channel. A float file can hold them; playback or a 16-bit file cuts them',
+        cutBadge: 'Cut off',
+        cutBadgeTitle: 'The file ends early: {seconds} s of the {declared} s its header says. The copy or the recording may have stopped halfway',
         peakLabel: 'Max',
         calibrationBadgeUncalibratedHint: 'Uncalibrated full scale (dBFS)',
         calibrationBadgeRawHint: 'Uncalibrated raw input units (dB re 1 input unit)',
@@ -3458,6 +3463,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         clipBadgeTitle: '音割れ: 上限に達した点が 1 チャンネルに {n} 個 (3 個以上)',
         clipBadgePossibleTitle: '音割れの可能性: 上限に達した点が 1 チャンネルに {n} 個 (3 個以上で CLIP)',
         clipBadgeOverTitle: '1 (上限) を超えた点が 1 チャンネルに {n} 個。float のファイルは 1 を超える値も持てますが、再生や 16 bit での保存では切れます',
+        cutBadge: '途中まで',
+        cutBadgeTitle: 'ファイルが途中で終わっています。ヘッダーの長さ {declared} 秒のうち、{seconds} 秒しかありません。コピーか録音が途中で止まった可能性があります',
         peakLabel: '最大値',
         calibrationBadgeUncalibratedHint: '未校正のフルスケール (dBFS)',
         calibrationBadgeRawHint: '未校正の生の入力単位 (dB re 1 input unit)',

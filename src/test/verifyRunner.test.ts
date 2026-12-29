@@ -57,11 +57,10 @@ function alive(pid: number): boolean {
     }
 }
 
-test('verify ends moments after a lane fails, non-zero, and stops the other lane\'s whole process tree, its grandchild too', { timeout: 60_000 }, async () => {
+test('verify ends once a lane fails, non-zero, and stops the other lane\'s whole process tree, its grandchild too', { timeout: 90_000 }, async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-runner-'));
     try {
         const pids = path.join(dir, 'pids');
-        const failedAt = path.join(dir, 'failed-at');
         // A step as npm runs one: a process that starts another and waits; neither ever ends by itself. The grandchild
         // shares the step's output pipes, as a real one does.
         const sleeper = `const { spawn } = require('node:child_process'); const fs = require('node:fs');
@@ -69,7 +68,7 @@ const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']
 fs.writeFileSync(${JSON.stringify(pids)}, process.pid + ' ' + grandchild.pid); console.log('sleeper started'); setInterval(() => {}, 1000);`;
         // Fails once the other lane's tree is up, so the stop has a grandchild to reach.
         const failing = `const fs = require('node:fs'); const wait = () => fs.existsSync(${JSON.stringify(pids)})
-    ? (fs.writeFileSync(${JSON.stringify(failedAt)}, String(Date.now())), console.error('the failure'), process.exit(1)) : setTimeout(wait, 50); wait();`;
+    ? (console.error('the failure'), process.exit(1)) : setTimeout(wait, 50); wait();`;
         const driver = `import { runLanes } from ${JSON.stringify(runner)};
 const node = process.execPath;
 const failures = await runLanes([
@@ -83,22 +82,21 @@ process.exit(failures.length ? 1 : 0);`;
         let output = '';
         child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
         child.stderr.on('data', (chunk: Buffer) => { output += chunk.toString(); });
-        // A runner that waits for the other lanes would never end here: fail with that, rather than hang the suite.
+        // The other lane never ends by itself, so a runner that waits for it never ends here: fail with that, rather than
+        // hang the suite. No bound of a few seconds after the failure: on a busy Windows runner starting PowerShell,
+        // its exit and taskkill take that long by themselves (#1316).
         const status = await new Promise<number | null | 'still running'>(resolve => {
             const bound = setTimeout(() => {
                 child.kill('SIGKILL');
                 resolve('still running');
-            }, 20_000);
+            }, 60_000);
             child.on('close', code => {
                 clearTimeout(bound);
                 resolve(code);
             });
         });
-        const endedAt = Date.now();
 
-        assert.equal(status, 1, output);
-        const sinceFailure = endedAt - Number(fs.readFileSync(failedAt, 'utf8'));
-        assert.ok(sinceFailure < 5_000, `verify ended ${sinceFailure} ms after the failure: it must not wait for the other lanes\n${output}`);
+        assert.equal(status, 1, `Rule: verify ends once a lane fails, and does not wait for the other lanes. Fix: runLanes (scripts/verify-runner.mjs)\n${output}`);
         assert.match(output, /---- Fails lane: FAILED/u);
         assert.match(output, /the failure/u, 'the failed lane\'s output is printed');
         assert.match(output, /---- Long lane: stopped/u);

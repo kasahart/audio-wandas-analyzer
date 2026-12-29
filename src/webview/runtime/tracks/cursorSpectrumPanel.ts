@@ -299,7 +299,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         // (Asked with no track left too: a hold that waits for nothing any more is let go, and its timer with it.)
         answers.holding();
         for (const trackId of trackStore.displayOrder) {
-            const band = answers.windowBand(trackStore.require(trackId).protocolIndex, 0);
+            const band = answers.windowBand(trackStore.require(trackId).protocolIndex);
             if (band) {
                 const ms = (band.endNorm - band.startNorm) * gs.spanSec * 1000;
                 // Written by the plots' own number text (a true minus): "−0.012–0.010 s (21.33 ms)".

@@ -121,7 +121,7 @@ test('an answer that failed is not asked again at once', () => {
 
 test('the windows of one cursor move together: the last ones stay until every recording\'s has come, or the hold runs out', async () => {
     const { answers, asked, page, pass, reply, records } = mount([0, 0]);
-    const bands = (): Array<number | undefined> => records.map(record => { const start = answers.windowBand(record.protocolIndex, 0)?.startNorm; return start === undefined ? undefined : Math.round(start * 100) / 100; });
+    const bands = (): Array<number | undefined> => records.map(record => { const start = answers.windowBand(record.protocolIndex)?.startNorm; return start === undefined ? undefined : Math.round(start * 100) / 100; });
     answers.schedule('immediate');
     reply(asked[0]); pass(50); reply(asked[1]);
     assert.deepEqual(bands(), [0.4, 0.4]);
