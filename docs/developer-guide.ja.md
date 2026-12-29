@@ -152,7 +152,7 @@ python3 -m http.server 8080 --directory browser-dist
 
 **公開済みの版を急いで直すとき**（`main` に、まだ出せない変更があるとき）: `main` で直し、公開済みの版のタグから `release/vX.Y.Z` を作ります。その枝への PR で、直しと、新しい版の番号と CHANGELOG の節を入れ、手順 5 へ進みます。公開したら CHANGELOG の節を `main` にも入れ、その行を **Unreleased** から外します。版の番号も、`main` のほうが進んでいなければ合わせます。
 
-タグが `release/vX.Y.Z` の先端にないとき、またはそこの `package.json` の版が違うときは、何も作らないうちに workflow が止まります（`scripts/check-release-tag.mjs`）。
+タグが `release/vX.Y.Z` の先端にないとき、またはそこの `package.json` の版が違うときは、何も作らないうちに workflow が止まります（`scripts/check-release-tag.mjs`）。タグで動くのはそのコミットにある workflow なので、v0.4.1 以前のタグから作った枝にはこの検査がありません。検査を足したコミット（#1328）も一緒に移します。
 
 ## 11. どこから読めばよいか迷ったら
 

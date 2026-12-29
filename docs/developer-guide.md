@@ -152,7 +152,7 @@ A version is published from a short-lived branch, `release/vX.Y.Z`. Pull request
 
 **An urgent fix of a published version**, while `main` has changes that are not ready: fix it on `main`, make `release/vX.Y.Z` from the tag of the published version, and bring over the fix and the new version with its CHANGELOG section in a pull request into that branch. Continue at step 5. Then bring the CHANGELOG section to `main`, take its lines out of **Unreleased**, and set the version there too unless `main` is already ahead.
 
-The workflow stops before it builds anything when the tag is not at the tip of `release/vX.Y.Z` or `package.json` has another version there (`scripts/check-release-tag.mjs`).
+The workflow stops before it builds anything when the tag is not at the tip of `release/vX.Y.Z` or `package.json` has another version there (`scripts/check-release-tag.mjs`). A tag runs the workflow of its own commit, so a branch made from v0.4.1 or older has no such check: bring over the commit that added it (#1328) too.
 
 ## 11. If you are unsure where to start
 
