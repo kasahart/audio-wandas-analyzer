@@ -945,17 +945,25 @@ export function renderComparisonStyles(): string {
         /* The sentence has said it: the Δ as the Figure words it stands only where no sentence can be made. */
         .stage-conclusion:has([data-stage-conclusion]:not(:empty)) [data-stage-figure-headline] { display: none; }
         /* Each recording's name over a line in its role's colour, as in the table and the legend. */
-        .stage-conclusion-say > .stage-conclusion-name { flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+        .stage-conclusion-say > .stage-conclusion-name { display: flex; flex: 0 1 auto; min-width: 3ch; overflow: hidden; }
+        /* A long name's end tells it from its neighbours: its head gives way first. */
+        .stage-conclusion-head, .stage-conclusion-tail { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .stage-conclusion-tail { flex: none; max-width: 100%; }
         .stage-conclusion-name[data-slot="0"] { box-shadow: inset 0 -3px 0 var(--entry-base); }
         .stage-conclusion-name[data-slot="1"] { box-shadow: inset 0 -3px 0 var(--entry-compare); }
         .stage-conclusion-name[data-slot="2"] { box-shadow: inset 0 -3px 0 var(--entry-slot-2); }
         .stage-conclusion-name[data-slot="3"] { box-shadow: inset 0 -3px 0 var(--entry-slot-3); }
         .stage-conclusion-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
         .stage-conclusion-acts > [hidden] { display: none; }
+        /* A page less wide: the names take the room of the words before ▶, which the buttons say themselves. */
+        @media (width < 1000px) { .stage-conclusion-acts > [data-stage-conclusion-listen] { display: none; } }
         /* On a narrow page the figures keep their room (design-spec.md D03): a line for each part. */
         @media (max-width: ${TRACK_NARROW.width}px) {
             .stage-conclusion { gap: 0; padding: 0 var(--page-side); }
             .stage-conclusion-say { height: 20px; font-size: 13px; line-height: 20px; }
+            /* No room for two long names: the recordings by their roles, whose names the legend under it says. */
+            .stage-conclusion-name:has(> .stage-conclusion-head)::before { content: attr(data-role); }
+            .stage-conclusion-name:has(> .stage-conclusion-head) > span { display: none; }
             .stage-conclusion-note { height: 16px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
             .stage-conclusion-acts { flex-wrap: nowrap; }
             .stage-conclusion-acts > :not(button) { display: none; }
@@ -1225,7 +1233,7 @@ export function renderComparisonStyles(): string {
         .bc-role-head { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; white-space: nowrap; }
         .bc-role-head:empty { display: none; }
         .bc-role-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .bottom-controls .bc-role.is-empty { flex: 0 1 88px; background: transparent; color: var(--muted); }
+        .bottom-controls .bc-role.is-empty { flex: 0 1 100px; background: transparent; color: var(--muted); }
         .bottom-controls .bc-role[aria-pressed="true"] { background: var(--ctl-hover); box-shadow: var(--on-line); font-weight: 700; }
         /* A narrow chip keeps the end that tells its recording from the others, and gives up the head before it. */
         @container (max-width: 130px) { .bc-role-head { display: none; } }

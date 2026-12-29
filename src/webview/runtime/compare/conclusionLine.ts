@@ -5,7 +5,10 @@
  */
 import type { HeadlinePeak } from '../../figure/index';
 import type { UiStrings } from '../../../shared/i18n/strings';
+import { graphemes } from '../../../shared/utils/graphemes';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { roleName, roleNameParts } from '../common/bottomControls';
+import { HEAD_LEAST, NAME_TAIL } from '../common/nameTail';
 
 type Strings = Pick<UiStrings, 'stageConclusionLouder' | 'stageConclusionQuieter' | 'stageConclusionHigher' | 'stageConclusionLower' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
     | 'ariaStageConclusion' | 'compareReportHint' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
@@ -31,11 +34,16 @@ export function conclusionLineHtml(strings: Strings, reportHint: string): string
         + `<button type="button" class="tb-btn" data-action="stage-conclusion-report" data-hint="${escapeHtml(reportHint)}" aria-description="${escapeHtml(reportHint)}">${escapeHtml(strings.stageConclusionHandOver)}</button></div></section>`;
 }
 
+/** A long name gives way in its middle, so that its end (the run number, or where it differs from the other's) stays in sight; on a narrow page its role stands for it (`data-role`, comparisonDocument.ts). */
+function nameHtml(strings: Strings, text: string, slot: number, other: string): string {
+    const { head, tail } = graphemes(text).length > NAME_TAIL + HEAD_LEAST ? roleNameParts(text, [other]) : { head: '', tail: text };
+    return `<b class="stage-conclusion-name" data-slot="${slot}" data-role="${escapeHtml(roleName(slot, strings))}" title="${escapeHtml(text)}">${head ? `<span class="stage-conclusion-head">${escapeHtml(head)}</span>` : ''}<span class="stage-conclusion-tail">${escapeHtml(tail)}</span></b>`;
+}
+
 /** The sentence, each recording's name in its role's colour; empty with no peak a sentence can be made of. */
 export function conclusionHtml(strings: Strings, peak: HeadlinePeak | null, of: Compared): string {
     if (!peak) return '';
-    const name = (text: string, slot: number): string => `<b class="stage-conclusion-name" data-slot="${slot}">${escapeHtml(text)}</b>`;
-    const parts: Record<string, string> = { compared: name(of.compared.name, of.compared.slot), base: name(of.base.name, 0), at: `<b>${escapeHtml(peak.at)}</b>`, amount: `<b>${escapeHtml(peak.amount)}</b>` };
+    const parts: Record<string, string> = { compared: nameHtml(strings, of.compared.name, of.compared.slot, of.base.name), base: nameHtml(strings, of.base.name, 0, of.compared.name), at: `<b>${escapeHtml(peak.at)}</b>`, amount: `<b>${escapeHtml(peak.amount)}</b>` };
     // (Filled in one pass: a recording's name with a brace in it is not a place to fill.)
     const said = peak.gain ? (peak.above ? strings.stageConclusionHigher : strings.stageConclusionLower) : peak.above ? strings.stageConclusionLouder : strings.stageConclusionQuieter;
     return escapeHtml(said).replace(/\{(\w+)\}/g, (whole, key: string) => parts[key] ?? whole);
