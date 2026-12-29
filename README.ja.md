@@ -82,7 +82,7 @@ pip install "wandas[psychoacoustic,effects]>=0.16.0,<0.17.0" "numpy>=2.0.2" "sci
 | `audioWandasAnalyzer.pythonCommand` | 未設定 | バックエンドに使う Python 環境フォルダまたは実行ファイル。未設定なら Python 拡張の環境、次に `VIRTUAL_ENV`、なければ `py -3`, `python`（Windows）または `python3`, `python`（その他）のうち最初に起動できたもの |
 | `audioWandasAnalyzer.cacheMemoryMb` | `1024` | 読み込んだ音声のキャッシュに使うメモリの上限（MB） |
 
-信頼していないワークスペースでは機能を限定して動きます。解析はできますが、`audioWandasAnalyzer.pythonCommand` と `audioWandasAnalyzer.debugFilePath` はユーザー設定の値だけを読むため、フォルダの `.vscode/settings.json` から起動するプログラムを選ぶことはできません。音声をローカルのファイルシステムから読むため、仮想ワークスペース（ブラウザーで開いた GitHub リポジトリなど）には対応していません。
+信頼していないワークスペースでは機能を限定して動きます。解析はできますが、`audioWandasAnalyzer.pythonCommand` はユーザー設定の値だけを読むため、フォルダの `.vscode/settings.json` から起動するプログラムを選ぶことはできません。音声をローカルのファイルシステムから読むため、仮想ワークスペース（ブラウザーで開いた GitHub リポジトリなど）には対応していません。
 
 フォルダの一覧では、隠しフォルダ（`.git`、`.venv` など）、`node_modules`、フォルダへのシンボリックリンクを読み飛ばし、50,000 項目で打ち切ります。残りはサブフォルダを開いてください。
 

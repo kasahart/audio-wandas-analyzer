@@ -145,15 +145,6 @@ function loadActivation(options: {
         if (request === '../testing/workspaceTests') {
             return { registerWorkspaceTests: () => { throw new Error('workspace tests unavailable'); } };
         }
-        if (request === '../shared/utils/startupDebug') {
-            return {
-                getDebugStartupBehavior: () => ({
-                    closePanelOnStartup: false,
-                    autoOpenDebugTarget: false,
-                    autoSelectAllDirectoryFiles: false,
-                }),
-            };
-        }
         if (request === '../webview/panels/ComparisonPanel') { return { ComparisonPanel: {} }; }
         if (options.analysisRevision !== undefined && request === './calibrationStore') {
             const real = originalLoad.call(this, request, parent, isMain) as typeof import('../extension/calibrationStore');
@@ -282,7 +273,6 @@ test('activation registers the commands and welcome view without starting Python
 
         assert.deepEqual(harness.state.registeredCommandIds, [
             'audioWandasAnalyzer.analyzeFile',
-            'audioWandasAnalyzer.analyzeDebugFile',
             'audioWandasAnalyzer.analyzeThisTarget',
             'audioWandasAnalyzer.openSamples',
             'audioWandasAnalyzer.selectPythonEnvironment',

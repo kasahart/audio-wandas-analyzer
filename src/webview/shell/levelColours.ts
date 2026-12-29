@@ -23,7 +23,6 @@ let light = false;
 const listeners = new Set<() => void>();
 
 export const levelColorsAreLight = (): boolean => light;
-export const levelColors = (): readonly LevelRgb[] => (light ? LIGHT_LEVEL_COLORS : DARK_LEVEL_COLORS);
 export const levelInk = (): LevelInk => (light ? LIGHT_LEVEL_INK : DARK_LEVEL_INK);
 export const axisInk = (): string => (light ? LIGHT_AXIS_INK : DARK_AXIS_INK);
 

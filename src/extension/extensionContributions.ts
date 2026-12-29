@@ -1,18 +1,17 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { fileCountLabel, fillTemplate, getStrings } from '../shared/i18n/strings';
+import { fileCountLabel, getStrings } from '../shared/i18n/strings';
 import type { SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
 import { isDesktopSourceFile } from '../shared/utils/audioTarget';
 import { openSamples } from './openSamples';
-import { getDebugTargetUri, pickAudioTarget } from './targetDiscovery';
+import { pickAudioTarget } from './targetDiscovery';
 import { defaultTargetOpenHost, reportOpenFailure, type TargetOpenHost } from './targetOpenHost';
-import { showError } from './notify';
 
 export interface AudioTargetController {
     analyzeTarget(
         uri: vscode.Uri,
         existingPanel?: vscode.WebviewPanel,
-        options?: { autoSelectAllDirectoryFiles?: boolean; folderCsv?: { name: string; text: string }; sampleOpening?: SampleOpeningMessage },
+        options?: { folderCsv?: { name: string; text: string }; sampleOpening?: SampleOpeningMessage },
     ): Promise<void>;
     analyzeFiles(filePaths: string[], existingPanel?: vscode.WebviewPanel): Promise<void>;
 }
@@ -63,55 +62,8 @@ export async function openDroppedTargets(
     }
 }
 
-function configuredDebugTarget(context: vscode.ExtensionContext): vscode.Uri | undefined {
-    const debugFilePath = vscode.workspace
-        .getConfiguration('audioWandasAnalyzer')
-        .get<string>('debugFilePath', 'media/debug');
-    return getDebugTargetUri(
-        context.extensionUri,
-        debugFilePath,
-        vscode.workspace.workspaceFolders?.[0],
-    );
-}
-
-async function analyzeDebugTarget(
-    context: vscode.ExtensionContext,
-    controller: AudioTargetController,
-): Promise<void> {
-    const target = configuredDebugTarget(context);
-    if (!target) {
-        void showError(getStrings(vscode.env.language).debugPathNotConfigured);
-        return;
-    }
-    try {
-        await vscode.workspace.fs.stat(target);
-    } catch {
-        void showError(
-            fillTemplate(getStrings(vscode.env.language).debugPathNotFound, { path: target.fsPath }),
-        );
-        return;
-    }
-    await openTarget(controller, target);
-}
-
 /** Why the host needs Python: an explicit command retries a failed environment check, a view does not. */
 export type PythonNeed = 'command' | 'view';
-
-export async function autoOpenDebugTarget(
-    context: vscode.ExtensionContext,
-    controller: AudioTargetController,
-    autoSelectAllDirectoryFiles: boolean,
-): Promise<void> {
-    await Promise.resolve();
-    const target = configuredDebugTarget(context);
-    if (!target) { return; }
-    try {
-        await vscode.workspace.fs.stat(target);
-        await controller.analyzeTarget(target, undefined, { autoSelectAllDirectoryFiles });
-    } catch (error) {
-        void showError(error instanceof Error ? error.message : String(error));
-    }
-}
 
 export function registerExtensionContributions(
     context: vscode.ExtensionContext,
@@ -165,10 +117,6 @@ export function registerExtensionContributions(
             needPython('command');
             const selected = await pickAudioTarget();
             if (selected) { await openTarget(controller, selected); }
-        }),
-        vscode.commands.registerCommand('audioWandasAnalyzer.analyzeDebugFile', async () => {
-            needPython('command');
-            await analyzeDebugTarget(context, controller);
         }),
         vscode.commands.registerCommand(
             'audioWandasAnalyzer.analyzeThisTarget',

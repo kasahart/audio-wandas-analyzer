@@ -14,8 +14,8 @@ const EXTENSION_ID = 'audio-wandas-analyzer.audio-wandas-analyzer';
 // The workspace is an empty temporary folder (runVscodeE2E.ts); the files come from the repository.
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 const SHORT_STEREO_PATH = path.join(REPO_ROOT, 'src', 'test', 'fixtures', 'short-stereo.wav');
-const SINGLE_TRACK_DEBUG_AUDIO_PATH = path.join(REPO_ROOT, 'media', 'debug', 'sine-440.wav');
-const MULTI_TRACK_DEBUG_AUDIO_PATH = path.join(REPO_ROOT, 'media', 'debug');
+const SINGLE_TRACK_AUDIO_PATH = path.join(REPO_ROOT, 'media', 'debug', 'sine-440.wav');
+const MULTI_TRACK_AUDIO_PATH = path.join(REPO_ROOT, 'media', 'debug');
 const COMMAND_TIMEOUT_MS = 60000;
 
 interface VerticalExtent {
@@ -108,8 +108,8 @@ interface TestSnapshot {
 /**
  * 各ケースが要求する読み込み済み状態。
  *
- * - `single-track`: SINGLE_TRACK_DEBUG_AUDIO_PATH を解析した結果が表示済み
- * - `multi-track-all`: MULTI_TRACK_DEBUG_AUDIO_PATH の全ファイルを選択済み
+ * - `single-track`: SINGLE_TRACK_AUDIO_PATH を解析した結果が表示済み
+ * - `multi-track-all`: MULTI_TRACK_AUDIO_PATH の全ファイルを選択済み
  * - `any`: 特に要件なし。直前の状態をそのまま引き継ぐ
  *   (ケース冒頭で何も保証されない。必要なら自前で analyze する)
  */
@@ -184,7 +184,7 @@ async function ensureFixture(preset: FixturePreset): Promise<TestSnapshot> {
     if (preset === 'any') {
         if (currentFixture === null) {
             currentFixture = 'single-track';
-            currentSnapshot = await analyzeDebugPath(SINGLE_TRACK_DEBUG_AUDIO_PATH);
+            currentSnapshot = await analyzePath(SINGLE_TRACK_AUDIO_PATH);
             return currentSnapshot;
         }
         return refreshSnapshot();
@@ -196,9 +196,9 @@ async function ensureFixture(preset: FixturePreset): Promise<TestSnapshot> {
     }
     currentFixture = preset;
     if (preset === 'single-track') {
-        currentSnapshot = await analyzeDebugPath(SINGLE_TRACK_DEBUG_AUDIO_PATH);
+        currentSnapshot = await analyzePath(SINGLE_TRACK_AUDIO_PATH);
     } else {
-        currentSnapshot = await analyzeDebugPath(MULTI_TRACK_DEBUG_AUDIO_PATH, { selectAllDirectoryFiles: true });
+        currentSnapshot = await analyzePath(MULTI_TRACK_AUDIO_PATH, { selectAllDirectoryFiles: true });
     }
     return currentSnapshot;
 }
@@ -355,7 +355,7 @@ export async function run(): Promise<void> {
         {
             name: 'spectrogram settings popover roundtrip',
             run: async () => {
-                await analyzeDebugPath(SINGLE_TRACK_DEBUG_AUDIO_PATH);
+                await analyzePath(SINGLE_TRACK_AUDIO_PATH);
                 await runViewModeScenario(['content-waveform']);
 
                 const openId = `spec-open-${Date.now()}`;
@@ -396,7 +396,7 @@ export async function run(): Promise<void> {
                     512,
                     'changing display range should not re-analyze STFT',
                 );
-                const reopened = await analyzeDebugPath(SINGLE_TRACK_DEBUG_AUDIO_PATH);
+                const reopened = await analyzePath(SINGLE_TRACK_AUDIO_PATH);
                 assert.equal(
                     reopened.renderedUi?.latestSpectrogram?.windowSize,
                     512,
@@ -427,7 +427,7 @@ export async function run(): Promise<void> {
         {
             name: 'async directory analysis does not restore a cleared selection',
             run: async () => {
-                const initial = await analyzeDebugPath(MULTI_TRACK_DEBUG_AUDIO_PATH);
+                const initial = await analyzePath(MULTI_TRACK_AUDIO_PATH);
                 assert.equal(initial.resultCount, 0, 'directory selection should start empty');
 
                 const actionId = `selection-race-${Date.now()}`;
@@ -448,7 +448,7 @@ export async function run(): Promise<void> {
         {
             name: 'directory file removal and re-add retain other track offset and cursor',
             run: async () => {
-                const initial = await analyzeDebugPath(MULTI_TRACK_DEBUG_AUDIO_PATH, { selectAllDirectoryFiles: true });
+                const initial = await analyzePath(MULTI_TRACK_AUDIO_PATH, { selectAllDirectoryFiles: true });
                 assert.equal(initial.resultCount, 3);
                 const retainedPath = initial.renderedUi!.tracks[0].filePath;
                 const otherPath = initial.renderedUi!.tracks[1].filePath;
@@ -477,8 +477,8 @@ export async function run(): Promise<void> {
                 const parent = mkdtempSync(path.join(os.tmpdir(), 'awa-vscode-link-'));
                 const linked = path.join(parent, 'debug');
                 try {
-                    symlinkSync(MULTI_TRACK_DEBUG_AUDIO_PATH, linked, 'junction');
-                    const selected = await analyzeDebugPath(linked, { selectAllDirectoryFiles: true });
+                    symlinkSync(MULTI_TRACK_AUDIO_PATH, linked, 'junction');
+                    const selected = await analyzePath(linked, { selectAllDirectoryFiles: true });
                     assert.equal(selected.resultCount, 3);
                     assert.equal(selected.renderedUi?.trackRowCount, 3);
                     const listed = selected.renderedUi.tracks.map(track => track.filePath);
@@ -486,7 +486,7 @@ export async function run(): Promise<void> {
                     const spectra = await waitForSnapshotWhere(snapshot => (snapshot.renderedUi?.visibleSpectrumTrackCount ?? 0) >= 1);
                     assert.ok(spectra.renderedUi!.visibleSpectrumTrackCount >= 1, 'cursor spectra are fetched for the listed paths');
                 } finally {
-                    await analyzeDebugPath(SINGLE_TRACK_DEBUG_AUDIO_PATH);
+                    await analyzePath(SINGLE_TRACK_AUDIO_PATH);
                     invalidateFixtureCache();
                     rmSync(parent, { recursive: true, force: true });
                 }
@@ -495,12 +495,12 @@ export async function run(): Promise<void> {
         {
             name: 'directory selection can show every listed file and take them all off',
             run: async () => {
-                const initial = await analyzeDebugPath(MULTI_TRACK_DEBUG_AUDIO_PATH);
+                const initial = await analyzePath(MULTI_TRACK_AUDIO_PATH);
                 assert.equal(initial.resultCount, 0, 'directory selection should start with no analyzed tracks');
                 assert.ok(initial.renderedUi, 'directory selection snapshot should include rendered UI');
                 assert.equal(initial.renderedUi.trackRowCount, 0, 'directory selection should start with no track rows');
 
-                const selected = await analyzeDebugPath(MULTI_TRACK_DEBUG_AUDIO_PATH, { selectAllDirectoryFiles: true });
+                const selected = await analyzePath(MULTI_TRACK_AUDIO_PATH, { selectAllDirectoryFiles: true });
                 assert.equal(selected.resultCount, 3, 'select-all should analyze every track in the folder');
                 assert.equal(selected.renderedUi?.trackRowCount, 3, 'select-all should render every track row');
 
@@ -520,7 +520,7 @@ export async function run(): Promise<void> {
             run: async () => {
                 invalidateFixtureCache();
                 // A folder opens on the entry table, which lists its files (it analyses nothing).
-                await analyzeDebugPath(MULTI_TRACK_DEBUG_AUDIO_PATH);
+                await analyzePath(MULTI_TRACK_AUDIO_PATH);
                 const scanned = await pollSnapshot('entry-listed', snapshot => {
                     const entry = snapshot.renderedUi?.entry;
                     return !!(entry?.open || entry?.docked) && entry.rows > 0;
@@ -565,7 +565,7 @@ export async function run(): Promise<void> {
             name: 'a cepstrum and a cepstrogram added from the comparison are drawn as their plot() draws them',
             run: async () => {
                 invalidateFixtureCache();
-                await analyzeDebugPath(MULTI_TRACK_DEBUG_AUDIO_PATH);
+                await analyzePath(MULTI_TRACK_AUDIO_PATH);
                 const scanned = await pollSnapshot('entry-listed', snapshot => {
                     const entry = snapshot.renderedUi?.entry;
                     return !!(entry?.open || entry?.docked) && entry.rows > 0;
@@ -609,7 +609,7 @@ export async function run(): Promise<void> {
             name: 'a cross-correlation of two one-channel recordings, the compared one over the base slot, is drawn over lag',
             run: async () => {
                 invalidateFixtureCache();
-                await analyzeDebugPath(MULTI_TRACK_DEBUG_AUDIO_PATH);
+                await analyzePath(MULTI_TRACK_AUDIO_PATH);
                 const scanned = await pollSnapshot('correlation-listed', snapshot => {
                     const entry = snapshot.renderedUi?.entry;
                     return !!(entry?.open || entry?.docked) && entry.rows > 1;
@@ -735,7 +735,7 @@ export async function run(): Promise<void> {
                 };
                 try {
                     invalidateFixtureCache();
-                    const snapshot = await analyzeDebugPath(SHORT_STEREO_PATH);
+                    const snapshot = await analyzePath(SHORT_STEREO_PATH);
                     assert.deepEqual(snapshot.fileNames, ['short-stereo.wav']);
                     const cursor = await postActionsAndWait(`loop-cursor-${Date.now()}`, [
                         'content-waveform',
@@ -877,19 +877,16 @@ export async function run(): Promise<void> {
         throw error;
     } finally {
         invalidateFixtureCache();
-        await config.update('debugFilePath', undefined, vscode.ConfigurationTarget.Global);
         await config.update('pythonCommand', undefined, vscode.ConfigurationTarget.Global);
     }
 }
 
-async function analyzeDebugPath(
-    debugPath: string,
+async function analyzePath(
+    targetPath: string,
     options?: { selectAllDirectoryFiles?: boolean },
 ): Promise<TestSnapshot> {
-    const config = vscode.workspace.getConfiguration('audioWandasAnalyzer');
-    await config.update('debugFilePath', debugPath, vscode.ConfigurationTarget.Global);
     ComparisonPanel.clearTestSnapshot();
-    await vscode.commands.executeCommand('audioWandasAnalyzer.analyzeDebugFile');
+    await vscode.commands.executeCommand('audioWandasAnalyzer.analyzeThisTarget', vscode.Uri.file(targetPath));
 
     if (options?.selectAllDirectoryFiles) {
         // Wait for the new page to list the folder, not for it to have no tracks: a folder opened again shows the
@@ -897,7 +894,7 @@ async function analyzeDebugPath(
         // The snapshots were cleared before the open and the old page's late ones are dropped (#858).
         await waitForSnapshotWhere(snapshot => (snapshot.renderedUi?.entry?.rows ?? 0) > 0);
         // One track per recording (the table has a row per channel, so its row count is not the files' count).
-        const files = recordingsIn(debugPath);
+        const files = recordingsIn(targetPath);
         const actionId = `selection-select-all-${Date.now()}`;
         return postActionsAndWait(actionId, [{ action: 'set-all-files-selected', payload: { selected: true } }], (snapshot) => {
             return snapshot.resultCount === files
@@ -915,7 +912,7 @@ function recordingsIn(folder: string): number {
 
 async function analyzeSingleTrackInWaveformMode(): Promise<TestSnapshot> {
     invalidateFixtureCache();
-    await analyzeDebugPath(SINGLE_TRACK_DEBUG_AUDIO_PATH);
+    await analyzePath(SINGLE_TRACK_AUDIO_PATH);
     return postActionsAndWait(`waveform-mode-${Date.now()}`, ['content-waveform'], (snapshot) => {
         return snapshot.renderedUi?.contentType === 'waveform' && snapshot.renderedUi.trackRowCount === 1;
     });

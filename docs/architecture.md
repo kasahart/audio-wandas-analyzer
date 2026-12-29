@@ -168,11 +168,11 @@ flowchart LR
 
 責務:
 
-- `package.json` の VS Code コマンド（`analyzeFile`、`analyzeThisTarget`、`analyzeDebugFile`、`selectPythonEnvironment`、`configureCalibration`）を登録する
+- `package.json` の VS Code コマンド（`analyzeFile`、`analyzeThisTarget`、`selectPythonEnvironment`、`configureCalibration`）を登録する
 - 対象の音声ファイルまたはディレクトリを選択または解決する
 - 受け取った対象を単一ファイル解析導線または比較ビュー導線へ振り分ける
 - Webview から `select-target`、`open-samples`、`analyze-selected-files`、`request-track-detail`、`figure-request` を受け取る
-- 設定値 `pythonCommand`、`cacheMemoryMb`、`debugFilePath` を読み込む
+- 設定値 `pythonCommand`、`cacheMemoryMb` を読み込む
 - 常駐の `PythonBackendServer` を起動し、`AnalysisClient` 経由で解析要求を送る（詳細は 2 節）
 - Python は遅延起動する。ウィンドウを開いただけでは環境確認も backend 起動もせず、コマンド・ウェルカムビュー・
   パネルが必要とした時点で `index.ts` の `preparePython` がインタープリターを決め、依存確認と warmup を行う
@@ -353,7 +353,7 @@ sequenceDiagram
 
 ### 入力
 
-- ユーザーが選択した音声ファイルパス、またはディレクトリ選択 UI で確定した音声ファイルパス群、または `debugFilePath`
+- ユーザーが選択した音声ファイルパス、またはディレクトリ選択 UI で確定した音声ファイルパス群
 - VS Code 設定値
 
 ### 中間データ
@@ -425,7 +425,6 @@ src/
     utils/
       audioTarget.ts        Webview メッセージ判定・音声拡張子判定
       directorySelection.ts ディレクトリ選択の純粋関数
-      startupDebug.ts       起動時デバッグ挙動の判定
       webviewEscaping.ts    Webview 埋め込み文字列のエスケープ
   webview/
     panels/
@@ -489,7 +488,6 @@ docs/
 
 - `audioWandasAnalyzer.pythonCommand`: Python 実行コマンド
 - `audioWandasAnalyzer.cacheMemoryMb`: 常駐 Python バックエンドの音声キャッシュ上限
-- `audioWandasAnalyzer.debugFilePath`: デバッグ用音声ファイルまたはディレクトリのパス
 
 この構成により、実行環境の違いは主に Python コマンド解決へ閉じ込められます。
 

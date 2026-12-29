@@ -5,9 +5,10 @@ import * as vscode from 'vscode';
 import { chromium, type Browser } from '@playwright/test';
 import { ComparisonPanel } from '../../webview/panels/ComparisonPanel';
 
-const SINGLE_TRACK_DEBUG_AUDIO_PATH = 'media/debug.wav';
-const MULTI_TRACK_DEBUG_AUDIO_PATH = 'media/debug';
+const SINGLE_TRACK_AUDIO_PATH = 'media/debug.wav';
+const MULTI_TRACK_AUDIO_PATH = 'media/debug';
 const COMMAND_TIMEOUT_MS = 20000;
+const repoFile = (name: string): vscode.Uri => vscode.Uri.file(path.resolve(__dirname, '..', '..', '..', name));
 
 function ensureDirectoryExists(dir: string): void {
     if (!fs.existsSync(dir)) {
@@ -69,9 +70,8 @@ export async function run(): Promise<void> {
 
         // Step 1: Initial State / Welcome View
         console.log('Scenario 1: Opening Directory Selection sidebar...');
-        await config.update('debugFilePath', MULTI_TRACK_DEBUG_AUDIO_PATH, vscode.ConfigurationTarget.Global);
         ComparisonPanel.clearTestSnapshot();
-        await vscode.commands.executeCommand('audioWandasAnalyzer.analyzeDebugFile');
+        await vscode.commands.executeCommand('audioWandasAnalyzer.analyzeThisTarget', repoFile(MULTI_TRACK_AUDIO_PATH));
         await waitForSnapshot();
 
         await page.screenshot({ path: path.join(screenshotDir, '01_directory_selection.png'), fullPage: true });
@@ -79,9 +79,8 @@ export async function run(): Promise<void> {
 
         // Step 2: Load Single Track Results
         console.log('Scenario 2: Loading Single Track Results (debug.wav)...');
-        await config.update('debugFilePath', SINGLE_TRACK_DEBUG_AUDIO_PATH, vscode.ConfigurationTarget.Global);
         ComparisonPanel.clearTestSnapshot();
-        await vscode.commands.executeCommand('audioWandasAnalyzer.analyzeDebugFile');
+        await vscode.commands.executeCommand('audioWandasAnalyzer.analyzeThisTarget', repoFile(SINGLE_TRACK_AUDIO_PATH));
         await waitForSnapshot();
 
         await page.screenshot({ path: path.join(screenshotDir, '02_single_track_results.png'), fullPage: true });
@@ -105,7 +104,6 @@ export async function run(): Promise<void> {
         if (browser) {
             await browser.close();
         }
-        await config.update('debugFilePath', undefined, vscode.ConfigurationTarget.Global);
         await config.update('pythonCommand', undefined, vscode.ConfigurationTarget.Global);
     }
 }

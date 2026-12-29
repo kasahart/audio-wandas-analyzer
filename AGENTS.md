@@ -204,8 +204,7 @@ Every browser layer runs in a pinned locale, never the machine's: headless Chrom
 - The source of truth for the inventory lives in `src/shared/gui/guiTriggerabilityInventory.ts`
 - Scope is **user-facing GUI features only**
 - Explicitly excluded from this audit:
-  - `audioWandasAnalyzer.analyzeDebugFile`
-  - startup debug automation and environment-variable-only flows
+  - environment-variable-only flows
   - test-only actions / snapshots / internal diagnostics
 - When adding a new GUI feature, update the inventory and the matching regression layer in the same change
 - A user-facing GUI feature is not complete until it has a reachable entry point, a perceptible result or feedback, and at least one real regression layer: `node:test`, `ui-smoke`, or `vscode-e2e`

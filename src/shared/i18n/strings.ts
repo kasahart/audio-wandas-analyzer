@@ -139,7 +139,6 @@ export interface UiStrings {
     toolbarZoomLabel: string;
     btnZoomReset: string;
     toolbarExportLabel: string;
-    heightTrackLabel: string;
     heightSpectrumLabel: string;
     btnOpenRecipe: string;
     recipeOpened: string;
@@ -161,12 +160,10 @@ export interface UiStrings {
     offsetEditAriaLabel: string;
     analysisFailed: string;
     cursorHelpKeys: string;
-    canvasOutOfRange: string;
     spectrumNoData: string;
     spectrumAnalysisWindow: string;
     spectrumAnalysisWindowPerTrack: string;
     spectrogramLoading: string;
-    spectrogramNone: string;
     spectrogramFailed: string;
     /** Summaries of the backend error kinds; the backend's own text follows as the detail. */
     errorAnalysisSettings: string;
@@ -229,8 +226,6 @@ export interface UiStrings {
     entryBaseGroup: string;
     entryBase: string;
     trackNoAudio: string;
-    /** The entry CSV's column of what the base group left out of its set, with why. */
-    entryCsvGroupLeft: string;
     entrySourceGone: string;
     /** A browser's read of a file that was written, moved or taken away after it was opened. */
     browserFileChanged: string;
@@ -352,7 +347,6 @@ export interface UiStrings {
     stepReferenceSet: string;
     stagePairBase: string;
     stageVsBase: string;
-    stageBaseLane: string;
     entryBatchNoBase: string;
     entryBatchEvents: string;
     stageNeedBaseFile: string;
@@ -385,14 +379,6 @@ export interface UiStrings {
     dsValue: string;
     dsGroup: string;
     dsGroupNone: string;
-    dsFromCsv: string;
-    dsFromSound: string;
-    /** `{label}`: the rows' level reference as wandas names it ("dBFS", "dB SPL re 20 µPa"), plain "dB" when they differ. */
-    dsLeq: string;
-    dsPeak: string;
-    dsCrest: string;
-    dsBand: string;
-    dsNotComputed: string;
     dsRows: string;
     condsLabel: string;
     condSort: string;
@@ -469,7 +455,6 @@ export interface UiStrings {
     figureAnalysing: string;
     figureDrawing: string;
     figureBefore: string;
-    dsUncomputed: string;
     dsRowSlot: string;
     dsSlotCompare: string;
     dsSlotOut: string;
@@ -516,7 +501,6 @@ export interface UiStrings {
     dsCh: string;
     dsCancel: string;
     dsProbing: string;
-    dsDistMax: string;
     dsUnitRecording: string;
     dsDistCountAxis: string;
     dsDistCsvAxis: string;
@@ -528,15 +512,12 @@ export interface UiStrings {
     dsDistDots: string;
     dsDistMany: string;
     dsDistNoteJoin: string;
-    dsDistNotComputed: string;
     dsDistEmpty: string;
     /** The conditions leave no recording of the folder, and the button that takes them all off. */
     dsNoneLeft: string;
     dsFiltersClear: string;
     hintFiltersClear: string;
     dsDistGroups: string;
-    /** Rows whose level is of another reference than the value axis's: left off it. */
-    dsDistApart: string;
     dsDistAll: string;
     /** The value select with no CSV column of numbers; the distribution's place with no CSV, or none of its columns of numbers. */
     dsValueNone: string;
@@ -615,11 +596,7 @@ export interface UiStrings {
     dsBatchGo: string;
     dsBatchSaved: string;
     hintExportNotes: string;
-    dsDistLabel: string;
-    dsDistBack: string;
     dsDistPicked: string;
-    dsComputeRest: string;
-    dsLegendBaseMedian: string;
     dsBaseAuto: string;
     dsBaseGroupMedian: string;
     dsBaseSet: string;
@@ -682,8 +659,6 @@ export interface UiStrings {
     axisSpecificRoughness: string;
     axisLevelOf: string;
     axisBand: string;
-    /** The entry strip's row axis: the table's rows, counted down from the top. */
-    axisEntryRows: string;
     axisBark: string;
     axisQuefrency: string;
     axisCepstrum: string;
@@ -793,9 +768,6 @@ export interface UiStrings {
     deltaPair: string;
     axisTime: string;
     axisTriggerTime: string;
-    legendHeadline: string;
-    legendLeak: string;
-    legendLine: string;
     stepNeedAbove: string;
     stepNeedInteger: string;
     stepNeedValue: string;
@@ -851,13 +823,9 @@ export interface UiStrings {
     helpCompareLayoutKey: string;
     helpCompareLayout: string;
     helpCompareDiff: string;
-    ariaWaveformCanvas: string;
-    ariaSpectrogramCanvas: string;
     /** A Tracks row's one canvas on the Figure path: its waveform over its spectrogram. */
     ariaRowCanvas: string;
     ariaStageOverlayCanvas: string;
-    ariaStageDiffCanvas: string;
-    ariaStageLaneCanvas: string;
     ariaResizeTrackHeight: string;
     ariaResizeSpectrumHeight: string;
     ariaResizeSidebar: string;
@@ -884,8 +852,6 @@ export interface UiStrings {
     calibrationButtonLabel: string;
     calibrationButtonTitle: string;
     calibrationButtonAria: string;
-    calibrationOverlayIncompatible: string;
-    stageTooManyReferences: string;
     btnFollowCursorTitle: string;
     btnLinkScales: string;
     /** Arms the next plain drag on a track to zoom into its box (a plain drag there places what is listened to). */
@@ -1266,15 +1232,12 @@ export interface UiStrings {
     exportPngPartial: string;
     exportCsvBusy: string;
     exportCsvDone: string;
-    /** {count} channels the export had to leave out, named in {names}. */
-    exportCsvOmitted: string;
     ariaSpecZoomIn: string;
     ariaSpecZoomOut: string;
     ariaSpecZoomReset: string;
     btnSpecZoomReset: string;
     specRangeTitle: string;
     waveRangeAxisAmplitude: string;
-    waveRangeErrorTooNarrow: string;
     specRangeMin: string;
     specRangeMax: string;
     specRangeAuto: string;
@@ -1345,10 +1308,7 @@ export interface UiStrings {
     hintRowDrag: string;
     hintPictureDrag: string;
     hintSpectrumPlot: string;
-    hintWaveformAmplitudeAxis: string;
-    hintSpectrogramFrequencyAxis: string;
     hintSpectrogramColorbar: string;
-    hintSpectrumKeys: string;
     hintSpecAuto: string;
     hintSpecNFft: string;
     hintSpecOverlap: string;
@@ -1376,7 +1336,6 @@ export interface UiStrings {
     pairTooShortHint: string;
     pairOtherUnitHint: string;
     pairPhaseLabel: string;
-    pairCoherenceLabel: string;
     pairSectionTitle: string;
     pairFigureName: string;
     pairWaiting: string;
@@ -1469,8 +1428,6 @@ export interface UiStrings {
     /** The guide that says what to record so the samples' features work on one's own recordings, and its address. */
     ownDataGuide: string;
     ownDataGuideUrl: string;
-    debugPathNotConfigured: string;
-    debugPathNotFound: string;
     analysisProgressTitle: string;
     calibrationNoPanel: string;
     calibrationNoChannels: string;
@@ -1591,7 +1548,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         toolbarZoomLabel: 'Time',
         btnZoomReset: 'All',
         toolbarExportLabel: 'Export',
-        heightTrackLabel: 'Track',
         heightSpectrumLabel: 'Spectrum',
         btnOpenRecipe: 'Open recipe…',
         recipeOpened: 'Opened {name} in the step bar',
@@ -1612,12 +1568,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         offsetEditAriaLabel: 'Track offset in milliseconds',
         analysisFailed: 'Analysis failed: ',
         cursorHelpKeys: '← →: move cursor   Shift+←→: 100 ms step   Space: play/pause',
-        canvasOutOfRange: 'Cursor is outside this track',
         spectrumNoData: 'No track has data at the cursor position',
         spectrumAnalysisWindow: 'window',
         spectrumAnalysisWindowPerTrack: 'window differs per track (see the bands)',
         spectrogramLoading: 'Loading spectrogram...',
-        spectrogramNone: 'No spectrogram for this channel',
         spectrogramFailed: 'Spectrogram failed: {reason}',
         errorAnalysisSettings: "These settings don't fit this file (e.g. its length or sample rate). Review the settings, Recipe or region.",
         errorUnreadableFile: 'This file could not be read. Check that it exists and is a supported, undamaged audio or CSV file.',
@@ -1673,7 +1627,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         entryBaseGroup: 'Base group',
         entryBase: 'Base',
         trackNoAudio: 'No playback: this track has no decoded audio.',
-        entryCsvGroupLeft: 'Base group left out',
         entrySourceGone: 'The file is no longer listed',
         browserFileChanged: 'The file was changed, moved or deleted after it was opened: open it again.',
         entryFolderLevel: 'Folder {n}',
@@ -1785,7 +1738,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepReferenceSet: '{op}: reference {reference}',
         stagePairBase: 'vs base',
         stageVsBase: 'Measured against the base: {file}',
-        stageBaseLane: 'Base (compared against): {file}',
         entryBatchEvents: 'A Recipe must end with a Frame, not with the trigger\'s events. Add their mean, transfer function or coherence (＋) to export it.',
         entryBatchNoBase: 'A step here compares each file with the base recording, so it cannot be exported for many files. Set its reference to a channel (…) first.',
         stageNeedBaseFile: 'This step compares each recording with the base recording: choose one recording as Base (a group cannot be Base)',
@@ -1816,13 +1768,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsValue: 'Value',
         dsGroup: 'Group',
         dsGroupNone: 'None',
-        dsFromCsv: 'CSV columns',
-        dsFromSound: 'Computed from the sound',
-        dsLeq: 'Leq A-weighted{uncal} [{label}]',
-        dsPeak: 'Peak frequency [Hz]',
-        dsCrest: 'Crest factor [–]',
-        dsBand: '{band} band{uncal} [{label}]',
-        dsNotComputed: 'Not computed: press “Compute” first',
         dsRows: '{n} rows',
         condsLabel: 'Conditions of this arrangement',
         condSort: 'Sort',
@@ -1894,7 +1839,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         figureAnalysing: 'analysing {left} of {n} recordings',
         figureDrawing: 'drawing',
         figureBefore: 'Conditions before · {doing}',
-        dsUncomputed: 'Not computed {n} ch',
         dsRowSlot: 'Role: 0 base, 1–3 compare (keys 0–3); memo, exclude',
         dsSlotCompare: 'Compare {n}',
         dsSlotOut: 'Take its role off',
@@ -1940,7 +1884,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCh: 'ch',
         dsCancel: 'Cancel',
         dsProbing: 'Reading channels {done} / {n}',
-        dsDistMax: 'max {n}',
         dsUnitRecording: 'recordings',
         dsDistCountAxis: 'Count per group [{unit}]',
         dsDistCsvAxis: '{col} (CSV column) [{unit}]',
@@ -1949,13 +1892,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsDistDots: 'A dot is a recording: press to choose',
         dsDistMany: '{n} recordings in view are too many for pictures: shown as counts. Zoom in for pictures',
         dsDistNoteJoin: '. ',
-        dsDistNotComputed: '{value} is not computed yet: it is computed per channel.',
         dsDistEmpty: 'No recording has this value under the filters.',
         dsNoneLeft: 'No recording matches',
         dsFiltersClear: 'Clear the filters',
         hintFiltersClear: 'Takes every filter off: all the recordings are listed again',
         dsDistGroups: '{n} groups',
-        dsDistApart: '{n} on another reference, not drawn',
         dsDistAll: 'All',
         dsValueNone: 'No number column',
         dsDistNoCsv: 'Pick a CSV to draw the distribution of its number columns.',
@@ -2017,11 +1958,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsBatchGo: 'Export',
         dsBatchSaved: 'Exported the Recipe for {n} recordings: {folder}',
         hintExportNotes: 'The picked CSV as it was, with a memo and an excluded column added, to give back to whoever made it',
-        dsDistLabel: 'Distribution by group',
-        dsDistBack: '← Back to the distribution',
         dsDistPicked: 'Narrowed to {n} rows: × on the chip takes it off',
-        dsComputeRest: 'Compute the rest · about {time}',
-        dsLegendBaseMedian: 'Base (median of {group})',
         dsBaseAuto: "Median of Compare 1's group",
         dsBaseGroupMedian: 'Median of {group}',
         dsBaseSet: 'The base is now the median of {group}',
@@ -2079,7 +2016,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisSpecificRoughness: 'Specific roughness',
         axisLevelOf: 'Level',
         axisBand: 'Band centre [Hz]',
-        axisEntryRows: 'Row (table order) [–]',
         axisBark: 'Critical band [Bark]',
         axisQuefrency: 'Quefrency [s]',
         axisCepstrum: 'Real cepstrum [–]',
@@ -2174,9 +2110,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         deltaPair: 'Compare {n} − Base',
         axisTime: 'Time [s]',
         axisTriggerTime: 'Time from trigger [s]',
-        legendHeadline: '1/3 oct headline',
-        legendLeak: 'leak',
-        legendLine: 'per point',
         stepNeedAbove: 'Must be above {min}',
         stepNeedInteger: 'Must be a whole number',
         stepNeedValue: 'Enter a value (the field is empty)',
@@ -2228,12 +2161,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpCompareLayoutKey: 'Overlay / One lane per track',
         helpCompareLayout: 'the tracks as a step of the Recipe, drawn over one another or each in its lane',
         helpCompareDiff: 'show the difference (compare − base) under the overlay',
-        ariaWaveformCanvas: '{file} · {channel} · waveform',
-        ariaSpectrogramCanvas: '{file} · {channel} · spectrogram',
         ariaRowCanvas: '{file} · {channel} · waveform and spectrogram',
         ariaStageOverlayCanvas: 'Compare: the tracks at the step shown',
-        ariaStageDiffCanvas: 'Compare: the difference (compare − base)',
-        ariaStageLaneCanvas: 'Compare: {file}',
         ariaResizeTrackHeight: 'Track height',
         ariaResizeSpectrumHeight: 'Spectrum panel height',
         ariaResizeSidebar: 'Width of the file list',
@@ -2258,8 +2187,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationButtonLabel: 'Cal',
         calibrationButtonTitle: 'Configure per-channel calibration',
         calibrationButtonAria: 'Configure calibration',
-        calibrationOverlayIncompatible: 'Spectrum overlay is unavailable because visible channels use more than two level references. Show tracks with at most two level references.',
-        stageTooManyReferences: 'These recordings use more than two level references, so they are not overlaid on one plot. Show one lane per track, or tracks with at most two references.',
         btnFollowCursorTitle: 'Auto-scroll to keep cursor centered during playback (key: F)',
         btnZoomDrag: 'Box zoom',
         hintZoomDrag: 'Then drag a box on a track: the view zooms into it, once. Alt+drag does the same at any time. Esc or this button again: cancel. (A plain drag on a track places the frame that is listened to.)',
@@ -2596,14 +2523,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         exportPngPartial: 'PNG exported with rows that are not drawn (each says why in the image): {name}',
         exportCsvBusy: 'Exporting CSV…',
         exportCsvDone: 'CSV exported: {name}',
-        exportCsvOmitted: '{count} spectrum(s) left out of the CSV: they could not be computed at the cursor ({names})',
         ariaSpecZoomIn: 'Spectrum zoom in',
         ariaSpecZoomOut: 'Spectrum zoom out',
         ariaSpecZoomReset: 'All (show the whole spectrum)',
         btnSpecZoomReset: 'All',
         specRangeTitle: 'Range',
         waveRangeAxisAmplitude: 'Amplitude',
-        waveRangeErrorTooNarrow: 'Range is too narrow for this channel',
         specRangeMin: 'Min',
         specRangeMax: 'Max',
         specRangeAuto: 'Auto',
@@ -2665,10 +2590,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintPictureDrag: 'Drag: place the frame (width = region, height = the band ▶ plays) / Alt+Drag: zoom into the box / Ctrl+Wheel: zoom',
         hintRowDrag: 'Drag: place the frame (width = loop; on the spectrogram, height = the band ▶ plays) / Alt+Drag: zoom into the box / Shift+Drag: shift track in time',
         hintSpectrumPlot: 'Alt+drag: ▶ plays only that frequency band / Drag: zoom into the box / Click: harmonic lines from the peak beside the click, or from the click where there is none (again: remove; with ▼ Peaks on) / Double-click: reset zoom / ← →: step through frequency bins',
-        hintWaveformAmplitudeAxis: 'Double-click: set the amplitude range',
-        hintSpectrogramFrequencyAxis: 'Double-click: set the frequency range',
         hintSpectrogramColorbar: 'Double-click: set the colour scale (dB)',
-        hintSpectrumKeys: '← →: step through frequency bins',
         hintSpecAuto: 'Use the default STFT settings',
         hintSpecNFft: 'FFT length in samples: larger gives finer frequency resolution',
         hintSpecOverlap: 'Frame overlap: larger gives finer time resolution',
@@ -2695,7 +2617,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pairTooShortHint: 'Overlap shorter than one FFT frame',
         pairOtherUnitHint: 'Calibrated to a different unit, so not drawn on this gain axis',
         pairPhaseLabel: 'Phase [°]',
-        pairCoherenceLabel: 'Coherence γ² [–]',
         pairSectionTitle: 'Transfer function and coherence against the reference',
         pairFigureName: 'Transfer function and coherence',
         pairWaiting: 'Computing…',
@@ -2778,8 +2699,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesWritten: 'Samples in {path}. {next}',
         ownDataGuide: 'What to record to do the same with your own data',
         ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md',
-        debugPathNotConfigured: 'Debug audio path is not configured. Set audioWandasAnalyzer.debugFilePath to an audio file or directory.',
-        debugPathNotFound: 'Debug audio path was not found: {path}. Update audioWandasAnalyzer.debugFilePath or add the file or directory.',
         analysisProgressTitle: 'Analyzing {files} with wandas',
         calibrationNoPanel: 'Open an audio analysis panel before configuring calibration.',
         calibrationNoChannels: 'The active analysis panel has no calibratable audio channels.',
@@ -2898,7 +2817,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         toolbarZoomLabel: '時間',
         btnZoomReset: '全域',
         toolbarExportLabel: '書き出し',
-        heightTrackLabel: 'トラック',
         heightSpectrumLabel: 'スペクトル',
         btnOpenRecipe: 'レシピを開く…',
         recipeOpened: '{name} を手順バーに読み込みました',
@@ -2919,12 +2837,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         offsetEditAriaLabel: 'トラックオフセット（ミリ秒）',
         analysisFailed: '解析失敗: ',
         cursorHelpKeys: '← →: カーソル移動　Shift+←→: 100ms移動　Space: 再生/停止',
-        canvasOutOfRange: 'カーソルがこのトラックの外です',
         spectrumNoData: 'カーソル位置にデータがあるトラックがありません',
         spectrumAnalysisWindow: '解析窓',
         spectrumAnalysisWindowPerTrack: '解析窓はトラックごとに異なります（帯を参照）',
         spectrogramLoading: 'スペクトログラムを読み込み中...',
-        spectrogramNone: 'このチャンネルのスペクトログラムはありません',
         spectrogramFailed: 'スペクトログラムを計算できませんでした: {reason}',
         errorAnalysisSettings: 'この解析設定はこのファイルに合いません（長さやサンプリング周波数など）。設定・Recipe・区間を見直してください。',
         errorUnreadableFile: 'ファイルを読み込めませんでした。ファイルが存在し、対応形式の壊れていない音声または CSV であることを確認してください。',
@@ -2980,7 +2896,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         entryBaseGroup: '基準群',
         entryBase: '基準',
         trackNoAudio: '再生できません: このトラックには復号済みの音声がありません',
-        entryCsvGroupLeft: '基準群から除外',
         entrySourceGone: 'ファイルが一覧から外れました',
         browserFileChanged: '開いたあとで、ファイルが書き換えられたか、移動・削除されました。もう一度開いてください。',
         entryFolderLevel: 'フォルダ階層{n}',
@@ -3092,7 +3007,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepReferenceSet: '{op}：参照 = {reference}',
         stagePairBase: '対 基準',
         stageVsBase: '基準 {file} と比べた値',
-        stageBaseLane: '基準（比べる相手）：{file}',
         entryBatchEvents: 'Recipe はトリガーのイベントのままでは終われません。書き出すには ＋ でイベントの平均・伝達関数・コヒーレンスを足してください',
         entryBatchNoBase: '各ファイルを基準の録音と比べる手順があるため、多数のファイル向けには書き出せません。先に … で参照を「この録音のチャンネル」にしてください',
         stageNeedBaseFile: 'この手順は各録音を基準の録音と比べます。基準に録音を 1 本選んでください（群は基準にできません）',
@@ -3123,13 +3037,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsValue: '見る値',
         dsGroup: '群分け',
         dsGroupNone: 'なし',
-        dsFromCsv: 'CSV の列',
-        dsFromSound: '音から計算',
-        dsLeq: 'Leq A特性{uncal} [{label}]',
-        dsPeak: 'ピーク周波数 [Hz]',
-        dsCrest: '波高率 [–]',
-        dsBand: '{band} 帯{uncal} [{label}]',
-        dsNotComputed: '未計算：先に「計算」を押してください',
         dsRows: '{n} 行',
         condsLabel: 'この並べ方の条件',
         condSort: '並び',
@@ -3201,7 +3108,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         figureAnalysing: '{n} 本中 {left} 本を解析中',
         figureDrawing: '図を描いています',
         figureBefore: '前の条件の図・{doing}',
-        dsUncomputed: '未計算 {n} ch',
         dsRowSlot: '役割：0 基準・1–3 比較（キー 0–3）。メモと除外もここ',
         dsSlotCompare: '比較 {n}',
         dsSlotOut: '役割を外す',
@@ -3247,7 +3153,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCh: 'ch',
         dsCancel: 'キャンセル',
         dsProbing: 'チャンネル数を読み込み中 {done} / {n}',
-        dsDistMax: '最大 {n}',
         dsUnitRecording: '録音',
         dsDistCountAxis: '群ごとの数 [{unit}]',
         dsDistCsvAxis: '{col}（CSV の列） [{unit}]',
@@ -3256,13 +3161,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsDistDots: '点 = 録音 1 本。押すと選びます',
         dsDistMany: '見えている {n} 録音は絵にするには多いため、数で示しています。拡大すると絵になります',
         dsDistNoteJoin: '。',
-        dsDistNotComputed: '{value} はまだ計算していません。チャンネルごとに計算します。',
         dsDistEmpty: '絞り込みに当たる録音がありません。',
         dsNoneLeft: '該当する録音はありません',
         dsFiltersClear: '絞り込みを解除',
         hintFiltersClear: '絞り込みを全部解除し、すべての録音を出します',
         dsDistGroups: '{n} 群',
-        dsDistApart: '{n} 件は別の基準のため描かない',
         dsDistAll: '全体',
         dsValueNone: '数値の列なし',
         dsDistNoCsv: 'CSV を選ぶと、数値の列の分布を描きます。',
@@ -3324,11 +3227,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsBatchGo: '書き出す',
         dsBatchSaved: '{n} 本分のレシピを書き出しました：{folder}',
         hintExportNotes: '選んだ CSV をそのまま、メモと除外の列を足して書き出します。CSV を作った人に返せます',
-        dsDistLabel: '群ごとの分布',
-        dsDistBack: '← 分布に戻る',
         dsDistPicked: '{n} 行に絞りました。チップの × で解除できます',
-        dsComputeRest: '残りを計算 · 約 {time}',
-        dsLegendBaseMedian: '基準（{group} の中央値）',
         dsBaseAuto: '比較 1 と同じ群の中央値',
         dsBaseGroupMedian: '{group} の中央値',
         dsBaseSet: '基準を {group} の中央値にしました',
@@ -3386,7 +3285,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisSpecificRoughness: '比ラフネス',
         axisLevelOf: 'レベル',
         axisBand: '帯域中心 [Hz]',
-        axisEntryRows: '行（表の順） [–]',
         axisBark: '臨界帯域 [Bark]',
         axisQuefrency: 'ケフレンシー [s]',
         axisCepstrum: '実ケプストラム [–]',
@@ -3481,9 +3379,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         deltaPair: '比較 {n} − 基準',
         axisTime: '時間 [s]',
         axisTriggerTime: 'トリガーからの時間 [s]',
-        legendHeadline: '1/3 oct 見出し',
-        legendLeak: '漏れ',
-        legendLine: '点ごとの差',
         stepNeedAbove: '{min} より大きくしてください',
         stepNeedInteger: '整数にしてください',
         stepNeedValue: '値を入れてください（欄が空）',
@@ -3535,12 +3430,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpCompareLayoutKey: '線を 1 段に重ねる / 録音ごとに分ける',
         helpCompareLayout: 'トラックを手順の結果で描く。1 枚に重ねるか、トラックごとに並べる',
         helpCompareDiff: '重ね描きの下に差（比較 − 基準）を出す',
-        ariaWaveformCanvas: '{file} · {channel} · 波形',
-        ariaSpectrogramCanvas: '{file} · {channel} · スペクトログラム',
         ariaRowCanvas: '{file} · {channel} · 波形とスペクトログラム',
         ariaStageOverlayCanvas: '重ねる: 表示中の手順でのトラック',
-        ariaStageDiffCanvas: '重ねる: 差（比較 − 基準）',
-        ariaStageLaneCanvas: '重ねる: {file}',
         ariaResizeTrackHeight: 'トラックの高さ',
         ariaResizeSpectrumHeight: 'スペクトル欄の高さ',
         ariaResizeSidebar: 'ファイル一覧の幅',
@@ -3565,8 +3456,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationButtonLabel: '校正',
         calibrationButtonTitle: 'チャンネルごとの校正を設定',
         calibrationButtonAria: '校正を設定',
-        calibrationOverlayIncompatible: '表示中のチャンネルのレベル基準が 3 種類以上あるため、スペクトルの重ね表示は使用できません。表示するトラックのレベル基準を 2 種類までにしてください。',
-        stageTooManyReferences: 'この録音はレベルの基準が 3 つ以上あるので、1 つのグラフには重ねません。トラックごとのレーンで見るか、基準が 2 つまでのトラックにしてください。',
         btnFollowCursorTitle: '再生中にカーソルを中央に保つ（キー: F）',
         btnZoomDrag: '囲んで拡大',
         hintZoomDrag: '押してから、トラックを四角く囲むと、その範囲に拡大します（1 回）。Alt+ドラッグならいつでも同じです。Esc かもう一度押すとやめます。（押していないときのドラッグは、聞く範囲の枠を置きます。）',
@@ -3903,14 +3792,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         exportPngPartial: '描けていない行を含む PNG を書き出しました（理由は画像の中に書いてあります）: {name}',
         exportCsvBusy: 'CSV を書き出し中…',
         exportCsvDone: 'CSV を書き出しました: {name}',
-        exportCsvOmitted: 'カーソル位置のスペクトルを計算できなかった {count} 件を CSV から除きました ({names})',
         ariaSpecZoomIn: 'スペクトル拡大',
         ariaSpecZoomOut: 'スペクトル縮小',
         ariaSpecZoomReset: '全域（スペクトル全体を表示）',
         btnSpecZoomReset: '全域',
         specRangeTitle: 'レンジ',
         waveRangeAxisAmplitude: '振幅',
-        waveRangeErrorTooNarrow: 'このチャンネルには狭すぎる範囲です',
         specRangeMin: 'Min',
         specRangeMax: 'Max',
         specRangeAuto: '自動',
@@ -3972,10 +3859,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintPictureDrag: 'ドラッグ: 枠を置く（横の幅＝区間、縦の幅＝▶ で聞く帯） / Alt+ドラッグ: 囲んだ範囲にズーム / Ctrl+ホイール: ズーム',
         hintRowDrag: 'ドラッグ: 枠を置く（横の幅＝ループ、スペクトログラムでは縦の幅＝▶ で聞く帯） / Alt+ドラッグ: 囲んだ範囲にズーム / Shift+ドラッグ: トラックの時間をずらす',
         hintSpectrumPlot: 'Alt+ドラッグ: ▶ はその周波数の帯だけを再生 / ドラッグ: 囲んだ範囲にズーム / クリック: そばのピーク（なければクリックした所）から高調波の線 (もう一度で消す、▼ ピークがオンのとき) / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
-        hintWaveformAmplitudeAxis: 'ダブルクリック: 振幅範囲を設定',
-        hintSpectrogramFrequencyAxis: 'ダブルクリック: 周波数範囲を設定',
         hintSpectrogramColorbar: 'ダブルクリック: カラースケール (dB) を設定',
-        hintSpectrumKeys: '← →: 周波数ビンを移動',
         hintSpecAuto: 'STFT 設定を既定値にする',
         hintSpecNFft: 'FFT 長（サンプル）: 大きいほど周波数分解能が細かくなります',
         hintSpecOverlap: 'フレームの重なり: 大きいほど時間分解能が細かくなります',
@@ -4002,7 +3886,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pairTooShortHint: '重なりが FFT 1 フレームより短い',
         pairOtherUnitHint: '校正の単位が異なるため、このゲイン軸には描画しません',
         pairPhaseLabel: '位相 [°]',
-        pairCoherenceLabel: 'コヒーレンス γ² [–]',
         pairSectionTitle: '参照に対する伝達関数とコヒーレンス',
         pairFigureName: '伝達関数とコヒーレンス',
         pairWaiting: '計算中…',
@@ -4085,8 +3968,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesWritten: 'サンプルを {path} に書きました。{next}',
         ownDataGuide: '自分のデータで同じことをするための揃え方',
         ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md',
-        debugPathNotConfigured: 'デバッグ用の音声パスが設定されていません。audioWandasAnalyzer.debugFilePath に音声ファイルかフォルダを指定してください。',
-        debugPathNotFound: 'デバッグ用の音声パスが見つかりません: {path}。audioWandasAnalyzer.debugFilePath を直すか、ファイルまたはフォルダを追加してください。',
         analysisProgressTitle: 'wandas で {files} を解析しています',
         calibrationNoPanel: '校正を設定する前に音声解析パネルを開いてください。',
         calibrationNoChannels: 'アクティブな解析パネルに校正できる音声チャンネルがありません。',

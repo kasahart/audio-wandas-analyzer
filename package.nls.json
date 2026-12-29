@@ -1,7 +1,6 @@
 {
   "command.analyzeFile.title": "Audio Analyzer: Analyze File or Folder",
   "command.analyzeThisTarget.title": "Analyze with Audio Analyzer",
-  "command.analyzeDebugFile.title": "Audio Analyzer: Analyze Debug Path",
   "command.selectPythonEnvironment.title": "Audio Analyzer: Select Python Environment",
   "command.configureCalibration.title": "Audio Analyzer: Configure Calibration",
   "command.openSamples.title": "Audio Analyzer: Open the Samples",
@@ -16,7 +15,6 @@
   "walkthrough.own.description": "Pick a file or a folder. In the Explorer, right-click either and choose **Analyze with Audio Analyzer**.\n[Select files / folder](command:audioWandasAnalyzer.analyzeFile)",
   "configuration.title": "WaveGaze Audio Analyzer",
   "configuration.pythonCommand.description": "Python environment folder used to launch the analysis backend. Existing Python executable values are still accepted. When unset, the Python extension's environment or VIRTUAL_ENV is used, else the first of py -3, python (Windows) or python3, python (elsewhere) that runs.",
-  "configuration.debugFilePath.description": "Debug audio file or directory path used by the Analyze Debug Path command. Relative paths are resolved from the first workspace folder.",
   "configuration.cacheMemoryMb.description": "Upper limit, in MB, of the decoded audio the Python backend keeps in memory.",
-  "capabilities.untrustedWorkspaces.description": "In Restricted Mode the Python environment and the debug path come from your user settings only; a workspace's own values for them are ignored."
+  "capabilities.untrustedWorkspaces.description": "In Restricted Mode the Python environment comes from your user settings only; a workspace's own value for it is ignored."
 }

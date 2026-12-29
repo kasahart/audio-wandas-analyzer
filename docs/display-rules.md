@@ -221,7 +221,7 @@
 - スペクトログラムのレーンは、周波数方向に狭い帯へ拡大したときも同じです。全体の行（最大 192 行）では足りなくなると、その帯の FFT のビンを取り直して描き、読み値もその行から読みます。行を引き伸ばしません。
 - テスト: `src/test/uiSmoke/trackRowFigures.spec.ts` › a row boxed to a narrow band draws that band's own bins from the answers kept, with nothing more asked (R3)
 - テスト: `src/test/uiSmoke/plotContract.spec.ts` › the lanes under a trigger zoom on their own (the recording's time, not the trigger's) and draw the signal at full resolution once zoomed
-- **届いた答えに絵がないとき**も、それが答えです。Tracks の行は、録音の答え（サンプルとスペクトログラムのレベルの鍵）を取り寄せます。答えが正しく届き、描けるチャンネルが 1 つも入っていなかったら、その鍵での答えは「ない」です（answer store の empty）。行は「このチャンネルのスペクトログラムはありません」（`spectrogramNone`）と書き、同じ鍵のまま取り寄せ直しません。同じことを聞けば同じ答えが返るだけで、聞き直すと描くたびに要求が出続けます。
+- **届いた答えに絵がないとき**も、それが答えです。Tracks の行は、録音の答え（サンプルとスペクトログラムのレベルの鍵）を取り寄せます。答えが正しく届き、描けるチャンネルが 1 つも入っていなかったら、その鍵での答えは「ない」です（answer store の empty）。行は「メモリとディスクの空きが足りず、描けません」（`rowTooLarge`）と書き、同じ鍵のまま取り寄せ直しません。同じことを聞けば同じ答えが返るだけで、聞き直すと描くたびに要求が出続けます。
   - 鍵は、ファイル、その版（sourceVersion）、校正、スペクトログラムの設定の署名（STFT と窓）でできています（`answerStore.ts` の `answerKey`）。取り寄せ直すのは、このどれかが変わったときだけです。時間がたっただけでは聞き直しません。
   - 失敗（failed）は別です。失敗は 5 秒の間を置いて出し直します（`answerStore.ts` の `FAILED_RETRY_MS`）。設定に触れると失敗は手放されてすぐ出し直しますが、届いた答え（empty も）は手放しません。届くまで（pending）は「読み込み中」と書きます。
   - 状態は answer store（`answerStore.ts` の `createAnswerStore`）だけが持ちます（answered / failed / pending）。ほかにキャッシュや出し直しを足しません。
