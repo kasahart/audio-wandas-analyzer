@@ -10,6 +10,7 @@ import soundfile as sf
 import wandas as wd
 
 from services.analysis_engine import file_content_id, file_version, source_dtype
+from services.analysis_service import octave_bands
 from services.calibration_profile import ResolvedChannelCalibration, resolve_calibration_profile, source_channel_peaks
 from services.summary_index import (
     BAND_CENTRE_LIMIT,
@@ -18,6 +19,7 @@ from services.summary_index import (
     LEVEL_TOLERANCE_DB,
     SummaryIndex,
     Target,
+    band_fmax,
     exact_centre,
     levels,
     summarize,
@@ -85,6 +87,17 @@ def test_a_row_holds_what_a_calibration_profile_of_the_file_is_checked_against(t
     assert summary["labels"] == [str(label) for label in source.labels]
     assert len(summary["labels"]) == source.n_channels
     assert summary["peaks"] == list(source_channel_peaks(source)) and min(summary["peaks"]) > 0.0
+
+
+# 22,250 and 44,250–44,750 Hz: rates where wandas alone would name one 1/1-octave band more.
+@pytest.mark.parametrize("rate", [8000, 16000, 22050, 22250, 44100, 44250, 44500, 44750, 48000, 96000])
+def test_the_highest_band_is_the_one_the_band_view_of_the_recording_ends_at(rate: int) -> None:
+    frame = wd.ChannelFrame.from_numpy(np.zeros((1, rate)), sampling_rate=rate)
+    ends = {spec["n"]: band_fmax(frame, spec) for spec in DEFAULT_DEFINITION["bands"]}
+    assert ends == {n: octave_bands(n, rate).centers_hz[-1] for n in (1, 3)}, (
+        "Rule: a recording has the same bands in Trend and in the band view. "
+        "Fix: band_fmax (services/summary_index.py), octave_bands (services/analysis_service.py)"
+    )
 
 
 def test_bands_above_what_the_rate_can_hold_are_absent_not_low(tmp_path: Path) -> None:

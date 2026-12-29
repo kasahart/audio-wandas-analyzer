@@ -125,6 +125,7 @@ test('every value a field can hold reaches the Recipe and comes back as that val
 const NOT_NONE: Readonly<Record<string, string>> = {
     'wandas.audio.fix_length:duration': 'wandas needs one of length and duration: a step holds its duration, so length stays None',
     'wandas.audio.cross_correlation:max_lag': 'None is every lag of every pair (GBs for 8 channels of 30 s): a step keeps a bounded lag',
+    'wandas.audio.noct_spectrum:fmax': 'None is the highest band the rate allows, and wandas writes that number into the Recipe: a step always holds one',
 };
 
 test('a parameter that takes None can be set to None from its field', () => {

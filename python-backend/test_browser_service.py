@@ -429,9 +429,9 @@ def test_typescript_extension_list_matches_wandas() -> None:
 @pytest.mark.parametrize(
     ("payload", "reason"),
     [
-        (b"time,x\n", "Invalid sampling_rate"),
+        (b"time,x\n", "Cannot derive a sampling rate"),
         ("time,x\n" + "".join(f"{i / 1000},abc\n" for i in range(100)), "must be numeric"),
-        ("time,x\n" + "".join(f"{(i % 10) / 1000},{i}\n" for i in range(100)), "Invalid sampling_rate"),
+        ("time,x\n" + "".join(f"{(i % 10) / 1000},{i}\n" for i in range(100)), "Cannot derive a sampling rate"),
     ],
     ids=["header-only", "non-numeric", "non-monotonic-time"],
 )

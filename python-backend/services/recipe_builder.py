@@ -8,6 +8,7 @@ in a notebook, so the result is ordinary ``RecipePlan.to_dict()`` JSON that
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import Any, NamedTuple, TypedDict
 
@@ -50,7 +51,9 @@ def spectrum_recipe(
     next, which is where ``scan`` cuts the Recipe to take its region. Unset Welch settings stay at
     wandas' defaults.
     """
-    signal = _stand_in(source, 2 * n_fft)
+    # wandas refuses a signal shorter than the window as the step is added, so what is left after the slice holds it.
+    before = math.ceil(trim[0] * source.sampling_rate) if trim is not None else 0
+    signal = _stand_in(source, before + 2 * n_fft)
     if hpf_hz is not None:
         signal = signal.high_pass_filter(cutoff=hpf_hz)
     if trim is not None:
@@ -96,8 +99,9 @@ def transfer_recipe(
     first uses them, which is the order ``RecipePlan.from_frame`` discovers its inputs in.
     The inputs are assumed synchronized, so offsets between tracks are not replayed.
     """
-    frames = [_stand_in(source, 2 * n_fft) for source in files]
     rate = files[0].sampling_rate
+    # The same time of every file, so that each still fills the window once it is at the reference's rate.
+    frames = [_stand_in(source, math.ceil(2 * n_fft * max(1.0, source.sampling_rate / rate))) for source in files]
 
     def channel(file_index: int, channel_index: int) -> wd.ChannelFrame:
         # Every channel is resampled, a no-op at the same rate, so the Recipe still runs when it is

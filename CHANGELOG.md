@@ -18,6 +18,10 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - **Compare 2 is a pale purple on dark themes and a deep purple on light ones**, on every screen. With red-green colour blindness (about 5 % of men) it could not be told from the base's blue (#1292).
 - The setting `audioWandasAnalyzer.pythonCommand` belongs to the computer: Settings Sync no longer copies it to others, and a remote window (SSH, WSL, container) takes it from the remote's settings (#1293).
 - Python 3.10 (Ubuntu 22.04) runs the app too. The packages installed into it, and then nothing worked. It is not officially supported: some of its packages no longer get security fixes, so take 3.11 or later where you can (#1369).
+- **wandas 0.17** does the computing; `0.17.0` or later, below `0.18`, is needed. An environment with 0.16 is offered the update when the extension starts (#1367). Three kinds of numbers move, the rest stay:
+  - A transfer function between two recordings of different sampling rates no longer falls towards the top of its range: at 0.9 of the lower rate's Nyquist frequency it read 0.67 dB too low.
+  - A CSV whose time column is in milliseconds or microseconds gets its real sampling rate. It was 1,000 or 1,000,000 times too low, and the frequencies with it.
+  - Loudness and sharpness of recordings above 48 kHz move by up to 0.2 % with ordinary sounds. A recording that begins in the middle of a loud tone above 16 kHz can show a higher peak at its start.
 
 **Removed**
 
@@ -46,6 +50,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Three dead ends of the Python setup are gone: on an Intel Mac pip no longer tries to compile numba, an environment without pip gets Python's own, and the setup log is readable on a Japanese Windows (#1238).
 - Updated to wandas 0.16.0 (#1227).
 - VS Code: when Python is stopped or restarted while the summary table or the tiles are made, the processes it had started end too. Each stayed in memory with 200 to 300 MB until the computer was restarted (#1379).
+- **Save as recipe** of a transfer function works when the response's sampling rate is much higher than the reference's; it failed with an error (#1367).
 - **A region exported as WAV keeps values past full scale.** It was always written as 16-bit PCM, which cut off everything beyond ±1: of a CSV of a ±10 m/s² vibration, 95 % of the samples. It is 32-bit float now, except of a file of 16 bits or less, whose regions are written as before. The browser version exports up to 64 MiB at a time (was 32), so a region of a 24-bit file that could be exported still can (#1291).
 - Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
 - **The Recipe for many files: the exported folder hands on the calibration.** Run outside the app it gave the values of uncalibrated recordings (a loudness of 13.5 sone for 50.9), and said nothing. `targets.csv` has each channel's factor, unit and reference now, and `run_recipe.py` applies them before the Recipe (a file with other content than it was calibrated with is an error); the folder Compare exports has them in its definitions file. The README names the recordings that are uncalibrated and installs the extras of wandas the Recipe needs, and `results_index.csv` says what caused a failure. The numbers in the app do not change; a bundle exported before has to be exported again (#1290).

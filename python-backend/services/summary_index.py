@@ -133,9 +133,10 @@ def exact_centre(nominal: float, n: int) -> float:
 def band_fmax(frame: wd.ChannelFrame, spec: BandSpec) -> float | None:
     """The highest nominal centre to ask ``noct_spectrum`` for at the frame's rate, or None when no band fits.
 
-    wandas cannot design a band whose exact centre is above ``BAND_CENTRE_LIMIT`` of the Nyquist frequency or whose
-    upper edge reaches it (the same two limits as ``analysis_service.octave_bands``), and it rounds ``fmax`` to the
-    nearest band, so the limits are applied to the exact centres of the bands it names.
+    The bands are the ones ``analysis_service.octave_bands`` shows of the recording: a centre up to
+    ``BAND_CENTRE_LIMIT`` of the Nyquist frequency, its upper edge below it. Without ``fmax`` wandas names the bands
+    the rate allows; its upper edge is slightly lower, so at a few odd rates (44,250 Hz) it names one band more. It
+    refuses when even ``fmin`` is too high, at a rate below about 60 Hz: the lowest band is judged first.
     """
     nyquist = frame.sampling_rate / 2
     half_band = 10 ** (0.15 / spec["n"])
@@ -144,9 +145,10 @@ def band_fmax(frame: wd.ChannelFrame, spec: BandSpec) -> float | None:
         centre = exact_centre(nominal, spec["n"])
         return centre <= BAND_CENTRE_LIMIT * nyquist and centre * half_band < nyquist
 
-    named = frame.noct_spectrum(fmin=spec["fmin"], fmax=spec["fmax"], n=spec["n"]).freqs
-    fitting = [float(f) for f in named if fits(float(f))]
-    return fitting[-1] if fitting else None
+    if not fits(spec["fmin"]):
+        return None
+    named = frame.noct_spectrum(fmin=spec["fmin"], n=spec["n"]).freqs
+    return max(float(f) for f in named if f <= spec["fmax"] and fits(float(f)))
 
 
 def _weighted_rms(frame: wd.ChannelFrame, weighting: str) -> float:

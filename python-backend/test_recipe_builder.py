@@ -8,11 +8,12 @@ import pytest
 import soundfile as sf
 from wandas.frames import NOctFrame, TransferFunctionFrame
 from wandas.pipeline import RecipePlan
+from wandas.pipeline.errors import RecipeExecutionError
 
 from conftest import cursor_lines
 from services.analysis_engine import AnalysisEngine
 from services.analysis_service import AnalysisService
-from services.backend_errors import InputError
+from services.backend_errors import InputError, error_kind
 from transport.command_dispatch import dispatch, validate_request
 
 STFT = {"nFft": 1024, "overlapPercent": 75, "window": "hamming"}
@@ -116,8 +117,9 @@ def test_an_octave_recipe_above_a_file_nyquist_fails_and_one_saved_at_the_lowest
     high = _write(tmp_path / "high.wav", [_tone(1.0, 48000)], 48000)
     low = _write(tmp_path / "low.wav", [_tone(1.0, 16000)], 16000)
     recipe = service.build_recipe(high, bands_per_octave=1)["recipe"]
-    with pytest.raises(ValueError):
+    with pytest.raises(RecipeExecutionError) as refused:
         _replay(service, recipe, signal=low)
+    assert error_kind(refused.value) == "analysis-settings"
     # Saved from the lowest rate shown, the same bands run on both files.
     recipe = service.build_recipe(low, bands_per_octave=1)["recipe"]
     for path in (high, low):
@@ -134,6 +136,19 @@ def test_a_transfer_recipe_saved_from_equal_rates_runs_on_files_at_other_rates(t
 
     result = _replay(service, recipe["recipe"], reference=fast, response=slow)
 
+    assert _gain_db(result, 1000)[0] == pytest.approx(20 * np.log10(2), abs=0.2)
+
+
+@pytest.mark.parametrize("response_rate", [8000, 96000])
+def test_a_transfer_recipe_is_saved_whatever_the_rates_of_its_files(tmp_path: Path, response_rate: int) -> None:
+    # A stand-in at a high rate has far fewer samples at the reference's rate: it must still fill the window.
+    service = AnalysisService(AnalysisEngine())
+    reference = _write(tmp_path / "ref.wav", [_tone(1.0, 16000)], 16000)
+    response = _write(tmp_path / "resp.wav", [_tone(2.0, response_rate)], response_rate)
+
+    recipe = service.build_recipe(reference, reference_channel=0, responses=[{"filePath": response, "channelIndex": 0}])
+
+    result = _replay(service, recipe["recipe"], reference=reference, response=response)
     assert _gain_db(result, 1000)[0] == pytest.approx(20 * np.log10(2), abs=0.2)
 
 
