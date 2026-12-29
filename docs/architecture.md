@@ -87,6 +87,7 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   VS Code 版の音は一時ファイルに書き、その横の覚え書き（`recorder.py` の `_Note`）を録音中のプロセスが OS のロックで持つ。
   録音中に Python が落ちたら、port が `ended` で知らせ、次のプロセスが同じ `record-stop` でそこまでを保存する。VS Code ごと
   落ちたときは、次の録音の前に `record-inputs` の `left` を見て保存する。保存していない録音は消さない。
+  保存先に書けないとき `record-stop` は `notWritten` に理由を返して音を持ち続け、拡張が別の保存先を聞く。捨てるのは人が選んだときだけ。
   帯の文言と決まりを host ごとに複製しない。決まりの検査は `src/test/recordingSession.test.ts`（偽の port）、
   port ごとの検査は `browserCapture.test.ts`、`panelCapture.test.ts`、`recordingHost.test.ts`、
   `python-backend/test_recorder.py`（偽の sounddevice）と `src/test/uiSmoke/recording.spec.ts`（本物の Chromium と偽マイク、
@@ -167,11 +168,11 @@ flowchart LR
 
 責務:
 
-- `package.json` の VS Code コマンド（`analyzeFile`、`analyzeThisTarget`、`analyzeDebugFile`、`selectPythonEnvironment`、`configureCalibration`）を登録する
+- `package.json` の VS Code コマンド（`analyzeFile`、`analyzeThisTarget`、`selectPythonEnvironment`、`configureCalibration`）を登録する
 - 対象の音声ファイルまたはディレクトリを選択または解決する
 - 受け取った対象を単一ファイル解析導線または比較ビュー導線へ振り分ける
 - Webview から `select-target`、`open-samples`、`analyze-selected-files`、`request-track-detail`、`figure-request` を受け取る
-- 設定値 `pythonCommand`、`cacheMemoryMb`、`debugFilePath` を読み込む
+- 設定値 `pythonCommand`、`cacheMemoryMb` を読み込む
 - 常駐の `PythonBackendServer` を起動し、`AnalysisClient` 経由で解析要求を送る（詳細は 2 節）
 - Python は遅延起動する。ウィンドウを開いただけでは環境確認も backend 起動もせず、コマンド・ウェルカムビュー・
   パネルが必要とした時点で `index.ts` の `preparePython` がインタープリターを決め、依存確認と warmup を行う
@@ -294,7 +295,9 @@ flowchart LR
 
 対象: [src/webview/runtime/compare/compareReport.ts](../src/webview/runtime/compare/compareReport.ts)
 
-比較台の「報告に」で、1 つのフォルダに 報告.csv、定義.json、`<レシピ名>.recipe.json`、図.png、図.csv を書き出す。報告.csv と 定義.json は言葉だけ（録音、条件、区間、基準、メモなど。列は [docs/plot-contracts.md](plot-contracts.md) の報告の行）で、解析の値の欄は持たない。図.png と 図.csv は、比較台に出ている図を図のサービスが書き出したもの（[figure-list.md](figure-list.md)）。Webview が中身を作り、`save-report-folder` でホストに渡す: VS Code は選んだフォルダの下にフォルダを作って書き、Web はフォルダ名の zip を 1 つダウンロードさせる。ホストは書き終えてから `save-file-result` で名前を返し、画面はそれを受けてから「保存しました」と言う（取り消しなら何も言わない）。定義.json には、録音の始めと終わりの 0.15 秒を比較が使わないことも書く（Recipe ファイルはそこを切らない）。
+比較台の「報告に」で、1 つのフォルダに 報告.csv、定義.json、`<レシピ名>.recipe.json`、図.png、図.csv を書き出す。報告.csv と 定義.json は言葉だけ（録音、条件、区間、基準、メモなど。列は [docs/plot-contracts.md](plot-contracts.md) の報告の行）で、解析の値の欄は持たない。図.png と 図.csv は、比較台に出ている図を図のサービスが書き出したもの（[figure-list.md](figure-list.md)）。Webview が中身を作り、`save-report-folder` でホストに渡す: VS Code は選んだフォルダの下にフォルダを作って書き、Web はフォルダ名の zip を 1 つダウンロードさせる。ホストは書き終えてから `save-file-result` で名前を返し、画面はそれを受けてから「保存しました」と言う（取り消しなら何も言わない）。定義.json には、録音の始めと終わりの 0.15 秒を比較が使わないことも書く（Recipe ファイルはそこを切らない）。また、比べた録音と基準の録音の校正（チャンネルごとの係数、単位、0 dB の基準値）を `calibrations` に書く。Recipe は校正を持たないので、これが無いと、受け取った人の値がアプリと違う。
+
+フォルダ表の「レシピをまとめて書き出す」（[batchBundle.ts](../src/shared/batch/batchBundle.ts)）も、同じ校正を targets.csv の factor、unit、reference の列に、校正したときのファイルの中身を content_id の列に書き、`run_recipe.py` が Recipe の前に `with_calibration` で与える（中身が変わったファイルはエラーにする）。校正の値は、ホストがフォルダ表の印と一緒に送る（`entry-probe-result`、`entry-calibration-changed`、`entry-calibration-mark` の `calibrated`）。.wdf が自分で持つ校正は、ファイルと一緒に渡るので列は空にする。README は、校正していない録音の名前と、Recipe に要る wandas の追加の部品（`run_recipe.py` の `EXTRAS`）を書く。
 
 ### 8. Figure（図の部品）と図のサービス
 
@@ -350,7 +353,7 @@ sequenceDiagram
 
 ### 入力
 
-- ユーザーが選択した音声ファイルパス、またはディレクトリ選択 UI で確定した音声ファイルパス群、または `debugFilePath`
+- ユーザーが選択した音声ファイルパス、またはディレクトリ選択 UI で確定した音声ファイルパス群
 - VS Code 設定値
 
 ### 中間データ
@@ -408,6 +411,7 @@ src/
     panelSession.ts         パネルと Webview の間のポートと選択状態
     targetDiscovery.ts      対象ファイル／ディレクトリの選択とツリー構築
     exportFlows.ts          WAV / PNG / CSV の書き出し
+    soundFiles.ts           Python が作る音（帯域の再生、WAV の書き出し）の一時ファイル。長い音は base64 の 1 行では Node が読めない
     calibrationStore.ts     CalibrationStore: 校正プロファイルの保存・revision・変更通知
     calibrationPanelRuntime.ts CalibrationPanels: 前面パネルへの校正コマンド（configureCalibration）
     folderStore.ts          フォルダ単位のスキャン索引・セッションの保存
@@ -421,7 +425,6 @@ src/
     utils/
       audioTarget.ts        Webview メッセージ判定・音声拡張子判定
       directorySelection.ts ディレクトリ選択の純粋関数
-      startupDebug.ts       起動時デバッグ挙動の判定
       webviewEscaping.ts    Webview 埋め込み文字列のエスケープ
   webview/
     panels/
@@ -485,7 +488,6 @@ docs/
 
 - `audioWandasAnalyzer.pythonCommand`: Python 実行コマンド
 - `audioWandasAnalyzer.cacheMemoryMb`: 常駐 Python バックエンドの音声キャッシュ上限
-- `audioWandasAnalyzer.debugFilePath`: デバッグ用音声ファイルまたはディレクトリのパス
 
 この構成により、実行環境の違いは主に Python コマンド解決へ閉じ込められます。
 
@@ -520,24 +522,3 @@ docs/
 - 数値処理や信号処理は Python 側へ寄せる
 - UI 用のデータ圧縮はバックエンドで済ませ、Webview には描画に必要な粒度だけ渡す
 - TypeScript と Python の境界変更時は、`AnalysisResult` と JSON 出力の整合性を最優先で確認する
-
-## Shared spectrogram GUI kernel (stage one)
-
-The canonical source and synchronization tool live in
-[kasahart/wandas-gui](https://github.com/kasahart/wandas-gui).
-`src/shared/gui-core` is a commit/hash-pinned MIT source snapshot with LICENSE and
-NOTICE. `scripts/sync-gui-core.mjs` is also pinned to that repository; compile
-checks source, attribution and tool hashes without contacting the network.
-Update the clean canonical checkout, commit it, then run:
-
-```sh
-node scripts/sync-gui-core.mjs --from <wandas-gui checkout> --into src/shared/gui-core
-npm run verify
-```
-
-Insight uses the same source and tool in its own snapshot destination. The
-consumer-local package manifest is a source-entry shim, not the upstream build
-manifest. Runtime dependencies remain zero. `spectrogramRaster.ts` retains
-Analyzer's track mapping, calibrated units/references and legacy interval policy.
-The kernel reuses ImageData's buffer; axes, cursor, cache, IPC and DSP stay here.
-Physical STFT/group axes and boundary corrections remain separate product work.

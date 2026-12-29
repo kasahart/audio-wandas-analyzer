@@ -56,8 +56,10 @@ export type HostInboundMessage =
         hopSize: number;
         /** The levels are of the time window's own STFT (the automatic settings, R3). */
         windowed: boolean;
-        /** Why no channel names levels though they were asked for: the recording is shorter than half the STFT's window. */
-        noLevels?: 'too-short';
+        /** Why no channel names levels though they were asked for: the recording is shorter than half the STFT's window, or that STFT does not fit in the memory. */
+        noLevels?: 'too-short' | 'no-memory';
+        /** With `no-memory`: the largest overlap [%] that fits; absent where none does (the automatic settings do). */
+        fittingOverlapPercent?: number;
     })
     | (LazyResponseIdentity & {
         /**
@@ -114,8 +116,9 @@ function isNamedText(value: unknown): value is { name: string; text: string } {
     return isRecord(value) && typeof value.name === 'string' && typeof value.text === 'string';
 }
 
-/** Channels of a file, from 0. */
-const isChannels = (value: unknown): boolean => Array.isArray(value) && value.every(channel => Number.isInteger(channel) && channel >= 0);
+/** The calibrations of a file's channels (AppliedCalibration). */
+const isCalibrations = (value: unknown): boolean => Array.isArray(value) && value.every(item => isRecord(item) && Number.isInteger(item.channelIndex) && Number(item.channelIndex) >= 0
+    && hasNumber(item, 'factor') && hasString(item, 'unit') && hasNumber(item, 'referenceValue'));
 
 function hasString(value: Record<string, unknown>, key: string): boolean {
     return typeof value[key] === 'string';
@@ -198,7 +201,7 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
         case 'region-peak-error':
             return hasString(value, 'requestId') && hasString(value, 'error');
         case 'band-audio-result':
-            return hasString(value, 'requestId') && hasString(value, 'wavBase64') && hasNumber(value, 'sampleRate')
+            return hasString(value, 'requestId') && (hasString(value, 'wavBase64') || hasString(value, 'url')) && hasNumber(value, 'sampleRate')
                 && hasNumber(value, 'startSeconds') && hasNumber(value, 'durationSeconds');
         case 'band-audio-error':
             return hasString(value, 'requestId') && hasString(value, 'error');
@@ -237,13 +240,15 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
             return hasString(value, 'requestId') && hasString(value, 'filePath')
                 && (value.channels === undefined || (typeof value.channels === 'number' && Number.isInteger(value.channels) && value.channels > 0))
                 && (value.durationS === undefined || (typeof value.durationS === 'number' && Number.isFinite(value.durationS) && value.durationS >= 0))
+                && (value.declaredS === undefined || (typeof value.declaredS === 'number' && Number.isFinite(value.declaredS) && value.declaredS >= 0))
                 && (value.sampleRate === undefined || (typeof value.sampleRate === 'number' && Number.isFinite(value.sampleRate) && value.sampleRate > 0))
-                && (value.calibrated === undefined || isChannels(value.calibrated))
+                && (value.calibrated === undefined || isCalibrations(value.calibrated))
+                && (value.table === undefined || value.table === true)
                 && (value.error === undefined || typeof value.error === 'string');
         case 'entry-calibration-changed':
-            return hasString(value, 'filePath') && (value.calibrated === undefined || isChannels(value.calibrated));
+            return hasString(value, 'filePath') && (value.calibrated === undefined || isCalibrations(value.calibrated));
         case 'entry-calibration-mark':
-            return hasString(value, 'filePath') && isChannels(value.calibrated);
+            return hasString(value, 'filePath') && isCalibrations(value.calibrated);
         case 'entry-source-changed':
             return hasString(value, 'filePath') && (value.current === undefined || typeof value.current === 'boolean');
         case 'entry-probe-done':

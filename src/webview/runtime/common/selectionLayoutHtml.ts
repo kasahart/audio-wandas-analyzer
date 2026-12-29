@@ -9,6 +9,8 @@ import { exportGroupsHtml } from './toolbarHtml';
 export interface SelectionLayoutParts {
     rootPath: string;
     isEmpty?: boolean;
+    /** Nor is any other file listed: the list itself is not shown. */
+    listsNothing?: boolean;
     sidebarCollapsed?: boolean;
     /** The page is too narrow for the list beside the figures: it opens over them. */
     listOver?: boolean;
@@ -56,7 +58,7 @@ export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: Select
     const pythonButton = python
         ? '    <button class="tb-btn' + (python.warning ? ' is-warning' : '') + '" id="selection-python-environment" data-action="select-python-environment"' + hintAttr(python.tooltip) + '>' + escapeHtml(python.text) + '</button>'
         : '';
-    const layoutClasses = [parts.isEmpty ? 'is-empty' : '', parts.sidebarCollapsed ? 'sidebar-collapsed' : '', parts.listOver ? 'list-over' : ''].filter(Boolean).join(' ');
+    const layoutClasses = [parts.isEmpty ? 'is-empty' : '', parts.listsNothing ? 'lists-nothing' : '', parts.sidebarCollapsed ? 'sidebar-collapsed' : '', parts.listOver ? 'list-over' : ''].filter(Boolean).join(' ');
     return '<div id="directory-selection-layout"' + (layoutClasses ? ' class="' + layoutClasses + '"' : '') + '>'
         + '  <div id="selection-toolbar">'
         // Shown while the list is out of sight: folded, or in a page too narrow for it beside the figures (D02).

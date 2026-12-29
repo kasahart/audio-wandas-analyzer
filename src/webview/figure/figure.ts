@@ -102,6 +102,8 @@ export interface FigureWords extends LineAxisWords {
     /** A band lane's axis up (a time signal's values), named with its unit where it has one. */
     waveRangeAxisAmplitude: string;
     axisDelta: string;
+    /** After a cell's value that is the largest of a stretch ({span}) of a long recording. */
+    plotLargestIn: string;
     /** What a Δ is the difference of ('Compare {n} − Base'), said on every Δ axis and its headline as `{pair}` (#848). */
     deltaPair: string;
     /** A bins lane's axis up (a distribution's counts: {unit}) and what is counted (recordings). */
@@ -281,6 +283,11 @@ export interface FigureOptions {
     size?: { width: number; height: number };
     /** Each lane's plot height (CSS px), by lane id, or by the Figure's height; lanes not named share what is left. */
     laneHeights?: Readonly<Record<string, number>> | ((height: number) => Readonly<Record<string, number>>);
+    /**
+     * A lane of the spec that the picture has nothing of keeps its room (`laneHeights`), so the lanes under it stay in
+     * their places and the screen can say there why it is empty. Without it the others move up.
+     */
+    keepsEmptyLanes?: boolean;
     /**
      * How much of the range's length the picture's time lanes (a band, an image) are drawn past each end (the
      * service's `ahead`): a range moved across shows that part of the last picture at once, while the next is on its
@@ -681,7 +688,7 @@ const RANGE_UP_MIN_PX = 8;
 const RANGE_UP_EDGE = 0.04;
 /** Half the height (px) a tick's name takes up the canvas (drawn about its middle). */
 const TICK_NAME_HALF = PLOT_TEXT_PX / 2;
-/** How long a picture is waited for before the plot says so (docs/display-rules.md, 待つ間). */
+/** How long a picture is waited for before the plot says so (docs/display-rules/R03.md, 待つ間). */
 export const LATE_MS = 200;
 /** How high the plate under a word written over a lane is. */
 const PLATE_PX = PLOT_TEXT_PX + 6;
@@ -966,13 +973,17 @@ export function createFigure(options: FigureOptions): Figure {
         const out = new Map<string, { left: number; top: number; width: number; height: number }>();
         const width = plotWidth();
         const named = typeof options.laneHeights === 'function' ? options.laneHeights(size.height) : options.laneHeights ?? {};
-        const free = picture.lanes.filter(lane => named[lane.id] === undefined);
-        const taken = picture.lanes.reduce((sum, lane) => sum + (named[lane.id] ?? 0), 0);
+        const drawn = new Set(picture.lanes.map(lane => lane.id));
+        const kept = (options.keepsEmptyLanes && spec?.lanes.filter(lane => drawn.has(lane.id) || named[lane.id])) || [];
+        // (The last picture may have a lane the spec shown now has no more.)
+        const lanes = picture.lanes.every(lane => kept.some(item => item.id === lane.id)) ? kept : picture.lanes;
+        const free = lanes.filter(lane => named[lane.id] === undefined);
+        const taken = lanes.reduce((sum, lane) => sum + (named[lane.id] ?? 0), 0);
         // (A bins lane's heading is written above its frame: the first one's needs the room of its line.)
         const above = spec?.lanes.some(lane => lane.kind === 'bins') ? BINS_HEADING_ROOM : margin.top;
-        const rest = Math.max(1, size.height - above - margin.bottom - laneGap * (picture.lanes.length - 1) - taken);
+        const rest = Math.max(1, size.height - above - margin.bottom - laneGap * (lanes.length - 1) - taken);
         let top = above;
-        for (const lane of picture.lanes) {
+        for (const lane of lanes) {
             const height = named[lane.id] ?? rest / Math.max(1, free.length);
             out.set(lane.id, { left: leftRoom(), top, width, height });
             top += height + laneGap;
@@ -1370,7 +1381,7 @@ export function createFigure(options: FigureOptions): Figure {
             const rowText = (y: number): string => (rows === 'quefrency' ? quefrencyText(y, mark.point.yStep) : rows === 'bark' ? amountText(y, 'Bark') : frequencyText(y, mark.point.yStep));
             const where = mark.point.y !== undefined ? [when(), rowText(mark.point.y)] : band ? [when()] : [acrossText(lane, mark.point.x, mark.point.xStep)];
             // As every plot's readout row writes it: the line's name (of the recording the point was read of), then where and what (R7).
-            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value].filter(Boolean).join(' / ');
+            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value + (mark.point.xSpan === undefined ? '' : words.plotLargestIn.replace('{span}', secondsText(mark.point.xSpan, spacingDecimals(mark.point.xSpan / 10, 1))))].filter(Boolean).join(' / ');
         }
         if (selected) return '';
         if (said === 'no-value') return words.plotNoValue;

@@ -142,6 +142,23 @@ const offsetsNote = (input: ReportInput, name: string): string => (input.offsets
 const settlingNote = (input: ReportInput): string => (input.recipe && recipeNodes(input.recipe).some(node => settles(node.operation))
     ? `; the trim after a sharpness leaves out its first ${SETTLING_S} s, where the calculation is still settling, as the comparison does` : '');
 
+/** What they add of calibrated recordings: the comparison runs the chain on Frames that hold their calibration, which the Recipe does not. */
+const calibrationNote = (input: ReportInput): string => (calibrationsIn(input).some(file => file.channels?.length)
+    ? '; it holds no calibration: before it, give each file of calibrations its channels\' own, with_calibration (a factor is of the values the file gives, so a .wdf that holds a factor takes the two multiplied)' : '');
+
+/**
+ * The calibrations of the files compared and of their bases, each file once, its channels from 1 as every file of the
+ * folder writes them: the ones entered in the app. A channel not named is uncalibrated; of a .wdf it has the calibration
+ * the file holds, if it holds one, which whoever loads it gets with it (`inFile`). null: not known yet.
+ */
+function calibrationsIn(input: Pick<ReportInput, 'slots' | 'row'>): Array<{ file: string; path: string; inFile?: true; channels: Array<Record<string, unknown>> | null }> {
+    const files = new Map(compared(input).flatMap(({ path }) => input.row(path).calibrations).map(item => [item.path, item.channels]));
+    return [...files].map(([path, channels]) => ({
+        file: baseName(path), path, ...(path.toLowerCase().endsWith('.wdf') ? { inFile: true as const } : {}),
+        channels: channels && channels.filter(item => item.source !== 'embedded').map(({ channelIndex, factor, unit, referenceValue }) => ({ channel: channelIndex + 1, factor, unit, reference: referenceValue })),
+    }));
+}
+
 /** 定義.json: what the comparison was of, in words and decimals (the Recipe file's own floats are hex). */
 export function reportDefinitions(input: ReportInput, figureFiles: readonly string[] = [], recipeFiles: readonly string[] = [`${input.recipeName}.recipe.json`]): Record<string, unknown> {
     return {
@@ -151,13 +168,15 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
         // Where a recording stands on the tracks' timeline (absent: 0), which the region above is then of.
         ...(input.offsets?.length ? { timeOffsets: input.offsets.map(({ path, seconds }) => ({ file: baseName(path), path, offsetS: seconds })) } : {}),
         // The Recipe files of this folder (one a channel when the slots compare different channels; a second for wandas where the region starts before 0).
-        recipes: Object.fromEntries(recipeFiles.map(name => [name, `the chain the comparison runs, with the region compared as its time slice; the comparison also leaves out the first and last ${SKIPPED_ENDS_S} s of each recording, which this file does not: cut them too for the same numbers${settlingNote(input)}${offsetsNote(input, name)}`])),
+        recipes: Object.fromEntries(recipeFiles.map(name => [name, `the chain the comparison runs, with the region compared as its time slice; the comparison also leaves out the first and last ${SKIPPED_ENDS_S} s of each recording, which this file does not: cut them too for the same numbers${settlingNote(input)}${calibrationNote(input)}${offsetsNote(input, name)}`])),
         // Which step's result the comparison showed (the figure is of it): the chain's steps after it were not run for it.
         ...(input.stage !== undefined ? { shownStep: input.stage } : {}),
         steps: input.recipe ? recipeSteps(reportRecipe(input.recipe, input.region, !!input.offsets?.length)).map(step => ({ operation: step.operation, params: step.params })) : [],
         ...(input.selection ? { selection: input.selection } : {}),
         // Events picked out on the comparison: the figure is without them, the Recipe file (one for all recordings) is not.
         ...(input.excluded?.length ? { excludedEvents: input.excluded.map(item => ({ step: item.trigger, file: baseName(item.path), path: item.path, channel: item.channel, eventIds: [...item.ids] })) } : {}),
+        calibrationsSay: "each file's calibration as entered in the app: factor, unit and level reference (0 dB) of a channel; a channel not named is uncalibrated, or of a file with inFile has what the file itself holds; channels null: not known when this was written",
+        calibrations: calibrationsIn(input),
         comparisons: compared(input).map(({ slot, path }) => { const row = input.row(path); return { slot, file: row.label, channel: row.channel, base: row.base }; }),
     };
 }

@@ -2,8 +2,10 @@
 
 Three things are kept, each by key:
 
-- ``STORE``: each recording's step at full resolution (stage_combine.StageData: what a scan computed), the least
-  recently used let go first beyond its budget. The figure service reads it (transport/figure_answers.py).
+- ``STORE``: each recording's step at full resolution (stage_combine.StageData: what a scan computed) and each Tracks
+  row's samples and levels (tracks_answers.py), the least recently used leaving memory first beyond its budget: a
+  Tracks row's go to disk (disk_arrays.py) and are still kept, a step is let go (it is asked again). The figure
+  service reads it (transport/figure_answers.py).
 - ``EXTENTS``: each recording's extents (the least and the most of its samples and of its levels), a few hundred
   bytes a channel, under a small budget of their own.
 - ``COLUMNS``: the number columns of the user's table that the webview handed (a distribution draws them as they
@@ -16,13 +18,16 @@ figure: it holds whatever has ``nbytes``.
 
 from __future__ import annotations
 
+import sys
 import threading
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Set
 from dataclasses import dataclass
-from typing import Any, Generic, Protocol, TypeVar
+from typing import Any, Generic, Protocol, TypeVar, runtime_checkable
 
 import numpy as np
+
+from services.disk_arrays import DiskArrays
 
 #: What the kept steps may take together (a recording's 30 minutes at 48 kHz are 659 MiB of samples; the browser's
 #: is set smaller: browser_service.py).
@@ -34,62 +39,166 @@ COLUMNS_BUDGET_BYTES = 32 * 1024 * 1024
 
 class _Sized(Protocol):
     @property
-    def nbytes(self) -> int: ...
+    def nbytes(self) -> int:
+        """What it takes of memory."""
+        ...
+
+
+@runtime_checkable
+class _Movable(Protocol):
+    """An answer whose arrays may be on disk (tracks_answers.SignalData, ImageData)."""
+
+    @property
+    def on_disk(self) -> bool: ...
+
+    def to_disk(self, hold: Callable[[np.ndarray], np.ndarray | None]) -> Any:
+        """The same answer with its values held by ``hold``; None where they have no room there."""
+        ...
 
 
 Kept = TypeVar("Kept", bound=_Sized)
 
 
-class AnswerStore(Generic[Kept]):
-    """The kept answers by key, least recently used dropped first beyond the budget. Shared by the workers."""
+def _is_on_disk(data: object) -> bool:
+    return isinstance(data, _Movable) and data.on_disk
 
-    def __init__(self, budget: int) -> None:
+
+class AnswerStore(Generic[Kept]):
+    """The kept answers by key. Beyond the budget the least recently used leave memory first: to ``disk`` those that
+    can (``_Movable``) while it has room, the others for good. What a Figure is drawn from now (``in_use``) is never
+    let go: a waveform's Figure reads its samples here at each read, and without them it has no picture. Shared by the
+    workers; nothing is written to disk under the store's lock, so an answer is read while another is on its way
+    there."""
+
+    def __init__(self, budget: int, disk: DiskArrays | None = None) -> None:
         self._budget = budget
+        self._disk = disk
+        #: The keys of the answers the Figures are drawn from now; told by who holds the Figures
+        #: (transport/figure_answers.py). Never called under the store's lock.
+        self.in_use: Callable[[], frozenset[str]] = frozenset
         self._items: OrderedDict[str, Kept] = OrderedDict()
         self._bytes = 0
+        #: The keys on their way out of memory, and the bytes each will free.
+        self._leaving: dict[str, int] = {}
         self._lock = threading.Lock()
 
     def resize(self, budget: int) -> None:
         with self._lock:
             self._budget = budget
-            while self._bytes > self._budget and self._items:
-                _, dropped = self._items.popitem(last=False)
-                self._bytes -= dropped.nbytes
+        self._fit()
+
+    def has_room(self, nbytes: int) -> bool:
+        """Whether an answer of ``nbytes`` that can be on disk could be kept, once older ones are let go."""
+        return nbytes <= self._budget or (self._disk is not None and self._disk.has_room(nbytes))
 
     def put(self, key: str, data: Kept) -> None:
         with self._lock:
             if key in self._items:
                 self._items.move_to_end(key)
                 return
-            if data.nbytes > self._budget:
+            alone = data.nbytes > self._budget
+        if alone:
+            moved = self._to_disk(data, None, self.in_use())
+            if moved is None:
+                return
+            data = moved
+        with self._lock:
+            if key in self._items:
                 return
             self._items[key] = data
             self._bytes += data.nbytes
-            while self._bytes > self._budget:
-                _, dropped = self._items.popitem(last=False)
-                self._bytes -= dropped.nbytes
+        self._fit()
+
+    def _fit(self) -> None:
+        """Brings what is kept in memory within the budget. An answer in use goes to disk or stays."""
+        in_use: frozenset[str] | None = None
+        stay = set[str]()
+        while True:
+            with self._lock:
+                if self._bytes - sum(self._leaving.values()) <= self._budget:
+                    return
+            if in_use is None:
+                in_use = self.in_use()
+            with self._lock:
+                oldest = self._oldest_in_memory(stay)
+            if oldest is None:
+                return
+            if not self._leave(*oldest, in_use, drop=oldest[0] not in in_use):
+                stay.add(oldest[0])
+
+    def _oldest_in_memory(self, but: Set[str]) -> tuple[str, Kept] | None:
+        """The least recently used answer in memory whose key is not in ``but``, marked as leaving (the lock is
+        held)."""
+        for key, data in self._items.items():
+            if key not in but and key not in self._leaving and not _is_on_disk(data):
+                self._leaving[key] = data.nbytes
+                return key, data
+        return None
+
+    def _leave(self, key: str, data: Kept, in_use: frozenset[str], *, drop: bool) -> int:
+        """Takes a marked answer out of memory: to disk, or for good where it cannot go there and ``drop`` says so;
+        answers the bytes it freed."""
+        moved = None
+        try:
+            moved = self._to_disk(data, key, in_use)
+        finally:
+            freed = 0
+            with self._lock:
+                self._leaving.pop(key, None)
+                # (Dropped or cleared meanwhile: its bytes are given back already.)
+                if self._items.get(key) is data:
+                    if moved is not None:
+                        self._items[key] = moved
+                        freed = data.nbytes - moved.nbytes
+                    elif drop:
+                        del self._items[key]
+                        freed = data.nbytes
+                    self._bytes -= freed
+        return freed
+
+    def _to_disk(self, data: Kept, key: str | None, in_use: frozenset[str]) -> Kept | None:
+        """``data`` with its values on disk; None where they cannot be there. Answers on disk used less recently than
+        ``key`` (None: than a new one) and not ``in_use`` are let go to make room."""
+        if self._disk is None or not isinstance(data, _Movable) or data.nbytes > self._disk.budget:
+            return None
+        while (moved := data.to_disk(self._disk.hold)) is None:
+            if not self._drop_oldest_on_disk(key, in_use):
+                return None
+        return moved
+
+    def _drop_oldest_on_disk(self, until: str | None, in_use: frozenset[str]) -> bool:
+        with self._lock:
+            for key, data in self._items.items():
+                if key == until:
+                    return False
+                if _is_on_disk(data) and key not in in_use:
+                    del self._items[key]
+                    self._bytes -= data.nbytes
+                    return True
+        return False
 
     @property
     def budget(self) -> int:
         return self._budget
 
     def nbytes(self) -> int:
-        """The bytes kept now (what the process's one budget counts of the answers: figures/budget.py)."""
+        """The bytes kept in memory now (what the process's one budget counts of the answers: figures/budget.py)."""
         with self._lock:
             return self._bytes
 
     def make_room(self, nbytes: int, in_use: frozenset[str]) -> int:
-        """Let go of at least ``nbytes`` of what is kept, the least recently used first, never a key of ``in_use``
-        (the answers a Figure's picture is of); answers how many bytes it freed."""
-        freed = 0
-        with self._lock:
-            for key in list(self._items):
-                if freed >= nbytes:
+        """Take at least ``nbytes`` of what is kept out of memory, the least recently used first; answers how many
+        bytes it freed. A key of ``in_use`` (the answers a Figure's picture is of) is never let go: after all the
+        others, it is moved to disk where it can be."""
+        freed, left = 0, set[str]()
+        for but, drop in ((in_use, True), (frozenset[str](), False)):
+            while freed < nbytes:
+                with self._lock:
+                    oldest = self._oldest_in_memory(but | left)
+                if oldest is None:
                     break
-                if key in in_use:
-                    continue
-                freed += self._items.pop(key).nbytes
-            self._bytes -= freed
+                left.add(oldest[0])
+                freed += self._leave(*oldest, in_use, drop=drop)
         return freed
 
     def get(self, key: str) -> Kept | None:
@@ -117,8 +226,9 @@ class AnswerStore(Generic[Kept]):
             self._bytes = 0
 
 
-#: Every recording's kept step (stage_combine.StageData; typed there, where the class is).
-STORE: AnswerStore[Any] = AnswerStore(STAGE_DATA_BUDGET_BYTES)
+#: Every recording's kept step (stage_combine.StageData; typed there, where the class is) and every Tracks row's
+#: samples and levels. (The browser's files are in its memory: there is no disk to move an answer to.)
+STORE: AnswerStore[Any] = AnswerStore(STAGE_DATA_BUDGET_BYTES, None if sys.platform == "emscripten" else DiskArrays())
 
 #: What the kept extents may take together: a few hundred bytes a channel, so thousands of channels' are kept.
 EXTENTS_BUDGET_BYTES = 4 * 1024 * 1024

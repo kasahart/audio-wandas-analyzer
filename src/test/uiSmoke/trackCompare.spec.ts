@@ -248,7 +248,7 @@ test('Enter on the entry table compares the slotted files in the track view: ove
     // The row above the plots names no difference: its numbers are the pointer's readout (R7).
     await expect(page.locator('[data-stage-headline]')).toHaveText('');
     await expect(page.locator('[data-stage-legend] .compare-legend-item')).toHaveText([/^Base group/, new RegExp(`^Compare 1 ▾▶${first.split('/').pop()} ch1`), new RegExp(`^Compare 2 ▾▶${second.split('/').pop()} ch1`)]);
-    expect(await page.locator('[data-stage-legend] line').evaluateAll(lines => lines.map(line => line.getAttribute('stroke')))).toEqual(['#3b82f6', '#d4b20f', '#a371f7']);
+    expect(await page.locator('[data-stage-legend] line').evaluateAll(lines => lines.map(line => line.getAttribute('stroke')))).toEqual(['#3b82f6', '#d4b20f', '#dcc6ff']);
     // The base group's ▾ says how its curve is made; "Show on the list" lists the compared files and their base on the table.
     const STR = getStrings('en');
     await expect(page.locator('[data-stage-legend] .compare-legend-item').first()).toContainText(new RegExp(STR.entryBaseMedian.replace('{count}', '\\d+')));
@@ -1019,7 +1019,7 @@ test('a note coming into the comparison\'s row (a step bypassed) moves neither i
         const words = STR.stepBypassing.replace('{ops}', 'HPF 20 Hz');
         await expect(note).toHaveText(words);
         await settled(page);
-        expect(await places(), `Rule: a word in the row over the plots moves nothing (docs/display-rules.md R7) at ${width} px. Fix: comparisonDocument.ts .track-stage-words`).toEqual(before);
+        expect(await places(), `Rule: a word in the row over the plots moves nothing (docs/display-rules.md R7) at ${width} px. Fix: compareStyles.ts .track-stage-words`).toEqual(before);
         await note.hover();
         await expect(page.locator('#hint-footer')).toHaveText(words.trim());
         await bypass();
@@ -1547,7 +1547,7 @@ test('a region past the end of the compared recording leaves its line out, says 
     await page.evaluate(({ request, spectrum, files, compared }) => {
         for (const filePath of request.filePaths) {
             const file = files.find(item => item.filePath === filePath)!;
-            const result = filePath === compared ? { ok: false, reason: 'region ends after the file (5.000 s)', lasting: true } : { ...file.result, stage: spectrum };
+            const result = filePath === compared ? { ok: false, reason: 'region ends after the file (5.000 s)', misfit: 'too-short', lasting: true } : { ...file.result, stage: spectrum };
             window.postMessage({ type: 'compare-scan-result', requestId: request.requestId, filePath, result }, '*');
         }
         window.postMessage({ type: 'compare-scan-done', requestId: request.requestId }, '*');
@@ -1561,7 +1561,7 @@ test('a region past the end of the compared recording leaves its line out, says 
     const legend = page.locator('[data-stage-legend] .compare-legend-item');
     // The base's heading waits for nothing; the compared recording's name says why it has no line.
     await expect(legend.first()).not.toContainText(STR.dsBaseNoIdentity.split('{n}')[1].trim());
-    await expect(legend.filter({ hasText: path.basename(compared) })).toContainText(STR.stageLeftFailed.trim());
+    await expect(legend.filter({ hasText: path.basename(compared) })).toContainText(STR.stageLeftFailedWhy.replace('{why}', STR.stageTooShort).trim());
     // A standing failure is an answer: the headline keeps the region.
     await expect(page.locator('[data-stage-headline]')).toContainText(`${STR.stepRegion} 0.50–1.50 s`);
 });
@@ -1590,6 +1590,35 @@ test('a region past the end of every recording says that none could be computed,
     const message = page.locator('.track-stage [data-stage-message]');
     await expect(message).toHaveText(STR.stageNothingComputedWhy.replace('{why}', STR.stageRegionEnd));
     await expect(message).not.toContainText(STR.stepNotDrawable.split('{frame}')[0].trim());
+});
+
+test('recordings too long for the free memory say so, also while they are asked again (#1350)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const STR = getStrings('en');
+    await openComparison(page, 'en', scanned, true);
+    const bar = page.locator('.track-stage-bar');
+    await pressStepTool(bar.locator('[data-step-id="node-0"]'), 'step-insert');
+    await bar.locator('.step-menu-item[data-op="wandas.audio.lowpass_filter"]').click();
+    await bar.locator('[data-step-hold="node-2"]').click();
+    await expect.poll(async () => (await stageScans(page)).at(-1)?.stage).toBe('node-2');
+    const refuse = async (): Promise<number> => {
+        const scans = await stageScans(page);
+        await page.evaluate(request => {
+            for (const filePath of request.filePaths) window.postMessage({ type: 'compare-scan-result', requestId: request.requestId, filePath, result: { ok: false, reason: 'not enough memory', misfit: 'no-memory' } }, '*');
+            window.postMessage({ type: 'compare-scan-done', requestId: request.requestId }, '*');
+        }, scans.at(-1)!);
+        return scans.length;
+    };
+    const message = page.locator('.track-stage [data-stage-message]');
+    const said = STR.stageNothingComputedWhy.replace('{why}', STR.stageNoMemory);
+    const asked = await refuse();
+    await expect(message).toHaveText(said);
+    // Asked again after the pause: the reason stays, over the retry and the next refusal.
+    await expect.poll(async () => (await stageScans(page)).length, { timeout: 15_000 }).toBeGreaterThan(asked);
+    expect((await stageScans(page)).at(-1)?.stage).toBe('node-2');
+    await expect(message).toHaveText(said);
+    await refuse();
+    await expect(message).toHaveText(said);
 });
 
 test('a recording of the folder that is not compared, too short or at another rate, takes no step out of the others\' comparison', async ({ page }) => {

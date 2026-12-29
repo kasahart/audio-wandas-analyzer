@@ -1,7 +1,6 @@
 {
   "command.analyzeFile.title": "Audio Analyzer: Analyze File or Folder",
   "command.analyzeThisTarget.title": "Analyze with Audio Analyzer",
-  "command.analyzeDebugFile.title": "Audio Analyzer: Analyze Debug Path",
   "command.selectPythonEnvironment.title": "Audio Analyzer: Select Python Environment",
   "command.configureCalibration.title": "Audio Analyzer: Configure Calibration",
   "command.openSamples.title": "Audio Analyzer: Open the Samples",
@@ -9,14 +8,13 @@
   "views.welcomeView.name": "Audio Analyzer",
   "viewsWelcome.contents": "Analyze audio files or folders.\n\n[Select files / folder to analyze](command:audioWandasAnalyzer.analyzeFile)\n\nYou can also right-click an audio file or folder in the Explorer and choose \"Analyze with Audio Analyzer\".",
   "walkthrough.title": "Get started with WaveGaze",
-  "walkthrough.description": "Hear, see and compare recordings, first with the samples.",
+  "walkthrough.description": "Hear, see and compare recordings, first with the samples. Needs Python 3.11 or later.",
   "walkthrough.samples.title": "Try it with the samples",
-  "walkthrough.samples.description": "No recording at hand? Pick what you want to do and a folder to write the samples into; they open at once.\n[Open the samples](command:audioWandasAnalyzer.openSamples)\nLater they are in **＋ Add** at the top of the comparison page of a folder, and in the **Audio Analyzer** view of the side bar.",
+  "walkthrough.samples.description": "No recording at hand? Pick what you want to do and a folder to write the samples into; they open at once.\n[Open the samples](command:audioWandasAnalyzer.openSamples)\nLater they are in **＋ Add** at the top of the comparison page of a folder, and in the **Audio Analyzer** view of the side bar.\nThis needs [Python 3.11 or later](https://www.python.org/downloads/). The first time, choose **Create Environment (about 570 MB)**: it is made once and used for every folder.",
   "walkthrough.own.title": "Open your own recordings",
   "walkthrough.own.description": "Pick a file or a folder. In the Explorer, right-click either and choose **Analyze with Audio Analyzer**.\n[Select files / folder](command:audioWandasAnalyzer.analyzeFile)",
   "configuration.title": "WaveGaze Audio Analyzer",
   "configuration.pythonCommand.description": "Python environment folder used to launch the analysis backend. Existing Python executable values are still accepted. When unset, the Python extension's environment or VIRTUAL_ENV is used, else the first of py -3, python (Windows) or python3, python (elsewhere) that runs.",
-  "configuration.debugFilePath.description": "Debug audio file or directory path used by the Analyze Debug Path command. Relative paths are resolved from the first workspace folder.",
   "configuration.cacheMemoryMb.description": "Upper limit, in MB, of the decoded audio the Python backend keeps in memory.",
-  "capabilities.untrustedWorkspaces.description": "In Restricted Mode the Python environment and the debug path come from your user settings only; a workspace's own values for them are ignored."
+  "capabilities.untrustedWorkspaces.description": "In Restricted Mode the Python environment comes from your user settings only; a workspace's own value for it is ignored."
 }

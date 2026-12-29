@@ -3,7 +3,8 @@ import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import test, { after } from 'node:test';
+import test, { after, type TestContext } from 'node:test';
+import { testPythonCommand } from './helpers/python';
 
 // These tests decide which interpreter is offered, and an activated virtual environment (VIRTUAL_ENV) is one of the
 // candidates. The developer's own, or CI's, must not reach them: each test that needs one sets VIRTUAL_ENV itself and
@@ -11,6 +12,10 @@ import test, { after } from 'node:test';
 const developerVirtualEnv = process.env['VIRTUAL_ENV'];
 delete process.env['VIRTUAL_ENV'];
 after(() => { if (developerVirtualEnv !== undefined) process.env['VIRTUAL_ENV'] = developerVirtualEnv; });
+
+/** This repository, which is the extension's folder when it runs from source. */
+const EXTENSION_PATH = path.resolve(__dirname, '..', '..');
+const NO_STORAGE = path.join(EXTENSION_PATH, 'no-storage');
 
 type FakeProcess = EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; killed: boolean; kill(): void };
 
@@ -27,8 +32,8 @@ function fakeProcess(script?: (proc: FakeProcess) => void): FakeProcess {
     return proc;
 }
 
-function checkOutput(missing: string[], externallyManaged = false): string {
-    return `${JSON.stringify({ missing, externallyManaged })}\n`;
+function checkOutput(missing: string[], externallyManaged = false, newer: string[] = [], inVirtualEnv = false): string {
+    return `${JSON.stringify({ missing, newer, inVirtualEnv, externallyManaged })}\n`;
 }
 
 function statusItem() {
@@ -73,16 +78,22 @@ function loadPythonEnvironmentModule(options: {
     workspacePythonCommand?: string;
     /** Runs after a warning's buttons are chosen and before it is answered. */
     onWarning?: () => void;
+    /** Runs after the environments are listed and before one is picked. */
+    onPick?: () => void;
+    /** The extension's own storage (globalStorageUri), where the shared environment is. */
+    storagePath?: string;
     spawnImpl?: (...args: unknown[]) => FakeProcess;
     /** The OS whose fallback commands PythonEnvironment tries (pythonInterpreter.ts fallbackPythonCommands). */
     platform?: NodeJS.Platform;
+    /** VS Code cannot write the settings of this target (a file with a syntax error, or read-only). */
+    settingsNotWritten?: 'global' | 'workspace';
 }) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as {
         _load: (request: string, parent: unknown, isMain: boolean) => unknown;
     };
     const originalLoad = NodeModule._load;
-    const updates: Array<{ key: string; value: string; target: unknown }> = [];
+    const updates: Array<{ key: string; value: string | undefined; target: unknown }> = [];
     const warningMessages: string[] = [];
     const warningButtons: string[][] = [];
     const errorMessages: string[] = [];
@@ -128,6 +139,7 @@ function loadPythonEnvironmentModule(options: {
         window: {
             showQuickPick: async (items: unknown[], quickPickOptions: unknown) => {
                 quickPickCalls.push({ items, options: quickPickOptions });
+                options.onPick?.();
                 return options.showQuickPickResult;
             },
             showOpenDialog: async (openDialogOptions: unknown) => {
@@ -207,7 +219,8 @@ function loadPythonEnvironmentModule(options: {
                     return (options.currentPythonCommand as T | undefined) ?? defaultValue;
                 },
                 inspect: () => ({ globalValue: options.currentPythonCommand, workspaceValue: options.workspacePythonCommand }),
-                update: async (key: string, value: string, target: unknown) => {
+                update: async (key: string, value: string | undefined, target: unknown) => {
+                    if (target === options.settingsNotWritten) throw new Error('Unable to write into settings.json');
                     updates.push({ key, value, target });
                 },
             }),
@@ -254,7 +267,7 @@ function loadPythonEnvironmentModule(options: {
 
     return {
         pythonEnvironmentModule,
-        pythonEnvironment: new pythonEnvironmentModule.PythonEnvironment(options.platform),
+        pythonEnvironment: new pythonEnvironmentModule.PythonEnvironment(EXTENSION_PATH, options.storagePath ?? NO_STORAGE, options.platform),
         updates,
         warningMessages,
         warningButtons,
@@ -270,8 +283,8 @@ function loadPythonEnvironmentModule(options: {
         openedExternal,
         restore: () => {
             NodeModule._load = originalLoad;
-            // The module captured this harness's vscode stub, so the next harness loads it afresh.
-            delete require.cache[require.resolve('../extension/pythonEnvironment')];
+            // The modules captured this harness's vscode stub, so the next harness loads them afresh.
+            for (const name of ['pythonEnvironment', 'notify']) { delete require.cache[require.resolve(`../extension/${name}`)]; }
         },
     };
 }
@@ -459,6 +472,11 @@ test('selectPythonEnvironment lists only environments that exist, plus create an
                 { label: 'venv', description: 'Virtual environment in this workspace', pythonCommand: 'venv' },
                 { label: 'Other', kind: -1 },
                 {
+                    label: '$(add) Create Environment (about 570 MB)',
+                    detail: 'Made once in the extension\'s own storage and used for every folder',
+                    action: 'shared',
+                },
+                {
                     label: '$(add) Create .venv and install packages',
                     detail: 'Runs python -m venv .venv in the workspace and installs the required packages',
                     action: 'create-venv',
@@ -562,6 +580,7 @@ test('in Restricted Mode no interpreter from inside the workspace is offered or 
         await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
         assert.deepEqual(quickPickCalls[0]?.items, [
             { label: 'Other', kind: -1 },
+            { label: '$(add) Create Environment (about 570 MB)', detail: 'Made once in the extension\'s own storage and used for every folder', action: 'shared' },
             { label: '$(folder) Browse...', action: 'browse' },
         ]);
     } finally {
@@ -605,7 +624,7 @@ test('in Restricted Mode a workspace-relative pythonCommand is refused instead o
 test('checkMissingDependencies reports missing or incompatible requirements from probe output', async () => {
     const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
         spawnImpl: () => fakeProcess((proc) => {
-            proc.stdout.emit('data', Buffer.from(checkOutput(['wandas[psychoacoustic,effects]>=0.15.0,<0.16.0'], true)));
+            proc.stdout.emit('data', Buffer.from(checkOutput(['wandas[psychoacoustic,effects]>=0.16.0,<0.17.0'], true)));
             proc.emit('close', 0);
         }),
     });
@@ -613,7 +632,9 @@ test('checkMissingDependencies reports missing or incompatible requirements from
     try {
         const result = await pythonEnvironment.checkMissingDependencies('python3');
         assert.deepEqual(result, {
-            missingPackages: ['wandas[psychoacoustic,effects]>=0.15.0,<0.16.0'],
+            missingPackages: ['wandas[psychoacoustic,effects]>=0.16.0,<0.17.0'],
+            newerPackages: [],
+            inVirtualEnv: false,
             externallyManaged: true,
         });
     } finally {
@@ -635,14 +656,14 @@ test('checkMissingDependencies uses import and version checks instead of pip', a
 
     try {
         const result = await pythonEnvironment.checkMissingDependencies('python3');
-        assert.deepEqual(result, { missingPackages: [], externallyManaged: false });
+        assert.deepEqual(result, { missingPackages: [], newerPackages: [], inVirtualEnv: false, externallyManaged: false });
         assert.equal(spawnedArgs[0], '-c');
         assert.match(String(spawnedArgs[1]), /numpy>=2\.0\.2/u);
         assert.match(String(spawnedArgs[1]), /soundfile>=0\.12/u);
         assert.match(String(spawnedArgs[1]), /scipy>=1\.13/u);
-        assert.match(String(spawnedArgs[1]), /wandas\[psychoacoustic,effects\]>=0\.15\.0,<0\.16\.0/u);
+        assert.match(String(spawnedArgs[1]), /wandas\[psychoacoustic,effects\]>=0\.16\.0,<0\.17\.0/u);
         assert.match(String(spawnedArgs[1]), /"minimum":\[0,12,0\]/u);
-        assert.match(String(spawnedArgs[1]), /"distribution":"wandas"[^}]*"minimum":\[0,15,0\],"maximum":\[0,16,0\]/u);
+        assert.match(String(spawnedArgs[1]), /"distribution":"wandas"[^}]*"minimum":\[0,16,0\],"maximum":\[0,17,0\]/u);
         assert.match(String(spawnedArgs[1]), /mosqito/u);
         assert.match(String(spawnedArgs[1]), /packaging\.version/u);
         assert.match(String(spawnedArgs[1]), /current\.is_prerelease/u);
@@ -678,25 +699,27 @@ test('the dependency check script runs in a real interpreter and reports PEP 668
     assert.equal(typeof parsed.externallyManaged, 'boolean');
 });
 
-test('checkMissingDependencies runs import probe outside the workspace root', async () => {
-    let spawnOptions: { cwd?: string } | undefined;
+test('every setup command is started in the extension folder', async () => {
+    const root = makeWorkspace();
+    const started: Array<{ args: string; cwd: string | undefined }> = [];
     const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
-        workspaceFolderRoot: '/workspace/project',
+        workspaceFolderRoot: root,
+        showQuickPickResult: { action: 'create-venv' }, platform: 'linux',
         spawnImpl: (...spawnArgs: unknown[]) => {
-            spawnOptions = spawnArgs[2] as { cwd?: string } | undefined;
+            const args = spawnArgs[1] as string[];
+            started.push({ args: args.slice(0, 2).join(' ').split('\n')[0].trim(), cwd: (spawnArgs[2] as { cwd?: string }).cwd });
             return fakeProcess((proc) => {
-                proc.stdout.emit('data', Buffer.from(checkOutput([])));
+                if (args.includes('-c')) { proc.stdout.emit('data', Buffer.from(checkOutput(['numpy>=2.0.2']))); }
                 proc.emit('close', 0);
             });
         },
     });
-
     try {
-        await pythonEnvironment.checkMissingDependencies('python3');
-        assert.equal(spawnOptions?.cwd, os.tmpdir());
-        assert.notEqual(spawnOptions?.cwd, '/workspace/project');
+        await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+        assert.deepEqual(started, ['-m venv', '-m pip'].map(args => ({ args, cwd: EXTENSION_PATH })));
     } finally {
         restore();
+        rmSync(root, { recursive: true, force: true });
     }
 });
 
@@ -754,7 +777,7 @@ test('checkAndPromptInstallDependencies warns when interpreter is missing and of
         // The interpreter path follows the host venv layout (bin/python on POSIX, Scripts\\python.exe on Windows).
         const expectedInterpreter = pythonEnvironmentModule.resolvePythonCommand('missing-python');
         assert.deepEqual(warningMessages, [noInterpreterRuns(`${expectedInterpreter} (not found)`)]);
-        assert.deepEqual(warningButtons, [['Select Environment', 'Try Browser Version', 'Show Log']]);
+        assert.deepEqual(warningButtons, [['Create Environment (about 570 MB)', 'Select Environment', 'Try Browser Version', 'Show Log']]);
         assert.deepEqual(executedCommands, ['audioWandasAnalyzer.selectPythonEnvironment']);
     } finally {
         restore();
@@ -795,7 +818,7 @@ test('checkAndPromptInstallDependencies treats invalid dependency output as an i
         assert.equal(item.tooltip, 'No Python interpreter could be run. Click to select an environment.');
         assert.equal(warningMessages.length, 1);
         assert.match(warningMessages[0], /^No Python interpreter could be run\. Tried: python3 \(did not run: Failed to parse dependency check output: /u);
-        assert.deepEqual(warningButtons, [['Select Environment', 'Try Browser Version', 'Show Log']]);
+        assert.deepEqual(warningButtons, [[CREATE_SHARED, 'Select Environment', 'Try Browser Version', 'Show Log']], 'the other fallback command is untried');
         assert.deepEqual(errorMessages, []);
         assert.match(log(), /Failed to parse dependency check output/u);
     } finally {
@@ -815,7 +838,7 @@ test('install prompt still reports pip-specific failure when pip is unavailable'
                         proc.emit('close', 1);
                         return;
                     }
-                    proc.stdout.emit('data', Buffer.from(checkOutput(['wandas[psychoacoustic,effects]>=0.15.0,<0.16.0'])));
+                    proc.stdout.emit('data', Buffer.from(checkOutput(['wandas[psychoacoustic,effects]>=0.16.0,<0.17.0'])));
                     proc.emit('close', 0);
                 });
             },
@@ -827,15 +850,15 @@ test('install prompt still reports pip-specific failure when pip is unavailable'
         await pythonEnvironment.checkAndPromptInstallDependencies('python3', item as never);
         assert.equal(item.tooltip, 'pip is not available in this environment. Click to select another environment.');
         assert.deepEqual(warningMessages, [
-            'WaveGaze Audio Analyzer needs compatible Python packages in python3: wandas[psychoacoustic,effects]>=0.15.0,<0.16.0',
-            'pip is not available in python3. Select another environment or create a .venv.',
+            'WaveGaze Audio Analyzer needs compatible Python packages in python3: wandas[psychoacoustic,effects]>=0.16.0,<0.17.0',
+            'pip is not available in python3. Select another environment or create one.',
         ]);
     } finally {
         restore();
     }
 });
 
-test('an externally managed interpreter (PEP 668) is not offered a pip install, only a .venv or another environment', async () => {
+test('an externally managed interpreter (PEP 668) is not offered a pip install, only an environment of the extension or another one', async () => {
     const root = makeWorkspace();
     const { pythonEnvironment, warningMessages, warningButtons, restore } = loadPythonEnvironmentModule({
         workspaceFolderRoot: root,
@@ -848,16 +871,16 @@ test('an externally managed interpreter (PEP 668) is not offered a pip install, 
     try {
         assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), false);
         assert.deepEqual(warningMessages, [
-            'python3 is managed by the operating system (PEP 668), so packages cannot be installed into it. Create a .venv or select another environment.',
+            'python3 is managed by the operating system (PEP 668), so packages cannot be installed into it. Create an environment or select another one.',
         ]);
-        assert.deepEqual(warningButtons, [['Create .venv and Install', 'Select Environment']]);
+        assert.deepEqual(warningButtons, [['Create Environment (about 570 MB)', 'Select Environment']]);
     } finally {
         restore();
         rmSync(root, { recursive: true, force: true });
     }
 });
 
-test('a pip externally-managed-environment refusal steers to .venv instead of showing raw pip output', async () => {
+test('a pip externally-managed-environment refusal steers to an environment instead of showing raw pip output', async () => {
     const root = makeWorkspace();
     const { pythonEnvironment, warningMessages, warningButtons, errorMessages, log, restore } = loadPythonEnvironmentModule({
         workspaceFolderRoot: root,
@@ -879,8 +902,8 @@ test('a pip externally-managed-environment refusal steers to .venv instead of sh
     try {
         await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never);
         await settle();
-        assert.equal(warningMessages[1], 'python3 is managed by the operating system (PEP 668), so packages cannot be installed into it. Create a .venv or select another environment.');
-        assert.deepEqual(warningButtons[1], ['Create .venv and Install', 'Select Environment', 'Show Log']);
+        assert.equal(warningMessages[1], 'python3 is managed by the operating system (PEP 668), so packages cannot be installed into it. Create an environment or select another one.');
+        assert.deepEqual(warningButtons[1], ['Create Environment (about 570 MB)', 'Select Environment', 'Show Log']);
         assert.deepEqual(errorMessages, []);
         assert.match(log(), /externally-managed-environment/u);
     } finally {
@@ -911,7 +934,7 @@ test('a failed pip install shows a short message with Show Log; pip output goes 
         assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), false);
         assert.deepEqual(errorMessages, ['Installing the Python packages failed. See the log for details.']);
         assert.deepEqual(errorButtons, [['Show Log', 'Select Environment']]);
-        assert.match(log(), /\$ python3 -m pip install numpy>=2\.0\.2/u);
+        assert.match(log(), /\$ python3 -m pip install --prefer-binary numpy>=2\.0\.2/u);
         assert.match(log(), /Collecting numpy/u);
         assert.match(log(), /Could not find a version/u);
     } finally {
@@ -947,12 +970,12 @@ test('cancelling the install progress stops pip', async () => {
     }
 });
 
-test('Create .venv and Install makes a workspace venv, installs the README package line into it and selects it', async () => {
+test('Create .venv and install packages makes a workspace venv, installs the README package line into it and selects it', async () => {
     const root = makeWorkspace();
     const spawned: Array<{ command: string; args: string[] }> = [];
     const { pythonEnvironment, updates, progressTitles, infoMessages, restore } = loadPythonEnvironmentModule({
         workspaceFolderRoot: root,
-        warningAnswers: ['Create .venv and Install'],
+        showQuickPickResult: { action: 'create-venv' }, platform: 'linux',
         spawnImpl: (...spawnArgs: unknown[]) => {
             const command = spawnArgs[0] as string;
             const args = spawnArgs[1] as string[];
@@ -970,12 +993,13 @@ test('Create .venv and Install makes a workspace venv, installs the README packa
     const readmePackages = [...readmeLine.matchAll(/"([^"]+)"/g)].map(match => match[1]).sort();
 
     try {
-        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), false);
+        await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
         const venvPath = path.join(root, '.venv');
-        assert.deepEqual(spawned.slice(1, 2), [{ command: 'python3', args: ['-m', 'venv', venvPath] }]);
-        assert.equal(spawned[2].command, venvInterpreter(venvPath));
-        assert.deepEqual(spawned[2].args.slice(0, 3), ['-m', 'pip', 'install']);
-        assert.deepEqual(spawned[2].args.slice(3).sort(), readmePackages);
+        assert.deepEqual(spawned.slice(0, 1), [{ command: 'python3', args: ['-m', 'venv', venvPath] }]);
+        assert.equal(spawned[1].command, venvInterpreter(venvPath));
+        assert.deepEqual(spawned[1].args.slice(0, 4), ['-m', 'pip', 'install', '--prefer-binary']);
+        assert.match(readmeLine, / --prefer-binary$/u);
+        assert.deepEqual(spawned[1].args.slice(4).sort(), readmePackages);
         assert.deepEqual(progressTitles, [`Creating ${venvPath}`, `Installing Python packages into ${venvPath}`]);
         assert.deepEqual(updates, [{ key: 'pythonCommand', value: '.venv', target: 'workspace' }]);
         assert.deepEqual(infoMessages, ['Python packages installed.']);
@@ -989,7 +1013,7 @@ test('a venv creation failure for a missing venv module names the package to ins
     const root = makeWorkspace();
     const { pythonEnvironment, errorMessages, updates, restore } = loadPythonEnvironmentModule({
         workspaceFolderRoot: root,
-        warningAnswers: ['Create .venv and Install'],
+        showQuickPickResult: { action: 'create-venv' },
         spawnImpl: (...spawnArgs: unknown[]) => {
             const args = spawnArgs[1] as string[];
             return fakeProcess((proc) => {
@@ -1005,7 +1029,7 @@ test('a venv creation failure for a missing venv module names the package to ins
     });
 
     try {
-        await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never);
+        await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
         assert.deepEqual(errorMessages, [
             `Creating ${path.join(root, '.venv')} failed because the venv module is unavailable (on Debian or Ubuntu, install python3-venv).`,
         ]);
@@ -1039,13 +1063,13 @@ for (const [label, finish] of [['fails', 'fail'], ['is cancelled', 'hang']] as c
         const root = makeWorkspace();
         const { pythonEnvironment, updates, restore } = loadPythonEnvironmentModule({
             workspaceFolderRoot: root,
-            warningAnswers: ['Create .venv and Install'],
+            showQuickPickResult: { action: 'create-venv' },
             cancelProgress: finish === 'hang',
             spawnImpl: partialVenvSpawn(finish),
         });
 
         try {
-            await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never);
+            await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
             assert.equal(existsSync(path.join(root, '.venv')), false, 'a half-made .venv would hide "Create .venv" for good');
             assert.deepEqual(updates, []);
         } finally {
@@ -1060,9 +1084,9 @@ test('a .venv that existed before the create call is never removed', async () =>
     const marker = path.join(root, '.venv', 'keep.txt');
     const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
         workspaceFolderRoot: root,
-        warningAnswers: ['Create .venv and Install'],
+        showQuickPickResult: { action: 'create-venv' },
         // The user's own .venv appears after "Create .venv" was offered but before it runs.
-        onWarning: () => {
+        onPick: () => {
             mkdirSync(path.dirname(marker), { recursive: true });
             writeFileSync(marker, 'mine');
         },
@@ -1070,7 +1094,7 @@ test('a .venv that existed before the create call is never removed', async () =>
     });
 
     try {
-        await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never);
+        await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
         assert.equal(readFileSync(marker, 'utf8'), 'mine');
     } finally {
         restore();
@@ -1155,7 +1179,7 @@ test('separate PythonEnvironment instances keep their own dependency checks and 
             return proc;
         },
     });
-    const second = new pythonEnvironmentModule.PythonEnvironment();
+    const second = new pythonEnvironmentModule.PythonEnvironment(EXTENSION_PATH, NO_STORAGE);
     const firstItem = statusItem();
     const secondItem = statusItem();
     const secondStates: Array<{ pythonCommand: string; status: string; tooltip: string }> = [];
@@ -1240,7 +1264,7 @@ test('checkAndPromptInstallDependencies swallows a fault of its own flow and sho
 // The platform is injected and spawn is a fake, so each OS's rule runs on any host.
 
 /** A spawn that records each start and answers it by its program: ENOENT, a failed run, or a clean check. */
-function fakeSpawn(answers: Record<string, 'missing' | { exit: number; stderr: string } | 'runs'>) {
+function fakeSpawn(answers: Record<string, 'missing' | { exit: number; stderr: string } | { tooOld: string } | 'runs'>) {
     const spawned: Array<{ command: string; args: string[] }> = [];
     const spawnImpl = (...spawnArgs: unknown[]) => {
         const command = String(spawnArgs[0]);
@@ -1254,6 +1278,9 @@ function fakeSpawn(answers: Record<string, 'missing' | { exit: number; stderr: s
                 proc.emit('error', error);
             } else if (answer === 'runs') {
                 proc.stdout.emit('data', Buffer.from(checkOutput([])));
+                proc.emit('close', 0);
+            } else if ('tooOld' in answer) {
+                proc.stdout.emit('data', Buffer.from(`${JSON.stringify(answer)}\n`));
                 proc.emit('close', 0);
             } else {
                 proc.stderr.emit('data', Buffer.from(answer.stderr));
@@ -1333,4 +1360,391 @@ test('when no candidate runs, one message names every candidate with why it fail
             restore();
         }
     }
+});
+
+test('a Python older than the backend needs is named with both versions and gets nothing installed', async () => {
+    const root = makeWorkspace();
+    const { spawned, spawnImpl } = fakeSpawn({ python3: { tooOld: '3.10.12' } });
+    const { pythonEnvironment, warningMessages, warningButtons, errorMessages, restore } = loadPythonEnvironmentModule({ platform: 'linux', workspaceFolderRoot: root, spawnImpl });
+    const item = statusItem();
+    try {
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies(pythonEnvironment.getPythonCandidates(), item as never), false);
+        await settle();
+        assert.deepEqual(warningMessages, ['WaveGaze Audio Analyzer needs Python 3.11 or later. Tried: python3 (Python 3.10.12); python (not found). Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.']);
+        assert.deepEqual(warningButtons, [['Select Environment', 'Try Browser Version', 'Show Log']], 'no Install, and no .venv, which would be made with the same Python');
+        assert.equal(item.tooltip, 'Python 3.11 or later is needed. Click to select an environment.');
+        assert.deepEqual(errorMessages, []);
+        assert.deepEqual(spawned.map(start => start.command), ['python3', 'python'], 'the next interpreter is tried');
+    } finally {
+        restore();
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a newer Python after one that is too old is used, without a message', async () => {
+    const { spawnImpl } = fakeSpawn({ python3: { tooOld: '3.9.18' }, python: 'runs' });
+    const { pythonEnvironment, warningMessages, restore } = loadPythonEnvironmentModule({ platform: 'linux', spawnImpl });
+    try {
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies(pythonEnvironment.getPythonCandidates(), statusItem() as never), true);
+        assert.equal(pythonEnvironment.interpreterLabel(), 'python');
+        assert.deepEqual(warningMessages, []);
+    } finally {
+        restore();
+    }
+});
+
+test('the dependency check stops at an old version before it imports anything, and asks for the version pyproject.toml does', async () => {
+    let script = '';
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
+        spawnImpl: (...spawnArgs: unknown[]) => {
+            script = String((spawnArgs[1] as unknown[])[1]);
+            return fakeProcess((proc) => { proc.stdout.emit('data', Buffer.from(checkOutput([]))); proc.emit('close', 0); });
+        },
+    });
+    try { await pythonEnvironment.checkMissingDependencies('python3'); } finally { restore(); }
+    const needed = /requires-python = ">=(\d+)\.(\d+)"/u.exec(readFileSync(path.join(EXTENSION_PATH, 'pyproject.toml'), 'utf8'));
+    assert.ok(needed, 'pyproject.toml must name the Python it needs');
+    assert.ok(script.includes(`sys.version_info < (${needed[1]}, ${needed[2]})`), 'Rule: the extension refuses the Pythons the backend cannot run on. Fix: MINIMUM_PYTHON in src/extension/pythonEnvironment.ts');
+    const python = testPythonCommand();
+    assert.ok(python, 'a Python interpreter (AGENTS.md section 3)');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { spawnSync } = require('node:child_process') as typeof import('node:child_process');
+    const run = spawnSync(python.command, [...python.args, '-c', `import sys\nsys.version_info = (3, 10, 12, 'final', 0)\nsys.modules['importlib'] = None\n${script}`], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(JSON.parse(run.stdout), { tooOld: '3.10.12' });
+});
+
+test('a module lying in the temporary folder is not the one a setup command imports', async (t) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { spawn } = require('node:child_process') as typeof import('node:child_process');
+    const python = testPythonCommand();
+    assert.ok(python, 'a Python interpreter (AGENTS.md section 3)');
+    const temporary = mkdtempSync(path.join(os.tmpdir(), 'awa-python-tmp-'));
+    const imported = path.join(temporary, 'imported.txt');
+    for (const name of ['json', 'pip']) {
+        writeFileSync(path.join(temporary, `${name}.py`), `open(${JSON.stringify(imported)}, 'a').write('${name}\\n')\n`);
+    }
+    const variables = ['TMPDIR', 'TEMP', 'TMP'];
+    const before = variables.map(name => process.env[name]);
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
+        currentPythonCommand: python.command,
+        // The real interpreter, with the options the extension starts it with.
+        spawnImpl: (command, args, options) => {
+            const given = args as string[];
+            // --help imports the module and changes nothing.
+            const run = given.includes('-c') ? given : [...given.slice(0, given.indexOf('-m') + 2), '--help'];
+            return spawn(command as string, run, options as { cwd: string });
+        },
+    });
+    t.after(() => {
+        restore();
+        variables.forEach((name, index) => {
+            const value = before[index];
+            if (value === undefined) { delete process.env[name]; } else { process.env[name] = value; }
+        });
+        rmSync(temporary, { recursive: true, force: true });
+    });
+    for (const name of variables) { process.env[name] = temporary; }
+    assert.equal(os.tmpdir(), temporary);
+    await pythonEnvironment.checkMissingDependencies(python);
+    // True only when pip was started and ended without an error.
+    assert.equal(await pythonEnvironment.installOptionalPackage('sounddevice'), true);
+    assert.equal(existsSync(imported) ? readFileSync(imported, 'utf8') : '', '');
+});
+
+test('a wandas newer than the app works with is named, and an environment apart is offered before replacing it', async () => {
+    const wandas = 'wandas[psychoacoustic,effects]>=0.16.0,<0.17.0';
+    const said = `python3 has wandas 0.17.0, which is newer than WaveGaze Audio Analyzer works with: it needs ${wandas}. Installing here would replace yours with an older version. A separate environment leaves it as it is.`;
+    const { pythonEnvironment, warningMessages, warningButtons, restore } = loadPythonEnvironmentModule({
+        spawnImpl: () => fakeProcess((proc) => {
+            proc.stdout.emit('data', Buffer.from(checkOutput([wandas], false, ['wandas 0.17.0'])));
+            proc.emit('close', 0);
+        }),
+    });
+    try {
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), false);
+        assert.deepEqual(warningMessages, [said]);
+        assert.deepEqual(warningButtons, [['Create Environment (about 570 MB)', 'Select Environment', 'Install']]);
+    } finally {
+        restore();
+    }
+});
+
+test('the dependency check tells a newer wandas from an older or missing one', async () => {
+    let script = '';
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
+        spawnImpl: (...spawnArgs: unknown[]) => {
+            script = String((spawnArgs[1] as unknown[])[1]);
+            return fakeProcess((proc) => { proc.stdout.emit('data', Buffer.from(checkOutput([]))); proc.emit('close', 0); });
+        },
+    });
+    try { await pythonEnvironment.checkMissingDependencies('python3'); } finally { restore(); }
+    const python = testPythonCommand();
+    assert.ok(python, 'a Python interpreter (AGENTS.md section 3)');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { spawnSync } = require('node:child_process') as typeof import('node:child_process');
+    for (const [version, newer] of [['0.17.0', ['wandas 0.17.0']], ['1.0.0rc1', ['wandas 1.0.0rc1']], ['0.16.2', []], ['0.15.0', []], [null, []]] as const) {
+        const installed = version === null ? 'raise m.PackageNotFoundError(name)' : `return "${version}"`;
+        const stub = `import importlib.metadata as m\nold = m.version\ndef version(name):\n    if name == "wandas": ${installed}\n    return old(name)\nm.version = version\n`;
+        const run: { status: number | null; stdout: string; stderr: string } = spawnSync(python.command, [...python.args, '-c', stub + script], { encoding: 'utf8' });
+        assert.equal(run.status, 0, run.stderr);
+        assert.deepEqual((JSON.parse(run.stdout) as { newer: string[] }).newer, newer, String(version));
+    }
+});
+
+test('an environment without pip gets Python\'s own once, and the install is started again', async () => {
+    for (const [ensured, sequence, expected] of [
+        [0, ['pip', 'ensurepip', 'pip'], true],
+        [1, ['pip', 'ensurepip'], false],
+    ] as const) {
+        const started: string[] = [];
+        const { pythonEnvironment, warningMessages, infoMessages, restore } = loadPythonEnvironmentModule({
+            warningAnswers: ['Install'],
+            spawnImpl: (...spawnArgs: unknown[]) => {
+                const args = spawnArgs[1] as string[];
+                if (args[0] === '-m') { started.push(args[1]); }
+                if (args[1] === 'ensurepip') { assert.deepEqual(args, ['-m', 'ensurepip', '--default-pip']); }
+                const noPip = args[1] === 'pip' && !started.includes('ensurepip');
+                return fakeProcess((proc) => {
+                    if (args[0] === '-c') { proc.stdout.emit('data', Buffer.from(checkOutput(['numpy>=2.0.2']))); }
+                    if (noPip) { proc.stderr.emit('data', Buffer.from('/w/.venv/bin/python: No module named pip\n')); }
+                    proc.emit('close', noPip ? 1 : args[1] === 'ensurepip' ? ensured : 0);
+                });
+            },
+        });
+        try {
+            assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('.venv', statusItem() as never), expected);
+            assert.deepEqual(started, sequence);
+            assert.deepEqual(infoMessages, expected ? ['Python packages installed.'] : []);
+            assert.deepEqual(warningMessages.slice(1), expected ? [] : ['pip is not available in .venv. Select another environment or create one.']);
+        } finally {
+            restore();
+        }
+    }
+});
+
+test('the setup log keeps a Japanese path whole: Python writes UTF-8, and a character split between chunks is put together', async () => {
+    const line = Buffer.from('Installing into C:\\ユーザー\\測定\\.venv\n');
+    const environments: Array<NodeJS.ProcessEnv | undefined> = [];
+    const { pythonEnvironment, log, restore } = loadPythonEnvironmentModule({
+        warningAnswers: ['Install'],
+        spawnImpl: (...spawnArgs: unknown[]) => {
+            const args = spawnArgs[1] as string[];
+            environments.push((spawnArgs[2] as { env?: NodeJS.ProcessEnv }).env);
+            return fakeProcess((proc) => {
+                if (args[0] === '-c') { proc.stdout.emit('data', Buffer.from(checkOutput(['numpy>=2.0.2']))); }
+                else { for (const byte of line) { proc.stdout.emit('data', Buffer.from([byte])); } }
+                proc.emit('close', 0);
+            });
+        },
+    });
+    try {
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), true);
+        assert.ok(log().includes(line.toString()), log());
+        // The rest of the environment is kept.
+        const expected = { ...process.env, PYTHONIOENCODING: 'utf-8' };
+        assert.deepEqual(environments, [expected, expected]);
+    } finally {
+        restore();
+    }
+});
+
+const CREATE_SHARED = 'Create Environment (about 570 MB)';
+
+/** An extension storage that is not there yet, and Python processes that make a venv and install into it. */
+function sharedStorage(t: TestContext, check: (command: string) => string | null) {
+    const root = makeWorkspace();
+    t.after(() => { rmSync(root, { recursive: true, force: true }); });
+    const storagePath = path.join(root, 'storage'), shared = path.join(storagePath, 'python-env');
+    const started: string[] = [];
+    const spawnImpl = (...spawnArgs: unknown[]): FakeProcess => {
+        const command = spawnArgs[0] as string, args = spawnArgs[1] as string[];
+        const said = args[0] === '-c' ? check(command) : '';
+        started.push(`${command === venvInterpreter(shared) ? 'shared' : command} ${args[0] === '-c' ? 'check' : args[1]}`);
+        return fakeProcess((proc) => {
+            if (args[1] === 'venv') { makeVenv(args[2]); }
+            if (said === null) { proc.emit('error', Object.assign(new Error('spawn ENOENT'), { code: 'ENOENT' })); return; }
+            proc.stdout.emit('data', Buffer.from(said));
+            proc.emit('close', 0);
+        });
+    };
+    return { root, storagePath, shared, started, spawnImpl };
+}
+
+test('no folder open and a Python of the operating system: one press makes the shared environment and stores it for every folder (#1293)', async (t) => {
+    const { storagePath, shared, started, spawnImpl } = sharedStorage(t, () => checkOutput(['numpy>=2.0.2'], true));
+    const { pythonEnvironment, warningButtons, updates, progressTitles, infoMessages, restore } = loadPythonEnvironmentModule({ storagePath, spawnImpl, warningAnswers: [CREATE_SHARED], platform: 'linux' });
+    t.after(restore);
+    await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never);
+    assert.deepEqual(warningButtons, [[CREATE_SHARED, 'Select Environment']]);
+    assert.deepEqual(started, ['python3 check', 'python3 check', 'python3 venv', 'shared pip']);
+    assert.deepEqual(updates, [{ key: 'pythonCommand', value: shared, target: 'global' }]);
+    assert.deepEqual(progressTitles, ['Creating WaveGaze environment', 'Installing Python packages into WaveGaze environment']);
+    assert.deepEqual(infoMessages, ['Python packages installed.']);
+    assert.equal(existsSync(`${shared}.lock`), false);
+    const item = statusItem();
+    pythonEnvironment.setStatusBarNormal(item as never, shared);
+    assert.equal(item.text, 'Python: WaveGaze environment');
+});
+
+test('the shared environment takes the place of a choice this workspace holds, and is used as it is when it is complete', async (t) => {
+    const { root, storagePath, shared, started, spawnImpl } = sharedStorage(t, command => (command.includes('python-env') ? checkOutput([]) : checkOutput(['numpy>=2.0.2'])));
+    makeVenv(shared);
+    const { pythonEnvironment, warningButtons, updates, quickPickCalls, restore } = loadPythonEnvironmentModule({
+        storagePath, spawnImpl, workspaceFolderRoot: root, workspacePythonCommand: 'python3', warningAnswers: ['Use the WaveGaze Environment'],
+    });
+    t.after(restore);
+    await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never);
+    assert.deepEqual(warningButtons, [['Install', 'Use the WaveGaze Environment', 'Select Environment']], 'the user chose this Python: installing into it comes first');
+    assert.deepEqual(started, ['python3 check', 'shared check']);
+    assert.deepEqual(updates, [{ key: 'pythonCommand', value: shared, target: 'global' }, { key: 'pythonCommand', value: undefined, target: 'workspace' }]);
+    await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+    assert.deepEqual((quickPickCalls[0].items as Array<{ label: string }>).map(({ label }) => label), ['WaveGaze environment', 'Other', '$(add) Create .venv and install packages', '$(folder) Browse...']);
+});
+
+test('after an update the shared environment gets only what it lacks, and is checked again', async (t) => {
+    const { storagePath, shared, started, spawnImpl } = sharedStorage(t, () => checkOutput(['wandas>=9'], false, [], true));
+    makeVenv(shared);
+    const { pythonEnvironment, warningButtons, updates, restore } = loadPythonEnvironmentModule({ storagePath, spawnImpl, currentPythonCommand: shared, warningAnswers: ['Install'] });
+    t.after(restore);
+    const reselected: string[] = [];
+    pythonEnvironment.onDidReselectPythonCommand(command => { reselected.push(command); });
+    await pythonEnvironment.checkAndPromptInstallDependencies(shared, statusItem() as never);
+    assert.deepEqual(warningButtons, [['Install', 'Select Environment']]);
+    assert.deepEqual(started, ['shared check', 'shared check', 'shared pip']);
+    assert.deepEqual([updates, reselected], [[], [shared]]);
+});
+
+test('two windows that create the shared environment at once: one makes it, the other says that it is on its way', async (t) => {
+    const { storagePath, shared, started, spawnImpl } = sharedStorage(t, () => checkOutput(['numpy>=2.0.2'], true));
+    // pip ends once the other window was told, so that it always asks while this one works.
+    const slowPip = (...spawnArgs: unknown[]): FakeProcess => ((spawnArgs[1] as string[])[1] === 'pip' ? fakeProcess((proc) => {
+        started.push('shared pip');
+        const end = (left: number): void => { if (infoMessages.length || !left) proc.emit('close', 0); else setTimeout(end, 5, left - 1); };
+        end(400);
+    }) : spawnImpl(...spawnArgs));
+    const { pythonEnvironmentModule, pythonEnvironment: first, updates, infoMessages, restore } = loadPythonEnvironmentModule({ storagePath, spawnImpl: slowPip, showQuickPickResult: { action: 'shared' }, platform: 'linux' });
+    t.after(restore);
+    const second = new pythonEnvironmentModule.PythonEnvironment(EXTENSION_PATH, storagePath, 'linux');
+    await Promise.all([first, second].map(window => window.selectPythonEnvironment(statusItem() as never)));
+    assert.equal(started.filter(command => command.endsWith(' venv')).length, 1);
+    assert.deepEqual(updates, [{ key: 'pythonCommand', value: shared, target: 'global' }]);
+    assert.equal(infoMessages.filter(message => message.startsWith('The Python environment is being created already')).length, 1);
+});
+
+test('while another window works on the shared environment, this one installs nothing into it, and takes it up when it is ready', async (t) => {
+    const cases = [
+        { missing: [], workspacePythonCommand: undefined, took: { updates: [], reselected: 1 } },
+        { missing: [], workspacePythonCommand: '.venv', took: { updates: ['global', 'workspace'], reselected: 0 } },
+        // Another Python chosen while this window waited stays, in the user settings or the workspace's.
+        { missing: [], workspacePythonCommand: undefined, meanwhile: { currentPythonCommand: '/usr/bin/python3' }, took: { updates: [], reselected: 0 } },
+        { missing: [], workspacePythonCommand: '.venv', meanwhile: { workspacePythonCommand: '/usr/bin/python3' }, took: { updates: [], reselected: 0 } },
+        // The setup in the other window failed: this one keeps what it has.
+        { missing: ['numpy>=2.0.2'], workspacePythonCommand: '.venv', took: { updates: [], reselected: 0 } },
+    ];
+    for (const { missing, workspacePythonCommand, meanwhile, took } of cases) {
+        const { root, storagePath, shared, started, spawnImpl } = sharedStorage(t, () => checkOutput(missing));
+        makeVenv(shared);
+        writeFileSync(`${shared}.lock`, 'another-computer\n1');
+        const options = { storagePath, spawnImpl, workspaceFolderRoot: root, currentPythonCommand: shared, workspacePythonCommand, showQuickPickResult: { action: 'shared' } };
+        const { pythonEnvironment, infoMessages, updates, restore } = loadPythonEnvironmentModule(options);
+        let reselected = 0;
+        pythonEnvironment.onDidReselectPythonCommand(() => { reselected++; });
+        try {
+            await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+            assert.equal(await pythonEnvironment.installOptionalPackage('sounddevice'), false);
+            assert.deepEqual(infoMessages, [
+                'The Python environment is being created already, perhaps in another window. It is used here too when it is ready.',
+                'Packages are being installed into the WaveGaze environment already, perhaps from another window. Try again when that is done.',
+            ]);
+            assert.deepEqual([started, updates, reselected], [[], [], 0], 'nothing while it is held');
+            Object.assign(options, meanwhile);
+            rmSync(`${shared}.lock`);
+            for (let index = 0; index < 300 && !started.length; index++) { await new Promise(resolve => setTimeout(resolve, 10)); }
+            await settle();
+            assert.deepEqual({ updates: updates.map(({ target }) => target), reselected }, took);
+            options.currentPythonCommand = shared;
+            assert.equal(await pythonEnvironment.installOptionalPackage('sounddevice'), true);
+            assert.deepEqual([started, existsSync(`${shared}.lock`)], [['shared check', 'shared pip'], false]);
+        } finally {
+            restore();
+        }
+    }
+});
+
+test('a cancelled creation of the shared environment leaves nothing behind and can be repeated', async (t) => {
+    const { storagePath, shared, spawnImpl } = sharedStorage(t, () => checkOutput(['numpy>=2.0.2'], true));
+    const hanging = loadPythonEnvironmentModule({ storagePath, showQuickPickResult: { action: 'shared' }, cancelProgress: true, platform: 'linux', spawnImpl: partialVenvSpawn('hang') });
+    try {
+        await hanging.pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+        assert.deepEqual([existsSync(shared), existsSync(`${shared}.lock`), hanging.updates], [false, false, []]);
+        assert.deepEqual(hanging.infoMessages, ['Installing the Python packages was cancelled.']);
+    } finally {
+        hanging.restore();
+    }
+    const again = loadPythonEnvironmentModule({ storagePath, showQuickPickResult: { action: 'shared' }, platform: 'linux', spawnImpl });
+    t.after(again.restore);
+    await again.pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+    assert.deepEqual(again.updates, [{ key: 'pythonCommand', value: shared, target: 'global' }]);
+});
+
+test('a chosen environment that is gone is replaced by the shared one, made with the system\'s Python', async (t) => {
+    const { storagePath, shared, started, spawnImpl } = sharedStorage(t, command => (command.startsWith('python') ? checkOutput(['numpy>=2.0.2'], true) : null));
+    const { pythonEnvironment, warningButtons, updates, restore } = loadPythonEnvironmentModule({ storagePath, spawnImpl, currentPythonCommand: '/gone', warningAnswers: [CREATE_SHARED], platform: 'linux' });
+    t.after(restore);
+    await pythonEnvironment.checkAndPromptInstallDependencies('/gone', statusItem() as never);
+    for (let index = 0; index < 100 && !updates.length; index++) { await new Promise(resolve => setTimeout(resolve, 10)); }
+    assert.equal(warningButtons[0][0], CREATE_SHARED);
+    assert.deepEqual(started.slice(2), ['python3 check', 'python3 venv', 'shared pip']);
+    assert.deepEqual(updates, [{ key: 'pythonCommand', value: shared, target: 'global' }]);
+});
+
+test('a chosen `python` that is not there leaves `python3` untried, so the shared environment is offered; with both tried it is not', async (t) => {
+    const { storagePath, spawnImpl } = sharedStorage(t, () => null);
+    for (const [currentPythonCommand, offered] of [['python', true], [undefined, false]] as const) {
+        const { pythonEnvironment, warningButtons, restore } = loadPythonEnvironmentModule({ storagePath, spawnImpl, currentPythonCommand, platform: 'linux' });
+        try {
+            await pythonEnvironment.checkAndPromptInstallDependencies(pythonEnvironment.getPythonCandidates(), statusItem() as never);
+            await settle();
+            assert.equal(warningButtons[0].includes(CREATE_SHARED), offered, String(currentPythonCommand));
+        } finally {
+            restore();
+        }
+    }
+});
+
+test('an environment that is complete stays when VS Code cannot save the setting, and the message says that', async (t) => {
+    const cases = [
+        { action: 'shared', settingsNotWritten: 'global' },
+        { action: 'shared', settingsNotWritten: 'workspace' },
+        { action: 'create-venv', settingsNotWritten: 'workspace' },
+    ] as const;
+    for (const { action, settingsNotWritten } of cases) {
+        const { root, storagePath, shared, spawnImpl } = sharedStorage(t, () => checkOutput(['numpy>=2.0.2'], true));
+        const { pythonEnvironment, errorMessages, infoMessages, restore } = loadPythonEnvironmentModule({
+            storagePath, spawnImpl, settingsNotWritten, workspaceFolderRoot: root, workspacePythonCommand: 'python3', showQuickPickResult: { action }, platform: 'linux',
+        });
+        const made = action === 'shared' ? shared : path.join(root, '.venv'), name = action === 'shared' ? 'WaveGaze environment' : made;
+        try {
+            await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+            await settle();
+            assert.deepEqual(errorMessages, [`The environment is ready (${name}), but it is not selected, because VS Code could not save the setting: Unable to write into settings.json`]);
+            assert.deepEqual([infoMessages, existsSync(made), existsSync(`${shared}.lock`)], [[], true, false], `${action} ${settingsNotWritten}`);
+        } finally {
+            restore();
+        }
+    }
+});
+
+test('a Python that writes the environment to another place (Microsoft Store) is named as the reason', async (t) => {
+    const { storagePath, shared } = sharedStorage(t, () => null);
+    const { pythonEnvironment, errorMessages, updates, restore } = loadPythonEnvironmentModule({
+        storagePath, showQuickPickResult: { action: 'shared' }, platform: 'linux',
+        spawnImpl: () => fakeProcess((proc) => { proc.stdout.emit('data', Buffer.from(checkOutput([]))); proc.emit('close', 0); }),
+    });
+    t.after(restore);
+    await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+    assert.equal(errorMessages.length, 1);
+    assert.ok(errorMessages[0].startsWith(`This Python wrote the environment to another place than ${shared}`));
+    assert.deepEqual(updates, []);
 });

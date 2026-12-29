@@ -18,6 +18,8 @@ import { createTrendDiff, createTrendFigure, hasSpread, trendDiffSpec, trendLane
 import { frequencyText, levelText, signedText } from '../../../shared/utils/numberText';
 import type { HostInboundMessage } from '../common/hostMessaging';
 import { estimateText } from '../common/estimateText';
+import { faultText } from '../common/fileFaults';
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 
 /** How often a running update is asked how far it is. */
 const STATUS_MS = 500;
@@ -92,6 +94,14 @@ export function trendNotes(strings: UiStrings, trend: SummaryTrendResult, absent
     return [left, examples && fillTemplate(strings.trendExamples, { list: examples })].filter(Boolean).join('\n');
 }
 
+/** The recordings that failed, each by its name with why; how many more there are than are named. */
+export function failuresHtml(strings: UiStrings, trend: Pick<SummaryTrendResult, 'failed' | 'failures'>): string {
+    const more = trend.failed - trend.failures.length;
+    // (Python's texts start with the error's type.)
+    return trend.failures.map(({ path, reason }) => `<li title="${escapeHtml(reason)}">${escapeHtml(path)}: ${escapeHtml(faultText(reason.replace(/^\w+(?:Error|Exception): /u, ''), strings))}</li>`).join('')
+        + (more > 0 ? `<li>${escapeHtml(fillTemplate(strings.trendFailuresMore, { n: more }))}</li>` : '');
+}
+
 /** A distance from usual is of level differences (a recording's dB − the usual's dB): a ratio, no reference to name. */
 const DISTANCE_DB = 'dB';
 
@@ -122,6 +132,11 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const box = part('[data-trend]');
     const state = part('[data-trend-state]');
     const notes = part('[data-trend-notes]');
+    const failures = part('[data-trend-failures]'), failuresList = part('[data-trend-failures-list]');
+    const writeFailures = (trend: SummaryTrendResult | null): void => {
+        failures.hidden = !trend?.failures.length;
+        failuresList.innerHTML = trend ? failuresHtml(strings, trend) : '';
+    };
     const empty = part('[data-trend-empty]');
     const host = part('[data-trend-figure]');
     const update = part<HTMLButtonElement>('[data-action="trend-update"]');
@@ -317,6 +332,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         // While an update runs the state line is its progress (the view opened again during one).
         if (!keep && !updating) say(planText(strings, plan));
         notes.textContent = trendNotes(strings, trend, plan.absent, narrowed);
+        writeFailures(trend);
         const drawn = trendLanes(trend.lines).length > 0;
         empty.hidden = drawn;
         empty.textContent = drawn ? '' : trend.rows === 0 ? strings.trendNoSummary : strings.trendNoLine;
@@ -462,6 +478,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
                 showPicked();
                 showLegend([]);
                 notes.textContent = '';
+                writeFailures(null);
                 empty.hidden = true;
             }
             if (!updating) reread();

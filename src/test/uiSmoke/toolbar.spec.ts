@@ -29,7 +29,7 @@ async function folderListed(page: Page) {
 }
 
 /**
- * The recordings asked for are read. Until then the browser host answers another set or file with "Preparing…" and opens
+ * The recordings asked for are read. Until then the browser host answers another file with "Preparing…" and opens
  * nothing (staticHost.ts `loading`), so a press made earlier is lost. Its file button is off for just as long. Call this
  * once a track or the line of the set pressed last is on the page: right after the press the reading has not begun.
  */
@@ -38,9 +38,8 @@ async function recordingsRead(page: Page) {
         + 'Rule: the file button is off exactly while the browser host reads (staticHost.ts `loading`). Fix: loadBatch() sets both back when a batch ends').toBeEnabled();
 }
 
-/** Another sample set, from the Add menu, once the last one is read. */
+/** Another sample set, from the Add menu, whether or not the last one is read: it takes its place. */
 async function openNextSet(page: Page, id: string) {
-    await recordingsRead(page);
     const menu = page.locator('#add-menu');
     await menu.locator('summary').click();
     await menu.locator(`[data-sample-set="${id}"]`).click();
@@ -919,7 +918,7 @@ test('a track without decoded audio shows ▶ ■ as unavailable and says why', 
 });
 
 const ROW_RULE = 'Rule: the Tracks\' and Compare\'s toolbar is one row of the conditions that apply to the arrangement on screen, with the lanes\' readouts at its end: one line from 900 px of its own width, two at most below, three in a narrow panel; what has no room waits in its one "…" menu, never out of reach (docs/display-rules.md R13).';
-const ROW_FIX = 'Fix: src/webview/runtime/common/toolbarHtml.ts (data-for, data-keep, toolbarLines), conditionRow.ts (layout) and comparisonDocument.ts (#toolbar, .tb-conds)';
+const ROW_FIX = 'Fix: src/webview/runtime/common/toolbarHtml.ts (data-for, data-keep, toolbarLines), conditionRow.ts (layout) and toolbarStyles.ts (#toolbar, .tb-conds)';
 /** The row as a person sees it: the conditions in it and in the menu, the lines its controls and readouts stand on, and any of them cut by the row's edge or lying over another. */
 const rowSeen = (page: Page) => page.evaluate(() => {
     const bar = document.getElementById('toolbar')!;

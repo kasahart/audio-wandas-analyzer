@@ -145,15 +145,6 @@ function loadActivation(options: {
         if (request === '../testing/workspaceTests') {
             return { registerWorkspaceTests: () => { throw new Error('workspace tests unavailable'); } };
         }
-        if (request === '../shared/utils/startupDebug') {
-            return {
-                getDebugStartupBehavior: () => ({
-                    closePanelOnStartup: false,
-                    autoOpenDebugTarget: false,
-                    autoSelectAllDirectoryFiles: false,
-                }),
-            };
-        }
         if (request === '../webview/panels/ComparisonPanel') { return { ComparisonPanel: {} }; }
         if (options.analysisRevision !== undefined && request === './calibrationStore') {
             const real = originalLoad.call(this, request, parent, isMain) as typeof import('../extension/calibrationStore');
@@ -237,7 +228,7 @@ function loadActivation(options: {
     console.error = () => {};
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const extensionModule = require('../extension/index') as {
-        activate(context: { extensionPath: string; extensionUri: { fsPath: string }; subscriptions: Array<{ dispose(): void }> }): void;
+        activate(context: { extensionPath: string; extensionUri: { fsPath: string }; globalStorageUri: { fsPath: string }; subscriptions: Array<{ dispose(): void }> }): void;
     };
     return {
         state,
@@ -252,6 +243,7 @@ function loadActivation(options: {
         activate: () => extensionModule.activate({
             extensionPath: '/tmp/audio-wandas-analyzer',
             extensionUri: { fsPath: '/tmp/audio-wandas-analyzer' },
+            globalStorageUri: { fsPath: '/tmp/audio-wandas-analyzer-storage' },
             subscriptions: [],
         }),
         changeConfiguration: (section: string) => listeners.configuration?.({
@@ -281,7 +273,6 @@ test('activation registers the commands and welcome view without starting Python
 
         assert.deepEqual(harness.state.registeredCommandIds, [
             'audioWandasAnalyzer.analyzeFile',
-            'audioWandasAnalyzer.analyzeDebugFile',
             'audioWandasAnalyzer.analyzeThisTarget',
             'audioWandasAnalyzer.openSamples',
             'audioWandasAnalyzer.selectPythonEnvironment',

@@ -40,7 +40,6 @@ export const GUI_TRIGGERABILITY_SCOPED_COMMAND_IDS = [
 ] as const;
 
 export const GUI_TRIGGERABILITY_EXCLUDED_COMMAND_IDS = [
-    'audioWandasAnalyzer.analyzeDebugFile',
 ] as const;
 
 export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
@@ -242,7 +241,7 @@ export const GUI_TRIGGERABILITY_SCOPED_SHORTCUTS = [
     'Arrows (frame handle)',
     'Double-click (resize edge)',
     'Arrows (resize edge)',
-    'Delete',
+    'Delete / Backspace',
     'Delete (step chip)',
     'Drag (step chip)',
     'M (step chip)',
@@ -304,7 +303,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
             'Enter',
             'T',
             'M',
-            'Delete',
+            'Delete / Backspace',
         ],
         regressionLayers: ['node:test', 'ui-smoke'],
     },

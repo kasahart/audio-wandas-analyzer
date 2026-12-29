@@ -2,10 +2,9 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { fillTemplate, getStrings } from '../shared/i18n/strings';
 import { userErrorText } from '../shared/protocol/backendProtocol';
-import { getDebugStartupBehavior } from '../shared/utils/startupDebug';
 import { AnalysisOrchestrator } from './analysisOrchestrator';
 import { ExportFlows } from './exportFlows';
-import { autoOpenDebugTarget, registerExtensionContributions } from './extensionContributions';
+import { registerExtensionContributions } from './extensionContributions';
 import { PanelController } from './panelController';
 import { ComparisonPanel } from '../webview/panels/ComparisonPanel';
 import { PythonEnvironment, setStatusBarImporting } from './pythonEnvironment';
@@ -28,7 +27,7 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
     const perfChannel = vscode.window.createOutputChannel('WaveGaze Audio Analyzer (perf)');
     const logPerf = (line: string): void => { perfChannel.appendLine(line); };
     const logChannel = vscode.window.createOutputChannel('WaveGaze Audio Analyzer', { log: true });
-    const pythonEnvironment = new PythonEnvironment();
+    const pythonEnvironment = new PythonEnvironment(context.extensionPath, context.globalStorageUri.fsPath);
     const pythonStatusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 10);
     pythonStatusBarItem.command = 'audioWandasAnalyzer.selectPythonEnvironment';
     const updateStatusBarVisibility = (): void => {
@@ -216,18 +215,6 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
         registerWorkspaceTests(context);
     } catch {
         // The compiler-backed workspace test provider is development-only and is not packaged in the VSIX.
-    }
-
-    const startupBehavior = getDebugStartupBehavior(process.env);
-    if (startupBehavior.closePanelOnStartup) {
-        void vscode.commands.executeCommand('workbench.action.closePanel');
-    }
-    if (startupBehavior.autoOpenDebugTarget) {
-        void autoOpenDebugTarget(
-            context,
-            panelController,
-            startupBehavior.autoSelectAllDirectoryFiles,
-        );
     }
 
     pythonEnvironment.setStatusBarNormal(pythonStatusBarItem, pythonEnvironment.interpreterLabel());

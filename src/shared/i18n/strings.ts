@@ -53,6 +53,12 @@ export interface UiStrings {
     recordingStoppedReplaced: string;
     recordingInterrupted: string;
     recordingLeft: string;
+    recordingCut: string;
+    recordingNoRoom: string;
+    recordingNotWritten: string;
+    recordingDropAsk: string;
+    recordingDropSave: string;
+    recordingDrop: string;
     recordingLimitReached: string;
     recordingCancelled: string;
     recordingDenied: string;
@@ -135,7 +141,6 @@ export interface UiStrings {
     toolbarZoomLabel: string;
     btnZoomReset: string;
     toolbarExportLabel: string;
-    heightTrackLabel: string;
     heightSpectrumLabel: string;
     btnOpenRecipe: string;
     recipeOpened: string;
@@ -157,12 +162,10 @@ export interface UiStrings {
     offsetEditAriaLabel: string;
     analysisFailed: string;
     cursorHelpKeys: string;
-    canvasOutOfRange: string;
     spectrumNoData: string;
     spectrumAnalysisWindow: string;
     spectrumAnalysisWindowPerTrack: string;
     spectrogramLoading: string;
-    spectrogramNone: string;
     spectrogramFailed: string;
     /** Summaries of the backend error kinds; the backend's own text follows as the detail. */
     errorAnalysisSettings: string;
@@ -176,10 +179,13 @@ export interface UiStrings {
     reanalyzingStft: string;
     /** A lane whose file changed on disk after it was analysed: nothing more is asked of it until it is analysed again. */
     sourceChangedLane: string;
-    /** A row whose answers are over what the backend keeps: it draws nothing and says so. */
+    /** A row's lane whose samples or levels found no room, in memory or on disk, beside the other rows': it draws nothing and says so. */
     rowTooLarge: string;
     /** A row's spectrogram lane of a recording shorter than the STFT's window (the FFT size was set for longer ones). */
     rowTooShort: string;
+    /** A row's spectrogram lane whose STFT, with the settings given in ⚙, does not fit in the memory: what to choose. */
+    rowNoMemory: string;
+    rowNoMemoryOverlap: string;
     /** A row's picture the figure service could not draw, in the rows' shared readout. */
     rowDrawFailed: string;
     reanalyzeChanged: string;
@@ -222,9 +228,9 @@ export interface UiStrings {
     entryBaseGroup: string;
     entryBase: string;
     trackNoAudio: string;
-    /** The entry CSV's column of what the base group left out of its set, with why. */
-    entryCsvGroupLeft: string;
     entrySourceGone: string;
+    /** A browser's read of a file that was written, moved or taken away after it was opened. */
+    browserFileChanged: string;
     entryFolderLevel: string;
     comparePlay: string;
     stepNeedBelow: string;
@@ -343,7 +349,6 @@ export interface UiStrings {
     stepReferenceSet: string;
     stagePairBase: string;
     stageVsBase: string;
-    stageBaseLane: string;
     entryBatchNoBase: string;
     entryBatchEvents: string;
     stageNeedBaseFile: string;
@@ -363,7 +368,6 @@ export interface UiStrings {
     stepNeedFrame: string;
     stepNeedSound: string;
     stepFailedOn: string;
-    stepNeedOverlap: string;
     stepAfterBroken: string;
     stepOctaveBroken: string;
     entryChainBroken: string;
@@ -377,14 +381,6 @@ export interface UiStrings {
     dsValue: string;
     dsGroup: string;
     dsGroupNone: string;
-    dsFromCsv: string;
-    dsFromSound: string;
-    /** `{label}`: the rows' level reference as wandas names it ("dBFS", "dB SPL re 20 µPa"), plain "dB" when they differ. */
-    dsLeq: string;
-    dsPeak: string;
-    dsCrest: string;
-    dsBand: string;
-    dsNotComputed: string;
     dsRows: string;
     condsLabel: string;
     condSort: string;
@@ -410,6 +406,8 @@ export interface UiStrings {
     dsCsvRead: string;
     dsUnmatched: string;
     hintUnmatched: string;
+    dsNotListed: string;
+    hintNotListed: string;
     dsUnreadable: string;
     hintUnreadable: string;
     dsExcluded: string;
@@ -423,6 +421,19 @@ export interface UiStrings {
     dsReasonAmbiguous: string;
     dsListSeparator: string;
     dsMoreCandidates: string;
+    /** Why a CSV of values could not be read (csvDiagnostics.ts CsvFault). */
+    csvFaultNotCsv: string;
+    csvFaultTooLarge: string;
+    csvFaultNotUtf8: string;
+    csvFaultEmpty: string;
+    csvFaultTooManyColumns: string;
+    csvFaultUnnamedColumn: string;
+    csvFaultRepeatedColumn: string;
+    csvFaultAfterQuote: string;
+    csvFaultQuoteInside: string;
+    csvFaultOpenQuote: string;
+    csvFaultNoRows: string;
+    csvFaultNoNumbers: string;
     csvColumnsMismatch: string;
     csvColumnsHintExtra: string;
     csvColumnsHintMissing: string;
@@ -431,6 +442,14 @@ export interface UiStrings {
     dsReasonRepeated: string;
     dsReasonNoRow: string;
     dsReasonUnreadable: string;
+    /** Why a recording could not be read, where the host's text is one the app knows (fileFaults.ts). */
+    faultHeader: string;
+    faultEmpty: string;
+    faultGone: string;
+    faultPermission: string;
+    faultChanged: string;
+    dsReasonTable: string;
+    dsReasonTableDetail: string;
     dsCsvRow: string;
     dsReason: string;
     dsComputing: string;
@@ -438,7 +457,6 @@ export interface UiStrings {
     figureAnalysing: string;
     figureDrawing: string;
     figureBefore: string;
-    dsUncomputed: string;
     dsRowSlot: string;
     dsSlotCompare: string;
     dsSlotOut: string;
@@ -485,7 +503,6 @@ export interface UiStrings {
     dsCh: string;
     dsCancel: string;
     dsProbing: string;
-    dsDistMax: string;
     dsUnitRecording: string;
     dsDistCountAxis: string;
     dsDistCsvAxis: string;
@@ -497,15 +514,12 @@ export interface UiStrings {
     dsDistDots: string;
     dsDistMany: string;
     dsDistNoteJoin: string;
-    dsDistNotComputed: string;
     dsDistEmpty: string;
     /** The conditions leave no recording of the folder, and the button that takes them all off. */
     dsNoneLeft: string;
     dsFiltersClear: string;
     hintFiltersClear: string;
     dsDistGroups: string;
-    /** Rows whose level is of another reference than the value axis's: left off it. */
-    dsDistApart: string;
     dsDistAll: string;
     /** The value select with no CSV column of numbers; the distribution's place with no CSV, or none of its columns of numbers. */
     dsValueNone: string;
@@ -536,12 +550,15 @@ export interface UiStrings {
     stageLeftOtherReference: string;
     /** After the name of a recording drawn on no line because it could not be computed (a region past its end). */
     stageLeftFailed: string;
+    stageLeftFailedWhy: string;
     /** The comparison panel when no recording could be computed for the step (each failed for good). */
     stageNothingComputed: string;
     stageNothingComputedWhy: string;
     stageRegionEnd: string;
     stageTooShort: string;
     stageRegionOutside: string;
+    /** The steps of a long recording need more memory than is free: told before they are computed. */
+    stageNoMemory: string;
     stageNoOverlap: string;
     /** Why no recording has a value of a sharpness: each ends before {s} s. */
     stageUnsettled: string;
@@ -581,11 +598,7 @@ export interface UiStrings {
     dsBatchGo: string;
     dsBatchSaved: string;
     hintExportNotes: string;
-    dsDistLabel: string;
-    dsDistBack: string;
     dsDistPicked: string;
-    dsComputeRest: string;
-    dsLegendBaseMedian: string;
     dsBaseAuto: string;
     dsBaseGroupMedian: string;
     dsBaseSet: string;
@@ -648,8 +661,6 @@ export interface UiStrings {
     axisSpecificRoughness: string;
     axisLevelOf: string;
     axisBand: string;
-    /** The entry strip's row axis: the table's rows, counted down from the top. */
-    axisEntryRows: string;
     axisBark: string;
     axisQuefrency: string;
     axisCepstrum: string;
@@ -661,6 +672,8 @@ export interface UiStrings {
     stageNoDelta: string;
     /** A plot's readout where the pointer is over a gap of the line and no point with a value is within reach (R7): answered, no value; a blank readout is a read still on its way. */
     plotNoValue: string;
+    /** After a value read on the spectrogram of a long recording: it is the largest of a stretch ({span}) of it. */
+    plotLargestIn: string;
     stageTooLarge: string;
     /** A figure that did not fit beside the others being computed, asked twice. */
     stageBusy: string;
@@ -757,9 +770,6 @@ export interface UiStrings {
     deltaPair: string;
     axisTime: string;
     axisTriggerTime: string;
-    legendHeadline: string;
-    legendLeak: string;
-    legendLine: string;
     stepNeedAbove: string;
     stepNeedInteger: string;
     stepNeedValue: string;
@@ -815,13 +825,9 @@ export interface UiStrings {
     helpCompareLayoutKey: string;
     helpCompareLayout: string;
     helpCompareDiff: string;
-    ariaWaveformCanvas: string;
-    ariaSpectrogramCanvas: string;
     /** A Tracks row's one canvas on the Figure path: its waveform over its spectrogram. */
     ariaRowCanvas: string;
     ariaStageOverlayCanvas: string;
-    ariaStageDiffCanvas: string;
-    ariaStageLaneCanvas: string;
     ariaResizeTrackHeight: string;
     ariaResizeSpectrumHeight: string;
     ariaResizeSidebar: string;
@@ -835,6 +841,9 @@ export interface UiStrings {
     clipBadgeTitle: string;
     clipBadgePossibleTitle: string;
     clipBadgeOverTitle: string;
+    /** The mark of a file that ends before the length its header says, on its row and its track. */
+    cutBadge: string;
+    cutBadgeTitle: string;
     peakLabel: string;
     calibrationBadgeUncalibratedHint: string;
     calibrationBadgeRawHint: string;
@@ -845,8 +854,6 @@ export interface UiStrings {
     calibrationButtonLabel: string;
     calibrationButtonTitle: string;
     calibrationButtonAria: string;
-    calibrationOverlayIncompatible: string;
-    stageTooManyReferences: string;
     btnFollowCursorTitle: string;
     btnLinkScales: string;
     /** Arms the next plain drag on a track to zoom into its box (a plain drag there places what is listened to). */
@@ -1072,6 +1079,8 @@ export interface UiStrings {
     tilesCannotPlay: string;
     tilesNothingShown: string;
     nothingInFrame: string;
+    /** The recording ({name}) to go on with has no sound where the other one was: it is played from the start. */
+    nothingAtThisTime: string;
     tileLengthUnknown: string;
     /** The frame ▶ plays of every tile ({frame}: its stretch and band), on the button that takes it away. */
     /** What the mouse does on a tile, beside hintPictureDrag. */
@@ -1132,6 +1141,8 @@ export interface UiStrings {
     trendNoteUntimed: string;
     trendNoteSilent: string;
     trendNoteFailed: string;
+    trendFailures: string;
+    trendFailuresMore: string;
     trendNoteSourceChanged: string;
     trendNoteInvalid: string;
     trendNoteBandsDiffer: string;
@@ -1223,15 +1234,12 @@ export interface UiStrings {
     exportPngPartial: string;
     exportCsvBusy: string;
     exportCsvDone: string;
-    /** {count} channels the export had to leave out, named in {names}. */
-    exportCsvOmitted: string;
     ariaSpecZoomIn: string;
     ariaSpecZoomOut: string;
     ariaSpecZoomReset: string;
     btnSpecZoomReset: string;
     specRangeTitle: string;
     waveRangeAxisAmplitude: string;
-    waveRangeErrorTooNarrow: string;
     specRangeMin: string;
     specRangeMax: string;
     specRangeAuto: string;
@@ -1302,10 +1310,7 @@ export interface UiStrings {
     hintRowDrag: string;
     hintPictureDrag: string;
     hintSpectrumPlot: string;
-    hintWaveformAmplitudeAxis: string;
-    hintSpectrogramFrequencyAxis: string;
     hintSpectrogramColorbar: string;
-    hintSpectrumKeys: string;
     hintSpecAuto: string;
     hintSpecNFft: string;
     hintSpecOverlap: string;
@@ -1333,7 +1338,6 @@ export interface UiStrings {
     pairTooShortHint: string;
     pairOtherUnitHint: string;
     pairPhaseLabel: string;
-    pairCoherenceLabel: string;
     pairSectionTitle: string;
     pairFigureName: string;
     pairWaiting: string;
@@ -1346,6 +1350,7 @@ export interface UiStrings {
     pyTooltipMissingDeps: string;
     pyTooltipMissingInterpreter: string;
     pyTooltipNoInterpreterRuns: string;
+    pyTooltipTooOld: string;
     pyTooltipPipUnavailable: string;
     pyTooltipCheckFailed: string;
     pyTooltipImporting: string;
@@ -1366,14 +1371,26 @@ export interface UiStrings {
     pyInterpreterNotFound: string;
     /** No candidate interpreter ran; {tried} lists each with why (pyCandidateNotFound, pyCandidateFailed). */
     pyNoInterpreterRuns: string;
+    /** As pyNoInterpreterRuns, where at least one ran but is older than {minimum} (listed as "Python 3.10.12"). */
+    pyTooOld: string;
     pyCandidateNotFound: string;
     pyCandidateFailed: string;
     pyPipUnavailable: string;
     pyCheckFailed: string;
     pyMissingPackages: string;
+    /** As pyMissingPackages, where {installed} is newer than the app works with and an install would replace it. */
+    pyReplacesPackages: string;
     pyExternallyManaged: string;
     pyBtnInstall: string;
-    pyBtnCreateVenv: string;
+    pyBtnCreateShared: string;
+    pyBtnUseShared: string;
+    /** The extension's own environment, used for every folder. */
+    pySharedName: string;
+    pyPickSharedDescription: string;
+    pyPickCreateSharedDetail: string;
+    pySharedBusy: string;
+    pySharedInstalling: string;
+    pyVenvMoved: string;
     pyBtnSelect: string;
     pyBtnShowLog: string;
     pyBtnOpenBrowser: string;
@@ -1381,6 +1398,8 @@ export interface UiStrings {
     pyCreateVenvProgress: string;
     pyInstallSucceeded: string;
     pyInstallFailed: string;
+    /** The environment {path} is complete, but VS Code did not write the setting that selects it. */
+    pyNotStored: string;
     pyInstallTimedOut: string;
     pyInstallCancelled: string;
     pyVenvFailed: string;
@@ -1411,8 +1430,6 @@ export interface UiStrings {
     /** The guide that says what to record so the samples' features work on one's own recordings, and its address. */
     ownDataGuide: string;
     ownDataGuideUrl: string;
-    debugPathNotConfigured: string;
-    debugPathNotFound: string;
     analysisProgressTitle: string;
     calibrationNoPanel: string;
     calibrationNoChannels: string;
@@ -1467,7 +1484,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingNeedsSounddevice: 'Recording needs the Python package sounddevice in {command}. Analysis does not need it.',
         recordingNeedsPortAudio: 'Recording needs the PortAudio library, which sounddevice uses. On Ubuntu: sudo apt install libportaudio2',
         recordingInstall: 'Install sounddevice',
-        recordingNotSaved: 'No place to save was chosen, so the recording was not kept.',
+        recordingNotSaved: 'The recording was dropped.',
         recordingSaveLabel: 'Save recording',
         recordingElsewhere: 'Another Audio Analyzer panel is recording. Stop or cancel that recording first.',
         recordingGaps: ' The input dropped {count} block(s) that were not taken in time, so the take has gaps there.',
@@ -1475,6 +1492,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingStoppedReplaced: 'Something else was opened in the panel, so recording stopped. ',
         recordingInterrupted: 'Recording was cut off, because Python stopped. What had been recorded until then is kept. ',
         recordingLeft: 'An earlier recording had been cut off before it was saved. ',
+        recordingCut: 'Recording was cut off, because its temporary file could not be written ({reason}). What had been recorded until then is kept. ',
+        recordingNoRoom: 'Nothing was recorded, because the temporary file could not be written ({reason}).',
+        recordingNotWritten: 'The recording could not be saved as {path}: {reason}. It is still kept: choose another place.',
+        recordingDropAsk: 'The recording ({time}) is not saved yet. Drop it?',
+        recordingDropSave: 'Choose where to save…',
+        recordingDrop: 'Drop the recording',
         recordingLimitReached: 'The recording reached the browser version\'s size limit and stopped. ',
         recordingCancelled: 'Recording cancelled.',
         recordingDenied: 'The browser did not allow the microphone. Allow it from the icon at the left of the address bar, then press Record again.',
@@ -1504,8 +1527,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserPythonStopped: 'Python: stopped (restarts when needed)',
         browserCleared: 'Worker cleared; audio memory released. Add short files.',
         browserRemoved: 'All tracks removed; audio memory released. Add short files.',
-        browserExported: 'Selected regions exported as PCM16 WAV.',
-        browserFolderOpened: 'Opened a folder with {count} readable files. Give files a role (0–3 on a row) or click ☐ on a row to show them as tracks.',
+        browserExported: 'Selected regions exported as WAV.',
+        browserFolderOpened: 'Opened a folder with {count} audio or CSV files. Give files a role (0–3 on a row) or click ☐ on a row to show them as tracks.',
         browserDropNoWav: 'Drop audio or CSV files to add them as tracks; use Open Folder for folders.',
         browserUnavailable: 'Only in the VS Code version: not available in the browser.',
 
@@ -1528,7 +1551,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         toolbarZoomLabel: 'Time',
         btnZoomReset: 'All',
         toolbarExportLabel: 'Export',
-        heightTrackLabel: 'Track',
         heightSpectrumLabel: 'Spectrum',
         btnOpenRecipe: 'Open recipe…',
         recipeOpened: 'Opened {name} in the step bar',
@@ -1549,12 +1571,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         offsetEditAriaLabel: 'Track offset in milliseconds',
         analysisFailed: 'Analysis failed: ',
         cursorHelpKeys: '← →: move cursor   Shift+←→: 100 ms step   Space: play/pause',
-        canvasOutOfRange: 'Cursor is outside this track',
         spectrumNoData: 'No track has data at the cursor position',
         spectrumAnalysisWindow: 'window',
         spectrumAnalysisWindowPerTrack: 'window differs per track (see the bands)',
         spectrogramLoading: 'Loading spectrogram...',
-        spectrogramNone: 'No spectrogram for this channel',
         spectrogramFailed: 'Spectrogram failed: {reason}',
         errorAnalysisSettings: "These settings don't fit this file (e.g. its length or sample rate). Review the settings, Recipe or region.",
         errorUnreadableFile: 'This file could not be read. Check that it exists and is a supported, undamaged audio or CSV file.',
@@ -1566,8 +1586,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         settingsApplyHint: 'These recompute when you press Apply; the display below changes as you type.',
         reanalyzingStft: 'Recomputing STFT…',
         sourceChangedLane: 'The file changed after it was analysed',
-        rowTooLarge: 'Too long to draw',
+        rowTooLarge: 'Not enough memory and disk space to draw this',
         rowTooShort: 'Shorter than the FFT size: choose a smaller one (⚙)',
+        rowNoMemory: 'Not enough memory for these settings: use the default analysis (⚙)',
+        rowNoMemoryOverlap: 'Not enough memory for these settings: use an overlap of {overlap}% (⚙)',
         rowDrawFailed: '— (could not be drawn)',
         reanalyzeChanged: 'Analyse again',
         reanalyzeChangedHint: 'The file changed on disk after it was analysed: analyse the tracks again',
@@ -1608,8 +1630,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         entryBaseGroup: 'Base group',
         entryBase: 'Base',
         trackNoAudio: 'No playback: this track has no decoded audio.',
-        entryCsvGroupLeft: 'Base group left out',
         entrySourceGone: 'The file is no longer listed',
+        browserFileChanged: 'The file was changed, moved or deleted after it was opened: open it again.',
         entryFolderLevel: 'Folder {n}',
         comparePlay: 'Play',
         stepNeedBelow: 'Must be below {max}',
@@ -1719,7 +1741,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepReferenceSet: '{op}: reference {reference}',
         stagePairBase: 'vs base',
         stageVsBase: 'Measured against the base: {file}',
-        stageBaseLane: 'Base (compared against): {file}',
         entryBatchEvents: 'A Recipe must end with a Frame, not with the trigger\'s events. Add their mean, transfer function or coherence (＋) to export it.',
         entryBatchNoBase: 'A step here compares each file with the base recording, so it cannot be exported for many files. Set its reference to a channel (…) first.',
         stageNeedBaseFile: 'This step compares each recording with the base recording: choose one recording as Base (a group cannot be Base)',
@@ -1739,7 +1760,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedFrame: '{op} cannot take the result before it. Move it or remove it.',
         stepNeedSound: '{op} measures a sound, and the result before it is a metric\'s values. Remove one of the two.',
         stepFailedOn: 'Failed on a file ({reason}). Change the step or remove it.',
-        stepNeedOverlap: 'its overlap must be 0 or 0.5: with another the time of each value is unknown',
         stepAfterBroken: 'The step before ({op}) cannot run, so this one cannot either.',
         stepOctaveBroken: "The steps cannot run, so the table's 1/3-octave values cannot be computed.",
         entryChainBroken: "The steps cannot run · the table keeps the previous chain's values",
@@ -1751,13 +1771,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsValue: 'Value',
         dsGroup: 'Group',
         dsGroupNone: 'None',
-        dsFromCsv: 'CSV columns',
-        dsFromSound: 'Computed from the sound',
-        dsLeq: 'Leq A-weighted{uncal} [{label}]',
-        dsPeak: 'Peak frequency [Hz]',
-        dsCrest: 'Crest factor [–]',
-        dsBand: '{band} band{uncal} [{label}]',
-        dsNotComputed: 'Not computed: press “Compute” first',
         dsRows: '{n} rows',
         condsLabel: 'Conditions of this arrangement',
         condSort: 'Sort',
@@ -1782,7 +1795,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCsvError: 'Could not read the CSV: {reason}',
         dsCsvRead: 'Read {name}: {matched} of {total} recordings matched',
         dsUnmatched: 'Unmatched {n}',
-        hintUnmatched: 'CSV rows and recordings that did not match, and recordings that could not be read',
+        hintUnmatched: 'CSV rows and recordings that did not match, and files of the folder that are no row of the table',
+        dsNotListed: 'Not listed {n}',
+        hintNotListed: 'Files of the folder that are no row of the table, and why',
         dsUnreadable: 'Unreadable {n}',
         hintUnreadable: 'Recordings that could not be read',
         dsExcluded: 'Excluded {n}',
@@ -1794,6 +1809,18 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonAmbiguous: 'Ambiguous',
         dsListSeparator: ', ',
         dsMoreCandidates: '{n} more',
+        csvFaultNotCsv: 'Pick a CSV or TSV file.',
+        csvFaultTooLarge: 'A CSV can be at most 20 MB, with 128 columns.',
+        csvFaultNotUtf8: 'Save it again as a UTF-8 CSV or TSV.',
+        csvFaultEmpty: 'The CSV is empty. It needs a header and rows of data.',
+        csvFaultTooManyColumns: 'A CSV can have at most 128 columns.',
+        csvFaultUnnamedColumn: 'A column has no name. Give every column a name in the header.',
+        csvFaultRepeatedColumn: 'Two columns have the same name. Give each its own.',
+        csvFaultAfterQuote: 'There is text after a closing quote. A quoted cell ends at its closing quote.',
+        csvFaultQuoteInside: 'There is a quote inside a cell that is not quoted. Put the whole cell in double quotes, and write each quote inside it as two.',
+        csvFaultOpenQuote: 'A quote is never closed. Check the double quotes in the CSV.',
+        csvFaultNoRows: 'There are no rows of data under the header.',
+        csvFaultNoNumbers: 'No column can be read as numbers. Write decimals with "." and no thousands separators.',
         csvColumnsMismatch: 'Data row {row} (line {lines} of the file) has {actual} columns, but the header (line {header}) has {expected}.',
         csvColumnsHintExtra: 'Look for a delimiter at the end of the row, or a {delimiter} inside a cell that is not in double quotes.',
         csvColumnsHintMissing: 'Keep a delimiter for every empty value, so the row has as many columns as the header.',
@@ -1802,13 +1829,19 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonRepeated: 'Repeated, not used',
         dsReasonNoRow: 'No CSV row',
         dsReasonUnreadable: 'Unreadable',
+        faultHeader: 'Its start is damaged, or it is not the format its extension says.',
+        faultEmpty: 'The file is empty (0 bytes).',
+        faultGone: 'The file is no longer there (moved or deleted).',
+        faultPermission: 'There is no permission to read the file.',
+        faultChanged: 'The file was changed while it was read.',
+        dsReasonTable: 'A table of values',
+        dsReasonTableDetail: 'A CSV recording has evenly spaced times in seconds in its first column and numbers in every other one. To use these values: Add, then "A CSV of values".',
         dsCsvRow: 'CSV row {n}',
         dsReason: 'Reason',
         dsComputing: 'Computing {done} / {n}',
         figureAnalysing: 'analysing {left} of {n} recordings',
         figureDrawing: 'drawing',
         figureBefore: 'Conditions before · {doing}',
-        dsUncomputed: 'Not computed {n} ch',
         dsRowSlot: 'Role: 0 base, 1–3 compare (keys 0–3); memo, exclude',
         dsSlotCompare: 'Compare {n}',
         dsSlotOut: 'Take its role off',
@@ -1854,7 +1887,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCh: 'ch',
         dsCancel: 'Cancel',
         dsProbing: 'Reading channels {done} / {n}',
-        dsDistMax: 'max {n}',
         dsUnitRecording: 'recordings',
         dsDistCountAxis: 'Count per group [{unit}]',
         dsDistCsvAxis: '{col} (CSV column) [{unit}]',
@@ -1863,13 +1895,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsDistDots: 'A dot is a recording: press to choose',
         dsDistMany: '{n} recordings in view are too many for pictures: shown as counts. Zoom in for pictures',
         dsDistNoteJoin: '. ',
-        dsDistNotComputed: '{value} is not computed yet: it is computed per channel.',
         dsDistEmpty: 'No recording has this value under the filters.',
         dsNoneLeft: 'No recording matches',
         dsFiltersClear: 'Clear the filters',
         hintFiltersClear: 'Takes every filter off: all the recordings are listed again',
         dsDistGroups: '{n} groups',
-        dsDistApart: '{n} on another reference, not drawn',
         dsDistAll: 'All',
         dsValueNone: 'No number column',
         dsDistNoCsv: 'Pick a CSV to draw the distribution of its number columns.',
@@ -1892,11 +1922,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageFigureTooLarge: '— too large to draw: {n}',
         stageLeftOtherReference: ' (not drawn: another unit or reference)',
         stageLeftFailed: ' (not drawn: could not be computed)',
+        stageLeftFailedWhy: ' (not drawn: {why})',
         stageNothingComputed: 'No recording could be computed here',
         stageNothingComputedWhy: 'No recording could be computed here: {why}',
         stageRegionEnd: 'the region is past the end of the recording',
         stageTooShort: 'too short for this step (the first and last 0.15 s of a recording are not used)',
         stageRegionOutside: 'at its time offset the recording has no part of the region',
+        stageNoMemory: 'there is not enough free memory for a recording this long',
         stageNoOverlap: 'at their time offsets the recording and the base have no time in common',
         stageUnsettled: 'the first {s} s is left out because the calculation is still settling, and the part compared is no longer than that',
         stageSettling: 'First {s} s left out: the calculation is settling',
@@ -1929,11 +1961,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsBatchGo: 'Export',
         dsBatchSaved: 'Exported the Recipe for {n} recordings: {folder}',
         hintExportNotes: 'The picked CSV as it was, with a memo and an excluded column added, to give back to whoever made it',
-        dsDistLabel: 'Distribution by group',
-        dsDistBack: '← Back to the distribution',
         dsDistPicked: 'Narrowed to {n} rows: × on the chip takes it off',
-        dsComputeRest: 'Compute the rest · about {time}',
-        dsLegendBaseMedian: 'Base (median of {group})',
         dsBaseAuto: "Median of Compare 1's group",
         dsBaseGroupMedian: 'Median of {group}',
         dsBaseSet: 'The base is now the median of {group}',
@@ -1991,7 +2019,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisSpecificRoughness: 'Specific roughness',
         axisLevelOf: 'Level',
         axisBand: 'Band centre [Hz]',
-        axisEntryRows: 'Row (table order) [–]',
         axisBark: 'Critical band [Bark]',
         axisQuefrency: 'Quefrency [s]',
         axisCepstrum: 'Real cepstrum [–]',
@@ -2001,6 +2028,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisUnitUnknown: 'unit unknown',
         stageNoDelta: '— (Δ only between pictures of one kind on the same axes)',
         plotNoValue: '— (no value here)',
+        plotLargestIn: ' (highest in {span})',
         stageTooLarge: '— (too much data to take the median and Δ at full resolution)',
         stageBusy: '— (busy with other figures: change the view to try again)',
         stageExportChanged: 'Not written: the data changed since the picture. It is drawn again; export again.',
@@ -2084,9 +2112,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         deltaPair: 'Compare {n} − Base',
         axisTime: 'Time [s]',
         axisTriggerTime: 'Time from trigger [s]',
-        legendHeadline: '1/3 oct headline',
-        legendLeak: 'leak',
-        legendLine: 'per point',
         stepNeedAbove: 'Must be above {min}',
         stepNeedInteger: 'Must be a whole number',
         stepNeedValue: 'Enter a value (the field is empty)',
@@ -2138,12 +2163,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpCompareLayoutKey: 'Overlay / One lane per track',
         helpCompareLayout: 'the tracks as a step of the Recipe, drawn over one another or each in its lane',
         helpCompareDiff: 'show the difference (compare − base) under the overlay',
-        ariaWaveformCanvas: '{file} · {channel} · waveform',
-        ariaSpectrogramCanvas: '{file} · {channel} · spectrogram',
         ariaRowCanvas: '{file} · {channel} · waveform and spectrogram',
         ariaStageOverlayCanvas: 'Compare: the tracks at the step shown',
-        ariaStageDiffCanvas: 'Compare: the difference (compare − base)',
-        ariaStageLaneCanvas: 'Compare: {file}',
         ariaResizeTrackHeight: 'Track height',
         ariaResizeSpectrumHeight: 'Spectrum panel height',
         ariaResizeSidebar: 'Width of the file list',
@@ -2156,6 +2177,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         clipBadgeTitle: 'Clipped: {n} samples of a channel are at full scale (3 or more)',
         clipBadgePossibleTitle: 'Possibly clipped: {n} of a channel\'s samples at full scale (3 or more is CLIP)',
         clipBadgeOverTitle: 'Goes over 1 (full scale): {n} samples of a channel. A float file can hold them; playback or a 16-bit file cuts them',
+        cutBadge: 'Cut off',
+        cutBadgeTitle: 'The file ends early: {seconds} s of the {declared} s its header says. The copy or the recording may have stopped halfway',
         peakLabel: 'Max',
         calibrationBadgeUncalibratedHint: 'Uncalibrated full scale (dBFS)',
         calibrationBadgeRawHint: 'Uncalibrated raw input units (dB re 1 input unit)',
@@ -2166,8 +2189,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationButtonLabel: 'Cal',
         calibrationButtonTitle: 'Configure per-channel calibration',
         calibrationButtonAria: 'Configure calibration',
-        calibrationOverlayIncompatible: 'Spectrum overlay is unavailable because visible channels use more than two level references. Show tracks with at most two level references.',
-        stageTooManyReferences: 'These recordings use more than two level references, so they are not overlaid on one plot. Show one lane per track, or tracks with at most two references.',
         btnFollowCursorTitle: 'Auto-scroll to keep cursor centered during playback (key: F)',
         btnZoomDrag: 'Box zoom',
         hintZoomDrag: 'Then drag a box on a track: the view zooms into it, once. Alt+drag does the same at any time. Esc or this button again: cancel. (A plain drag on a track places the frame that is listened to.)',
@@ -2203,7 +2224,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeCompare: 'In Compare playback keeps to the region (its chip in the step bar, the frame in Tracks); without one it plays the whole recording.',
         roleBarLabel: 'Roles',
         roleBarCompare: '＋ Compare',
-        hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops)',
+        hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops). While another recording plays, it goes on from the same time',
         hintRoleBarEmpty: 'Role {slot} ({role}) is empty. Press to give it to the chosen recording',
         roleBarNoChosen: 'Pick a recording first (a row, a tile or a track): the role goes to it.',
         playBarDetails: 'Details',
@@ -2363,6 +2384,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} has no sound in the time shown',
         tileLengthUnknown: '{name}: its length could not be read, so the frame\'s time could not be cut from it',
         nothingInFrame: '{name} has no sound in the frame\'s time',
+        nothingAtThisTime: '{name} has no sound at this time: played from the start',
         hintTileClick: 'Click: pick the recording',
         hintTileClickPlays: 'Click: pick the recording and play it, again stops it (inside the frame: play the frame from there)',
         hintTileDoubleClick: 'Double-click: larger view',
@@ -2414,6 +2436,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendNoteUntimed: '{n} with no time in the name',
         trendNoteSilent: '{n} with a silent channel',
         trendNoteFailed: '{n} failed',
+        trendFailures: 'What failed, and why',
+        trendFailuresMore: '{n} more',
         trendNoteSourceChanged: '{n} with a calibration of other content',
         trendNoteInvalid: '{n} with a calibration that cannot be applied',
         trendNoteBandsDiffer: '{n} whose 1/3-octave bands differ: band picture not drawn',
@@ -2501,14 +2525,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         exportPngPartial: 'PNG exported with rows that are not drawn (each says why in the image): {name}',
         exportCsvBusy: 'Exporting CSV…',
         exportCsvDone: 'CSV exported: {name}',
-        exportCsvOmitted: '{count} spectrum(s) left out of the CSV: they could not be computed at the cursor ({names})',
         ariaSpecZoomIn: 'Spectrum zoom in',
         ariaSpecZoomOut: 'Spectrum zoom out',
         ariaSpecZoomReset: 'All (show the whole spectrum)',
         btnSpecZoomReset: 'All',
         specRangeTitle: 'Range',
         waveRangeAxisAmplitude: 'Amplitude',
-        waveRangeErrorTooNarrow: 'Range is too narrow for this channel',
         specRangeMin: 'Min',
         specRangeMax: 'Max',
         specRangeAuto: 'Auto',
@@ -2570,10 +2592,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintPictureDrag: 'Drag: place the frame (width = region, height = the band ▶ plays) / Alt+Drag: zoom into the box / Ctrl+Wheel: zoom',
         hintRowDrag: 'Drag: place the frame (width = loop; on the spectrogram, height = the band ▶ plays) / Alt+Drag: zoom into the box / Shift+Drag: shift track in time',
         hintSpectrumPlot: 'Alt+drag: ▶ plays only that frequency band / Drag: zoom into the box / Click: harmonic lines from the peak beside the click, or from the click where there is none (again: remove; with ▼ Peaks on) / Double-click: reset zoom / ← →: step through frequency bins',
-        hintWaveformAmplitudeAxis: 'Double-click: set the amplitude range',
-        hintSpectrogramFrequencyAxis: 'Double-click: set the frequency range',
         hintSpectrogramColorbar: 'Double-click: set the colour scale (dB)',
-        hintSpectrumKeys: '← →: step through frequency bins',
         hintSpecAuto: 'Use the default STFT settings',
         hintSpecNFft: 'FFT length in samples: larger gives finer frequency resolution',
         hintSpecOverlap: 'Frame overlap: larger gives finer time resolution',
@@ -2600,7 +2619,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pairTooShortHint: 'Overlap shorter than one FFT frame',
         pairOtherUnitHint: 'Calibrated to a different unit, so not drawn on this gain axis',
         pairPhaseLabel: 'Phase [°]',
-        pairCoherenceLabel: 'Coherence γ² [–]',
         pairSectionTitle: 'Transfer function and coherence against the reference',
         pairFigureName: 'Transfer function and coherence',
         pairWaiting: 'Computing…',
@@ -2613,6 +2631,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyTooltipMissingDeps: 'Python packages are missing or incompatible. Click to select an environment or install them.',
         pyTooltipMissingInterpreter: 'The Python interpreter was not found. Click to select another environment.',
         pyTooltipNoInterpreterRuns: 'No Python interpreter could be run. Click to select an environment.',
+        pyTooltipTooOld: 'Python {minimum} or later is needed. Click to select an environment.',
         pyTooltipPipUnavailable: 'pip is not available in this environment. Click to select another environment.',
         pyTooltipCheckFailed: 'The Python environment check failed. Click to select another environment.',
         pyTooltipImporting: 'Importing the Python analysis modules in the background.',
@@ -2626,20 +2645,29 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPickWorkspaceVenv: 'Virtual environment in this workspace',
         pyPickCurrent: 'Current',
         pyPickOther: 'Other',
-        pyPickCreateVenv: '$(add) Create .venv and install packages',
+        pyPickCreateVenv: 'Create .venv and install packages',
         pyPickCreateVenvDetail: 'Runs python -m venv .venv in the workspace and installs the required packages',
-        pyPickBrowse: '$(folder) Browse...',
+        pyPickBrowse: 'Browse...',
         pyPickBrowseOpenLabel: 'Select Python environment',
         pyInterpreterNotFound: 'Python interpreter not found: {command}. Select an environment, or try the browser version, which needs no Python.',
         pyNoInterpreterRuns: 'No Python interpreter could be run. Tried: {tried}. Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.',
+        pyTooOld: 'WaveGaze Audio Analyzer needs Python {minimum} or later. Tried: {tried}. Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.',
         pyCandidateNotFound: 'not found',
         pyCandidateFailed: 'did not run: {detail}',
-        pyPipUnavailable: 'pip is not available in {command}. Select another environment or create a .venv.',
+        pyPipUnavailable: 'pip is not available in {command}. Select another environment or create one.',
         pyCheckFailed: 'Could not check the Python packages in {command}. See the log for details.',
         pyMissingPackages: 'WaveGaze Audio Analyzer needs compatible Python packages in {command}: {packages}',
-        pyExternallyManaged: '{command} is managed by the operating system (PEP 668), so packages cannot be installed into it. Create a .venv or select another environment.',
+        pyReplacesPackages: '{command} has {installed}, which is newer than WaveGaze Audio Analyzer works with: it needs {packages}. Installing here would replace yours with an older version. A separate environment leaves it as it is.',
+        pyExternallyManaged: '{command} is managed by the operating system (PEP 668), so packages cannot be installed into it. Create an environment or select another one.',
         pyBtnInstall: 'Install',
-        pyBtnCreateVenv: 'Create .venv and Install',
+        pyBtnCreateShared: 'Create Environment (about 570 MB)',
+        pyBtnUseShared: 'Use the WaveGaze Environment',
+        pySharedName: 'WaveGaze environment',
+        pyPickSharedDescription: 'Used for every folder',
+        pyPickCreateSharedDetail: 'Made once in the extension\'s own storage and used for every folder',
+        pySharedBusy: 'The Python environment is being created already, perhaps in another window. It is used here too when it is ready.',
+        pySharedInstalling: 'Packages are being installed into the WaveGaze environment already, perhaps from another window. Try again when that is done.',
+        pyVenvMoved: 'This Python wrote the environment to another place than {path} (Python from the Microsoft Store does). Install Python from python.org, or create a .venv in the folder you have open (Select Environment).',
         pyBtnSelect: 'Select Environment',
         pyBtnShowLog: 'Show Log',
         pyBtnOpenBrowser: 'Try Browser Version',
@@ -2647,6 +2675,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyCreateVenvProgress: 'Creating {path}',
         pyInstallSucceeded: 'Python packages installed.',
         pyInstallFailed: 'Installing the Python packages failed. See the log for details.',
+        pyNotStored: 'The environment is ready ({path}), but it is not selected, because VS Code could not save the setting: {error}',
         pyInstallTimedOut: 'Installing the Python packages took longer than {minutes} minutes and was stopped.',
         pyInstallCancelled: 'Installing the Python packages was cancelled.',
         pyVenvFailed: 'Creating {path} failed. See the log for details.',
@@ -2672,8 +2701,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesWritten: 'Samples in {path}. {next}',
         ownDataGuide: 'What to record to do the same with your own data',
         ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md',
-        debugPathNotConfigured: 'Debug audio path is not configured. Set audioWandasAnalyzer.debugFilePath to an audio file or directory.',
-        debugPathNotFound: 'Debug audio path was not found: {path}. Update audioWandasAnalyzer.debugFilePath or add the file or directory.',
         analysisProgressTitle: 'Analyzing {files} with wandas',
         calibrationNoPanel: 'Open an audio analysis panel before configuring calibration.',
         calibrationNoChannels: 'The active analysis panel has no calibratable audio channels.',
@@ -2702,8 +2729,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnOpenFile: 'ファイルを追加',
         browserEmptyPrompt: '録音を追加してください。音声ファイルや CSV をここにドロップしても追加できます',
         emptyAdd: '録音を選ぶ',
-        browserAbout: 'ⓘ ブラウザ版について',
-        browserAboutPrivacy: '音声はこのブラウザ内で処理され、外部には送信されません。',
+        browserAbout: 'ⓘ ブラウザー版について',
+        browserAboutPrivacy: '音声はこのブラウザー内で処理され、外部には送信されません。',
         browserAboutFileLimits: '1ファイル: 80 MiBまで',
         browserAboutSessionLimits: '比較: 最大8トラック・入力合計256 MiB・48 kHzステレオで合計約17分まで',
         browserAboutRecipes: '同梱レシピは読み込んだトラックに対して実行できます。',
@@ -2716,7 +2743,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingLive: '● 録音中 {time} / 最長 {max}',
         recordingInput: '入力',
         recordingRaw: '{rate} Hz · {channels} ch · 加工なし',
-        recordingProcessed: '{rate} Hz · {channels} ch · ブラウザが音を加工しています (エコー・雑音の除去、音量の自動調整)',
+        recordingProcessed: '{rate} Hz · {channels} ch · ブラウザーが音を加工しています (エコー・雑音の除去、音量の自動調整)',
         recordingLevel: 'ピーク',
         recordingStop: '■ 止めて表に入れる',
         recordingCancel: '取り消し',
@@ -2726,7 +2753,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingNeedsSounddevice: '録音には {command} に Python パッケージ sounddevice が要ります。解析には要りません。',
         recordingNeedsPortAudio: '録音には sounddevice が使う PortAudio ライブラリが要ります。Ubuntu では sudo apt install libportaudio2 で入ります。',
         recordingInstall: 'sounddevice を入れる',
-        recordingNotSaved: '保存先が選ばれなかったので、録音は残していません。',
+        recordingNotSaved: '録音を捨てました。',
         recordingSaveLabel: '録音を保存',
         recordingElsewhere: '別の Audio Analyzer のパネルで録音中です。先にそちらを止めるか取り消してください。',
         recordingGaps: '取り込みが間に合わず入力が {count} 回落ちたので、録音にはその分の抜けがあります。',
@@ -2734,23 +2761,29 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingStoppedReplaced: 'パネルで別のものを開いたので録音を止めました。',
         recordingInterrupted: 'Python が止まったため、録音が途中で終わりました。そこまでの音は残っています。',
         recordingLeft: '前の録音が、保存される前に途中で終わっていました。',
-        recordingLimitReached: 'ブラウザ版で読める大きさの上限に達したので録音を止めました。',
+        recordingCut: '一時ファイルに書けなくなったため ({reason})、録音が途中で終わりました。そこまでの音は残っています。',
+        recordingNoRoom: '一時ファイルに書けなかったため ({reason})、何も録音できませんでした。',
+        recordingNotWritten: '録音を {path} に保存できませんでした: {reason}。録音はまだ残っています。別の保存先を選んでください。',
+        recordingDropAsk: '録音 ({time}) はまだ保存していません。捨てますか？',
+        recordingDropSave: '保存先を選ぶ…',
+        recordingDrop: '録音を捨てる',
+        recordingLimitReached: 'ブラウザー版で読める大きさの上限に達したので録音を止めました。',
         recordingCancelled: '録音を取り消しました。',
-        recordingDenied: 'ブラウザがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',
+        recordingDenied: 'ブラウザーがマイクの使用を許可していません。アドレスバー左のアイコンから許可して、もう一度「録音」を押してください。',
         recordingNoDevice: 'マイクが見つかりません。',
         recordingRemoteNoDevice: 'このウィンドウは {remote} 上で開いているため、録音はその接続先のマイクを使いますが、接続先にマイクがありません。手元のウィンドウかブラウザー版で録音してください。',
         recordingRemoteInput: 'このウィンドウは {remote} 上で開いています。録音は手元ではなく、その接続先のマイクから取ります。',
         recordingInsecure: 'マイクは、このページを https か localhost で開いたときだけ使えます。',
         recordingFailed: '録音できませんでした: {error}',
         recordingEmpty: 'マイクから音が届かなかったので、何も録音していません。',
-        recordingRateTooHigh: 'この入力は {rate} Hz で動いています。ブラウザ版で読めるのは {max} Hz までです。別の入力を選ぶか、OS の音の設定で装置のサンプリング周波数を下げてください。',
+        recordingRateTooHigh: 'この入力は {rate} Hz で動いています。ブラウザー版で読めるのは {max} Hz までです。別の入力を選ぶか、OS の音の設定で装置のサンプリング周波数を下げてください。',
         recordingLiveShow: '▸ 直近 {seconds} 秒を表示',
         recordingLiveHide: '▾ 波形を隠す',
         recordingLiveLabel: '録音中の直近の音、チャンネル {channel}',
         recordingLiveName: '録音 ch {channel}',
-        browserAboutRecording: '録音: ブラウザが許可したマイクから、加工なし・装置のサンプリング周波数のまま、32 ビット浮動小数の WAV で録ります。',
+        browserAboutRecording: '録音: ブラウザーが許可したマイクから、加工なし・装置のサンプリング周波数のまま、32 ビット浮動小数の WAV で録ります。',
         browserInputTooLarge: '1ファイル{mib} MiB以下を選択してください。',
-        browserAggregateLimit: 'ブラウザ上限はファイル{count}件・入力合計{mib} MiBです。先にトラックを削除してください。',
+        browserAggregateLimit: 'ブラウザー上限はファイル{count}件・入力合計{mib} MiBです。先にトラックを外してください。',
         browserPreparing: 'ローカルPython Workerを準備・ファイルを追加しています…',
         browserReady: '波形の準備完了。{count}トラック。ファイルを追加して比較できます。自動再生は行いません。',
         browserWorkerFailed: '音声Workerで障害が発生しました。ファイルを選択し直してください。',
@@ -2762,11 +2795,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserPythonFailed: 'Python: 起動に失敗',
         browserPythonStopped: 'Python: 停止中（必要になると再起動）',
         browserCleared: 'Workerを終了し、音声メモリを解放しました。短いファイルを追加できます。',
-        browserRemoved: '全トラックを削除し、音声メモリを解放しました。',
-        browserExported: '選択区間をPCM16 WAVで書き出しました。',
-        browserFolderOpened: '読み込めるファイルを{count}件含むフォルダを開きました。行の 0〜3 で役割を付けるか、行の ☐ でトラックとして表示します。',
+        browserRemoved: '全トラックを外し、音声メモリを解放しました。',
+        browserExported: '選択区間を WAV で書き出しました。',
+        browserFolderOpened: '音声か CSV のファイルを{count}件含むフォルダを開きました。行の 0〜3 で役割を付けるか、行の ☐ でトラックとして表示します。',
         browserDropNoWav: 'ドロップできるのは音声ファイルとCSVです。フォルダは「フォルダを開く」から開いてください。',
-        browserUnavailable: 'VS Code 版だけの機能です（ブラウザ版では使えません）。',
+        browserUnavailable: 'VS Code 版だけの機能です（ブラウザー版では使えません）。',
 
         btnOpenAnotherFolder: '別のフォルダを開く',
         btnOpenFolder: 'フォルダを開く',
@@ -2787,7 +2820,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         toolbarZoomLabel: '時間',
         btnZoomReset: '全域',
         toolbarExportLabel: '書き出し',
-        heightTrackLabel: 'トラック',
         heightSpectrumLabel: 'スペクトル',
         btnOpenRecipe: 'レシピを開く…',
         recipeOpened: '{name} を手順バーに読み込みました',
@@ -2808,14 +2840,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         offsetEditAriaLabel: 'トラックオフセット（ミリ秒）',
         analysisFailed: '解析失敗: ',
         cursorHelpKeys: '← →: カーソル移動　Shift+←→: 100ms移動　Space: 再生/停止',
-        canvasOutOfRange: 'カーソルがこのトラックの外です',
         spectrumNoData: 'カーソル位置にデータがあるトラックがありません',
         spectrumAnalysisWindow: '解析窓',
         spectrumAnalysisWindowPerTrack: '解析窓はトラックごとに異なります（帯を参照）',
         spectrogramLoading: 'スペクトログラムを読み込み中...',
-        spectrogramNone: 'このチャンネルのスペクトログラムはありません',
         spectrogramFailed: 'スペクトログラムを計算できませんでした: {reason}',
-        errorAnalysisSettings: 'この解析設定はこのファイルに合いません（長さやサンプリングレートなど）。設定・Recipe・区間を見直してください。',
+        errorAnalysisSettings: 'この解析設定はこのファイルに合いません（長さやサンプリング周波数など）。設定・Recipe・区間を見直してください。',
         errorUnreadableFile: 'ファイルを読み込めませんでした。ファイルが存在し、対応形式の壊れていない音声または CSV であることを確認してください。',
         errorOutOfMemory: 'この解析にはメモリが足りません。トラックを減らすか、短い区間を選ぶか、オーバーラップを下げてください。',
         errorBackendKilled: 'パソコンのメモリが足りなくなったようで、OS が Python を止めました。一度に開く長い録音を減らすか、録音を短く切ったファイルにしてください。',
@@ -2825,8 +2855,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         settingsApplyHint: 'ここは「適用」で再計算します。下の表示は入力するとすぐ変わります',
         reanalyzingStft: 'STFT を再計算中…',
         sourceChangedLane: 'ファイルが解析の後に変わりました',
-        rowTooLarge: '長すぎて描けません',
+        rowTooLarge: 'メモリとディスクの空きが足りず、描けません',
         rowTooShort: 'FFT サイズより短い録音です。小さいサイズを選んでください（⚙）',
+        rowNoMemory: 'この設定ではメモリが足りません。既定の解析設定を使ってください（⚙）',
+        rowNoMemoryOverlap: 'この設定ではメモリが足りません。重なり率 {overlap}% を使ってください（⚙）',
         rowDrawFailed: '—（描けませんでした）',
         reanalyzeChanged: '解析し直す',
         reanalyzeChangedHint: 'ファイルが解析の後に書き換えられました。トラックを解析し直します',
@@ -2839,7 +2871,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowArrow: 'フォーカスしたレーンのカーソル移動。マウスが乗っていても同じ (Shift: 高速)',
         helpRowWheel: 'トラックをスクロール (Shift か横スワイプ: 時間方向にスクロール)',
         helpRowCtrlWheel: '時間方向にズーム',
-        helpRowDrag: 'トラックとスペクトログラムでは矩形ズーム（トラックは「囲んで拡大」を押したあとの 1 回のドラッグでも）。カーソルのスペクトルでは ▶ で聞く帯を選ぶ',
+        helpRowDrag: 'トラックとスペクトログラムでは「囲んで拡大」（トラックはそのボタンを押したあとの 1 回のドラッグでも）。カーソルのスペクトルでは ▶ で聞く帯を選ぶ',
         helpRowShiftDrag: 'トラックのオフセット調整',
         helpRowDoubleClickEdge: 'ファイル一覧を畳む、スペクトルを畳む/戻す',
         helpKeyWords: 'over a plot\tグラフの上\nresize edge\t境界\nframe handle\t枠の ✥\nstep chip\t手順\nstep bar\t手順バー\noperation filter\t＋ の絞り込み\ntile\tタイル\nDouble-click\tダブルクリック\nClick\tクリック\nDrag\tドラッグ\nWheel\tホイール\nArrows\t矢印',
@@ -2867,8 +2899,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         entryBaseGroup: '基準群',
         entryBase: '基準',
         trackNoAudio: '再生できません: このトラックには復号済みの音声がありません',
-        entryCsvGroupLeft: '基準群から除外',
         entrySourceGone: 'ファイルが一覧から外れました',
+        browserFileChanged: '開いたあとで、ファイルが書き換えられたか、移動・削除されました。もう一度開いてください。',
         entryFolderLevel: 'フォルダ階層{n}',
         comparePlay: '再生',
         stepNeedBelow: '{max} 未満にしてください',
@@ -2949,7 +2981,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNoSettings: '設定項目はありません',
         stepAuto: '自動',
         stepNone: 'なし',
-        stepParamNames: 'n_fft\tFFT 点数 [サンプル]\nhop_length\t窓の移動量 [サンプル]\nwin_length\t窓の長さ [サンプル]\nframe_length\t窓の長さ [サンプル]\nwindow\t窓関数\ncutoff\tカットオフ\nlow_cutoff\t下側のカットオフ\nhigh_cutoff\t上側のカットオフ\norder\t次数\nthreshold\tしきい値\nduration\t長さ\nlength\t長さ [サンプル]\npre\tトリガーの前\nslope\t向き\nholdoff\t次までの待ち\ntarget_sr\t新しいサンプルレート\nfade_ms\tフェードの長さ\nmax_lag\t最大の遅れ\nfmin\t下限の周波数\nfmax\t上限の周波数\nn\tオクターブの分割数\nG\tオクターブの基数\nfr\t基準の周波数\naverage\t平均のしかた\ndetrend\t傾きの除去\nallow_sparse\t窓のすき間を許す\nscaling\tスケール\nestimator\t推定のしかた\ncenter\t端を補う\npad_mode\t端の補い方\npower\tマスクの指数\ndB\tdB で出す\nAw\tA特性\nfreq_weighting\t周波数の重み付け\ntime_weighting\t時間の重み付け\nweighting\t重み付け\nfield_type\t音場\noverlap\t重なり (0–1)\nfloor\t下限\nmode\t残す側\nexponent\t指数\nnorm\tノルム\naxis\t軸\nfill\t静かなチャンネル\nunit\t単位\nother\t数\nreverse\t逆順\ntime_idx\tフレーム番号\nchannel_idx\tチャンネル\nstart\t開始\nend\t終了\nreference\t時刻の起点',
+        stepParamNames: 'n_fft\tFFT 点数 [サンプル]\nhop_length\t窓の移動量 [サンプル]\nwin_length\t窓の長さ [サンプル]\nframe_length\t窓の長さ [サンプル]\nwindow\t窓関数\ncutoff\tカットオフ\nlow_cutoff\t下側のカットオフ\nhigh_cutoff\t上側のカットオフ\norder\t次数\nthreshold\tしきい値\nduration\t長さ\nlength\t長さ [サンプル]\npre\tトリガーの前\nslope\t向き\nholdoff\t次までの待ち\ntarget_sr\t新しいサンプリング周波数\nfade_ms\tフェードの長さ\nmax_lag\t最大の遅れ\nfmin\t下限の周波数\nfmax\t上限の周波数\nn\tオクターブの分割数\nG\tオクターブの基数\nfr\t基準の周波数\naverage\t平均のしかた\ndetrend\t傾きの除去\nallow_sparse\t窓のすき間を許す\nscaling\tスケール\nestimator\t推定のしかた\ncenter\t端を補う\npad_mode\t端の補い方\npower\tマスクの指数\ndB\tdB で出す\nAw\tA特性\nfreq_weighting\t周波数の重み付け\ntime_weighting\t時間の重み付け\nweighting\t重み付け\nfield_type\t音場\noverlap\t重なり (0–1)\nfloor\t下限\nmode\t残す側\nexponent\t指数\nnorm\tノルム\naxis\t軸\nfill\t静かなチャンネル\nunit\t単位\nother\t数\nreverse\t逆順\ntime_idx\tフレーム番号\nchannel_idx\tチャンネル\nstart\t開始\nend\t終了\nreference\t時刻の起点',
         stepMore: 'その他 {n} 件（{names}）',
         stepInputFiles: '入力 {n} 本',
         stepInput: '入力',
@@ -2978,7 +3010,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepReferenceSet: '{op}：参照 = {reference}',
         stagePairBase: '対 基準',
         stageVsBase: '基準 {file} と比べた値',
-        stageBaseLane: '基準（比べる相手）：{file}',
         entryBatchEvents: 'Recipe はトリガーのイベントのままでは終われません。書き出すには ＋ でイベントの平均・伝達関数・コヒーレンスを足してください',
         entryBatchNoBase: '各ファイルを基準の録音と比べる手順があるため、多数のファイル向けには書き出せません。先に … で参照を「この録音のチャンネル」にしてください',
         stageNeedBaseFile: 'この手順は各録音を基準の録音と比べます。基準に録音を 1 本選んでください（群は基準にできません）',
@@ -2998,7 +3029,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedFrame: '{op} は前の手順の結果に使えません。動かすか、削除してください',
         stepNeedSound: '{op} は音から計算する手順です。前の結果は音ではなく測った値なので、どちらかを削除してください',
         stepFailedOn: 'ファイルで失敗（{reason}）。設定を変えるか、この手順を削除してください',
-        stepNeedOverlap: '重なり（overlap）は 0 か 0.5 にしてください。ほかの値では、どの時刻の値か決められません',
         stepAfterBroken: '前の手順（{op}）が成立しないので表示できません',
         stepOctaveBroken: '手順が成立しないので、表の 1/3 oct の値を計算できません',
         entryChainBroken: '手順が成立しません · 表は前の手順の値です',
@@ -3010,13 +3040,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsValue: '見る値',
         dsGroup: '群分け',
         dsGroupNone: 'なし',
-        dsFromCsv: 'CSV の列',
-        dsFromSound: '音から計算',
-        dsLeq: 'Leq A特性{uncal} [{label}]',
-        dsPeak: 'ピーク周波数 [Hz]',
-        dsCrest: '波高率 [–]',
-        dsBand: '{band} 帯{uncal} [{label}]',
-        dsNotComputed: '未計算：先に「計算」を押してください',
         dsRows: '{n} 行',
         condsLabel: 'この並べ方の条件',
         condSort: '並び',
@@ -3041,7 +3064,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCsvError: 'CSV を読めませんでした：{reason}',
         dsCsvRead: '{name} を読みました：{total} 本中 {matched} 本が対応',
         dsUnmatched: '対応なし {n}',
-        hintUnmatched: 'CSV と対応しなかった行と録音、読めなかった録音',
+        hintUnmatched: 'CSV と対応しなかった行と録音、フォルダにあって一覧に出していないファイル',
+        dsNotListed: '一覧にない {n}',
+        hintNotListed: 'フォルダにあって一覧に出していないファイルと、その理由',
         dsUnreadable: '読めない {n}',
         hintUnreadable: '読めなかった録音',
         dsExcluded: '除外 {n}',
@@ -3053,6 +3078,18 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonAmbiguous: '曖昧',
         dsListSeparator: '、',
         dsMoreCandidates: 'ほか{n}件',
+        csvFaultNotCsv: 'CSVまたはTSV形式のファイルを選んでください。',
+        csvFaultTooLarge: 'CSVは20MB・128列までです。',
+        csvFaultNotUtf8: 'UTF-8のCSVまたはTSVとして保存し直してください。',
+        csvFaultEmpty: 'CSVが空です。ヘッダーとデータ行を用意してください。',
+        csvFaultTooManyColumns: 'CSVは128列までです。',
+        csvFaultUnnamedColumn: '空の列名があります。各列に名前を付けてください。',
+        csvFaultRepeatedColumn: '同じ列名が複数あります。列名を一意にしてください。',
+        csvFaultAfterQuote: '引用符の後に不正な文字があります。CSVの書式を確認してください。',
+        csvFaultQuoteInside: '引用符（"）を含むセルは、セル全体を "…" で囲み、中の引用符を "" と書いてください。',
+        csvFaultOpenQuote: '閉じられていない引用符があります。CSVの書式を確認してください。',
+        csvFaultNoRows: 'データ行がありません。',
+        csvFaultNoNumbers: '数値として読める列がありません。小数点は「.」で、桁区切りなしで入力してください。',
         csvColumnsMismatch: 'データ行 {row}（ファイル{lines}行目）の列数がヘッダーと一致しません。ヘッダー（{header}行目）は{expected}列、実際は{actual}列です。',
         csvColumnsHintExtra: '行末の余分な区切りや、引用符で囲まれていないセル内の{delimiter}がないか確認してください。',
         csvColumnsHintMissing: '値が空でも区切りを省略せず、ヘッダーと同じ列位置を保っているか確認してください。',
@@ -3061,13 +3098,19 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonRepeated: '重複で不採用',
         dsReasonNoRow: '属性なし',
         dsReasonUnreadable: '読めない',
+        faultHeader: '先頭が壊れているか、拡張子と違う形式です。',
+        faultEmpty: '空のファイルです（0 バイト）。',
+        faultGone: 'ファイルが見つかりません（移動か削除されています）。',
+        faultPermission: 'ファイルを読む権限がありません。',
+        faultChanged: '読んでいる間にファイルが書き換えられました。',
+        dsReasonTable: '数値の表',
+        dsReasonTableDetail: 'CSV の録音は、1 列目が等間隔の時刻（秒）、残りの列がすべて数です。この表の値を使うには「追加」の「録音の数値の CSV」で読み込みます。',
         dsCsvRow: 'CSV {n} 行目',
         dsReason: '理由',
         dsComputing: '計算中 {done} / {n}',
         figureAnalysing: '{n} 本中 {left} 本を解析中',
         figureDrawing: '図を描いています',
         figureBefore: '前の条件の図・{doing}',
-        dsUncomputed: '未計算 {n} ch',
         dsRowSlot: '役割：0 基準・1–3 比較（キー 0–3）。メモと除外もここ',
         dsSlotCompare: '比較 {n}',
         dsSlotOut: '役割を外す',
@@ -3094,11 +3137,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsFilterLow: '下限',
         dsFilterHigh: '上限',
         dsFilterAdd: '＋ 絞り込み',
-        dsTrackMark: 'トラックに表示（クリックで表示・解除）',
+        dsTrackMark: 'トラックに表示（クリックで表示する・外す）',
         dsTracksOnly: '☑ のみ {n}',
         hintTracksOnly: 'トラックに出ているファイルの行だけを表示',
         dsTracksAll: '表の {n} ファイルをすべてトラックに出す',
-        dsTracksNone: '表の {n} ファイルをすべてトラックから消す',
+        dsTracksNone: '表の {n} ファイルをすべてトラックから外す',
         dsTracksRest: '表の残り {n} ファイルもトラックに出す',
         dsTracksConfirm: '{n} 本をトラックに出して解析します。',
         dsTracksConfirmGo: '出す',
@@ -3113,7 +3156,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCh: 'ch',
         dsCancel: 'キャンセル',
         dsProbing: 'チャンネル数を読み込み中 {done} / {n}',
-        dsDistMax: '最大 {n}',
         dsUnitRecording: '録音',
         dsDistCountAxis: '群ごとの数 [{unit}]',
         dsDistCsvAxis: '{col}（CSV の列） [{unit}]',
@@ -3122,20 +3164,18 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsDistDots: '点 = 録音 1 本。押すと選びます',
         dsDistMany: '見えている {n} 録音は絵にするには多いため、数で示しています。拡大すると絵になります',
         dsDistNoteJoin: '。',
-        dsDistNotComputed: '{value} はまだ計算していません。チャンネルごとに計算します。',
         dsDistEmpty: '絞り込みに当たる録音がありません。',
         dsNoneLeft: '該当する録音はありません',
         dsFiltersClear: '絞り込みを解除',
         hintFiltersClear: '絞り込みを全部解除し、すべての録音を出します',
         dsDistGroups: '{n} 群',
-        dsDistApart: '{n} 件は別の基準のため描かない',
         dsDistAll: '全体',
         dsValueNone: '数値の列なし',
         dsDistNoCsv: 'CSV を選ぶと、数値の列の分布を描きます。',
         dsDistNoNumber: 'この CSV には数値の列がありません。',
         entryColDuration: '長さ [s]',
         entryColRate: 'fs [Hz]',
-        entryColRateTitle: 'サンプルレート',
+        entryColRateTitle: 'サンプリング周波数',
         entryColCalibration: '校正',
         entryCsvSlot: 'スロット',
         entryCsvMemo: 'メモ',
@@ -3151,11 +3191,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageFigureTooLarge: '— 大きすぎて描けない録音：{n} 本',
         stageLeftOtherReference: '（単位か基準が違うので描いていません）',
         stageLeftFailed: '（計算できなかったので描いていません）',
+        stageLeftFailedWhy: '（描いていません: {why}）',
         stageNothingComputed: 'ここで計算できた録音がありません',
         stageNothingComputedWhy: 'ここで計算できた録音がありません：{why}',
         stageRegionEnd: '区間が録音の終わりより後ろです',
         stageTooShort: 'この手順には短すぎます（録音の始めと終わりの 0.15 秒は使いません）',
         stageRegionOutside: '時間オフセットを入れると、この録音は区間に入りません',
+        stageNoMemory: 'この長さの録音を計算するには、メモリの空きが足りません',
         stageNoOverlap: '時間オフセットを入れると、録音と基準に同じ時刻の部分がありません',
         stageUnsettled: '始めの {s} 秒は計算の立ち上がりなので除きます。比べる部分がそれより長くありません',
         stageSettling: '始めの {s} 秒は計算の立ち上がりなので除く',
@@ -3188,11 +3230,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsBatchGo: '書き出す',
         dsBatchSaved: '{n} 本分のレシピを書き出しました：{folder}',
         hintExportNotes: '選んだ CSV をそのまま、メモと除外の列を足して書き出します。CSV を作った人に返せます',
-        dsDistLabel: '群ごとの分布',
-        dsDistBack: '← 分布に戻る',
         dsDistPicked: '{n} 行に絞りました。チップの × で解除できます',
-        dsComputeRest: '残りを計算 · 約 {time}',
-        dsLegendBaseMedian: '基準（{group} の中央値）',
         dsBaseAuto: '比較 1 と同じ群の中央値',
         dsBaseGroupMedian: '{group} の中央値',
         dsBaseSet: '基準を {group} の中央値にしました',
@@ -3250,7 +3288,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisSpecificRoughness: '比ラフネス',
         axisLevelOf: 'レベル',
         axisBand: '帯域中心 [Hz]',
-        axisEntryRows: '行（表の順） [–]',
         axisBark: '臨界帯域 [Bark]',
         axisQuefrency: 'ケフレンシー [s]',
         axisCepstrum: '実ケプストラム [–]',
@@ -3260,6 +3297,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisUnitUnknown: '単位不明',
         stageNoDelta: '— 差は同じ種類・同じ軸の結果どうしでだけ出せます',
         plotNoValue: '— ここに値はありません',
+        plotLargestIn: '（{span} の間の最大）',
         stageTooLarge: '— データが多すぎて、元の分解能で中央値と差を出せません',
         stageBusy: '— ほかの図の計算で混んでいます。表示を変えるとやり直します',
         stageExportChanged: '書き出していません。図を描いた後でデータが変わりました。描き直したので、もう一度書き出してください。',
@@ -3343,9 +3381,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         deltaPair: '比較 {n} − 基準',
         axisTime: '時間 [s]',
         axisTriggerTime: 'トリガーからの時間 [s]',
-        legendHeadline: '1/3 oct 見出し',
-        legendLeak: '漏れ',
-        legendLine: '点ごとの差',
         stepNeedAbove: '{min} より大きくしてください',
         stepNeedInteger: '整数にしてください',
         stepNeedValue: '値を入れてください（欄が空）',
@@ -3386,7 +3421,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpEntryBase: '行を基準にする。基準の行でもう一度押すと群の中央値へ',
         helpEntryOpen: '役割のある行を「重ねる」で開く',
         helpEntryPlay: '行の録音を再生',
-        helpEntryTrack: '行のファイルをトラックに表示・解除（行の ☐ / ☑ と同じ）',
+        helpEntryTrack: '行のファイルをトラックに表示する・外す（行の ☐ / ☑ と同じ）',
         helpEntryMemo: '行にメモを書く',
         helpEntryEsc: '設定 → 絞り込み → 行の選択の順に閉じる。最大化中は表を戻す',
         helpCompareSlot: '押して比較を切り替え、長押しの間だけ入れ替え',
@@ -3397,12 +3432,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpCompareLayoutKey: '線を 1 段に重ねる / 録音ごとに分ける',
         helpCompareLayout: 'トラックを手順の結果で描く。1 枚に重ねるか、トラックごとに並べる',
         helpCompareDiff: '重ね描きの下に差（比較 − 基準）を出す',
-        ariaWaveformCanvas: '{file} · {channel} · 波形',
-        ariaSpectrogramCanvas: '{file} · {channel} · スペクトログラム',
         ariaRowCanvas: '{file} · {channel} · 波形とスペクトログラム',
         ariaStageOverlayCanvas: '重ねる: 表示中の手順でのトラック',
-        ariaStageDiffCanvas: '重ねる: 差（比較 − 基準）',
-        ariaStageLaneCanvas: '重ねる: {file}',
         ariaResizeTrackHeight: 'トラックの高さ',
         ariaResizeSpectrumHeight: 'スペクトル欄の高さ',
         ariaResizeSidebar: 'ファイル一覧の幅',
@@ -3415,6 +3446,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         clipBadgeTitle: '音割れ: 上限に達した点が 1 チャンネルに {n} 個 (3 個以上)',
         clipBadgePossibleTitle: '音割れの可能性: 上限に達した点が 1 チャンネルに {n} 個 (3 個以上で CLIP)',
         clipBadgeOverTitle: '1 (上限) を超えた点が 1 チャンネルに {n} 個。float のファイルは 1 を超える値も持てますが、再生や 16 bit での保存では切れます',
+        cutBadge: '途中まで',
+        cutBadgeTitle: 'ファイルが途中で終わっています。ヘッダーの長さ {declared} 秒のうち、{seconds} 秒しかありません。コピーか録音が途中で止まった可能性があります',
         peakLabel: '最大値',
         calibrationBadgeUncalibratedHint: '未校正のフルスケール (dBFS)',
         calibrationBadgeRawHint: '未校正の生の入力単位 (dB re 1 input unit)',
@@ -3425,8 +3458,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         calibrationButtonLabel: '校正',
         calibrationButtonTitle: 'チャンネルごとの校正を設定',
         calibrationButtonAria: '校正を設定',
-        calibrationOverlayIncompatible: '表示中のチャンネルのレベル基準が 3 種類以上あるため、スペクトルの重ね表示は使用できません。表示するトラックのレベル基準を 2 種類までにしてください。',
-        stageTooManyReferences: 'この録音はレベルの基準が 3 つ以上あるので、1 つのグラフには重ねません。トラックごとのレーンで見るか、基準が 2 つまでのトラックにしてください。',
         btnFollowCursorTitle: '再生中にカーソルを中央に保つ（キー: F）',
         btnZoomDrag: '囲んで拡大',
         hintZoomDrag: '押してから、トラックを四角く囲むと、その範囲に拡大します（1 回）。Alt+ドラッグならいつでも同じです。Esc かもう一度押すとやめます。（押していないときのドラッグは、聞く範囲の枠を置きます。）',
@@ -3462,7 +3493,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeCompare: '重ねるでは、区間（手順バーのチップ、並べるの枠）を鳴らします。区間がなければ録音全体です。',
         roleBarLabel: '役割',
         roleBarCompare: '＋ 比較',
-        hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）',
+        hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）。ほかの録音が鳴っている間に押すと、同じ時刻から続けます',
         hintRoleBarEmpty: '役割 {slot}（{role}）は空です。押すと、選んでいる録音に付けます',
         roleBarNoChosen: '先に録音を選んでください（行・タイル・トラック）。役割はその録音に付きます。',
         playBarDetails: '詳しく',
@@ -3538,12 +3569,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         specSettingsDisplayNote: 'レベル範囲はスペクトログラムの色と下のスペクトルの縦軸、最大周波数は両方の図に効きます',
         specSettingsWindowBoxcar: '矩形',
         btnExportPng: '図を PNG で',
-        btnExportPngTitle: '表示中のトラックを PNG として出力',
+        btnExportPngTitle: '表示中のトラックを PNG として書き出し',
         btnExportCsv: 'スペクトルを CSV で',
-        btnExportCsvTitle: 'スペクトルデータを CSV として出力',
+        btnExportCsvTitle: 'スペクトルデータを CSV として書き出し',
         btnZoomToSelection: '⇔ 枠へ寄る',
         btnZoomToSelectionTitle: '枠へ寄る: ループの時間と、スペクトログラムでは帯まで拡大 (L)',
-        helpRowFollowCursor: 'フォロー追従のオン/オフ（再生中にカーソルを追従）',
+        helpRowFollowCursor: '「追いかける」のオン/オフ（再生中、図がカーソルを追いかける）',
         helpRowZoomToSelection: '枠へ寄る（ループの時間と、スペクトログラムでは帯）',
         btnExportWav: '区間の音を WAV で',
         btnExportWavTitle: 'ループ区間を WAV として書き出す（ループ選択が必要）',
@@ -3553,7 +3584,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         ariaZoomOut: 'ズームアウト',
         ariaZoomIn: 'ズームイン',
         ariaZoomReset: '全域（時間を全体に戻す）',
-        ariaRemoveTrack: 'トラックを削除',
+        ariaRemoveTrack: 'トラックを外す',
         ariaTrackPlay: 'トラックを再生／一時停止',
         ariaTrackStop: 'トラックを停止',
         ariaOffsetUp: 'オフセットを増やす',
@@ -3561,7 +3592,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         ariaOffsetValue: 'トラックオフセット',
         btnExportReport: 'レポート（Markdown か Notebook）',
         btnExportReportTitle: '解析結果を Markdown または Jupyter Notebook として書き出す',
-        exportReportNoData: 'エクスポートする解析データがありません。',
+        exportReportNoData: '書き出す解析データがありません。',
         recipeSaveNoData: 'レシピにする解析がありません。',
         reportFormatMarkdown: 'Markdown (.md)',
         reportFormatNotebook: 'Jupyter Notebook (.ipynb)',
@@ -3572,7 +3603,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recipeSavedPrefix: 'レシピを保存しました → ',
         fileCountOne: '1 ファイル',
         fileCountMany: '{count} ファイル',
-        exportSelectOutputFolder: '出力フォルダを選択',
+        exportSelectOutputFolder: '書き出し先のフォルダを選択',
         exportWavComplete: 'WAV を書き出しました ({files}) → {folder}',
         exportWavPartial: 'WAV 書き出し: 成功 {succeeded} 件、失敗 {failed} 件 — {errors}',
         noSupportedAudioFiles: '{path} に対応する音声ファイルが見つかりませんでした',
@@ -3622,6 +3653,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} は表示中の時間に録音がありません',
         tileLengthUnknown: '{name}: 録音の長さを読めないため、枠の時間を切り出せません',
         nothingInFrame: '{name} は枠の時間に録音がありません',
+        nothingAtThisTime: '{name} にはこの時刻の音がないので、始めから鳴らします',
         hintTileClick: 'クリック: 録音を選ぶ',
         hintTileClickPlays: 'クリック: 録音を選んで鳴らす、もう一度で止める（枠の中: 枠のそこから鳴らす）',
         hintTileDoubleClick: 'ダブルクリック: 大きく見る',
@@ -3630,7 +3662,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesLargeBase: '基準: {name}',
         tilesLargeNoBase: '基準の役割の録音がありません。録音に 0 を付けると横に並びます。',
         tilesLargeIsBase: 'この録音が基準です。',
-        tilesNoStore: 'ここではタイルの絵を保存できません。フォルダーが開かれていないか、ワークスペースに保存先がありません。',
+        tilesNoStore: 'ここではタイルの絵を保存できません。フォルダが開かれていないか、ワークスペースに保存先がありません。',
         tilesMakeCurrent: 'すべてのタイルの絵があります（{n} 件）',
         tilesMakeToMake: '絵があるタイル {total} 件中 {kept} 件 · 残り {todo} 件',
         tilesMake: '残りを作る',
@@ -3673,6 +3705,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendNoteUntimed: '名前に時刻がない {n} 本',
         trendNoteSilent: '無音のチャンネルあり {n} 本',
         trendNoteFailed: '失敗 {n} 本',
+        trendFailures: '失敗した録音と理由',
+        trendFailuresMore: 'ほか {n} 本',
         trendNoteSourceChanged: '校正が別の音のもの {n} 本',
         trendNoteInvalid: '校正を使えない {n} 本',
         trendNoteBandsDiffer: '1/3 オクターブの帯がそろわない {n} 本 (帯の図は描いていません)',
@@ -3749,25 +3783,23 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         ariaDragHandle: 'ドラッグしてトラックを並び替え',
         announceAnalyzing: '解析中: {msg}',
         announceAnalysisDone: '解析完了: {count}件',
-        announceTrackRemoved: 'トラック{n}を削除',
-        announceExportPngStarted: 'PNG 出力を開始しました',
-        announceExportPngFailed: 'PNG 出力失敗：表示中のキャンバスがありません',
-        announceExportCsvStarted: 'CSV 出力を開始しました',
-        announceExportCsvFailed: 'CSV 出力失敗：カーソル位置にスペクトルデータがありません',
+        announceTrackRemoved: 'トラック{n}を外しました',
+        announceExportPngStarted: 'PNG の書き出しを開始しました',
+        announceExportPngFailed: 'PNG を書き出せません：表示中のキャンバスがありません',
+        announceExportCsvStarted: 'CSV の書き出しを開始しました',
+        announceExportCsvFailed: 'CSV を書き出せません：カーソル位置にスペクトルデータがありません',
         saveFileTitle: '{name} を保存',
         exportPngBusy: 'PNG を書き出し中…',
         exportPngDone: 'PNG を書き出しました: {name}',
         exportPngPartial: '描けていない行を含む PNG を書き出しました（理由は画像の中に書いてあります）: {name}',
         exportCsvBusy: 'CSV を書き出し中…',
         exportCsvDone: 'CSV を書き出しました: {name}',
-        exportCsvOmitted: 'カーソル位置のスペクトルを計算できなかった {count} 件を CSV から除きました ({names})',
         ariaSpecZoomIn: 'スペクトル拡大',
         ariaSpecZoomOut: 'スペクトル縮小',
         ariaSpecZoomReset: '全域（スペクトル全体を表示）',
         btnSpecZoomReset: '全域',
         specRangeTitle: 'レンジ',
         waveRangeAxisAmplitude: '振幅',
-        waveRangeErrorTooNarrow: 'このチャンネルには狭すぎる範囲です',
         specRangeMin: 'Min',
         specRangeMax: 'Max',
         specRangeAuto: '自動',
@@ -3777,7 +3809,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         rangeAxisX: 'X 軸',
         rangeAxisY: 'Y 軸',
         rangeAxisColor: 'カラー',
-        helpRowWaveRectZoom: 'トラックとスペクトログラムでは枠を置く（横の幅がループ、スペクトログラムでは縦の幅が ▶ で聞く帯）。枠の中をつかむと動かし（ドラッグを始めてから Shift を押すと縦か横だけ。先に Shift を押すとトラックの時間ずらし）、左右の辺でループ、上下の辺で帯を変える。ほかのグラフでは矩形ズーム',
+        helpRowWaveRectZoom: 'トラックとスペクトログラムでは枠を置く（横の幅がループ、スペクトログラムでは縦の幅が ▶ で聞く帯）。枠の中をつかむと動かし（ドラッグを始めてから Shift を押すと縦か横だけ。先に Shift を押すとトラックの時間ずらし）、左右の辺でループ、上下の辺で帯を変える。ほかのグラフでは囲んで拡大',
         hintTrackSplit: 'ドラッグで波形とスペクトログラムの高さの配分を変更（全トラック共通）',
         trackSplitLabel: '波形とスペクトログラムの境目',
         hintZoomOut: '時間方向にズームアウト（キー: −）',
@@ -3829,10 +3861,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintPictureDrag: 'ドラッグ: 枠を置く（横の幅＝区間、縦の幅＝▶ で聞く帯） / Alt+ドラッグ: 囲んだ範囲にズーム / Ctrl+ホイール: ズーム',
         hintRowDrag: 'ドラッグ: 枠を置く（横の幅＝ループ、スペクトログラムでは縦の幅＝▶ で聞く帯） / Alt+ドラッグ: 囲んだ範囲にズーム / Shift+ドラッグ: トラックの時間をずらす',
         hintSpectrumPlot: 'Alt+ドラッグ: ▶ はその周波数の帯だけを再生 / ドラッグ: 囲んだ範囲にズーム / クリック: そばのピーク（なければクリックした所）から高調波の線 (もう一度で消す、▼ ピークがオンのとき) / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
-        hintWaveformAmplitudeAxis: 'ダブルクリック: 振幅範囲を設定',
-        hintSpectrogramFrequencyAxis: 'ダブルクリック: 周波数範囲を設定',
         hintSpectrogramColorbar: 'ダブルクリック: カラースケール (dB) を設定',
-        hintSpectrumKeys: '← →: 周波数ビンを移動',
         hintSpecAuto: 'STFT 設定を既定値にする',
         hintSpecNFft: 'FFT 長（サンプル）: 大きいほど周波数分解能が細かくなります',
         hintSpecOverlap: 'フレームの重なり: 大きいほど時間分解能が細かくなります',
@@ -3854,12 +3883,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pairExportNone: 'まだ書き出せません。伝達関数の図が描かれていません。',
         pairExportFailed: '伝達関数の図を書き出せませんでした。もう一度書き出してください。',
         pairFewAveragesHint: '平均回数が少なく γ² が高めに出ます。範囲を広げるかオーバーラップを上げてください',
-        pairResampledHint: '参照のサンプルレートにリサンプル済み',
+        pairResampledHint: '参照のサンプリング周波数にリサンプル済み',
         pairNoOverlapHint: '範囲内に参照との重なりがありません',
         pairTooShortHint: '重なりが FFT 1 フレームより短い',
         pairOtherUnitHint: '校正の単位が異なるため、このゲイン軸には描画しません',
         pairPhaseLabel: '位相 [°]',
-        pairCoherenceLabel: 'コヒーレンス γ² [–]',
         pairSectionTitle: '参照に対する伝達関数とコヒーレンス',
         pairFigureName: '伝達関数とコヒーレンス',
         pairWaiting: '計算中…',
@@ -3872,6 +3900,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyTooltipMissingDeps: 'Python パッケージが不足しているか互換性がありません。クリックして環境を選択するかインストールします。',
         pyTooltipMissingInterpreter: 'Python インタープリターが見つかりません。クリックして別の環境を選択します。',
         pyTooltipNoInterpreterRuns: 'Python インタープリターを起動できませんでした。クリックして環境を選択します。',
+        pyTooltipTooOld: 'Python {minimum} 以降が必要です。クリックして環境を選択します。',
         pyTooltipPipUnavailable: 'この環境では pip を使えません。クリックして別の環境を選択します。',
         pyTooltipCheckFailed: 'Python 環境の確認に失敗しました。クリックして別の環境を選択します。',
         pyTooltipImporting: 'Python の解析モジュールをバックグラウンドで読み込んでいます。',
@@ -3885,27 +3914,37 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPickWorkspaceVenv: 'このワークスペースの仮想環境',
         pyPickCurrent: '現在の設定',
         pyPickOther: 'その他',
-        pyPickCreateVenv: '$(add) .venv を作成してパッケージをインストール',
+        pyPickCreateVenv: '.venv を作成してパッケージをインストール',
         pyPickCreateVenvDetail: 'ワークスペースで python -m venv .venv を実行し、必要なパッケージをインストールします',
-        pyPickBrowse: '$(folder) 参照...',
+        pyPickBrowse: '参照...',
         pyPickBrowseOpenLabel: 'Python 環境を選択',
-        pyInterpreterNotFound: 'Python インタープリターが見つかりません: {command}。環境を選択するか、Python 不要のブラウザ版で試せます。',
-        pyNoInterpreterRuns: 'Python インタープリターを起動できませんでした。試したもの: {tried}。audioWandasAnalyzer.pythonCommand に Python 環境フォルダかインタープリターを設定するか（「環境を選択」で設定できます）、Python 不要のブラウザ版で試せます。',
+        pyInterpreterNotFound: 'Python インタープリターが見つかりません: {command}。環境を選択するか、Python 不要のブラウザー版で試せます。',
+        pyNoInterpreterRuns: 'Python インタープリターを起動できませんでした。試したもの: {tried}。audioWandasAnalyzer.pythonCommand に Python 環境フォルダかインタープリターを設定するか（「環境を選択」で設定できます）、Python 不要のブラウザー版で試せます。',
+        pyTooOld: 'WaveGaze Audio Analyzer には Python {minimum} 以降が必要です。試したもの: {tried}。audioWandasAnalyzer.pythonCommand に Python 環境フォルダかインタープリターを設定するか（「環境を選択」で設定できます）、Python 不要のブラウザー版で試せます。',
         pyCandidateNotFound: '見つかりません',
         pyCandidateFailed: '起動できません: {detail}',
-        pyPipUnavailable: '{command} では pip を使えません。別の環境を選択するか .venv を作成してください。',
+        pyPipUnavailable: '{command} では pip を使えません。別の環境を選択するか、環境を作ってください。',
         pyCheckFailed: '{command} の Python パッケージを確認できませんでした。詳細はログを参照してください。',
         pyMissingPackages: 'WaveGaze Audio Analyzer には {command} に互換性のある Python パッケージが必要です: {packages}',
-        pyExternallyManaged: '{command} は OS が管理している環境 (PEP 668) のため、パッケージをインストールできません。.venv を作成するか別の環境を選択してください。',
+        pyReplacesPackages: '{command} には {installed} が入っていて、WaveGaze Audio Analyzer が使える版より新しいものです。必要なのは {packages} です。ここにインストールすると古い版に置き換わります。別の環境を使えば、今の版はそのまま残ります。',
+        pyExternallyManaged: '{command} は OS が管理している環境 (PEP 668) のため、パッケージをインストールできません。環境を作るか、別の環境を選択してください。',
         pyBtnInstall: 'インストール',
-        pyBtnCreateVenv: '.venv を作成してインストール',
+        pyBtnCreateShared: '環境を作る（約 570 MB）',
+        pyBtnUseShared: 'WaveGaze の環境を使う',
+        pySharedName: 'WaveGaze の環境',
+        pyPickSharedDescription: 'どのフォルダでも使います',
+        pyPickCreateSharedDetail: '拡張機能の保存場所に 1 回だけ作り、どのフォルダでも使います',
+        pySharedBusy: 'Python の環境は、いま作成中です（別のウィンドウのこともあります）。できあがると、ここでも使います。',
+        pySharedInstalling: 'WaveGaze の環境に、いまパッケージをインストール中です（別のウィンドウのこともあります）。終わってから、もう一度試してください。',
+        pyVenvMoved: 'この Python は {path} とは別の場所に環境を作りました（Microsoft Store の Python で起こります）。python.org の Python を入れるか、「環境を選択」で、開いているフォルダに .venv を作ってください。',
         pyBtnSelect: '環境を選択',
         pyBtnShowLog: 'ログを表示',
-        pyBtnOpenBrowser: 'ブラウザ版で試す',
+        pyBtnOpenBrowser: 'ブラウザー版で試す',
         pyInstallProgress: '{command} に Python パッケージをインストールしています',
         pyCreateVenvProgress: '{path} を作成しています',
         pyInstallSucceeded: 'Python パッケージをインストールしました。',
         pyInstallFailed: 'Python パッケージのインストールに失敗しました。詳細はログを参照してください。',
+        pyNotStored: '環境はできましたが（{path}）、VS Code が設定を保存できず、選択されていません: {error}',
         pyInstallTimedOut: 'Python パッケージのインストールが {minutes} 分を超えたため中止しました。',
         pyInstallCancelled: 'Python パッケージのインストールを取り消しました。',
         pyVenvFailed: '{path} を作成できませんでした。詳細はログを参照してください。',
@@ -3931,8 +3970,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesWritten: 'サンプルを {path} に書きました。{next}',
         ownDataGuide: '自分のデータで同じことをするための揃え方',
         ownDataGuideUrl: 'https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md',
-        debugPathNotConfigured: 'デバッグ用の音声パスが設定されていません。audioWandasAnalyzer.debugFilePath に音声ファイルかフォルダを指定してください。',
-        debugPathNotFound: 'デバッグ用の音声パスが見つかりません: {path}。audioWandasAnalyzer.debugFilePath を直すか、ファイルまたはフォルダを追加してください。',
         analysisProgressTitle: 'wandas で {files} を解析しています',
         calibrationNoPanel: '校正を設定する前に音声解析パネルを開いてください。',
         calibrationNoChannels: 'アクティブな解析パネルに校正できる音声チャンネルがありません。',

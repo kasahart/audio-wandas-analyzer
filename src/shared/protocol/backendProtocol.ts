@@ -205,8 +205,6 @@ export type SummaryCommand = Extract<BackendCommand, `summary-${string}`>;
 export type TileBuildCommand = 'tile-plan' | 'tile-start' | 'tile-status' | 'tile-stop';
 export type BackendPayload<K extends BackendCommand> = BackendCommandMap[K]['payload'];
 export type BackendResult<K extends BackendCommand> = BackendCommandMap[K]['result'];
-export type BackendRequest<K extends BackendCommand> = { cmd: K; requestId: string } & BackendPayload<K>;
-export type BackendSuccessEnvelope<K extends BackendCommand> = { requestId: string } & BackendResult<K>;
 
 /** Error codes from `python-backend/services/backend_errors.py`; hosts branch on these, never on the message text. */
 export const BACKEND_ERROR_CODES = BACKEND_PROTOCOL_SCHEMA.$defs.BackendErrorPayload.properties.code.enum;
@@ -225,14 +223,7 @@ const ERROR_SUMMARY = {
 
 export type ErrorSummaryStrings = Pick<UiStrings, typeof ERROR_SUMMARY[BackendErrorKind] | 'errorBackendKilled' | 'errorBackendKilledOn'>;
 
-export interface BackendErrorEnvelope {
-    requestId: string;
-    error: BackendErrorPayload;
-}
-
 export type BackendNotification = BackendReadyNotification | BackendHeartbeatNotification | BackendStartedNotification | BackendDroppedNotification;
-export type BackendResponseEnvelope<K extends BackendCommand> = BackendSuccessEnvelope<K> | BackendErrorEnvelope;
-export type BackendEnvelope<K extends BackendCommand> = BackendNotification | BackendResponseEnvelope<K>;
 
 export class BackendProtocolError extends Error {
     constructor(message: string) {

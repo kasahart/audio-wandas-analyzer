@@ -1,6 +1,6 @@
 /**
  * A figure's name over it: the step's name, and its settings in a part of their own, which a page with less room leaves
- * out (comparisonDocument.ts): the steps' row says them.
+ * out (compareStyles.ts): the steps' row says them.
  */
 export function writeFigureTitle(element: HTMLElement, label: string): void {
     const cut = label.search(/\s?[（(]/u);

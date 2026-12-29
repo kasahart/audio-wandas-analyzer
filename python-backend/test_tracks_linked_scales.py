@@ -141,11 +141,7 @@ def test_the_extents_stay_kept_when_the_store_lets_the_samples_go() -> None:
     quiet = _signal("extent-stays-quiet", 0.2)
     assert keep_track_signal_extent("extent-stays-loud", np.array([-0.8, 0.3]), FS, "")
     linked = _draw("band", quiet, ["extent-stays-loud"])["range"]["y"]
-    budget = STORE.budget
-    try:
-        STORE.resize(0)
-    finally:
-        STORE.resize(budget)
+    STORE.clear()
     assert not STORE.has(quiet) and EXTENTS.has("extent-stays-loud")
     quiet = _signal("extent-stays-quiet", 0.2)
     assert _draw("band", quiet, ["extent-stays-loud"])["range"]["y"] == linked

@@ -4,7 +4,8 @@ import { expect, settled, test, type Locator, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
 
 import { FLAG_COLOR } from '../../shared/gui/roleColors';
-import { answerProbe, entry100Metadata, entry100Results, openEntry, openStepsView, pickCsv, type ScannedFile } from './entryHelpers';
+import type { AppliedCalibration } from '../../shared/analysis/calibrationModel';
+import { answerProbe, calibratedAt, entry100Metadata, entry100Results, openEntry, openStepsView, pickCsv, type ScannedFile } from './entryHelpers';
 import { MORE_MENU, pressInMenu, toggleTableSize } from './viewSwitch';
 import { paramWords } from '../../webview/runtime/steps/stepLabels';
 import { pressStepTool } from './stepTools';
@@ -67,17 +68,17 @@ test('the table shows each file\'s own information from its header (length, samp
     // What each header says: lengths of 2, 12 and 22 s, two sample rates, and the host has a calibration for the last channel of one file in four.
     const headers = Object.fromEntries(scanned!.map((file, index) => {
         const result = file.result as { ok?: boolean; input?: { channels: number[] } };
-        return [file.filePath, result.ok ? { channels: result.input!.channels.length, durationS: 2 + (index % 3) * 10, sampleRate: index % 2 ? 48000 : 16000, calibrated: index % 4 === 0 ? [result.input!.channels.length - 1] : [] } : 'not a WAV header'];
+        return [file.filePath, result.ok ? { channels: result.input!.channels.length, durationS: 2 + (index % 3) * 10, sampleRate: index % 2 ? 48000 : 16000, calibrated: index % 4 === 0 ? [calibratedAt(result.input!.channels.length - 1)] : [] } : 'not a WAV header'];
     }));
     await openEntry(page, scanned!, { headers });
     await expect(page.locator('[data-entry-head] th.entry-col-info .entry-th-label')).toHaveText([STR.entryColDuration, STR.entryColRate, STR.entryColCalibration]);
     const info = (row: number): Promise<string[]> => rows(page).nth(row).locator('.entry-col-info').allTextContents();
     // Each row says its own file's (a file of two channels: two rows of the same length and rate).
     const said = (row: number): Promise<string[]> => rows(page).nth(row).evaluate(item => [item.getAttribute('data-file-path') ?? '', item.getAttribute('data-key') ?? '']).then(([filePath, key]) => {
-        const header = headers[filePath] as { durationS: number; sampleRate: number; calibrated: number[] };
+        const header = headers[filePath] as { durationS: number; sampleRate: number; calibrated: AppliedCalibration[] };
         // Its calibration is its own channel's.
         const channel = Number(/#ch(\d+)$/u.exec(key)?.[1] ?? 1) - 1;
-        return [header.durationS.toFixed(header.durationS < 10 ? 2 : 1), String(header.sampleRate), header.calibrated.includes(channel) ? STR.entryCalibrated : STR.entryUncalibrated];
+        return [header.durationS.toFixed(header.durationS < 10 ? 2 : 1), String(header.sampleRate), header.calibrated.some(item => item.channelIndex === channel) ? STR.entryCalibrated : STR.entryUncalibrated];
     });
     for (const row of [0, 1, 2, 3, 4]) await expect.poll(() => info(row)).toEqual(await said(row));
     expect(new Set((await Promise.all([0, 2, 4, 6, 8, 10].map(info))).map(cells => cells.join(' '))).size, 'the rows differ: lengths, rates and calibrations of several files').toBeGreaterThan(2);
@@ -87,17 +88,20 @@ test('the table shows each file\'s own information from its header (length, samp
     const uncalibrated = (await Promise.all([0, 1, 2, 3, 4, 5, 6, 7].map(async row => ((await info(row))[2] === STR.entryUncalibrated ? row : -1)))).find(row => row >= 0)!;
     const second = (await rows(page).nth(uncalibrated).getAttribute('data-file-path'))!;
     const before = await info(uncalibrated);
-    const probes = (await posted(page)).filter(message => message.type === 'entry-probe').length;
-    await page.evaluate(filePath => window.postMessage({ type: 'entry-calibration-changed', filePath, calibrated: [0, 1] }, '*'), second);
+    // (Counted for this file: a header that failed, here of another file, is read again 5 s later by the clock.)
+    const readings = async (...types: string[]): Promise<number> => (await posted(page) as Array<{ type: string; filePaths?: string[] }>).filter(message => types.includes(message.type) && !!message.filePaths?.includes(second)).length;
+    const probes = await readings('entry-probe');
+    expect(probes).toBe(1);
+    await page.evaluate(message => window.postMessage(message, '*'), { type: 'entry-calibration-changed', filePath: second, calibrated: [calibratedAt(0), calibratedAt(1)] });
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryCalibrated]);
-    expect((await posted(page)).filter(message => message.type === 'entry-probe').length).toBe(probes);
+    expect(await readings('entry-probe')).toBe(probes);
     // Only the mark changed (a read named another content, #901): the row says uncalibrated, and nothing is read or scanned again.
-    const asked = (await posted(page)).filter(message => message.type === 'entry-probe' || message.type === 'compare-scan').length;
+    const asked = await readings('entry-probe', 'compare-scan');
     await page.evaluate(filePath => window.postMessage({ type: 'entry-calibration-mark', filePath, calibrated: [] }, '*'), second);
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryUncalibrated]);
-    expect((await posted(page)).filter(message => message.type === 'entry-probe' || message.type === 'compare-scan').length,
+    expect(await readings('entry-probe', 'compare-scan'),
         'Rule: a mark-only change keeps the pictures\' basis (#901). Fix: entryRuntime handles entry-calibration-mark without bumping the calibration epoch').toBe(asked);
-    await page.evaluate(filePath => window.postMessage({ type: 'entry-calibration-mark', filePath, calibrated: [0, 1] }, '*'), second);
+    await page.evaluate(message => window.postMessage(message, '*'), { type: 'entry-calibration-mark', filePath: second, calibrated: [calibratedAt(0), calibratedAt(1)] });
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryCalibrated]);
     // Ordered by length, the longest first.
     await filterBy(page, 'duration');
@@ -120,6 +124,18 @@ test('the table shows each file\'s own information from its header (length, samp
     expect(lines.find(line => line.startsWith(`${base(second)},1,`))).toBe(`${base(second)},1,${Number(before[0])},${before[1]},${STR.entryCalibrated},,,`);
 });
 
+test('a recording whose file ends before the length its header says is marked in the table, with both lengths in the footer; the length shown is what is there (#1240)', async ({ page }) => {
+    const STR = getStrings('en');
+    const files: ScannedFile[] = ['whole.wav', 'copy_stopped_halfway.wav'].map(name => ({ filePath: `/w/${name}`, result: { ok: true, input: { channels: ['L'], durationS: 2, fs: 48000 } } }));
+    await openEntry(page, files, { headers: { '/w/copy_stopped_halfway.wav': { channels: 1, durationS: 1, sampleRate: 48000, declaredS: 2 } } });
+    const mark = rows(page).filter({ hasText: STR.cutBadge });
+    await expect(mark, 'Rule: only a file that ends early is marked. Fix: cutBadge.ts').toHaveCount(1);
+    await expect(mark).toContainText('copy_stopped_halfway');
+    await expect(mark).toContainText('1.00');
+    await mark.getByText(STR.cutBadge, { exact: true }).hover();
+    await expect(page.locator('#hint-footer')).toHaveText(STR.cutBadgeTitle.replace('{seconds}', '1.00').replace('{declared}', '2.00'));
+});
+
 test('a row\'s ✎ under a resting pointer: the footer says its new hint, the memo, once it is written; the button is the same one (#781)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
@@ -138,6 +154,61 @@ test('a row\'s ✎ under a resting pointer: the footer says its new hint, the me
     await expect(memo).toHaveAttribute('data-hint', 'bearing noise');
     expect(await memo.evaluate(button => button === (window as unknown as { memoButton: Element }).memoButton)).toBe(true);
     await expect(page.locator('#hint-footer')).toHaveText('bearing noise');
+});
+
+test('a folder of CSV recordings lists them; a CSV of values among them is no row and is named with why (#1230)', async ({ page }) => {
+    const STR = getStrings('en');
+    const rule = 'Rule: no file of the folder is left out of the table without a word. Fix: entryRuntime.ts listRecordings(), notListed.ts';
+    const files: ScannedFile[] = [['log-1.csv', 1], ['log-2.csv', 2]].map(([name, channels]) => ({ filePath: `/data/${name}`, result: { ok: true, input: { channels: Array.from({ length: Number(channels) }, () => ({})), durationS: 2, fs: 1000 } } }));
+    // `log-2.csv` was compared when the folder was last open.
+    const session = { version: 1, value: 'none', slots: ['/data/log-2.csv#ch2', null, null, null], memo: [['/data/log-1.csv', 'pump']], excluded: [] };
+    await openEntry(page, files, { metadataPath: '/data/scores.csv', headers: { '/data/scores.csv': { table: true } }, session });
+    const names = page.locator('[data-entry-rows] tr.entry-row');
+    await expect(names, rule).toHaveCount(3);
+    await expect.poll(() => names.evaluateAll(rows => rows.map(row => row.getAttribute('data-key'))), rule).toEqual(['/data/log-1.csv', '/data/log-2.csv#ch1', '/data/log-2.csv#ch2']);
+    const kept = await page.evaluate(() => {
+        window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: 'entry-snapshot', actions: [] } }));
+        return document.querySelector('[data-entry-rows] tr[data-key="/data/log-1.csv"] [data-action="entry-row-memo"]')?.getAttribute('data-hint');
+    });
+    expect(kept, 'the memo typed on it last time').toBe('pump');
+    await expect(page.locator('#selection-list-button')).toHaveText(STR.selectionListButton.replace('{n}', '2'));
+    const left = page.locator('[data-action="entry-view-unmatched"]');
+    await expect(left, rule).toHaveText(STR.dsNotListed.replace('{n}', '1'));
+    await left.click();
+    await expect(names, rule).toHaveCount(1);
+    await expect(names).toContainText(['scores.csv']);
+    await expect(names.locator('.entry-why')).toHaveText(STR.dsReasonTable);
+    // Read as the CSV of values, it is in the table: no longer among what is not.
+    await pickCsv(page, 'scores.csv', 'filename,score\nlog-1.csv,0.2\nlog-2.csv,0.7\n');
+    await expect(left).toBeHidden();
+    await expect(names, 'the list that was open has nothing left: the table is back').toHaveCount(3);
+});
+
+test('CSV recordings in subfolders are grouped by them, as other recordings are: the grouping waits for their first rows (#1230)', async ({ page }) => {
+    const files: ScannedFile[] = ['line-A/log.csv', 'line-B/log.csv'].map(name => ({ filePath: `/entry100/${name}`, result: { ok: true, input: { channels: [{}], durationS: 2, fs: 1000 } } }));
+    await openEntry(page, files);
+    await expect(page.locator('[data-action="entry-group"]'), 'Rule: a grouping does not go while the CSVs are read. Fix: groupOptions() in entryRuntime.ts').toHaveValue('folder:1');
+});
+
+test('a recording that could not be read is told of in every arrangement of the folder, and its button opens the list with why, in the screen\'s language (#1243)', async ({ page }) => {
+    const STR = getStrings('ja');
+    const rule = 'Rule: a file left out is never only counted. Fix: writeNotListedButton (notListed.ts), \'entry-view-unmatched\' (entryRuntime.ts), fileFaults.ts';
+    const good: ScannedFile[] = Array.from({ length: 20 }, (_, at) => ({ filePath: `/data/good-${at}.wav`, result: { ok: true, input: { channels: [{}], durationS: 2, fs: 8000 } } }));
+    const broken: ScannedFile[] = [['cut.wav', 'no fmt chunk'], ['empty.wav', 'an empty file'], ['gone.wav', "ENOENT: no such file or directory, open '/data/gone.wav'"], ['odd.wav', 'another reason']].map(([name, reason]) => ({ filePath: `/data/${name}`, result: { ok: false, reason } }));
+    await openEntry(page, [...good, ...broken], { language: 'ja' });
+    const button = page.locator('[data-action="entry-view-unmatched"]'), rows = page.locator('[data-entry-rows] tr.entry-row');
+    for (const stop of ['trend', 'tiles', 'table']) {
+        await page.locator(`#arrange-switch [data-stop="${stop}"]`).click();
+        await expect(page.locator('#entry-screen')).toHaveAttribute('data-row', stop);
+        await expect(button, `${rule} (${stop})`).toBeVisible();
+        await expect(button).toHaveText(STR.dsUnreadable.replace('{n}', '4'));
+        await button.click();
+        await expect(page.locator('#entry-screen'), `${rule} (${stop})`).toHaveAttribute('data-row', 'table');
+        await expect(rows.locator('.entry-why-detail'), rule).toHaveText([STR.faultHeader, STR.faultEmpty, STR.faultGone, 'another reason']);
+        await expect(rows.first()).toBeVisible();
+        await button.click();
+        await expect(rows, 'pressed again over the table, its rows are back').toHaveCount(20);
+    }
 });
 
 test('a picked CSV attaches its attributes by asd-insight\'s rules and lists what did not match with why (I5)', async ({ page }) => {
@@ -180,7 +251,7 @@ test('the files\' headers split rows by channel; the reading can be stopped', as
         const rows = wrap.querySelectorAll('tr.entry-row');
         return document.querySelector('.entry-probe')!.getBoundingClientRect().top - rows[rows.length - 1].getBoundingClientRect().bottom;
     });
-    expect(clear, 'Rule: nothing covers the last row for good (docs/display-rules.md R10). Fix: comparisonDocument.ts .entry-probe').toBeGreaterThanOrEqual(0);
+    expect(clear, 'Rule: nothing covers the last row for good (docs/display-rules.md R10). Fix: entryTableStyles.ts .entry-probe').toBeGreaterThanOrEqual(0);
     await page.locator('[data-action="entry-probe-cancel"]').click();
     expect((await posted(page)).filter(message => message.type === 'entry-probe-cancel').length).toBe(1);
     await expect(page.locator('[data-entry-probing]')).toHaveCount(0);
@@ -301,7 +372,7 @@ test('beside the tracks the table shows the score picked, a press on its name so
     await page.keyboard.press('Escape');
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     const cells = page.locator('[data-entry-rows] .entry-col-value');
-    await expect(cells.first(), 'Rule: the value picked is in the side panel\'s table too. Fix: comparisonDocument.ts .entry-col-value').toBeVisible();
+    await expect(cells.first(), 'Rule: the value picked is in the side panel\'s table too. Fix: entryTableStyles.ts .entry-col-value').toBeVisible();
     const scores = async (): Promise<number[]> => (await cells.allTextContents()).map(Number);
     const name = page.locator('[data-entry-head] th.entry-col-value .entry-th-label');
     await name.click();
@@ -315,7 +386,7 @@ test('beside the tracks the table shows the score picked, a press on its name so
     const row = rows(page).nth(1);
     await row.hover();
     const shown = (await row.locator('.entry-nm').boundingBox())!;
-    expect(shown.width, 'Rule: the name of the row under the mouse can still be read beside its tools. Fix: comparisonDocument.ts .entry-rowtools').toBeGreaterThan(50);
+    expect(shown.width, 'Rule: the name of the row under the mouse can still be read beside its tools. Fix: entryTableStyles.ts .entry-rowtools').toBeGreaterThan(50);
     await expect(row.locator('[data-action="entry-row-exclude"]')).toBeHidden();
     const key = (await row.getAttribute('data-key'))!;
     await row.locator('[data-action="entry-row-slotmenu"]').click();
@@ -433,6 +504,49 @@ test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys 
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-entry-table]')).toBeFocused();
 });
+
+for (const docked of [false, true]) {
+    test(`the keys go on from the table once a popover closes: memo, role menu, column filter, a role chosen (#1234, ${docked ? 'docked' : 'full width'})`, async ({ page }) => {
+        test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+        const rule = 'Rule: a popover that had the focus leaves it on the table. Fix: entryRuntime.ts renderPopovers()';
+        await openEntry(page, scanned!.slice(0, 6), { language: 'en', docked });
+        await settled(page);
+        const row = page.locator('[data-entry-rows] tr.is-focused');
+        const pop = page.locator('[data-entry-pop]');
+        const table = page.locator('[data-entry-table]');
+        await page.locator('[data-entry-rows] tr.entry-row .entry-nm').first().click();
+        const goesOn = async (): Promise<void> => {
+            await expect(pop).toBeHidden();
+            await expect(table, rule).toBeFocused();
+            const before = await row.getAttribute('data-key');
+            await page.keyboard.press('ArrowDown');
+            await expect(row, rule).not.toHaveAttribute('data-key', before!);
+        };
+        await page.keyboard.press('m');
+        await expect(pop.locator('[data-entry-memo-text]')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await goesOn();
+        const menu = row.locator('[data-action="entry-row-slotmenu"]');
+        await menu.focus();
+        await page.keyboard.press('Enter');
+        await expect(pop).toBeVisible();
+        await page.keyboard.press('Escape');
+        await goesOn();
+        await menu.focus();
+        await page.keyboard.press('Enter');
+        await expect(pop.locator('.entry-mi').first()).toBeFocused();
+        await page.keyboard.press('Enter');
+        await goesOn();
+        if (docked) return;
+        await page.locator('[data-action="entry-fhead"]').first().click();
+        await expect(pop).toBeVisible();
+        await page.keyboard.press('Escape');
+        await goesOn();
+        const rows = await page.locator('[data-entry-rows] tr.entry-row').count();
+        await page.keyboard.press('Backspace');
+        await expect(page.locator('[data-entry-rows] tr.entry-row'), 'the key a Mac has for Delete').toHaveCount(rows - 1);
+    });
+}
 
 test('the entry table speaks Japanese with few words: value and group, the CSV, and the columns of the file and its own information', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
@@ -1008,7 +1122,7 @@ test('widened, the name takes the free width and keeps its end in sight; in a na
     // information), not a fixed 21em with empty space beside the value: it is the widest column by far.
     const others = await first.locator('td:not(.entry-name)').evaluateAll(cells => cells.reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0));
     const nameWidth = (await nameCell.boundingBox())!.width;
-    expect(nameWidth, 'Rule: the name has the free width. Fix: comparisonDocument.ts col.entry-col-name-w { width: auto } and col.entry-col-fill-w { width: 0 }').toBeGreaterThanOrEqual(tableWidth - others - 1);
+    expect(nameWidth, 'Rule: the name has the free width. Fix: entryTableStyles.ts col.entry-col-name-w { width: auto } and col.entry-col-fill-w { width: 0 }').toBeGreaterThanOrEqual(tableWidth - others - 1);
     expect(nameWidth).toBeGreaterThan(tableWidth * 0.4);
     // Without the rows' pictures it has most of the table.
     await page.locator('[data-action="entry-pictures"]').uncheck();

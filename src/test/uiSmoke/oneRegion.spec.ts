@@ -3,14 +3,14 @@ import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
 import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
-import { showView, viewSwitch } from './viewSwitch';
+import { showView, VIEW_SWITCH, viewSwitch } from './viewSwitch';
 import { pressStepTool } from './stepTools';
 
 /**
- * The app has one region (docs/display-rules.md, 区間は一つ): made, changed or taken away on whichever screen, it is the
+ * The app has one region (docs/display-rules/R06.md, 区間は一つ): made, changed or taken away on whichever screen, it is the
  * frame's width in Tracks, the region chip in Compare, what plays and what is computed.
  */
-const RULE = 'Rule: the app has one region, the same on every screen (docs/display-rules.md, 区間は一つ). Fix: setRegion in src/webview/state/comparison.ts';
+const RULE = 'Rule: the app has one region, the same on every screen (docs/display-rules/R06.md, 区間は一つ). Fix: setRegion in src/webview/state/comparison.ts';
 const STR = getStrings('en');
 let scanned: ScannedFile[] | undefined;
 test.beforeAll(() => { scanned = entry100Results(); });
@@ -127,13 +127,50 @@ test('the region compared ends with the recording being compared, not with a sho
     await frame(page, 0.5, 1.5);
     await showView(page, 'compare');
     const stage = page.locator('.track-stage');
-    const why = 'Rule: the region is computed as far as the recording being compared has it (docs/display-rules.md, 区間は一つ). Fix: reached in src/webview/runtime/tracks/regionInView.ts';
+    const why = 'Rule: the region is computed as far as the recording being compared has it (docs/display-rules/R06.md, 区間は一つ). Fix: reached in src/webview/runtime/tracks/regionInView.ts';
     // (The one just given a role is the one compared.)
     await expect(stage, why).toHaveAttribute('data-region', '0.50–1.50');
     await page.keyboard.press('1');
     await expect(stage, why).toHaveAttribute('data-region', '0.50–1.00');
     await page.keyboard.press('2');
     await expect(stage, why).toHaveAttribute('data-region', '0.50–1.50');
+});
+
+test('a role given in Tracks, Compare opened and 1 pressed at once: it compares slot 1 and gives no role (#1250)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const paths = await twoTracks(page);
+    const chip = page.locator(`.track-header details.role-chip[data-file-path="${paths[1]}"]`);
+    await chip.locator('summary').click();
+    await chip.locator('[data-action="track-role-set"][data-slot="2"]').click();
+    // The key comes in the very task the comparison is opened in, as it can where a frame takes long.
+    await page.evaluate(stop => new Promise<void>(done => {
+        new MutationObserver((_, observer) => {
+            if (!document.body.classList.contains('is-stage-view')) return;
+            observer.disconnect();
+            for (const type of ['keydown', 'keyup']) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { key: '1', bubbles: true, cancelable: true }));
+            done();
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        document.querySelector<HTMLElement>(stop)!.click();
+    }), VIEW_SWITCH.compare);
+    const why = 'Rule: the side left takes no keys (a digit in Compare compares that slot). Fix: show() in src/webview/runtime/compare/comparisonView.ts';
+    await expect(page.locator('.track-stage'), why).toHaveAttribute('data-compared', '1');
+    await expect(chip.locator('.role-chip-face'), why).toHaveAttribute('data-role', '2');
+});
+
+for (const by of ['pointer', 'Space'] as const) test(`＋ pressed (${by}) as the step bar changes still opens its menu (#1327)`, async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await showView(page, 'compare');
+    const add = bar(page).locator('[data-action="step-add"]:visible').last();
+    if (by === 'pointer') { await add.hover(); await page.mouse.down(); }
+    else { await add.focus(); await page.keyboard.down('Space'); }
+    // The bar changes under the press, as when an answer comes just then: the region's chip is new.
+    await frame(page, 0.5, 1);
+    await page.evaluate(() => new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    if (by === 'pointer') await page.mouse.up(); else await page.keyboard.up('Space');
+    await expect(bar(page).locator('[data-step-menu-filter]'), 'Rule: the bar is not drawn anew under a press. Fix: attachStepGrip in src/webview/runtime/steps/stepGestures.ts').toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(chip(page), 'what waited is drawn').toHaveCount(1);
 });
 
 test('▶ on a recording the region has nothing of plays nothing and says so; one it has plays', async ({ page }) => {
@@ -145,7 +182,7 @@ test('▶ on a recording the region has nothing of plays nothing and says so; on
         head.writeUInt32LE(8000, 24); head.writeUInt32LE(8000, 28); head.writeUInt16LE(1, 32); head.writeUInt16LE(8, 34); head.write('data', 36); head.writeUInt32LE(size, 40);
         return `data:audio/wav;base64,${Buffer.concat([head, Buffer.alloc(size, 128)]).toString('base64')}`;
     };
-    const why = 'Rule: a recording with nothing in the region is not played, from its beginning least of all (docs/display-rules.md, 区間は一つ). Fix: outsideRegion in src/webview/runtime/tracks/trackSounds.ts';
+    const why = 'Rule: a recording with nothing in the region is not played, from its beginning least of all (docs/display-rules/R06.md, 区間は一つ). Fix: outsideRegion in src/webview/runtime/tracks/trackSounds.ts';
     const paths = await twoTracks(page, [1, 2], [silence(1), silence(2)]);
     await frame(page, 1.2, 1.8);
     // Audio that says whether it plays, without a sound device.
@@ -210,13 +247,19 @@ test('Esc closes a track\'s … menu alone: the region stays, and the focus is b
     // Opened with the keys, a second track's menu closes the first: the one Esc closes is the one at hand.
     await showView(page, 'tracks');
     const next = page.locator('details.track-more').nth(1);
+    const oneOpen = 'Rule: one track menu is open at a time, the one opened last (#1200). Fix: the click listener on the menus\' buttons in trackLaneActions.ts';
+    // (Both before the browser tells of the first one's opening, as on a page busy drawing: #1250.)
+    await page.evaluate(() => { for (const summary of [...document.querySelectorAll<HTMLElement>('details.track-more > summary')].slice(0, 2)) summary.click(); });
+    await page.evaluate(() => new Promise(done => { setTimeout(done, 100); }));
+    expect(await page.locator('details.track-more').evaluateAll(menus => menus.map(menu => (menu as HTMLDetailsElement).open)), oneOpen).toEqual([false, true]);
+    await page.keyboard.press('Escape');
     await button.focus();
     await page.keyboard.press('Enter');
     await expect(more).toHaveAttribute('open', '');
     await next.locator('summary').focus();
     await page.keyboard.press('Enter');
     await expect(next).toHaveAttribute('open', '');
-    await expect(more, 'Rule: one track menu is open at a time (#1200). Fix: the toggle listener in trackLaneActions.ts').not.toHaveAttribute('open', '');
+    await expect(more, oneOpen).not.toHaveAttribute('open', '');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Escape');
     await expect(next).not.toHaveAttribute('open', '');

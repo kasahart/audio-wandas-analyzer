@@ -121,16 +121,17 @@ for c in range(x.shape[1]):
 - **手順**
   1. 拡張機能ビューの **…** → **VSIX からのインストール…** で VSIX を選ぶ。
   2. インストールのあとに開く **WaveGaze をはじめる** の **サンプルを開く** を押す（開かなければ、左のアクティビティバーの **Audio Analyzer** → **サンプルを開く**）。**はじめて** を選び、書き出し先に開いているフォルダを選ぶ。
-  3. Python パッケージが足りないという知らせの **.venv を作成してインストール** を押し、**Python パッケージをインストールしました。** が出るまで待つ。
+  3. Python パッケージが足りないという知らせの **環境を作る（約 570 MB）** を押し、**Python パッケージをインストールしました。** が出るまで待つ。
   4. そのまま待つ。録音はひとりでに出る。
   5. `fan-normal` のトラックの ▶ を押して最後まで聞く。次に `fan-whine` の ▶ を押す。
 - **期待**
   - 3 の知らせに、インストールのほかに環境を選ぶ道（**環境を選択**）もある。
-  - ワークスペースに `.venv` ができ、`audio-analyzer-samples/start/` に `fan-normal.wav` と `fan-whine.wav` の 2 つがある。
+  - ワークスペースに `.venv` はできず、ステータスバーが **Python: WaveGaze の環境** になる。別の空のフォルダを開いても、作り直しは求められない。
+  - ワークスペースの `audio-analyzer-samples/start/` に `fan-normal.wav` と `fan-whine.wav` の 2 つがある。
   - パネルは **並べる** で開き、トラックが 2 本、波形とスペクトログラム付きで出る。上に **ポイント** の 1 行が出る。下のスペクトルは開いていて、2.8 kHz の山（▼）は 1 本だけにある。
   - 4 で録音が出るまでに、開き直しは要らない。
 - **音の判定**：`fan-whine` には 2,800 Hz がある（2 kHz より上でいちばん強い）。`fan-normal` を録ったものでは、2,800 Hz のまわりは 2,400 Hz のまわりより強くない。スクリプトの引数に `2800 2400` を足して見る。
-- **今ある自動テスト**：`src/test/pythonEnvironment.test.ts` › Create .venv and Install makes a workspace venv, installs the README package line into it and selects it、`src/test/sampleFolder.test.ts`。
+- **今ある自動テスト**：`src/test/pythonEnvironment.test.ts` › no folder open and a Python of the operating system: one press makes the shared environment and stores it for every folder、`src/test/sampleFolder.test.ts`。
 - **次に自動化すること**：空のプロファイルに VSIX を入れて起動し、サンプルを開くコマンドが動くまで（パッケージは入れておく）。
 
 ## E2E-02 12 台から怪しい 1 台を見つけ、違いを確かめて渡す

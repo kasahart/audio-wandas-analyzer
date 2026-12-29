@@ -1,7 +1,6 @@
 {
   "command.analyzeFile.title": "Audio Analyzer: ファイル・フォルダを解析",
   "command.analyzeThisTarget.title": "Audio Analyzer で解析",
-  "command.analyzeDebugFile.title": "Audio Analyzer: デバッグパスを解析",
   "command.selectPythonEnvironment.title": "Audio Analyzer: Python 環境を選択",
   "command.configureCalibration.title": "Audio Analyzer: 校正値を設定",
   "command.openSamples.title": "Audio Analyzer: サンプルを開く",
@@ -9,14 +8,13 @@
   "views.welcomeView.name": "Audio Analyzer",
   "viewsWelcome.contents": "音声ファイルまたはフォルダを解析します。\n\n[ファイル・フォルダを選択して解析](command:audioWandasAnalyzer.analyzeFile)\n\nエクスプローラーで音声ファイルまたはフォルダを右クリックして「Audio Analyzer で解析」を選択することもできます。",
   "walkthrough.title": "WaveGaze をはじめる",
-  "walkthrough.description": "録音を聴いて、見て、比べます。まずサンプルで試せます。",
+  "walkthrough.description": "録音を聴いて、見て、比べます。まずサンプルで試せます。Python 3.11 以上が必要です。",
   "walkthrough.samples.title": "サンプルで試す",
-  "walkthrough.samples.description": "手元に録音がなくても試せます。やりたいことと、サンプルを書き込むフォルダを選ぶと、すぐに開きます。\n[サンプルを開く](command:audioWandasAnalyzer.openSamples)\nあとからは、フォルダを開いた比較画面の上の **＋ 追加** か、サイドバーの **Audio Analyzer** ビューから開けます。",
+  "walkthrough.samples.description": "手元に録音がなくても試せます。やりたいことと、サンプルを書き込むフォルダを選ぶと、すぐに開きます。\n[サンプルを開く](command:audioWandasAnalyzer.openSamples)\nあとからは、フォルダを開いた比較画面の上の **＋ 追加** か、サイドバーの **Audio Analyzer** ビューから開けます。\n[Python 3.11 以上](https://www.python.org/downloads/)が必要です。初めてのときは **環境を作る（約 570 MB）** を選びます。1 回だけ作り、どのフォルダでも使います。",
   "walkthrough.own.title": "自分の録音を開く",
   "walkthrough.own.description": "ファイルかフォルダを選びます。エクスプローラーで右クリックして **Audio Analyzer で解析** を選んでも開けます。\n[ファイル・フォルダを選ぶ](command:audioWandasAnalyzer.analyzeFile)",
   "configuration.title": "WaveGaze Audio Analyzer",
   "configuration.pythonCommand.description": "解析バックエンドを起動する Python 環境フォルダ。既存の Python 実行ファイル指定も引き続き利用できます。未設定なら Python 拡張の環境か VIRTUAL_ENV を使い、なければ py -3, python（Windows）または python3, python（その他）のうち最初に起動できたものを使います。",
-  "configuration.debugFilePath.description": "Audio Analyzer: デバッグパスを解析 コマンドで開く既定パス。相対パスは最初のワークスペースフォルダから解決されます。",
   "configuration.cacheMemoryMb.description": "Python バックエンドがメモリに保持するデコード済み音声の上限（MB）。",
-  "capabilities.untrustedWorkspaces.description": "制限モードでは、Python 環境とデバッグ用パスはユーザー設定の値だけを使い、ワークスペースの設定値は無視します。"
+  "capabilities.untrustedWorkspaces.description": "制限モードでは、Python 環境はユーザー設定の値だけを使い、ワークスペースの設定値は無視します。"
 }

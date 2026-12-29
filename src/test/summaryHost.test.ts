@@ -14,7 +14,7 @@ const STORAGE = path.resolve('/storage/summary');
 const STATUS = { buildId: 'b1', total: 2, done: 0, failed: 0, running: true, stopped: false, failure: '' };
 
 /** The extension's side of the summary table over a stand-in backend: what it asks Python, in whose name. */
-function host(options: { folder?: string | null; storage?: string | null; files?: string[]; calibrated?: string[]; relist?: (files: string[]) => void } = {}) {
+function host(options: { folder?: string | null; storage?: string | null; files?: string[]; calibrated?: string[]; relist?: (files: string[]) => void; heads?: Record<string, string> } = {}) {
     const asked: Array<{ command: SummaryCommand; payload: Record<string, unknown> }> = [];
     const deps: SummaryHostDeps = {
         backend: {
@@ -24,13 +24,18 @@ function host(options: { folder?: string | null; storage?: string | null; files?
                     case 'summary-plan': return { new: 2, changed: 0, unchanged: 0, failed: 0, missing: 0, absent: 0, secondsPerRow: null, jobs: 4 };
                     case 'summary-start': case 'summary-status': return STATUS;
                     case 'summary-stop': return { ...STATUS, running: false, stopped: true };
-                    case 'summary-trend': return { lines: [], images: [], rows: 0, failed: 0, untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, bandsDiffer: 0, examples: [] };
+                    case 'summary-trend': return { lines: [], images: [], rows: 0, failed: 0, failures: [], untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, bandsDiffer: 0, examples: [] };
                     default: throw new Error(`not asked by the host: ${command}`);
                 }
             }) as SummaryHostDeps['backend']['summary'],
         },
         folder: () => (options.folder === null ? undefined : options.folder ?? FOLDER),
         files: () => options.files ?? [path.join(FOLDER, 'a.wav'), path.join(FOLDER, 'line2', 'b.wav')],
+        readHead: async filePath => {
+            const text = options.heads?.[path.basename(filePath)];
+            if (text === undefined) throw new Error('no such file');
+            return new TextEncoder().encode(text);
+        },
         relist: async () => { options.relist?.(options.files!); },
         storage: async () => (options.storage === null ? undefined : options.storage ?? STORAGE),
         calibration: filePath => ((options.calibrated ?? []).includes(filePath) ? { channels: [{ channel: 0, factor: 2, unit: 'Pa' }] } as never : undefined),
@@ -67,10 +72,31 @@ test('a recording outside the folder is never named to the backend', async () =>
     assert.equal(nameBelow(FOLDER, path.join(FOLDER, '..20260301.wav')), '..20260301.wav', `${FIX}: a name that starts with two dots is a recording of the folder`);
 });
 
-test('a CSV of the folder is not one of its recordings: it is not counted, read or drawn, as the folder\'s table lists none', async () => {
-    const h = host({ files: [path.join(FOLDER, 'a.wav'), path.join(FOLDER, 'scores.csv'), path.join(FOLDER, 'line2', 'Notes.CSV')] });
+test('a CSV of values is not one of the folder\'s recordings: it is not counted, read or drawn, as the folder\'s table does not list it', async () => {
+    const h = host({ files: [path.join(FOLDER, 'a.wav'), path.join(FOLDER, 'scores.csv'), path.join(FOLDER, 'line2', 'Notes.CSV')], heads: { 'scores.csv': 'file,score\na.wav,1\nb.wav,2\n' } });
     for (const op of ['plan', 'start', 'trend'] as const) await h.summary.handle(ask(op));
     assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav'], ['a.wav'], ['a.wav']], `${FIX}: recordings()`);
+});
+
+test('a CSV signal is a recording of the folder, and one written again since is judged anew with the next update', async () => {
+    const heads: Record<string, string> = { 'log.csv': 'time,x\n0,1\n0.5,2\n1,3\n' };
+    const h = host({ files: [path.join(FOLDER, 'a.wav'), path.join(FOLDER, 'log.csv')], heads });
+    for (const op of ['plan', 'trend'] as const) await h.summary.handle(ask(op));
+    heads['log.csv'] = 'file,score\na.wav,1\nb.wav,2\n';
+    await h.summary.handle(ask('plan'));
+    assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav', 'log.csv'], ['a.wav', 'log.csv'], ['a.wav']], `${FIX}: isRecording()`);
+});
+
+test('a CSV of values stays out of a request that was still reading when the folder is listed again', async () => {
+    const scores = 'file,score\na.wav,1\nb.wav,2\n', files = ['a.wav', 'one.csv', 'two.csv', 'three.csv'].map(name => path.join(FOLDER, name));
+    // (The new listing comes at every point of the first request's reading.)
+    for (let later = 0; later < 40; later += 1) {
+        const h = host({ files, heads: { 'one.csv': scores, 'two.csv': scores, 'three.csv': scores } });
+        const first = h.summary.handle(ask('start'));
+        for (let tick = 0; tick < later; tick += 1) await Promise.resolve();
+        await Promise.all([first, h.summary.handle(ask('plan'))]);
+        assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav'], ['a.wav']], `Fix: relist(), recordings() in src/extension/summaryHost.ts (${later})`);
+    }
 });
 
 test('status and stop ask after the update this panel started, and say there is none before one was', async () => {

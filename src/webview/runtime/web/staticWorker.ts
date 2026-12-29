@@ -1,6 +1,7 @@
 import type { AnalysisCancellationSignal } from '../../../shared/analysis/analysisClient';
 import type { SessionRequests } from '../../../shared/analysis/analysisSession';
 import { BackendProtocolError, PendingBackendRequests, rejectPendingRequests, settleBackendRequest } from '../../../shared/protocol/backendProtocol';
+import { readBytes } from './staticSources';
 import { parseWorkerMessage, parseWorkerResult, type WorkerCommand, type WorkerRequest, type WorkerResult } from './workerProtocol';
 
 export type PythonState = 'starting' | 'ready' | 'failed' | 'stopped';
@@ -27,6 +28,8 @@ export interface WorkerConnectionDeps<S extends WorkerSource> {
     crashed(): void;
     /** The message requests reject with when a failed boot is replaced. */
     bootFailedReason: string;
+    /** What a source says that was written, moved or deleted since it was opened. */
+    fileChangedReason: string;
 }
 
 export interface WorkerConnection {
@@ -124,7 +127,7 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
             const generation = sourceGeneration.current;
             const restoring = (async () => {
                 for (const source of sources.values()) {
-                    const sourceBytes = await source.file.arrayBuffer();
+                    const sourceBytes = await readBytes(source.file, deps.fileChangedReason);
                     if (!sourceGeneration.isCurrent(generation) || !sources.owns(source.path, source)) throw cancelled();
                     await send({ cmd: 'load', sourceId: source.sourceId }, sourceBytes);
                 }

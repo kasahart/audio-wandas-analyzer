@@ -70,6 +70,13 @@ test('each new folder, src/shared/ and src/extension/ import only their row of ç
     }
 });
 
+test('in src/extension/, notify.ts alone opens notifications, input boxes, pick lists and progress', async () => {
+    const calls = ["showInformationMessage('a')", "showWarningMessage('a')", "showErrorMessage('a')", 'showInputBox({})', 'showQuickPick([])', 'withProgress({ location: 15 }, async () => 1)'];
+    const code = `import * as vscode from 'vscode';\n${calls.map((call, index) => `export const used${index} = vscode.window.${call};`).join('\n')}\n`;
+    assert.deepEqual(await messages('src/extension/probe.ts', code), calls.map((_, index) => `${index + 2}:no-restricted-syntax`));
+    assert.deepEqual(await messages('src/extension/notify.ts', code), []);
+});
+
 test('in runtime/, a screen\'s folder and web/ are imported by the files that put the screens together alone', async () => {
     const cases: Array<[string, string, boolean]> = [
         ['src/webview/runtime/web/probe.ts', "import { zipBlob } from './zipStore';", true],

@@ -54,6 +54,34 @@ interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: st
 const FIGURE = '[data-trend-figure] canvas[data-figure]';
 const seen = (page: Page): Promise<Seen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 
+test('recordings that failed are named with why under the trend\'s notes (#1243)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(120_000);
+    const own = mkdtempSync(path.join(os.tmpdir(), 'awa-trend-failed-'));
+    try {
+        writeFileSync(path.join(own, 'm_20260301.wav'), wav(0.1));
+        writeFileSync(path.join(own, 'm_20260302.wav'), 'not audio');
+        const paths = ['m_20260301.wav', 'm_20260302.wav'].map(name => path.join(own, name));
+        await openEntry(page, paths.map(filePath => ({ filePath, result: { ok: true, input: { channels: [{}, {}], durationS: 1, fs: RATE } } })), { language: 'ja' });
+        const stopFigures = await bridgeComparison(page, backend!, {});
+        const storage = path.join(own, '.storage');
+        mkdirSync(storage);
+        const JA = getStrings('ja');
+        bridgeSummary(page, backend!, { folder: own, files: paths, storage, words: { noFolder: JA.summaryNoFolder, noStorage: JA.summaryNoStorage }, relist: () => undefined });
+        await pressInMenu(viewSwitch(page, 'trend'));
+        const failures = page.locator('[data-trend-failures]');
+        await expect(failures).toBeHidden();
+        await page.locator('[data-action="trend-update"]').click();
+        await expect(page.locator('[data-trend-notes]')).toContainText(JA.trendNoteFailed.replace('{n}', '1'), { timeout: 60_000 });
+        await failures.locator('summary').click();
+        const line = failures.locator('li');
+        await expect(line, 'Rule: a file left out is never only counted. Fix: failuresHtml (trendPanel.ts), summary_trend.py failures').toHaveCount(1);
+        await expect(line).toBeVisible();
+        await expect(line).toHaveText(/^m_20260302\.wav: .{5,}/u);
+        await stopFigures();
+    } finally { rmSync(own, { recursive: true, force: true }); }
+});
+
 test('the trend view counts before it reads, reads on Update, and draws the levels over the time in each name', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
@@ -85,7 +113,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     // In a window as narrow as a side panel the state's words give way: Update summary is whole and can be pressed.
     for (const width of [560, 420, 320]) {
         await page.setViewportSize({ width, height: 900 });
-        await expect.poll(() => update.evaluate(button => { const box = button.getBoundingClientRect(); return [box.left + 2, box.right - 2].every(x => button.contains(document.elementFromPoint(x, box.top + box.height / 2))); }), { message: `Rule: a condition is never under the row's end (${width} px). Fix: comparisonDocument.ts .entry-trend-bar` }).toBe(true);
+        await expect.poll(() => update.evaluate(button => { const box = button.getBoundingClientRect(); return [box.left + 2, box.right - 2].every(x => button.contains(document.elementFromPoint(x, box.top + box.height / 2))); }), { message: `Rule: a condition is never under the row's end (${width} px). Fix: trendStyles.ts .entry-trend-bar` }).toBe(true);
     }
     await page.setViewportSize({ width: 1280, height: 900 });
 

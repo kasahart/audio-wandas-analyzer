@@ -5,7 +5,7 @@ import { getStrings } from '../../shared/i18n/strings';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { catalogOperation } from '../../shared/recipe/recipeCatalog';
 import { recipeSteps, STEP_PARAMS, withParam, withStep } from '../../shared/recipe/recipeSteps';
-import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { calibratedAt, entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 
 /** 「レシピをまとめて書き出す」: its rows follow the table's filters (or all), and the folder it hands the host. */
 let scanned: ScannedFile[] | undefined;
@@ -49,10 +49,26 @@ test('the bundle is for the filtered rows, said as recordings and channels, or f
     // UTF-8 with a BOM and CRLF, as every CSV the Analyzer writes (src/shared/utils/csv.ts csvFile).
     expect(targetsCsv.startsWith('\uFEFF') && targetsCsv.endsWith('\r\n')).toBe(true);
     const targets = targetsCsv.slice(1).trimEnd().split('\r\n');
-    expect(targets[0]).toBe('path,channel,recipe,sample_id');
+    expect(targets[0]).toBe('path,channel,recipe,factor,unit,reference,content_id,sample_id');
     expect(targets.length - 1).toBe(visible);
-    expect(targets.slice(1).every(line => /^L2_[^,]+\.wav,2,[^,]+\.ch2\.recipe\.json,S\d+$/.test(line))).toBe(true);
+    expect(targets.slice(1).every(line => /^L2_[^,]+\.wav,2,[^,]+\.ch2\.recipe\.json,,,,,S\d+$/.test(line))).toBe(true);
     expect(JSON.parse(filtered.files[0].text!).nodes[0].operation).toBe('wandas.frame.get_channel');
+    // Opened by the keyboard and closed by Esc, the keys go on from the table (#1234).
+    const rule = 'Rule: a popover takes the focus as it opens and leaves it on the table. Fix: entryRuntime.ts renderPopovers()';
+    const row = page.locator('[data-entry-rows] tr.is-focused');
+    await page.locator('[data-entry-rows] tr.entry-row .entry-nm').first().click();
+    for (const pressBlank of [false, true]) {
+        await page.locator('#export-menu > summary').click();
+        await page.locator('#export-menu [data-action="entry-batch"]').press('Enter');
+        await expect(pop.locator('[data-entry-batch-scope]:checked'), rule).toBeFocused();
+        if (pressBlank) await pop.locator('b').first().click();
+        await page.keyboard.press('Escape');
+        await expect(pop).toBeHidden();
+        await expect(page.locator('[data-entry-table]'), rule).toBeFocused();
+        const before = await row.getAttribute('data-key');
+        await page.keyboard.press('ArrowDown');
+        await expect(row, rule).not.toHaveAttribute('data-key', before!);
+    }
     // All: every recording, whole (its channels together), with the Recipe as it is.
     // The table's exports are in its 書き出し menu.
     await page.locator('#export-menu > summary').click();
@@ -83,11 +99,15 @@ test('one mono recording does not keep a folder of stereo ones from being handed
     const standard = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
     const { recipe: picked, id } = withStep(standard, null, catalogOperation('wandas.frame.get_channel')!);
     const recipe = withParam(picked, id, STEP_PARAMS['wandas.frame.get_channel'][0], 1);
-    const headers = Object.fromEntries(scanned!.map((file, index) => [file.filePath, { channels: index ? 2 : 1, durationS: 2, sampleRate: 48000, calibrated: [] }]));
+    const headers = Object.fromEntries(scanned!.map((file, index) => [file.filePath, { channels: index ? 2 : 1, durationS: 2, sampleRate: 48000, calibrated: index === 1 ? [calibratedAt(1, 10)] : [] }]));
     await openEntry(page, scanned!, { recipe, headers });
     await expect(page.locator('.entry-row .entry-col-info').first()).toHaveText('2.00');
     await page.locator('#export-menu > summary').click();
     await page.locator('#export-menu [data-action="entry-batch"]').click();
     await page.locator('[data-action="entry-batch-go"]').click();
     await expect.poll(async () => (await folders(page)).length, 'Rule: a recording handed over that cannot run says so itself, and the others go on. Fix: channelCounts in src/webview/runtime/entry/entryRuntime.ts').toBe(1);
+    // The calibration the host told of the second file goes with it (#1290).
+    const targets = (await folders(page)).at(-1)!.files.find(file => file.name === 'targets.csv')!.text!.trimEnd().split('\r\n').slice(1);
+    expect(targets.filter(line => line.includes(',;10,;Pa,;0.00002')).map(line => line.split(',')[0]),
+        'Rule: a bundle holds the calibration the app\'s numbers are of (#1290). Fix: exportBatch in src/webview/runtime/entry/entryRuntime.ts').toEqual([path.basename(scanned![1].filePath)]);
 });

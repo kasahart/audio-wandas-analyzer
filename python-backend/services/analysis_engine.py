@@ -6,7 +6,7 @@ import os
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Hashable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypeVar
@@ -16,12 +16,16 @@ import numpy as np
 import soundfile as sf
 import wandas as wd
 
-from services.backend_errors import AnalysisSettingsError, StaleSourceError, UnreadableFileError
+from services.answer_store import STORE
+from services.backend_errors import AnalysisSettingsError, MemoryBudgetError, StaleSourceError, UnreadableFileError
 from services.calibration_profile import (
     ResolvedCalibrationProfile,
     finite_source_channel_peaks,
     resolve_calibration_profile,
 )
+from services.free_memory import free_memory_bytes
+from services.machine_turn import LARGE_COMPUTATION
+from services.wav_length import WAV_HEAD_BYTES, declared_seconds
 
 StftKey = tuple[str, int, int, str]
 SpectrumSliceKey = tuple[str, int, str, int, int, int | None]
@@ -44,18 +48,33 @@ _FLOAT32_EXACT_SUBTYPES = frozenset(
 )
 
 
+#: Sample formats whose every value a 16-bit PCM file holds exactly: a region of one is exported as 16-bit PCM, of any
+#: other (finer steps, values past full scale, physical values of a CSV or a .wdf) as 32-bit float (region_subtype).
+#: A lossy codec is not among them: what it decodes to may pass full scale.
+_PCM16_EXACT_SUBTYPES = frozenset({"PCM_S8", "PCM_U8", "PCM_16", "ULAW", "ALAW", "ALAC_16"})
+
+
+def _source_subtype(source: str | Path | bytes, file_type: str | None = None) -> str | None:
+    """The sample format (libsndfile's subtype) a source's header names; None for a CSV and one that cannot be told."""
+    suffix = (file_type or (Path(source).suffix if isinstance(source, str | Path) else "")).lower()
+    if suffix == ".csv":
+        return None
+    try:
+        return wd.inspect(source, file_type=file_type).get("subtype")
+    except (sf.LibsndfileError, OSError, RuntimeError, ValueError):
+        return None
+
+
+def region_subtype(source: str | Path | bytes, file_type: str | None = None) -> str:
+    """The sample format a region of ``source`` is exported in, so that no sample is cut off at full scale."""
+    return "PCM_16" if _source_subtype(source, file_type) in _PCM16_EXACT_SUBTYPES else "FLOAT"
+
+
 def source_dtype(source: str | Path | bytes, file_type: str | None = None) -> np.dtype:
     """The dtype that holds every sample of ``source`` exactly: float32 for a format that fits in it (16- or 24-bit
     PCM convert to float32 exactly, a float32 WAV is one), float64 for any other (a 64-bit float WAV, 32-bit PCM, a
     CSV's decimal values). A source whose format cannot be told is read in float64."""
-    suffix = (file_type or (Path(source).suffix if isinstance(source, str | Path) else "")).lower()
-    if suffix == ".csv":
-        return FLOAT64
-    try:
-        subtype = wd.inspect(source, file_type=file_type).get("subtype")
-    except (sf.LibsndfileError, OSError, RuntimeError, ValueError):
-        return FLOAT64
-    return FLOAT32 if subtype in _FLOAT32_EXACT_SUBTYPES else FLOAT64
+    return FLOAT32 if _source_subtype(source, file_type) in _FLOAT32_EXACT_SUBTYPES else FLOAT64
 
 
 #: wandas' own file format: a Frame saved whole, with its units, calibration and history (``Frame.save``).
@@ -89,8 +108,24 @@ def read_source(path: Path) -> wd.ChannelFrame:
     return wd.read(path, dtype=source_dtype(path))
 
 
+#: The most memory a dense STFT and its levels take at once, for each of its cells: 48 bytes measured (60 min mono at
+#: 48 kHz with 50 % overlap: 173 million cells, 8.5 GB), and some room.
+STFT_BYTES_PER_CELL = 52
+
+#: Of these, what the levels take in the answer store for each cell (float64).
+LEVEL_BYTES = 8
+
+#: An STFT that takes less than this is computed without asking how much memory is free, beside any other.
+SMALL_STFT_BYTES = 512 * 1024 * 1024
+#: The least overlap [%] the settings offer (STFT_OVERLAP_PERCENT_OPTIONS): one below is not recommended.
+LEAST_OVERLAP = 50
+
 #: Samples, over all channels, taken at a time from a long recording: 64 MiB in float64.
 PART_SAMPLES = 1 << 23
+
+#: Samples, over all channels, an overview's STFT is computed of at a time: its cells take 16 bytes a sample, and
+#: smaller parts take longer for the same recording.
+OVERVIEW_PART_SAMPLES = 1 << 22
 
 
 def sample_parts(frame: wd.ChannelFrame) -> Iterator[tuple[int, np.ndarray]]:
@@ -103,52 +138,68 @@ def sample_parts(frame: wd.ChannelFrame) -> Iterator[tuple[int, np.ndarray]]:
         yield first, np.asarray(frame[:, first : first + length].data).reshape(channels, -1)
 
 
+def column_span(n_fft: int, hop_length: int, rate: float) -> float | None:
+    """The time (s) each column of an STFT holds the largest values of, where its hop is longer than its window (an
+    overview of a long recording, ``compute_spectrogram``); None where a column is one window's values."""
+    return hop_length / rate if hop_length > n_fft else None
+
+
 def compute_spectrogram(frame: wd.ChannelFrame, n_fft: int, hop_length: int, window: str) -> wd.SpectrogramFrame:
-    # Auto display sampling can leave gaps between windows on long desktop files; Wandas then computes only the
-    # kept frames, at their physical centres, rather than a dense STFT whose frames would be discarded.
+    """The STFT of a recording. With a hop longer than the window (the automatic settings on a long recording) every
+    sound is computed all the same, and each column holds the largest value of its time (``_overview``)."""
     # Of float64 samples, so the STFT is complex128: its cells are read as numbers (the lane's readout, R1).
     # (A float64 frame's cast is the same Dask array; a float32 one's is cast block by block as the STFT reads it.)
-    samples = frame.astype(FLOAT64)
     # wandas annotates its transform mixin's self as TransformFrameProtocol, which ChannelFrame does not satisfy.
-    whole = samples.stft(  # pyright: ignore[reportAttributeAccessIssue]
+    whole = frame.astype(FLOAT64).stft(  # pyright: ignore[reportAttributeAccessIssue]
         n_fft=n_fft, hop_length=hop_length, window=window, allow_sparse=hop_length > n_fft
     )
-    part_frames = max(1, PART_SAMPLES // (hop_length * int(frame.n_channels)))
-    if hop_length <= n_fft or whole.n_frames <= part_frames:
-        return whole
-    return _sparse_stft_in_parts(frame, whole, part_frames)
+    return whole if hop_length <= n_fft else _overview(frame, whole)
 
 
-def _sparse_stft_in_parts(frame: wd.ChannelFrame, whole: wd.SpectrogramFrame, part_frames: int) -> wd.SpectrogramFrame:
-    """``whole`` (an STFT with gaps between its windows, not computed yet) computed ``part_frames`` frames at a time.
+def _overview(frame: wd.ChannelFrame, whole: wd.SpectrogramFrame) -> wd.SpectrogramFrame:
+    """``whole`` (an STFT with gaps between its windows, not computed), each cell the largest value of its frequency in
+    the hop around its column's centre: a sound between the windows is in the overview too (issue #1299).
 
-    wandas casts and pads all the samples it is given, so a long recording taken at once needs several times its own
-    size for about 720 short windows (issue #1219). A part starts one hop before its first frame's centre and ends one
-    hop after its last one's. The hop is longer than the window, so every window lies whole in its part and holds the
-    samples it holds in the recording: the values are the same bit for bit. The frame centred on the part's own start
-    is left out; at the two ends of the recording a part ends where the recording does, with the same padding.
+    wandas computes the STFT of windows half a window apart, a part of the recording at a time: at once a long
+    recording's needs many times its own size (issue #1219). A part's samples start two hops before its first window's
+    centre, so every window kept lies whole in its part and holds the samples it holds in the recording: the values
+    are the same bit for bit, however the recording is cut. (One hop is enough for that; the second keeps a last part
+    of one window from being shorter than SciPy takes.) The windows before the part's first are left out; at the two
+    ends of the recording a part ends where the recording does, with the same padding.
     """
-    hop, count = whole.hop_length, whole.n_frames
-    values = np.empty((int(frame.n_channels), whole.n_freq_bins, count), dtype=SPECTROGRAM_CACHE_DTYPE)
-    for first in range(0, count, part_frames):
-        after = min(count, first + part_frames)
-        start = max(0, first - 1) * hop
-        end = int(frame.n_samples) if after == count else after * hop
-        part = (
-            frame[:, start:end]
-            .astype(FLOAT64)
-            .stft(  # pyright: ignore[reportAttributeAccessIssue]
-                n_fft=whole.n_fft, hop_length=hop, window=whole.window, allow_sparse=True
-            )
-        )
-        lead = 1 if first else 0
-        cells = np.asarray(part.data).reshape(values.shape[0], values.shape[1], -1)
-        values[..., first:after] = cells[..., lead : lead + after - first]
+    channels, count, samples = int(frame.n_channels), whole.n_frames, int(frame.n_samples)
+    # (Rounded up: two hops hold a whole window of an odd length too.)
+    hop = (whole.n_fft + 1) // 2
+    settings = {"n_fft": whole.n_fft, "hop_length": hop, "window": whole.window}
+    total = int(frame.stft(**settings).n_frames)  # pyright: ignore[reportAttributeAccessIssue]
+    #: Each window's column: the one whose centre is nearest its own (between two, the later).
+    columns = np.minimum((np.arange(total) * hop + whole.hop_length // 2) // whole.hop_length, count - 1)
+    values = np.full((channels, whole.n_freq_bins, count), complex(np.nan, np.nan), dtype=SPECTROGRAM_CACHE_DTYPE)
+    largest = np.full(values.shape, -1.0)
+    part_frames = max(1, OVERVIEW_PART_SAMPLES // (hop * channels))
+    for first in range(0, total, part_frames):
+        after = min(total, first + part_frames)
+        lead = min(first, 2)
+        start = (first - lead) * hop
+        end = samples if after == total else after * hop
+        part = frame[:, start:end].astype(FLOAT64).stft(**settings)  # pyright: ignore[reportAttributeAccessIssue]
+        cells = np.asarray(part.data).reshape(channels, whole.n_freq_bins, -1)[..., lead : lead + after - first]
+        power = cells.real**2 + cells.imag**2
+        # A window with no value (a gap in the recording) is no largest one; a column of such alone has no value.
+        np.copyto(power, -1.0, where=np.isnan(power))
+        within = columns[first:after]
+        for column in range(int(within[0]), int(within[-1]) + 1):
+            begin, stop = np.searchsorted(within, (column, column + 1))
+            at = power[..., begin:stop].argmax(axis=-1)[..., np.newaxis]
+            most = np.take_along_axis(power[..., begin:stop], at, axis=-1)[..., 0]
+            more = most > largest[..., column]
+            largest[..., column][more] = most[more]
+            values[..., column][more] = np.take_along_axis(cells[..., begin:stop], at, axis=-1)[..., 0][more]
     return wd.SpectrogramFrame(
         data=da.from_array(values),
         sampling_rate=whole.sampling_rate,
         n_fft=whole.n_fft,
-        hop_length=hop,
+        hop_length=whole.hop_length,
         win_length=whole.win_length,
         window=whole.window,
         label=whole.label,
@@ -166,6 +217,14 @@ def file_version(stat: os.stat_result) -> tuple[int, int, int, int]:
     nanosecond, and its inode. A file rewritten within the same millisecond, or replaced by a copy that keeps its
     modification time (``cp -p``, ``rsync -t``), changes at least one of them; nothing is truncated."""
     return (stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino)
+
+
+def _declared_seconds(path: Path) -> float | None:
+    try:
+        with path.open("rb") as stream:
+            return declared_seconds(stream.read(WAV_HEAD_BYTES), os.fstat(stream.fileno()).st_size)
+    except OSError:
+        return None
 
 
 def file_content_id(path: Path) -> str:
@@ -217,6 +276,10 @@ class CachedAnalysis:
     #: What the file holds, whatever its name, times or permissions ("sha256:<hex>" of its bytes): what a calibration
     #: is entered for. Empty when it was not taken.
     content_id: str = ""
+    #: The length the file's own header says (a WAV's): longer than the frame where the file ends early.
+    declared_seconds: float | None = None
+    #: The sample format a region of it is exported in (region_subtype).
+    region_subtype: str = "FLOAT"
     spectrograms: dict[StftKey, wd.SpectrogramFrame] = field(default_factory=dict)
     spectrogram_nbytes: dict[StftKey, int] = field(default_factory=dict)
     spectrum_slices: OrderedDict[SpectrumSliceKey, tuple[np.ndarray, float]] = field(default_factory=OrderedDict)
@@ -321,6 +384,8 @@ class AnalysisEngine:
                 source_peaks=source_peaks,
                 input_id=json.dumps([str(path), *identity]),
                 content_id=content_id,
+                declared_seconds=_declared_seconds(path),
+                region_subtype=region_subtype(path),
             )
             with self._lock:
                 self._files[path] = cached
@@ -361,15 +426,18 @@ class AnalysisEngine:
             # SciPy's padded STFT needs at least half a window of samples.
             raise AnalysisSettingsError("Audio is too short for this STFT window; choose a smaller window")
         key = (resolved.signature, n_fft, hop_length, window)
-        # Two requests for one file's STFT run at once; the second waits for the first's STFT, not a copy.
-        with self._single_flight((cached.path, key)):
+        # Two requests for one file's STFT run at once; the second waits for the first's STFT, not a copy. The turn of a
+        # large one is taken first, here as by a caller that holds it for the levels: the other order would deadlock.
+        size = (analysis_frame.n_samples, analysis_frame.n_channels, n_fft, hop_length)
+        with self.large_stft(*size), self._single_flight((cached.path, key)):
             spectrogram = cached.spectrograms.get(key)
             if spectrogram is None:
-                spectrogram = (
-                    compute_spectrogram(analysis_frame, n_fft, hop_length, window)
-                    .astype(SPECTROGRAM_CACHE_DTYPE)
-                    .cache()
-                )
+                with self.room_for_stft(*size):
+                    spectrogram = (
+                        compute_spectrogram(analysis_frame, n_fft, hop_length, window)
+                        .astype(SPECTROGRAM_CACHE_DTYPE)
+                        .cache()
+                    )
                 with self._lock:
                     cached.spectrograms[key] = spectrogram
                     cached.spectrogram_nbytes[key] = int(np.prod(spectrogram.shape)) * SPECTROGRAM_CACHE_DTYPE.itemsize
@@ -453,9 +521,50 @@ class AnalysisEngine:
         with self._lock:
             self._files.clear()
 
-    def check_stft_budget(self, length: int, channels: int, n_fft: int, hop_length: int) -> None:
-        """Raises MemoryBudgetError where an STFT of ``length`` samples would not fit (the browser's Worker: its
-        engine says; a desktop process has no such estimate)."""
+    def stft_fits(self, length: int, channels: int, n_fft: int, hop_length: int, *, small_too: bool = False) -> bool:
+        """Whether an STFT of ``length`` samples can be computed and its levels kept, told before anything is computed
+        (issue #1220): the system ends a process that takes more memory than there is. (The browser's Worker has a
+        budget of its own.) A small one is not held to it, but with ``small_too``: one that is recommended is."""
+        needed = (length // hop_length + 2) * (n_fft // 2 + 1) * channels * STFT_BYTES_PER_CELL
+        return (needed <= SMALL_STFT_BYTES and not small_too) or self._has_memory(needed)
+
+    @staticmethod
+    def _has_memory(needed: int) -> bool:
+        """Whether an STFT taking ``needed`` bytes fits in the free memory, and its levels in what keeps them."""
+        free = free_memory_bytes()
+        return (free is None or needed <= free) and STORE.has_room(needed // STFT_BYTES_PER_CELL * LEVEL_BYTES)
+
+    @contextmanager
+    def large_stft(self, length: int, channels: int, n_fft: int, hop_length: int) -> Iterator[None]:
+        """Around computing an STFT and what is made of all of it (its levels take as much memory again): large ones
+        are computed one after another, those of the tiles' worker processes too, since each is held to the memory
+        free now (``stft_fits``)."""
+        cells = (length // hop_length + 2) * (n_fft // 2 + 1) * channels
+        with LARGE_COMPUTATION.taken() if cells * STFT_BYTES_PER_CELL > SMALL_STFT_BYTES else nullcontext():
+            yield
+
+    @contextmanager
+    def room_for_stft(self, length: int, channels: int, n_fft: int, hop_length: int) -> Iterator[None]:
+        """Around computing an STFT: raises MemoryBudgetError, with the overlap that would do, where it does not fit
+        (``stft_fits``); a large one in its turn (``large_stft``)."""
+        with self.large_stft(length, channels, n_fft, hop_length):
+            if not self.stft_fits(length, channels, n_fft, hop_length):
+                fitting = next(
+                    (
+                        percent
+                        for percent in range(99, LEAST_OVERLAP - 1, -1)
+                        if (hop := max(1, round(n_fft * (1 - percent / 100)))) > hop_length
+                        and self.stft_fits(length, channels, n_fft, hop, small_too=True)
+                    ),
+                    None,
+                )
+                advice = (
+                    "use the default analysis settings"
+                    if fitting is None
+                    else f"an overlap of {fitting} % or less fits"
+                )
+                raise MemoryBudgetError(f"The STFT is over the memory budget; {advice}", fitting)
+            yield
 
     @property
     def cache_bytes(self) -> int:

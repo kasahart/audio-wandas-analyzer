@@ -13,6 +13,7 @@ import { CONTRACT_DOC, renderContractDoc } from './plotContracts/render';
 import { NOT_SHOWN, SCHEMA_FIELDS } from './plotContracts/schema';
 import { NOT_CHART_VALUES, VALUE_HELPERS } from './plotContracts/values';
 import { SURFACES } from './plotContracts/surfaces';
+import { displayRules } from './helpers/displayRules';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
 /** Number primitives: a call of one turns a number into the text a user reads. */
@@ -999,13 +1000,13 @@ test('the number of gaps of each severity is GAP_CEILING, which only goes down',
 });
 
 test('every exception a row takes is one docs/display-rules.md approves, and every rule it breaks says so, in the rule\'s own words', () => {
-    const rules = read('docs/display-rules.md').split(/^(?=## R\d+ )/m);
+    const rules = displayRules();
     for (const row of ROWS) {
         for (const cited of [row.exception, row.breaks]) {
             if (!cited) continue;
-            const rule = rules.find(section => section.startsWith(`## ${cited.rule} `));
+            const rule = rules.find(({ id }) => id === cited.rule);
             assert.ok(rule, `${row.id}: no rule ${cited.rule}`);
-            assert.ok(rule.includes(cited.quote), `${row.id}: ${cited.rule} does not say "${cited.quote}"`);
+            assert.ok(`${rule.short}${rule.details}`.includes(cited.quote), `${row.id}: ${cited.rule} does not say "${cited.quote}"`);
         }
     }
 });

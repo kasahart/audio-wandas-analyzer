@@ -20,7 +20,7 @@ type ArrangeStrings = Pick<UiStrings, 'arrangeLabel' | 'trendOpen' | 'arrangeDis
 /** The stop the ones that set recordings against one another start at; a line stands before it. */
 const COMPARING_FROM: ArrangeStop = 'tracks';
 
-/** Each stop's picture (a 16 × 16 view box, drawn in the text's colour); left out where the window has no room (comparisonDocument.ts). */
+/** Each stop's picture (a 16 × 16 view box, drawn in the text's colour); left out where the window has no room (arrangeStyles.ts). */
 const ICONS: Readonly<Record<ArrangeStop, string>> = {
     trend: 'M1 12l4-5 3 2 6-7',
     distribution: 'M2 14V9M6 14V4M10 14V7M14 14v-3',

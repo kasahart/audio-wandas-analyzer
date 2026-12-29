@@ -1,6 +1,6 @@
 # wandas-analyst: Workflows
 
-3つの典型的な解析シナリオ。各シナリオは「目的→Diagnostician→調査ラウンド→Synthesis→Notebook」の流れで進む。
+3つの典型的な解析シナリオ。各シナリオは「目的→Diagnostician→調査ラウンド→確かめ直し→Synthesis→Notebook の組み立てと実行」の流れで進む。例は読みやすさのため `print` で示す。報告に載せる数値は、同じコードから `results/*.json` に書く（シナリオ 3 の確かめ直しを参照）。
 
 ---
 
@@ -35,12 +35,12 @@ spl_day = day.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
 spl_night = night.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
 
 print("=== 昼間 ===")
-print(f"Leq: {np.mean(spl_day.data):.1f} dB(A)")
+print(f"Leq: {10 * np.log10(np.mean(10 ** (spl_day.data / 10))):.1f} dB(A)")
 print(f"Lmax: {np.max(spl_day.data):.1f} dB(A)")
 print(f"L90:  {np.percentile(spl_day.data, 10):.1f} dB(A)")
 
 print("=== 夜間 ===")
-print(f"Leq: {np.mean(spl_night.data):.1f} dB(A)")
+print(f"Leq: {10 * np.log10(np.mean(10 ** (spl_night.data / 10))):.1f} dB(A)")
 print(f"Lmax: {np.max(spl_night.data):.1f} dB(A)")
 print(f"L90:  {np.percentile(spl_night.data, 10):.1f} dB(A)")
 ```
@@ -135,12 +135,16 @@ import numpy as np
 before = wd.read_wav("before.wav")
 after = wd.read_wav("after.wav")
 
-spl_b = before.sound_level("A", "Fast", dB=True)
-spl_a = after.sound_level("A", "Fast", dB=True)
 
-reduction = np.mean(spl_b.data) - np.mean(spl_a.data)
-print(f"Before Leq: {np.mean(spl_b.data):.1f} dB(A)")
-print(f"After  Leq: {np.mean(spl_a.data):.1f} dB(A)")
+def leq(signal):
+    # 1 チャンネル目の Leq。A 特性をかけた信号の実効値から求める。Fast の出力の平均は、短い区間では低く出る
+    return 20 * np.log10(signal.a_weighting().rms[0] / signal.channels[0].ref)
+
+
+leq_b, leq_a = leq(before), leq(after)
+reduction = leq_b - leq_a
+print(f"Before Leq: {leq_b:.1f} dB(A)")
+print(f"After  Leq: {leq_a:.1f} dB(A)")
 print(f"Reduction:  {reduction:.1f} dB")
 ```
 
@@ -171,3 +175,27 @@ loudness_a_st = after.loudness_zwst(field_type="free")
 print(f"Before loudness: {loudness_b_st} sone")
 print(f"After  loudness: {loudness_a_st} sone")
 ```
+
+### 確かめ直し
+
+**主張**: 施工後は Leq が下がった。**変える設定**: 使う区間（全体 → 前半と後半）。
+**残ったとみなす幅**: 前半も後半も下がっていて、低減量が全体の値から 1 dB 以内。
+
+```python
+import json
+from pathlib import Path
+
+
+def halves(signal):
+    middle = signal.duration / 2
+    return signal.trim(0, middle), signal.trim(middle, signal.duration)
+
+
+check = {"reduction_whole": {"value": float(reduction), "unit": "dB"}}
+for name, b, a in zip(("first_half", "second_half"), halves(before), halves(after)):
+    check[f"reduction_{name}"] = {"value": float(leq(b) - leq(a)), "unit": "dB"}
+Path("results").mkdir(exist_ok=True)
+Path("results/check.json").write_text(json.dumps(check, ensure_ascii=False, indent=2), encoding="utf-8")
+```
+
+3 つの値が幅に収まれば「確かめた」。下がったことは同じでも量が 1 dB を超えて変われば「一部だけ」とし、変わった幅を書く。どちらかで下がっていなければ、残らなかった主張として「未解決の問い」に移す。

@@ -111,7 +111,7 @@ test('a row on the Figure path draws its waveform and spectrogram from the answe
     expect(seen.lanes[1].range?.y).toEqual([0, RATE / 2]);
     expect(seen.lanes[1].yLog).toBe(false);
     // The time grid down the waveform is drawn over its band, as the old lanes drew it: a tone fills the lane, and a
-    // line under it would not show, so no time could be read down the row (docs/display-rules.md, Tracks 行の縦線).
+    // line under it would not show, so no time could be read down the row (docs/display-rules/R03.md, Tracks 行の縦線).
     const wave = seen.lanes[0];
     const line = (wave.grid ?? []).find(px => px > wave.frame.left + 4 && px < wave.frame.left + wave.frame.width - 4);
     expect(line, 'a time grid line down the waveform').toBeDefined();
@@ -129,6 +129,33 @@ test('a row on the Figure path draws its waveform and spectrogram from the answe
     expect(await stop()).toEqual([]);
 });
 
+test('samples with no room to be kept: the words stand in the waveform\'s own lane, and the spectrogram stays under it', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setContent(buildUiSmokeRowFiguresHtml(sound, { sampleRateHz: RATE, durationSeconds: SECONDS }), { waitUntil: 'domcontentloaded' });
+    // The backend's own answers, but for the samples' key: as it answers where the store could not keep them.
+    const short = Object.create(backend!) as RealBackend;
+    short.request = async command => {
+        const reply = await backend!.request(command);
+        if (command.cmd === 'track-answers') for (const channel of reply.channels as Array<{ signal?: string }>) delete channel.signal;
+        return reply;
+    };
+    const stop = await bridgeComparison(page, short, {}, true);
+  await expect.poll(async () => { const now = await seenFigure(page, ROW).catch(() => null); return !!now && !now.waiting && !!now.lanes[0]?.image; }, { timeout: 30_000, message: 'the row drew its spectrogram' }).toBe(true);
+    const [spectrogram] = (await seenFigure(page, ROW)).lanes;
+    expect(spectrogram.id).toBe('spectrogram');
+    const says = page.locator('#track-row-figure-0 .track-row-says');
+    await expect(says).toHaveText(getStrings('en').rowTooLarge);
+    const canvas = (await page.locator(ROW).boundingBox())!, words = (await says.boundingBox())!;
+    const waveHeight = Number.parseFloat(await page.locator('#tracks-wrapper').evaluate(el => (el as HTMLElement).style.getPropertyValue('--row-wave')));
+    expect(waveHeight).toBeGreaterThan(20);
+    expect(spectrogram.frame.top, 'Rule: the spectrogram keeps its place under the waveform\'s lane. Fix: figure.ts, keepsEmptyLanes.').toBeGreaterThanOrEqual(waveHeight);
+    expect(words.height).toBeCloseTo(waveHeight, 0);
+    expect(words.y + words.height, 'Rule: words about a lane stand in that lane. Fix: trackRowsScreen.ts, says.').toBeLessThanOrEqual(canvas.y + spectrogram.frame.top);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    expect(await stop()).toEqual([]);
+});
+
 test('Tracks in a narrow window: a track\'s name and buttons stand over its figures, which take the width; the ruler\'s times stay over them (D02)', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     const stop = await openRows(page);
@@ -139,7 +166,7 @@ test('Tracks in a narrow window: a track\'s name and buttons stand over its figu
         const [head, box, ruler] = [(await row.locator('.track-header').boundingBox())!, (await canvas.boundingBox())!, (await page.locator('#ruler-canvas').boundingBox())!];
         return { plot: lane.frame.width, left: Math.round(box.x + lane.frame.left), ruler: Math.round(ruler.x), header: head.width, top: Math.round(box.y - head.y) };
     };
-    const FIX = 'Rule: the figures take the width a narrow window has (docs/design-spec.md, D02). Fix: comparisonDocument.ts, TRACK_NARROW, and arrangeGeometry.ts trackHeaderBeside.';
+    const FIX = 'Rule: the figures take the width a narrow window has (docs/design-spec.md, D02). Fix: trackStyles.ts, TRACK_NARROW, and arrangeGeometry.ts trackHeaderBeside.';
     for (const [width, least] of [[390, 250], [600, 450]]) {
         await page.setViewportSize({ width, height: 800 });
         await expect.poll(async () => (await places()).plot, { message: `${FIX} (${width} px)` }).toBeGreaterThanOrEqual(least);
@@ -802,8 +829,9 @@ test('the frame moved by a run of arrow keys asks for its sound once, when the k
     for (const key of ['ArrowRight', 'ArrowUp']) {
         await handle.focus();
         // Eight presses in one go: sent one by one, a busy machine can leave more than the keys' rest (200 ms) between two of them, and the run is then two runs.
-        await handle.evaluate((element, pressed) => {
-            for (let i = 0; i < 8; i += 1) for (const type of ['keydown', 'keyup']) element.dispatchEvent(new KeyboardEvent(type, { key: pressed, code: pressed, bubbles: true, cancelable: true }));
+        // (On what has the focus, as keys are: the handle is written anew as its sound comes, and an old one hears nothing.)
+        await page.evaluate(pressed => {
+            for (let i = 0; i < 8; i += 1) for (const type of ['keydown', 'keyup']) document.activeElement!.dispatchEvent(new KeyboardEvent(type, { key: pressed, code: pressed, bubbles: true, cancelable: true }));
         }, key);
         await expect.poll(() => bandAsks(page), { message: `${keysRule} (${key})` }).toBe(asks + 1);
         await expect(first).toHaveText('…');

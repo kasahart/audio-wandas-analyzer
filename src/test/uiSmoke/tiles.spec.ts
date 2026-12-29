@@ -245,7 +245,7 @@ test('the tiles fill the width of their area at any width; dragged, they are str
     try {
         await showView(page, 'tiles');
         await expect.poll(drawn, { timeout: 120_000 }).toBe(true);
-        await expect(side, 'Rule: the tiles have the whole width: the distribution has an arrangement of its own. Fix: comparisonDocument.ts .is-dist-beside').toBeHidden();
+        await expect(side, 'Rule: the tiles have the whole width: the distribution has an arrangement of its own. Fix: distributionStyles.ts .is-dist-beside').toBeHidden();
         const wide = await room();
         expect(wide.inner).toBeGreaterThan(1300);
         expect(wide.columns).toBe(4);
@@ -817,6 +817,56 @@ test('a frequency range typed on a low-rate tile\'s own axis, up to its top, hol
         await page.locator('#entry-tiles-range-min').fill('500');
         await page.locator('#entry-tiles-range-apply').click();
         await expect.poll(upOf, { message: 'Rule: an end left as shown keeps what it was. Fix: tilePanel.ts openRange() asShown' }).toEqual([[500, FAST / 2], [500, FAST / 2]]);
+    } finally {
+        await tiles.stop();
+        await stopFigures();
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a role pressed while another tile sounds goes on from the same time; one too short for it plays from the start and says so (R1)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(180_000);
+    const SAME = 'Rule: a role pressed while another recording sounds goes on from the same time (docs/display-rules.md R1). Fix: playSlot / begin in src/webview/runtime/tiles/tilePanel.ts';
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-instead-'));
+    const lengths = [2, 1];
+    const files: ScannedFile[] = lengths.map((seconds, index) => {
+        const filePath = path.join(root, `s_${index + 1}.wav`);
+        writeFileSync(filePath, wav(0.1, 500 + 200 * index, RATE, 1, seconds));
+        return { filePath, result: { ok: true, input: { channels: [{}], durationS: seconds, fs: RATE } } };
+    });
+    await openEntry(page, files, { language: 'en', session: TABLE_READS_NOTHING });
+    const stopFigures = await bridgeComparison(page, backend!, {});
+    const address = (file: string): string => `data:audio/wav;base64,${readFileSync(file).toString('base64')}`;
+    const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: address });
+    const sound = page.locator('audio[data-tiles-sound]');
+    const source = (): Promise<string> => sound.evaluate(element => element.getAttribute('src') ?? '');
+    const put = async (seconds: number): Promise<void> => {
+        await expect.poll(() => sound.evaluate(element => (element as HTMLAudioElement).readyState)).toBeGreaterThan(0);
+        await sound.evaluate((element, at) => { (element as HTMLAudioElement).currentTime = at; }, seconds);
+    };
+    const roles = page.locator('#bottom-controls [data-action="role-chip"]');
+    try {
+        await showView(page, 'tiles');
+        await expect.poll(async () => (await tilesSeen(page)).length === 2 && (await tilesSeen(page)).every(tile => tile.seen && !tile.seen.waiting && !tile.note), { timeout: 120_000 }).toBe(true);
+        for (const index of [0, 1]) {
+            await page.locator(`.entry-tile[data-key^="${files[index].filePath}"] [data-tile-caption]`).click();
+            await page.keyboard.press(String(index));
+        }
+        await roles.nth(0).click();
+        await put(0.5);
+        await roles.nth(1).click();
+        await expect(roles.nth(1)).toHaveAttribute('aria-pressed', 'true');
+        expect(await source(), SAME).toBe(`${address(files[1].filePath)}#t=0.5`);
+        await put(0.75);
+        await roles.nth(0).click();
+        expect(await source(), SAME).toBe(`${address(files[0].filePath)}#t=0.75`);
+        await put(1.5);
+        await roles.nth(1).click();
+        expect(await source(), SAME).toBe(address(files[1].filePath));
+        await expect.poll(() => page.locator('#a11y-announce').evaluate(element => element.textContent ?? ''), SAME).toContain(STR.nothingAtThisTime.replace('{name}', '').trim());
+        await roles.nth(1).click();
+        await expect(page.locator('.entry-tile.is-playing'), 'the role that sounds stops').toHaveCount(0);
     } finally {
         await tiles.stop();
         await stopFigures();
@@ -1479,10 +1529,10 @@ test('the tiles settle where the ranges\' row decides whether one more line of t
         await expect.poll(drawn, { timeout: 120_000 }).toBe(true);
         // The window made so high that, with the ranges' row above the tiles, the third line of tiles begins just under
         // the tiles' room; without that row (it is as high as a line of the view row) it would be on screen.
-        const settled = await room();
-        const line = settled.tops[1] - settled.tops[0];
+        const before = await room();
+        const line = before.tops[1] - before.tops[0];
         expect(line).toBeGreaterThan(100);
-        await page.setViewportSize({ width: 1000, height: 900 + (2 * line - 6) - settled.height });
+        await page.setViewportSize({ width: 1000, height: 900 + (2 * line - 6) - before.height });
         await expect.poll(async () => (await room()).height).toBe(2 * line - 6);
         await expect.poll(drawn, { timeout: 60_000 }).toBe(true);
         // The third line, on screen before, is taken away once, a moment after the window is lower: watched from there on.

@@ -1,7 +1,7 @@
 import {
-    calibratedChannels, cloneProfile, defaultReferenceOf, identityChannel, profilesEqual,
+    appliedCalibration, calibratedChannels, cloneProfile, defaultReferenceOf, identityChannel, profilesEqual,
     validateCalibrationValueInput, validateCalibrationFactorInput, profileForChannels, calibrationPickerStrings,
-    describeChannelCalibration, type CalibrationChannelDescriptor, type SourceLevel,
+    describeChannelCalibration, type AppliedCalibration, type CalibrationChannelDescriptor, type SourceLevel,
 } from '../shared/analysis/calibrationModel';
 import { fillTemplate, getStrings } from '../shared/i18n/strings';
 import { backendErrorCode } from '../shared/protocol/backendProtocol';
@@ -13,6 +13,7 @@ import type {
     CalibrationProfile,
     ChannelCalibrationDefinition,
 } from '../shared/analysis/analysisTypes';
+import { askInput, pickItem, showInformation } from './notify';
 
 const CALIBRATION_PROFILES_KEY = 'audioWandasAnalyzer.calibrationProfiles.v1';
 const PROFILE_UNCHANGED = Symbol('profile-unchanged');
@@ -118,16 +119,21 @@ export class CalibrationStore {
     }
 
     /**
-     * The channels (from 0) whose stored calibration applies to the file as it was last read (#901): one confirmed for
+     * The calibrations of the file's channels that apply to the file as it was last read (#901): one confirmed for
      * its content, or for no content yet. Until the file is read under it, a stored calibrated channel is taken to
      * apply. The backend decides for each analysis (resolve_calibration_profile); this only words the folder table's
      * mark, which is each channel's own.
      */
-    applies(filePath: string): number[] {
+    applied(filePath: string): AppliedCalibration[] {
         const key = calibrationFileKey(filePath);
         const stored = this.profiles()[key];
         const read = this.readContent.get(key);
-        return calibratedChannels(stored).filter((channel) => !read || !channel.sourceContentId || channel.sourceContentId === read).map((channel) => channel.channelIndex);
+        return calibratedChannels(stored).filter((channel) => !read || !channel.sourceContentId || channel.sourceContentId === read).map(appliedCalibration);
+    }
+
+    /** The channels (from 0) {@link applied} has a calibration for: the ones the folder table marks. */
+    applies(filePath: string): number[] {
+        return this.applied(filePath).map((channel) => channel.channelIndex);
     }
 
     /**
@@ -201,7 +207,7 @@ export class CalibrationStore {
     async configureTrack(result: AnalysisResultWithError): Promise<void> {
         const [first] = result.channels ?? [];
         if (!first) {
-            void vscode.window.showInformationMessage(getStrings(vscode.env.language).calNoChannels);
+            void showInformation(getStrings(vscode.env.language).calNoChannels);
             return;
         }
         await this.configureProfile(result.filePath, channelDescriptors(result), {
@@ -224,16 +230,18 @@ export class CalibrationStore {
 
         const current = profileForChannels(this.profile(filePath), channels);
         const resetAll = Symbol('reset-all');
-        const picked = await vscode.window.showQuickPick(
+        const picked = await pickItem(
             [
                 ...channels.map((channel) => ({
-                    label: `$(settings-gear) ${channelName(channel.channelIndex, channel.label)}`,
+                    icon: 'settings-gear',
+                    label: channelName(channel.channelIndex, channel.label),
                     description: describeChannelCalibration(strings, wording, current.channels[channel.channelIndex], channel.measurement),
                     value: channel.channelIndex,
                 })),
                 // Last: the first entry is the one a bare Enter takes, and this one drops the saved values.
                 {
-                    label: `$(discard) ${wording.calResetAllLabel}`,
+                    icon: 'discard',
+                    label: wording.calResetAllLabel,
                     description: strings.calResetAllDescription,
                     value: resetAll,
                 },
@@ -249,7 +257,7 @@ export class CalibrationStore {
 
         if (picked.value === resetAll) {
             await this.persistProfile(filePath, () => undefined);
-            void vscode.window.showInformationMessage(fillTemplate(wording.calResetDone, { file: path.basename(filePath) }));
+            void showInformation(fillTemplate(wording.calResetDone, { file: path.basename(filePath) }));
             return true;
         }
 
@@ -260,7 +268,7 @@ export class CalibrationStore {
         }
         const existing = current.channels[channelIndex] ?? identityChannel(channel);
         const name = channelName(channelIndex, channel.label);
-        const mode = await vscode.window.showQuickPick(
+        const mode = await pickItem(
             [
                 {
                     label: strings.calModeCalibratedLabel,
@@ -286,7 +294,7 @@ export class CalibrationStore {
             return true;
         }
 
-        const factor = await vscode.window.showInputBox({
+        const factor = await askInput({
             title: fillTemplate(strings.calFactorTitle, { channel: name }),
             prompt: wording.calFactorPrompt,
             value: existing.status === 'calibrated' ? String(existing.factor) : '1',
@@ -296,7 +304,7 @@ export class CalibrationStore {
             return false;
         }
 
-        const unit = await vscode.window.showInputBox({
+        const unit = await askInput({
             title: fillTemplate(strings.calUnitTitle, { channel: name }),
             prompt: strings.calUnitPrompt,
             value: existing.status === 'calibrated' ? existing.unit : 'Pa',
@@ -311,7 +319,7 @@ export class CalibrationStore {
         const defaultReference = existing.status === 'calibrated' && existing.unit === normalizedUnit
             ? existing.referenceValue
             : defaultReferenceOf(normalizedUnit);
-        const referenceValue = await vscode.window.showInputBox({
+        const referenceValue = await askInput({
             title: fillTemplate(strings.calReferenceTitle, { channel: name }),
             prompt: normalizedUnit === 'Pa'
                 ? strings.calReferencePromptPa

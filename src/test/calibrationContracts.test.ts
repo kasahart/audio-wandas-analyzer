@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { isConfigureCalibrationMessage } from '../shared/utils/audioTarget';
+import { cutBadgeHtml } from '../webview/runtime/common/cutBadge';
 import { calibrationBadgeHtml, calibrationRequest, calibrationSummary, channelMetricSummaryHtml, clipBadgeHtml, peakText } from '../webview/runtime/tracks/calibrationDecorations';
 import type { ComparisonTrackState } from '../webview/runtime/common/types';
 import { BackendRequestError } from '../shared/protocol/backendProtocol';
@@ -187,9 +188,12 @@ function loadCalibrationStoreWith(vscodeMock: unknown): typeof import('../extens
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
     const originalLoad = NodeModule._load;
-    const modulePath = require.resolve('../extension/calibrationStore');
-    const cached = require.cache[modulePath];
-    delete require.cache[modulePath];
+    const kept = ['calibrationStore', 'notify'].map(name => {
+        const modulePath = require.resolve(`../extension/${name}`);
+        const cached = require.cache[modulePath];
+        delete require.cache[modulePath];
+        return { modulePath, cached };
+    });
     NodeModule._load = function(request, parent, isMain): unknown {
         if (request === 'vscode') return vscodeMock;
         return originalLoad.call(this, request, parent, isMain);
@@ -199,7 +203,7 @@ function loadCalibrationStoreWith(vscodeMock: unknown): typeof import('../extens
         return require('../extension/calibrationStore') as typeof import('../extension/calibrationStore');
     } finally {
         NodeModule._load = originalLoad;
-        if (cached) require.cache[modulePath] = cached; else delete require.cache[modulePath];
+        for (const { modulePath, cached } of kept) if (cached) require.cache[modulePath] = cached; else delete require.cache[modulePath];
     }
 }
 
@@ -524,6 +528,45 @@ test('calibration profile writes serialize read-modify-write updates', async () 
     assert.deepEqual(stored[storageKey], {});
 });
 
+test('a calibration that could not be saved is said to its caller, and the ones after it are saved (#1252)', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
+    const originalLoad = NodeModule._load;
+    NodeModule._load = function patchedLoad(request: string, parent: unknown, isMain: boolean): unknown {
+        return request === 'vscode' ? {} : originalLoad.call(this, request, parent, isMain);
+    };
+    let calibrationStore: typeof import('../extension/calibrationStore');
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        calibrationStore = require('../extension/calibrationStore');
+    } finally {
+        NodeModule._load = originalLoad;
+    }
+    const storageKey = 'audioWandasAnalyzer.calibrationProfiles.v1';
+    const paths = ['a', 'b', 'c'].map(name => path.resolve(`/tmp/failed-save-${name}.wav`));
+    const profile = { schemaVersion: 1 as const, channels: [{ channelIndex: 0, expectedLabel: 'x', status: 'calibrated' as const, source: 'manual' as const, factor: 2, unit: 'Pa', referenceValue: 2e-5 }] };
+    const stored: Record<string, unknown> = { [storageKey]: Object.fromEntries(paths.map(file => [file, profile])) };
+    let calls = 0;
+    const store = new calibrationStore.CalibrationStore({
+        workspaceState: {
+            get: <T>(key: string, fallback: T): T => (stored[key] as T | undefined) ?? fallback,
+            update: async (key: string, value: unknown): Promise<void> => {
+                calls += 1;
+                if (calls === 1) throw new Error('disk full');
+                stored[key] = value;
+            },
+        },
+    } as unknown as import('vscode').ExtensionContext);
+    const discard = (file: string) => store.discardStale(file, new BackendRequestError('stale-calibration', 'invalid-input', 'Calibration channel label mismatch'), profile);
+    // The second waits in the queue behind the one that fails; the third is asked for once both are over.
+    const [first, second] = await Promise.allSettled([discard(paths[0]), discard(paths[1])]);
+    const why = 'Rule: one failed save blocks no other (#1252). Fix: src/extension/calibrationStore.ts: enqueueWrite';
+    assert.equal(first.status, 'rejected', why);
+    assert.equal(second.status, 'fulfilled', why);
+    await discard(paths[2]);
+    assert.deepEqual(Object.keys(stored[storageKey] as object), [paths[0]], why);
+});
+
 test('stale persisted calibration is discarded and advances the analysis revision', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as {
@@ -744,6 +787,8 @@ test('the calibration command follows the panel in front, its live results and r
         } };
         return originalLoad.call(this, request, parent, isMain);
     };
+    // notify.ts may have been loaded by an earlier test with another vscode.
+    delete require.cache[require.resolve('../extension/notify')];
     let runtime: typeof import('../extension/calibrationPanelRuntime');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     try { runtime = require('../extension/calibrationPanelRuntime'); }
@@ -981,4 +1026,10 @@ test('an analysis tells the policy the content it read, under a stored calibrati
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(told, [['/tmp/a.wav', profile, 'sha256:read'], ['/tmp/a.wav', undefined, 'sha256:read']],
         'Rule: the content an analysis read binds the profile it applied, and is told under no calibration too, since a later calibration is compared with it (#901). Fix: AnalysisClient.analyzeWithContext calls contextPolicy.analysed after every analysis that names its content');
+});
+
+test('a file that ends before its header says has a mark that says both lengths; any other has none', () => {
+    assert.equal(cutBadgeHtml(2, undefined, STR), '');
+    assert.match(cutBadgeHtml(1, 2, STR), /1\.00 s of the 2\.00 s[^>]*>Cut off</);
+    assert.match(cutBadgeHtml(1, 2, getStrings('ja')), /2\.00 秒のうち、1\.00 秒/);
 });

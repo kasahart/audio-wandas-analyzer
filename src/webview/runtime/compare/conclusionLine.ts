@@ -34,7 +34,7 @@ export function conclusionLineHtml(strings: Strings, reportHint: string): string
         + `<button type="button" class="tb-btn" data-action="stage-conclusion-report" data-hint="${escapeHtml(reportHint)}" aria-description="${escapeHtml(reportHint)}">${escapeHtml(strings.stageConclusionHandOver)}</button></div></section>`;
 }
 
-/** A long name gives way in its middle, so that its end (the run number, or where it differs from the other's) stays in sight; on a narrow page its role stands for it (`data-role`, comparisonDocument.ts). */
+/** A long name gives way in its middle, so that its end (the run number, or where it differs from the other's) stays in sight; on a narrow page its role stands for it (`data-role`, compareStyles.ts). */
 function nameHtml(strings: Strings, text: string, slot: number, other: string): string {
     const { head, tail } = graphemes(text).length > NAME_TAIL + HEAD_LEAST ? roleNameParts(text, [other]) : { head: '', tail: text };
     return `<b class="stage-conclusion-name" data-slot="${slot}" data-role="${escapeHtml(roleName(slot, strings))}" title="${escapeHtml(text)}">${head ? `<span class="stage-conclusion-head">${escapeHtml(head)}</span>` : ''}<span class="stage-conclusion-tail">${escapeHtml(tail)}</span></b>`;
@@ -82,6 +82,8 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             line.hidden = !next;
         },
         paint(peak, playing, band) {
+            // (Only its room is kept while a step is held: with other words it could be of another height.)
+            if (line.classList.contains('is-kept')) return;
             const html = now ? conclusionHtml(strings, peak, now) : '';
             if (html !== written) say.innerHTML = written = html;
             note.textContent = now ? conclusionOf(strings, peak, now) : '';
@@ -93,6 +95,6 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             listen.hidden = !band;
             base.hidden = !band || !now?.base.heard;
         },
-        words: () => ({ said: line.hidden ? '' : say.textContent ?? '', of: line.hidden ? '' : note.textContent || delta.textContent || '' }),
+        words: () => ({ said: !now ? '' : say.textContent ?? '', of: !now ? '' : note.textContent || delta.textContent || '' }),
     };
 }

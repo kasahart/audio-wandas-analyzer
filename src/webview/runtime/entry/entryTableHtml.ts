@@ -11,10 +11,13 @@ import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
 import { uiNumber } from '../../../shared/utils/format';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hoverHintAttr, titledHintAttr as hintAttr } from '../common/hintFooter';
+import { cutBadgeHtml } from '../common/cutBadge';
 import { withMinus } from '../../../shared/utils/numberText';
 import { summarizeAudioCandidates } from '../../../shared/dataset/asdData';
 import { graphemes } from '../../../shared/utils/graphemes';
 import { HEAD_LEAST, sharedEnd, shortTailLength, tailLength } from '../common/nameTail';
+import { faultText } from '../common/fileFaults';
+import type { NotListed } from './notListed';
 import { groupOf, infoNumber, middleEllipsis, rowTitle, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type SortColumn, type Unmatched, type ValueId } from '../../../shared/dataset/datasetTable';
 
 export type EntryStrings = UiStrings;
@@ -88,7 +91,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
             <label class="entry-cond entry-tiles-groups" data-cond="tile-groups" data-for="tiles" data-keep="35" data-tiles-groups hidden><input type="checkbox" data-action="entry-tiles-groups"><span data-tiles-groups-name></span></label>
             <label class="entry-cond entry-tiles-groups" data-cond="dist-beside" data-for="table tiles" data-keep="24" data-entry-dist-beside${hintAttr(strings.hintCondDistribution)}><input type="checkbox" data-action="entry-dist-beside"><span>${escapeHtml(strings.condDistribution)}</span></label>
             <label class="entry-cond entry-tiles-groups" data-cond="pictures" data-for="table distribution" data-keep="25" data-entry-pictures${hintAttr(strings.hintCondPictures)}><input type="checkbox" data-action="entry-pictures" checked><span>${escapeHtml(strings.condPictures)}</span></label>
-            <button type="button" class="entry-cond entry-filter" data-cond="unmatched" data-for="table tiles distribution" data-keep="20" data-action="entry-view-unmatched" aria-pressed="false" hidden></button>
+            <button type="button" class="entry-cond entry-filter" data-cond="unmatched" data-for="trend table tiles distribution" data-keep="78" data-action="entry-view-unmatched" aria-pressed="false" hidden></button>
             <button type="button" class="entry-cond entry-filter" data-cond="excluded" data-for="table tiles distribution" data-keep="21" data-action="entry-view-excluded" aria-pressed="false"${hintAttr(strings.hintExcluded)}></button>
             <button type="button" class="entry-cond entry-filters-brief" data-cond="filters-brief" data-for="table tiles distribution" data-action="entry-filters-brief" aria-haspopup="true" hidden></button>
             <span class="entry-cond entry-chips" data-cond="filters" data-for="table tiles distribution" data-keep="100" data-entry-chips></span>
@@ -108,6 +111,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
     <div class="entry-confirm" data-entry-confirm></div>
     <div class="entry-trend" data-trend hidden>
         <div class="entry-trend-notes" data-trend-notes></div>
+        <details class="entry-trend-failures" data-trend-failures hidden><summary>${escapeHtml(strings.trendFailures)}</summary><ul data-trend-failures-list></ul></details>
         <div class="entry-trend-usual" data-trend-usual hidden></div>
         <div class="entry-trend-empty" data-trend-empty hidden></div>
         <div class="entry-trend-readout"><span class="entry-trend-legend" data-trend-legend></span><span data-plot-readout></span></div>
@@ -318,7 +322,7 @@ export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' |
     const slot = view.slots.indexOf(row.key);
     const playHint = playing ? strings.hintRowStop : strings.hintRowPlay, tab = at ? '' : ' tabindex="-1"';
     return `<span class="entry-lead"><button type="button" class="entry-rbtn entry-rbtn-slot${slot >= 0 ? ` is-on slot-${slot}` : ''}" data-action="entry-row-slotmenu" data-key="${key}"${tab} aria-haspopup="menu" aria-label="${escapeHtml(slot >= 0 ? `${slot} · ${strings.dsRowSlot}` : strings.dsRowSlot)}"${hintAttr(strings.dsRowSlot)}>${slot >= 0 ? `<span class="entry-badge entry-slot-${slot}">${slot}</span>` : '＋'}</button>`
-        + `<button type="button" class="entry-rbtn entry-rbtn-play${playing ? ' is-on' : ''}" data-action="entry-row-play" data-key="${key}"${tab} aria-pressed="${playing}" aria-label="${escapeHtml(playHint)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button></span>`;
+        + `<button type="button" class="entry-rbtn entry-rbtn-play${playing ? ' is-on' : ''}" data-action="entry-row-play" data-key="${key}"${tab} aria-pressed="${playing}" aria-label="${escapeHtml(`${playHint}: ${rowTitle(row)}`)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button></span>`;
 }
 
 /** The ☑ of a recording outside the table (a tile): the table's own is its row's first cell. */
@@ -355,21 +359,22 @@ export function datasetRowsHtml(view: DatasetScreenView, first: number, last: nu
             + (view.mode === 'excluded' ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" tabindex="${row.key === view.focused ? 0 : -1}" aria-checked="${shown}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}">${shown ? '☑' : '☐'}</td>`)
             + (view.pictures ? '<td class="entry-thumb-cell"></td>' : '')
             // (Named by the recording alone, not by the controls beside it.)
-            + `<td class="entry-name" aria-label="${escapeHtml(rowTitle(row))}"><span class="entry-ncell">${leadHtml(row, view, row.key === view.focused, strings)}${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
+            + `<td class="entry-name" aria-label="${escapeHtml(rowTitle(row))}"><span class="entry-ncell">${leadHtml(row, view, row.key === view.focused, strings)}${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}${cutBadgeHtml(row.info?.durationS, row.info?.declaredS, strings)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
             + `<td class="entry-num entry-col-ch${(row.channels ?? 1) > 1 ? '' : ' is-single'}">${row.channels === undefined ? '—' : row.ch}</td>${info}${group}`
             + `${view.columns.value ? `<td class="entry-num entry-col-value">${formatValue(valueOf(row, view.value))}</td>` : ''}<td></td></tr>`;
     }).join('');
     return spacer(first) + rows + spacer(lines.length - last);
 }
 
-/** The CSV rows and recordings that did not match, and the recordings that could not be read, with why. */
-export function unmatchedRowsHtml(items: readonly Unmatched[], unreadable: ReadonlyArray<{ filePath: string; reason: string }>, strings: EntryStrings): string {
+/** The recordings that could not be read, the tables of values, and the CSV rows and recordings that did not match, with why. */
+export function notListedRowsHtml({ unmatched, unreadable, tables }: NotListed, strings: EntryStrings): string {
     const reason: Record<Unmatched['reason'], string> = { missing: strings.dsReasonMissing, ambiguous: strings.dsReasonAmbiguous, repeated: strings.dsReasonRepeated, 'no-row': strings.dsReasonNoRow };
     const name = (path: string): string => path.slice(path.replace(/\\/g, '/').lastIndexOf('/') + 1);
     const detailOf = (item: Unmatched): string => item.candidates ? summarizeAudioCandidates(item.candidates, { separator: strings.dsListSeparator, more: strings.dsMoreCandidates }) : item.detail;
     return [
-        ...unreadable.map(item => `<tr class="entry-row is-unmatched"><td class="entry-name" title="${escapeHtml(item.filePath)}">${escapeHtml(middleEllipsis(name(item.filePath)))}</td><td class="entry-why">${escapeHtml(strings.dsReasonUnreadable)}</td><td class="entry-why-detail">${escapeHtml(item.reason)}</td></tr>`),
-        ...items.map(item => `<tr class="entry-row is-unmatched"${item.filePath ? ` data-file-path="${escapeHtml(item.filePath)}"` : ''}><td class="entry-name">${escapeHtml(item.filePath ? middleEllipsis(name(item.filePath)) : strings.dsCsvRow.replace('{n}', String(item.row)))}</td>`
+        ...unreadable.map(item => `<tr class="entry-row is-unmatched"><td class="entry-name" title="${escapeHtml(item.filePath)}">${escapeHtml(middleEllipsis(name(item.filePath)))}</td><td class="entry-why">${escapeHtml(strings.dsReasonUnreadable)}</td><td class="entry-why-detail" title="${escapeHtml(item.reason)}">${escapeHtml(faultText(item.reason, strings))}</td></tr>`),
+        ...tables.map(filePath => `<tr class="entry-row is-unmatched"><td class="entry-name" title="${escapeHtml(filePath)}">${escapeHtml(middleEllipsis(name(filePath)))}</td><td class="entry-why">${escapeHtml(strings.dsReasonTable)}</td><td class="entry-why-detail" title="${escapeHtml(strings.dsReasonTableDetail)}">${escapeHtml(strings.dsReasonTableDetail)}</td></tr>`),
+        ...unmatched.map(item => `<tr class="entry-row is-unmatched"${item.filePath ? ` data-file-path="${escapeHtml(item.filePath)}"` : ''}><td class="entry-name">${escapeHtml(item.filePath ? middleEllipsis(name(item.filePath)) : strings.dsCsvRow.replace('{n}', String(item.row)))}</td>`
             + `<td class="entry-why">${escapeHtml(reason[item.reason])}</td><td class="entry-why-detail" title="${escapeHtml(detailOf(item))}">${escapeHtml(detailOf(item))}</td></tr>`),
     ].join('');
 }

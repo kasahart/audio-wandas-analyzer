@@ -258,6 +258,8 @@ DEFINITIONS: dict[str, Schema] = {
             "fileName": {"type": "string"},
             "sampleRateHz": _NUMBER,
             "durationSeconds": _NUMBER,
+            # The length the file's header says, where the file ends before it.
+            "declaredSeconds": _NUMBER,
             "channelCount": {"type": "integer"},
             "sampleCount": {"type": "integer"},
             "calibrationSignature": {"type": "string"},
@@ -469,9 +471,12 @@ DEFINITIONS: dict[str, Schema] = {
             "windowSize": {"type": "integer"},
             "hopSize": {"type": "integer"},
             "windowed": {"type": "boolean"},
-            # Why no channel names levels though they were asked for (the recording is shorter than half the STFT's
-            # window). Without it, a channel with no key was refused by the store (too large to keep).
-            "noLevels": {"type": "string", "enum": ["too-short"]},
+            # Why no channel names levels though they were asked for: the recording is shorter than half the STFT's
+            # window, or that STFT does not fit in the memory. Without it, a channel with no key was refused by the
+            # store (too large to keep).
+            "noLevels": {"type": "string", "enum": ["too-short", "no-memory"]},
+            # With "no-memory": the largest overlap that fits; absent where none does.
+            "fittingOverlapPercent": {"type": "integer"},
             "calibrationSignature": {"type": "string"},
             "analysisRevision": {"$ref": "#/$defs/AnalysisRevision"},
             "sourceVersion": {"type": "string"},
@@ -607,13 +612,21 @@ DEFINITIONS: dict[str, Schema] = {
     "ExportWavLoopPayload": {
         "type": "object",
         "required": ["filePath", "startNorm", "endNorm"],
-        "properties": {"filePath": {"type": "string"}, "startNorm": _NUMBER, "endNorm": _NUMBER},
+        "properties": {
+            "filePath": {"type": "string"},
+            "startNorm": _NUMBER,
+            "endNorm": _NUMBER,
+            "wavPath": {"type": "string"},
+        },
     },
+    # A sound is a file when the host names one to write (``wavPath``, echoed): VS Code, where a long one as text would
+    # be more than Node's longest string. Without it the WAV is in the answer (``wavBase64``): the browser version.
     "ExportWavLoopResult": {
         "type": "object",
-        "required": ["wavBase64", "sampleRate", "startSeconds", "durationSeconds"],
+        "required": ["sampleRate", "startSeconds", "durationSeconds"],
         "properties": {
             "wavBase64": {"type": "string"},
+            "wavPath": {"type": "string"},
             "sampleRate": {"type": "integer"},
             "startSeconds": _NUMBER,
             "durationSeconds": _NUMBER,
@@ -630,13 +643,16 @@ DEFINITIONS: dict[str, Schema] = {
             "endNorm": _NUMBER,
             "lowHz": _NUMBER,
             "highHz": _NUMBER,
+            "wavPath": {"type": "string"},
         },
     },
+    # ``wavBase64`` or ``wavPath``, as for ExportWavLoopResult.
     "BandAudioResult": {
         "type": "object",
-        "required": ["wavBase64", "sampleRate", "startSeconds", "durationSeconds"],
+        "required": ["sampleRate", "startSeconds", "durationSeconds"],
         "properties": {
             "wavBase64": {"type": "string"},
+            "wavPath": {"type": "string"},
             "sampleRate": {"type": "integer"},
             "startSeconds": _NUMBER,
             "durationSeconds": _NUMBER,
@@ -1288,6 +1304,9 @@ DEFINITIONS: dict[str, Schema] = {
             "row": {"type": "integer", "minimum": 0},
             "y": _NUMBER,
             "yStep": _NUMBER,
+            # The value is the largest of a stretch this long (s) around ``x``, not that of one window at ``x`` (an
+            # overview of a long recording).
+            "xSpan": _NUMBER,
             "key": {"type": "string"},
         },
     },
@@ -1466,7 +1485,8 @@ DEFINITIONS: dict[str, Schema] = {
             # With ``lasting``: the region ends after the file, too little of it is left for the step, or the average
             # spectrum stands before the steps that need the sound; or, at the time offsets, the region does not reach
             # the file, or the file and the base recording have no common part; or the sound ends before the step's
-            # calculation settles. The screen has words for each.
+            # calculation settles. Without ``lasting``: the free memory is not enough for the recording's steps, told
+            # before they are computed (``no-memory``). The screen has words for each.
             "misfit": {
                 "type": "string",
                 "enum": [
@@ -1475,8 +1495,8 @@ DEFINITIONS: dict[str, Schema] = {
                     "order",
                     "region-outside",
                     "no-overlap",
-                    "window-overlap",
                     "unsettled",
+                    "no-memory",
                 ],
             },
         },
@@ -1798,6 +1818,7 @@ DEFINITIONS: dict[str, Schema] = {
             "images",
             "rows",
             "failed",
+            "failures",
             "untimed",
             "silent",
             "sourceChanged",
@@ -1876,6 +1897,14 @@ DEFINITIONS: dict[str, Schema] = {
             },
             "rows": {"type": "integer", "minimum": 0},
             "failed": {"type": "integer", "minimum": 0},
+            "failures": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["path", "reason"],
+                    "properties": {"path": {"type": "string"}, "reason": {"type": "string"}},
+                },
+            },
             "untimed": {"type": "integer", "minimum": 0},
             "silent": {"type": "integer", "minimum": 0},
             "sourceChanged": {"type": "integer", "minimum": 0},
@@ -1931,10 +1960,17 @@ DEFINITIONS: dict[str, Schema] = {
         },
     },
     # ``overflows``: blocks the input dropped because they were not taken in time, gaps the person is told about.
+    # ``cut``: why the take ends early (its temporary file could not be written any more). ``notWritten``: why ``path``
+    # could not be written; the take waits on for a stop with another one.
     "RecordStopResult": {
         "type": "object",
         "required": ["frames", "overflows"],
-        "properties": {"frames": {"type": "integer", "minimum": 0}, "overflows": {"type": "integer", "minimum": 0}},
+        "properties": {
+            "frames": {"type": "integer", "minimum": 0},
+            "overflows": {"type": "integer", "minimum": 0},
+            "cut": {"type": "string"},
+            "notWritten": {"type": "string"},
+        },
     },
     "RecordCancelPayload": {"type": "object", "required": ["takeId"], "properties": {"takeId": {"type": "string"}}},
     "RecordCancelResult": {

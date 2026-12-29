@@ -744,20 +744,36 @@ def test_a_step_that_fails_on_a_file_is_named(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("overlap", [0.25, 0.75])
-def test_a_roughness_whose_overlap_leaves_its_times_unknown_fails_in_the_screens_own_words(
-    tmp_path: Path, overlap: float
-) -> None:
-    # wandas computes the step before anything reads it: its own failure ("Chunks do not add up to shape") says
-    # nothing of what to change.
+def test_a_roughness_runs_at_any_overlap_of_its_windows(tmp_path: Path, overlap: float) -> None:
     service = AnalysisService(AnalysisEngine())
     path = _write(tmp_path / "tone.wav", [_sine(1000, 2.0)])
     recipe = wd.pipeline.RecipePlan.from_frame(wd.read(path).roughness_dw(overlap=overlap)).to_dict()
 
-    result = _scan(service, path, recipe=recipe, stage=recipe["nodes"][-1]["id"])
+    result = _scan(service, path, recipe=recipe)
 
-    assert (result["ok"], result.get("misfit")) == (False, "window-overlap"), result
-    assert result["failedStep"] == recipe["nodes"][-1]["id"]
-    assert "overlap of 0 or 0.5" in result["reason"]
+    assert result["ok"] is True, result
+    # 200 ms windows, each (1 - overlap) of one after the one before.
+    assert np.diff(_kept(result["stage"]).xs) == pytest.approx(0.2 * (1 - overlap))
+
+
+@pytest.mark.parametrize("metric", ["loudness_zwtv", "sharpness_din"])
+@pytest.mark.parametrize(("rate", "samples"), [(48_000, 150_001), (44_100, 150_001), (96_000, 150_001)])
+def test_a_metric_over_time_runs_whatever_the_recordings_length_and_rate(
+    tmp_path: Path, metric: str, rate: int, samples: int
+) -> None:
+    # A recording hardly ever ends on one of the metric's 2 ms steps: the last, partly filled step has its time too.
+    service = AnalysisService(AnalysisEngine())
+    noise = np.random.default_rng(1).normal(0.0, 0.05, samples)
+    path = _write(tmp_path / "noise.wav", [noise], rate)
+    recipe = wd.pipeline.RecipePlan.from_frame(getattr(wd.read(path), metric)()).to_dict()
+
+    result = _scan(service, path, recipe=recipe)
+
+    assert result["ok"] is True, result
+    kept = _kept(result["stage"])
+    assert kept.xs.size == kept.values.size
+    assert np.diff(kept.xs) == pytest.approx(0.002)
+    assert samples / rate - 0.002 <= kept.xs[-1] <= samples / rate
 
 
 def test_a_steps_description_comes_alone(tmp_path: Path) -> None:
@@ -1207,3 +1223,179 @@ def test_a_step_over_the_store_budget_is_not_named_by_a_key_it_was_refused(tmp_p
     finally:
         STORE.resize(STAGE_BUDGET)
         STORE.clear()
+
+
+@pytest.mark.parametrize("channels", [1, 2, 3, 7])
+def test_a_long_signals_channels_are_averaged_in_parts_to_the_same_bytes_as_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, channels: int
+) -> None:
+    from frames import stage_view
+
+    noise = np.random.default_rng(1).standard_normal((channels, 50_001)).astype(np.float32) * 0.1
+    path = _write(tmp_path / "noise.wav", list(noise))
+    filtered = wd.read(path).high_pass_filter(20.0)
+    whole = np.mean(np.asarray(filtered.data, dtype=np.float64).reshape(channels, -1), axis=0)
+    # Parts that do not divide the recording: the last one is shorter.
+    monkeypatch.setattr(stage_view, "_PART_SAMPLES", 7_000 * channels)
+    reading = stage_view.read_frame(filtered)
+    assert reading is not None and reading.mode == "signal"
+    assert reading.values.tobytes() == whole.tobytes(), (
+        "Rule: a long signal read in parts gives the same bytes as at once (issue #1264)."
+        " Fix: _mean_signal (frames/stage_view.py)"
+    )
+
+
+def test_a_long_signal_is_read_without_holding_it_several_times_over(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tracemalloc
+
+    from frames import stage_view
+
+    monkeypatch.setattr(stage_view, "_PART_SAMPLES", 1 << 16)
+    count = 3_000_000
+    frame = wd.from_numpy(np.zeros((2, count), dtype=np.float32), sampling_rate=48000).cache()
+    tracemalloc.start()
+    try:
+        reading = stage_view.read_frame(frame)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert reading is not None and reading.values.size == count
+    # The mean itself (8 bytes a sample) and one copy of the float32 samples of both channels (8 more).
+    assert peak < 20 * count, (
+        f"{peak / count:.0f} bytes a sample. Rule: a signal's reading holds the mean and no second copy of the channels"
+        " in float64, nor a time for each sample (issue #1264). Fix: _mean_signal (frames/stage_view.py)"
+    )
+
+
+@pytest.mark.parametrize("stage", ["node-0", "node-1"])
+def test_a_signal_too_large_to_be_kept_is_told_before_it_is_computed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    from frames import stage_view
+    from services import scan_service
+
+    path = _write(tmp_path / "tone.wav", [_sine(1000, 0.5), _sine(700, 0.5)])
+    kept = _scan(AnalysisService(AnalysisEngine()), path, stage=stage)["stage"]
+    STORE.clear()
+
+    def computed(*_args: object) -> object:
+        raise AssertionError(
+            "Rule: a time signal larger than the store keeps is not computed to be thrown away (issue #1264)."
+            " Fix: _signal_too_large (services/scan_service.py)"
+        )
+
+    monkeypatch.setattr(scan_service, "_computed", computed)
+    monkeypatch.setattr(stage_view, "_mean_signal", computed)
+    monkeypatch.setattr(STORE, "_budget", 1000)
+    result = _scan(AnalysisService(AnalysisEngine()), path, stage=stage)
+    assert result["ok"] and result["stageDataTooLarge"] is True, result
+    # In the same words as of one that is kept, but for its values' name.
+    assert result["stage"] == {name: value for name, value in kept.items() if name != "data"}
+
+
+@pytest.mark.parametrize("stage", ["node-0", "node-1", "node-2"])
+def test_the_steps_of_a_long_recording_are_refused_before_they_are_computed_where_the_memory_is_not_enough(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    from services import scan_service
+
+    rule = (
+        "Rule: the memory a long recording's steps take is compared with what is free before they are computed"
+        " (issue #1264). Fix: _room_for_steps (services/scan_service.py)"
+    )
+    service = AnalysisService(AnalysisEngine())
+    path = _write(tmp_path / "tone.wav", [_sine(1000, 0.5), _sine(700, 0.5)])
+    needed = 2 * 2 * RATE * scan_service.STEP_BYTES_PER_SAMPLE
+    monkeypatch.setattr(scan_service, "SMALL_STEPS_BYTES", 0)
+    monkeypatch.setattr(scan_service, "free_memory_bytes", lambda: needed - 1)
+    refused = _scan(service, path, stage=stage)
+    assert (refused["ok"], refused.get("misfit")) == (False, "no-memory"), rule
+    assert "lasting" not in refused and "failedStep" not in refused, "asked again, it may have room. " + rule
+    # Enough, and a system that does not say.
+    for free in (needed, None):
+        monkeypatch.setattr(scan_service, "free_memory_bytes", lambda free=free: free)
+        assert _scan(service, path, stage=stage)["ok"], rule
+
+
+@pytest.mark.parametrize("before", [True, False])
+def test_a_pair_with_the_base_is_refused_before_either_recording_is_computed_where_the_memory_is_not_enough(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, before: bool
+) -> None:
+    from services import scan_service
+
+    rule = (
+        "Rule: the memory a recording's steps and its base's take is compared with what is free before they are"
+        " computed (issue #1264). Fix: _room_for_steps's callers (services/scan_service.py)"
+    )
+    pair = {
+        "id": "node-c",
+        "operation": "wandas.audio.coherence",
+        "version": 2,
+        "inputs": ["node-0" if before else "node-1"],
+        "params": {"$type": "map", "entries": []},
+    }
+    recipe = json.loads(json.dumps(ENTRY_RECIPE))
+    if before:
+        recipe["nodes"][1]["inputs"] = ["node-c"]
+        recipe["nodes"].insert(1, pair)
+    else:
+        recipe["nodes"] = [*recipe["nodes"][:2], pair]
+        recipe["output"] = "node-c"
+    path = _write(tmp_path / "tone.wav", [_sine(1000, 0.5), _sine(700, 0.5)])
+    # Twice as long: after the slice the recording itself has the room, its base has not.
+    base = _write(tmp_path / "base.wav", [np.tile(_sine(900, 0.5), 2), np.tile(_sine(700, 0.5), 2)])
+    reference = {"filePath": base, "step": "node-c", "recipe": _with_channel(recipe, 0)}
+    one = 2 * RATE * scan_service.STEP_BYTES_PER_SAMPLE
+    computed: list[object] = []
+    compute = scan_service._computed
+    monkeypatch.setattr(scan_service, "SMALL_STEPS_BYTES", 0)
+    monkeypatch.setattr(scan_service, "_computed", lambda frame: computed.append(frame) or compute(frame))
+
+    def asked(free: int) -> dict:
+        monkeypatch.setattr(scan_service, "free_memory_bytes", lambda: free)
+        service = AnalysisService(AnalysisEngine())
+        return _scan(service, path, recipe=_with_channel(recipe, 1), stage="node-c", reference=reference)
+
+    refused = asked(3 * one - 1 if before else 2 * one - 1)
+    assert (refused["ok"], refused.get("misfit"), len(computed)) == (False, "no-memory", 0 if before else 1), rule
+    assert "failedStep" not in refused, rule
+    enough = asked(3 * one if before else 2 * one)
+    assert enough["ok"], enough
+
+
+def test_a_trigger_before_the_slice_is_refused_before_it_computes_the_signal_it_watches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from services import scan_service
+
+    rule = (
+        "Rule: a trigger computes the steps before it as it is applied, so their memory is asked for first"
+        " (issue #1264). Fix: scan_cached (services/scan_service.py)"
+    )
+    path = _write(tmp_path / "hits.wav", [_hits([0.3, 0.8, 1.3])])
+    recipe = json.loads(json.dumps(ENTRY_RECIPE))
+    trigger = {
+        "id": "node-t",
+        "operation": "wandas.audio.trigger",
+        "version": 1,
+        "inputs": ["node-0"],
+        "params": {"$type": "map", "entries": [["duration", _float(0.2)], ["threshold", _float(0.2)]]},
+    }
+    recipe = {**recipe, "nodes": [recipe["nodes"][0], trigger], "output": "node-t"}
+    applied: list[str] = []
+    upstream_step = scan_service._upstream_step
+
+    def counted(plan: object, stage: str, *rest: object) -> object:
+        applied.append(stage)
+        return upstream_step(plan, stage, *rest)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(scan_service, "_upstream_step", counted)
+    monkeypatch.setattr(scan_service, "SMALL_STEPS_BYTES", 0)
+    needed = len(sf.read(path)[0]) * scan_service.STEP_BYTES_PER_SAMPLE
+    monkeypatch.setattr(scan_service, "free_memory_bytes", lambda: needed - 1)
+    service = AnalysisService(AnalysisEngine())
+    refused = _scan(service, path, recipe=recipe, stage="node-t")
+    assert (refused["ok"], refused.get("misfit"), applied) == (False, "no-memory", []), rule
+    monkeypatch.setattr(scan_service, "free_memory_bytes", lambda: needed)
+    enough = _scan(service, path, recipe=recipe, stage="node-t")
+    assert enough["ok"] and applied == ["node-t"], enough

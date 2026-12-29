@@ -9,7 +9,7 @@ import pytest
 import soundfile as sf
 import wandas as wd
 
-from conftest import assert_not_drawn
+from conftest import assert_not_drawn, largest_of_columns
 from services.analysis_engine import AnalysisEngine, compute_spectrogram
 from services.analysis_service import AnalysisService
 from services.analyzer import (
@@ -54,7 +54,8 @@ def test_service_analyze_defaults(tmp_path: Path, service: AnalysisService) -> N
     result = service.analyze(wav)
     ch = result["channels"][0]
     assert ch["unit"] == "FS"
-    assert set(result) == _typed_dict_keys(AnalysisResult)
+    # (declaredSeconds: of a file that ends early alone, test_wav_length.py.)
+    assert set(result) == _typed_dict_keys(AnalysisResult) - {"declaredSeconds"}
     assert set(ch) == _typed_dict_keys(ChannelSummary)
     assert set(ch["measurement"]) == _typed_dict_keys(MeasurementMetadata)
     assert result["units"]["spectrumLevel"] == {
@@ -208,14 +209,14 @@ def test_sparse_auto_stft_matches_wandas_and_bounds_long_file_frames(factor: flo
     cached = sparse.astype(np.complex64).cache()
     np.testing.assert_array_equal(cached.frame_center_times, sparse.frame_center_times)
     np.testing.assert_allclose(cached.get_frame_at(100).dB, sparse.get_frame_at(100).dB, atol=1e-4)
-    # Compare against Wandas at exactly aligned centers, including boundary padding.
+    # Compare against Wandas' windows over the whole sound, including boundary padding.
     short = frame[:, :sr]
-    dense = short.stft(n_fft=2048, hop_length=2048, window="hann")
+    dense = np.asarray(short.stft(n_fft=2048, hop_length=1024, window="hann").data).reshape(1, 1025, -1)
     spaced = compute_spectrogram(short, 2048, 8192, "hann")
-    count = min(spaced.n_frames, (dense.n_frames + 3) // 4)
     np.testing.assert_allclose(
-        np.asarray(spaced.data).reshape(1, 1025, -1)[:, :, :count],
-        np.asarray(dense.data).reshape(1, 1025, -1)[:, :, ::4][:, :, :count],
+        # (Magnitudes: the windows of a steady tone are as large as one another but for their last digits.)
+        np.abs(np.asarray(spaced.data).reshape(1, 1025, -1)),
+        np.abs(largest_of_columns(dense, 1024, 8192, spaced.n_frames)),
         rtol=1e-6,
         atol=1e-8,
     )
@@ -253,17 +254,17 @@ def test_sparse_spectrogram_time_centers_use_the_display_hop() -> None:
 
 @pytest.mark.parametrize("n_fft", [255, 256])
 def test_sparse_stft_matches_dense_frames_for_odd_and_even_windows(n_fft: int) -> None:
-    # The sparse frames are the dense STFT's every fourth frame: an odd window's last bin is not Nyquist
+    # The columns are the largest of the dense STFT's cells around them: an odd window's last bin is not Nyquist
     # and keeps the one-sided doubling; float32 audio is transformed in double precision (its cells are read, R1).
     samples = (0.2 * np.sin(2 * np.pi * 997 * np.arange(8000) / 8000)).astype(np.float32)
     frame = wd.from_numpy(samples, sampling_rate=8000)
-    dense = frame.stft(n_fft=n_fft, hop_length=n_fft, window="hann")
+    dense = np.asarray(frame.stft(n_fft=n_fft, hop_length=128, window="hann").data)
     sparse = compute_spectrogram(frame, n_fft, 4 * n_fft, "hann")
-    count = min(sparse.n_frames, (dense.n_frames + 3) // 4)
     values = np.asarray(sparse.data)
     assert values.dtype == np.complex128
-    np.testing.assert_allclose(values[..., :count], np.asarray(dense.data)[..., ::4][..., :count], rtol=1e-5, atol=1e-7)
-    np.testing.assert_allclose(sparse.frame_center_times, dense.frame_center_times[:, ::4][:, :count])
+    largest = largest_of_columns(dense, 128, 4 * n_fft, sparse.n_frames).reshape(values.shape)
+    np.testing.assert_allclose(np.abs(values), np.abs(largest), rtol=1e-5, atol=1e-7)
+    np.testing.assert_allclose(sparse.frame_center_times[0], np.arange(sparse.n_frames) * 4 * n_fft / 8000)
 
 
 def test_spectrogram_window_frames_keeps_the_frames_in_the_window_and_one_beside_each_end() -> None:

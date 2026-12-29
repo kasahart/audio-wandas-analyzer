@@ -61,6 +61,31 @@ export function attachStepHold(element: HTMLElement, view: Pick<Window, 'setTime
 }
 
 /**
+ * Whether a chip or a button of the bar is pressed, or a chip dragged. The bar is not drawn anew meanwhile (what is
+ * replaced under the pointer loses its click, its drag or its drop: #1250, #1327); `released` draws what waited.
+ */
+export function attachStepGrip(element: HTMLElement, view: Pick<Window, 'addEventListener' | 'setTimeout'>, released: () => void): () => boolean {
+    let grip: 'none' | 'pressed' | 'moving' = 'none';
+    const release = (): void => {
+        if (grip === 'none') return;
+        grip = 'none';
+        // After the click that follows the release, which what was pressed has to be there for.
+        view.setTimeout(released, 0);
+    };
+    element.addEventListener('pointerdown', event => { if (event.button === 0 && (event.target as HTMLElement).closest('.step-chip, button')) grip = 'pressed'; });
+    // A button pressed with Space clicks at the key's release, too.
+    element.addEventListener('keydown', event => { if (event.key === ' ' && (event.target as HTMLElement).closest('button')) grip = 'pressed'; });
+    view.addEventListener('keyup', event => { if (event.key === ' ' && grip === 'pressed') release(); }, true);
+    element.addEventListener('dragstart', () => { if (grip === 'pressed') grip = 'moving'; });
+    // (The browser cancels the pointer as a drag begins: that one goes on until its drop or its end.)
+    view.addEventListener('pointercancel', () => { if (grip === 'pressed') release(); });
+    for (const type of ['pointerup', 'drop', 'dragend']) view.addEventListener(type, release, true);
+    // (The window's own only: the press itself takes the focus from another control, whose blur a capturing listener hears.)
+    view.addEventListener('blur', release);
+    return () => grip !== 'none';
+}
+
+/**
  * Dragging a chip moves its step: the mark shows where it lands (before or after the chip under the pointer, or
  * first when over the input). `steps` are the Recipe's steps, empty while there is none.
  */

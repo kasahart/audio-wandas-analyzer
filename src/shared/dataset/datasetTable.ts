@@ -7,6 +7,7 @@
 import type { ScanResult } from '../protocol/backendProtocol';
 import { csvFile } from '../utils/csv';
 import { graphemes } from '../utils/graphemes';
+import { CsvFaultError } from './csvDiagnostics';
 import { auditAudioMatches, finiteNumber, MAX_CSV_BYTES, parseCSV, profileColumns, resolveAudio, sourceColumns, type DataRow } from './asdData';
 import { recordingTitles } from './recordingTitles';
 
@@ -24,10 +25,10 @@ export interface DatasetCsv {
 
 /** Reads a picked CSV/TSV as asd-insight does: ≤ 20 MiB, UTF-8 only, ≤ 128 named columns, ≥ 1 numeric column. */
 export function readDatasetCsv(bytes: Uint8Array, name: string): DatasetCsv {
-    if (!/\.(csv|tsv)$/i.test(name)) throw new Error('CSVまたはTSV形式のファイルを選んでください。');
-    if (bytes.byteLength > MAX_CSV_BYTES) throw new Error('CSVは20MB・128列までです。');
+    if (!/\.(csv|tsv)$/i.test(name)) throw new CsvFaultError('csvFaultNotCsv');
+    if (bytes.byteLength > MAX_CSV_BYTES) throw new CsvFaultError('csvFaultTooLarge');
     let text: string;
-    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { throw new Error('UTF-8のCSVまたはTSVとして保存し直してください。'); }
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { throw new CsvFaultError('csvFaultNotUtf8'); }
     const data = parseCSV(text, name);
     const { idColumn, audioColumn } = sourceColumns(data.columns);
     const numeric = Object.fromEntries(profileColumns(data).map(profile => [profile.column, profile.numeric]));
@@ -60,6 +61,9 @@ export function recordingKey(filePath: string, rootPath: string): string {
     const root = rootPath.replaceAll('\\', '/').replace(/\/+$/, '');
     return root && path.startsWith(root + '/') ? path.slice(root.length + 1) : path.slice(path.lastIndexOf('/') + 1);
 }
+
+/** How many levels of subfolders the files lie in. */
+export const folderLevels = (filePaths: readonly string[], rootPath: string): number => filePaths.reduce((most, path) => Math.max(most, recordingKey(path, rootPath).split('/').length - 1), 0);
 
 /** Matches the CSV's rows to the recordings by asd-insight's rule; the first row for a recording wins. */
 export function matchCsv(csv: DatasetCsv, filePaths: readonly string[], rootPath: string): CsvMatch {
@@ -98,9 +102,10 @@ export interface DatasetRow {
 
 /**
  * A row's file information: the length and sample rate (the header's) and whether its channel has a calibration, with the
- * word the screen writes for that (`calibration`: what its cell shows and a filter's check list matches).
+ * word the screen writes for that (`calibration`: what its cell shows and a filter's check list matches). `declaredS`: the
+ * length the header says, where the file ends before it.
  */
-export interface FileInfo { durationS?: number; sampleRate?: number; calibrated?: boolean; calibration?: string }
+export interface FileInfo { durationS?: number; declaredS?: number; sampleRate?: number; calibrated?: boolean; calibration?: string }
 /** The columns of a file's own information. */
 export type InfoId = 'duration' | 'fs' | 'calibration';
 export const INFO_COLUMNS: readonly InfoId[] = ['duration', 'fs', 'calibration'];

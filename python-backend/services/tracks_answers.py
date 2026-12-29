@@ -22,9 +22,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Literal, NotRequired, TypedDict, cast
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
+from typing import Literal, NotRequired, TypedDict, TypeVar, cast
 
 import numpy as np
 
@@ -35,6 +35,9 @@ from frames.stage_view import floored_db
 from services.answer_store import EXTENTS, STORE
 
 XScale = Literal["log", "linear"]
+
+#: What keeps an array on disk (disk_arrays.DiskArrays.hold): the same numbers read from there, or None.
+Hold = Callable[[np.ndarray], np.ndarray | None]
 
 
 @dataclass(frozen=True)
@@ -76,10 +79,21 @@ class SignalData:
     unit: str
     #: Where the first sample is, s into the recording: 0 for a file; a recording's live window starts later.
     start: float = 0.0
+    #: The samples are on disk, not in memory (answer_store.py moves them there where memory is short).
+    on_disk: bool = False
+
+    @property
+    def size(self) -> int:
+        """The bytes of its arrays, wherever they are."""
+        return int(self.values.nbytes)
 
     @property
     def nbytes(self) -> int:
-        return int(self.values.nbytes)
+        """What it takes of memory."""
+        return 0 if self.on_disk else self.size
+
+    def to_disk(self, hold: Hold) -> SignalData | None:
+        return _on_disk(self, hold)
 
 
 @dataclass(frozen=True)
@@ -116,11 +130,34 @@ class ImageData:
     #: no 0 Hz bin (a DC offset), so its level axis is not set by a bin it never shows (#1060).
     log_extent: tuple[float, float] | None = None
     log_extent_known: bool = False
+    #: How long (s) a stretch each column holds the largest levels of, where it is not one window's levels: an overview
+    #: of a long recording (analysis_engine.compute_spectrogram). A cell read says so.
+    column_span: float | None = None
+    #: The cells are on disk, not in memory (as ``SignalData.on_disk``; the axes stay in memory).
+    on_disk: bool = False
+
+    @property
+    def size(self) -> int:
+        """The bytes of its arrays, wherever they are."""
+        edges = 0 if self.x_edges is None else int(self.x_edges.nbytes)
+        return int(self.xs.nbytes + self.ys.nbytes + self.values.nbytes) + edges
 
     @property
     def nbytes(self) -> int:
-        edges = 0 if self.x_edges is None else int(self.x_edges.nbytes)
-        return int(self.xs.nbytes + self.ys.nbytes + self.values.nbytes) + edges
+        """What it takes of memory."""
+        return self.size - (int(self.values.nbytes) if self.on_disk else 0)
+
+    def to_disk(self, hold: Hold) -> ImageData | None:
+        return _on_disk(self, hold)
+
+
+_OnDisk = TypeVar("_OnDisk", SignalData, ImageData)
+
+
+def _on_disk(data: _OnDisk, hold: Hold) -> _OnDisk | None:
+    """``data`` with its values where ``hold`` keeps them (services/disk_arrays.py); None where it has no room."""
+    held = hold(data.values)
+    return None if held is None else replace(data, values=held, on_disk=True)
 
 
 def level_extent(levels_db: np.ndarray) -> tuple[float, float] | None:
@@ -372,8 +409,11 @@ class TrackAnswersResult(TypedDict):
     sourceVersion: str
     stftSignature: str
     #: Why no channel names levels though they were asked for: "too-short" (the recording is shorter than half the
-    #: STFT's window). A channel without a key and without this word was refused by the store (too large to keep).
+    #: STFT's window) or "no-memory" (its STFT with the settings given does not fit in the memory and was not computed).
+    #: A channel without a key and without this word was refused by the store (too large to keep).
     noLevels: NotRequired[str]
+    #: With "no-memory": the largest overlap [%] that fits; absent where none does (the automatic settings do).
+    fittingOverlapPercent: NotRequired[int]
 
 
 def track_signal_key(input_id: str, signature: str, channel: int) -> str:
@@ -491,11 +531,12 @@ def keep_track_image(
     extent: tuple[float, float] | None,
     start: float = 0.0,
     spread: LevelSpread | None = None,
+    column_span: float | None = None,
 ) -> bool:
     """Keeps a channel's STFT levels (``levels_db``: rows of frequency × columns of frames). Across, the lane is the
     recording's own length (the first and last cells reach half a frame past it); up, as a spectrum's axis is.
-    ``extent``, ``spread``: of the whole recording's levels (``ImageData``). ``start``: where the samples
-    the levels are of begin, s into the recording (``centres`` are already of the recording's time)."""
+    ``extent``, ``spread``: of the whole recording's levels, ``column_span``: of a column (``ImageData``). ``start``:
+    where the samples the levels are of begin, s into the recording (``centres`` are already in its time)."""
     nyquist = float(freqs[-1]) if freqs.size else 0.0
     return _keep(
         key,
@@ -509,5 +550,6 @@ def keep_track_image(
             y_limits=_limits(scale, nyquist),
             extent=extent,
             spread=spread,
+            column_span=column_span,
         ),
     )

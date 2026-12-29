@@ -203,8 +203,7 @@ def test_an_input_that_is_gone_falls_back_to_the_default_and_an_existing_file_is
     streams[0].feed(0.1, 0.1)
     target = tmp_path / "rec.wav"
     target.write_bytes(b"mine")
-    with pytest.raises(FileExistsError):
-        recorder.stop(str(opened["takeId"]), str(target), RATE)
+    assert "notWritten" in recorder.stop(str(opened["takeId"]), str(target), RATE)
     assert target.read_bytes() == b"mine"
     assert streams[0].closed
 
@@ -260,40 +259,67 @@ def test_input_overflows_are_counted_and_reported_when_the_take_is_kept(tmp_path
     )
 
 
-def test_a_temporary_file_that_cannot_be_written_stops_the_take_and_says_why(tmp_path: Path) -> None:
+class _FullAfter:
+    """The take's raw file on a disk with room for ``room`` more bytes."""
+
+    def __init__(self, raw: Any, room: int) -> None:
+        self.raw, self.room = raw, room
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.raw, name)
+
+    def write(self, data: bytes) -> int:
+        if self.room == 0:
+            raise OSError(28, "No space left on device")
+        taken = min(self.room, len(data))
+        self.room -= taken
+        return int(self.raw.write(data[:taken]))
+
+
+def test_a_take_whose_temporary_file_is_full_stops_says_why_and_is_saved_as_far_as_it_was_written(
+    tmp_path: Path,
+) -> None:
     module, streams = _sounddevice()
     recorder = Recorder(lambda: module)
     take_id = str(recorder.start(None)["takeId"])
     take = recorder._current(take_id)
-
-    class _Full:
-        name = take.raw.name
-
-        def write(self, _data: bytes) -> int:
-            raise OSError(28, "No space left on device")
-
-        def flush(self) -> None:
-            pass
-
-        def close(self) -> None:
-            pass
-
-    real = take.raw
-    take.raw = _Full()  # type: ignore[assignment]
+    channels, fitting = take.channels, int(RATE * 0.1) + 7
+    take.raw = _FullAfter(take.raw, fitting * 4 * channels + 3)  # type: ignore[assignment]
     streams[0].feed(0.1, 0.1)
+    streams[0].feed(0.1, 0.2)
     for _ in range(100):
         if take.failure:
             break
         threading.Event().wait(0.01)
+    taken = take.frames
     streams[0].feed(0.1, 0.1)
     with pytest.raises(InputError, match="No space left"):
         recorder.status(take_id)
-    assert take.frames == int(RATE * 0.1), "nothing more is taken once the file cannot be written"
-    real.close()
-    with pytest.raises(InputError, match="No space left"):
-        recorder.stop(take_id, str(tmp_path / "rec.wav"), 10**9)
-    assert not (tmp_path / "rec.wav").exists()
-    assert streams[0].closed
+    assert take.frames == taken, "nothing more is taken once the file cannot be written"
+    stopped = recorder.stop(take_id, None, 10**9)
+    assert (stopped["frames"], streams[0].closed) == (fitting, True)
+    assert "No space left" in str(stopped["cut"]) and "[Errno" not in str(stopped["cut"])
+    target = tmp_path / "rec.wav"
+    assert recorder.stop(take_id, str(target), 10**9) == stopped
+    samples = sf.read(target, dtype="float32", always_2d=True)[0]
+    assert samples.shape == (fitting, channels), "Fix: recorder.py: the whole frames of the raw file are saved (#1228)"
+    np.testing.assert_array_equal(samples[-8:, 0], np.float32([0.1] + [0.2] * 7))
+
+
+def test_an_input_that_is_gone_when_the_take_is_stopped_loses_nothing(tmp_path: Path) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    take_id = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.5, 0.25)
+
+    def unplugged() -> None:
+        raise RuntimeError("Unanticipated host error")
+
+    streams[0].stop = unplugged
+    streams[0].close = unplugged
+    target = tmp_path / "rec.wav"
+    assert recorder.stop(take_id, str(target), 10**9)["frames"] == RATE // 2
+    np.testing.assert_array_equal(sf.read(target, dtype="float32")[0], 0.25)
 
 
 def test_raw_files_left_by_a_killed_backend_are_removed_and_a_running_take_s_is_not(tmp_path: Path) -> None:
@@ -335,7 +361,7 @@ def test_a_frozen_take_can_still_be_dropped(tmp_path: Path) -> None:
     assert recorder.cancel(take) == {"cancelled": True}, "Fix: recorder.py: cancel drops a take waiting for its path"
 
 
-def test_a_new_file_that_could_not_be_finished_is_removed_and_an_existing_one_is_left(
+def test_a_take_that_could_not_be_written_waits_for_another_path_and_leaves_no_half_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     module, streams = _sounddevice()
@@ -347,19 +373,20 @@ def test_a_new_file_that_could_not_be_finished_is_removed_and_an_existing_one_is
         out.write(b"RIFF")
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(recorder_module, "write_float_wav", full_disk)
+    fix = "Fix: recorder.py stop keeps the take when its path cannot be written (#1228)"
     target = tmp_path / "rec.wav"
-    with pytest.raises(OSError):
-        recorder.stop(take, str(target), 10**9)
-    assert not target.exists(), "Fix: recorder.py stop removes a file it created and could not finish"
-
-    take = str(recorder.start(None)["takeId"])
-    streams[1].feed(0.1, 0.1)
+    with monkeypatch.context() as patched:
+        patched.setattr(recorder_module, "write_float_wav", full_disk)
+        assert "No space left" in str(recorder.stop(take, str(target), 10**9)["notWritten"]), fix
+    assert not target.exists(), "Fix: recorder.py _save removes a file it created and could not finish"
+    assert "notWritten" in recorder.stop(take, str(tmp_path / "no-such-folder" / "rec.wav"), 10**9), fix
     existing = tmp_path / "existing.wav"
     existing.write_bytes(b"old")
-    with pytest.raises(FileExistsError):
-        recorder.stop(take, str(existing), 10**9)
+    assert "notWritten" in recorder.stop(take, str(existing), 10**9), fix
     assert existing.read_bytes() == b"old", "a file that was already there is never removed"
+    assert recorder.stop(take, str(target), 10**9) == {"frames": RATE // 10, "overflows": 0}, fix
+    np.testing.assert_array_equal(sf.read(target, dtype="float32")[0], np.float32(0.1))
+    assert recorder.cancel(take) == {"cancelled": False}, "the take is gone once saved"
 
 
 def test_a_frozen_take_is_saved_through_its_own_handle_not_by_name(tmp_path: Path) -> None:
@@ -443,7 +470,7 @@ def test_a_take_of_more_than_two_channels_shows_each_channels_waveform_only() ->
 
 
 _TAKE_IN_ANOTHER_PROCESS = """
-import json, sys, time
+import json, os, sys, time
 sys.path.insert(0, sys.argv[1])
 from test_recorder import RATE, _sounddevice
 from services.recorder import Recorder
@@ -451,9 +478,11 @@ module, streams = _sounddevice()
 recorder = Recorder(lambda: module)
 opened = recorder.start("ALSA/Mic")
 streams[0].feed(1.0, 0.25)
-while recorder._take.blocks.qsize():
+# In the file, not only off the queue: the writing thread takes a block off it before it writes it.
+# (A block that cannot be written never gets there: the tests then say how much did.)
+until = time.monotonic() + 30
+while os.path.getsize(recorder._take.raw.name) < RATE * opened["channels"] * 4 and time.monotonic() < until:
     time.sleep(0.01)
-recorder._take.raw.flush()
 print(json.dumps(opened), flush=True)
 time.sleep(60)
 """
@@ -571,6 +600,12 @@ def test_a_note_that_cannot_be_read_stops_nothing(temporary: Path) -> None:
         (temporary / f"awa-recording-{name}.json").write_text(text)
     module, _ = _sounddevice()
     assert "left" not in Recorder(lambda: module).inputs()
+    (temporary / "awa-recording-d.json").write_text("{}")
+    assert recorder_module.remove_stale_raw_files() == 0, "a file just written may be a take that is starting"
+    for path in temporary.iterdir():
+        os.utime(path, (0, 0))
+    assert recorder_module.remove_stale_raw_files() == 3
+    assert list(temporary.iterdir()) == [], "Fix: recorder.py: nothing could ever save or drop these"
 
 
 def test_a_take_being_saved_is_not_one_that_was_left(
@@ -600,3 +635,23 @@ def test_a_take_being_saved_is_not_one_that_was_left(
         " opened again, which would let go of its lock"
     )
     assert list(temporary.iterdir()) == []
+
+
+def test_a_take_that_could_not_be_written_while_another_began_is_found_by_the_next_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    first = str(recorder.start(None)["takeId"])
+    streams[0].feed(0.5, 0.25)
+
+    def begun_meanwhile(*_args: Any) -> None:
+        recorder.start(None)
+        raise OSError(28, "No space left on device")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(recorder_module, "write_float_wav", begun_meanwhile)
+        assert "notWritten" in recorder.stop(first, str(tmp_path / "rec.wav"), 10**9)
+    assert [left["takeId"] for left in recorder.left()] == [first]
+    recorder.cancel()
+    assert recorder.stop(first, str(tmp_path / "rec.wav"), 10**9)["frames"] == RATE // 2

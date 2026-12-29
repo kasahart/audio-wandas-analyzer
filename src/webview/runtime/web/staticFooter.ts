@@ -14,7 +14,7 @@ export interface StaticFooter {
     /** The hidden file and folder inputs the page's own buttons open. */
     pick: HTMLInputElement;
     folderPick: HTMLInputElement;
-    /** The status line. `quiet`: all went well, which a wide page shows by itself (comparisonDocument.ts): screen readers still hear it. */
+    /** The status line. `quiet`: all went well, which a wide page shows by itself (bottomStyles.ts): screen readers still hear it. */
     announce: (value: string, quiet?: boolean) => void;
     /** `quiet`: a restart the user did not ask for (after a folder scan) keeps to the footer dot, without the centred card. */
     showPythonState: (state: PythonState, quiet?: boolean) => void;

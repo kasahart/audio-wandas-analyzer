@@ -148,7 +148,7 @@ def track_signal_answer_of(key: str, data: SignalData) -> SignalAnswer | None:
         axis=f"signal|{data.unit}|{data.rate:.9g}|{round(data.start * data.rate)}",
         quantity="value",
         unit=data.unit,
-        nbytes=data.nbytes,
+        nbytes=data.size,
         channels=1,
     )
 
@@ -174,7 +174,7 @@ def track_image_answer_of(key: str, data: ImageData) -> ImageAnswer | None:
         quantity=data.quantity,
         x_limits=data.x_limits,
         y_limits=data.y_limits,
-        nbytes=data.nbytes,
+        nbytes=data.size,
         channels=1,
         y_kind="frequency",
         y_scale=data.y_scale,
@@ -185,6 +185,7 @@ def track_image_answer_of(key: str, data: ImageData) -> ImageAnswer | None:
         x_edges=data.x_edges,
         log_extent=data.log_extent,
         log_extent_known=data.log_extent_known,
+        column_span=data.column_span,
     )
 
 
@@ -404,3 +405,4 @@ BUDGET = Budget(lambda: STORE.budget + FIGURE_BUDGET_BYTES, lambda: STORE.nbytes
 
 #: The process's one figure service (the native backend's workers and the browser Worker alike).
 FIGURES = FigureService(StoreAnswers(), CombineOps(), BUDGET)
+STORE.in_use = FIGURES.answers_in_use

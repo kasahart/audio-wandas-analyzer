@@ -30,8 +30,7 @@ export function invalidReason(step: RecipeStep, strings: StepBarStrings, steps: 
         case 'frame': return strings.stepNeedFrame.replace('{op}', stepChipLabel(step, strings)).replace('{frame}', reason.text ?? '');
         case 'metric': return strings.stepNeedSound.replace('{op}', stepChipLabel(step, strings));
         case 'after': { const before = steps.find(item => item.id === reason.text); return strings.stepAfterBroken.replace('{op}', before ? stepChipLabel(before, strings) : reason.text ?? ''); }
-        // (ScanResult.misfit of a failed step: the app's own words.)
-        case 'failed': return reason.text === 'window-overlap' ? strings.stepNeedOverlap : strings.stepFailedOn.replace('{reason}', reason.text ?? '');
+        case 'failed': return strings.stepFailedOn.replace('{reason}', reason.text ?? '');
         case 'rate': return strings.stepNeedRate.replace('{op}', stepChipLabel(step, strings)).replace('{rate}', hzLabel(reason.limit)).replace('{here}', hzLabel(Number(reason.text)));
         default: return strings.stepNeedBelow.replace('{max}', limit);
     }

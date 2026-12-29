@@ -31,7 +31,7 @@ import { createBrowserCapture } from './browserCapture';
 import { clockText, WAV_HEADER_BYTES } from '../../../shared/utils/recordingFile';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
-    LoadFailures, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
+    LoadFailures, readBytes, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
 } from './staticSources';
 
 /** The time every generated sample file carries (2026-01-01). */
@@ -130,6 +130,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             emit({ type: 'reanalyze-end' });
         },
         bootFailedReason: strings.browserPythonFailed,
+        fileChangedReason: strings.browserFileChanged,
     });
     // Session limits are browser_service.py's, written into the bundle (browserLimits.ts), so the pre-checks and a
     // recording's budget never wait for Python to start (#884). The Worker enforces the same constants.
@@ -141,12 +142,21 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const folderKeys = createFolderKeys(folder, folderStore);
     /** Checked tree files that are still loading, so their checkboxes stay checked until they load or fail. */
     const pendingTreePaths = new Set<string>();
+    /** The sample set pressed last. */
+    let sampleSet: SampleSet | null = null;
+    /** `selectionRequests` as it was pressed: the page asks once for its tracks, and a selection after that is of something else. */
+    let sampleRequest = 0;
     let selectionRequests = 0;
+    /**
+     * The files the page asked for last, until their turn comes: what it is told is selected meanwhile. Told of the
+     * files still there from before, it would take them for its own choice and ask for them again with the next.
+     */
+    let asked: ReadonlySet<string> | null = null;
     /** Advanced by Clear, so a folder walk that started before it does not list its files afterwards. */
     let listGeneration = 0;
     const snapshot = (): void => {
         const results = analysesOpen();
-        emit({ type: 'analysis-update', results, selectedFilePaths: Array.from(folder.keys()).filter(path => sources.get(path) || pendingTreePaths.has(path)) });
+        emit({ type: 'analysis-update', results, selectedFilePaths: Array.from(folder.keys()).filter(path => (asked ? asked.has(path) : sources.get(path) || pendingTreePaths.has(path))) });
     };
     /**
      * The one Worker's turn order: source loads one batch at a time (so picker and tree batches never interleave their
@@ -184,7 +194,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     }
     /** A listed recording that is no track, read into the Worker for one answer; `letGo` takes it out again. Inside `exclusive`. */
     async function loadPassing(at: string, file: File): Promise<string> {
-        return (await audioWorker.request({ cmd: 'load', sourceId: at.slice('/sources/'.length), passing: true }, await file.arrayBuffer())).filePath;
+        return (await audioWorker.request({ cmd: 'load', sourceId: at.slice('/sources/'.length), passing: true }, await readBytes(file, strings.browserFileChanged))).filePath;
     }
     async function letGo(loaded: string): Promise<void> {
         await audioWorker.request({ cmd: 'unload', filePath: loaded }).catch(() => undefined);
@@ -287,6 +297,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         audioWorker.clear();
         loading = false; pick.disabled = false; pick.value = ""; folderPick.value = "";
         pendingTreePaths.clear();
+        asked = null;
         sources.clear();
     }
     function stft() {
@@ -400,7 +411,10 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                     isSelected: item => sources.get(item.filePath) === selected.find(source => source.path === item.filePath),
                     prepare: async commands => { await audioWorker.request({ cmd: 'export-plan', commands }); },
                     exportWavLoop: (filePath, start, end) => analysisClient.exportWavLoop(filePath, start, end),
-                    write: async (_source, name, result) => { regions.add(name, result.wavBase64); },
+                    write: async (_source, name, result) => {
+                        if (result.wavBase64 === undefined) throw new Error('export-wav-loop answered without its sound');
+                        regions.add(name, result.wavBase64);
+                    },
                 },
                 complete(): void {
                     if (regions.complete()) announce(strings.browserExported);
@@ -437,10 +451,11 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (!tree.size) return;
             const myGeneration = sourceGeneration.current;
             const myRequest = ++selectionRequests;
+            const wanted = new Set(message.filePaths.filter(path => tree.has(path)));
+            asked = wanted;
             const isLatest = (): boolean => myRequest === selectionRequests;
             enqueueBatch(async () => {
                 if (!sourceGeneration.isCurrent(myGeneration) || !isLatest()) return;
-                const wanted = new Set(message.filePaths.filter(path => tree.has(path)));
                 let removed = false;
                 for (const path of tree.keys()) {
                     if (wanted.has(path) || !sources.get(path)) continue;
@@ -457,6 +472,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 const added = Array.from(wanted).filter(path => !sources.get(path));
                 pendingTreePaths.clear();
                 added.forEach(path => pendingTreePaths.add(path));
+                if (isLatest()) asked = null;
                 if (!added.length) {
                     // A load this selection superseded said nothing at its end, and the last message names the tracks
                     // before this change: say the tracks now, so the footer never stays at "Preparing…" or an old count.
@@ -496,13 +512,13 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             readFile: async path => {
                 const file = folder.get(path);
                 if (!file) throw new Error(strings.entrySourceGone);
-                return new Uint8Array(await file.arrayBuffer());
+                return new Uint8Array(await readBytes(file, strings.browserFileChanged));
             },
             // Only the header: a slice of the file, so a folder of long recordings is read in a moment.
             readHead: async (path, length) => {
                 const file = folder.get(path) ?? sources.get(path)?.file;
                 if (!file) throw new Error(strings.entrySourceGone);
-                return new Uint8Array(await file.slice(0, length).arrayBuffer());
+                return { bytes: new Uint8Array(await readBytes(file.slice(0, length), strings.browserFileChanged)), size: file.size };
             },
             // A folder's session and CSV in IndexedDB (they outgrow localStorage); the rest as before.
             read: async key => (folderKeys.isFolderKey(key) ? folderKeys.read(key) : readSaved(key)),
@@ -531,9 +547,11 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             const set = SAMPLE_SETS.find(each => each.id === id && each.browser);
             if (!set) return;
             announce(strings.browserPreparing);
-            if (loading) return;
-            // Building a set takes a moment: the status line says so first.
-            setTimeout(() => openSampleFolder(set), 0);
+            // The set still being read, pressed again; another one takes its place.
+            if (loading && sampleSet === set && selectionRequests <= sampleRequest + 1) return;
+            sampleSet = set; sampleRequest = selectionRequests;
+            // Building a set takes a moment: the status line says so first. Of several presses, the last one's opens.
+            setTimeout(() => { if (sampleSet === set) openSampleFolder(set); }, 0);
         },
         // The bar and the rules of a take are shared with VS Code (recordingSession.ts); only the microphone is the browser's.
         // (Read once the page starts, after the microphone below is made.)
@@ -559,7 +577,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 try {
                     const refused = inputTooLarge(file.size, limit, strings) ?? sessionFull(file.size, sources.snapshot(source => source.inputBytes), limit, strings);
                     if (refused) throw new Error(refused);
-                    const bytes = await file.arrayBuffer();
+                    const bytes = await readBytes(file, strings.browserFileChanged);
                     if (!sourceGeneration.isCurrent(myGeneration)) throw new Error('Analysis cancelled');
                     const loaded = await audioWorker.request({ cmd: 'load', sourceId }, bytes);
                     if (!sourceGeneration.isCurrent(myGeneration)) throw new Error('Analysis cancelled');
@@ -608,6 +626,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         // Picking an unchecked top-level file again checks its entry; a file from an opened folder, or one already loaded, gets its own top-level entry.
         const added = listOpenedFiles(folder, readable, path => !sources.get(path) && !pendingTreePaths.has(path));
         const myRequest = ++selectionRequests;
+        asked = null;
         emitListing();
         added.forEach(({ sourceId }) => pendingTreePaths.add(`/sources/${sourceId}`));
         snapshot();
@@ -714,7 +733,6 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
      * recordings as tracks and what the set shows as it opens (sampleOpening.ts), this once.
      */
     function openSampleFolder(set: SampleSet): void {
-        if (loading) return;
         const root = `${strings.sampleFolderName}-${set.id}`;
         const files = set.files();
         const csv = files.find(sample => sample.path.endsWith('.csv'));

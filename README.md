@@ -59,12 +59,12 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0�
 
 1. Install [Python 3.11+](https://www.python.org/downloads/) and this extension.
 2. Right-click an audio file or folder in the Explorer and choose **Analyze with Audio Analyzer**.
-3. If the Python packages are missing, choose **Create .venv and Install**. The extension creates a virtual environment in your workspace and installs them.
+3. If the Python packages are missing, choose **Create Environment (about 570 MB)**. The extension makes one Python environment in its own storage, once, and uses it for every folder. Uninstalling the extension leaves it there. To remove it, delete the folder named `python-env`; the setting `audioWandasAnalyzer.pythonCommand` shows where it is while this environment is selected.
 
-If that button does not appear (an untrusted workspace, or a `.venv` already there), or to use an environment of your own, install the packages into it and run **Audio Analyzer: Select Python Environment**:
+**Audio Analyzer: Select Python Environment** has the other ways: a `.venv` in the folder you have open, or an environment of your own. Install the packages into your own first:
 
 ```bash
-pip install "wandas[psychoacoustic,effects]>=0.15.0,<0.16.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12"
+pip install "wandas[psychoacoustic,effects]>=0.16.0,<0.17.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12" --prefer-binary
 ```
 
 Recording from a microphone (**● Record** in the folder view) also needs `sounddevice`, which analysis does not: **● Record** offers to install it, or run `pip install sounddevice`. On Ubuntu its PortAudio library comes from the system: `sudo apt install libportaudio2`. In a window opened with Remote-SSH, WSL or a dev container, the extension runs on that machine, so **● Record** records that machine's microphone (it says so when you press it).
@@ -82,7 +82,7 @@ No recordings at hand? **Get started with WaveGaze**, the page VS Code opens aft
 | `audioWandasAnalyzer.pythonCommand` | unset | Python environment folder or executable used for the backend. Unset: the Python extension's environment, else `VIRTUAL_ENV`, else the first of `py -3`, `python` (Windows) or `python3`, `python` (elsewhere) that runs |
 | `audioWandasAnalyzer.cacheMemoryMb` | `1024` | Maximum memory (MB) used to cache loaded audio |
 
-In a workspace you have not trusted, the extension runs in limited mode: analysis works, but `audioWandasAnalyzer.pythonCommand` and `audioWandasAnalyzer.debugFilePath` are read from your user settings only, so a folder's `.vscode/settings.json` cannot choose the program the extension starts. Virtual workspaces (such as a GitHub repository opened in the browser) are not supported, because audio is read from the local file system.
+In a workspace you have not trusted, the extension runs in limited mode: analysis works, but `audioWandasAnalyzer.pythonCommand` is read from your user settings only, so a folder's `.vscode/settings.json` cannot choose the program the extension starts. Virtual workspaces (such as a GitHub repository opened in the browser) are not supported, because audio is read from the local file system.
 
 Folder listing skips hidden folders (such as `.git` or `.venv`), `node_modules` and symbolic links to folders, and stops after 50,000 entries; open a subfolder to see the rest.
 
@@ -104,7 +104,7 @@ Audio is analyzed on your device and is not uploaded. Display settings are remem
 | Per file | Up to 80 MiB; tried with mono and stereo files |
 | Sample rate | 1–96 kHz |
 | Comparison | Up to 8 tracks, 256 MiB of input files and about 17 minutes of 48 kHz stereo audio in total |
-| WAV export | Uncalibrated PCM16 audio; up to 32 MiB in total |
+| WAV export | Uncalibrated audio, 16-bit PCM of a file of 16 bits or less, else 32-bit float; up to 64 MiB in total |
 <!-- browser-limits:end -->
 
 Use a desktop browser for the full set of mouse controls. Exported notebooks refer to the audio by file name, so place copies of the audio beside the notebook.

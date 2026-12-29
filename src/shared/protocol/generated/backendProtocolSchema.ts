@@ -267,6 +267,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "durationSeconds": {
                     "type": "number"
                 },
+                "declaredSeconds": {
+                    "type": "number"
+                },
                 "channelCount": {
                     "type": "integer"
                 },
@@ -667,8 +670,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "noLevels": {
                     "type": "string",
                     "enum": [
-                        "too-short"
+                        "too-short",
+                        "no-memory"
                     ]
+                },
+                "fittingOverlapPercent": {
+                    "type": "integer"
                 },
                 "calibrationSignature": {
                     "type": "string"
@@ -958,6 +965,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "endNorm": {
                     "type": "number"
+                },
+                "wavPath": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -965,13 +975,15 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "ExportWavLoopResult": {
             "type": "object",
             "required": [
-                "wavBase64",
                 "sampleRate",
                 "startSeconds",
                 "durationSeconds"
             ],
             "properties": {
                 "wavBase64": {
+                    "type": "string"
+                },
+                "wavPath": {
                     "type": "string"
                 },
                 "sampleRate": {
@@ -1013,6 +1025,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "highHz": {
                     "type": "number"
+                },
+                "wavPath": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -1020,13 +1035,15 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "BandAudioResult": {
             "type": "object",
             "required": [
-                "wavBase64",
                 "sampleRate",
                 "startSeconds",
                 "durationSeconds"
             ],
             "properties": {
                 "wavBase64": {
+                    "type": "string"
+                },
+                "wavPath": {
                     "type": "string"
                 },
                 "sampleRate": {
@@ -2775,6 +2792,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "yStep": {
                     "type": "number"
                 },
+                "xSpan": {
+                    "type": "number"
+                },
                 "key": {
                     "type": "string"
                 }
@@ -3304,8 +3324,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "order",
                         "region-outside",
                         "no-overlap",
-                        "window-overlap",
-                        "unsettled"
+                        "unsettled",
+                        "no-memory"
                     ]
                 }
             },
@@ -4050,6 +4070,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "images",
                 "rows",
                 "failed",
+                "failures",
                 "untimed",
                 "silent",
                 "sourceChanged",
@@ -4212,6 +4233,25 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "failed": {
                     "type": "integer",
                     "minimum": 0
+                },
+                "failures": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "path",
+                            "reason"
+                        ],
+                        "properties": {
+                            "path": {
+                                "type": "string"
+                            },
+                            "reason": {
+                                "type": "string"
+                            }
+                        },
+                        "additionalProperties": false
+                    }
                 },
                 "untimed": {
                     "type": "integer",
@@ -4384,6 +4424,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "overflows": {
                     "type": "integer",
                     "minimum": 0
+                },
+                "cut": {
+                    "type": "string"
+                },
+                "notWritten": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -4715,6 +4761,7 @@ export interface AnalysisResult {
     fileName: string;
     sampleRateHz: number;
     durationSeconds: number;
+    declaredSeconds?: number;
     channelCount: number;
     sampleCount: number;
     calibrationSignature?: string;
@@ -4825,7 +4872,8 @@ export interface TrackAnswersResult {
     windowSize: number;
     hopSize: number;
     windowed: boolean;
-    noLevels?: "too-short";
+    noLevels?: "too-short" | "no-memory";
+    fittingOverlapPercent?: number;
     calibrationSignature: string;
     analysisRevision: number;
     sourceVersion: string;
@@ -4896,10 +4944,12 @@ export interface ExportWavLoopPayload {
     filePath: string;
     startNorm: number;
     endNorm: number;
+    wavPath?: string;
 }
 
 export interface ExportWavLoopResult {
-    wavBase64: string;
+    wavBase64?: string;
+    wavPath?: string;
     sampleRate: number;
     startSeconds: number;
     durationSeconds: number;
@@ -4912,10 +4962,12 @@ export interface BandAudioPayload {
     endNorm: number;
     lowHz: number;
     highHz: number;
+    wavPath?: string;
 }
 
 export interface BandAudioResult {
-    wavBase64: string;
+    wavBase64?: string;
+    wavPath?: string;
     sampleRate: number;
     startSeconds: number;
     durationSeconds: number;
@@ -5295,6 +5347,7 @@ export interface FigurePoint {
     row?: number;
     y?: number;
     yStep?: number;
+    xSpan?: number;
     key?: string;
 }
 
@@ -5408,7 +5461,7 @@ export interface ScanResult {
     stageDataTooLarge?: boolean;
     failedStep?: string;
     lasting?: boolean;
-    misfit?: "region-end" | "too-short" | "order" | "region-outside" | "no-overlap" | "window-overlap" | "unsettled";
+    misfit?: "region-end" | "too-short" | "order" | "region-outside" | "no-overlap" | "unsettled" | "no-memory";
 }
 
 export interface BackendErrorPayload {
@@ -5626,6 +5679,10 @@ export interface SummaryTrendResult {
 }[];
     rows: number;
     failed: number;
+    failures: {
+    path: string;
+    reason: string;
+}[];
     untimed: number;
     silent: number;
     sourceChanged: number;
@@ -5669,6 +5726,8 @@ export interface RecordStopPayload {
 export interface RecordStopResult {
     frames: number;
     overflows: number;
+    cut?: string;
+    notWritten?: string;
 }
 
 export interface RecordCancelPayload {

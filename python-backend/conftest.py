@@ -239,3 +239,15 @@ def with_pair_lines(reply: Any) -> dict[str, Any]:
 def pair_lines(service: Any, reference: Any, responses: Any, **asked: Any) -> dict[str, Any]:
     """``service.pair_answers`` with its kept lines read back (with_pair_lines)."""
     return with_pair_lines(service.pair_answers(reference, responses, **asked))
+
+
+def largest_of_columns(dense: np.ndarray, dense_hop: int, hop: int, count: int) -> np.ndarray:
+    """Of an STFT of windows ``dense_hop`` apart (its last axis), the cell of the largest magnitude around each of
+    ``count`` columns ``hop`` apart: a window is of the column whose centre is nearest its own (between two, the
+    later), written plainly and apart from the app's own way (analysis_engine._overview)."""
+    out = np.empty((*dense.shape[:-1], count), dtype=np.complex128)
+    column_of = [min(count - 1, int(np.floor(at * dense_hop / hop + 0.5))) for at in range(dense.shape[-1])]
+    for column in range(count):
+        cells = dense[..., [at for at, own in enumerate(column_of) if own == column]]
+        out[..., column] = np.take_along_axis(cells, np.abs(cells).argmax(axis=-1)[..., None], axis=-1)[..., 0]
+    return out

@@ -36,11 +36,11 @@ import { pictureSummary } from '../common/pictureSummary';
 import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
 import { reportCalibrated, type ReportLevels, type ReportResult } from './reportPage';
-import { shortLabelHtml } from './shortLabel';
+import { stageControlsHtml } from './stageControls';
 import { createStepsFold, stepsFoldHtml } from './stepsFold';
 import { createStageStack } from './stageStack';
 import { placeFigureTitles, writeFigureTitle } from './figureTitle';
-import { colorOf, emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
+import { colorOf, emptyStageText, leftFailedText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
 
 export type { StageTrack } from './trackStagePainter';
 import { pairLevelFrame, pictureLevelOf, type ExclusionReason, type FigureSet } from '../common/figureModel';
@@ -153,7 +153,7 @@ export interface TrackStageDeps {
      * where it was stopped; `event`: a trigger's event, heard over its own stretch, the region left as it is;
      * `fromStart`: from the recording's (or the region's) start, wherever that was.
      */
-    play?(path: string, event?: EntryRegion | null, fromStart?: boolean): void;
+    play?(path: string, event?: EntryRegion | null, fromStart?: boolean, at?: number | null): void;
     /** The recording playing, for the legend's ■. */
     playing?(): string | null;
     /** Stops what sounds or waits to sound, wherever it was started; false: nothing did. */
@@ -249,7 +249,7 @@ export interface TrackStageMode {
     /** Shows the comparison of the slot (1–3) that holds a recording, as a tap on its number does; a recording in none of them changes nothing. */
     showCompared(filePath: string, line?: string): void;
     /** Plays a line's recording over the comparison's region, as its legend's ▶ does (again stops it); without a line, the recording compared, as Space does. False where there is none to play. */
-    play(line?: string): boolean;
+    play(line?: string, at?: number | null): boolean;
     /** The row play() plays when none is named: the recording compared now, or null. */
     playTarget(): string | null;
     /** Whether the comparison has a region of its own (playback keeps to it). */
@@ -332,13 +332,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     // Focused as the comparison opens from the table (not a stop of Tab): the controls are the next ones Tab reaches.
     root.innerHTML = `<div class="track-stage-controls" role="group" aria-label="${escapeHtml(strings.btnStage)}" tabindex="-1">`
         + stepsFoldHtml(strings)
-        // How the figures are drawn: buttons in the row, or behind 「表示」 where the page is narrow (comparisonDocument.ts).
-        // The difference and the lanes are never behind a menu.
-        + `<button type="button" class="tb-btn" data-action="stage-diff" aria-pressed="false">${escapeHtml(strings.compareDiffShow)}</button>`
-        + `<button type="button" class="tb-btn" data-action="stage-layout" aria-pressed="false">${shortLabelHtml(strings.stageLayoutSide, strings.stageLayoutSideShort)}</button>`
-        + `<span class="stage-view"><button type="button" class="tb-btn stage-view-open" data-action="stage-view-menu" aria-expanded="false" aria-controls="stage-view-choices">${escapeHtml(strings.stageViewMenu)} ▾</button><span class="stage-view-choices" id="stage-view-choices">`
-        + `</span></span>`
-        + `<span class="track-stage-gate" data-stage-base-gate hidden><button type="button" class="tb-btn" data-action="stage-base-scan"></button></span>`
+        + stageControlsHtml(strings)
         // One place for the row's words, as wide as the controls leave it whatever is written there (the plots never
         // move for a word): the note, and at its end the pointer's readout on the plots below (R7), in this row above
         // them as the cursor spectrum's is in its header.
@@ -408,7 +402,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // (On an event's line of a trigger's, what a click on it does.)
         hint: where => { if (where) deps.hint(where === 'picture' ? deps.pictureHint() : where !== 'plot' ? strings.compareHintAxis : figureEvent ? (figureEvent.out ? strings.stageEventClickIn : strings.stageEventClickOut) : strings.compareHintPlot); },
         // The UI's strings, by the names the Figure's words have (figure.ts FigureWords).
-        answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, leftOtherReference: strings.stageLeftOtherReference, leftFailed: strings.stageLeftFailed, label: strings.ariaStageOverlayCanvas, ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
+        answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, leftOtherReference: strings.stageLeftOtherReference, label: strings.ariaStageOverlayCanvas, ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
         // The Figure's range goes with the comparison's zoom it was set under: a zoom of every plot back to the whole
         // (WHOLE_ZOOM: a step or the region changed, the comparison opened) puts another window in its place.
         zoom: () => state.window,
@@ -921,12 +915,12 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         let asking = false;
         // A failure for good is an answer (a region past the file's end, lasting): nothing is on its way for it, so the
         // step is not waited for (its region and trigger lanes are not held back). One asked again after the pause is
-        // still waited for, as keyOf declares it pending.
+        // still waited for, as keyOf declares it pending. One refused for the memory is not waited for, yet asked again.
         const lasting = (wanted: StageSpec, path: string): boolean => { const found = source.answer(wanted, path); return found.state === 'failed' && found.retryAt === Infinity; };
         const lacks = (wanted: StageSpec, paths: readonly string[]): boolean => paths.some(path => source.result(wanted, path) === undefined && !lasting(wanted, path));
         const want = (wanted: StageSpec, paths: readonly string[]): boolean => {
             const lacking = lacks(wanted, paths);
-            if (lacking && !asking) asking = source.ensure(wanted, paths);
+            if ((lacking || paths.some(path => source.failure(wanted, path) !== undefined)) && !asking) asking = source.ensure(wanted, paths);
             return lacking;
         };
         const onScreen = new Set(tracks.map(track => track.key));
@@ -1214,6 +1208,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             name: path => named(path, role(path)).label,
             beside: path => { const slot = role(path); return `${slot === undefined ? '' : `${slot} `}${pairWords(deps.rowInfo?.(path)?.label ?? baseName(fileOfKey(path)))}`; },
             note: path => offsetNote(path, at.referencePath),
+            failed: path => leftFailedText(strings, source.failure(at.specFor(path), path)),
             // The base's heading: its n and who it left out why, as the figure service counted them; the table's while a
             // picture is on its way.
             // Sounds of a base group, and its spectrograms or one lane each, are drawn each as it is: its heading counts its
@@ -1311,10 +1306,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             if (state.on) deps.rerender();
         },
         playTarget: () => comparedPath(deps.tracks()),
-        play(line) {
+        play(line, at) {
             const path = line ?? comparedPath(deps.tracks());
             if (!path || !deps.play) return false;
-            deps.play(path);
+            deps.play(path, null, false, at);
             return true;
         },
         hasRegion: () => liveRegion() !== null,

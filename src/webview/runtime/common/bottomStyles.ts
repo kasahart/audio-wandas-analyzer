@@ -1,0 +1,133 @@
+import { BOTTOM_CONTROLS_HEIGHT_PX } from './bottomControls';
+
+/** The bar of controls and the footer. (A part of the page's one style sheet: panels/comparisonDocument.ts puts them in order.) */
+export function bottomStyles(): string {
+    return `
+        /* The bottom row: hints on the left, the version small at the right end. */
+        /* The controls at hand (bottomControls.ts): one line over the footer, the same in every arrangement. */
+        .bottom-controls { position: relative; z-index: 61; flex: none; display: flex; align-items: center; gap: 8px; height: var(--bottom-controls-height); padding: 0 10px; background: var(--panel); border-top: 1px solid var(--line); font-family: var(--font-ui); font-size: 12px; color: var(--text); }
+        .bottom-controls[hidden] { display: none; }
+        body.has-bottom-controls { --bottom-controls-height: ${BOTTOM_CONTROLS_HEIGHT_PX}px; }
+        /* (The margin shows a focus frame whole; a second line of controls begins just past it.) */
+        .bc-items { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; height: 28px; overflow: clip; overflow-clip-margin: 4px; }
+        .bc-items > * { flex: none; height: 28px; }
+        .bottom-controls button { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 8px; border: 1px solid var(--ctl-line); border-radius: 6px; background: transparent; color: var(--text); font: inherit; white-space: nowrap; cursor: pointer; }
+        .bottom-controls button:hover:not(:disabled) { background: var(--ctl-hover); }
+        .bottom-controls button:focus-visible, .bc-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+        .bottom-controls button:disabled { opacity: 0.45; cursor: not-allowed; }
+        .bottom-controls button[aria-disabled="true"] { opacity: 0.5; }
+        .bottom-controls .bc-play { display: inline-flex; align-items: center; gap: 6px; min-width: 84px; justify-content: center; border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+        .bottom-controls .bc-play:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--accent); filter: brightness(0.9); }
+        .bottom-controls .bc-play[aria-pressed="true"] { background: transparent; color: var(--text); }
+        .bc-play-mark { font-size: 12px; }
+        .bc-modes { display: inline-flex; }
+        .bottom-controls .bc-modes > button { border-radius: 0; margin-left: -1px; color: var(--muted); }
+        .bottom-controls .bc-modes > button:first-child { margin-left: 0; border-radius: 6px 0 0 6px; }
+        .bottom-controls .bc-modes > button:last-child { border-radius: 0 6px 6px 0; }
+        .bottom-controls .bc-modes > button[aria-pressed="true"] { position: relative; z-index: 1; color: var(--text); font-weight: 700; background: var(--ctl); box-shadow: var(--on-line); }
+        .bottom-controls .bc-touch { color: var(--muted); }
+        .bottom-controls .bc-touch::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1px solid currentColor; border-radius: 50%; vertical-align: -1px; }
+        .bottom-controls .bc-touch[aria-pressed="true"] { color: var(--text); background: var(--ctl); box-shadow: var(--on-line); }
+        .bottom-controls .bc-touch[aria-pressed="true"]::before { background: var(--accent); border-color: var(--accent); }
+        /* The roles keep their numbers whatever the width, and room for the end of each filled one's name where the window has it: the playing position goes into Details before the names do. */
+        .bc-roles { flex: 1 1 124px; min-width: max(124px, min(124px + 56px * var(--bc-filled, 0), 100vw - 134px)); max-width: 760px; display: flex; gap: 4px; }
+        /* A filled role takes the room before an empty one gives its word up; each chip shows its name while it has about 70 px for it (a container of its own). */
+        .bottom-controls .bc-role { flex: 1 1 160px; min-width: 28px; max-width: 240px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px 0 6px; border-left: 4px solid var(--entry-base); background: var(--ctl); overflow: hidden; container-type: inline-size; }
+        .bottom-controls .bc-role.slot-1 { border-left-color: var(--entry-compare); }
+        .bottom-controls .bc-role.slot-2 { border-left-color: var(--entry-slot-2); }
+        .bottom-controls .bc-role.slot-3 { border-left-color: var(--entry-slot-3); }
+        .bc-role > b { flex: none; font-variant-numeric: tabular-nums; }
+        .bc-role-name { flex: 1 1 auto; min-width: 0; display: flex; overflow: hidden; }
+        /* Cut at its start, so what stays is the part next to the name's end. */
+        .bc-role-head { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; white-space: nowrap; }
+        .bc-role-head:empty { display: none; }
+        .bc-role-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bottom-controls .bc-role.is-empty { flex: 0 1 100px; background: transparent; color: var(--muted); }
+        .bottom-controls .bc-role[aria-pressed="true"] { background: var(--ctl-hover); box-shadow: var(--on-line); font-weight: 700; }
+        /* A narrow chip keeps the end that tells its recording from the others, and gives up the head before it. */
+        @container (max-width: 130px) { .bc-role-head { display: none; } }
+        @container (max-width: 54px) { .bc-role-name { display: none; } }
+        /* What ▶ is of, and where it is. The position's room is kept while nothing plays, so a start never moves what stands beside it. */
+        .bc-at { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; font-size: 12px; white-space: nowrap; }
+        .bc-at-name { display: inline-flex; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+        .bc-at.is-playing > .bc-at-name { font-weight: 700; }
+        .bc-at > #playback-display { flex: none; font-family: var(--font-mono); color: var(--muted); }
+        /* The region and the band every ▶ plays. Quiet while none is set; set, the frame's own colour stands at its edge, as a role's does. */
+        .bc-chip { display: inline-flex; border: 1px solid var(--ctl-line); border-radius: 6px; color: var(--muted); white-space: nowrap; }
+        .bc-chip.is-set { background: var(--ctl); color: var(--text); }
+        .bottom-controls .bc-chip > button { height: 28px; margin: -1px 0; border: 0; color: inherit; }
+        .bottom-controls .bc-chip > .bc-chip-body { display: inline-flex; align-items: center; gap: 6px; }
+        .bottom-controls .bc-chip > .bc-chip-body:hover { color: var(--text); }
+        .bc-chip-name { color: var(--muted); }
+        .bottom-controls .bc-chip > .bc-chip-on { width: 24px; padding: 0 0 0 7px; }
+        .bc-chip-on::before { content: ''; display: block; box-sizing: border-box; width: 15px; height: 15px; border: 1.5px solid currentColor; border-radius: 3px; font-size: 11px; font-weight: 700; line-height: 12px; text-align: center; }
+        .bc-chip-on[aria-checked="true"]::before { content: '✓'; }
+        .bc-chip.is-off { background: transparent; color: var(--muted); }
+        .bc-chip.is-off .bc-chip-said { text-decoration: line-through; }
+        .bc-chip-said { font-family: var(--font-mono); }
+        .bc-chip.is-set .bc-chip-whole, .bc-chip:not(.is-set) .bc-chip-said { display: none !important; }
+        .bottom-controls .bc-chip > .bc-chip-x { padding: 0; border-left: 1px solid var(--line); border-radius: 0 5px 5px 0; }
+        .bottom-controls [hidden] { display: none; }
+        .bc-more { position: relative; flex: none; }
+        .bc-more > summary { list-style: none; display: inline-flex; align-items: center; box-sizing: border-box; height: 28px; padding: 0 10px; border: 1px solid var(--ctl-line); border-radius: 6px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+        .bc-more > summary::-webkit-details-marker { display: none; }
+        .bc-more > summary:hover, .bc-more[open] > summary { color: var(--text); background: var(--ctl-hover); }
+        .bc-more > summary.is-holding { color: var(--text); }
+        .bc-more > summary.is-limiting::after { content: ''; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--accent); }
+        .bc-pop { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 62; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 36px - var(--bottom-controls-height)); overflow-y: auto; padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
+        .bc-over { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+        .bc-over:empty { display: none; }
+        .bc-chain { display: inline-flex; align-items: center; gap: 6px; }
+        .bc-chain[hidden] { display: none; }
+        .bc-stretch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .bc-stretch-name { flex: 1 0 100%; color: var(--muted); }
+        .bc-stretch-ends { display: inline-flex; align-items: center; gap: 4px; }
+        .bc-stretch input { box-sizing: border-box; width: 64px; height: 28px; padding: 0 6px; border: 1px solid var(--edge); border-radius: 4px; background: var(--surface); color: var(--text); font: 12px var(--font-mono); text-align: right; }
+        .bc-stretch input[aria-invalid="true"] { border-color: var(--entry-flag); }
+        .bc-stretch-wrong { flex: 1 0 100%; color: var(--entry-flag); }
+        .bc-stretch-wrong[hidden] { display: none; }
+        .bc-loudness { margin: 0; color: var(--muted); }
+        @media (max-width: 520px) { .bottom-controls { gap: 6px; padding: 0 6px; } .bottom-controls .bc-play { min-width: 28px; } .bc-play-word { display: none; } }
+
+        /* (Over the panel beside the tracks, whose parts can reach under it for the frame in which it takes its place.) */
+        #app-footer {
+            position: relative; z-index: 1; display: flex; align-items: center; flex-shrink: 0; height: 28px; overflow: hidden;
+            font-size: 12px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--line);
+        }
+        #hint-footer {
+            flex: 1; align-self: stretch; min-width: 0; line-height: 27px; padding: 0 10px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        #task-status { flex: none; padding: 0 10px; white-space: nowrap; color: var(--text); }
+        #task-status[hidden] { display: none; }
+        #task-status[data-state="busy"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1.5px solid var(--muted); border-top-color: transparent; border-radius: 50%; vertical-align: -1px; animation: awa-spin 0.8s linear infinite; }
+        #task-status[data-state="failed"] { color: var(--entry-flag); }
+        @keyframes awa-spin { to { transform: rotate(360deg); } }
+        #help-open-btn { flex: none; height: 28px; margin: 0 4px; padding: 0 8px; font: inherit; color: var(--text); background: transparent; border: 1px solid var(--ctl-line); border-radius: 6px; cursor: pointer; white-space: nowrap; }
+        #help-open-btn:hover { background: var(--rest); }
+        /*
+         * A page wide enough for all of both (docs/design-spec.md, D01): one bar at the bottom. The footer's buttons and a long task's state end the bar of
+         * controls, and what the pointer is on, and the host's own line, are said in the empty middle of the top row.
+         */
+        @media (width >= 1360px) {
+            body.has-bottom-controls { --bottom-controls-height: 44px; --foot-height: 0px; --foot-room: 200px; }
+            body.has-bottom-controls:has(#app-footer [data-browser-about]) { --foot-room: 320px; }
+            body.has-bottom-controls .bottom-controls { padding-right: var(--foot-room); }
+            body.has-bottom-controls #app-footer { position: fixed; right: 0; bottom: 0; z-index: 62; width: calc(var(--foot-room) - 8px); height: 43px; overflow: visible; justify-content: flex-end; border-top: 0; background: transparent; }
+            body.has-bottom-controls #app-footer > #task-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-right: auto; }
+            body.has-bottom-controls :is(#hint-footer, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: 272px; right: 664px; height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: clip; overflow-clip-margin: content-box; pointer-events: none; }
+            /* (With the list closed, its button leads the row.) */
+            body.has-bottom-controls:has(#directory-selection-layout.sidebar-collapsed):not(:has(.entry-screen.is-max:not([hidden]))) :is(#hint-footer, #app-footer [data-browser-about-bar] > [role="status"]) { left: 348px; }
+            body.has-bottom-controls:has(#selection-python-environment.is-warning) :is(#hint-footer, #app-footer [role="status"]) { right: 1032px; }
+            /* "All is ready" is seen on the page: said to a screen reader alone. */
+            body.has-bottom-controls #app-footer [data-browser-about-bar] > [role="status"][data-quiet="true"] { clip-path: inset(50%); }
+            body.has-bottom-controls #app-footer [data-browser-about-bar] > [role="status"][data-quiet="false"] { color: var(--entry-flag); }
+            /* What the host said (a failure) and a hint at once: a line each, neither hides the other. */
+            body.has-bottom-controls #hint-footer:not(:empty):has(~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-quiet="true"])) { height: 22px; padding: 5px 0 1px; white-space: nowrap; text-overflow: ellipsis; }
+            body.has-bottom-controls #hint-footer:not(:empty) ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-quiet="true"]) { top: calc(var(--recording-bar-height) + 22px); height: 22px; padding: 1px 0 5px; white-space: nowrap; text-overflow: ellipsis; }
+        }
+        /* On the entry table and the comparison the footer is where symbols explain themselves, so it reads as text, not as a status line. */
+        body:has(#entry-screen:not([hidden])) #hint-footer { color: var(--text); font-size: 12px; }
+
+`;
+}

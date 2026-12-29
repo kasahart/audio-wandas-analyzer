@@ -9,7 +9,7 @@ import test from 'node:test';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
 /** The list's entries; lower it when an entry goes, never raise it. */
-const FLAKY_LIST_CEILING = 14;
+const FLAKY_LIST_CEILING = 0;
 
 test('in CI a test that passes only on the second try is in the summary and fails test:ui unless listed', () => {
     // Inside the repository, so the probe spec resolves @playwright/test.

@@ -11,12 +11,16 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
+import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
 import soundfile as sf
+import wandas as wd
 
 from services import analysis_engine
 from services.analysis_engine import AnalysisEngine, compute_spectrogram
@@ -259,3 +263,192 @@ def test_a_recording_shorter_than_the_stft_window_keeps_its_samples_and_says_why
     assert service.track_answers(short, stft_options=options, extents=True)["noLevels"] == "too-short"
     fits = service.track_answers(short, stft_options={"nFft": 256, "overlapPercent": 50, "window": "hann"})
     assert "noLevels" not in fits and "image" in fits["channels"][0]
+
+
+def test_an_stft_that_does_not_fit_in_the_memory_is_refused_before_it_is_computed_and_a_fitting_overlap_is_named(
+    service: AnalysisService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rule = (
+        "Rule: with settings given by hand the memory of an STFT is estimated before it is computed (issue #1220)."
+        " Fix: room_for_stft, stft_fits (services/analysis_engine.py)"
+    )
+    count = int(service.engine.get_file(SOUND).frame.n_samples)
+    channels = int(service.engine.get_file(SOUND).frame.n_channels)
+    per_cell = analysis_engine.STFT_BYTES_PER_CELL
+
+    def needs(overlap: int) -> int:
+        return (count // round(256 * (1 - overlap / 100)) + 2) * 129 * channels * per_cell
+
+    monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
+    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: needs(60))
+    computed: list[int] = []
+    compute = analysis_engine.compute_spectrogram
+
+    def counted(frame: object, n_fft: int, hop: int, window: str) -> object:
+        computed.append(hop)
+        return compute(frame, n_fft, hop, window)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(analysis_engine, "compute_spectrogram", counted)
+
+    def answers(overlap: int) -> dict[str, object]:
+        options = {"nFft": 256, "overlapPercent": overlap, "window": "hann"}
+        return dict(service.track_answers(SOUND, stft_options=options))
+
+    refused = answers(75)
+    assert (refused.get("noLevels"), refused.get("fittingOverlapPercent"), computed) == ("no-memory", 60, []), rule
+    channel = cast(list[dict[str, object]], refused["channels"])[0]
+    assert "signal" in channel and "image" not in channel, "the waveform is drawn all the same. " + rule
+    fits = answers(50)
+    assert "noLevels" not in fits and "image" in cast(list[dict[str, object]], fits["channels"])[0]
+    # One that is small enough to be computed without asking is recommended only where it fits too.
+    monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", needs(60))
+    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: needs(55))
+    named = answers(75).get("fittingOverlapPercent")
+    assert isinstance(named, int) and needs(named) <= needs(55), rule
+    monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
+    # The automatic settings name none: they are what "use the default analysis" would say.
+    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: 1000)
+    automatic = dict(service.track_answers(SOUND, scale="log"))
+    assert "noLevels" not in automatic and "fittingOverlapPercent" not in automatic, rule
+    assert all("image" not in channel for channel in cast(list[dict[str, object]], automatic["channels"])), rule
+    # The memory would do, and nothing could keep the levels.
+    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: None)
+    monkeypatch.setattr(type(STORE), "has_room", lambda _store, _nbytes: False)
+    unkept = answers(67)
+    assert all("image" not in channel for channel in cast(list[dict[str, object]], unkept["channels"])), rule
+    assert "noLevels" not in unkept, rule
+
+
+def test_the_default_analysis_is_recommended_only_where_it_fits(
+    service: AnalysisService, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    count = 8000 * 400
+    path = tmp_path / "long.wav"
+    sf.write(path, np.zeros(count, dtype=np.float32), 8000, subtype="FLOAT")
+    n_fft, hop, _window = resolve_stft_params(count, None)
+    default = (count // hop + 2) * (n_fft // 2 + 1) * analysis_engine.STFT_BYTES_PER_CELL
+    monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
+    for free, said in ((default, "no-memory"), (default - 1, None)):
+        monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda free=free: free)
+        options = {"nFft": 256, "overlapPercent": 50, "window": "hann"}
+        refused = dict(service.track_answers(path, stft_options=options))
+        assert (refused.get("noLevels"), "fittingOverlapPercent" in refused) == (said, False), (
+            "Rule: a row never recommends settings that are refused next (issue #1220)."
+            " Fix: track_answers (services/analysis_service.py)"
+        )
+
+
+def test_large_stfts_are_computed_one_after_another_with_their_levels(
+    service: AnalysisService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rule = (
+        "Rule: a large STFT is held to the memory free now, so the next one waits until the levels of the one before"
+        " are made and kept too (issue #1220). Fix: large_stft around all that is made of a whole STFT"
+        " (services/analysis_engine.py, analysis_service.py)"
+    )
+    from services import tracks_answers
+
+    monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
+    service.engine.get_file(SOUND)
+    keeping, go_on, second = threading.Event(), threading.Event(), threading.Event()
+    keep, compute = tracks_answers.keep_track_image, analysis_engine.compute_spectrogram
+
+    def held(*args: object, **named: object) -> object:
+        keeping.set()
+        assert go_on.wait(30)
+        return keep(*args, **named)  # type: ignore[arg-type]
+
+    def counted(frame: object, n_fft: int, hop: int, window: str) -> object:
+        if n_fft == 512:
+            second.set()
+        return compute(frame, n_fft, hop, window)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(tracks_answers, "keep_track_image", held)
+    monkeypatch.setattr(analysis_engine, "compute_spectrogram", counted)
+    replies: dict[int, dict[str, object]] = {}
+
+    def ask(n_fft: int) -> None:
+        # An overlap no other test asks for: levels kept already would not be computed.
+        options = {"nFft": n_fft, "overlapPercent": 37, "window": "hann"}
+        replies[n_fft] = dict(service.track_answers(SOUND, stft_options=options))
+
+    threads = [threading.Thread(target=ask, args=(n_fft,), daemon=True) for n_fft in (256, 512)]
+    threads[0].start()
+    assert keeping.wait(30)
+    threads[1].start()
+    assert not second.wait(0.5), rule
+    go_on.set()
+    for thread in threads:
+        thread.join(30)
+    assert second.is_set() and sorted(replies) == [256, 512], rule
+    assert all("noLevels" not in reply for reply in replies.values())
+
+
+def test_a_large_stft_waits_for_another_process_of_the_app(tmp_path: Path) -> None:
+    from services.machine_turn import MachineTurn
+
+    rule = (
+        "Rule: the tiles' worker processes and the panel's process take turns at large STFTs (issue #1220)."
+        " Fix: services/machine_turn.py"
+    )
+    lock = tmp_path / "turn.lock"
+    code = (
+        "import sys, time; from pathlib import Path; from services.machine_turn import MachineTurn\n"
+        "with MachineTurn(Path(sys.argv[1])).taken():\n    print('taken', flush=True); sys.stdin.read()"
+    )
+    other = subprocess.Popen(  # noqa: S603 - this Python, on the code above.
+        [sys.executable, "-c", code, str(lock)],
+        cwd=Path(__file__).parent,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    assert other.stdin is not None and other.stdout is not None
+    taken = threading.Event()
+
+    def take() -> None:
+        turn = MachineTurn(lock)
+        with turn.taken(), turn.taken():  # A thread that has it may take it again.
+            taken.set()
+
+    try:
+        assert other.stdout.readline().strip() == "taken"
+        waiting = threading.Thread(target=take, daemon=True)
+        waiting.start()
+        assert not taken.wait(0.5), rule
+        other.kill()  # A process that is ended gives its turn back too.
+        assert taken.wait(30), rule
+        waiting.join(30)
+    finally:
+        other.kill()
+        other.communicate()
+
+
+def test_an_overviews_cells_say_the_stretch_they_are_the_largest_of_and_the_cursor_spectrum_is_of_its_own_window(
+    service: AnalysisService, tmp_path: Path
+) -> None:
+    rate = 8000
+    samples = np.random.default_rng(2).normal(0, 0.01, rate * 400).astype(np.float32)
+    path = tmp_path / "long.wav"
+    sf.write(path, samples, rate, subtype="FLOAT")
+    n_fft, hop, window = resolve_stft_params(samples.size, None)
+    assert hop > n_fft
+
+    def image(reply: object) -> ImageData:
+        kept = STORE.get(cast(Any, reply)["channels"][0]["image"])
+        assert isinstance(kept, ImageData)
+        return kept
+
+    assert image(service.track_answers(path)).column_span == hop / rate
+    # Zoomed until its windows touch, a column is one window's again.
+    assert image(service.track_answers(path, time_window=(0.4, 0.41))).column_span is None
+    # The overview is kept now: the spectrum at the cursor is still of the window there, not of its column.
+    found = service.slice_rows(path, cursor_norm=0.5)
+    alone = wd.read(path)[:, found.start_sample : found.end_sample].astype(np.float64).fft(n_fft=n_fft, window=window)
+    (
+        np.testing.assert_array_equal(found.rows, np.asarray(alone.dB).reshape(1, -1)),
+        (
+            "Rule: a column that is the largest of a stretch is no spectrum at a time (issue #1299)."
+            " Fix: slice_rows (services/analysis_service.py)"
+        ),
+    )

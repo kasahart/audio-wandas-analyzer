@@ -94,7 +94,7 @@ test('beside the tracks the distribution\'s head is one line right under the row
     await showView(page, 'tracks');
     await expect(page.locator('#entry-screen')).toHaveClass(/is-dist-strip/);
     await expect(page.locator(DIST_FIGURE)).toBeVisible();
-    const RULE = 'Rule: folded beside the tracks, the distribution\'s head is one line (count, progress, legend) of one height, with no empty lines kept above the picture. Fix: comparisonDocument.ts .is-dist-strip .entry-dist-head';
+    const RULE = 'Rule: folded beside the tracks, the distribution\'s head is one line (count, progress, legend) of one height, with no empty lines kept above the picture. Fix: distributionStyles.ts .is-dist-strip .entry-dist-head';
     const laid = (): Promise<{ head: number; gap: number; table: number; legend: string }> => page.evaluate(() => {
         const box = (selector: string): DOMRect => document.querySelector(`#entry-screen ${selector}`)!.getBoundingClientRect();
         return {

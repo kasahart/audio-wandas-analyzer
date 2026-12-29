@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { ChannelSummary } from '../shared/analysis/analysisTypes';
 import test from 'node:test';
-import { channelLaneHtml, trackNameHtml, trackRowHtml, type ChannelLaneSpec, type TrackRowSpec, type TrackRowStrings } from '../webview/runtime/tracks/trackLaneHtml';
+import { channelLaneHtml, shownNames, trackNameHtml, trackRowHtml, type ChannelLaneSpec, type TrackRowSpec, type TrackRowStrings } from '../webview/runtime/tracks/trackLaneHtml';
 
 const base: ChannelLaneSpec = {
     trackId: 't1',
@@ -36,7 +36,7 @@ test('the split between a lane\'s waveform and spectrogram is a separator the ke
 });
 
 const rowStrings = {
-    ariaDragHandle: 'Drag', uiLocale: 'en', clipBadgePossible: 'CLIP?', clipBadgeOver: 'Over 1', clipBadgeTitle: 'Clipped', clipBadgePossibleTitle: 'Possibly', clipBadgeOverTitle: 'Over',
+    ariaDragHandle: 'Drag', uiLocale: 'en', clipBadgePossible: 'CLIP?', clipBadgeOver: 'Over 1', clipBadgeTitle: 'Clipped', clipBadgePossibleTitle: 'Possibly', clipBadgeOverTitle: 'Over', cutBadge: 'Cut off', cutBadgeTitle: '{seconds} of {declared}',
     trackPlayTitle: 'Play', ariaTrackPlay: 'Play track', trackStopTitle: 'Stop', ariaTrackStop: 'Stop track',
     ariaRemoveTrack: 'Remove',
     calibrationButtonLabel: 'Cal', calibrationButtonTitle: 'Calibrate', calibrationButtonAria: 'Calibrate track',
@@ -83,6 +83,11 @@ test('a track row writes its sample rate as every plot writes a frequency (plotT
     for (const [rate, text] of [[48000, '48 kHz'], [44100, '44.1 kHz'], [22050, '22.05 kHz'], [16000, '16 kHz'], [8000, '8 kHz']] as const) {
         assert.ok(trackRowHtml({ ...baseRow, sampleRateHz: rate }, rowStrings).includes(`<div class="track-meta">2 ch &nbsp;${text}<span class="calibration-badge`), text);
     }
+});
+
+test('a row\'s ☑, ▶ and ■ say whose they are: every row has the same buttons', () => {
+    const html = trackRowHtml(baseRow, rowStrings);
+    for (const words of ['Remove', 'Play track', 'Stop track']) assert.ok(html.includes(`aria-label="${words}: a&amp;b.wav"`), `${words}. Fix: trackLaneHtml.ts trackRowHtml`);
 });
 
 test('track row disables transport buttons without audio', () => {
@@ -148,10 +153,23 @@ test('a long track name gives way in its middle: the run number stays, a hidden 
     assert.equal(trackNameHtml('Rec_0012.wav', '/m/Rec_0012.wav'), '<div class="track-name" data-hint="/m/Rec_0012.wav" aria-description="/m/Rec_0012.wav">Rec_0012.wav</div>');
 });
 
+test('each name shown is split into its characters once, however many headers are told apart from it (#1218)', () => {
+    const Segmenter = Intl.Segmenter, split: string[] = [];
+    const names = Array.from({ length: 40 }, (_, index) => `L${1 + index % 2}_microphone_front_run${String(index).padStart(3, '0')}.wav`);
+    const headers = (): string[] => { const shown = shownNames(names); return names.map(name => trackNameHtml(name, '/m/' + name, shown)); };
+    const drawn = headers();
+    Object.defineProperty(Intl, 'Segmenter', { configurable: true, writable: true, value: class { segment(text: string) { split.push(text); return new Segmenter(undefined, { granularity: 'grapheme' }).segment(text); } } });
+    try { assert.deepEqual(headers(), drawn); } finally { Object.defineProperty(Intl, 'Segmenter', { configurable: true, writable: true, value: Segmenter }); }
+    const counts = names.map(name => split.filter(text => text === name.replace('.wav', '')).length);
+    assert.deepEqual([...new Set(counts)], [1], 'Rule: opening N tracks splits N names. Fix: take the characters from ShownNames in src/webview/runtime/tracks/trackLaneHtml.ts');
+    // Its own name among those shown changes nothing, nor does another track of the same file.
+    assert.equal(trackNameHtml(names[0], '/m/' + names[0], shownNames(names.slice(1))), drawn[0]);
+});
+
 test('a header keeps every part of its name that tells it from the other tracks shown: recordings named by date and time (#943)', () => {
     // Each name of a set, drawn beside the others: kept parts as they are, the runs that give way as ….
     const drawn = (names: string[]): string[] => names.map((name, index) =>
-        drawnParts(trackNameHtml(name, '/m/' + name, names.filter((_, other) => other !== index))).map(part => part.startsWith('…') ? '…' : part).join(''));
+        drawnParts(trackNameHtml(name, '/m/' + name, shownNames(names.filter((_, other) => other !== index)))).map(part => part.startsWith('…') ? '…' : part).join(''));
     // The same hour on two days: 080000 is in both, so the day is what stays (with its month).
     assert.deepEqual(drawn(['L1_200901_080000.wav', 'L1_200902_080000.wav']), ['…0901…', '…0902…']);
     // Two months, with a part after the time that both have.
@@ -179,7 +197,7 @@ test('a header keeps every part of its name that tells it from the other tracks 
     // with its combining mark (NFD) keeps them together.
     const nfd = ['ガガガガガガガガガガ1.wav'.normalize('NFD'), 'ガガガガガガガガガガ2.wav'.normalize('NFD')];
     for (const name of nfd) {
-        const parts = drawnParts(trackNameHtml(name, '/m/x', nfd.filter(other => other !== name)));
+        const parts = drawnParts(trackNameHtml(name, '/m/x', shownNames(nfd.filter(other => other !== name))));
         assert.equal(parts.length, 2, parts.join(' | '));
         assert.ok(!/^\p{M}/u.test(parts[1]), parts.join(' | '));
         assert.equal(Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(parts[1])).length, 3);
@@ -192,7 +210,7 @@ test('a header keeps every part of its name that tells it from the other tracks 
     // Parts separated by one separator are drawn joined; a name kept whole is still drawn as kept, not cut at its end.
     assert.deepEqual(drawn(['FrontMic_run001.wav', 'FrontMic_run002.wav', 'RearMic_run001.wav', 'RearMic_run002.wav']),
         ['FrontMic_run001', 'FrontMic_run002', 'RearMic_run001', 'RearMic_run002']);
-    assert.match(trackNameHtml('FrontMic_run001.wav', '/m/x', ['FrontMic_run002.wav', 'RearMic_run001.wav']), /is-split"[^>]*><span class="track-name-keep" aria-hidden="true">FrontMic_run001<\/span><span class="track-name-ext"/u);
+    assert.match(trackNameHtml('FrontMic_run001.wav', '/m/x', shownNames(['FrontMic_run002.wav', 'RearMic_run001.wav'])), /is-split"[^>]*><span class="track-name-keep" aria-hidden="true">FrontMic_run001<\/span><span class="track-name-ext"/u);
     // A short name beside others is drawn the same way: never one box that would cut its end (and the extension) off.
     assert.deepEqual(drawn(['前方マイク_001.wav', '前方マイク_002.wav', '後方マイク_001.wav', '後方マイク_002.wav']), ['前方マイク_001', '前方マイク_002', '後方マイク_001', '後方マイク_002']);
     // A suffix after the other name's end is what tells it; a different separator is kept with the word before it.

@@ -5,7 +5,7 @@ import { getStrings } from '../shared/i18n/strings';
 import { ROLE_COLORS } from '../shared/gui/roleColors';
 import { legendHtml } from '../webview/runtime/compare/comparePanes';
 import { offsetText } from '../shared/utils/numberText';
-import { emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, writeStageLegend, type StageTrack } from '../webview/runtime/compare/trackStagePainter';
+import { emptyStageText, leftFailedText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, writeStageLegend, type StageTrack } from '../webview/runtime/compare/trackStagePainter';
 
 /**
  * The comparison's own markup around its Figure (trackStagePainter.ts): the controls, the headline's notes, the base
@@ -139,11 +139,15 @@ test('no recording computed: the reason in the app\'s words, the host\'s own whe
         assert.equal(text('region-end'), said.stageNothingComputedWhy.replace('{why}', said.stageRegionEnd));
         assert.equal(text('too-short'), said.stageNothingComputedWhy.replace('{why}', said.stageTooShort));
         assert.equal(text('region-outside'), said.stageNothingComputedWhy.replace('{why}', said.stageRegionOutside));
+        assert.equal(text('no-memory'), said.stageNothingComputedWhy.replace('{why}', said.stageNoMemory));
         assert.equal(text('no-overlap'), said.stageNothingComputedWhy.replace('{why}', said.stageNoOverlap));
         assert.equal(text('unsettled'), said.stageNothingComputedWhy.replace('{why}', said.stageUnsettled.replace('{s}', '0.3')));
         assert.equal(text('order'), said.stepCannotShow.replace('{why}', said.stageOrder));
         assert.equal(text('Selected channels have different units'), said.stageNothingComputedWhy.replace('{why}', 'Selected channels have different units'));
         assert.equal(text(undefined), said.stageNothingComputed);
         for (const why of ['too-short', 'order', undefined]) assert.doesNotMatch(text(why), /region|区間/);
+        // Beside others that are drawn, after its name in the legend: the same words, and nothing of the host's own.
+        assert.equal(leftFailedText(said, 'too-short'), said.stageLeftFailedWhy.replace('{why}', said.stageTooShort));
+        assert.equal(leftFailedText(said, 'Selected channels have different units'), said.stageLeftFailed);
     }
 });

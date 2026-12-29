@@ -23,10 +23,11 @@ import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { userErrorText, type CalibrationRequestContext } from '../shared/protocol/backendProtocol';
 import { calibrationFileKey, type CalibrationChangeEvent, type CalibrationStore } from './calibrationStore';
 import type { ExportFlows } from './exportFlows';
-import { calibratedChannels } from '../shared/analysis/calibrationModel';
+import { appliedCalibration, calibratedChannels, type AppliedCalibration } from '../shared/analysis/calibrationModel';
 import { calibrateAll } from './bulkCalibration';
 import { vscodeBulkCalibrationUi } from './bulkCalibrationUi';
 import { openSamples } from './openSamples';
+import { dropSoundFolder, PanelSounds } from './soundFiles';
 import { RecordingClaim, RecordingHost } from './recordingHost';
 import { SummaryHost } from './summaryHost';
 import { TileHost } from './tileHost';
@@ -55,6 +56,7 @@ import {
     type OpenDialog,
     type TargetFileSystem,
 } from './targetDiscovery';
+import { askModal, showError, showInformation, showWarning, withProgress } from './notify';
 
 export interface PanelBackend extends Pick<AnalysisClient,
     | 'requestTrackAnswers'
@@ -89,9 +91,8 @@ export interface PanelHandle extends PanelPort {
 /** A CSV a folder brings with it (a sample set's scores): attached to that folder only, never kept as the user's CSV. */
 export type FolderCsv = { name: string; text: string };
 
-/** How a target opens: every file as a track at once, or a folder with the CSV it brings and, for a sample set, what it shows as it opens. */
+/** How a folder opens: with the CSV it brings and, for a sample set, what it shows as it opens. */
 export interface AnalyzeTargetOptions {
-    autoSelectAllDirectoryFiles?: boolean;
     folderCsv?: FolderCsv;
     /** Sent to the folder's page once that page says it is ready, and never again (sampleOpening.ts). */
     sampleOpening?: SampleOpeningMessage;
@@ -185,10 +186,10 @@ const defaultHost: PanelControllerHost = {
     fileSystem: vscode.workspace.fs,
     showOpenDialog: (options) => vscode.window.showOpenDialog(options),
     executeCommand: (command, ...args) => vscode.commands.executeCommand(command, ...args),
-    showInformation: (message) => { void vscode.window.showInformationMessage(message); },
-    showError: (message) => { void vscode.window.showErrorMessage(message); },
+    showInformation: (message) => { void showInformation(message); },
+    showError: (message) => { void showError(message); },
     language: () => vscode.env.language,
-    withProgress: (options, task) => vscode.window.withProgress(options, task),
+    withProgress: (options, task) => withProgress(options, task),
     watchFolder: (folder, changed) => {
         const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), '*'));
         const on = (uri: vscode.Uri): void => changed(uri.fsPath);
@@ -199,11 +200,11 @@ const defaultHost: PanelControllerHost = {
 
 /** The calibration revisions a panel's results are checked against, and their change events. */
 export type PanelCalibration = Pick<CalibrationStore, 'analysisRevision' | 'onDidChange' | 'configureTrack' | 'profile'>
-    & Partial<Pick<CalibrationStore, 'writeBulk' | 'undoBulk' | 'applies' | 'onDidChangeApplied'>>;
+    & Partial<Pick<CalibrationStore, 'writeBulk' | 'undoBulk' | 'applied' | 'onDidChangeApplied'>>;
 
-/** The channels the folder table marks calibrated: those whose stored calibration applies to what was read (#901). */
-function calibrationApplies(calibration: PanelCalibration, filePath: string): number[] {
-    return calibration.applies ? calibration.applies(filePath) : calibratedChannels(calibration.profile(filePath)).map((channel) => channel.channelIndex);
+/** The calibrations the folder table marks its channels by and hands its exports: those that apply to what was read (#901). */
+function calibrationApplies(calibration: PanelCalibration, filePath: string): AppliedCalibration[] {
+    return calibration.applied ? calibration.applied(filePath) : calibratedChannels(calibration.profile(filePath)).map(appliedCalibration);
 }
 
 /** The Python environment status a panel shows, and its change events. */
@@ -248,6 +249,7 @@ export class PanelController implements vscode.Disposable {
     private readonly recordings = new WeakMap<PanelSession<PanelHandle>, RecordingHost>();
     /** Each panel's summary table steps (summaryHost.ts): the update it started is asked after by its id. */
     private readonly summaries = new WeakMap<PanelSession<PanelHandle>, SummaryHost>();
+    private readonly sounds = new WeakMap<PanelSession<PanelHandle>, PanelSounds>();
     private readonly tiles = new WeakMap<PanelSession<PanelHandle>, TileHost>();
     /** The backend records one take at a time, for one panel (recordingHost.ts). */
     private readonly recordingClaim = new RecordingClaim();
@@ -374,10 +376,6 @@ export class PanelController implements vscode.Disposable {
             if (filePaths.length === 0) {
                 throw new Error(fillTemplate(this.strings().noSupportedAudioFiles, { path: targetUri.fsPath }));
             }
-            if (options.autoSelectAllDirectoryFiles) {
-                await this.analyzeMultipleFiles(filePaths, existingPanel, revision);
-                return;
-            }
             await this.endRecording(existingPanel);
             const panel = this.panelFactory.showDirectory(
                 this.context.extensionUri,
@@ -446,6 +444,7 @@ export class PanelController implements vscode.Disposable {
         this.calibrationAppliedDisposable.dispose();
         for (const session of this.sessions.values()) { this.disposeWatchers(session); session.dispose(); }
         this.sessions.clear();
+        dropSoundFolder();
     }
 
     private async analyzeMultipleFiles(
@@ -567,6 +566,7 @@ export class PanelController implements vscode.Disposable {
             void this.summaries.get(session)?.dispose().catch(() => undefined);
             // So is a making of the rest of the tiles (the pictures made stay on disk).
             void this.tiles.get(session)?.dispose().catch(() => undefined);
+            this.sounds.get(session)?.clear();
             this.disposeWatchers(session);
             this.pendingSampleOpenings.delete(session);
             this.openings.delete(session);
@@ -599,6 +599,16 @@ export class PanelController implements vscode.Disposable {
             client: this.backend,
             lazyContext: (filePath) => this.displayedCalibration(session, filePath),
             listed: (filePath) => session.directorySelection?.allFilePaths.includes(filePath) ?? false,
+            bandAudioFile: async (ask, requestId) => {
+                const sounds = this.sounds.get(session) ?? new PanelSounds();
+                this.sounds.set(session, sounds);
+                return sounds.make(requestId, async (wavPath) => {
+                    const made = await this.backend.requestBandAudio(ask, requestId, wavPath);
+                    if (session.isDisposed) throw new Error('The panel is closed');
+                    return { ...made, url: this.panelFactory.audioSource?.(session.panel, wavPath) ?? '' };
+                });
+            },
+            releaseBandAudio: (requestId) => { this.sounds.get(session)?.drop(requestId); },
             releaseTrackDetail: (filePath) => { void this.backend.releaseTrackDetail(filePath); },
             activeFilePaths: () => session.getActiveFilePaths(),
             reanalyze: (stftOptions, scope) => this.reanalyze(session, stftOptions, scope),
@@ -675,17 +685,7 @@ export class PanelController implements vscode.Disposable {
                 figure: (command, payload, requestId) => this.backend.figure(command, payload, requestId),
                 cancelFigure: requestIds => this.backend.abandonRequests(requestIds),
                 recipe: () => this.entryRecipe(),
-                readHead: async (filePath, length) => {
-                    this.assertListed(session, filePath);
-                    const handle = await fs.open(filePath, 'r');
-                    try {
-                        const buffer = new Uint8Array(length);
-                        const { bytesRead } = await handle.read(buffer, 0, length, 0);
-                        return buffer.subarray(0, bytesRead);
-                    } finally {
-                        await handle.close();
-                    }
-                },
+                readHead: (filePath, length) => this.readHead(session, filePath, length),
                 // A folder's session and CSV go to files in the workspace storage; the rest to the state database.
                 read: (key) => (this.folderStore && isFolderKey(key) ? this.folderStore.read(key) : this.context.workspaceState.get(key)),
                 write: (key, value) => (this.folderStore && isFolderKey(key) ? this.folderStore.write(key, value) : this.context.workspaceState.update(key, value)),
@@ -700,6 +700,7 @@ export class PanelController implements vscode.Disposable {
     private async endRecording(panel: PanelHandle | undefined): Promise<void> {
         const session = panel ? this.sessions.get(panel) : undefined;
         if (!session) return;
+        this.sounds.get(session)?.clear();
         await this.tiles.get(session)?.dispose().catch(() => undefined);
         await this.recordings.get(session)?.endPage('replaced');
     }
@@ -712,16 +713,20 @@ export class PanelController implements vscode.Disposable {
             strings: () => this.strings(),
             pythonLabel: () => this.pythonEnvironment.interpreterLabel?.() ?? 'Python',
             offerInstall: async (message, install) => {
-                const answer = await vscode.window.showWarningMessage(message, install);
+                const answer = await showWarning(message, install);
                 if (answer !== install || !this.pythonEnvironment.installOptionalPackage) return;
                 if (await this.pythonEnvironment.installOptionalPackage('sounddevice')) this.host.showInformation(this.strings().pyInstallSucceeded);
             },
             remote: () => vscode.env.remoteName,
-            showWarning: (message) => { void vscode.window.showWarningMessage(message); },
+            showWarning: (message) => { void showWarning(message); },
             folder: () => session.directorySelection?.rootPath,
             saveAs: async (name) => (await vscode.window.showSaveDialog({
                 defaultUri: vscode.Uri.file(name), filters: { WAV: ['wav'] }, saveLabel: this.strings().recordingSaveLabel,
             }))?.fsPath,
+            dropUnsaved: async (time) => {
+                const text = this.strings();
+                return await askModal(fillTemplate(text.recordingDropAsk, { time }), text.recordingDropSave, text.recordingDrop) === text.recordingDrop;
+            },
             exists: async (filePath) => fs.access(filePath).then(() => true, () => false),
             notify: (message) => this.host.showInformation(message),
             addFile: (filePath) => this.addFiles(session, [filePath]),
@@ -762,6 +767,7 @@ export class PanelController implements vscode.Disposable {
             backend: this.backend,
             folder: () => session.directorySelection?.rootPath,
             files: () => session.directorySelection?.allFilePaths ?? [],
+            readHead: async (filePath, length) => (await this.readHead(session, filePath, length)).bytes,
             relist: () => this.relistFolder(session),
             storage: () => this.storageFolder('summary'),
             calibration: (filePath) => this.calibration.profile(filePath),
@@ -769,6 +775,19 @@ export class PanelController implements vscode.Disposable {
         });
         this.summaries.set(session, summary);
         return summary;
+    }
+
+    /** The first `length` bytes of a file the panel lists, and how many it has in all (`size`). */
+    private async readHead(session: PanelSession<PanelHandle>, filePath: string, length: number): Promise<{ bytes: Uint8Array; size: number }> {
+        this.assertListed(session, filePath);
+        const handle = await fs.open(filePath, 'r');
+        try {
+            const buffer = new Uint8Array(length);
+            const { bytesRead } = await handle.read(buffer, 0, length, 0);
+            return { bytes: buffer.subarray(0, bytesRead), size: (await handle.stat()).size };
+        } finally {
+            await handle.close();
+        }
     }
 
     /** The webview names files by path; only the ones this panel listed or shows may reach the disk or the backend. */

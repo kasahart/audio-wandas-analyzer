@@ -142,6 +142,7 @@ test('a pair of which two heights differ: both spectrograms in one lane, the hei
     await expect(note).not.toContainText('heights differ');
     await expect(note).toContainText('Faint is not silent');
     // The comparison's own lines and Δ are as they were: no value changed.
+    await settled(page);
     const after = await seen(page, LINES);
     expect(after.headline).toBe(before.headline);
     expect(after.headlineBand).toEqual(before.headlineBand);
@@ -207,7 +208,8 @@ test('a pair of which two heights differ: both spectrograms in one lane, the hei
     await button.click();
     await expect(page.locator('.track-stage-stack')).toBeHidden();
     await expect(page.locator(STACK)).toHaveCount(0);
-    expect((await seen(page, LINES)).headline).toBe(before.headline);
+    // (They are drawn again at the height the picture leaves, and say nothing until they are.)
+    await expect.poll(async () => (await seen(page, LINES)).headline, { timeout: 15_000 }).toBe(before.headline);
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
@@ -401,7 +403,7 @@ test('the two figures keep their room at every width: both in the first screen, 
             }
             return all;
         };
-        await expect.poll(async () => (await plots()).reduce((sum, plot) => sum + plot.width * plot.height, 0), { message: `Rule: the figures keep ${size.least} px² at ${size.width}×${size.height} (docs/design-spec.md, D03). Fix: the narrow page's rules in comparisonDocument.ts` }).toBeGreaterThanOrEqual(size.least);
+        await expect.poll(async () => (await plots()).reduce((sum, plot) => sum + plot.width * plot.height, 0), { message: `Rule: the figures keep ${size.least} px² at ${size.width}×${size.height} (docs/design-spec.md, D03). Fix: the narrow page's rules in compareStyles.ts` }).toBeGreaterThanOrEqual(size.least);
         const bar = (await page.locator('#bottom-controls').boundingBox())!.y;
         for (const plot of await plots()) {
             expect(plot.width, 'each plot is at least 250 px wide').toBeGreaterThanOrEqual(250);
@@ -410,7 +412,7 @@ test('the two figures keep their room at every width: both in the first screen, 
         // The first line's numbers are never cut: only the recordings' names give way.
         const line = page.locator('[data-stage-conclusion]');
         await expect(line).toHaveText(/^differs(\.wav)? は base(\.wav)? より、.* で .* dB [高低]い$/u);
-        expect(await line.evaluate(element => element.scrollWidth - element.clientWidth), 'Rule: the conclusion is one line with its numbers whole at any width (D03). Fix: .stage-conclusion-say in comparisonDocument.ts').toBeLessThanOrEqual(0);
+        expect(await line.evaluate(element => element.scrollWidth - element.clientWidth), 'Rule: the conclusion is one line with its numbers whole at any width (D03). Fix: .stage-conclusion-say in compareStyles.ts').toBeLessThanOrEqual(0);
         const row = await page.locator('.track-stage-bar .step-row').evaluate(element => ({ height: element.clientHeight, over: element.scrollWidth - element.clientWidth }));
         expect(row, 'Rule: the steps are one row at any width (D04). Fix: stepBar.ts fit').toEqual({ height: 32, over: 0 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'nothing past the page\'s side').toBeLessThanOrEqual(0);

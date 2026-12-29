@@ -4,7 +4,7 @@
  * where the pointer is). Taking the role off keeps the track.
  */
 import type { UiStrings } from '../../../shared/i18n/strings';
-import { ROLE_COLORS } from '../../../shared/gui/roleColors';
+import { inkOnRole, ROLE_COLORS } from '../../../shared/gui/roleColors';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hintAttr } from '../common/hintFooter';
 
@@ -26,7 +26,7 @@ const roleLabel = (slot: number, strings: RoleChipStrings): string => (slot === 
  */
 export function roleChipHtml(filePath: string, role: RoleChipRole | undefined, fallback: string, strings: RoleChipStrings, named = false): string {
     const text = !named ? roleChipText(role) : (role ? `${roleLabel(role.slot, strings)}${role.ch ? ` ch${role.ch}` : ''}` : strings.roleChoose) + ' ▾';
-    const style = role ? 'background:' + ROLE_COLORS[role.slot] : named ? '' : '--role-fallback:' + fallback;
+    const style = role ? 'background:' + ROLE_COLORS[role.slot] + ';color:' + inkOnRole(role.slot) : named ? '' : '--role-fallback:' + fallback;
     return '<details class="role-chip' + (named ? ' is-named' : '') + '" data-file-path="' + escapeHtml(filePath) + '">'
         + '<summary class="role-chip-face' + (role ? '' : ' is-none') + '"' + (style ? ' style="' + style + '"' : '') + ' data-role="' + (role ? role.slot : '') + '"'
         + hintAttr(strings.roleChipHint) + ' aria-label="' + escapeHtml((named ? text.replace(/ ▾$/, '') : role ? roleLabel(role.slot, strings) : strings.roleNone) + ' — ' + strings.roleChipHint) + '">' + escapeHtml(text) + '</summary>'
@@ -37,7 +37,7 @@ export function roleChipHtml(filePath: string, role: RoleChipRole | undefined, f
 /** The chip's menu: base, compare 1–3 and none, the current one marked. */
 export function roleChipMenuHtml(current: number | null, strings: RoleChipStrings): string {
     const item = (slot: number | null, text: string): string => '<button type="button" class="role-chip-item' + (current === slot ? ' is-current' : '') + '" data-action="track-role-set" data-slot="' + (slot ?? '') + '">'
-        + '<span class="role-chip-mark' + (slot === null ? ' is-none' : '') + '"' + (slot === null ? '' : ' style="background:' + ROLE_COLORS[slot] + '"') + '>' + (slot === null ? '·' : slot) + '</span>' + escapeHtml(text)
+        + '<span class="role-chip-mark' + (slot === null ? ' is-none' : '') + '"' + (slot === null ? '' : ' style="background:' + ROLE_COLORS[slot] + ';color:' + inkOnRole(slot) + '"') + '>' + (slot === null ? '·' : slot) + '</span>' + escapeHtml(text)
         + (slot === null ? '' : '<kbd>' + slot + '</kbd>') + '</button>';
     return [0, 1, 2, 3].map(slot => item(slot, roleLabel(slot, strings))).join('') + item(null, strings.roleNone);
 }
@@ -56,11 +56,17 @@ export function attachRoleChips(root: Document, host: RoleChipHost, strings: Rol
         host.setRole(filePath, slot);
         if (!focused) return;
         const face = (): HTMLElement | null => root.querySelector<HTMLElement>(scope + ' details.role-chip[data-file-path="' + CSS.escape(filePath) + '"] > summary');
-        face()?.focus();
+        let held = face();
+        held?.focus();
         let frames = 10;
         const keep = (): void => {
             const active = root.activeElement;
-            if (!active || active === root.body) face()?.focus();
+            if (!active || active === root.body) {
+                // Still there and without the focus: it was let go (Compare was opened), and is not taken back (#1250).
+                if (held?.isConnected) return;
+                held = face();
+                held?.focus();
+            }
             if (--frames > 0) requestAnimationFrame(keep);
         };
         requestAnimationFrame(keep);

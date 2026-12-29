@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import inspect
 from dataclasses import dataclass, fields, replace
-from typing import Any, Literal, NotRequired, TypedDict
+from typing import Any, Literal, NotRequired, TypedDict, TypeGuard
 
 import numpy as np
 from wandas.frames import (
@@ -188,33 +188,32 @@ def _taken(values: Any) -> np.ndarray:
     return array.astype(np.complex128 if np.iscomplexobj(array) else np.float64, copy=False)
 
 
-class ValueCountError(ValueError):
-    """A step gave another number of values than its Frame says: the time of each is unknown, so none is drawn."""
+#: Samples, over all channels, a long recording's signal is averaged at a time: 64 MiB in float64.
+_PART_SAMPLES = 1 << 23
 
 
-def _as_declared(frame: Any, computed: int, declared: int) -> None:
-    """Refuses a metric that came out with another number of values than its Frame says: which time each value is of
-    is then unknown. wandas' roughness does so for an overlap other than 0 and 0.5 (MoSQITo takes the overlap for the
-    hop), and its settings are what the user can change (services/backend_errors.py says so of it)."""
-    if computed != declared:
-        raise ValueCountError(
-            f"{metric_operation(frame) or type(frame).__name__} gave {computed} values where {declared} were expected"
-            " with these settings (roughness: use an overlap of 0 or 0.5)"
-        )
+#: What a sample of a time signal's reading takes (float64).
+SIGNAL_VALUE_BYTES = 8
 
 
-def computed_once(frame: Any) -> Any:
-    """``frame.cache()``, a metric that came out with another number of values than its Frame says refused as
-    ``_as_declared`` refuses it: the steps of a chain are computed once, before any of them is read."""
-    try:
-        return frame.cache()
-    except ValueError as error:
-        if "do not add up to shape" not in str(error):
-            raise
-        raise ValueCountError(
-            "A step gave another number of values than expected with these settings"
-            " (roughness: use an overlap of 0 or 0.5)"
-        ) from error
+def is_time_signal(frame: object) -> TypeGuard[ChannelFrame]:
+    """Whether ``frame`` is a sound itself, sample by sample: no level over time and no metric."""
+    return isinstance(frame, ChannelFrame) and not _in_db(frame) and metric_operation(frame) is None
+
+
+def _mean_signal(frame: ChannelFrame) -> np.ndarray:
+    """A time signal's channels averaged, sample by sample. Taken in parts: all the samples at once in float64, and a
+    time for each, need several times the recording's own size (issue #1264). The mean of a sample is of that sample
+    alone, so the values are those of the whole at once, bit for bit."""
+    # Computed once: a part of a frame still to be computed would run the steps before it over the whole recording.
+    kept, count = frame.cache(), int(frame.n_samples)
+    length = max(1, _PART_SAMPLES // max(1, int(frame.n_channels)))
+    if count <= length:
+        return np.mean(_rows(kept.data, frame.n_channels), axis=0)
+    mean = np.empty(count, dtype=np.float64)
+    for first in range(0, count, length):
+        np.mean(_rows(kept[:, first : first + length].data, frame.n_channels), axis=0, out=mean[first : first + length])
+    return mean
 
 
 def _plane(values: Any) -> np.ndarray:
@@ -334,6 +333,17 @@ def _read_frame(frame: object, signal_s: float | None, silence_s: float) -> Fram
             event_start=-float(frame.pre),
             event_rate=float(frame[0].sampling_rate),
         )
+    if is_time_signal(frame):
+        # The sound itself, however few samples it has: every sample, channels averaged. The comparison makes no
+        # level of it (a level is a wandas step's), and a difference is compare - base sample by sample.
+        return FrameReading(
+            "signal",
+            np.empty(0),
+            _mean_signal(frame),
+            start=_offset(frame) if frame.n_samples else 0.0,
+            rate=float(frame.sampling_rate),
+            ref=float(frame.channels[0].ref),
+        )
     if isinstance(frame, ChannelFrame):
         data = _rows(frame.data, frame.n_channels)
         # Seconds into the file, so a region's level reads at the region's times.
@@ -342,20 +352,8 @@ def _read_frame(frame: object, signal_s: float | None, silence_s: float) -> Fram
             # Already dB levels (sound_level or rms_trend with dB=True): channels power-averaged, never a level of
             # them.
             return FrameReading("series", times, _power_mean(data))
-        if metric_operation(frame) is not None:
-            # A metric (loudness, ...) is its own values however long or short the region.
-            _as_declared(frame, data.shape[1], frame.n_samples)
-            return FrameReading("series", times, np.mean(data, axis=0))
-        # The sound itself, however few samples it has: every sample, channels averaged. The comparison makes no
-        # level of it (a level is a wandas step's), and a difference is compare - base sample by sample.
-        return FrameReading(
-            "signal",
-            np.empty(0),
-            np.mean(data, axis=0),
-            start=float(times[0]) if times.size else 0.0,
-            rate=float(frame.sampling_rate),
-            ref=float(frame.channels[0].ref),
-        )
+        # A metric (loudness, ...) is its own values however long or short the region.
+        return FrameReading("series", times, np.mean(data, axis=0))
     if isinstance(frame, (SpectralFrame, CoherenceFrame, CrossSpectralFrame, TransferFunctionFrame)):
         quantity, rows = _spectral_rows(frame)
         pair_row: int | None = None
@@ -380,7 +378,6 @@ def _read_frame(frame: object, signal_s: float | None, silence_s: float) -> Fram
         )
     if isinstance(frame, RoughnessFrame):
         plane = np.mean(_plane(frame.data), axis=0)  # (Bark band, time)
-        _as_declared(frame, plane.shape[1], frame.n_time_points)
         times = _taken(frame.time)[: plane.shape[1]] + _offset(frame)
         return FrameReading("roughness", times, plane, _taken(frame.bark_axis)[: plane.shape[0]])
     return None

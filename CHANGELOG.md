@@ -4,21 +4,73 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+**New**
+
+- **Hear the same moment of two recordings one after the other**: a role (0–3) pressed in the bottom bar while another recording plays goes on from the same time, in Tracks, Compare and Tiles. It used to begin again where playing had started. Time offsets are counted, the loop and the band stay, and a recording that has no sound at that time plays from the start and says so (#1306).
+- **One Python environment for every folder.** *Create Environment (about 570 MB)* makes it once in the extension's own storage and stores it in your user settings. The button is there without an open folder too, where a Python managed by the operating system (Ubuntu's, for example) led to a dead end. A `.venv` in the workspace can still be made and chosen under *Select Environment*, and an environment chosen before stays in use (#1293).
+
+**Changed**
+
+- **The figures and the conclusion come first, and the controls step back.** Fewer frames and lines around buttons, tiles and tracks; the first figure of Compare starts higher and the figures are larger (about a fifth more area at 1400 px). What is on has one look everywhere, apart from where the keys are. The numbers, the colours of the data and the display rules are as before.
+- Compare: a button that turns something on keeps one name and shows that it is on (**Overlay spectrograms** was *Hide the overlay* while they were shown).
+- Compare: a long recording name in the conclusion gives way in its middle, so that its number stays in sight; on a narrow page the recordings are named by their roles.
+- Japanese: one thing has one name. A track is taken off (外す), never deleted; サンプリング周波数, 書き出し and ブラウザー are written one way; Help names 囲んで拡大 and 追いかける as their buttons do (#1246).
+- **Compare 2 is a pale purple on dark themes and a deep purple on light ones**, on every screen. With red-green colour blindness (about 5 % of men) it could not be told from the base's blue (#1292).
+- The setting `audioWandasAnalyzer.pythonCommand` belongs to the computer: Settings Sync no longer copies it to others, and a remote window (SSH, WSL, container) takes it from the remote's settings (#1293).
+
+**Removed**
+
+- The setting `audioWandasAnalyzer.debugFilePath`, a developer's leftover that did nothing for a user (#1247).
+
+**Fixed**
+
+- Tracks and Tiles: the spectrogram of a whole long recording (over about 30 s at 48 kHz) shows its short sounds. It was made of about 720 short windows and left out the sound between them: of 40 bursts of 0.2 s in an hour, 1 was seen. All the sound is computed now, and each column has the highest level of its stretch, so the background looks brighter than before; the readout says so ("highest in 5.0 s"). The levels shown of such a recording's overview change; zoomed in, at the cursor's spectrum and in shorter recordings they do not. An hour of stereo takes about 25 s to draw the first time instead of about 5 s (#1299).
+- Tracks: in a short window (200 % zoom, an editor over an open terminal) the open cursor spectrum no longer squeezes the tracks to a strip of 40 to 60 px. They keep 120 px, and the page is scrolled to what does not fit (#1235).
+- A CSV of values that cannot be read says why in the display language; the English screens said it in Japanese (#1242).
+- Recordings that could not be read are told of with why. **Unreadable** is there in Trend too, and pressed in Trend, Distribution or Tiles it opens its list in the table (nothing was shown there before); the reasons are in the display language. Trend lists what failed under its notes, Compare says what it has words for ("too short for this step") after the recording's name, and the browser version says that a file was changed, moved or deleted after it was opened (#1243).
+- Tracks: opening 1,000 tracks no longer stops the panel for most of a minute over their names. The names shown are the same (#1218).
+- Compare: **＋** and the other buttons of the step bar act on every press. When an answer redrew the bar between press and release, the press was lost (#1327).
+- Browser version: a sample set pressed while another is still being read opens in its place, with its own scores and tracks. The press was lost, or recordings of the set before stayed (#1216).
+- Keyboard: ↓, Space and the other keys go on from the table after a memo, the role menu or a column's filter closes; the analysis settings take the focus as they open and give it back to their button; Backspace excludes a row as Delete does. Read by a screen reader, ▶, ■ and ☑ say which recording they are for (#1234).
+- Compare: a step's chip is not drawn anew while it is pressed or dragged. When an answer came just then, the drag was lost (#1250).
+- Compare: 1–6 and 0 pressed right after opening it choose what to compare. They could go to the button last pressed in Tracks and give that recording a role (#1250).
+- Tracks: opening a track's **…** menu while another's is open no longer closes both now and then, and after a pause the analysis window shows on every channel, not on the first alone for a moment (#1250).
+- CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).
+- Compare: a long recording's sound after a filter takes about a third less memory. One too long to be kept (over about 35 minutes at 48 kHz) is told at once: 60 minutes of stereo took 13 s and 6 GiB before it said so. Where the free memory is not enough for the steps of a long recording, Compare says so before it computes them (#1264).
+- VS Code: STFT settings that a long recording has no memory for are told before anything is computed. 60 minutes with 50 % overlap took 25 s and 9 GiB and then showed no spectrogram, or Python was killed. The waveform is drawn, and the row says which setting fits (#1220).
+- Python 3.10 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
+- Before an install would replace a newer wandas with an older one, the message names the installed version and says so, and a separate environment is offered first (#1237).
+- Three dead ends of the Python setup are gone: on an Intel Mac pip no longer tries to compile numba, an environment without pip gets Python's own, and the setup log is readable on a Japanese Windows (#1238).
+- Updated to wandas 0.16.0 (#1227).
+- **A region exported as WAV keeps values past full scale.** It was always written as 16-bit PCM, which cut off everything beyond ±1: of a CSV of a ±10 m/s² vibration, 95 % of the samples. It is 32-bit float now, except of a file of 16 bits or less, whose regions are written as before. The browser version exports up to 64 MiB at a time (was 32), so a region of a 24-bit file that could be exported still can (#1291).
+- Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
+- **The Recipe for many files: the exported folder hands on the calibration.** Run outside the app it gave the values of uncalibrated recordings (a loudness of 13.5 sone for 50.9), and said nothing. `targets.csv` has each channel's factor, unit and reference now, and `run_recipe.py` applies them before the Recipe (a file with other content than it was calibrated with is an error); the folder Compare exports has them in its definitions file. The README names the recordings that are uncalibrated and installs the extras of wandas the Recipe needs, and `results_index.csv` says what caused a failure. The numbers in the app do not change; a bundle exported before has to be exported again (#1290).
+- Loudness and sharpness failed on almost every recording: whenever the length, or the region's, was not a whole number of 2 ms steps, and on every recording above 48 kHz (which is now resampled to 48 kHz for them). Values that were shown before stay the same (#1227).
+- VS Code: listening through a band and *Export WAV* work for long stretches. From about 17 minutes of stereo (35 for the export) nothing came back and the wait ended in a time-out (#1224).
+- A WAV that ends early (a copy that stopped halfway, a recorder that lost power) is marked *Cut off* on its row and its track, with both lengths. The table showed the length the header says, 2.00 s for a file of which 1.00 s is there. A file whose header was never finished is listed under *Unmatched* with the reason, not as 0.00 s; one written to a pipe shows its real length instead of 22369.6 s (#1240).
+- The Recipe for many files: `run_recipe.py` goes on when the system ends the process of one recording (no memory left for it). It stopped with no `results_index.csv`; the recording is in the index as failed now, with the reason, and the others have run (#1279).
+
+## 0.4.1
+
 **Fixed**
 
 - VS Code: a recording is no longer lost when Python stops while it is made (out of memory on another recording, or restarted because it did not answer). The recording ends there, and what had been recorded is saved and added as on Stop, with a word that it was cut off. If VS Code itself was gone too, the next Record saves it first (#1225).
 - Tracks: about 100 or more tracks no longer freeze the panel. Every row read its sound file as it was made; a recording's sound is now read when it is played (#1217).
+- VS Code: a recording that could not be saved (a write-protected card, a full disk, a drive that was pulled) is no longer deleted. The panel says why and asks for another place, and closing the save dialog asks before the recording is dropped. When the disk of its temporary file fills while recording, what had been written is saved (#1228).
 - **A long recording opens on Tracks with far less memory.** Its overview and waveform took several times the recording's own size (a 3 h stereo recording could be stopped by the system); they are now worked through in parts. Every value is the same as before (#1219).
 - Opening a folder works when one of its subfolders cannot be read (`lost+found`, a restricted folder on a share): the rest is listed, and a message names what was left out. Nothing was listed before. The browser version does the same (#1229).
 - Compare: a step pressed for a moment before it is dragged moves. The sentence above the steps went away while the step was held, the bar jumped up from under the pointer, and the drag never began (#1285).
 - When the computer runs out of memory and the system stops Python, the panel says so in the display language, with the recording it was working on and what helps, instead of "exited unexpectedly (signal SIGKILL)". Linux and macOS; the technical words stay in the log (#1221).
 - Trend: a damaged file of the folder's summary no longer blocks the view for good. The summary starts empty and *Update summary* computes it again (#1241).
 - Tiles: the position in the bar at the bottom goes along with the tile that plays. It stood where Tracks or Compare last played (#1226).
+- Tracks: **the waveforms stay when several long recordings or many channels are shown.** All rows shared 768 MiB for their samples and levels, and what came last pushed out the others, also rows on the screen; what does not fit in memory is now kept in temporary files on the disk (up to 16 GiB, always leaving 2 GiB free; gone when Python lets go of the row or ends), so a recording of over an hour is drawn too. A row that really has no room says so, in the waveform's own place, instead of "Too long to draw" over the spectrogram, and is asked again when another row leaves the screen. The browser version has no disk to use: only the words and their place change there (#1222).
 - VS Code: exporting a second region of a recording as WAV into the same folder no longer replaces the first. The name now says the region (`fan_loop_0.500-1.200s.wav`), and where a file of that name is there already the new one gets a number (#1232).
 - Memos and exclusions stay when the files of a folder change. In the browser version, a folder opened again with a recording added, rewritten or taken away showed none of them. In both versions, a file missing for one visit lost its own for good once anything was changed (#1231).
 - Tracks and Compare: Space on a button or a menu's item that has the focus presses it, as it does everywhere else. In Tracks it started playback, and the button was not pressed (#1233).
 - README and Help describe Compare as it is since 0.4.0: its conclusion as a sentence, the step bar behind **Steps: …**, and that **Save this recipe…** in the step bar's Recipe menu saves the steps (#1244).
 - Trend and Tiles: a recording too long for the computer's memory no longer ends the whole update every time. It is counted as failed and the others go on (#1223).
+- The Python setup runs its commands in the extension's own folder, as the analysis already did (#1296).
+- Notifications, input boxes and pick lists show the names of files and channels exactly as they are (#1297, #1300).
 
 ## 0.4.0
 

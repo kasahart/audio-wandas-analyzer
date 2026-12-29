@@ -8,7 +8,7 @@ import { MORE_MENU, pressInMenu, showView } from './viewSwitch';
  * screen, as short labelled choices; what has no room waits in the "…" menu at the row's end and is used from there.
  */
 const RULE = 'Rule: the folder screen\'s conditions are one row of what applies to the arrangement on screen (one line from 1360 px, two at most below, three in a narrow side panel); what has no room is in its "…" menu, never out of reach.';
-const FIX = 'Fix: src/webview/runtime/entry/entryConditions.ts (layout, conditionsToMove), the row\'s markup in entryTableHtml.ts (data-for, data-keep) and its styles in comparisonDocument.ts (.entry-cond-items)';
+const FIX = 'Fix: src/webview/runtime/entry/entryConditions.ts (layout, conditionsToMove), the row\'s markup in entryTableHtml.ts (data-for, data-keep) and its styles in entryScreenStyles.ts (.entry-cond-items)';
 
 let scanned: ScannedFile[] | undefined;
 test.beforeAll(() => { scanned = entry100Results(); });
@@ -151,8 +151,9 @@ test('beside the tracks the narrow row keeps three lines at most: the rest waits
     await summary.click();
     const menu = page.locator('[data-entry-more-pop]');
     await expect(menu).toBeVisible();
+    // (It is moved inside in the <details>' toggle event, which the browser sends just after it has opened.)
+    await expect.poll(async () => (await menu.boundingBox())!.x, 'the menu is inside the window. Fix: conditionRow.ts onToggle').toBeGreaterThanOrEqual(0);
     const box = (await menu.boundingBox())!;
-    expect(box.x, 'the menu is inside the window').toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(1000);
     if (waiting === 'sort') {
         await menu.locator('[data-action="entry-sort"]').selectOption('ch:down');
@@ -188,12 +189,13 @@ test('in a narrow window the rows\' file names are told apart: the tools not sho
         await withCsv(page);
         for (const width of [500, 420, 360]) {
             await page.setViewportSize({ width, height: 700 });
-            const hidden = await page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.flatMap(row => {
+            const hidden = (): Promise<Array<string | null>> => page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.flatMap(row => {
                 const cell = row.querySelector('td.entry-name')!.getBoundingClientRect(), name = row.querySelector('.entry-nm')!, tail = name.querySelector('.entry-nm-tail');
                 const inSight = tail !== null && tail.getBoundingClientRect().width > 0 && tail.getBoundingClientRect().right <= Math.min(cell.right, name.getBoundingClientRect().right) + 0.5;
                 return inSight ? [] : [name.getAttribute('title')];
             }));
-            expect(hidden, `Rule: "fan-01.wav" and "fan-12.wav" are not both "fan-…" (${language}, ${width} px). Fix: comparisonDocument.ts (.entry-rbtn.is-hover, 760 px or less) and nameTail.ts`).toEqual([]);
+            // (The names are cut again a frame after the width changed.)
+            await expect.poll(hidden, `Rule: "fan-01.wav" and "fan-12.wav" are not both "fan-…" (${language}, ${width} px). Fix: entryTableStyles.ts (.entry-rbtn.is-hover, 760 px or less) and nameTail.ts`).toEqual([]);
         }
     }
 });
@@ -214,7 +216,7 @@ test('over the whole window the table names every file at any width, the row und
     // The distribution stands beside the table from 961 px on, so the table's own box is narrowest just above it.
     for (const width of [800, 860, 881, 950, 961, 1000, 1080, 1150, 1200, 1250, 1301, 1360, 1440]) {
         await page.setViewportSize({ width, height: 800 });
-        const why = `Rule: a row always says which file it is (${width} px). Fix: comparisonDocument.ts, @container entry-table: narrow or hide another column`;
+        const why = `Rule: a row always says which file it is (${width} px). Fix: entryTableStyles.ts, @container entry-table: narrow or hide another column`;
         await page.mouse.move(2, 2);
         await expect.poll(cut, { message: why }).toEqual([]);
         await row.locator('.entry-nm').hover();
@@ -235,7 +237,7 @@ test('in a window as narrow as a side panel no condition is cut or under another
         }
         await goTo(page, 'table');
         const name = await page.locator('th[data-column="name"]').evaluate(head => head.getBoundingClientRect().width);
-        expect(name, `Rule: the table always says which file a row is (${width} px). Fix: comparisonDocument.ts, the columns of a window 760 px wide or less`).toBeGreaterThan(width >= 420 ? 90 : 40);
+        expect(name, `Rule: the table always says which file a row is (${width} px). Fix: entryTableStyles.ts, the columns of a window 760 px wide or less`).toBeGreaterThan(width >= 420 ? 90 : 40);
     }
 });
 

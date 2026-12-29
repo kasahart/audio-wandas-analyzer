@@ -6,7 +6,7 @@ import { createComparisonState } from '../state/comparison';
 import { createStepsState } from '../state/steps';
 import { createRegionPeaks } from './common/regionPeak';
 import { followSystemTheme } from './common/systemTheme';
-import { createBandAudio, wavUrl } from './playback/bandAudio';
+import { createBandAudio, soundsIn, wavUrl } from './playback/bandAudio';
 import { createSourcesPanel } from './entry/sourcesPanel';
 import { createConditionBar } from './common/conditionBar';
 import { createSpectrogramControls } from './tracks/spectrogramControls';
@@ -256,7 +256,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document, store: trackStore, view: () => viewState,
         left: () => cursorAnswers.invalidate(true), moved: () => regionInView.cursorMoved(), askAtCursor: () => cursorAnswers.schedule('immediate'),
     });
-    const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url));
+    const bandAudio = createBandAudio(message => messaging.post(message), wavUrl, url => URL.revokeObjectURL(url), soundsIn(document));
     const sounds = createTrackSounds({
         document, strings: STR, trackStore, bandAudio,
         resultAt: tracks.resultAt,
@@ -273,7 +273,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         holdsLoop: () => listenedFrame.moving(),
         band: () => listenBand,
         region: () => regionInView.heard(),
-        tile: () => tilePanel,
+        tile: () => tilePanel, offsetOf: filePath => tracks.offsetOf(filePath),
         say: text => sayHere(text),
         failed(text) { announce(text); messaging.post({ type: 'show-info', message: text }); },
         syncBar: () => bottom.controls?.sync(),
@@ -350,7 +350,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
             hint: where => { if (where) hintFooter.show(where === 'plot' ? hints.plot : hints.axis); else hintFooter.clear(); },
         });
-    /** The room between a row's two lanes: the split's height (comparisonDocument.ts `.track-split`). */
+    /** The room between a row's two lanes: the split's height (trackStyles.ts `.track-split`). */
     const ROW_SPLIT_PX = 5;
     const shownRows = createShownRows({
         document, strings: STR, trackStore, titleOf: looks.title, seriesName: looks.channel, colourOf: looks.colour, zoom: waveformView, layout,
@@ -471,7 +471,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         banded: () => !!listenBand.now(),
         regionOff: () => regionInView.off(),
         picture: { paintFrame: (...given) => pictureTouch.paintFrame(...given), frameWords: () => pictureTouch.frameWords() },
-        windowBands: { windowBand: (index, channel) => cursorAnswers.windowBand(index, channel), forgetWindowBands: () => cursorAnswers.forgetWindowBands() },
+        windowBands: { windowBand: index => cursorAnswers.windowBand(index), forgetWindowBands: () => cursorAnswers.forgetWindowBands() },
         noSpectrum: () => layout.spectrumCollapsed || playback.isRunning(),
         light: isLightTheme,
     });
@@ -675,10 +675,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         painted: () => { tilePanel?.rowsChanged(); chosenRecording.followTable(); arrangementSeen(); bottom.controls?.sync(); }, tileColumns: () => tilePanel?.columns() ?? null,
         // The table's small pictures read recordings unasked (the rows in view): not in the Web version, whose one Worker would keep a comparison waiting behind them.
         ...(browserHost ? {} : { thumbs: (...args: Parameters<TilePanel['thumbs']>) => tilePanel?.thumbs(...args), pictureTouched: (row: ThumbRow) => (layout.touchPlays ? tilePanel?.playPicture(row) : undefined) }), tileGrouped: () => tilePanel?.grouped() ?? false, tileBeside: (key: string, step: -1 | 1) => tilePanel?.beside(key, step) ?? null, closeTileLarge: () => tilePanel?.closeLarge() ?? false,
-        document,
-        figures,
-        window,
-        comparison,
+        document, figures, window, comparison,
+        // (Not from the list beside the tracks, which is the table whatever arrangement was left.)
+        showTable: () => { if (['trend', 'distribution', 'tiles'].includes(arrangements.now())) arrangements.goTo('table'); },
         steps,
         strings: STR,
         dock: document.getElementById('entry-dock'),
@@ -733,10 +732,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // New results or conditions: the compared tracks' pictures follow.
         compareChanged() { scheduleRender(); },
         openFiles: (filePaths, { stage }) => compareView.openFromTable(filePaths, stage),
-        announce(text) {
-            announce(text);
-            hintFooter.show(text);
-        },
+        announce: sayHere,
+        csvsRead: isRecording => { const before = selection.recount(isRecording); if (before !== null) sources.listed(before === 0); },
         saveFolder: (folder, files, said) => saving.sayOnceSaved(messaging.saveReportFolder(folder, files), said),
         download(csv, fileName) {
             saving.save({ name: fileName, csv }, STR.exportCsvDone);
@@ -789,7 +786,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function sayHere(text: string) { announce(text); hintFooter.show(text); }
     const bottomBar = createBottomBar({
         document, strings: STR, say: sayHere, arrangement: arrangements.now, playback, band: listenBand, region: regionInView, comparison, layout, tracks: trackStore, recordOf: tracks.ofFile,
-        entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath: sounds.playingFile, sounding: sounds.sounding, eventHeard: regionInView.event,
+        entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath: sounds.playingFile, sounding: sounds.sounding, sharedTime: sounds.sharedTime, playInstead: sounds.playInstead, eventHeard: regionInView.event,
         chosen: chosenRecording.file,
         choose: (filePath, line) => chosenRecording.choose(filePath, 'bar', line),
         showTrack: filePath => trackActions.setShown([filePath], true),

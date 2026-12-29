@@ -126,6 +126,9 @@ class ImageAnswer:
     #: (tracks_answers.keep_track_image_extent): what a spectrum on a log frequency axis shares, which has no 0 Hz.
     log_extent: tuple[float, float] | None = None
     log_extent_known: bool = False
+    #: How long (s) a stretch each column holds the largest values of (tracks_answers.ImageData.column_span); None: a
+    #: column is of one window.
+    column_span: float | None = None
     #: The columns' own edges (one more than the columns), where they are not halfway between neighbouring columns
     #: (``thinning.cell_edges``): columns of unequal width, some of them holding no value (a stretch with no
     #: recording). The one statement of where such a column is drawn, read and counted on screen.

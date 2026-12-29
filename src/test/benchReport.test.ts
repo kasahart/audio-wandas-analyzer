@@ -54,8 +54,8 @@ const strings = getStrings('en');
 /** A comparison of run2 (slot 1) and run3 channel 2 (slot 2) against the group of run1 and run4, as the entry table has them. */
 function reportInput(over: Partial<ReportInput> = {}): ReportInput {
     const rows: Record<string, ReportRow> = {
-        '/d/run2.wav': { label: 'run2', value: '12.5', memo: 'rattle, "loud"', channel: null, cells: ['L1', 'night'], base: { kind: 'group', group: { column: 'line', name: 'L1' }, channel: null, filters: ['shift: night'], files: ['run1.wav', 'run4.wav'] } },
-        '/d/run3.wav': { label: 'run3 ch2', value: '', memo: '', channel: 2, cells: ['L1', ''], base: { kind: 'file', file: 'run1', channel: null, filters: [], files: ['run1.wav'] } },
+        '/d/run2.wav': { label: 'run2', value: '12.5', memo: 'rattle, "loud"', channel: null, calibrations: [], cells: ['L1', 'night'], base: { kind: 'group', group: { column: 'line', name: 'L1' }, channel: null, filters: ['shift: night'], files: ['run1.wav', 'run4.wav'] } },
+        '/d/run3.wav': { label: 'run3 ch2', value: '', memo: '', channel: 2, calibrations: [], cells: ['L1', ''], base: { kind: 'file', file: 'run1', channel: null, filters: [], files: ['run1.wav'] } },
     };
     return {
         slots: [null, '/d/run2.wav', '/d/run3.wav', null], region: { start: 0.5, end: 1.5 }, recipe: entry, recipeName: 'entry-scan', now: new Date(2026, 9, 22, 7, 5, 9),
@@ -91,7 +91,7 @@ test('with no figure on show a report is of words only: its files are 報告.csv
     const definitions = JSON.parse(textOf(files[3])) as Record<string, unknown>;
     // 定義.json names the Recipe files written (both), not one of a fixed name.
     assert.deepEqual(definitions, JSON.parse(JSON.stringify(reportDefinitions(reportInput(), [], ['entry-scan.recipe.json', 'entry-scan.ch2.recipe.json']))));
-    assert.deepEqual(Object.keys(definitions), ['region', 'recipes', 'steps', 'selection', 'comparisons']);
+    assert.deepEqual(Object.keys(definitions), ['region', 'recipes', 'steps', 'selection', 'calibrationsSay', 'calibrations', 'comparisons']);
     assert.deepEqual(definitions['region'], { startS: 0.5, endS: 1.5 });
     assert.deepEqual((definitions['comparisons'] as Array<{ slot: number; file: string }>).map(item => [item.slot, item.file]), [[1, 'run2'], [2, 'run3 ch2']]);
 });
@@ -114,8 +114,8 @@ test('the figure on show goes into the report as it was handed over: its PNG, th
 test('定義.json names the Recipe files the folder holds, the step the figure shows, and the events left out of each recording', () => {
     // Slots of channel 1 and channel 2: a Recipe a channel, and none without a channel to name.
     const rows: Record<string, ReportRow> = {
-        '/d/run2.wav': { label: 'run2 ch1', value: '', memo: '', channel: 1, cells: [], base: { kind: 'file', file: 'run1', channel: null, filters: [], files: ['run1.wav'] } },
-        '/d/run3.wav': { label: 'run3 ch2', value: '', memo: '', channel: 2, cells: [], base: { kind: 'file', file: 'run1', channel: null, filters: [], files: ['run1.wav'] } },
+        '/d/run2.wav': { label: 'run2 ch1', value: '', memo: '', channel: 1, calibrations: [], cells: [], base: { kind: 'file', file: 'run1', channel: null, filters: [], files: ['run1.wav'] } },
+        '/d/run3.wav': { label: 'run3 ch2', value: '', memo: '', channel: 2, calibrations: [], cells: [], base: { kind: 'file', file: 'run1', channel: null, filters: [], files: ['run1.wav'] } },
     };
     const input = reportInput({ row: path => rows[path], stage: 'node-fft', excluded: [{ trigger: 'node-trigger', path: '/d/run2.wav', channel: 1, ids: [0, 3] }] });
     const { files } = reportFiles(input, strings);
@@ -180,11 +180,27 @@ test('the module that writes a report makes no number: it reaches no answer, no 
     assert.doesNotMatch(source, /leqDb|thirdOct|spectrumDb|toDataURL|getContext|Math\.|parseFloat|Number\(/);
 });
 
+test('定義.json gives the calibration of every file compared and of its base, as the app applies it (#1290)', () => {
+    const pascal = { channelIndex: 1, source: 'manual' as const, factor: 10, unit: 'Pa', referenceValue: 2e-5 };
+    const row = (calibrations: ReportRow['calibrations']): ReportRow => ({ label: 'x', value: '', memo: '', channel: 2, calibrations, cells: [], base: { kind: 'file', file: 'run1', channel: 2, filters: [], files: ['run1.wav'] } });
+    const base = { path: '/d/run1.wdf', channels: [{ ...pascal, source: 'embedded' as const }] };
+    const rows: Record<string, ReportRow> = { '/d/run2.wav': row([{ path: '/d/run2.wav', channels: [pascal] }, base]), '/d/run3.wav': row([{ path: '/d/run3.wav', channels: null }, base]) };
+    const said = reportDefinitions(reportInput({ row: path => rows[path] }));
+    assert.deepEqual(said.calibrations, [
+        { file: 'run2.wav', path: '/d/run2.wav', channels: [{ channel: 2, factor: 10, unit: 'Pa', reference: 2e-5 }] },
+        { file: 'run1.wdf', path: '/d/run1.wdf', inFile: true, channels: [] },
+        { file: 'run3.wav', path: '/d/run3.wav', channels: null },
+    ], 'Rule: whoever runs the Recipe again gets the calibration the numbers are of (#1290). Fix: calibrationsIn() in compareReport.ts.');
+    assert.match(String(said.calibrationsSay), /not named is uncalibrated.*inFile.*null: not known/u);
+    for (const note of Object.values(said.recipes as Record<string, string>)) assert.match(note, /it holds no calibration.*with_calibration/u);
+    assert.doesNotMatch(JSON.stringify(reportDefinitions(reportInput()).recipes), /with_calibration/u, 'nothing is calibrated: nothing to give');
+});
+
 test('two channels of one file in two compared slots are two rows of the report, each its own channel (#1027)', () => {
     const base = { kind: 'group' as const, group: { column: '', name: '' }, channel: null, filters: [], files: [] };
     const rows: Record<string, ReportRow> = {
-        '/d/stereo.wav#ch1': { label: 'stereo.wav ch1', value: '', memo: '', channel: 1, cells: [], base },
-        '/d/stereo.wav#ch2': { label: 'stereo.wav ch2', value: '', memo: '', channel: 2, cells: [], base },
+        '/d/stereo.wav#ch1': { label: 'stereo.wav ch1', value: '', memo: '', channel: 1, calibrations: [], cells: [], base },
+        '/d/stereo.wav#ch2': { label: 'stereo.wav ch2', value: '', memo: '', channel: 2, calibrations: [], cells: [], base },
     };
     const input = reportInput({ slots: [null, '/d/stereo.wav#ch1', '/d/stereo.wav#ch2', null], columns: [], selection: undefined, row: key => rows[key] });
     const comparisons = (reportDefinitions(input) as { comparisons: Array<{ slot: number; file: string; channel: number | null }> }).comparisons;

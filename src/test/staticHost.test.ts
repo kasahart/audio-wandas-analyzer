@@ -397,6 +397,17 @@ test('invalid additions preserve existing tracks, batch continues and count cap 
     assert.equal(app.revoked.length, 0);
 });
 
+test('a file changed or gone since it was opened says so, not the browser\'s own words about permissions (#1243)', async () => {
+    const app = harness();
+    app.picker.files = ['NotReadableError', 'NotFoundError', 'AbortError'].map(name => ({
+        name: `${name}.wav`, size: 100, arrayBuffer: async () => { throw new DOMException('due to permission problems', name); },
+    }));
+    app.picker.onchange!(); await flush();
+    assert.ok(app.status.includes(getStrings('en').browserFileChanged), app.status);
+    assert.match(app.status, /NotReadableError\.wav \(\+1\)/u);
+    assert.match(app.status, /AbortError\.wav.*permission problems/u, 'any other failure keeps its own words');
+});
+
 test('file pre-checks know the session limits without asking the Worker, so they answer while Python starts (#884)', async () => {
     const app = harness();
     // Python is still starting: the Worker answers nothing.
@@ -592,6 +603,43 @@ test('after a change that only takes tracks off, the status says the tracks now,
     select('r6', ['a.wav', 'c.wav']);
     await flush(); await flush(); await flush(); await flush();
     assert.equal(app.status, now(2));
+});
+
+test('another sample set pressed while one is read takes its place: its own scores and tracks, none of the one before (#1216)', async () => {
+    const app = harness();
+    const rule = 'Rule: a set pressed is opened, whatever is still read. Fix: staticHost.ts openSamples(), snapshot() asked';
+    const until = async (done: () => boolean): Promise<void> => { for (let at = 0; at < 200 && !done(); at++) await new Promise(resolve => { setTimeout(resolve, 5); }); };
+    const listings = (): Array<Record<string, unknown>> => app.received.filter(message => message.type === 'directory-selection');
+    const openings = (): Array<{ set: string; tracks: string[] }> => app.received.filter(message => message.type === 'sample-opening') as never;
+    const ask = (opening: { tracks: string[] }): void => { app.host.postMessage({ type: 'analyze-selected-files', requestId: `r${openings().length}`, filePaths: opening.tracks }); };
+    app.host.openSamples!('shaker');
+    await until(() => openings().length === 1);
+    ask(openings()[0]);
+    // The first of its two recordings is on its way: the next set, and at once another press of the same.
+    app.host.openSamples!('start');
+    app.host.openSamples!('inspect');
+    await until(() => openings().length === 2);
+    assert.deepEqual(openings().map(opening => opening.set), ['shaker', 'inspect'], `${rule}: of two presses the last one opens`);
+    assert.equal((listings().at(-1)!.csv as { name: string }).name, 'scores.csv', rule);
+    const from = app.received.length;
+    ask(openings()[1]);
+    await until(() => app.received.slice(from).some(message => message.type === 'analysis-update' && (message.results as unknown[]).length === openings()[1].tracks.length));
+    for (const message of app.received.slice(from).filter(item => item.type === 'analysis-update')) {
+        assert.deepEqual([...message.selectedFilePaths as string[]].sort(), [...openings()[1].tracks].sort(), `the page is told its own choice while it waits. ${rule}`);
+    }
+    // Another recording of the list is being read: the set opened before is pressed again, and opens; once more, and it is on its way.
+    app.blockedWorkerCommands.add('load');
+    const more = (listings().at(-1)!.filePaths as string[]).filter(path => !openings()[1].tracks.includes(path)).slice(0, 1);
+    app.host.postMessage({ type: 'analyze-selected-files', requestId: 'more', filePaths: [...openings()[1].tracks, ...more] });
+    await until(() => !!app.host.recording!.busy!());
+    app.host.openSamples!('inspect');
+    await until(() => openings().length === 3);
+    assert.equal(openings().length, 3, `also a set that was opened before. ${rule}`);
+    app.host.postMessage({ type: 'analyze-selected-files', requestId: 'again', filePaths: [...openings()[2].tracks, ...more] });
+    await flush();
+    app.host.openSamples!('inspect');
+    await new Promise(resolve => { setTimeout(resolve, 20); });
+    assert.equal(openings().length, 3, 'the set being read, pressed again, goes on');
 });
 
 test('● Record while files load: the host says "Preparing…" in the footer\'s visible status, not only to a screen reader', async () => {
