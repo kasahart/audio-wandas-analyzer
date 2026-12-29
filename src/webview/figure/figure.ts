@@ -1287,9 +1287,9 @@ export function createFigure(options: FigureOptions): Figure {
     /** The headline's point as a sentence takes it: where, and by how much without its sign, which says which side is above. */
     const headlineWords = (): HeadlinePeak | null => {
         const found = headlinePeak();
-        if (!found || found.lane.kind !== 'lines' || found.lane.axis.x !== 'frequency' || !inDb(found.lane.axis) || !found.peak.value) return null;
+        if (!found || found.lane.kind !== 'lines' || found.lane.axis.x !== 'frequency' || !inDb(found.lane.axis) || !found.lane.range || !found.peak.value) return null;
         const calibrated = lineKeys(found.peak.line).every(key => spec?.keys.find(item => item.key === key)?.calibrated === true);
-        return { at: acrossText(found.lane, found.peak.x, found.peak.xStep), amount: lineValueText(found.lane, found.peak.value).replace(/^[+−]/u, ''), above: found.peak.value > 0, range: found.lane.range ? `${frequencyText(found.lane.range.x[0])}–${frequencyText(found.lane.range.x[1])}` : '', calibrated };
+        return { at: acrossText(found.lane, found.peak.x, found.peak.xStep), amount: lineValueText(found.lane, found.peak.value).replace(/^[+−]/u, ''), above: found.peak.value > 0, range: `${frequencyText(found.lane.range.x[0])}–${frequencyText(found.lane.range.x[1])}`, calibrated };
     };
     /** The Δ lane's headline (第 5 節 オ): its point in the readout's form, or why there is none. Empty while waiting. */
     const headlineText = (): string => {

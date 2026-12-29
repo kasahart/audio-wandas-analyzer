@@ -278,6 +278,12 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 assert.equal(definitions.comparisons[0].slot, 1);
                 assert.match(definitions.comparisons[0].file, /^b-compare\.wav/);
                 assert.match(definitions.comparisons[0].base.file, /^a-base\.wav/);
+                // The file for a program names the content analysed, so a reader can tell the recordings by their bytes.
+                const manifest = JSON.parse(files.get('wavegaze-compare.json').toString('utf8'));
+                assert.deepEqual(manifest.recordings.map(item => [item.role, item.slot]), [['base', 0], ['compared', 1]], 'Fix: linesRead in src/webview/runtime/compare/trackStageMode.ts');
+                for (const item of manifest.recordings) assert.match(String(item.contentId), /^sha256:[0-9a-f]{64}$/, `${item.path} names its content`);
+                assert.match(manifest.wandasVersion, /^\d+\.\d+/);
+                assert.ok(manifest.appVersion.startsWith(require(path.join(root, 'package.json')).version), manifest.appVersion);
                 const recipeName = [...files.keys()].find(name => name.endsWith('.recipe.json'));
                 const recipe = JSON.parse(files.get(recipeName).toString('utf8'));
                 const operations = recipe.nodes.map(node => node.operation);

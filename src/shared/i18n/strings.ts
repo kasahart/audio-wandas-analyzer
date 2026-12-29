@@ -271,6 +271,7 @@ export interface UiStrings {
     reportPageTable: string;
     reportPageCsv: string;
     reportPageDefinitions: string;
+    reportPageManifest: string;
     reportPageMade: string;
     stepRegion: string;
     stepAll: string;
@@ -1678,7 +1679,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportPageFigure: 'The figure above.',
         reportPageTable: 'Every value of the figure’s lines.',
         reportPageCsv: 'The recordings and what each is compared with, as a table.',
-        reportPageDefinitions: 'What the comparison is of, for a program to read.',
+        reportPageDefinitions: 'What the comparison is of, with notes for whoever repeats it.',
+        reportPageManifest: 'The conditions for a program or an AI agent to read. Its name and keys are the same in every language.',
         reportPageMade: 'Written {when} by WaveGaze.',
         stepRegion: 'Region',
         stepAll: 'all',
@@ -2455,7 +2457,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintTrendBandsSpread: 'Colour each recording\'s bands by how far they are from the median of the recordings shown, and list the recordings farthest from it',
         trendSpreadName: '{name} − median',
         trendSpreadPair: 'Recording − median',
-        trendUsual: 'Median = for each band, of the {n} recordings shown (of those that have the band). Red: above the median; blue: below; grey: no recording, or no level in that band.',
+        trendUsual: 'Median: for each band, over the {n} recordings shown (of those that have the band). Red: above the median; blue: below; grey: no recording, or no level in that band.',
         trendFarTitle: 'Farthest from the median',
         trendFarHow: 'distance = root mean square over the bands of the difference from the median · top {shown} of {n}',
         trendFarRecording: 'Recording',
@@ -2953,7 +2955,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportPageFigure: '上の図。',
         reportPageTable: '図の線のすべての値。',
         reportPageCsv: '録音と、それぞれの比べる相手の表。',
-        reportPageDefinitions: '何を比べたか（プログラムで読むため）。',
+        reportPageDefinitions: '何を比べたかと、計算し直すときの注意。',
+        reportPageManifest: 'プログラムや AI が読むための条件。名前と項目名は、どの言語でも同じです。',
         reportPageMade: 'WaveGaze が {when} に作成。',
         stepRegion: '区間',
         stepAll: '全体',
@@ -3730,7 +3733,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintTrendBandsSpread: '録音の帯ごとに、表示中の録音の中央値からどれだけ離れているかを色で示し、中央値から遠い録音を並べます',
         trendSpreadName: '{name} 中央値との差',
         trendSpreadPair: '録音 − 中央値',
-        trendUsual: '中央値 = 表示中の録音 {n} 本の、帯ごとの中央値（その帯の値がある録音だけ）。赤 = 中央値より大きい、青 = 小さい、灰色 = 録音か、その帯の値がない。',
+        trendUsual: '中央値は、表示中の録音 {n} 本から帯ごとに取る（その帯の値がある録音だけ）。赤 = 中央値より高い、青 = 低い、灰色 = 録音か、その帯の値がない。',
         trendFarTitle: '中央値から遠い順',
         trendFarHow: '遠さ = 帯ごとの中央値との差の二乗平均平方根 (RMS) · {n} 本の上位 {shown}',
         trendFarRecording: '録音',

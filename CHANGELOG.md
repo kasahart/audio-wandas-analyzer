@@ -2,6 +2,12 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**New**
+
+- The folder Compare exports holds one more file, `wavegaze-compare.json`, with the conditions of the comparison for a script or an AI agent to read: the recordings with a hash of their content, their calibration and time offsets, the base, the region, the steps, what is left out, and the versions of the app and wandas. Its name and keys are the same in every language (#1396).
+
 ## 0.5.0
 
 **New**

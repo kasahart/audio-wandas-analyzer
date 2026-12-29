@@ -25,7 +25,7 @@
 | ペアの図の見出し (`pair-view`) | `webview/runtime/compare/pairSpectrumPanel.ts:writeHeader` | 1 | 0 |
 | 入口の表（CSV の列、ファイルの情報の列、見出しの数） (`entry-table`) | `webview/runtime/entry/entryTableHtml.ts:datasetRowsHtml` | 2 | 0 |
 | 推移の「中央値から遠い順」の一覧と、中央値の説明 (`trend-far`) | `webview/runtime/trend/trendPanel.ts:farTable`<br>`webview/runtime/trend/trendPanel.ts:showSpread` | 4 | 0 |
-| レポートのフォルダ（報告.csv・定義.json は言葉だけ。図は比較台の図の書き出し） (`report-files`) | `webview/runtime/compare/compareReport.ts:reportCsv` | 3 | 0 |
+| レポートのフォルダ（報告.csv・定義.json は言葉だけ。図は比較台の図の書き出し） (`report-files`) | `webview/runtime/compare/compareReport.ts:reportCsv` | 4 | 0 |
 | 解析レポート（Markdown） (`analysis-report`) | `shared/report/analysisReport.ts:buildMarkdownReport` | 1 | 0 |
 
 ## トラックの見出しとツールバーの数（カーソルの時刻、ずらし、ピーク、解析窓）
@@ -80,6 +80,7 @@
 | 書き出し | 報告.csv（録音、条件、区間、基準の録音、チャンネル、表に出している値、メモ、基準の定義） | `webview/runtime/compare/compareReport.ts:reportCsv`<br>`webview/runtime/common/reportRow.ts:regionCells` | 利用者の値・メタデータ：入口の表の言葉（録音の名前、CSV のセル、メモ、基準の定義）と利用者の区間。区間は秒で、端が同じ字にならない桁まで書く。解析の値は書かない。 | `benchReport.test.ts` › 報告.csv has one row per compared slot, in words only: the recording, its conditions, the region, its base and its memo<br>`benchReport.test.ts` › with no figure on show a report is of words only: its files are 報告.csv, the Recipe and 定義.json<br>`entryBase.test.ts` › a region is written as two cells in seconds, finer where its ends would read alike; the whole file as two empty cells |  |
 | 書き出し | 図.png と 図.csv（比較台に出ている図。線の段のすべての答え）と、定義.json のデータの id | `webview/runtime/compare/compareReport.ts:reportFiles`<br>`figures/service.py:export` | 全データ：図のサービスが、画面の絵と同じデータの id の答えから、間引かない表を返す。PNG は同じ図の宣言を決まった大きさで描いたもの。webview は受け取った字とバイトをファイルにするだけ。 | `benchReport.test.ts` › the figure on show goes into the report as it was handed over: its PNG, the table of its lines, and its data id in 定義.json<br>`benchReport.test.ts` › the module that writes a report makes no number: it reaches no answer, no figure and no canvas<br>◆ `test_figures_service.py` › test_export_has_the_draws_data_id_and_every_point_unthinned_and_refuses_another_id |  |
 | 書き出し | 0-結果.html（結論の文、図、録音と基準、区間、手順、校正、メモ、ほかのファイルの役目） | `webview/runtime/compare/reportPage.ts:reportPageHtml` | 利用者の値・メタデータ：結論の文は「重ねる」のいちばん上の行の字をそのまま、図は図.png と同じバイト、録音と区間は報告.csv と同じ言葉。このモジュールは数を作らない。 | `benchReport.test.ts` › the first file to open is one page: Compare's own sentence, the figure in it, what it is of, and which files repeat the calculation; with no words of Compare the folder is as it was (#1131) |  |
+| 書き出し | wavegaze-compare.json（プログラムが読む条件: 録音と中身のハッシュ、校正、基準、区間、手順、版） | `webview/runtime/compare/compareManifest.ts:compareManifest` | 利用者の値・メタデータ：比較台が持つ各録音の scan の答え（中身のハッシュ、長さ、校正の状態、単位と基準値）と、入口の表の言葉、利用者の区間と手順を写す。解析の値は書かない。このモジュールは数を作らない。 | `benchReport.test.ts` › wavegaze-compare.json says the comparison for a program: the same in every language but for the other files' names (#1396)<br>`benchReport.test.ts` › wavegaze-compare.json against one recording, with nothing analysed yet: slot 0 is the base, its files say which Recipe to run, and the rest of the folder is as it was (#1396) |  |
 
 ## 解析レポート（Markdown）
 

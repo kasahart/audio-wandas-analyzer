@@ -3266,6 +3266,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "calibrated"
                     ]
                 },
+                "base": {
+                    "$ref": "#/$defs/ScanInput"
+                },
                 "region": {
                     "anyOf": [
                         {
@@ -5447,6 +5450,7 @@ export interface ScanInput {
     channelCalibration?: ("uncalibrated" | "calibrated")[];
     sourceContentId?: string;
     baseCalibrationStatus?: "uncalibrated" | "calibrated";
+    base?: ScanInput;
     region?: ScanRegion | null;
 }
 

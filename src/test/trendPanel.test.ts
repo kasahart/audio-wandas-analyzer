@@ -351,9 +351,9 @@ test('the band pictures switch to each recording\'s difference from the usual: t
     assert.deepEqual(farCells(spread.farthest[0]), ['m_20260306.wav', '20260306 06:00:00', '12.0 dB', '1.25 kHz +12.3 dB'], `${FIX}: farCells`);
     assert.deepEqual(farCells(spread.farthest[1]).slice(2), ['0.4 dB', '31.5 Hz −0.6 dB']);
     // Rule (Taro, #954): the screen says what the usual is.
-    assert.equal(usualText(STR, [image]), 'Median = for each band, of the 6 recordings shown (of those that have the band). Red: above the median; blue: below; grey: no recording, or no level in that band.');
+    assert.equal(usualText(STR, [image]), 'Median: for each band, over the 6 recordings shown (of those that have the band). Red: above the median; blue: below; grey: no recording, or no level in that band.');
     assert.equal(usualText(STR, [{ ...image, spread: { usualOf: 2, farthest: [] } }]), '', 'no differences kept, no usual to say');
-    assert.match(usualText(STR, [image, { ...image, channel: 1, spread: { ...spread, usualOf: 4 } }]), /of the ch1: 6 \/ ch2: 4 recordings/u, `${FIX}: usualText names the channel of each count where they differ`);
+    assert.match(usualText(STR, [image, { ...image, channel: 1, spread: { ...spread, usualOf: 4 } }]), /over the ch1: 6 \/ ch2: 4 recordings/u, `${FIX}: usualText names the channel of each count where they differ`);
     // The switch keeps the zoom: the same images, as their differences, are in the same places.
     assert.deepEqual(trendImages([image], 'spread').map(item => item.of), trendImages([image]).map(item => item.of), 'Fix: src/webview/screens/trendFigure.ts trendImages `of`');
     // As lanes: the same place, the key of the differences under "spread"; an image with none keeps its levels.
@@ -370,7 +370,7 @@ test('the band pictures switch to each recording\'s difference from the usual: t
     p.click('trend-bands-spread');
     const shown = p.trend.inspect();
     assert.equal(shown.bands, 'spread');
-    assert.match(shown.usual, /of the 6 recordings/u);
+    assert.match(shown.usual, /over the 6 recordings/u);
     assert.deepEqual(shown.far.map(row => row[0]), ['m_20260306.wav', 'm_20260301.wav']);
     assert.equal(p.screen.querySelector('[data-action="trend-bands-spread"]')!.getAttribute('aria-pressed'), 'true');
     p.click('trend-bands-level');
