@@ -10,8 +10,6 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  # To start CI on the branch: a pull request opened with this token starts no workflow by itself.
-  actions: write
 
 concurrency:
   group: python-pins
@@ -46,7 +44,11 @@ jobs:
             exit 0
           fi
           title="Move the Python pins to their newest versions"
+          # CI of a pull request opened with this token waits for a click. A run started from here (gh workflow run) would
+          # not do instead: main's protection counts only the pull request's own checks.
           {
+            echo "**Before merging:** press **Approve and run workflows** at the bottom of this pull request, again each time the job updates it. Its checks start only then, and main asks for them."
+            echo
             echo "Made by the weekly job \`python-pins.yml\` with \`node scripts/update-python-pins.mjs --upgrade\`."
             echo
             echo "The job makes this branch anew from main each week: a commit added to it is lost. Fix a pin that does not work in \`pyproject.toml\` on main."
@@ -69,4 +71,3 @@ jobs:
             echo "::error::The branch $BRANCH is pushed, the pull request is not open. If GitHub Actions is not permitted to create pull requests, turn it on: Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests."
             exit 1
           fi
-          gh workflow run ci.yml --ref "$BRANCH"
