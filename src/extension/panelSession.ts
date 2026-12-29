@@ -72,10 +72,10 @@ export class PanelSession<P extends PanelPort = PanelPort> {
         }
     }
 
-    /** Whether a file's cached analysis is of this calibration revision and made under `under`; one that is not is let go. */
+    /** Whether a file's cached analysis is of this calibration revision and made under `under`; one that is not, or that only says Python was not ready, is let go. */
     hasCachedResult(filePath: string, expectedAnalysisRevision: number, under: string): boolean {
         if (this.directorySelection === null) return false;
-        if (!this.cached.wanted(filePath, madeUnder(under, expectedAnalysisRevision))) return true;
+        if (!this.cached.wanted(filePath, madeUnder(under, expectedAnalysisRevision)) && !this.cached.get(filePath)?.pythonNotReady) return true;
         this.cached.delete(filePath);
         return false;
     }

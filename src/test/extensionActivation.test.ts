@@ -48,6 +48,7 @@ function loadActivation(options: {
         openedTargets: [] as string[],
         openedCsvs: [] as Array<{ name: string; text: string } | undefined>,
         openedAgain: 0,
+        readAgain: 0,
         openedOpenings: [] as Array<SampleOpeningMessage | undefined>,
         informations: [] as string[],
         externals: [] as string[],
@@ -158,6 +159,7 @@ function loadActivation(options: {
                 PanelController: class {
                     constructor(_context: unknown, _backend: unknown, analysis: PanelAnalysisStub) { state.panelAnalysis = analysis; }
                     async openAgain(): Promise<void> { state.openedAgain += 1; }
+                    async readWhatPythonCouldNot(): Promise<void> { state.readAgain += 1; }
                     async analyzeTarget(uri: { fsPath: string }, _panel?: unknown, options?: { folderCsv?: { name: string; text: string }; sampleOpening?: SampleOpeningMessage }): Promise<void> { state.openedTargets.push(uri.fsPath); state.openedCsvs.push(options?.folderCsv); state.openedOpenings.push(options?.sampleOpening); }
                     dispose(): void {}
                 },
@@ -529,11 +531,12 @@ test('the pages opened before Python had its packages are opened again the first
         await settle();
         assert.equal(harness.state.openedAgain, 1);
 
-        // A later fault and its repair leave the pages as the user has them.
+        // A later fault and its repair leave the pages as the user has them; only what was asked for meanwhile is read.
+        assert.equal(harness.state.readAgain, 0);
         harness.listeners.environment?.({ status: 'warning' });
         harness.listeners.reselected?.('.venv');
         await settle();
-        assert.equal(harness.state.openedAgain, 1);
+        assert.deepEqual([harness.state.openedAgain, harness.state.readAgain], [1, 1]);
     } finally {
         harness.restore();
     }
