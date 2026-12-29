@@ -59,7 +59,7 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0â
 
 1. Install [Python 3.11+](https://www.python.org/downloads/) and this extension.
 2. Right-click an audio file or folder in the Explorer and choose **Analyze with Audio Analyzer**.
-3. If the Python packages are missing, choose **Create Environment (about 570 MB)**. The extension makes one Python environment in its own storage, once, and uses it for every folder. Uninstalling the extension leaves it there: delete the folder that the setting `audioWandasAnalyzer.pythonCommand` names.
+3. If the Python packages are missing, choose **Create Environment (about 570 MB)**. The extension makes one Python environment in its own storage, once, and uses it for every folder. Uninstalling the extension leaves it there. To remove it, delete the folder named `python-env`; the setting `audioWandasAnalyzer.pythonCommand` shows where it is while this environment is selected.
 
 **Audio Analyzer: Select Python Environment** has the other ways: a `.venv` in the folder you have open, or an environment of your own. Install the packages into your own first:
 
