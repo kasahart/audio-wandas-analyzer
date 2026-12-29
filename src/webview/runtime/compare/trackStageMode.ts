@@ -108,9 +108,9 @@ export interface TrackStageDeps {
     tracks(): StageTrack[];
     /**
      * The files chosen as tracks and how many of them are read (their track in, or failed): until each is, the
-     * comparison has nothing of it to show (the host still reading it, the browser build's Python starting).
+     * comparison has nothing of it to show, and says `text` (being read; the Python packages missing).
      */
-    tracksRead?(): { read: number; total: number };
+    tracksRead?(): { read: number; total: number; text?: string };
     /** What is compared: the recordings in their slots, the one compared now, whether the base is the group's, and the region. */
     comparison: ComparisonState;
     /** The base of a compared file and its name. */
@@ -1084,7 +1084,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // recording too short): said with why, not that the step cannot be drawn.
             const refusedFile = !picture && !waiting ? files.find(path => lasting(specFor(path), path)) : undefined;
             say(waiting ? pending?.label ?? ''
-                : reading ? strings.tracksReading.replace('{done}', String(reading.read)).replace('{n}', String(reading.total))
+                : reading ? reading.text ?? strings.tracksReading.replace('{done}', String(reading.read)).replace('{n}', String(reading.total))
                 : refusedFile !== undefined ? nothingComputedText(strings, source.failure(specFor(refusedFile), refusedFile)) : emptyStageText(strings, picture));
         }
         // Under a trigger's events (or the word that there are none yet): each recording as the trigger takes it.

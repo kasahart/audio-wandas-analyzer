@@ -592,6 +592,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return;
         }
         sources.showPython(pythonEnvironmentStateFromMessage(msg));
+        if (stageMode?.active()) stageMode.paint();
     });
     testBridge.onActions(function (msg) {
         try {
@@ -885,7 +886,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         recipeChanged: recipe => steps.edit(recipe),
         tracks: compared.lines,
         // A file chosen is read once its track is in (or failed): the host answers each analysis with it.
-        tracksRead: () => selection.readProgress(tracks.isTrack),
+        tracksRead: () => ({ ...selection.readProgress(tracks.isTrack), text: sources.emptyText() }),
         sampleRate: compared.rate,
         fastestRate: compared.fastest,
         // A file's pictures are of its version and calibration (the track's analysis; the host's word of a change): a change asks them again.

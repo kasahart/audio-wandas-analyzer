@@ -57,6 +57,7 @@ function loadActivation(options: {
         tabs?: Listener;
         environment?: Listener;
         reselected?: Listener<string>;
+        installing?: Listener<void>;
         trustGranted?: Listener;
         welcomeVisibility?: Listener<{ visible: boolean }>;
     } = {};
@@ -215,6 +216,11 @@ function loadActivation(options: {
                     }
                     onDidChangeDefaultInterpreter() { return { dispose() {} }; }
                     setStatusBarNormal(): void { listeners.environment?.({}); }
+                    backendStarted(): void { listeners.environment?.({}); }
+                    onInstallingPackages(listener: Listener<void>) {
+                        listeners.installing = listener;
+                        return { dispose() {} };
+                    }
                     setStatusBarWarning(): void {}
                 },
                 setStatusBarImporting: () => {},
@@ -400,6 +406,18 @@ function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
     const promise = new Promise<T>((done) => { resolve = done; });
     return { promise, resolve };
 }
+
+test('packages installed into the interpreter in use stop the backend that runs with the older ones (#1371)', () => {
+    const harness = loadActivation();
+    try {
+        harness.activate();
+        const before = harness.state.backendDisposeCalls;
+        harness.listeners.installing?.();
+        assert.equal(harness.state.backendDisposeCalls, before + 1);
+    } finally {
+        harness.restore();
+    }
+});
 
 test('analysis waits for the dependency check (and install) before starting the backend', async () => {
     const check = deferred<boolean>();

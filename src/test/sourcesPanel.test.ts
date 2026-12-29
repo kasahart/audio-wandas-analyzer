@@ -84,6 +84,20 @@ test('where no track is, the page says why: the files are read, none is chosen, 
     assert.equal(document.querySelector('#empty-state p')!.textContent, strings.tracksReading.replace('{done}', '0').replace('{n}', '1'));
 });
 
+test('a recording chosen while the Python packages are missing says so, not that it is being read, until they are there (#1371)', () => {
+    const { panel, selection, document } = mount({ ready: () => false });
+    const said = (): string | null => document.querySelector('#empty-state p')!.textContent;
+    const python = { pythonCommand: '.venv', tooltip: 'wandas is too old' };
+    panel.showPython({ ...python, status: 'warning' });
+    assert.equal(said(), strings.emptyNoTracks);
+    selection.add('/a.wav');
+    selection.nextRequest('session', false);
+    panel.listed();
+    assert.equal(said(), strings.analysisPythonNotReady);
+    panel.showPython({ ...python, status: 'normal' });
+    assert.equal(said(), strings.tracksReading.replace('{done}', '0').replace('{n}', '1'));
+});
+
 test('the buttons over the list do what they name, a sample set not known is the first one', () => {
     const { panel, done, document } = mount();
     document.querySelector<HTMLElement>('[data-action="open-samples"][data-sample-set="monitor"]')!.click();

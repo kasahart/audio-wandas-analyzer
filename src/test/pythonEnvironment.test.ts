@@ -1508,6 +1508,32 @@ test('the dependency check tells a newer wandas from an older or missing one', a
     }
 });
 
+test('a backend that starts with packages too old leaves the warning, until they are installed (#1371)', async () => {
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
+        warningAnswers: [undefined, 'Install'],
+        spawnImpl: (...spawnArgs: unknown[]) => fakeProcess((proc) => {
+            if ((spawnArgs[1] as string[])[0] === '-c') { proc.stdout.emit('data', Buffer.from(checkOutput(['wandas>=0.16.0']))); }
+            proc.emit('close', 0);
+        }),
+    });
+    const item = statusItem();
+    let installing = 0;
+    pythonEnvironment.onInstallingPackages(() => { installing += 1; });
+    try {
+        // The notification closed without an answer; listing the folder starts the backend with the old wandas.
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', item as never), false);
+        pythonEnvironment.backendStarted(item as never);
+        assert.equal(item.text, 'Python: python3 $(warning)', 'Fix: PythonEnvironment.backendStarted');
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', item as never), true);
+        assert.equal(installing, 2, 'the backend stops before and after');
+        pythonEnvironment.setStatusBarWarning(item as never, 'python3', 'stopped');
+        pythonEnvironment.backendStarted(item as never);
+        assert.equal(item.text, 'Python: python3');
+    } finally {
+        restore();
+    }
+});
+
 test('an environment without pip gets Python\'s own once, and the install is started again', async () => {
     for (const [ensured, sequence, expected] of [
         [0, ['pip', 'ensurepip', 'pip'], true],

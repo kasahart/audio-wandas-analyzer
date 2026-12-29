@@ -60,6 +60,7 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
     // their way, so the hint is not to choose them (#853).
     function emptyText(): string {
         const { read, total } = selection.readProgress(deps.ready);
+        if (read < total && python?.status === 'warning') return strings.analysisPythonNotReady;
         if (read < total) return strings.tracksReading.replace('{done}', String(read)).replace('{n}', String(total));
         return selection.listedCount || !deps.emptyMessage ? strings.emptyNoTracks : deps.emptyMessage;
     }
@@ -176,6 +177,11 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
             setHint(button, tooltip);
             button.classList.toggle('is-warning', warning);
         }
+        sayEmpty();
+    }
+    function sayEmpty(): void {
+        const empty = document.querySelector('#empty-state p');
+        if (empty) empty.textContent = emptyText();
     }
 
     return {
@@ -191,8 +197,7 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
             const layoutClasses = requiredElementById(document, 'directory-selection-layout').classList;
             layoutClasses.toggle('is-empty', !selection.listedCount);
             layoutClasses.toggle('lists-nothing', selection.listsNothing);
-            const empty = document.querySelector('#empty-state p');
-            if (empty) empty.textContent = emptyText();
+            sayEmpty();
             countListed();
             if (first) offer();
         },

@@ -408,6 +408,14 @@ export class PythonEnvironment implements vscode.Disposable {
     private latestDependencyCheckRequestId = 0;
     /** This window waits for another that works on the shared environment (useSharedWhenReady). */
     private waitingForShared = false;
+    /** The interpreter in use runs, and lacks packages (or has them too old): the last check said so and none was installed since. */
+    private packagesMissing = false;
+    private readonly installingEmitter = new vscode.EventEmitter<void>();
+    /**
+     * Fires before and after packages are installed into the interpreter in use: a backend started with the packages it
+     * had must stop, as it holds the old ones (and, on Windows, their files).
+     */
+    readonly onInstallingPackages = this.installingEmitter.event;
     /** The candidate the last check found running, for the selection it was found for (getPythonCommand). */
     private found: { selection: string; candidate: PythonInvocation } | undefined;
     readonly onDidChangePythonEnvironmentState = this.pythonEnvironmentStateEmitter.event;
@@ -541,6 +549,11 @@ export class PythonEnvironment implements vscode.Disposable {
         item.backgroundColor = undefined;
         this.currentPythonEnvironmentState = { pythonCommand, status: 'normal', tooltip };
         this.pythonEnvironmentStateEmitter.fire(this.currentPythonEnvironmentState);
+    }
+
+    /** The backend started: normal, unless the packages are still to be installed (it runs with older ones, and no recording is read). */
+    backendStarted(item: vscode.StatusBarItem): void {
+        if (!this.packagesMissing) { this.setStatusBarNormal(item, this.interpreterLabel()); }
     }
 
     setStatusBarWarning(
@@ -709,6 +722,7 @@ export class PythonEnvironment implements vscode.Disposable {
                 return false;
             }
             this.logProbeFailures(failures);
+            this.packagesMissing = !!found && found.result.missingPackages.length > 0;
             if (!found) {
                 this.found = undefined;
                 throw new NoPythonRunsError(failures.map(failure => ({ label: this.startedAs(failure.candidate), error: failure.error })));
@@ -885,10 +899,13 @@ export class PythonEnvironment implements vscode.Disposable {
         }
 
         try {
+            this.installingEmitter.fire();
             await this.installPackages(python, missingPackages);
+            this.installingEmitter.fire();
             if (!isLatestRequest()) {
                 return false;
             }
+            this.packagesMissing = false;
             this.setStatusBarNormal(statusBarItem, pythonCommand);
             void showInformation(text.pyInstallSucceeded);
             return true;
