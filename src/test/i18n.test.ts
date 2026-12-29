@@ -122,9 +122,13 @@ test('one thing has one name in Japanese, and a track is taken off (外す), nev
         [/フォロー/u, '追いかける, as on the button'],
         [/エクスポート|出力(?:を開始|失敗|フォルダ)|として出力/u, '書き出し'],
         [/ブラウザ(?!ー)/u, 'ブラウザー'],
+        [/フォルダー/u, 'フォルダ'],
     ];
     for (const [key, said] of Object.entries(getStrings('ja'))) {
         if (typeof said !== 'string') continue;
         for (const [other, word] of instead) assert.doesNotMatch(said, other, `${key}: Rule: one thing has one name (docs/design-spec.md D18). Fix: src/shared/i18n/strings.ts: write ${word}`);
     }
+    // Help calls a button what is written on it.
+    const ja = getStrings('ja');
+    for (const [said, button] of [[ja.helpRowDrag, ja.btnZoomDrag], [ja.helpRowFollowCursor, ja.playModeFollow]]) assert.ok(said.includes(`「${button}」`), `${said}: Rule: Help names a button by its words. Fix: src/shared/i18n/strings.ts: write 「${button}」`);
 });
