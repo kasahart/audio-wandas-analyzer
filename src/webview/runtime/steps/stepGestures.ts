@@ -73,6 +73,9 @@ export function attachStepGrip(element: HTMLElement, view: Pick<Window, 'addEven
         view.setTimeout(released, 0);
     };
     element.addEventListener('pointerdown', event => { if (event.button === 0 && (event.target as HTMLElement).closest('.step-chip, button')) grip = 'pressed'; });
+    // A button pressed with Space clicks at the key's release, too.
+    element.addEventListener('keydown', event => { if (event.key === ' ' && (event.target as HTMLElement).closest('button')) grip = 'pressed'; });
+    view.addEventListener('keyup', event => { if (event.key === ' ' && grip === 'pressed') release(); }, true);
     element.addEventListener('dragstart', () => { if (grip === 'pressed') grip = 'moving'; });
     // (The browser cancels the pointer as a drag begins: that one goes on until its drop or its end.)
     view.addEventListener('pointercancel', () => { if (grip === 'pressed') release(); });
