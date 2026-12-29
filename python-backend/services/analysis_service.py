@@ -1216,7 +1216,7 @@ class AnalysisService:
         range_frame = cached.frame[:, start_sample:end_sample]
         data = channels_first(range_frame.data, cached.frame.n_channels, frame_count).T
         return {
-            **_wav(data, sample_rate, "PCM_16", wav_path),
+            **_wav(data, sample_rate, cached.region_subtype, wav_path),
             "sampleRate": sample_rate,
             "startSeconds": start_sample / float(cached.frame.sampling_rate),
             "durationSeconds": frame_count / float(cached.frame.sampling_rate),
