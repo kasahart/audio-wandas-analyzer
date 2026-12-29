@@ -110,8 +110,9 @@ export class CalibrationStore {
     }
 
     /**
-     * Fires with a file's canonical key when {@link applies} changed because a read of the file named another content
-     * (#901): no value changed, so nothing is analysed again; only the folder table's mark follows.
+     * Fires with a file's canonical key when {@link applied} changed because a read of the file named another content
+     * (#901) or gave an older calibration its content (#1348): no value changed, so nothing is analysed again; only the
+     * folder table's mark, and the calibrations an export takes from it, follow.
      */
     onDidChangeApplied(listener: (filePath: string) => void): vscode.Disposable {
         this.appliedListeners.add(listener);
@@ -143,10 +144,10 @@ export class CalibrationStore {
      */
     async contentRead(filePath: string, applied: CalibrationProfile | undefined, sourceContentId: string): Promise<void> {
         const key = calibrationFileKey(filePath);
-        const before = this.applies(key).join();
+        const before = JSON.stringify(this.applied(key));
         this.readContent.set(key, sourceContentId);
         if (applied) await this.bindContent(key, applied, sourceContentId);
-        if (this.applies(key).join() !== before) {
+        if (JSON.stringify(this.applied(key)) !== before) {
             for (const listener of this.appliedListeners) listener(key);
         }
     }

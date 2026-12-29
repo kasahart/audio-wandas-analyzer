@@ -921,15 +921,19 @@ test('the folder table marks a file calibrated only while its stored calibration
     await store.contentRead(filePath, legacy, 'sha256:first');
     assert.equal(store.profile(filePath)?.channels[0].sourceContentId, 'sha256:first');
     assert.deepEqual(store.applies(filePath), [0]);
-    assert.deepEqual(changed, []);
+    const key = calibrationStore.calibrationFileKey(filePath);
+    assert.deepEqual(changed, [key], 'Rule: an export names the content a calibration belongs to, also one just bound to it (#1348). Fix: CalibrationStore.contentRead compares applied(), not the channels alone');
+    assert.equal(store.applied(filePath)[0].sourceContentId, 'sha256:first');
+    await store.contentRead(filePath, store.profile(filePath), 'sha256:first');
+    assert.equal(changed.length, 1, 'bound already: nothing to tell');
     // The file is replaced: the next read names other content, so the mark says uncalibrated, once, with nothing analysed again.
     const bound = store.profile(filePath)!;
     await store.contentRead(filePath, bound, 'sha256:replaced');
     assert.deepEqual(store.applies(filePath), [],
         'Rule: the folder table\'s calibrated mark follows what applies to the file as read, not "a profile is stored" (#901 item 3). Fix: CalibrationStore.applies compares each calibrated channel\'s sourceContentId with the content last read');
-    assert.deepEqual(changed, [calibrationStore.calibrationFileKey(filePath)], 'Fix: CalibrationStore.contentRead fires onDidChangeApplied when applies() changes');
+    assert.deepEqual(changed, [key, key], 'Fix: CalibrationStore.contentRead fires onDidChangeApplied when applied() changes');
     await store.contentRead(filePath, bound, 'sha256:replaced');
-    assert.equal(changed.length, 1, 'the same content read again changes nothing');
+    assert.equal(changed.length, 2, 'the same content read again changes nothing');
     assert.deepEqual(events, [], 'a read changes no value: no change event, nothing analysed again');
     // One channel confirmed again for the new content applies; one only of the old content does not.
     stored[storageKey] = { [filePath]: { schemaVersion: 1, channels: [calibrated(0, 'sha256:first'), calibrated(1, 'sha256:replaced')] } };
