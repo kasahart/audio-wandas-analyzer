@@ -184,6 +184,9 @@ export interface UiStrings {
     rowTooLarge: string;
     /** A row's spectrogram lane of a recording shorter than the STFT's window (the FFT size was set for longer ones). */
     rowTooShort: string;
+    /** A row's spectrogram lane whose STFT, with the settings given in ⚙, does not fit in the memory: what to choose. */
+    rowNoMemory: string;
+    rowNoMemoryOverlap: string;
     /** A row's picture the figure service could not draw, in the rows' shared readout. */
     rowDrawFailed: string;
     reanalyzeChanged: string;
@@ -1525,7 +1528,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserPythonStopped: 'Python: stopped (restarts when needed)',
         browserCleared: 'Worker cleared; audio memory released. Add short files.',
         browserRemoved: 'All tracks removed; audio memory released. Add short files.',
-        browserExported: 'Selected regions exported as PCM16 WAV.',
+        browserExported: 'Selected regions exported as WAV.',
         browserFolderOpened: 'Opened a folder with {count} readable files. Give files a role (0–3 on a row) or click ☐ on a row to show them as tracks.',
         browserDropNoWav: 'Drop audio or CSV files to add them as tracks; use Open Folder for folders.',
         browserUnavailable: 'Only in the VS Code version: not available in the browser.',
@@ -1588,6 +1591,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sourceChangedLane: 'The file changed after it was analysed',
         rowTooLarge: 'Not enough memory and disk space to draw this',
         rowTooShort: 'Shorter than the FFT size: choose a smaller one (⚙)',
+        rowNoMemory: 'Not enough memory for these settings: use the default analysis (⚙)',
+        rowNoMemoryOverlap: 'Not enough memory for these settings: use an overlap of {overlap}% (⚙)',
         rowDrawFailed: '— (could not be drawn)',
         reanalyzeChanged: 'Analyse again',
         reanalyzeChangedHint: 'The file changed on disk after it was analysed: analyse the tracks again',
@@ -2798,7 +2803,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserPythonStopped: 'Python: 停止中（必要になると再起動）',
         browserCleared: 'Workerを終了し、音声メモリを解放しました。短いファイルを追加できます。',
         browserRemoved: '全トラックを削除し、音声メモリを解放しました。',
-        browserExported: '選択区間をPCM16 WAVで書き出しました。',
+        browserExported: '選択区間を WAV で書き出しました。',
         browserFolderOpened: '読み込めるファイルを{count}件含むフォルダを開きました。行の 0〜3 で役割を付けるか、行の ☐ でトラックとして表示します。',
         browserDropNoWav: 'ドロップできるのは音声ファイルとCSVです。フォルダは「フォルダを開く」から開いてください。',
         browserUnavailable: 'VS Code 版だけの機能です（ブラウザ版では使えません）。',
@@ -2861,6 +2866,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sourceChangedLane: 'ファイルが解析の後に変わりました',
         rowTooLarge: 'メモリとディスクの空きが足りず、描けません',
         rowTooShort: 'FFT サイズより短い録音です。小さいサイズを選んでください（⚙）',
+        rowNoMemory: 'この設定ではメモリが足りません。既定の解析設定を使ってください（⚙）',
+        rowNoMemoryOverlap: 'この設定ではメモリが足りません。重なり率 {overlap}% を使ってください（⚙）',
         rowDrawFailed: '—（描けませんでした）',
         reanalyzeChanged: '解析し直す',
         reanalyzeChangedHint: 'ファイルが解析の後に書き換えられました。トラックを解析し直します',

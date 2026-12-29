@@ -73,9 +73,14 @@ class UnreadableFileError(InputError):
 
 
 class MemoryBudgetError(InputError):
-    """The request would exceed a memory budget."""
+    """The request would exceed a memory budget. ``fitting_overlap``: of an STFT, the largest overlap [%] that would
+    fit; None where none does."""
 
     kind = OUT_OF_MEMORY
+
+    def __init__(self, message: str, fitting_overlap: int | None = None) -> None:
+        super().__init__(message)
+        self.fitting_overlap = fitting_overlap
 
 
 def _raised_in(error: BaseException, modules: tuple[str, ...]) -> bool:

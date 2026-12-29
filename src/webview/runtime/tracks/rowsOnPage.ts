@@ -1,5 +1,6 @@
 /** The rows on the page: their Figures shown at the lanes' heights, and what a row says of itself and of the pointer on it. */
-import type { UiStrings } from '../../../shared/i18n/strings';
+import { STFT_OVERLAP_PERCENT_OPTIONS } from '../../../shared/analysis/analysisTypes';
+import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 import type { ScreenRow, TrackRowsScreen, TrackRowsScreenDeps } from '../../screens/trackRowsScreen';
 import { paintOverPlots } from '../common/canvasOverlays';
 import type { createFrameControlsBox } from './frameControlsBox';
@@ -35,6 +36,11 @@ export function showRowFigures({ document, window, shown, rows, controls }: Rows
 export function rowSays(strings: UiStrings, ...[said, reason, row]: Parameters<TrackRowsScreenDeps['says']>): string {
     if ((row as Pick<ScreenRow, 'changed'>).changed) return strings.sourceChangedLane;
     if (said === 'failed') return spectrogramFailureText(strings, reason ?? '');
+    if (said === 'no-memory') {
+        // Of the overlaps ⚙ offers, the largest that fits; where none does, the automatic settings do.
+        const overlap = STFT_OVERLAP_PERCENT_OPTIONS.filter(percent => percent <= Number(reason ?? -1)).at(-1);
+        return overlap === undefined ? strings.rowNoMemory : fillTemplate(strings.rowNoMemoryOverlap, { overlap });
+    }
     return said === 'too-large' ? strings.rowTooLarge : said === 'too-short' ? strings.rowTooShort : strings.spectrogramLoading;
 }
 

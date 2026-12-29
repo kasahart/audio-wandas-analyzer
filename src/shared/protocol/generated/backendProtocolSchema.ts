@@ -670,8 +670,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "noLevels": {
                     "type": "string",
                     "enum": [
-                        "too-short"
+                        "too-short",
+                        "no-memory"
                     ]
+                },
+                "fittingOverlapPercent": {
+                    "type": "integer"
                 },
                 "calibrationSignature": {
                     "type": "string"
@@ -4844,7 +4848,8 @@ export interface TrackAnswersResult {
     windowSize: number;
     hopSize: number;
     windowed: boolean;
-    noLevels?: "too-short";
+    noLevels?: "too-short" | "no-memory";
+    fittingOverlapPercent?: number;
     calibrationSignature: string;
     analysisRevision: number;
     sourceVersion: string;
