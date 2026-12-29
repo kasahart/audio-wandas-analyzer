@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import * as os from 'node:os';
 import * as path from 'node:path';
 import test, { after } from 'node:test';
+import { testPythonCommand } from './helpers/python';
 
 // These tests decide which interpreter is offered, and an activated virtual environment (VIRTUAL_ENV) is one of the
 // candidates. The developer's own, or CI's, must not reach them: each test that needs one sets VIRTUAL_ENV itself and
@@ -1245,7 +1246,7 @@ test('checkAndPromptInstallDependencies swallows a fault of its own flow and sho
 // The platform is injected and spawn is a fake, so each OS's rule runs on any host.
 
 /** A spawn that records each start and answers it by its program: ENOENT, a failed run, or a clean check. */
-function fakeSpawn(answers: Record<string, 'missing' | { exit: number; stderr: string } | 'runs'>) {
+function fakeSpawn(answers: Record<string, 'missing' | { exit: number; stderr: string } | { tooOld: string } | 'runs'>) {
     const spawned: Array<{ command: string; args: string[] }> = [];
     const spawnImpl = (...spawnArgs: unknown[]) => {
         const command = String(spawnArgs[0]);
@@ -1259,6 +1260,9 @@ function fakeSpawn(answers: Record<string, 'missing' | { exit: number; stderr: s
                 proc.emit('error', error);
             } else if (answer === 'runs') {
                 proc.stdout.emit('data', Buffer.from(checkOutput([])));
+                proc.emit('close', 0);
+            } else if ('tooOld' in answer) {
+                proc.stdout.emit('data', Buffer.from(`${JSON.stringify(answer)}\n`));
                 proc.emit('close', 0);
             } else {
                 proc.stderr.emit('data', Buffer.from(answer.stderr));
@@ -1338,4 +1342,56 @@ test('when no candidate runs, one message names every candidate with why it fail
             restore();
         }
     }
+});
+
+test('a Python older than the backend needs is named with both versions and gets nothing installed', async () => {
+    const root = makeWorkspace();
+    const { spawned, spawnImpl } = fakeSpawn({ python3: { tooOld: '3.10.12' } });
+    const { pythonEnvironment, warningMessages, warningButtons, errorMessages, restore } = loadPythonEnvironmentModule({ platform: 'linux', workspaceFolderRoot: root, spawnImpl });
+    const item = statusItem();
+    try {
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies(pythonEnvironment.getPythonCandidates(), item as never), false);
+        await settle();
+        assert.deepEqual(warningMessages, ['WaveGaze Audio Analyzer needs Python 3.11 or later. Tried: python3 (Python 3.10.12); python (not found). Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.']);
+        assert.deepEqual(warningButtons, [['Select Environment', 'Try Browser Version', 'Show Log']], 'no Install, and no .venv, which would be made with the same Python');
+        assert.equal(item.tooltip, 'Python 3.11 or later is needed. Click to select an environment.');
+        assert.deepEqual(errorMessages, []);
+        assert.deepEqual(spawned.map(start => start.command), ['python3', 'python'], 'the next interpreter is tried');
+    } finally {
+        restore();
+        rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test('a newer Python after one that is too old is used, without a message', async () => {
+    const { spawnImpl } = fakeSpawn({ python3: { tooOld: '3.9.18' }, python: 'runs' });
+    const { pythonEnvironment, warningMessages, restore } = loadPythonEnvironmentModule({ platform: 'linux', spawnImpl });
+    try {
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies(pythonEnvironment.getPythonCandidates(), statusItem() as never), true);
+        assert.equal(pythonEnvironment.interpreterLabel(), 'python');
+        assert.deepEqual(warningMessages, []);
+    } finally {
+        restore();
+    }
+});
+
+test('the dependency check stops at an old version before it imports anything, and asks for the version pyproject.toml does', async () => {
+    let script = '';
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
+        spawnImpl: (...spawnArgs: unknown[]) => {
+            script = String((spawnArgs[1] as unknown[])[1]);
+            return fakeProcess((proc) => { proc.stdout.emit('data', Buffer.from(checkOutput([]))); proc.emit('close', 0); });
+        },
+    });
+    try { await pythonEnvironment.checkMissingDependencies('python3'); } finally { restore(); }
+    const needed = /requires-python = ">=(\d+)\.(\d+)"/u.exec(readFileSync(path.join(EXTENSION_PATH, 'pyproject.toml'), 'utf8'));
+    assert.ok(needed, 'pyproject.toml must name the Python it needs');
+    assert.ok(script.includes(`sys.version_info < (${needed[1]}, ${needed[2]})`), 'Rule: the extension refuses the Pythons the backend cannot run on. Fix: MINIMUM_PYTHON in src/extension/pythonEnvironment.ts');
+    const python = testPythonCommand();
+    assert.ok(python, 'a Python interpreter (AGENTS.md section 3)');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { spawnSync } = require('node:child_process') as typeof import('node:child_process');
+    const run = spawnSync(python.command, [...python.args, '-c', `import sys\nsys.version_info = (3, 10, 12, 'final', 0)\nsys.modules['importlib'] = None\n${script}`], { encoding: 'utf8' });
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(JSON.parse(run.stdout), { tooOld: '3.10.12' });
 });
