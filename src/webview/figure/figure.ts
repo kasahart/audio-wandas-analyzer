@@ -482,7 +482,7 @@ export function pointMarksOf(points: ReadonlyArray<readonly [number, number] | n
 }
 
 /** Where a Δ of levels is largest, in words: the frequency, the amount without its sign, and whether the compared line is the one above. */
-export interface HeadlinePeak { at: string; amount: string; above: boolean; /** Of a gain (a pair's transfer function), which is no loudness. */ gain: boolean; /** Every recording the Δ is taken of is calibrated (R4). */ calibrated: boolean }
+export interface HeadlinePeak { at: string; amount: string; above: boolean; /** The range across it was looked for in: the one shown. */ range: string; /** Every recording the Δ is taken of is calibrated (R4). */ calibrated: boolean }
 
 /** What the Figure drew and reads now, for tests and the browser checks: places in canvas CSS px. */
 export interface FigureInspection {
@@ -1289,7 +1289,7 @@ export function createFigure(options: FigureOptions): Figure {
         const found = headlinePeak();
         if (!found || found.lane.kind !== 'lines' || found.lane.axis.x !== 'frequency' || !inDb(found.lane.axis) || !found.peak.value) return null;
         const calibrated = lineKeys(found.peak.line).every(key => spec?.keys.find(item => item.key === key)?.calibrated === true);
-        return { at: acrossText(found.lane, found.peak.x, found.peak.xStep), amount: lineValueText(found.lane, found.peak.value).replace(/^[+−]/u, ''), above: found.peak.value > 0, gain: found.lane.axis.of === 'gain', calibrated };
+        return { at: acrossText(found.lane, found.peak.x, found.peak.xStep), amount: lineValueText(found.lane, found.peak.value).replace(/^[+−]/u, ''), above: found.peak.value > 0, range: found.lane.range ? `${frequencyText(found.lane.range.x[0])}–${frequencyText(found.lane.range.x[1])}` : '', calibrated };
     };
     /** The Δ lane's headline (第 5 節 オ): its point in the readout's form, or why there is none. Empty while waiting. */
     const headlineText = (): string => {

@@ -213,16 +213,16 @@ test('two channels of one file in two compared slots are two rows of the report,
 });
 
 test('the first file to open is one page: Compare\'s own sentence, the figure in it, what it is of, and which files repeat the calculation; with no words of Compare the folder is as it was (#1131)', () => {
-    const result = { said: [{ text: 'run<2>', color: '#d4b20f' }, { text: ' is 25.8 dB louder than ' }, { text: 'run1', color: '#3b82f6' }, { text: ' at 3.5 kHz' }], of: 'Not calibrated: no absolute levels. Where the two differ most in: <b>', steps: 'HPF 20 Hz → Average spectrum', calibrated: false };
+    const result = { said: [{ text: 'Largest Δ at 3.5 kHz: ' }, { text: 'run<2>', color: '#d4b20f' }, { text: ' is 25.8 dB higher than ' }, { text: 'run1', color: '#3b82f6' }], of: 'Not calibrated: a different recording gain shows as a difference too. One point of: <b>', steps: 'HPF 20 Hz → Average spectrum', calibrated: false };
     const figure = { dataId: 'd1', png: 'iVBORw0=', table: { header: ['Hz'], rows: [['1']] } };
     const before = reportFiles(reportInput({ figure }), strings).files, { files } = reportFiles(reportInput({ figure, result }), strings);
     assert.deepEqual(files.slice(1), before, 'the files there were are as they were');
     assert.equal(files[0].name, '0-result.html');
     const page = (files[0] as { text: string }).text;
     // Each name is underlined in the colour of its line in the figure.
-    assert.ok(page.includes('<h1><b style="border-color:#d4b20f">run&lt;2&gt;</b> is 25.8 dB louder than <b style="border-color:#3b82f6">run1</b> at 3.5 kHz</h1>'), 'Fix: reportPageHtml in src/webview/runtime/compare/reportPage.ts');
-    assert.ok(page.includes('<title>run&lt;2&gt; is 25.8 dB louder than run1 at 3.5 kHz</title>'));
-    assert.match(page, /<\/h1>\n<p class="warn">Not calibrated: no absolute levels\. Where the two differ most in: &lt;b&gt;<\/p>/u);
+    assert.ok(page.includes('<h1>Largest Δ at 3.5 kHz: <b style="border-color:#d4b20f">run&lt;2&gt;</b> is 25.8 dB higher than <b style="border-color:#3b82f6">run1</b></h1>'), 'Fix: reportPageHtml in src/webview/runtime/compare/reportPage.ts');
+    assert.ok(page.includes('<title>Largest Δ at 3.5 kHz: run&lt;2&gt; is 25.8 dB higher than run1</title>'));
+    assert.match(page, /<\/h1>\n<p class="warn">Not calibrated: a different recording gain shows as a difference too\. One point of: &lt;b&gt;<\/p>/u);
     assert.match(page, /<img alt="[^"]+" src="data:image\/png;base64,iVBORw0=">/u);
     // The rows of the CSV: the conditions, the memo and the base in words; a name is text, whatever is in it.
     assert.match(page, /<td>Compare 1<\/td><td>run2<\/td><td>L1<\/td><td>night<\/td><td>Base group line L1 · shift: night<\/td><td>rattle, &quot;loud&quot;<\/td>/u);

@@ -25,7 +25,7 @@ test('static page: ● Record records the microphone, and Stop adds the take as 
     const bar = page.locator('[data-recording-bar]');
     await expect(bar, `the recording bar did not open. ${FIX}`).toBeVisible();
     await expect(bar.locator('[data-recording-format]'), `the bar must say the sound is taken unprocessed (echo/noise removal and automatic gain off). ${FIX}`)
-        .toContainText('unprocessed');
+        .toContainText('not processed by the app');
     // The clock runs on the samples received, so a second on it is a second of audio taken.
     await expect.poll(async () => bar.locator('[data-recording-time]').textContent(), { timeout: 10000, message: `the clock did not reach 0:01: no samples arrive from the worklet (browser/recorder.worklet.js). ${FIX}` })
         .toContain('0:01');

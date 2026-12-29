@@ -195,6 +195,6 @@ Calibration
 Results
 - outputs/: one output per recording (WDF; read it back with wandas.load).
 - outputs/results_index.csv: per recording, whether it ran and what made it fail if not. A failure does not stop the rest.
-- The values are of each recording whole. The app's plots leave out the first and last ${SKIPPED_ENDS_S} s, so theirs differ a little.${settling ? `\n- A sharpness leaves out its first ${SETTLING_S} s, where the calculation is still settling, by the Recipe's trim, as the app's plots do. A recording no longer than that has no value left and is an error.` : ''}
+- The values are of each recording whole. The app's plots leave out the first and last ${SKIPPED_ENDS_S} s, so theirs can differ.${settling ? `\n- A sharpness leaves out its first ${SETTLING_S} s, where the calculation is still settling, by the Recipe's trim, as the app's plots do. A recording no longer than that has no value left and is an error.` : ''}
 `;
 }

@@ -1,6 +1,6 @@
 /**
- * The comparison's first line: which recording is louder than which, by how much and where, as a sentence, with what
- * that is the difference of; beside it the two recordings through that band, and the result written out
+ * The comparison's first line: the point of largest difference in the range shown (where, which recording is higher and
+ * by how much), with what that is the difference of. It is that one point, not a verdict on the recordings (#1404); beside it the two recordings through that band, and the result written out
  * (docs/display-rules.md R7). Every number is the Figure's own text (figure.ts `headlinePeak`): none is worked out here.
  */
 import type { HeadlinePeak } from '../../figure/index';
@@ -11,7 +11,7 @@ import { ROLE_COLORS } from '../../../shared/gui/roleColors';
 import { roleName } from '../common/bottomControls';
 import { HEAD_LEAST, NAME_TAIL, sharedEnd, tailLength } from '../common/nameTail';
 
-type Strings = Pick<UiStrings, 'stageConclusionLouder' | 'stageConclusionQuieter' | 'stageConclusionHigher' | 'stageConclusionLower' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
+type Strings = Pick<UiStrings, 'stageConclusionHigher' | 'stageConclusionLower' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
     | 'ariaStageConclusion' | 'compareReportHint' | 'stageConclusionGroup' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
 
 /** What the sentence is of, besides the Figure's peak. */
@@ -56,14 +56,14 @@ export function conclusionHtml(strings: Strings, peak: HeadlinePeak | null, of: 
     if (!peak) return '';
     const parts: Record<string, string> = { compared: nameHtml(strings, of.compared.name, of.compared.slot, of.base.name), base: nameHtml(strings, of.base.name, 0, of.compared.name), at: `<b>${escapeHtml(peak.at)}</b>`, amount: `<b>${escapeHtml(peak.amount)}</b>` };
     // (Filled in one pass: a recording's name with a brace in it is not a place to fill.)
-    const said = peak.gain ? (peak.above ? strings.stageConclusionHigher : strings.stageConclusionLower) : peak.above ? strings.stageConclusionLouder : strings.stageConclusionQuieter;
+    const said = peak.above ? strings.stageConclusionHigher : strings.stageConclusionLower;
     return escapeHtml(said).replace(/\{(\w+)\}/g, (whole, key: string) => parts[key] ?? whole);
 }
 
-/** What cannot be said of recordings not calibrated (first: a narrow page cuts the end), then what the sentence is of: the step, the region. */
+/** What else is in the difference of recordings not calibrated (first: a narrow page cuts the end), then what the sentence is of: the step, the region, the range looked in. */
 export function conclusionOf(strings: Strings, peak: HeadlinePeak | null, of: Compared): string {
     if (!peak) return '';
-    const what = !of.step ? '' : strings.stageConclusionOf.replace(/\{(step|region)\}/g, (_, key: string) => (key === 'step' ? of.step : of.region ? ` · ${of.region}` : ''));
+    const what = !of.step ? '' : strings.stageConclusionOf.replace(/\{(step|region|range)\}/g, (_, key: string) => (key === 'step' ? of.step : key === 'range' ? peak.range : of.region ? ` · ${of.region}` : ''));
     return [...(peak.calibrated ? [] : [strings.stageConclusionUncalibrated]), ...(what ? [what] : [])].join(' ');
 }
 

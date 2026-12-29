@@ -55,7 +55,7 @@ test('the sets are offered in order, the one to start with first; each browser s
         assert.ok(files.reduce((sum, sample) => sum + sample.bytes.byteLength, 0) < 2 * 1024 ** 2, set.id);
     }
     // The first set is the least to take in: two recordings, nothing else.
-    assert.deepEqual(built.get('start')!.map(file => file.path), ['fan-normal.wav', 'fan-whine.wav']);
+    assert.deepEqual(built.get('start')!.map(file => file.path), ['fan-plain.wav', 'fan-whine.wav']);
     assert.equal(sampleSet('monitor').browser, false);
 });
 
@@ -69,7 +69,7 @@ test('the inspection set\'s scores CSV reads as an attribute CSV with a score fo
 });
 
 test('the starting set\'s two fans are the inspection set\'s sound fan and its whining one', () => {
-    assert.deepEqual(wav('start', 'fan-normal.wav'), wav('inspect', 'fan-01.wav'));
+    assert.deepEqual(wav('start', 'fan-plain.wav'), wav('inspect', 'fan-01.wav'));
     assert.deepEqual(wav('start', 'fan-whine.wav'), wav('inspect', 'fan-04.wav'));
 });
 
