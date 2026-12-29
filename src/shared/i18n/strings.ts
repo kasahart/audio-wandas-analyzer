@@ -1080,6 +1080,8 @@ export interface UiStrings {
     tilesCannotPlay: string;
     tilesNothingShown: string;
     nothingInFrame: string;
+    /** The recording ({name}) to go on with has no sound where the other one was: it is played from the start. */
+    nothingAtThisTime: string;
     tileLengthUnknown: string;
     /** The frame ▶ plays of every tile ({frame}: its stretch and band), on the button that takes it away. */
     /** What the mouse does on a tile, beside hintPictureDrag. */
@@ -2224,7 +2226,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeCompare: 'In Compare playback keeps to the region (its chip in the step bar, the frame in Tracks); without one it plays the whole recording.',
         roleBarLabel: 'Roles',
         roleBarCompare: '＋ Compare',
-        hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops)',
+        hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops). While another recording plays, it goes on from the same time',
         hintRoleBarEmpty: 'Role {slot} ({role}) is empty. Press to give it to the chosen recording',
         roleBarNoChosen: 'Pick a recording first (a row, a tile or a track): the role goes to it.',
         playBarDetails: 'Details',
@@ -2384,6 +2386,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} has no sound in the time shown',
         tileLengthUnknown: '{name}: its length could not be read, so the frame\'s time could not be cut from it',
         nothingInFrame: '{name} has no sound in the frame\'s time',
+        nothingAtThisTime: '{name} has no sound at this time: played from the start',
         hintTileClick: 'Click: pick the recording',
         hintTileClickPlays: 'Click: pick the recording and play it, again stops it (inside the frame: play the frame from there)',
         hintTileDoubleClick: 'Double-click: larger view',
@@ -3495,7 +3498,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeCompare: '重ねるでは、区間（手順バーのチップ、並べるの枠）を鳴らします。区間がなければ録音全体です。',
         roleBarLabel: '役割',
         roleBarCompare: '＋ 比較',
-        hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）',
+        hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）。ほかの録音が鳴っている間に押すと、同じ時刻から続けます',
         hintRoleBarEmpty: '役割 {slot}（{role}）は空です。押すと、選んでいる録音に付けます',
         roleBarNoChosen: '先に録音を選んでください（行・タイル・トラック）。役割はその録音に付きます。',
         playBarDetails: '詳しく',
@@ -3655,6 +3658,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} は表示中の時間に録音がありません',
         tileLengthUnknown: '{name}: 録音の長さを読めないため、枠の時間を切り出せません',
         nothingInFrame: '{name} は枠の時間に録音がありません',
+        nothingAtThisTime: '{name} にはこの時刻の音がないので、始めから鳴らします',
         hintTileClick: 'クリック: 録音を選ぶ',
         hintTileClickPlays: 'クリック: 録音を選んで鳴らす、もう一度で止める（枠の中: 枠のそこから鳴らす）',
         hintTileDoubleClick: 'ダブルクリック: 大きく見る',

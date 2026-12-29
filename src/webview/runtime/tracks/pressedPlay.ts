@@ -7,7 +7,7 @@ import type { createTrackLookup } from './trackLookup';
 import type { createTrackSounds } from './trackSounds';
 
 export interface PressedPlayDeps {
-    sounds: Pick<ReturnType<typeof createTrackSounds>, 'player' | 'playingFile' | 'globalNorm'>;
+    sounds: Pick<ReturnType<typeof createTrackSounds>, 'player' | 'playingFile' | 'globalNorm' | 'playInstead'>;
     tracks: Pick<ReturnType<typeof createTrackLookup>, 'ofFile' | 'indexOf' | 'offsets'>;
     region: Pick<ReturnType<typeof createRegionInView>, 'event' | 'show' | 'hear'>;
     band: Pick<ListenBandState, 'heard' | 'set'>;
@@ -20,8 +20,8 @@ export interface PressedPlayDeps {
 
 export function createPressedPlay(deps: PressedPlayDeps) {
     const { sounds, tracks, region, band } = deps, player = sounds.player;
-    /** A line plays its file (every channel of it). */
-    function line(key: string, event: { start: number; end: number } | null, fromStart = false): void {
+    /** A line plays its file (every channel of it); `at`: in place of what sounds, from that second of the time the tracks share. */
+    function line(key: string, event: { start: number; end: number } | null, fromStart = false, at: number | null = null): void {
         const path = fileOfKey(key), record = tracks.ofFile(path);
         if (!record || record.runtime.hidden) return;
         // Playback keeps to the region (the whole file without one), as in Tracks: the app has the one. A trigger's event is
@@ -33,12 +33,14 @@ export function createPressedPlay(deps: PressedPlayDeps) {
             if (sounding) player.stop(record.id, { keepCursor: true });
             region.show();
             if (event) {
-                const at = tracks.offsets().get(path) ?? 0, index = tracks.indexOf(record.id);
-                const start = sounds.globalNorm(index, event.start - at), end = sounds.globalNorm(index, event.end - at);
+                const moved = tracks.offsets().get(path) ?? 0, index = tracks.indexOf(record.id);
+                const start = sounds.globalNorm(index, event.start - moved), end = sounds.globalNorm(index, event.end - moved);
                 if (start !== null && end !== null && end > start) region.hear({ path, start: event.start, end: event.end }, { start, end });
             }
         }
-        if (fromStart) player.listenFromStart(record.id); else player.toggle(record.id);
+        if (fromStart) player.listenFromStart(record.id);
+        else if (at !== null && !stops) sounds.playInstead(record.id, at);
+        else player.toggle(record.id);
         deps.redraw();
     }
     return {

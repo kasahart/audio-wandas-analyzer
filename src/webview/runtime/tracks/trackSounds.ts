@@ -20,7 +20,7 @@ type PlayerPage = Pick<PlaybackControllerDeps, 'loopRegion' | 'cursorNorm' | 'lo
 
 export interface TrackSoundsDeps extends PlayerPage {
     document: Document;
-    strings: Pick<UiStrings, 'listenBandFailed' | 'nothingInFrame' | 'playbackTimePrefix'>;
+    strings: Pick<UiStrings, 'listenBandFailed' | 'nothingInFrame' | 'nothingAtThisTime' | 'playbackTimePrefix'>;
     trackStore: Pick<TrackStore, 'activeIds' | 'get' | 'require' | 'idAtProtocolIndex' | 'protocolIndexForId' | 'globalSpan'>;
     /** A track's recording, also of one just taken off. */
     resultAt(index: number): ComparisonTrackState | undefined;
@@ -30,7 +30,9 @@ export interface TrackSoundsDeps extends PlayerPage {
     /** The page's region (s) every recording is heard in; none while it is switched off, or an event is heard. */
     region(): { start: number; end: number } | null;
     /** A tile's sound, which is no track's: one sounds at a time. */
-    tile(): { playing(): string | null; soundingAt(): number | null; stopSound(): void } | undefined;
+    tile(): { playing(): string | null; soundingAt(): number | null; placeAt(): number | null; stopSound(): void } | undefined;
+    /** How far a recording is moved on the tracks' shared time (s). */
+    offsetOf(filePath: string): number;
     /** Said beside the control pressed; a failure is said by the host too. */
     say(text: string): void;
     failed(text: string): void;
@@ -107,6 +109,7 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
             deps.say(strings.nothingInFrame.replace('{name}', () => result.fileName));
             return true;
         },
+        notThere(index) { deps.say(strings.nothingAtThisTime.replace('{name}', () => deps.resultAt(index)?.fileName ?? '')); },
         bandState(now, _trackId, why) {
             deps.band().sounding(now === null ? null : { state: now, ...(why !== undefined ? { why } : {}) });
             deps.syncBar();
@@ -154,6 +157,19 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
         }
         syncFile();
     }
+    /** Where what sounds is on the time all tracks share (s), a tile's sound too; null: nothing sounds, or it has no place yet. */
+    function sharedTime(): number | null {
+        const tile = deps.tile(), file = tile?.playing() ?? null;
+        if (tile && file !== null) { const at = tile.placeAt(); return at === null ? null : at + deps.offsetOf(file); }
+        const norm = player.soundingAt(), span = trackStore.globalSpan();
+        return norm === null ? null : span.startSec + norm * span.spanSec;
+    }
+    /** The track is heard in place of what sounds, from the second `at` of the shared time. */
+    function playInstead(trackId: TrackId, at: number): void {
+        const index = trackStore.protocolIndexForId(trackId), norm = index === null ? null : globalNorm(index, at - offsetAt(index));
+        deps.tile()?.stopSound();
+        if (norm === null) player.toggle(trackId); else player.playInstead(trackId, norm);
+    }
     /** The page's <audio> elements report to the player. */
     function attach(): void {
         for (const trackId of trackStore.activeIds()) {
@@ -162,7 +178,7 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
         }
     }
     return {
-        player, globalNorm, playingFile, soundingFile, syncButtons, attach,
+        player, globalNorm, playingFile, soundingFile, sharedTime, playInstead, syncButtons, attach,
         /** The track that sounds, or whose sound is being made. */
         sounding: (): TrackId | null => player.playingTrackId() ?? player.waitingTrackId,
         /** The file playing changed, a tile's or a track's. */

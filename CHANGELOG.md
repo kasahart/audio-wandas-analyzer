@@ -4,6 +4,10 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+**New**
+
+- **Hear the same moment of two recordings one after the other**: a role (0–3) pressed in the bottom bar while another recording plays goes on from the same time, in Tracks, Compare and Tiles. It used to begin again where playing had started. Time offsets are counted, the loop and the band stay, and a recording that has no sound at that time plays from the start and says so (#1306).
+
 **Fixed**
 
 - CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).

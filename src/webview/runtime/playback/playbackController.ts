@@ -75,6 +75,8 @@ export interface PlaybackControllerDeps {
     holdsLoop?(): boolean;
     /** Whether the page's region has none of this recording: a press then plays nothing (the page says why), never another stretch. */
     outsideRegion?(trackIndex: number): boolean;
+    /** A recording to go on with from the same time (playInstead) has no sound there: it is played from the start, and the page says so. */
+    notThere?(trackIndex: number): void;
 }
 
 /** One track plays at a time: its element, the fades around starts, loops and ends, and the cursor following it. */
@@ -97,6 +99,8 @@ export class PlaybackController {
     private starts = 0;
     /** The track whose press waits for its band clip. */
     private waiting: TrackId | null = null;
+    /** Where the press that waits begins, and where a stop after it goes back to (undefined: there too). */
+    private waitingFrom: { at: number; backTo?: number } = { at: 0 };
     /** What plays is fading out to go on at once as another sound of the same place (goOn): it still plays. */
     private swapping = false;
 
@@ -153,8 +157,8 @@ export class PlaybackController {
         return true;
     }
 
-    /** `placed`: the start is where a picture was clicked, and is kept in the recording's last moments too (playbackStartTime). */
-    toggle(trackId: TrackId, from?: number, placed = false): void {
+    /** `placed`: the start is where a picture was clicked, and is kept in the recording's last moments too (playbackStartTime). `backTo`: where a stop goes back to, when not the start. */
+    toggle(trackId: TrackId, from?: number, placed = false, backTo?: number): void {
         const { deps } = this;
         const fader = deps.fader;
         const idx = deps.requireIndex(trackId);
@@ -215,6 +219,7 @@ export class PlaybackController {
             // Through a band: the backend makes the stretch first; the element plays it once it is here.
             fader.prepare(audio);
             this.waiting = trackId;
+            const asked = this.waitingFrom = { at: startNorm, backTo };
             deps.bandState?.('making', trackId);
             clip.then(made => {
                 if (pressed !== this.bandPresses) return;
@@ -227,11 +232,11 @@ export class PlaybackController {
                 // (Moved past the recording's end, there is nothing to play.)
                 if (loopKey(deps.loopRegion()) !== madeFor && deps.holdsLoop?.() !== true) {
                     const moved = deps.loopRegion();
-                    if (!moved || this.soundsFrom(trackId, moved.start)) this.toggle(trackId);
+                    if (!moved || this.soundsFrom(trackId, moved.start)) this.askAgain(trackId, asked);
                     return;
                 }
                 this.playClip(audio, made, madeFor, madeRegion);
-                this.start(trackId, idx, audio, startNorm, placed);
+                this.start(trackId, idx, audio, startNorm, placed, backTo);
             }, (error: unknown) => {
                 if (pressed !== this.bandPresses) return;
                 this.waiting = null;
@@ -242,7 +247,7 @@ export class PlaybackController {
             return;
         }
         this.playRecording(audio);
-        this.start(trackId, idx, audio, startNorm, placed);
+        this.start(trackId, idx, audio, startNorm, placed, backTo);
     }
 
     /**
@@ -256,7 +261,7 @@ export class PlaybackController {
         this.dropBandPress();
         if (trackId === null) {
             // A press still waiting for its sound asks for the one it is now.
-            if (waited !== null) this.toggle(waited);
+            if (waited !== null) this.askAgain(waited, this.waitingFrom);
             return;
         }
         const idx = deps.indexOf(trackId), audio = this.element;
@@ -300,6 +305,13 @@ export class PlaybackController {
         });
     }
 
+    /** A press that waited asks for the sound it is now. One in place of another recording (playInstead) keeps its place, and where a stop goes back to. */
+    private askAgain(trackId: TrackId, { at, backTo }: { at: number; backTo?: number }): void {
+        if (backTo === undefined) { this.toggle(trackId); return; }
+        const loop = this.deps.loopRegion();
+        this.toggle(trackId, loop && !(at >= loop.start && at < loop.end) ? loop.start : at, true, backTo);
+    }
+
     /** Where the element is, and where it goes on in the loop there is now (its start, from a place outside it). */
     private placeNow(idx: number, audio: HTMLAudioElement): { at: number; goesOn: number } {
         const at = this.normAt(idx, audio.currentTime) ?? this.deps.cursorNorm(), loop = this.deps.loopRegion();
@@ -313,11 +325,10 @@ export class PlaybackController {
         this.pauseSmoothly(audio, () => {
             // Stopped, paused or switched again meanwhile.
             if (pressed !== this.bandPresses || this.element !== audio || this.current !== trackId) return;
-            const { goesOn } = this.placeNow(idx, audio), startedAt = this.startNorm;
+            const { goesOn } = this.placeNow(idx, audio);
             swap();
-            this.start(trackId, idx, audio, goesOn, true);
             // (No start of its own: a stop goes back to where the person started it.)
-            this.startNorm = startedAt;
+            this.start(trackId, idx, audio, goesOn, true, this.startNorm);
         });
     }
 
@@ -347,6 +358,35 @@ export class PlaybackController {
         this.dropBandPress();
         if (this.current !== null) this.stop(this.current, { keepCursor: true });
         this.toggle(trackId, undefined, true);
+    }
+
+    /** Where on the shared time what plays is, or where the press that waits for its sound begins; null: neither. */
+    soundingAt(): number | null {
+        const idx = this.playingTrackId() === null || this.current === null ? null : this.deps.indexOf(this.current);
+        if (idx !== null && this.element) return this.normAt(idx, this.element.currentTime);
+        return this.waiting === null ? null : this.waitingFrom.at;
+    }
+
+    /**
+     * This recording is heard in place of the one that sounds, from the same place `at` on the shared time, so that one
+     * moment of both is compared by ear. In a loop it goes on round it. A recording with no sound there is played from
+     * its start (the loop's, in a loop), which is said. A stop goes back to where the person started the first one.
+     */
+    playInstead(trackId: TrackId, at: number): void {
+        const { deps } = this;
+        const idx = deps.requireIndex(trackId), mapping = deps.timeMapping(idx);
+        const backTo = this.playingTrackId() !== null ? this.startNorm : this.waiting !== null ? this.waitingFrom.backTo ?? this.waitingFrom.at : at;
+        this.dropBandPress();
+        if (this.current !== null) this.stop(this.current, { keepCursor: true });
+        if (deps.outsideRegion?.(idx)) { this.notify('playback'); return; }
+        const loop = deps.loopRegion();
+        // (Within a rounding of its first second counts as in it.)
+        if (!mapping || (at >= mapping.trackStart - 1e-9 && this.soundsFrom(trackId, at))) {
+            this.toggle(trackId, loop && !(at >= loop.start && at < loop.end) ? loop.start : at, true, backTo);
+            return;
+        }
+        deps.notThere?.(idx);
+        this.toggle(trackId, loop ? loop.start : mapping.trackStart, false, backTo);
     }
 
     /**
@@ -427,7 +467,7 @@ export class PlaybackController {
         return kept && this.holdsClip() ? kept.region : this.deps.loopRegion();
     }
 
-    private start(trackId: TrackId, idx: number, audio: HTMLAudioElement, startNorm: number, placed: boolean): void {
+    private start(trackId: TrackId, idx: number, audio: HTMLAudioElement, startNorm: number, placed: boolean, backTo = startNorm): void {
         const { deps } = this;
         const fader = deps.fader;
         this.swapping = false;
@@ -441,7 +481,7 @@ export class PlaybackController {
             audio.currentTime = startTime;
         }
         catch (_err) { }
-        this.startNorm = startNorm;
+        this.startNorm = backTo;
         fader.prepare(audio);
         fader.fadeTo(audio, 0, 0);
         this.endFadeTarget = null;
@@ -493,6 +533,8 @@ export class PlaybackController {
     /** Stops a track (null: whatever element plays); stopping the current one puts the cursor back where it started. */
     stop(trackId: TrackId | null, options: { keepCursor?: boolean } = {}): void {
         const { deps } = this;
+        // A press still waiting for its sound, nothing playing: what it would have gone back to.
+        const waitedBack = trackId !== null && trackId === this.waiting && this.current === null ? this.waitingFrom.backTo ?? this.waitingFrom.at : null;
         this.dropBandPress();
         this.swapping = false;
         const trackIndex = trackId ? deps.indexOf(trackId) : null;
@@ -512,6 +554,12 @@ export class PlaybackController {
             deps.scheduleRender();
             deps.refreshSpectrum('immediate');
             return;
+        }
+        if (waitedBack !== null && options.keepCursor !== true) {
+            deps.moveCursor(waitedBack);
+            deps.invalidateSpectrumRequests();
+            deps.scheduleRender();
+            deps.refreshSpectrum('immediate');
         }
         this.notify('playback');
     }
