@@ -44,6 +44,8 @@ export class PanelSession<P extends PanelPort = PanelPort> {
     private messageDisposable: DisposableLike | null = null;
     private pythonEnvironmentSubscription: DisposableLike | null = null;
     private disposed = false;
+    /** The page was made while Python was not ready: when it is loaded anew (its tab in front again) it shows that again. */
+    madeWithoutPython = false;
 
     constructor(panel: P) {
         this.panel = panel;

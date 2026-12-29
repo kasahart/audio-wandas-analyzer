@@ -159,7 +159,11 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
                     sampleCount: 0, channels: [], analysisRevision: calibration.analysisRevision(filePath), error: message, pythonNotReady: true,
                 }));
             }
-            return analysis.analyzeFiles(...args);
+            const generation = preparationGeneration;
+            const results = await analysis.analyzeFiles(...args);
+            // The interpreter was changed meanwhile, which stopped the backend: what failed for it is asked again.
+            return generation === preparationGeneration ? results
+                : results.map(result => result.error ? { ...result, pythonNotReady: true as const } : result);
         },
         warmup: () => { void preparePython(false); },
     }, exports, calibration, pythonEnvironment);

@@ -83,7 +83,7 @@ function folderPanel(options: { listing?: (root: string) => Record<string, Array
     const factory: PanelFactory = {
         getResults: () => shown, updateResults() {},
         replaceResult: (_panel, result) => shown = shown.map(at => at.filePath === result.filePath ? result : at),
-        showResults: () => panel, showDirectory: () => panel,
+        showResults: (_extensionUri, results) => { if (options.keepsResults) { shown = results; } return panel; }, showDirectory: () => panel,
         updateDirectoryResults: async results => { if (options.keepsResults) { shown = results; } return true; },
     };
     const errors: string[] = [], infos: string[] = [];
@@ -185,6 +185,19 @@ test('a recording ticked while Python was not ready is read once it is, and so i
     await other.controller.readWhatPythonCouldNot();
     await other.send({ type: 'analyze-selected-files', requestId: 'again', filePaths: [other.inside] });
     assert.deepEqual(other.shown().map(result => result.error), [undefined], 'Fix: hasCachedResult in src/extension/panelSession.ts');
+});
+
+test('a recording opened alone while Python was not ready is shown when its tab comes to the front again after it was read (#1378)', async () => {
+    let ready = false;
+    const env = folderPanel({ analysing: () => ready ? {} : { error: 'not ready', pythonNotReady: true }, keepsResults: true });
+    await env.controller.analyzeFiles([env.inside]);
+    ready = true;
+    await env.controller.readWhatPythonCouldNot();
+    // (The tab was behind another: its page, loaded anew, is the one made with the failure, of the same calibration.)
+    env.published.length = 0;
+    await env.send({ type: 'comparison-panel-ready', calibrationRevisions: [{ filePath: env.inside, analysisRevision: 0 }] });
+    assert.deepEqual(env.published.filter(message => message['type'] === 'analysis-update').map(message => (message['results'] as AnalysisResultWithError[])[0].error), [undefined],
+        'Fix: madeWithoutPython in src/extension/panelController.ts handlePanelReady');
 });
 
 test('a folder opened again keeps the recordings ticked, and those added whose analysis was cancelled; opened over by another folder, it adds nothing there', async () => {

@@ -15,6 +15,7 @@ function loadActivation(options: {
     checkDependencies?: (pythonCommand: string) => Promise<boolean>;
     /** Stubs the panel controller and orchestrator so the analysis wrapper handed to the panel can be driven. */
     capturePanelAnalysis?: boolean;
+    analysing?: (filePaths: string[]) => Promise<unknown[]>;
     /** The calibration revision every file reports (default: the real store's). */
     analysisRevision?: number;
     /** The folder the open dialog answers with (default: cancelled). */
@@ -170,7 +171,7 @@ function loadActivation(options: {
                 AnalysisOrchestrator: class {
                     async analyzeFiles(filePaths: string[]): Promise<unknown[]> {
                         state.analyzedFiles.push(filePaths);
-                        return [];
+                        return await options.analysing?.(filePaths) ?? [];
                     }
                     warmup(): void {}
                 },
@@ -537,6 +538,26 @@ test('the pages opened before Python had its packages are opened again the first
         harness.listeners.reselected?.('.venv');
         await settle();
         assert.deepEqual([harness.state.openedAgain, harness.state.readAgain], [1, 1]);
+    } finally {
+        harness.restore();
+    }
+});
+
+test('a recording whose analysis ended because the interpreter was changed is one to read again, not one that failed (#1378)', async () => {
+    let answer: ((results: unknown[]) => void) | undefined;
+    const harness = loadActivation({ checkDependencies: async () => true, capturePanelAnalysis: true, analysing: () => new Promise(resolve => { answer = resolve; }) });
+    const analyse = async (meanwhile: () => void): Promise<unknown[]> => {
+        const results = harness.state.panelAnalysis!.analyzeFiles(['/audio/a.wav', '/audio/b.wav']) as Promise<Array<{ pythonNotReady?: true }>>;
+        await settle();
+        meanwhile();
+        answer!([{ filePath: '/audio/a.wav' }, { filePath: '/audio/b.wav', error: 'PythonBackendServer disposed' }]);
+        return (await results).map(result => result.pythonNotReady);
+    };
+    try {
+        harness.activate();
+        assert.deepEqual(await analyse(() => harness.listeners.reselected?.('.venv')), [undefined, true], 'Fix: analyzeFiles in src/extension/index.ts');
+        await settle();
+        assert.deepEqual(await analyse(() => undefined), [undefined, undefined], 'one that failed for itself stays so');
     } finally {
         harness.restore();
     }
