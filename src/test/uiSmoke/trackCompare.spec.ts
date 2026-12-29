@@ -969,6 +969,8 @@ test('the readout row above the comparison keeps the values whole at any width, 
         await page.setViewportSize({ width, height: 800 });
         const row = page.locator('.track-stage-controls');
         const plot = page.locator(FIGURE);
+        // (The figure's name goes to the readout's row a frame after a page becomes narrow: figureTitle.ts.)
+        await expect(page.locator(width < 840 ? '.track-stage-words > .stage-figure-title' : '.stage-lines-head > .stage-figure-title')).toHaveCount(1);
         const before = (await plot.boundingBox())!;
         await expect.poll(async () => (await plot.evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean } }).__figureInspect().waiting))).toBe(false);
         const onLine = await pointOnLine(page);
