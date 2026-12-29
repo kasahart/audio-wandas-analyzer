@@ -29,7 +29,7 @@ async function folderListed(page: Page) {
 }
 
 /**
- * The recordings asked for are read. Until then the browser host answers another set or file with "Preparing…" and opens
+ * The recordings asked for are read. Until then the browser host answers another file with "Preparing…" and opens
  * nothing (staticHost.ts `loading`), so a press made earlier is lost. Its file button is off for just as long. Call this
  * once a track or the line of the set pressed last is on the page: right after the press the reading has not begun.
  */
@@ -38,9 +38,8 @@ async function recordingsRead(page: Page) {
         + 'Rule: the file button is off exactly while the browser host reads (staticHost.ts `loading`). Fix: loadBatch() sets both back when a batch ends').toBeEnabled();
 }
 
-/** Another sample set, from the Add menu, once the last one is read. */
+/** Another sample set, from the Add menu, whether or not the last one is read: it takes its place. */
 async function openNextSet(page: Page, id: string) {
-    await recordingsRead(page);
     const menu = page.locator('#add-menu');
     await menu.locator('summary').click();
     await menu.locator(`[data-sample-set="${id}"]`).click();
