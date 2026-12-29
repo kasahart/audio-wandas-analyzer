@@ -196,9 +196,9 @@ def _whole_need(frame: wd.ChannelFrame, steps: Collection[str]) -> int:
     return int(frame.n_samples) * channels * STEP_BYTES_PER_SAMPLE
 
 
-def _computed(region: Any) -> Any:
-    """The region after its steps, computed once and kept: what the memory was asked for (``_room_for_steps``)."""
-    return region.cache()
+def _computed(frame: Any) -> Any:
+    """A recording after its steps, computed once and kept: what the memory is asked for first (``_room_for_steps``)."""
+    return frame.cache()
 
 
 def _region_need(frame: wd.ChannelFrame, upstream: Collection[str], region: Any) -> int:
@@ -317,10 +317,10 @@ def apply_step(plan: RecipePlan, current: object) -> Any:
     """
     [node] = plan.nodes
     if isinstance(current, BaseFrame) and not _gives_segments(node.operation, node.version):
-        return plan.apply({plan.inputs[0].name: current}).cache()
+        return _computed(plan.apply({plan.inputs[0].name: current}))
     operation = default_recipe_registry().require(node.operation, node.version)
     result = operation.invoke((current,), node.params)
-    return result.cache() if isinstance(result, BaseFrame) else result
+    return _computed(result) if isinstance(result, BaseFrame) else result
 
 
 class ScanPlans(TypedDict):
@@ -380,7 +380,7 @@ def _upstream_step(recipe: Mapping[str, object], stage: str, input_name: str, pi
     if first is None:
         return upstream_plan(recipe, stage).apply({input_name: picked})
     before = path[first]["inputs"][0]  # type: ignore[index]
-    current: Any = picked if first == 0 else upstream_plan(recipe, str(before)).apply({input_name: picked}).cache()
+    current: Any = picked if first == 0 else _computed(upstream_plan(recipe, str(before)).apply({input_name: picked}))
     for node in path[first:]:
         current = apply_step(_single_node_plan(node, input_name), current)
     return current
@@ -996,7 +996,7 @@ def _paired_upstream_step(
     path = _path(recipe, stage)
     at = next(index for index, node in enumerate(path) if node["id"] == paired_at)
     before = str(path[at]["inputs"][0])  # type: ignore[index]
-    own = picked if at == 0 else upstream_plan(recipe, before).apply({input_name: picked}).cache()
+    own = picked if at == 0 else _computed(upstream_plan(recipe, before).apply({input_name: picked}))
     calibrated = _reference_frame(reference, float(picked.sampling_rate), placed)
     # The base runs its own Recipe up to the step: its steps before it may differ (its row's channel selection).
     theirs_recipe = described["recipe"]
@@ -1010,7 +1010,7 @@ def _paired_upstream_step(
         theirs = (
             calibrated
             if theirs_before not in theirs_by_id
-            else upstream_plan(theirs_recipe, theirs_before).apply({theirs_input: calibrated}).cache()
+            else _computed(upstream_plan(theirs_recipe, theirs_before).apply({theirs_input: calibrated}))
         )
     except Exception as error:  # noqa: BLE001 - the base's own steps failed: the base's, not this recording's step.
         raise InputError(f"The base recording fails before it is paired: {wandas_cause(error)}") from error
