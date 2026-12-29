@@ -23,7 +23,7 @@ import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { userErrorText, type CalibrationRequestContext } from '../shared/protocol/backendProtocol';
 import { calibrationFileKey, type CalibrationChangeEvent, type CalibrationStore } from './calibrationStore';
 import type { ExportFlows } from './exportFlows';
-import { calibratedChannels } from '../shared/analysis/calibrationModel';
+import { appliedCalibration, calibratedChannels, type AppliedCalibration } from '../shared/analysis/calibrationModel';
 import { calibrateAll } from './bulkCalibration';
 import { vscodeBulkCalibrationUi } from './bulkCalibrationUi';
 import { openSamples } from './openSamples';
@@ -201,11 +201,11 @@ const defaultHost: PanelControllerHost = {
 
 /** The calibration revisions a panel's results are checked against, and their change events. */
 export type PanelCalibration = Pick<CalibrationStore, 'analysisRevision' | 'onDidChange' | 'configureTrack' | 'profile'>
-    & Partial<Pick<CalibrationStore, 'writeBulk' | 'undoBulk' | 'applies' | 'onDidChangeApplied'>>;
+    & Partial<Pick<CalibrationStore, 'writeBulk' | 'undoBulk' | 'applied' | 'onDidChangeApplied'>>;
 
-/** The channels the folder table marks calibrated: those whose stored calibration applies to what was read (#901). */
-function calibrationApplies(calibration: PanelCalibration, filePath: string): number[] {
-    return calibration.applies ? calibration.applies(filePath) : calibratedChannels(calibration.profile(filePath)).map((channel) => channel.channelIndex);
+/** The calibrations the folder table marks its channels by and hands its exports: those that apply to what was read (#901). */
+function calibrationApplies(calibration: PanelCalibration, filePath: string): AppliedCalibration[] {
+    return calibration.applied ? calibration.applied(filePath) : calibratedChannels(calibration.profile(filePath)).map(appliedCalibration);
 }
 
 /** The Python environment status a panel shows, and its change events. */

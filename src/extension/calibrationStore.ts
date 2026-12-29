@@ -1,7 +1,7 @@
 import {
-    calibratedChannels, cloneProfile, defaultReferenceOf, identityChannel, profilesEqual,
+    appliedCalibration, calibratedChannels, cloneProfile, defaultReferenceOf, identityChannel, profilesEqual,
     validateCalibrationValueInput, validateCalibrationFactorInput, profileForChannels, calibrationPickerStrings,
-    describeChannelCalibration, type CalibrationChannelDescriptor, type SourceLevel,
+    describeChannelCalibration, type AppliedCalibration, type CalibrationChannelDescriptor, type SourceLevel,
 } from '../shared/analysis/calibrationModel';
 import { fillTemplate, getStrings } from '../shared/i18n/strings';
 import { backendErrorCode } from '../shared/protocol/backendProtocol';
@@ -119,16 +119,21 @@ export class CalibrationStore {
     }
 
     /**
-     * The channels (from 0) whose stored calibration applies to the file as it was last read (#901): one confirmed for
+     * The calibrations of the file's channels that apply to the file as it was last read (#901): one confirmed for
      * its content, or for no content yet. Until the file is read under it, a stored calibrated channel is taken to
      * apply. The backend decides for each analysis (resolve_calibration_profile); this only words the folder table's
      * mark, which is each channel's own.
      */
-    applies(filePath: string): number[] {
+    applied(filePath: string): AppliedCalibration[] {
         const key = calibrationFileKey(filePath);
         const stored = this.profiles()[key];
         const read = this.readContent.get(key);
-        return calibratedChannels(stored).filter((channel) => !read || !channel.sourceContentId || channel.sourceContentId === read).map((channel) => channel.channelIndex);
+        return calibratedChannels(stored).filter((channel) => !read || !channel.sourceContentId || channel.sourceContentId === read).map(appliedCalibration);
+    }
+
+    /** The channels (from 0) {@link applied} has a calibration for: the ones the folder table marks. */
+    applies(filePath: string): number[] {
+        return this.applied(filePath).map((channel) => channel.channelIndex);
     }
 
     /**

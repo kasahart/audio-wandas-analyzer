@@ -120,6 +120,14 @@ export const defaultReferenceOf = (unit: string): number => (unit === 'Pa' ? 2e-
 /** The channels of a stored profile that have a calibration. */
 export const calibratedChannels = (profile: CalibrationProfile | undefined): ChannelCalibrationDefinition[] => (profile?.channels ?? []).filter((channel) => channel.status === 'calibrated');
 
+/**
+ * A calibration that applies to a file's channel, as the folder table keeps it: its mark, and the values an export
+ * hands on. `source` 'embedded': the file's own (a .wdf holds it), which whoever reads the file gets with it.
+ */
+export type AppliedCalibration = Pick<ChannelCalibrationDefinition, 'channelIndex' | 'source' | 'factor' | 'unit' | 'referenceValue' | 'sourceContentId'>;
+
+export const appliedCalibration = ({ channelIndex, source, factor, unit, referenceValue, sourceContentId }: ChannelCalibrationDefinition): AppliedCalibration => ({ channelIndex, source, factor, unit, referenceValue, ...(sourceContentId ? { sourceContentId } : {}) });
+
 /** Why a factor or a reference typed cannot be one, in the screen's words. */
 export type CalibrationInputStrings = Pick<UiStrings, 'calNumberInvalid' | 'calFactorTooLarge'>;
 

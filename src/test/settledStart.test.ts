@@ -36,7 +36,7 @@ test('a sharpness runs and is written with wandas\' trim of its start, which has
     assert.deepEqual(operations(channel), ['get_channel', ...operations(run)], RULE);
     assert.deepEqual(operations(reportRecipe(recipe, { start: 0.5, end: 1.5 })), operations(run), RULE);
     const rows = datasetRows(['/d/a.wav'], '/d', new Map(), new Map([['/d/a.wav', 1]]));
-    const batch = (of: RecipeDocument) => batchBundle({ recipe: of, recipeName: 'S', rows, allRows: rows, rootPath: '/d', now: new Date(2026, 9, 26) }).files;
+    const batch = (of: RecipeDocument) => batchBundle({ recipe: of, recipeName: 'S', rows, allRows: rows, rootPath: '/d', now: new Date(2026, 9, 26), calibrations: () => [] }).files;
     assert.deepEqual(operations(JSON.parse(batch(recipe)[0].text) as RecipeDocument), operations(run), RULE);
     const readme = batch(recipe).at(-1)!.text;
     for (const said of [`始めの ${SETTLING_S} 秒`, `first ${SETTLING_S} s`]) assert.ok(readme.includes(said), RULE);
