@@ -168,6 +168,7 @@
                 "audioWandasAnalyzer.pythonCommand": {
                     "type": "string",
                     "default": "python3",
+                    "scope": "machine-overridable",
                     "description": "%configuration.pythonCommand.description%"
                 },
                 "audioWandasAnalyzer.debugFilePath": {

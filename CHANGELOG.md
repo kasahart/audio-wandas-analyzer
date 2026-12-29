@@ -7,6 +7,11 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **New**
 
 - **Hear the same moment of two recordings one after the other**: a role (0–3) pressed in the bottom bar while another recording plays goes on from the same time, in Tracks, Compare and Tiles. It used to begin again where playing had started. Time offsets are counted, the loop and the band stay, and a recording that has no sound at that time plays from the start and says so (#1306).
+- **One Python environment for every folder.** *Create Environment (about 570 MB)* makes it once in the extension's own storage and stores it in your user settings. The button is there without an open folder too, where a Python managed by the operating system (Ubuntu's, for example) led to a dead end. A `.venv` in the workspace can still be made and chosen under *Select Environment*, and an environment chosen before stays in use (#1293).
+
+**Changed**
+
+- The setting `audioWandasAnalyzer.pythonCommand` belongs to the computer: Settings Sync no longer copies it to others, and a remote window (SSH, WSL, container) takes it from the remote's settings (#1293).
 
 **Fixed**
 

@@ -237,7 +237,7 @@ function loadActivation(options: {
     console.error = () => {};
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const extensionModule = require('../extension/index') as {
-        activate(context: { extensionPath: string; extensionUri: { fsPath: string }; subscriptions: Array<{ dispose(): void }> }): void;
+        activate(context: { extensionPath: string; extensionUri: { fsPath: string }; globalStorageUri: { fsPath: string }; subscriptions: Array<{ dispose(): void }> }): void;
     };
     return {
         state,
@@ -252,6 +252,7 @@ function loadActivation(options: {
         activate: () => extensionModule.activate({
             extensionPath: '/tmp/audio-wandas-analyzer',
             extensionUri: { fsPath: '/tmp/audio-wandas-analyzer' },
+            globalStorageUri: { fsPath: '/tmp/audio-wandas-analyzer-storage' },
             subscriptions: [],
         }),
         changeConfiguration: (section: string) => listeners.configuration?.({
