@@ -66,7 +66,7 @@ def _accepts(owner: str | None, method: str, names: list[str]) -> bool:
 
 
 def _recordings(folder: Path, blocks: list[str]) -> None:
-    """The files the examples name: half a second of a tone in noise (12 s of it in a CSV), with its time."""
+    """The files the examples name: a second and a half of a tone in noise (12 s of it in a CSV), with its time."""
     random = np.random.default_rng(0)
     time = np.arange(12 * RATE) / RATE
     samples = 0.25 * np.sin(2 * np.pi * 1000 * time) + 0.01 * random.standard_normal(time.size)
@@ -74,7 +74,7 @@ def _recordings(folder: Path, blocks: list[str]) -> None:
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.suffix == ".wav":
-            sf.write(path, samples[: RATE // 2], RATE, subtype="PCM_16")
+            sf.write(path, samples[: RATE * 3 // 2], RATE, subtype="PCM_16")
         else:
             rows = np.column_stack([time, samples])[::6]
             np.savetxt(path, rows, delimiter=",", header="Time,Accel", comments="", fmt="%.9f")

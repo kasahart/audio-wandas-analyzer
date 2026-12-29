@@ -15,9 +15,12 @@ frame = wd.read_wav("noise.wav").with_calibration([wd.ChannelCalibration(factor=
 spl = frame.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
 
 # 統計量
-print(f"Leq:  {10 * np.log10(np.mean(10 ** (spl.data / 10))):.1f} dB(A)")
+# Leq は A 特性をかけた信号の実効値から求める（1 チャンネル目）。Fast の出力の平均は、短い録音では低く出る
+leq = 20 * np.log10(frame.a_weighting().rms[0] / frame.channels[0].ref)
+settled = spl.data[..., int(spl.sampling_rate):]  # Fast の出力は 0 から立ち上がるので、始めの 1 秒を Lmin から除く
+print(f"Leq:  {leq:.1f} dB(A)")
 print(f"Lmax: {np.max(spl.data):.1f} dB(A)")
-print(f"Lmin: {np.min(spl.data):.1f} dB(A)")
+print(f"Lmin: {np.min(settled):.1f} dB(A)")
 
 # 時系列プロット
 spl.plot(title="Sound Pressure Level [dB(A)]")

@@ -30,17 +30,23 @@ import numpy as np
 day = wd.read_wav("day.wav")
 night = wd.read_wav("night.wav")
 
+
+def leq(signal):
+    # 1 チャンネル目の Leq。A 特性をかけた信号の実効値から求める。Fast の出力の平均は、短い区間では低く出る
+    return 20 * np.log10(signal.a_weighting().rms[0] / signal.channels[0].ref)
+
+
 # dB(A) 時系列
 spl_day = day.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
 spl_night = night.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
 
 print("=== 昼間 ===")
-print(f"Leq: {10 * np.log10(np.mean(10 ** (spl_day.data / 10))):.1f} dB(A)")
+print(f"Leq: {leq(day):.1f} dB(A)")
 print(f"Lmax: {np.max(spl_day.data):.1f} dB(A)")
 print(f"L90:  {np.percentile(spl_day.data, 10):.1f} dB(A)")
 
 print("=== 夜間 ===")
-print(f"Leq: {10 * np.log10(np.mean(10 ** (spl_night.data / 10))):.1f} dB(A)")
+print(f"Leq: {leq(night):.1f} dB(A)")
 print(f"Lmax: {np.max(spl_night.data):.1f} dB(A)")
 print(f"L90:  {np.percentile(spl_night.data, 10):.1f} dB(A)")
 ```
