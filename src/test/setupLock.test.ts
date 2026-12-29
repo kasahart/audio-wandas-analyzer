@@ -185,3 +185,17 @@ test('a lock that cannot be written or removed right now leaves nothing that blo
     fs.writeFileSync = write;
     assert.deepEqual(readdirSync(folder), []);
 });
+
+test('a lock given back while another program has the file open is no failure, and goes a moment later', async (t) => {
+    const { folder, lock } = leftLock(t);
+    const { rmSync: remove } = fs;
+    const release = takeSetupLock(lock);
+    assert.ok(release);
+    fs.rmSync = () => { throw new Error('open in a scanner'); };
+    release();
+    assert.deepEqual(readdirSync(folder), ['python-env.lock']);
+    fs.rmSync = remove;
+    // The next try is unref'd, so the test keeps the process running.
+    for (let waited = 0; existsSync(lock) && waited < 5000; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); }
+    assert.deepEqual(readdirSync(folder), []);
+});

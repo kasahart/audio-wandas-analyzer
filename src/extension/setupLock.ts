@@ -58,7 +58,7 @@ function removeIfPossible(file: string): void {
     } catch { /* It stays, and blocks nobody for good. */ }
 }
 
-/** Writes `file` unless it is there. On a full disk it leaves no empty file behind. */
+/** Writes `file` unless it is there. If the text cannot be written (a full disk), the empty file goes again. */
 function create(file: string, text: string): boolean {
     let opened: number;
     try {
@@ -80,7 +80,8 @@ function create(file: string, text: string): boolean {
 
 /**
  * The file that stands for the right to remove `file`, which a window that ended left with this id. Its name comes from
- * both: a window that ended may have left its text in the lock and in a claim, and with one claim for two files a window that is late for one of them would remove the claim another holds on the other.
+ * both: a window that ended may have left its text in the lock and in a claim, and with one claim for two files a window
+ * that is late for one of them would remove the claim another holds on the other.
  */
 const claimOn = (lock: string, file: string, id: string): string => `${lock}.${createHash('sha256').update(`${file}\0${id}`).digest('hex').slice(0, 16)}`;
 
@@ -95,7 +96,12 @@ const claimOn = (lock: string, file: string, id: string): string => `${lock}.${c
  */
 export function takeSetupLock(lock: string, now = Date.now()): (() => void) | undefined {
     const mine = `${os.hostname()}\n${process.pid}\n${randomUUID()}`;
-    const giveBack = (): void => { if (readLock(lock) === mine) { fs.rmSync(lock, { force: true }); } };
+    // The work is done by now, so a lock that another program has open for a moment is no failure: it is tried again.
+    const giveBack = (triesLeft = 10): void => {
+        if (readLock(lock) !== mine) { return; }
+        removeIfPossible(lock);
+        if (triesLeft > 0 && readLock(lock) === mine) { setTimeout(() => { giveBack(triesLeft - 1); }, 200).unref(); }
+    };
     if (create(lock, mine)) { return giveBack; }
     const left = stateOf(lock, now);
     if (left.state !== 'left') { return undefined; }
