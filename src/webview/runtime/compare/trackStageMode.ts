@@ -774,7 +774,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // A region changed on another screen the bar takes as one edit, which asks for the next drawing.
         if (stepBar.follow({ recipe: recipe?.recipe ?? null, sampleRate: deps.sampleRate(), fastestRate: deps.fastestRate?.(), channels: deps.channels?.(), peak: deps.peak ? () => deps.peak?.(liveRegion()) : undefined, stage: shownStage ?? undefined, regionRange: comparison.region(), regionReached: liveRegion(), failed: recipe?.failed, ...earliest() })) return;
         source.drawing();
-        reported = { sides: [], slotted: [], lines: () => [] };
+        reported = { sides: [], slotted: [], lines: () => { const path = comparedPath(deps.tracks()); return linesRead(path ? deps.basePaths(path, comparison.groupBase()) : [], comparison.slots(), () => undefined); } };
         const allTracks = deps.tracks();
         stepBar.element.dataset.drawn = '0';
         if (!recipe || !id) {

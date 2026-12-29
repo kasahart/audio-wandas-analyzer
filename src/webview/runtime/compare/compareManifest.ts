@@ -74,7 +74,7 @@ export function localIsoTime(at: Date): string {
 
 /** The base's recordings, then the compare slots' in their order. */
 function linesOf({ slots }: ReportInput, { lines }: ManifestInput, group: boolean): Array<ReadLine & { slot: number | null }> {
-    const [first] = slots, bases = lines.filter(item => item.base).map(item => ({ ...item, slot: item.line === first ? 0 : null }));
+    const [first] = slots, bases = lines.filter(item => item.base).map(item => ({ ...item, slot: !group && item.line === first ? 0 : null }));
     // (Slot 0 is no part of a comparison against a group, but as one of its recordings.)
     if (first && !group && !bases.some(item => item.slot === 0)) bases.unshift({ line: first, base: true, answer: undefined, slot: 0 });
     const compared = slots.flatMap((line, slot) => (line && slot ? [{ ...(lines.find(item => !item.base && item.line === line) ?? { line, base: false, answer: undefined }), slot }] : []));

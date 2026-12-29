@@ -1199,7 +1199,13 @@ test('with a one-channel recording, coherence is measured against the base slot:
     await expect.poll(async () => (await posted(page)).filter(message => message.type === 'save-report-folder').length).toBe(2);
     const words = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!.files![0];
     expect(words.name).toBe('0-result.html');
-    expect(words.text, 'Rule: the page says of its own recordings only. Fix: reportLevels in src/webview/runtime/compare/trackStageMode.ts').not.toContain(calibration);
+    expect(words.text, 'Rule: the page says of its own recordings only. Fix: `reported` in src/webview/runtime/compare/trackStageMode.ts').not.toContain(calibration);
+    // The file for programs still names the group's recordings, none of them analysed at this step.
+    const grouped = JSON.parse((await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!.files!.find(file => file.name === 'wavegaze-compare.json')!.text!) as { base: { kind: string }; recordings: Array<{ role: string; slot: number | null; leftOutOfFigure: string | null }> };
+    expect(grouped.base.kind).toBe('group');
+    const members = grouped.recordings.filter(item => item.role === 'base');
+    expect(members.length, 'Fix: `reported` in trackStageMode.ts').toBeGreaterThan(0);
+    expect(members.every(item => item.slot === null && item.leftOutOfFigure === 'not-analysed')).toBe(true);
 });
 
 test('the report names the base the figure is measured against: the slot-0 recording, and after B the group', async ({ page }) => {
