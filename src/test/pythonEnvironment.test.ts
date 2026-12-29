@@ -1041,6 +1041,7 @@ test('why pip failed is said where its output tells, and Try Again repeats the s
         ['ERROR: Could not find a version that satisfies the requirement numpy>=2.0.2 (from versions: 1.26.4)\nERROR: No matching distribution found for numpy>=2.0.2\n', /not available for this Python/u, 'Get Python'],
         [`WARNING: pip is configured with locations that require TLS/SSL, however the ssl module in Python is not available.\n${unknown}`, /not available for this Python/u, 'Get Python'],
         // An attempt that was repeated with success, then another reason.
+        [`${offline.split('\n')[0]}\nERROR: Ignored the following versions that require a different python version: 2.0.2 Requires-Python >=3.9\n${unknown}`, /not available for this Python/u, 'Get Python'],
         [`${offline.split('\n')[0]}\nERROR: Could not install packages due to an OSError: [WinError 5] Access is denied\n`, /See the log/u, 'Try Again'],
         ['ERROR: something else\n', /See the log/u, 'Try Again'],
     ];

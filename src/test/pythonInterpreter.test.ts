@@ -6,12 +6,12 @@ import path from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
 import {
-    kindOf,
     DEFAULT_PYTHON_COMMAND,
     extensionPythonCandidates,
     fallbackPythonCommands,
     firstRunningPython,
     invocationText,
+    kindOf,
     pythonCandidates,
     resolvePythonCommand,
     type PythonInvocation,
@@ -83,15 +83,17 @@ test('a chosen folder is a virtual environment, an installed Python or a conda e
     }
 });
 
-test('an environment whose Python is gone is not one that runs (#1394)', { skip: process.platform === 'win32' && 'a file link needs an administrator there' }, (t) => {
+test('an environment whose Python is gone is not one that runs (#1394)', (t) => {
     const folder = mkdtempSync(path.join(os.tmpdir(), 'broken-venv-'));
     t.after(() => { rmSync(folder, { recursive: true, force: true }); });
     mkdirSync(path.join(folder, 'bin'));
-    symlinkSync(path.join(folder, 'removed'), path.join(folder, 'bin', 'python'));
+    symlinkSync(path.join(folder, 'removed'), path.join(folder, 'bin', 'python'), 'junction');
     const fix = 'Fix: kindOf in src/extension/pythonInterpreter.ts';
-    assert.equal(kindOf(resolvePythonCommand(folder)), undefined, fix);
+    const chosen = (): string => resolvePythonCommand(folder, 'linux', undefined, target => kindOf(target, 'linux'));
+    assert.equal(kindOf(chosen(), 'linux'), undefined, fix);
+    assert.equal(kindOf(chosen(), 'win32'), 'file', `the Microsoft Store's python.exe cannot be followed, and runs. ${fix}`);
     writeFileSync(path.join(folder, 'bin', 'python3'), '');
-    assert.equal(resolvePythonCommand(folder), path.join(folder, 'bin', 'python3'), fix);
+    assert.equal(path.basename(chosen()), 'python3', fix);
 });
 
 test('on Windows the fallback tries py -3 and then python, each started as a command with its own arguments', async () => {
