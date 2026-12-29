@@ -187,10 +187,10 @@ export abstract class AnalysisClient {
         }, requestId);
     }
 
-    /** A stretch of a recording through one frequency band, as a WAV to play (the backend's `band-audio`). */
-    async requestBandAudio(request: Omit<BandAudioRequest, 'type' | 'requestId'>, requestId: string): Promise<BandAudioResult> {
+    /** A stretch of a recording through one frequency band, as a WAV to play (the backend's `band-audio`), written to `wavPath` when one is named. */
+    async requestBandAudio(request: Omit<BandAudioRequest, 'type' | 'requestId'>, requestId: string, wavPath?: string): Promise<BandAudioResult> {
         const { sourceVersion, ...rest } = request;
-        return this.request('band-audio', { ...rest, ...versionPayload(sourceVersion) }, requestId);
+        return this.request('band-audio', { ...rest, ...versionPayload(sourceVersion), ...(wavPath !== undefined ? { wavPath } : {}) }, requestId);
     }
 
     /** The pair figure's answers kept by key for the figure service (the backend's `pair-answers`): keys, no value. */
@@ -220,10 +220,11 @@ export abstract class AnalysisClient {
         filePath: string,
         startNorm: number,
         endNorm: number,
+        wavPath?: string,
     ): Promise<ExportWavLoopResult> {
         return this.request(
             'export-wav-loop',
-            { filePath, startNorm, endNorm },
+            { filePath, startNorm, endNorm, ...(wavPath !== undefined ? { wavPath } : {}) },
         );
     }
 
@@ -306,7 +307,8 @@ export async function executeLazyAnalysis(
         settingsSignature: message.settingsSignature, trackIndex: message.trackIndex, filePath: message.filePath,
         sourceVersion: kept.sourceVersion, stftSignature: kept.stftSignature, analysisRevision: kept.analysisRevision,
         scale: message.answers, ...timed, channels: kept.channels, sampleRateHz: kept.sampleRateHz, durationSeconds: kept.durationSeconds,
-        windowSize: kept.windowSize, hopSize: kept.hopSize, windowed: kept.windowed, ...(kept.noLevels ? { noLevels: kept.noLevels } : {}) };
+        windowSize: kept.windowSize, hopSize: kept.hopSize, windowed: kept.windowed, ...(kept.noLevels ? { noLevels: kept.noLevels } : {}),
+        ...(kept.fittingOverlapPercent === undefined ? {} : { fittingOverlapPercent: kept.fittingOverlapPercent }) };
 }
 
 export function lazyAnalysisError(message: TrackDetailRequest | SpectrumSliceRequest, reason: string) {

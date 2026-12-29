@@ -64,7 +64,7 @@
 このボタンが出ないとき（信頼していないワークスペースや、`.venv` がすでにあるとき）や自分の環境を使うときは、次のパッケージを入れてから **Audio Analyzer: Python 環境を選択** で選びます。
 
 ```bash
-pip install "wandas[psychoacoustic,effects]>=0.15.0,<0.16.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12"
+pip install "wandas[psychoacoustic,effects]>=0.16.0,<0.17.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12"
 ```
 
 マイクからの録音（フォルダ表示の **● 録音**）には、解析には要らない `sounddevice` も必要です。**● 録音** がインストールを案内します（`pip install sounddevice` でも可）。Ubuntu では PortAudio ライブラリをシステムから入れます：`sudo apt install libportaudio2`。Remote-SSH・WSL・開発コンテナーで開いたウィンドウでは拡張機能がそのマシンで動くので、**● 録音** はそのマシンのマイクで録音します（押したときに表示します）。
@@ -104,7 +104,7 @@ pip install "wandas[psychoacoustic,effects]>=0.15.0,<0.16.0" "numpy>=2.0.2" "sci
 | 1 ファイル | 80 MiB まで（動作を確かめたのはモノラルとステレオ） |
 | サンプリング周波数 | 1–96 kHz |
 | 比較 | 最大 8 トラック、入力ファイルの合計 256 MiB・48 kHz ステレオで合計約 17 分まで |
-| WAV 出力 | 校正を適用しない PCM16 音声、合計 32 MiB まで |
+| WAV 出力 | 校正を適用しない音声（16 bit のファイルは 16 bit PCM、ほかは 32 bit float）、合計 64 MiB まで |
 <!-- browser-limits:end -->
 
 マウス操作をすべて使うにはデスクトップのブラウザーを使ってください。書き出した Notebook は音声をファイル名で参照するので、Notebook の横に音声のコピーを置いてください。

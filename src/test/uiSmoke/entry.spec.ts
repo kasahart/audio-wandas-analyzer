@@ -120,6 +120,18 @@ test('the table shows each file\'s own information from its header (length, samp
     expect(lines.find(line => line.startsWith(`${base(second)},1,`))).toBe(`${base(second)},1,${Number(before[0])},${before[1]},${STR.entryCalibrated},,,`);
 });
 
+test('a recording whose file ends before the length its header says is marked in the table, with both lengths in the footer; the length shown is what is there (#1240)', async ({ page }) => {
+    const STR = getStrings('en');
+    const files: ScannedFile[] = ['whole.wav', 'copy_stopped_halfway.wav'].map(name => ({ filePath: `/w/${name}`, result: { ok: true, input: { channels: ['L'], durationS: 2, fs: 48000 } } }));
+    await openEntry(page, files, { headers: { '/w/copy_stopped_halfway.wav': { channels: 1, durationS: 1, sampleRate: 48000, declaredS: 2 } } });
+    const mark = rows(page).filter({ hasText: STR.cutBadge });
+    await expect(mark, 'Rule: only a file that ends early is marked. Fix: cutBadge.ts').toHaveCount(1);
+    await expect(mark).toContainText('copy_stopped_halfway');
+    await expect(mark).toContainText('1.00');
+    await mark.getByText(STR.cutBadge, { exact: true }).hover();
+    await expect(page.locator('#hint-footer')).toHaveText(STR.cutBadgeTitle.replace('{seconds}', '1.00').replace('{declared}', '2.00'));
+});
+
 test('a row\'s ✎ under a resting pointer: the footer says its new hint, the memo, once it is written; the button is the same one (#781)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
@@ -138,6 +150,40 @@ test('a row\'s ✎ under a resting pointer: the footer says its new hint, the me
     await expect(memo).toHaveAttribute('data-hint', 'bearing noise');
     expect(await memo.evaluate(button => button === (window as unknown as { memoButton: Element }).memoButton)).toBe(true);
     await expect(page.locator('#hint-footer')).toHaveText('bearing noise');
+});
+
+test('a folder of CSV recordings lists them; a CSV of values among them is no row and is named with why (#1230)', async ({ page }) => {
+    const STR = getStrings('en');
+    const rule = 'Rule: no file of the folder is left out of the table without a word. Fix: entryRuntime.ts listRecordings(), notListed.ts';
+    const files: ScannedFile[] = [['log-1.csv', 1], ['log-2.csv', 2]].map(([name, channels]) => ({ filePath: `/data/${name}`, result: { ok: true, input: { channels: Array.from({ length: Number(channels) }, () => ({})), durationS: 2, fs: 1000 } } }));
+    // `log-2.csv` was compared when the folder was last open.
+    const session = { version: 1, value: 'none', slots: ['/data/log-2.csv#ch2', null, null, null], memo: [['/data/log-1.csv', 'pump']], excluded: [] };
+    await openEntry(page, files, { metadataPath: '/data/scores.csv', headers: { '/data/scores.csv': { table: true } }, session });
+    const names = page.locator('[data-entry-rows] tr.entry-row');
+    await expect(names, rule).toHaveCount(3);
+    await expect.poll(() => names.evaluateAll(rows => rows.map(row => row.getAttribute('data-key'))), rule).toEqual(['/data/log-1.csv', '/data/log-2.csv#ch1', '/data/log-2.csv#ch2']);
+    const kept = await page.evaluate(() => {
+        window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: 'entry-snapshot', actions: [] } }));
+        return document.querySelector('[data-entry-rows] tr[data-key="/data/log-1.csv"] [data-action="entry-row-memo"]')?.getAttribute('data-hint');
+    });
+    expect(kept, 'the memo typed on it last time').toBe('pump');
+    await expect(page.locator('#selection-list-button')).toHaveText(STR.selectionListButton.replace('{n}', '2'));
+    const left = page.locator('[data-action="entry-view-unmatched"]');
+    await expect(left, rule).toHaveText(STR.dsNotListed.replace('{n}', '1'));
+    await left.click();
+    await expect(names, rule).toHaveCount(1);
+    await expect(names).toContainText(['scores.csv']);
+    await expect(names.locator('.entry-why')).toHaveText(STR.dsReasonTable);
+    // Read as the CSV of values, it is in the table: no longer among what is not.
+    await pickCsv(page, 'scores.csv', 'filename,score\nlog-1.csv,0.2\nlog-2.csv,0.7\n');
+    await expect(left).toBeHidden();
+    await expect(names, 'the list that was open has nothing left: the table is back').toHaveCount(3);
+});
+
+test('CSV recordings in subfolders are grouped by them, as other recordings are: the grouping waits for their first rows (#1230)', async ({ page }) => {
+    const files: ScannedFile[] = ['line-A/log.csv', 'line-B/log.csv'].map(name => ({ filePath: `/entry100/${name}`, result: { ok: true, input: { channels: [{}], durationS: 2, fs: 1000 } } }));
+    await openEntry(page, files);
+    await expect(page.locator('[data-action="entry-group"]'), 'Rule: a grouping does not go while the CSVs are read. Fix: groupOptions() in entryRuntime.ts').toHaveValue('folder:1');
 });
 
 test('a picked CSV attaches its attributes by asd-insight\'s rules and lists what did not match with why (I5)', async ({ page }) => {

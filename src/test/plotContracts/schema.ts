@@ -82,6 +82,7 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'RecordStopResult.overflows': 'how many input blocks were dropped while recording: the saved message says the take has gaps',
     'AnalysisResult.channelCount': ['track-header.meta'],
     'AnalysisResult.durationSeconds': ['time-ruler.ticks', 'analysis-report.export'],
+    'AnalysisResult.declaredSeconds': 'the length the file\'s header says where the file ends before it: the hint of the track\'s mark',
     'AnalysisResult.sampleCount': 'the file\'s sample count; the webview does not read it',
     'AnalysisResult.analysisRevision': 'the analysis revision an answer is of, so a stale answer is dropped; not shown',
     // The same two figures' answers kept by key for the figure service: the reply carries no value of a line.
@@ -96,6 +97,7 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'TrackAnswersResult.durationSeconds': 'the recording the kept answers are of; no row of the table shows it',
     'TrackAnswersResult.windowSize': 'the STFT the kept levels are of; no row of the table shows it',
     'TrackAnswersResult.hopSize': 'the STFT the kept levels are of; no row of the table shows it',
+    'TrackAnswersResult.fittingOverlapPercent': 'a setting, not a value: the row says which overlap fits in the memory where its STFT does not',
     // A recording's tile picture kept by key (issue 962): the tile view (tilePanel.ts) draws the picture through the
     // figure service and writes none of these as a value.
     'TileAnswersResult.frequencyLowHz': 'the lower end of the kept tile picture\'s frequency axis; the tile view hands the widest of the screen\'s to the figure service as the range every tile is drawn over (the Figure writes the axis), and writes no value of it',

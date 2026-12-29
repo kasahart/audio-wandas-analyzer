@@ -1,4 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import type { PythonInvocation } from '../../extension/pythonInterpreter';
@@ -187,7 +188,7 @@ export function bridgeSummary(page: Page, backend: RealBackend, of: { folder: st
     const asked: SummaryCommand[] = [];
     const host = new SummaryHost({
         backend: { summary: ((command: SummaryCommand, payload: Record<string, unknown>) => { asked.push(command); return backend.request({ cmd: command, ...payload }); }) as never },
-        folder: () => of.folder, files: () => of.files, relist: async () => of.relist?.(), storage: async () => of.storage, calibration: () => undefined, words: () => of.words,
+        folder: () => of.folder, files: () => of.files, readHead: async (filePath, length) => new Uint8Array(await readFile(filePath)).subarray(0, length), relist: async () => of.relist?.(), storage: async () => of.storage, calibration: () => undefined, words: () => of.words,
     });
     let seen = 0;
     let stopped = false;
