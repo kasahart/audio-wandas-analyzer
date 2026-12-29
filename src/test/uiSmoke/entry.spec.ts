@@ -481,6 +481,49 @@ test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys 
     await expect(page.locator('[data-entry-table]')).toBeFocused();
 });
 
+for (const docked of [false, true]) {
+    test(`the keys go on from the table once a popover closes: memo, role menu, column filter, a role chosen (#1234, ${docked ? 'docked' : 'full width'})`, async ({ page }) => {
+        test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+        const rule = 'Rule: a popover that had the focus leaves it on the table. Fix: entryRuntime.ts renderPopovers()';
+        await openEntry(page, scanned!.slice(0, 6), { language: 'en', docked });
+        await settled(page);
+        const row = page.locator('[data-entry-rows] tr.is-focused');
+        const pop = page.locator('[data-entry-pop]');
+        const table = page.locator('[data-entry-table]');
+        await page.locator('[data-entry-rows] tr.entry-row .entry-nm').first().click();
+        const goesOn = async (): Promise<void> => {
+            await expect(pop).toBeHidden();
+            await expect(table, rule).toBeFocused();
+            const before = await row.getAttribute('data-key');
+            await page.keyboard.press('ArrowDown');
+            await expect(row, rule).not.toHaveAttribute('data-key', before!);
+        };
+        await page.keyboard.press('m');
+        await expect(pop.locator('[data-entry-memo-text]')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await goesOn();
+        const menu = row.locator('[data-action="entry-row-slotmenu"]');
+        await menu.focus();
+        await page.keyboard.press('Enter');
+        await expect(pop).toBeVisible();
+        await page.keyboard.press('Escape');
+        await goesOn();
+        await menu.focus();
+        await page.keyboard.press('Enter');
+        await expect(pop.locator('.entry-mi').first()).toBeFocused();
+        await page.keyboard.press('Enter');
+        await goesOn();
+        if (docked) return;
+        await page.locator('[data-action="entry-fhead"]').first().click();
+        await expect(pop).toBeVisible();
+        await page.keyboard.press('Escape');
+        await goesOn();
+        const rows = await page.locator('[data-entry-rows] tr.entry-row').count();
+        await page.keyboard.press('Backspace');
+        await expect(page.locator('[data-entry-rows] tr.entry-row'), 'the key a Mac has for Delete').toHaveCount(rows - 1);
+    });
+}
+
 test('the entry table speaks Japanese with few words: value and group, the CSV, and the columns of the file and its own information', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('ja');

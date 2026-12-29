@@ -121,7 +121,7 @@ test('keydownContextFor derives the keyboard context from the focused element an
 });
 
 test('in Japanese the help writes what is done with the mouse and where in Japanese; only the keys keep their names', () => {
-    const KEYS = /\b(?:Space|Esc|Enter|Delete|Shift|Ctrl|Alt|F1|[A-Z])\b/gu;
+    const KEYS = /\b(?:Space|Esc|Enter|Delete|Backspace|Shift|Ctrl|Alt|F1|[A-Z])\b/gu;
     const words = getStrings('ja');
     assert.deepEqual(SHORTCUT_ROWS.map(row => keyText(row, words)).filter(text => /[A-Za-z]/u.test(text.replace(KEYS, ''))), [], 'Rule: one language in the help. Fix: helpKeyWords in src/shared/i18n/strings.ts');
 });

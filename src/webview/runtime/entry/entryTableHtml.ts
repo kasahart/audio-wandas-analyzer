@@ -320,7 +320,7 @@ export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' |
     const slot = view.slots.indexOf(row.key);
     const playHint = playing ? strings.hintRowStop : strings.hintRowPlay, tab = at ? '' : ' tabindex="-1"';
     return `<span class="entry-lead"><button type="button" class="entry-rbtn entry-rbtn-slot${slot >= 0 ? ` is-on slot-${slot}` : ''}" data-action="entry-row-slotmenu" data-key="${key}"${tab} aria-haspopup="menu" aria-label="${escapeHtml(slot >= 0 ? `${slot} · ${strings.dsRowSlot}` : strings.dsRowSlot)}"${hintAttr(strings.dsRowSlot)}>${slot >= 0 ? `<span class="entry-badge entry-slot-${slot}">${slot}</span>` : '＋'}</button>`
-        + `<button type="button" class="entry-rbtn entry-rbtn-play${playing ? ' is-on' : ''}" data-action="entry-row-play" data-key="${key}"${tab} aria-pressed="${playing}" aria-label="${escapeHtml(playHint)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button></span>`;
+        + `<button type="button" class="entry-rbtn entry-rbtn-play${playing ? ' is-on' : ''}" data-action="entry-row-play" data-key="${key}"${tab} aria-pressed="${playing}" aria-label="${escapeHtml(`${playHint}: ${rowTitle(row)}`)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button></span>`;
 }
 
 /** The ☑ of a recording outside the table (a tile): the table's own is its row's first cell. */
