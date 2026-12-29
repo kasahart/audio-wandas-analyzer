@@ -1,8 +1,17 @@
+import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 
 /** Longer than a setup may take (creating the environment, then two installs); a lock older than this was left behind. */
 const LEFT_BEHIND_MS = 60 * 60 * 1000;
+
+function readLock(lock: string): string | undefined {
+    try {
+        return fs.readFileSync(lock, 'utf8');
+    } catch {
+        return undefined;
+    }
+}
 
 /** Whether the process that wrote `lock` still works on it: it runs, or (on another computer of a shared home) wrote it not long ago. */
 function isHeld(lock: string, now: number): boolean {
@@ -29,14 +38,28 @@ function isHeld(lock: string, now: number): boolean {
  * back. Undefined while another window (or this one) holds it. A lock whose window closed is taken over.
  */
 export function takeSetupLock(lock: string, now = Date.now()): (() => void) | undefined {
+    const id = randomUUID(), mine = `${os.hostname()}\n${process.pid}\n${id}`;
     for (let attempt = 0; attempt < 2; attempt++) {
         try {
-            fs.writeFileSync(lock, `${os.hostname()}\n${process.pid}`, { flag: 'wx' });
-            return () => { fs.rmSync(lock, { force: true }); };
+            fs.writeFileSync(lock, mine, { flag: 'wx' });
+            return () => { if (readLock(lock) === mine) { fs.rmSync(lock, { force: true }); } };
         } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'EEXIST') { throw error; }
             if (isHeld(lock, now)) { return undefined; }
-            fs.rmSync(lock, { force: true });
+            // Two windows may find the same lock left behind: only one can move it away, and what it moved is looked
+            // at again, since by then it may be the lock the other window has just written.
+            const aside = `${lock}.${id}`;
+            try {
+                fs.renameSync(lock, aside);
+            } catch (moved) {
+                if ((moved as NodeJS.ErrnoException).code === 'ENOENT') { continue; }
+                throw moved;
+            }
+            if (isHeld(aside, now)) {
+                fs.renameSync(aside, lock);
+                return undefined;
+            }
+            fs.rmSync(aside, { force: true });
         }
     }
     return undefined;

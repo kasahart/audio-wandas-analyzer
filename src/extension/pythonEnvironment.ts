@@ -934,14 +934,23 @@ export class PythonEnvironment implements vscode.Disposable {
      * in use, with the same progress and log as the required ones. Whether it went in; a failure is shown with the log.
      */
     async installOptionalPackage(requirement: string): Promise<boolean> {
+        const python = this.interpreterInUse();
+        // Every window uses the shared environment: two installs at once would write over each other.
+        const release = python.command === this.sharedPath ? takeSetupLock(`${this.sharedPath}.lock`) : () => {};
+        if (!release) {
+            void showInformation(strings().pySharedInstalling);
+            return false;
+        }
         try {
-            await this.installPackages(this.interpreterInUse(), [requirement]);
+            await this.installPackages(python, [requirement]);
             return true;
         } catch (error) {
             const message = error instanceof SetupError ? error.message : strings().pyInstallFailed;
             if (!(error instanceof SetupError)) this.pythonSetupLog().appendLine(error instanceof Error ? error.message : String(error));
             void showError(message);
             return false;
+        } finally {
+            release();
         }
     }
 
@@ -1039,7 +1048,7 @@ export class PythonEnvironment implements vscode.Disposable {
         await fs.promises.mkdir(this.storagePath, { recursive: true });
         const release = takeSetupLock(`${this.sharedPath}.lock`);
         if (!release) {
-            void showInformation(text.pySharedBusy);
+            void showInformation(this.pythonSettings().hidden ? text.pySharedBusyAgain : text.pySharedBusy);
             return;
         }
         let createdHere = false;
@@ -1076,11 +1085,16 @@ export class PythonEnvironment implements vscode.Disposable {
         }
     }
 
-    /** Stores the shared environment in the user settings, and takes away this workspace's own choice, which would hide it. */
-    private async storeSharedEnvironment(): Promise<void> {
+    /** The user setting, and whether this workspace's own choice hides it. */
+    private pythonSettings() {
         const config = vscode.workspace.getConfiguration('audioWandasAnalyzer');
         const { globalValue, workspaceValue } = config.inspect<string>('pythonCommand') ?? {};
-        const hidden = vscode.workspace.isTrusted && workspaceValue !== undefined;
+        return { config, globalValue, hidden: vscode.workspace.isTrusted && workspaceValue !== undefined };
+    }
+
+    /** Stores the shared environment in the user settings, and takes away this workspace's own choice, which would hide it. */
+    private async storeSharedEnvironment(): Promise<void> {
+        const { config, globalValue, hidden } = this.pythonSettings();
         if (globalValue === this.sharedPath && !hidden) {
             this.reselectedEmitter.fire(this.sharedPath);
             return;

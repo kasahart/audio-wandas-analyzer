@@ -1617,13 +1617,44 @@ test('after an update the shared environment gets only what it lacks, and is che
 
 test('two windows that create the shared environment at once: one makes it, the other says that it is on its way', async (t) => {
     const { storagePath, shared, started, spawnImpl } = sharedStorage(t, () => checkOutput(['numpy>=2.0.2'], true));
-    const { pythonEnvironmentModule, pythonEnvironment: first, updates, infoMessages, restore } = loadPythonEnvironmentModule({ storagePath, spawnImpl, showQuickPickResult: { action: 'shared' }, platform: 'linux' });
+    // pip ends once the other window was told, so that it always asks while this one works.
+    const slowPip = (...spawnArgs: unknown[]): FakeProcess => ((spawnArgs[1] as string[])[1] === 'pip' ? fakeProcess((proc) => {
+        started.push('shared pip');
+        const end = (left: number): void => { if (infoMessages.length || !left) proc.emit('close', 0); else setTimeout(end, 5, left - 1); };
+        end(400);
+    }) : spawnImpl(...spawnArgs));
+    const { pythonEnvironmentModule, pythonEnvironment: first, updates, infoMessages, restore } = loadPythonEnvironmentModule({ storagePath, spawnImpl: slowPip, showQuickPickResult: { action: 'shared' }, platform: 'linux' });
     t.after(restore);
     const second = new pythonEnvironmentModule.PythonEnvironment(EXTENSION_PATH, storagePath, 'linux');
     await Promise.all([first, second].map(window => window.selectPythonEnvironment(statusItem() as never)));
     assert.equal(started.filter(command => command.endsWith(' venv')).length, 1);
     assert.deepEqual(updates, [{ key: 'pythonCommand', value: shared, target: 'global' }]);
     assert.equal(infoMessages.filter(message => message.startsWith('The Python environment is being created already')).length, 1);
+});
+
+test('while another window works on the shared environment, this one says what to do, and installs nothing into it', async (t) => {
+    const { root, storagePath, shared, started, spawnImpl } = sharedStorage(t, () => checkOutput([]));
+    makeVenv(shared);
+    writeFileSync(`${shared}.lock`, 'another-computer\n1');
+    const busy = 'The Python environment is being created already, perhaps in another window. ';
+    for (const [workspacePythonCommand, said] of [[undefined, 'It is used here too when it is ready.'], ['.venv', 'This workspace has its own choice of Python: when the environment is ready, choose it here again.']] as const) {
+        const { pythonEnvironment, infoMessages, restore } = loadPythonEnvironmentModule({
+            storagePath, spawnImpl, workspaceFolderRoot: root, currentPythonCommand: shared, workspacePythonCommand, showQuickPickResult: { action: 'shared' },
+        });
+        try {
+            await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+            assert.equal(await pythonEnvironment.installOptionalPackage('sounddevice'), false);
+            assert.deepEqual(infoMessages, [busy + said, 'Packages are being installed into the WaveGaze environment already, perhaps from another window. Try again when that is done.']);
+        } finally {
+            restore();
+        }
+    }
+    assert.deepEqual(started, []);
+    rmSync(`${shared}.lock`);
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({ storagePath, spawnImpl, currentPythonCommand: shared });
+    t.after(restore);
+    assert.equal(await pythonEnvironment.installOptionalPackage('sounddevice'), true);
+    assert.deepEqual([started, existsSync(`${shared}.lock`)], [['shared pip'], false]);
 });
 
 test('a cancelled creation of the shared environment leaves nothing behind and can be repeated', async (t) => {
