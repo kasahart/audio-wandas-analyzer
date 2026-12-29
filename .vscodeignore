@@ -13,6 +13,7 @@ CLAUDE.md
 AGENTS.md
 CODEX.md
 CONTRIBUTING.md
+SECURITY.md
 .nvmrc
 .agents/**
 .codex/**
