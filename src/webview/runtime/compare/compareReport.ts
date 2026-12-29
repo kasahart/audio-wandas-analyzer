@@ -15,7 +15,8 @@ import type { EntryRegion } from '../../../shared/analysis/entryScan';
 import { baseName } from '../../../shared/analysis/entryMetadata';
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import { csvFile } from '../../../shared/utils/csv';
-import { regionCells, type BaseDefinition, type ReportRow } from '../common/reportRow';
+import { calibrationsByFile, regionCells, type BaseDefinition, type ReportRow } from '../common/reportRow';
+import { compareManifest, COMPARE_MANIFEST_NAME, type ManifestInput } from './compareManifest';
 import { reportPageHtml, type ReportPageStrings, type ReportResult } from './reportPage';
 
 /** A file of the folder: a CSV's or JSON's text, or a PNG's bytes in base64. */
@@ -29,6 +30,11 @@ export interface ReportFigure {
     /** Every answer of its line lanes, unthinned (null: it has no line lane, time signals or images only). */
     table: { header: string[]; rows: string[][] } | null;
 }
+
+/** The figure of its two exports, once both are had. */
+export const reportFigure = (png: { dataId: string; dataUrl: string }, table: { header: string[]; rows: string[][] }): ReportFigure => ({
+    dataId: png.dataId, png: png.dataUrl.slice(png.dataUrl.indexOf(',') + 1), table: table.header.length ? { header: table.header, rows: table.rows } : null,
+});
 
 export type ReportStrings = Pick<UiStrings,
     | 'entryColFile' | 'entryColCondition' | 'entryBase' | 'entryBaseGroup' | 'reportCsv' | 'reportGroupFiles' | 'reportRegionStart' | 'reportRegionEnd' | 'reportOffset'
@@ -65,6 +71,8 @@ export interface ReportInput {
     figure?: ReportFigure | null;
     /** What Compare says of the picture on show: the folder then has a page to open first. */
     result?: ReportResult;
+    /** What each recording's analysis answered: the folder then has the file for a program too (compareManifest.ts). */
+    manifest?: ManifestInput;
 }
 
 /** A base as one line: the slot-0 recording, or the group, its channel and the filters it was taken within. */
@@ -152,8 +160,7 @@ const calibrationNote = (input: ReportInput): string => (calibrationsIn(input).s
  * the file holds, if it holds one, which whoever loads it gets with it (`inFile`). null: not known yet.
  */
 function calibrationsIn(input: Pick<ReportInput, 'slots' | 'row'>): Array<{ file: string; path: string; inFile?: true; channels: Array<Record<string, unknown>> | null }> {
-    const files = new Map(compared(input).flatMap(({ path }) => input.row(path).calibrations).map(item => [item.path, item.channels]));
-    return [...files].map(([path, channels]) => ({
+    return [...calibrationsByFile(compared(input).map(({ path }) => input.row(path)))].map(([path, channels]) => ({
         file: baseName(path), path, ...(path.toLowerCase().endsWith('.wdf') ? { inFile: true as const } : {}),
         channels: channels && channels.filter(item => item.source !== 'embedded').map(({ channelIndex, factor, unit, referenceValue }) => ({ channel: channelIndex + 1, factor, unit, reference: referenceValue })),
     }));
@@ -232,6 +239,14 @@ export function reportFiles(input: ReportInput, strings: ReportStrings): { folde
         : [];
     files.push({ name: `${strings.reportDefinitions}.json`, text: JSON.stringify(reportDefinitions(input, figureFiles.map(file => file.name), recipes.map(file => file.name)), null, 2) + '\n' });
     files.push(...figureFiles);
+    if (input.manifest) {
+        const [figure, figureTable] = figureFiles.map(file => file.name);
+        const written = compareManifest(input, input.manifest, input.recipe && reportRecipe(input.recipe, input.region, !!input.offsets?.length), {
+            page: input.result ? `${strings.reportPage}.html` : null, table: files[0].name, definitions: `${strings.reportDefinitions}.json`, figure: figure ?? null, figureTable: figureTable ?? null,
+            recipes: recipes.map(file => file.name), runSuffix: `${FROM_0}.recipe.json`,
+        });
+        files.push({ name: COMPARE_MANIFEST_NAME, text: JSON.stringify(written, null, 2) + '\n' });
+    }
     if (input.result) files.unshift({ name: `${strings.reportPage}.html`, text: reportPage(input, input.result, files.map(file => file.name), strings) });
     return { folder: reportFolderName(input.recipeName, input.now), files };
 }

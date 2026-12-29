@@ -24,7 +24,8 @@ import type { CompareScanMessage } from '../../../shared/analysis/entryScan';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { StageView } from '../../../shared/protocol/backendProtocol';
 import type { EntryRegion } from '../../../shared/analysis/entryScan';
-import type { ReportFigure } from './compareReport';
+import { linesRead, withLeftOut, type ReadLine } from './compareManifest';
+import { reportFigure, type ReportFigure } from './compareReport';
 import { brokenStep, recipeChain, recipeKey, recipeSteps, SELECT_PAIR, TIME_SLICE, TRIGGER, type RecipeStep, type StepLimits } from '../../../shared/recipe/recipeSteps';
 import { settledStep, settles, SETTLING_S } from '../../../shared/recipe/settledStart';
 import { SKIPPED_ENDS_S, eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../../shared/recipe/eventExclusion';
@@ -35,7 +36,7 @@ import { createStageSource, type StageSource, type StageSpec } from './stageSour
 import { pictureSummary } from '../common/pictureSummary';
 import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
-import { reportCalibrated, type ReportLevels, type ReportResult } from './reportPage';
+import { reportCalibrated, type ReportResult, type ReportSources } from './reportPage';
 import { stageControlsHtml } from './stageControls';
 import { createStepsFold, stepsFoldHtml } from './stepsFold';
 import { createStageStack } from './stageStack';
@@ -176,9 +177,9 @@ export interface TrackStageDeps {
      * are taken then, and the function it returns writes the folder with the figure once its exports have come
      * (null: none is drawn, a folder of words). So the words and the figure of a folder are of one moment.
      */
-    report(region: EntryRegion | null, shown: { groupBase: boolean; stage: string | null; compared: string | null; eventsOut: ReadonlySet<string>; result: ReportResult }): (figure: ReportFigure | null) => void;
+    report(region: EntryRegion | null, shown: { groupBase: boolean; stage: string | null; compared: string | null; eventsOut: ReadonlySet<string>; result: ReportResult; lines: readonly ReadLine[] }): (figure: ReportFigure | null) => void;
     /** The steps on the bar alone, as the folder's own Recipe files (its recipe menu's last item). */
-    saveRecipe?(region: EntryRegion | null, shown: Omit<Parameters<TrackStageDeps['report']>[1], 'result'>, recipe: RecipeDocument | null): void;
+    saveRecipe?(region: EntryRegion | null, shown: Omit<Parameters<TrackStageDeps['report']>[1], 'result' | 'lines'>, recipe: RecipeDocument | null): void;
     sampleRate(): number | undefined;
     /** The highest rate of the recordings (`sampleRate`: the lowest). */
     fastestRate?(): number | undefined;
@@ -368,8 +369,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     }
     // Where the two differ most, from the first look on, the Δ drawn or not (deltaHeadline.ts): the first line says it.
     const conclusion = createConclusionLine(query<HTMLElement>('[data-stage-figure-head]'), strings);
-    /** What the levels of the report's recordings are in: the Δ's two sides, and the other compare slots' (none with no figure drawn). */
-    let reportLevels: ReportLevels = { sides: [], slotted: [] };
+    /** The recordings of the comparison on show, and what the levels are in: the Δ's two sides, and the other compare slots' (none with no figure drawn). */
+    let reported: ReportSources = { sides: [], slotted: [], lines: () => [] };
     /** The base's line, where it is one recording: what its ▶ in the first line plays. */
     let basePath: string | null = null;
     // The comparison's Figure (screens/compareOverlay.ts): the overlay and its Δ lane, or a lane a recording; under a
@@ -496,7 +497,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
      * (The figure's lines share one base, the active comparison's: every row of the report is written against it.
      * The input shown is no step of the Recipe: said as none.)
      */
-    function written(): [EntryRegion | null, Omit<Parameters<TrackStageDeps['report']>[1], 'result'>] {
+    function written(): [EntryRegion | null, Omit<Parameters<TrackStageDeps['report']>[1], 'result' | 'lines'>] {
         const stage = chosen();
         return [liveRegion(), { groupBase: comparison.groupBase(), stage: stage === INPUT_STAGE ? null : stage, compared: comparedPath(deps.tracks()), eventsOut }];
     }
@@ -511,18 +512,14 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const recipe = deps.recipe()?.recipe;
         if (recipe && brokenStep(recipe, limits())) { deps.hint(strings.stepOctaveBroken); return; }
         const [region, shown] = written();
-        const write = deps.report(region, { ...shown, result: { ...conclusion.words(), steps: stepBar.chain(), calibrated: reportCalibrated(overlayScreen.headline()?.peak?.calibrated, reportLevels) } });
+        const write = deps.report(region, { ...shown, lines: withLeftOut(reported.lines(), screen.shown() ? screen.leftOut() : []), result: { ...conclusion.words(), steps: stepBar.chain(), calibrated: reportCalibrated(overlayScreen.headline()?.peak?.calibrated, reported) } });
         if (!screen.shown()) { write(null); return; }
         deps.busy?.(strings.exportPngBusy);
         void Promise.all([screen.exportPng(FIGURE_PNG_SIZE, 'report', stepBar.conditions()), screen.exportCsv()]).then(([png, table]) => {
             if (png.status !== 'png') { refused(png.status); return; }
             if (table.status !== 'rows') { refused(table.status); return; }
             if (table.dataId !== png.dataId) { refused('changed'); return; }
-            write({
-                dataId: png.dataId,
-                png: png.dataUrl.slice(png.dataUrl.indexOf(',') + 1),
-                table: table.header.length ? { header: table.header, rows: table.rows } : null,
-            });
+            write(reportFigure(png, table));
         }, dropped);
     }
     /** The band the Δ's headline names (the figure service's), while the headline shows it. */
@@ -777,7 +774,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // A region changed on another screen the bar takes as one edit, which asks for the next drawing.
         if (stepBar.follow({ recipe: recipe?.recipe ?? null, sampleRate: deps.sampleRate(), fastestRate: deps.fastestRate?.(), channels: deps.channels?.(), peak: deps.peak ? () => deps.peak?.(liveRegion()) : undefined, stage: shownStage ?? undefined, regionRange: comparison.region(), regionReached: liveRegion(), failed: recipe?.failed, ...earliest() })) return;
         source.drawing();
-        reportLevels = { sides: [], slotted: [] };
+        reported = { sides: [], slotted: [], lines: () => { const path = comparedPath(deps.tracks()); return linesRead(path ? deps.basePaths(path, comparison.groupBase()) : [], comparison.slots(), () => undefined); } };
         const allTracks = deps.tracks();
         stepBar.element.dataset.drawn = '0';
         if (!recipe || !id) {
@@ -906,6 +903,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             group.paths.push(path);
             byChannel.set(groupOf(path), group);
         }
+        const measured = referencePath ? [referencePath] : [...allBase, ...unreadable];
+        reported.lines = () => linesRead(measured, comparison.slots(), line => source.result(specFor(line), line));
         root.classList.toggle('is-step-held', !!held_);
         root.dataset.held = held_ && heldStep ? heldStep.id : '';
         root.dataset.channels = files.map(path => `${baseName(fileOfKey(path))}:${channelFor(path) ?? '*'}`).join(',');
@@ -1144,7 +1143,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // (The base's line only where it is one recording: a group has no one sound.)
         basePath = allowed.length === 1 && !at.unreadable.length && !at.gated ? allowed[0] : null;
         // (Every slot is a row of the report, its track hidden or not; a base recording not counted yet is not known.)
-        reportLevels = {
+        reported = {
+            ...reported,
             sides: comparePath ? [...[comparePath, ...allowed, ...(at.referencePath ? [at.referencePath] : [])].map(at.levelOf), ...(at.gated || at.unreadable.length ? [undefined] : [])] : [],
             slotted: comparison.slots().slice(1).filter((path): path is string => !!path && path !== comparePath && !allowed.includes(path)).map(at.levelOf),
         };

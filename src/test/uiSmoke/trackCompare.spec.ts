@@ -41,7 +41,9 @@ async function answer(page: Page, view: Record<string, unknown> = spectrum): Pro
     await page.evaluate(({ request, stages, files }) => {
         request.filePaths.forEach((filePath, index) => {
             const file = files.find(item => item.filePath === filePath)!;
-            window.postMessage({ type: 'compare-scan-result', requestId: request.requestId, filePath, result: { ...file.result, stage: stages[index] } }, '*');
+            // (A scan paired with the base recording says what that one is.)
+            const base = files.find(item => item.filePath === request.reference?.filePath)?.result.input, input = file.result.input as object | undefined;
+            window.postMessage({ type: 'compare-scan-result', requestId: request.requestId, filePath, result: { ...file.result, ...(input && base ? { input: { ...input, base } } : {}), stage: stages[index] } }, '*');
         });
         window.postMessage({ type: 'compare-scan-done', requestId: request.requestId }, '*');
     }, { request, stages, files: scanned! });
@@ -365,7 +367,7 @@ test('報告に hands the host one folder at once: the compared files in words, 
     await expect(status, rule).toHaveText(new RegExp(`^${STR.reportSaved}Standard_\\d{8}-\\d{6}-2$`));
     const report = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!;
     expect(report.folder).toMatch(/^Standard_\d{8}-\d{6}$/);
-    expect(report.files!.map(file => file.name)).toEqual(['0-result.html', 'report.csv', 'Standard.recipe.json', 'definitions.json', 'figure.png', 'figure.csv']);
+    expect(report.files!.map(file => file.name)).toEqual(['0-result.html', 'report.csv', 'Standard.recipe.json', 'definitions.json', 'figure.png', 'figure.csv', 'wavegaze-compare.json']);
     const csv = report.files![1].text!;
     expect(csv).not.toContain('Δ');
     expect(csv).not.toMatch(/\bLeq\b/u);
@@ -379,6 +381,14 @@ test('報告に hands the host one folder at once: the compared files in words, 
     expect(definitions.comparisons).toHaveLength(2);
     expect(new Set(definitions.comparisons.map(item => JSON.stringify(item.base))).size).toBe(1);
     expect(Object.keys(definitions.recipes)).toEqual(['Standard.recipe.json']);
+    // The file for a program: every slotted recording and the base's, each with the content its analysis read.
+    const manifest = JSON.parse(report.files![6].text!) as { figureDataId: string; shownStep: string; recordings: Array<{ path: string; leftOutOfFigure: string | null; role: string; slot: number | null; contentId: string | null; sampleRateHz: number | null }> };
+    expect(manifest.figureDataId).toBe(shown);
+    expect(manifest.shownStep).toBe(definitions.shownStep);
+    expect(manifest.recordings.filter(item => item.role === 'compared').map(item => item.slot)).toEqual([1, 2]);
+    expect(manifest.recordings.some(item => item.role === 'base')).toBe(true);
+    // (The base group is large, and its analysis was not started: its recordings say so, and nothing of their content.)
+    for (const item of manifest.recordings) expect([item.leftOutOfFigure, item.contentId !== null, item.sampleRateHz !== null], item.path).toEqual(item.role === 'base' ? ['not-analysed', false, false] : [null, true, true]);
     expect(report.files![4].base64!.startsWith('iVBORw0KGgo')).toBe(true);
     expect(report.files![5].text!.split('\r\n').length).toBeGreaterThan(2);
     // Nothing was measured for it.
@@ -1174,6 +1184,10 @@ test('with a one-channel recording, coherence is measured against the base slot:
     const written = JSON.parse(folder.files!.find(file => file.name === `${STR.stepRecipeName}.recipe.json`)!.text!) as { inputs: Array<{ name: string }>; nodes: Array<{ operation: string }> };
     expect(written.inputs.map(input => input.name)).toEqual(['signal', 'base']);
     expect(written.nodes.map(node => node.operation.split('.').pop()).slice(-3)).toEqual(['concat_frame', 'coherence', 'select_pair']);
+    // The base is asked for in no scan of its own here: the pair's says what it is (#1396).
+    const told = JSON.parse(folder.files!.find(file => file.name === 'wavegaze-compare.json')!.text!) as { recordings: Array<{ role: string; contentId: string | null; durationS: number | null; leftOutOfFigure: string | null }> };
+    expect(told.recordings.map(item => [item.role, item.contentId?.slice(0, 7), item.leftOutOfFigure]), 'Fix: linesRead() in compareManifest.ts').toEqual([['base', 'sha256:', null], ['compared', 'sha256:', null]]);
+    expect(told.recordings[0].contentId).not.toBe(told.recordings[1].contentId);
     // Against a group no figure of this step can be drawn: the folder's page says nothing of the calibration of the one before (#1131).
     const calibration = `<dt>${STR.reportPageCalibration}</dt>`;
     expect(folder.files![0].text).toContain(calibration);
@@ -1185,7 +1199,13 @@ test('with a one-channel recording, coherence is measured against the base slot:
     await expect.poll(async () => (await posted(page)).filter(message => message.type === 'save-report-folder').length).toBe(2);
     const words = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!.files![0];
     expect(words.name).toBe('0-result.html');
-    expect(words.text, 'Rule: the page says of its own recordings only. Fix: reportLevels in src/webview/runtime/compare/trackStageMode.ts').not.toContain(calibration);
+    expect(words.text, 'Rule: the page says of its own recordings only. Fix: `reported` in src/webview/runtime/compare/trackStageMode.ts').not.toContain(calibration);
+    // The file for programs still names the group's recordings, none of them analysed at this step.
+    const grouped = JSON.parse((await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!.files!.find(file => file.name === 'wavegaze-compare.json')!.text!) as { base: { kind: string }; recordings: Array<{ role: string; slot: number | null; leftOutOfFigure: string | null }> };
+    expect(grouped.base.kind).toBe('group');
+    const members = grouped.recordings.filter(item => item.role === 'base');
+    expect(members.length, 'Fix: `reported` in trackStageMode.ts').toBeGreaterThan(0);
+    expect(members.every(item => item.slot === null && item.leftOutOfFigure === 'not-analysed')).toBe(true);
 });
 
 test('the report names the base the figure is measured against: the slot-0 recording, and after B the group', async ({ page }) => {

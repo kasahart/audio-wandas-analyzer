@@ -152,6 +152,8 @@ export interface CompareOverlayScreen {
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** Where the two differ most, in words, and the band that point stands in; null where there is no Δ. */
     headline(): { text: string; band: [number, number] | null; peak: HeadlinePeak | null } | null;
+    /** The recordings the picture on show is without, each with the figure service's reason. */
+    leftOut(): ReadonlyArray<{ path: string; reason: string }>;
     /** What the Figure drew and reads now, for tests. */
     inspect(): FigureInspection | null;
     /** The CSV of what is shown: every answer of its lines, of the picture's data id (第 6 節). */
@@ -503,6 +505,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         },
         inspect: () => figure?.inspect() ?? null,
         headline: () => headline.said(),
+        leftOut: () => (countsNow()?.shown.excluded ?? []).flatMap(item => { const path = pathFor(item.key); return path ? [{ path, reason: item.reason }] : []; }),
         exportCsv: () => (figure ? figure.exportTable() : Promise.resolve({ status: 'none' as const })),
         exportPng(size, purpose = 'png', conditions = '') {
             const shown = figure?.inspect();
