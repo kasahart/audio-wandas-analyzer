@@ -1,6 +1,7 @@
 import type { ChannelSummary } from '../../../shared/analysis/analysisTypes';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { cutBadgeHtml } from '../common/cutBadge';
 import { hintAttr } from '../common/hintFooter';
 import { frequencyText } from '../../../shared/utils/numberText';
 import { calibrationBadgeHtml, calibrationButtonHtml, channelMetricSummaryHtml, clipBadgeHtml } from './calibrationDecorations';
@@ -50,6 +51,9 @@ export interface TrackRowSpec {
     channelCount: number;
     sampleRateHz: number;
     channels: ChannelSummary[];
+    /** The recording's length, and what its header says where the file ends before it. */
+    durationSeconds?: number;
+    declaredSeconds?: number;
     playable: boolean;
     lanesHtml: string;
     /** The role chip (roleChip.ts) in place of a plain colour swatch. */
@@ -61,7 +65,7 @@ export interface TrackRowSpec {
 }
 
 export type TrackRowStrings = Pick<UiStrings,
-    | 'ariaDragHandle' | keyof ClipBadgeStrings | 'trackMoreHint' | 'offsetStepUp' | 'offsetStepDown' | 'offsetEdit' | 'offsetReset' | 'trackUp' | 'trackDown'
+    | 'ariaDragHandle' | keyof ClipBadgeStrings | 'cutBadge' | 'cutBadgeTitle' | 'trackMoreHint' | 'offsetStepUp' | 'offsetStepDown' | 'offsetEdit' | 'offsetReset' | 'trackUp' | 'trackDown'
     | 'trackPlayTitle' | 'trackNoAudio' | 'ariaTrackPlay' | 'trackStopTitle' | 'ariaTrackStop' | 'ariaRemoveTrack'
     | 'calibrationButtonLabel' | 'calibrationButtonTitle' | 'calibrationButtonAria' | 'reanalyzeChanged' | 'reanalyzeChangedHint'
     | 'trackOffsetResetHint' | 'ariaOffsetValue' | 'ariaOffsetUp' | 'ariaOffsetDown' | 'ariaResizeTrackHeight'
@@ -240,7 +244,7 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         // The badges are on the line under the name, which leaves the name the header's width less the handle and the
         // chip: about twice the room, enough for the date of a name that holds one (#943).
         + '  <div class="track-meta">' + spec.channelCount + ' ch &nbsp;' + frequencyText(spec.sampleRateHz)
-        + clipBadgeHtml(channels, strings)
+        + cutBadgeHtml(spec.durationSeconds, spec.declaredSeconds, strings) + clipBadgeHtml(channels, strings)
         + calibrationBadgeHtml(channels, strings) + monoSummary + '</div>'
         + '  <div class="track-btns">'
         // As everywhere a recording is named: ☑ (off: its row goes), its role (its colour without one: the entry table's 0–3), ▶.

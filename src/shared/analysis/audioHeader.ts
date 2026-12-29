@@ -12,9 +12,10 @@ export const AUDIO_HEAD_BYTES = 64 * 1024;
 /**
  * A header's channel count, and what else the header says of the file: its length (WAV, FLAC) and its sample rate
  * (WAV, FLAC, Ogg), which the entry table shows as the file's own information (nothing is decoded or computed).
+ * `declaredS`: the length a WAV's header says where the file ends before it (`durationS` is then what is there).
  * `table`: a CSV of values, no recording.
  */
-export type ChannelProbe = { channels: number; durationS?: number; sampleRate?: number } | { table: true } | { unknown: true } | { error: string };
+export type ChannelProbe = { channels: number; durationS?: number; declaredS?: number; sampleRate?: number } | { table: true } | { unknown: true } | { error: string };
 
 /** `probe` with the header's sample rate, where it is a rate at all. */
 const rated = (probe: ChannelProbe, rate: number): ChannelProbe => ('channels' in probe && rate > 0 ? { ...probe, sampleRate: rate } : probe);
@@ -24,20 +25,44 @@ const u16 = (bytes: Uint8Array, at: number): number => bytes[at] | (bytes[at + 1
 const u32 = (bytes: Uint8Array, at: number): number => (bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16) | (bytes[at + 3] << 24)) >>> 0;
 const valid = (channels: number): ChannelProbe => (channels >= 1 && channels <= 1024 ? { channels } : { error: `${channels} channels in the header` });
 
-function wav(bytes: Uint8Array): ChannelProbe {
+/**
+ * Whether a data chunk's size stands for "not known": a program that writes to a pipe puts 0xFFFFFFFF there, or
+ * 0x7FFFFFFF or 0x7FFFF000 (sox), rounded down to whole frames. The sizes around them are real ones (2 GiB is 3 hours
+ * at 48 kHz in stereo). (services/wav_length.py says the same for a track.)
+ */
+const untold = (size: number, frame: number): boolean => [0x7ffff000, 0x7fffffff, 0xffffffff].some(most => size === most || size === most - most % Math.max(1, frame));
+
+/**
+ * A WAV's length from its data chunk: `size` bytes as the header says, of a file that has `left` bytes from there on.
+ * A size of 0 before something that is no other chunk is a recording whose writer ended before it wrote the size:
+ * nothing of it is read, so it is told as a file that cannot be used, not as an empty one.
+ */
+function wavLength(format: Exclude<ChannelProbe, { unknown: true } | { error: string }>, { size, known, left, byteRate, frame, next }: { size: number; known: boolean; left: number; byteRate: number; frame: number; next: Uint8Array }): ChannelProbe {
+    const there = (left - left % Math.max(1, frame)) / byteRate;
+    if (!known) return { ...format, durationS: there };
+    if (size === 0 && left >= Math.max(8, frame) && !(/^[\x20-\x7e]{4}$/.test(text(next, 0, 4)) && u32(next, 4) <= left - 8)) {
+        return { error: `not finished: the header says 0 s, and about ${there.toFixed(2)} s of samples follow` };
+    }
+    return size > left ? { ...format, durationS: there, declaredS: size / byteRate } : { ...format, durationS: size / byteRate };
+}
+
+function wav(bytes: Uint8Array, fileSize: number): ChannelProbe {
     let format: ChannelProbe | null = null;
-    let byteRate = 0;
+    let byteRate = 0, frame = 0, longSize: number | null = null;
     for (let at = 12; at + 8 <= bytes.length;) {
         const id = text(bytes, at, 4), size = u32(bytes, at + 4);
         if (id === 'fmt ') {
             if (at + 20 > bytes.length) return { error: 'a cut fmt chunk' };
             format = rated(valid(u16(bytes, at + 10)), u32(bytes, at + 12));
             byteRate = u32(bytes, at + 16);
+            frame = u16(bytes, at + 20);
         }
-        // The data chunk's size over the byte rate is the length; an RF64 size of 0xFFFFFFFF is in its ds64 chunk (not read).
+        // (An RF64 file's data size, over 4 GiB, is in its ds64 chunk: 64 bits.)
+        if (id === 'ds64' && at + 24 <= bytes.length) longSize = u32(bytes, at + 16) + u32(bytes, at + 20) * 2 ** 32;
         if (id === 'data') {
-            if (format && 'channels' in format && byteRate > 0 && size !== 0xffffffff) return { ...format, durationS: size / byteRate };
-            break;
+            if (!format || !('channels' in format) || byteRate <= 0) break;
+            const told = size === 0xffffffff && longSize !== null ? longSize : null;
+            return wavLength(format, { size: told ?? size, known: told !== null || !untold(size, frame), left: Math.max(0, fileSize - at - 8), byteRate, frame, next: bytes.subarray(at + 8) });
         }
         // Chunks are word-aligned.
         at += 8 + size + (size % 2);
@@ -82,9 +107,9 @@ function mp3(bytes: Uint8Array): ChannelProbe {
     return { unknown: true };
 }
 
-/** The channel count in a file's first bytes; `unknown` for a format read here only by its decoder (M4A), `error` when the header is broken. */
-export function channelsFromHeader(bytes: Uint8Array, fileName: string): ChannelProbe {
-    if (bytes.length >= 12 && (text(bytes, 0, 4) === 'RIFF' || text(bytes, 0, 4) === 'RF64') && text(bytes, 8, 4) === 'WAVE') return wav(bytes);
+/** The channel count in a file's first bytes (of `fileSize` in all); `unknown` for a format read here only by its decoder (M4A), `error` when the header is broken. */
+export function channelsFromHeader(bytes: Uint8Array, fileName: string, fileSize: number = bytes.length): ChannelProbe {
+    if (bytes.length >= 12 && (text(bytes, 0, 4) === 'RIFF' || text(bytes, 0, 4) === 'RF64') && text(bytes, 8, 4) === 'WAVE') return wav(bytes, fileSize);
     if (bytes.length >= 4 && text(bytes, 0, 4) === 'fLaC') return flac(bytes);
     if (bytes.length >= 28 && text(bytes, 0, 4) === 'OggS') return ogg(bytes);
     const extension = fileName.slice(fileName.lastIndexOf('.')).toLowerCase();
