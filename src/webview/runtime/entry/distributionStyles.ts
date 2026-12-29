@@ -50,6 +50,5 @@ export function distributionStyles(): string {
         .entry-screen.is-dist-strip .entry-dist-head { flex-wrap: nowrap; height: 24px; min-height: 0; overflow: hidden; }
         .entry-screen.is-dist-strip .entry-dist-n { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .entry-screen.is-dist-strip .entry-dist-legend { flex: none; flex-wrap: nowrap; white-space: nowrap; }
-        /* A held slot's Δ spectrum takes the distribution's frame while it is held, so nothing else moves. */
 `;
 }

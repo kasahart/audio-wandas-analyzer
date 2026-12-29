@@ -42,7 +42,7 @@ export interface ArrangeGeometry {
     bottom(): number;
 }
 
-/** Where the entry's own parts stand from its row of conditions (CSS px): comparisonDocument.ts lays them out so (around the tiles: their padding and the scroll bar's room). */
+/** Where the entry's own parts stand from its row of conditions (CSS px): entryScreenStyles.ts and tilesStyles.ts lay them out so (around the tiles: their padding and the scroll bar's room). */
 const BAR = 41, SIDE = 420, NARROW = 960, TILES_UNDER_BAR = 60, TILES_AROUND = 20 + 15, DIST_UNDER_BAR = 56;
 /** A lane of the distribution alone over the window: its room around, between two lanes, its lowest and its highest (entryRuntime.ts, screens/distributionFigure.ts). */
 const DIST = { around: 46, between: 22, least: 64, most: 360, above: 16 } as const;
