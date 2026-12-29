@@ -45,6 +45,8 @@ class LinePlan:
     spread: tuple[Values, Values] | None = None
     #: Drawn only while it is the line read (LineSpec.quiet).
     quiet: bool = False
+    #: The recordings a set's one line (a median, a mean) is of.
+    of: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

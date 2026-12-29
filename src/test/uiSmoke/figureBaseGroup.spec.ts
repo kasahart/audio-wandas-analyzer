@@ -46,10 +46,10 @@ async function answerAll(page: Page, files: ScannedFile[], viewOf: (filePath: st
 
 /**
  * The comparison of the table's first row (slot 1) with its base group, on the chain's end (the Welch spectrum),
- * overlaid; `other` is a member of that group whose table answer is of another sample rate (another axis there).
+ * overlaid (`most`: of the table's first files only); `other` is a member of that group whose table answer is of another sample rate (another axis there).
  */
-async function open(page: Page, pictureOf: (filePath: string, other: string) => Record<string, unknown>, down = 0): Promise<{ first: string; other: string; asked: () => Promise<string[]> }> {
-    const files = [...scanned!].sort((a, b) => a.filePath.localeCompare(b.filePath, 'en', { numeric: true }));
+async function open(page: Page, pictureOf: (filePath: string, other: string) => Record<string, unknown>, down = 0, most = Infinity): Promise<{ first: string; other: string; asked: () => Promise<string[]> }> {
+    const files = [...scanned!].sort((a, b) => a.filePath.localeCompare(b.filePath, 'en', { numeric: true })).slice(0, most);
     const rpm = (filePath: string): string => /_(\d+rpm)_/.exec(filePath)?.[1] ?? '';
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
     // The table's answer of one member of slot 1's condition: of twice the sample rate (another axis by the table).
@@ -239,4 +239,47 @@ test('a region past the end of the compared recording, the base a group of rows 
     const message = page.locator('[data-stage-message]');
     await expect(message).not.toContainText(STR.stepNotDrawable.split('(')[0].trim());
     await expect(message).not.toContainText(STR.stepCannotShow.split(':')[0].trim());
+});
+
+/**
+ * A base group's spread beside its median (docs/display-rules.md R6): from five recordings on, the band from the
+ * smallest to the largest at first, its recordings drawn only where the pointer reads them, named there; the row's
+ * switch draws them as a line each, or both. The numbers are the figure service's own, of pictures 1 dB apart.
+ */
+test('a base group\'s spread: the band at first, the pointer in it draws and names the recording nearest, and the switch draws a line a recording or both', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    test.setTimeout(120_000);
+    const order = new Map<string, number>();
+    await open(page, filePath => { if (!order.has(filePath)) order.set(filePath, order.size); const up = order.get(filePath)!; return { ...SPECTRUM, values: SPECTRUM.values.map(value => value + up) }; }, 0, 12);
+    type Seen = { waiting: boolean; readout: string; lanes: Array<{ frame: { left: number; top: number; width: number; height: number }; lines: Array<{ id: string; points: Array<[number, number] | null>; spread?: Array<Array<[number, number]>> }> }> };
+    const seen = (): Promise<Seen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
+    const idle = async (): Promise<Seen> => { await expect.poll(async () => (await seen()).waiting).toBe(false); return seen(); };
+    const pressed = (): Promise<string[]> => page.locator('[data-action="stage-spread"][aria-pressed="true"]').evaluateAll(buttons => buttons.map(button => (button as HTMLElement).dataset.spread ?? ''));
+    await expect(page.locator('[data-stage-spread]')).toBeVisible();
+    expect(await pressed()).toEqual(['band']);
+    const band = await idle(), base = band.lanes[0].lines.find(line => line.id === 'base')!;
+    expect(band.lanes[0].lines.map(line => line.id).sort(), 'its recordings have no line').toEqual(['base', 'compare1']);
+    expect(base.spread?.[0].length, 'the band goes along the three points and back').toBe(6);
+    // At the band's upper edge, the recording with the largest value is the nearest.
+    const place = base.spread![0][1], box = (await page.locator(FIGURE).boundingBox())!;
+    await page.mouse.move(box.x + place[0], box.y + place[1] + 1);
+    await expect.poll(async () => (await seen()).lanes[0].lines.some(line => /^base\d+$/.test(line.id))).toBe(true);
+    const largest = [...order].filter(([file]) => file !== [...order][0][0]).sort((a, b) => b[1] - a[1])[0][0];
+    await expect.poll(async () => (await seen()).readout).toContain(largest.split('/').at(-1)!);
+    // On the median, a little over the recording under it: its value, with the smallest and the largest there.
+    const middle = base.points[1]!;
+    await page.mouse.move(box.x + middle[0], box.y + middle[1] - 1);
+    await expect.poll(async () => (await seen()).readout).toMatch(/dBFS \(min–max −30\.0 to −\d+\.0\)|dBFS \(min–max −\d+\.0 to −\d+\.0\)/u);
+    await page.screenshot({ path: test.info().outputPath('band.png') });
+    const count = (await lastSpec(page)).lanes[0].lines.find(line => line.id === 'base')!.of.median!.length;
+    for (const [choice, spread, most] of [['lines', false, count], ['both', true, count], ['band', true, 0]] as const) {
+        await page.locator(`[data-action="stage-spread"][data-spread="${choice}"]`).click();
+        await expect.poll(pressed).toEqual([choice]);
+        await page.mouse.move(box.x + 2, box.y + 2);
+        const now = (await idle()).lanes[0].lines;
+        await page.screenshot({ path: test.info().outputPath(`${choice}.png`) });
+        expect(!!now.find(line => line.id === 'base')!.spread, `${choice}: the band`).toBe(spread);
+        const own = now.filter(line => /^base\d+$/.test(line.id)).length;
+        if (most) { expect(own, `${choice}: a line a recording drawn`).toBeGreaterThan(4); expect(own).toBeLessThanOrEqual(most); } else expect(own).toBe(0);
+    }
 });

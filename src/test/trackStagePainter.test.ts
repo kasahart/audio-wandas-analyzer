@@ -11,13 +11,14 @@ import { emptyStageText, leftFailedText, nothingComputedText, overlayLegendItems
  * The comparison's own markup around its Figure (trackStagePainter.ts): the controls, the headline's notes, the base
  * group's gate and the legend. What the plots draw, read and count is the Figure's and the figure service's, tested
  * there (figureComponent.test.ts, compareOverlayFigure.test.ts, python-backend/test_figures_*.py).
- */
+ */import { spreadShown } from '../webview/runtime/compare/trackStageModel';
+
 const strings = getStrings('en');
 
 /** The mode's markup on a page. */
 function page() {
     const dom = new JSDOM(`<!doctype html><body><div class="track-stage"><nav data-step-bar></nav><div class="track-stage-controls">`
-        + `<button data-action="stage-layout"></button><button data-action="stage-diff"></button><span data-stage-headline></span>`
+        + `<button data-action="stage-layout"></button><button data-action="stage-diff"></button><span data-stage-spread hidden><button data-action="stage-spread" data-spread="lines"></button><button data-action="stage-spread" data-spread="band"></button><button data-action="stage-spread" data-spread="both"></button></span><span data-stage-headline></span>`
         + `<span data-stage-base-gate hidden><button data-action="stage-base-scan"></button></span></div>`
         + `<div data-stage-panel><div data-stage-legend></div><div data-stage-message hidden></div><div data-stage-figure hidden></div></div></div></body>`);
     const document = dom.window.document;
@@ -39,14 +40,30 @@ test('the mode\'s parts are found once; a part missing from its markup is an err
 test('the toggles: images cannot be overlaid, the difference needs an overlay, a compared file and no base measured against', () => {
     const { dom_ } = page();
     const layout = dom_.query<HTMLButtonElement>('[data-action="stage-layout"]'), diff = dom_.query<HTMLButtonElement>('[data-action="stage-diff"]');
-    paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false });
+    paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false, spread: null }, strings);
     assert.deepEqual([layout.getAttribute('aria-pressed'), layout.hidden, diff.getAttribute('aria-pressed'), diff.hidden, diff.disabled], ['false', false, 'false', false, false]);
-    paintStageControls(dom_, { overlaid: false, images: true, showDiff: true, overlay: false, measuredAgainstBase: false, nothingCompared: true });
+    paintStageControls(dom_, { overlaid: false, images: true, showDiff: true, overlay: false, measuredAgainstBase: false, nothingCompared: true, spread: null }, strings);
     assert.deepEqual([layout.getAttribute('aria-pressed'), layout.hidden, diff.getAttribute('aria-pressed'), diff.hidden, diff.disabled], ['true', true, 'true', true, true]);
-    paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: true, nothingCompared: false });
+    paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: true, nothingCompared: false, spread: null }, strings);
     assert.equal(diff.hidden, true);
-    paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false, baseEach: true });
+    paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false, baseEach: true, spread: null }, strings);
     assert.equal(diff.hidden, true, 'a base group drawn as its waveforms: no Δ against its median');
+});
+
+test('a base group\'s spread: lines up to four recordings, the band from five, as chosen once chosen; with too many for a line each, the band alone and why', () => {
+    assert.deepEqual([2, 4, 5, 60].map(count => spreadShown(null, count)), ['lines', 'lines', 'band', 'band']);
+    assert.deepEqual([spreadShown('both', 2), spreadShown('lines', 60), spreadShown('lines', 61)], ['both', 'lines', 'band']);
+    const { dom_ } = page();
+    const group = dom_.query<HTMLElement>('[data-stage-spread]'), buttons = [...group.querySelectorAll('button')];
+    const paint = (spread: { shown: 'lines' | 'band' | 'both'; count: number } | null): void => paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false, spread }, strings);
+    paint(null);
+    assert.equal(group.hidden, true, 'no base group, no choice');
+    paint({ shown: 'both', count: 6 });
+    assert.equal(group.hidden, false);
+    assert.deepEqual(buttons.map(button => [button.getAttribute('aria-pressed'), button.getAttribute('aria-disabled'), button.title]), [['false', 'false', ''], ['false', 'false', ''], ['true', 'false', '']]);
+    paint({ shown: 'band', count: 61 });
+    const why = strings.stageSpreadTooMany.replace('{n}', '60');
+    assert.deepEqual(buttons.map(button => [button.getAttribute('aria-pressed'), button.getAttribute('aria-disabled'), button.title]), [['false', 'true', why], ['true', 'false', ''], ['false', 'true', why]]);
 });
 
 test('a gated base group\'s button says how many recordings and about how long', () => {

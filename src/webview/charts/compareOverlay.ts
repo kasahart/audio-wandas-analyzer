@@ -9,6 +9,12 @@
  * compared), compare 2, 3 (the other slots). The Δ lane, on request, is compare 1 − the base. Ties of the pick go by
  * this order too (第 5 節 エ).
  *
+ * A set of recordings (a base group; a compared condition, `compare`'s sets) may be drawn with its spread (`spread`):
+ * each of its recordings as a thin line, the smallest to the largest at each point as a band, or both. As a band alone
+ * its recordings are declared quiet: none is drawn until the pointer reads it. A compared condition's line is the mean
+ * of its recordings, the base's then too, and the Δ lane is the difference of the two means with its interval
+ * (services/combine_ops.py mean_difference_interval); a lone compared recording is measured from the base's median.
+ *
  * Time signals (`signals`) are overlaid the same way on band lanes, except the base: no median is taken of sounds, so
  * each recording of the base is a line of its own, and the Δ lane is declared only against a base of one recording
  * (compare 1 − it, sample by sample).
@@ -35,6 +41,12 @@
  */
 import type { FigureKey, FigureLine, FigureSpec } from '../figure/index';
 
+/** A set's recordings as drawn: a thin line each, the band from the smallest to the largest, or both. */
+export type SpreadDrawn = 'lines' | 'band' | 'both';
+
+/** Over this many, a set's recordings have no line of their own (a picture holds every one's points): its band alone. */
+export const MEMBER_LINES_MOST = 60;
+
 export interface CompareOverlayInputs {
     /** The recordings on screen with no role, in display order: drawn first, under the rest. */
     readonly others: readonly string[];
@@ -43,8 +55,10 @@ export interface CompareOverlayInputs {
      * is one recording or their median is decided by the figure service (計算ア, members.py), never here.
      */
     readonly base: readonly string[];
-    /** The recording compared (compare 1), then the other slots' recordings in slot order (compare 2, 3). */
-    readonly compare: readonly string[];
+    /** The recording compared (compare 1), then the other slots' in slot order; a list is a condition: a set of recordings, one line. */
+    readonly compare: ReadonlyArray<string | readonly string[]>;
+    /** How a set's recordings are drawn beside its line; without it, its line alone. */
+    readonly spread?: SpreadDrawn;
     /** Whether the Δ lane is shown (compare 1 − the base). */
     readonly delta: boolean;
     /** The step shown is the sound itself (time signals): band lanes, the base a recording at a time. */
@@ -70,6 +84,8 @@ export const OVERLAY_LINE = {
     /** A base recording's own line, where the base is drawn a recording at a time (time signals). */
     baseEach: (n: number): string => `base${n}`,
     compare: (n: number): string => `compare${n}`,
+    /** The m-th recording's own line of a compared condition. */
+    compareEach: (n: number, m: number): string => `compare${n}.${m}`,
     other: (n: number): string => `other${n}`,
     delta: 'delta',
 } as const;
@@ -88,13 +104,17 @@ export const DELTA_LANE = 'delta';
 /** Whether a line id is the base's (its one line, or one of its recordings' own). */
 export const isBaseLine = (id: string): boolean => id === OVERLAY_LINE.base || /^base\d+$/u.test(id);
 
+/** The compared recordings, where each is drawn as it is (a sound, an image, a lane of its own): a condition's, one after another. */
+const comparedKeys = (s: CompareOverlayInputs): string[] => s.compare.flatMap(item => item);
+
 const signalOverlay = (s: CompareOverlayInputs): FigureSpec => {
+    const compare = comparedKeys(s);
     const lines: FigureLine[] = [
         ...s.others.map((key, at) => ({ id: OVERLAY_LINE.other(at + 1), of: { key } })),
         ...s.base.map((key, at) => ({ id: OVERLAY_LINE.baseEach(at + 1), of: { key }, role: 'base' })),
-        ...s.compare.map((key, at) => ({ id: OVERLAY_LINE.compare(at + 1), of: { key }, role: `compare${at + 1}` })),
+        ...compare.map((key, at) => ({ id: OVERLAY_LINE.compare(at + 1), of: { key }, role: `compare${at + 1}` })),
     ];
-    const compared = s.compare[0];
+    const compared = compare[0];
     const delta = s.delta && compared !== undefined && s.base.length === 1;
     return {
         lanes: [
@@ -108,7 +128,7 @@ const signalOverlay = (s: CompareOverlayInputs): FigureSpec => {
 const imageLanes = (s: CompareOverlayInputs): FigureSpec => {
     const lines: FigureLine[] = [
         ...s.base.map((key, at) => ({ id: OVERLAY_LINE.baseEach(at + 1), of: { key }, role: 'base' })),
-        ...s.compare.map((key, at) => ({ id: OVERLAY_LINE.compare(at + 1), of: { key }, role: `compare${at + 1}` })),
+        ...comparedKeys(s).map((key, at) => ({ id: OVERLAY_LINE.compare(at + 1), of: { key }, role: `compare${at + 1}` })),
         ...s.others.map((key, at) => ({ id: OVERLAY_LINE.other(at + 1), of: { key } })),
     ];
     return { lanes: lines.map(line => ({ id: IMAGE_LANE(line.id), kind: 'image' as const, lines: [line] })), keys: [...s.keys] };
@@ -122,7 +142,7 @@ const imageLanes = (s: CompareOverlayInputs): FigureSpec => {
 const ownLanes = (s: CompareOverlayInputs, order: readonly string[], band: boolean): FigureSpec => {
     const lines: Array<[string, FigureLine]> = [
         ...s.base.map((key, at): [string, FigureLine] => [key, { id: OVERLAY_LINE.baseEach(at + 1), of: band ? { key } : { median: [key] }, role: 'base' }]),
-        ...s.compare.map((key, at): [string, FigureLine] => [key, { id: OVERLAY_LINE.compare(at + 1), of: { key }, role: `compare${at + 1}` }]),
+        ...comparedKeys(s).map((key, at): [string, FigureLine] => [key, { id: OVERLAY_LINE.compare(at + 1), of: { key }, role: `compare${at + 1}` }]),
         ...s.others.map((key, at): [string, FigureLine] => [key, { id: OVERLAY_LINE.other(at + 1), of: { key } }]),
     ];
     const place = (key: string): number => { const at = order.indexOf(key); return at < 0 ? order.length : at; };
@@ -149,24 +169,38 @@ export const compareOverlay = (s: CompareOverlayInputs): FigureSpec => {
     return s.settling === undefined ? spec : { ...spec, lanes: spec.lanes.map(lane => (lane.kind === 'lines' ? { ...lane, settling: s.settling } : lane)) };
 };
 
+/** A set's lines: its recordings' own under its one line, as `spread` has them (one recording has no spread). */
+const setLines = (line: FigureLine, keys: readonly string[], each: (n: number) => string, spread: SpreadDrawn | undefined): FigureLine[] => {
+    if (!keys.length) return [];
+    if (!spread || keys.length < 2) return [line];
+    const own = keys.length <= MEMBER_LINES_MOST ? keys.map((key, at): FigureLine => ({ id: each(at + 1), of: { key }, ...(spread === 'band' ? { quiet: true } : {}) })) : [];
+    return [...own, spread === 'lines' ? line : { ...line, spread: true }];
+};
+
 const overlaySpec = (s: CompareOverlayInputs): FigureSpec => {
     if (s.events) return s.apart && s.events.length ? eventLanes(s.events, s.keys) : { lanes: [{ id: OVERLAY_LANE, kind: 'band', lines: [...s.events] }], keys: [...s.keys] };
     if (s.images) return imageLanes(s);
     if (s.apart) return ownLanes(s, s.apart, !!s.signals);
     if (s.signals) return signalOverlay(s);
     const baseKeys = [...s.base];
-    const base: FigureLine[] = baseKeys.length ? [{ id: OVERLAY_LINE.base, of: { median: baseKeys }, role: 'base' }] : [];
+    const compared = s.compare[0];
+    // Against a condition, both lines are means: their difference is then the difference of the two lines drawn.
+    const ofMeans = compared !== undefined && typeof compared !== 'string';
+    const base = setLines({ id: OVERLAY_LINE.base, of: ofMeans ? { mean: baseKeys } : { median: baseKeys }, role: 'base' }, baseKeys, OVERLAY_LINE.baseEach, s.spread);
     const lines: FigureLine[] = [
         ...s.others.map((key, at) => ({ id: OVERLAY_LINE.other(at + 1), of: { key } })),
         ...base,
-        ...s.compare.map((key, at) => ({ id: OVERLAY_LINE.compare(at + 1), of: { key }, role: `compare${at + 1}` })),
+        ...s.compare.flatMap((item, at): FigureLine[] => {
+            const id = OVERLAY_LINE.compare(at + 1), role = `compare${at + 1}`;
+            return typeof item === 'string' ? [{ id, of: { key: item }, role }] : setLines({ id, of: { mean: [...item] }, role }, item, m => OVERLAY_LINE.compareEach(at + 1, m), s.spread);
+        }),
     ];
-    const compared = s.compare[0];
     const delta = s.delta && compared !== undefined && baseKeys.length > 0;
+    const of = typeof compared === 'string' ? { delta: { compare: compared, base: baseKeys } } : { meanDelta: { compare: [...compared ?? []], base: baseKeys } };
     return {
         lanes: [
             { id: OVERLAY_LANE, kind: 'lines', lines },
-            ...(delta ? [{ id: DELTA_LANE, kind: 'lines' as const, lines: [{ id: OVERLAY_LINE.delta, of: { delta: { compare: compared, base: baseKeys } }, role: 'compare1' }] }] : []),
+            ...(delta ? [{ id: DELTA_LANE, kind: 'lines' as const, lines: [{ id: OVERLAY_LINE.delta, of, role: 'compare1' }] }] : []),
         ],
         keys: [...s.keys],
     };

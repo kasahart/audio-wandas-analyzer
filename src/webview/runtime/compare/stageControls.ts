@@ -9,6 +9,10 @@ export function stageControlsHtml(strings: UiStrings): string {
     return `<button type="button" class="tb-btn" data-action="stage-diff" aria-pressed="false">${escapeHtml(strings.compareDiffShow)}</button>`
         + `<button type="button" class="tb-btn" data-action="stage-layout" aria-pressed="false">${shortLabelHtml(strings.stageLayoutSide, strings.stageLayoutSideShort)}</button>`
         + `<span class="stage-view"><button type="button" class="tb-btn stage-view-open" data-action="stage-view-menu" aria-expanded="false" aria-controls="stage-view-choices">${escapeHtml(strings.stageViewMenu)} ▾</button><span class="stage-view-choices" id="stage-view-choices">`
-        + `</span></span>`
+        // How a base group's recordings are drawn beside its median: said and shown only while the overlay has one.
+        + `<span class="stage-spread" data-stage-spread role="group" aria-label="${escapeHtml(strings.stageSpread)}" hidden><span class="stage-spread-name" aria-hidden="true">${escapeHtml(strings.stageSpread)}</span>`
+        + ([['lines', strings.stageSpreadLines, strings.hintStageSpreadLines], ['band', strings.stageSpreadBand, strings.hintStageSpreadBand], ['both', strings.stageSpreadBoth, strings.hintStageSpreadBoth]] as const)
+            .map(([value, name, hint]) => `<button type="button" class="tb-btn" data-action="stage-spread" data-spread="${value}" aria-pressed="false" data-hint="${escapeHtml(hint)}" aria-description="${escapeHtml(hint)}">${escapeHtml(name)}</button>`).join('')
+        + `</span></span></span>`
         + `<span class="track-stage-gate" data-stage-base-gate hidden><button type="button" class="tb-btn" data-action="stage-base-scan"></button></span>`;
 }

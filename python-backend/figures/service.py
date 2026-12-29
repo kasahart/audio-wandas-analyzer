@@ -463,6 +463,14 @@ def _stack_status(excluded: Sequence[Excluded]) -> str:
 MAX_AHEAD = 1.0
 
 
+def _pick_lines(plan: LanePlan) -> tuple[PickLine, ...]:
+    """The lane's lines as a read looks at them (計算エ): a set's one line before its recordings' own, so a tie of the
+    two (the median of an odd number of recordings is one of them) is the set's; else as declared."""
+    members = {key for line in plan.lines for key in line.of}
+    lines = sorted(plan.lines, key=lambda line: line.key in members)
+    return tuple(PickLine(line.id, line.xs, line.values, line.silent_floor, line.quiet) for line in lines)
+
+
 def _ahead(raw: object) -> float:
     """How much of the range's length the time lanes are drawn past each end, as the request says (``ahead``): none
     where it says nothing, never more than ``MAX_AHEAD``."""
@@ -631,11 +639,12 @@ class FigureService:
                 elif line.of == "median":
                     xs, values = median_of(drawn.used)
                     apart = self._ops.extremes(rows_of(drawn.used)[1], silent) if line.spread else None
-                    lines.append(LinePlan(line.id, line.role, None, xs, values, in_db, apart))
+                    lines.append(LinePlan(line.id, line.role, None, xs, values, in_db, apart, of=drawn.used))
                 elif line.of == "mean":
                     xs, rows = rows_of(drawn.used)
                     apart = self._ops.extremes(rows, silent) if line.spread else None
-                    lines.append(LinePlan(line.id, line.role, None, xs, self._ops.mean(rows, silent), in_db, apart))
+                    mean = self._ops.mean(rows, silent)
+                    lines.append(LinePlan(line.id, line.role, None, xs, mean, in_db, apart, of=drawn.used))
                 elif line.of == "meanDelta":
                     xs, rows = rows_of(drawn.used)
                     row = dict(zip(drawn.used, rows, strict=True))
@@ -1323,7 +1332,7 @@ class FigureService:
             prepared.data_id,
             {
                 plan.id: (
-                    tuple(PickLine(line.id, line.xs, line.values, line.silent_floor) for line in plan.lines),
+                    _pick_lines(plan),
                     plan.range,
                     plan.x_scale == "log",
                 )

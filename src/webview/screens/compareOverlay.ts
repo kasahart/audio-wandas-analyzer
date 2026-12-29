@@ -11,7 +11,7 @@
  * The Figure lives while the overlay is shown: hidden, it is disposed (its holdings released, 第 6 節); shown again,
  * a new one is made.
  */
-import { compareOverlay, DELTA_LANE, eventKey, eventLine, imageLaneLine, isBaseLine, OVERLAY_LANE, OVERLAY_LINE, OWN_LANE, type CompareOverlayInputs } from '../charts/compareOverlay';
+import { compareOverlay, DELTA_LANE, eventKey, eventLine, imageLaneLine, isBaseLine, OVERLAY_LANE, OVERLAY_LINE, OWN_LANE, type CompareOverlayInputs, type SpreadDrawn } from '../charts/compareOverlay';
 import { secondsText } from '../../shared/utils/numberText';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
@@ -33,6 +33,8 @@ export interface OverlayRecordings {
     deltaSaid?: boolean;
     /** The slot (1–3) of the compared recording, `compare[0]`: what the Δ is of, named in its words (#848). */
     comparedSlot?: number;
+    /** How a base group's recordings are drawn beside its median (charts/compareOverlay.ts); its line alone without it. */
+    spread?: SpreadDrawn;
     /** The step shown is the sound itself: each base recording is a line of its own (charts/compareOverlay.ts). */
     signals?: boolean;
     /** The step shown is an image: a lane a recording on screen (charts/compareOverlay.ts). */
@@ -59,7 +61,7 @@ export interface OverlayCounts {
 }
 
 /** A line's kind, for its colour and width. */
-export type OverlayLineKind = 'base' | 'delta' | 'compare1' | 'compare' | 'other';
+export type OverlayLineKind = 'base' | 'member' | 'delta' | 'compare1' | 'compare' | 'other';
 
 /** What the comparison says of its recordings for one paint: their keys, names and colours (the screen's, never the Figure's). */
 export interface OverlayPaint {
@@ -233,9 +235,11 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         const seen = figure?.inspect();
         return seen && (!seen.waiting || seen.mapped) ? counted : null;
     };
+    /** Whether a line is one recording of a base group, drawn beside the group's own line. */
+    const isMember = (line: string): boolean => !!recordings.spread && line !== OVERLAY_LINE.base && isBaseLine(line);
     /** The base's counts by recording (its line's, as the service made them). */
     const baseCounts = (members: FigureMembers | null): OverlayCounts | null => {
-        const lines = members?.lines.filter(item => isBaseLine(item.line)) ?? [];
+        const lines = members?.lines.filter(item => isBaseLine(item.line) && !isMember(item.line)) ?? [];
         return lines.length ? { used: lines.flatMap(line => line.used).map(key => pathFor(key) ?? key), excluded: lines.flatMap(line => line.excluded).map(item => ({ path: pathFor(item.key) ?? item.key, reason: item.reason })) } : null;
     };
     /** A line's calibration word, as the picture says it (計算ア): an uncalibrated line on an axis named calibrated. */
@@ -266,7 +270,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         deps.legendElement.dataset.memos = String(memos);
         const seen = figure.inspect();
         // How many recordings are drawn: the overlay's lines, or the images (a lane each).
-        deps.drawnAttribute.dataset.drawn = String(recordings.images ? seen.lanes.filter(lane => lane.image).length : recordings.apart ? seen.lanes.filter(lane => lane.lines.length).length : seen.lanes.find(lane => lane.id === OVERLAY_LANE)?.lines.length ?? 0);
+        deps.drawnAttribute.dataset.drawn = String(recordings.images ? seen.lanes.filter(lane => lane.image).length : recordings.apart ? seen.lanes.filter(lane => lane.lines.length).length : seen.lanes.find(lane => lane.id === OVERLAY_LANE)?.lines.filter(line => !isMember(line.id)).length ?? 0);
         const first = recordings.images || recordings.apart ? seen.lanes[0]?.id ?? OVERLAY_LANE : OVERLAY_LANE;
         const part = (lane: string, axis: 'x' | 'y'): string => {
             const of = seen.lanes.find(item => item.id === lane)?.part?.[axis];
@@ -293,6 +297,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     const besideLine = (line: FigureLineName): string | undefined => {
         if (!paint || recordings.events || line.id === OVERLAY_LINE.delta) return undefined;
         const drawn = recordings.others.length + Math.min(1, recordings.base.length) + recordings.compare.length;
+        // (A group's recordings are named when read: the group is named beside its line.)
+        if (isMember(line.id)) return undefined;
         const path = pathOfLine.get(line.id);
         if (path === undefined) return line.id === OVERLAY_LINE.base ? paint.baseName(null) : undefined;
         return drawn > NAMED_MOST && recordings.others.includes(path) ? undefined : paint.beside(path);
@@ -307,6 +313,11 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             // Each event thin, in its recording's colour; one left out faint, and still there to be clicked back.
             const own = paint.style(path, isBaseLine(line.id.split('#')[0]) ? 'base' : line.id.startsWith(OVERLAY_LINE.compare(1)) ? 'compare1' : line.id.startsWith('compare') ? 'compare' : 'other');
             return { colour: faded(own.colour, event.out ? 0.25 : 0.85), width: Math.min(own.width, 1.2) };
+        }
+        if (isMember(line.id)) {
+            // (Drawn only while read, in the band alone: at full strength then. Beside the others: under the group's line.)
+            const own = paint.style(path, 'member');
+            return recordings.spread === 'band' ? own : { ...own, colour: faded(own.colour, 0.55) };
         }
         if (isBaseLine(line.id)) return paint.style(path, 'base');
         return paint.style(path, line.id === OVERLAY_LINE.compare(1) ? 'compare1' : line.id.startsWith('compare') ? 'compare' : 'other');
@@ -453,7 +464,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             }
             const others = next.others.map((path, at) => { pathOfLine.set(OVERLAY_LINE.other(at + 1), path); return keyFor(path); });
             const base = next.base.map(keyFor);
-            if (next.signals || next.images || next.apart) next.base.forEach((path, at) => pathOfLine.set(OVERLAY_LINE.baseEach(at + 1), path));
+            if (next.signals || next.images || next.apart || (next.spread && next.base.length > 1)) next.base.forEach((path, at) => pathOfLine.set(OVERLAY_LINE.baseEach(at + 1), path));
             else if (next.base.length === 1) pathOfLine.set(OVERLAY_LINE.base, next.base[0]);
             const compare = next.compare.map((path, at) => { pathOfLine.set(OVERLAY_LINE.compare(at + 1), path); return keyFor(path); });
             const inputs: CompareOverlayInputs = {
@@ -461,6 +472,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 base,
                 compare,
                 delta: next.delta,
+                ...(next.spread ? { spread: next.spread } : {}),
                 ...(next.signals ? { signals: true } : {}),
                 ...(next.images ? { images: true } : {}),
                 ...(next.apart ? { apart: next.apart.filter(path => [...pathOfKey.values()].includes(path)).map(keyFor) } : {}),
@@ -519,6 +531,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 const word = line.id === OVERLAY_LINE.base && recordings.signals ? '' : wordOf(counted, line.id);
                 return [line.id, { name: nameOfLine(named) + word, beside: besideLine(named), style: styleOfLine(named) }] as const;
             })));
+            const members = new Set([...taken.keys()].filter(isMember));
             // An image lane's recording, named in the lane as on the page (its lines are none: the strip has no entry of it).
             // With its calibration word, which the page says in its legend beside the canvas.
             const lanesTaken = new Map(lastSpec.lanes.map(lane => { const line = imageLaneLine(lane.id); return [lane.id, line ? nameOfLine({ id: line }) + wordOf(counted, line) : lane.id] as const; }));
@@ -537,7 +550,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 },
                 legend: lines => [
                     ...(conditions ? [{ name: conditions }] : []),
-                    ...lines.flatMap(id => { const line = taken.get(id); return line ? [{ name: line.name, colour: line.style.colour }] : []; }),
+                    // (A group's own recordings are under the group's entry: a line each is not named here.)
+                    ...lines.filter(id => !members.has(id)).flatMap(id => { const line = taken.get(id); return line ? [{ name: line.name, colour: line.style.colour }] : []; }),
                 ],
             });
         },

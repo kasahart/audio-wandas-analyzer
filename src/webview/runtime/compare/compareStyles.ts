@@ -39,6 +39,11 @@ export function compareStyles(narrow: number): string {
         .stage-steps-fold[aria-expanded="true"] > .stage-steps-mark::before { content: '▴'; }
         .stage-view, .stage-view-choices { display: contents; }
         .stage-view-open { display: none; }
+        .stage-spread { display: inline-flex; align-items: center; flex: none; }
+        .stage-spread[hidden] { display: none; }
+        .stage-spread-name { margin: 0 6px 0 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+        .stage-spread > .tb-btn { box-sizing: border-box; border-radius: 0; margin: 0 0 0 -1px; }
+        .stage-spread > .tb-btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
         .track-stage-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 220px; margin: 0 var(--page-side) 4px; position: relative; }
         .stage-base-more { border: none; background: none; color: var(--muted); padding: 0 2px; cursor: pointer; }
         .track-stage-base-info { position: absolute; z-index: 5; left: 8px; top: 28px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel, var(--bg)); font-size: 12px; line-height: 1.7; }

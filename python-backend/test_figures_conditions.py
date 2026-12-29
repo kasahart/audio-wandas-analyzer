@@ -165,6 +165,7 @@ def test_a_silent_recording_leaves_the_condition_without_a_value_there() -> None
 
 def test_a_quiet_recording_is_read_and_says_it_is_not_drawn() -> None:
     rows = _conditions(XS)
+    rows["b3"] = rows["b3"] + 20
     keys = [key for key in rows if key[0] == "b"]
     lines = [{"id": key, "of": {"key": key}, "role": "compare1", "quiet": True} for key in keys]
     lines.append({"id": "c", "of": {"mean": keys}, "role": "compare1", "spread": True})
@@ -181,6 +182,23 @@ def test_a_quiet_recording_is_read_and_says_it_is_not_drawn() -> None:
         }
     )
     assert got["line"] == "b3" and got["point"]["key"] == "b3"
+
+
+@pytest.mark.parametrize("quiet", [True, False])
+def test_the_median_that_is_one_of_its_recordings_is_read_as_the_median(quiet: bool) -> None:
+    keys = ["a0", "a1", "a2"]
+    rows = {key: np.full(XS.size, 50.0 + 10 * at) for at, key in enumerate(keys)}
+    lines: list[dict[str, Any]] = [
+        {"id": key, "of": {"key": key}, **({"quiet": True} if quiet else {})} for key in keys
+    ]
+    lines.append({"id": "base", "of": {"median": keys}, "role": "base", "spread": True})
+    service = _figure(rows)
+    picture = _draw(service, _spec([lines], keys))
+    where = {"lane": "lane0", "x": float(XS[900]), "scale": [58.0, 5.0]}
+    ask = {"figureId": "f", "pictureId": picture["pictureId"], "requestNumber": 1}
+    on = service.read({**ask, "pointer": {**where, "y": 60.0}})
+    assert on["line"] == "base" and (on["point"]["low"], on["point"]["high"]) == (50.0, 70.0)
+    assert service.read({**ask, "pointer": {**where, "y": 69.0}})["line"] == "a2"
 
 
 def test_a_condition_waits_for_its_recordings_on_their_way() -> None:

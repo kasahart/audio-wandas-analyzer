@@ -15,7 +15,10 @@ drawn points, rule B) and the lane's confirmed range. Three kinds of read (第 5
     - only a point inside the confirmed range across is read: with none there in reach, nothing (``outside``);
     - the pointer more than half a pixel before a line's first point or past its last is over none of it; over a
       line with no point with a value in reach, the place has no value (``no-value``); over nothing, ``outside``;
-    - a tie goes to the line declared first, then to the lower index: never to the draw order or the hover (仕様 1).
+    - a line drawn only while it is read (``quiet``: a set's recording, inside the set's band) gives way to a drawn
+      line's point within 6 px: a line in sight is read when it is pointed at;
+    - a tie goes to the line given first (service.py: a set's one line before its recordings', the rest as
+      declared), then to the lower index: never to the draw order or the hover (仕様 1).
 
 (b) ``StepAsk``: from a point (line, index), ``steps`` points with a value on (a signed count: the arrow keys
     pressed), inside the confirmed range across (past the plot's side there is nothing: ``outside``), however long
@@ -42,6 +45,9 @@ from figures.thinning import bar_places, bin_of, cell_edge_places, cells_on_scre
 #: How near (CSS px, across and up together) a point is picked over the point under the pointer (R7).
 RADIUS_PX = 20.0
 
+#: How near (CSS px) a drawn line's point is read before a nearer one of a line not drawn until it is read (``quiet``).
+DRAWN_PX = 6.0
+
 
 @dataclass(frozen=True)
 class PickLine:
@@ -52,6 +58,8 @@ class PickLine:
     values: np.ndarray
     #: A level: −250 dB and below is no value. A Δ and other plain values have no floor.
     silent_floor: bool
+    #: Drawn only while it is read (spec.py ``quiet``).
+    quiet: bool = False
 
 
 @dataclass(frozen=True)
@@ -147,7 +155,10 @@ def _near(
     place = float(_measure(ask.x, log))
     best: tuple[int, int] | None = None
     distance = math.inf
-    for at, line in enumerate(lines):
+    # The drawn lines first: one of them this near is read, whatever quiet line is nearer.
+    for at, line in sorted(enumerate(lines), key=lambda item: item[1].quiet):
+        if line.quiet and distance <= DRAWN_PX:
+            break
         xs = np.asarray(line.xs, dtype=np.float64)
         values = np.asarray(line.values, dtype=np.float64)
         with np.errstate(invalid="ignore"):

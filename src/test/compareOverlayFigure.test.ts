@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { compareOverlay, OVERLAY_LINE } from '../webview/charts/compareOverlay';
+import { compareOverlay, MEMBER_LINES_MOST, OVERLAY_LINE } from '../webview/charts/compareOverlay';
 import { createFigureAnswers } from '../webview/answers/figureRequests';
 import { watchLongComputations } from '../webview/answers/longComputations';
 import { axisScale } from '../webview/figure/axisScale';
@@ -63,6 +63,44 @@ test('the overlay\'s spec declares its lines in the order they are drawn: no rol
         // @ts-expect-error the base is a set of keys, never a median chosen by the screen
         compareOverlay({ others: [], base: { median: ['b1', 'b2'] }, compare: ['c1'], delta: false, keys }),
     ]);
+});
+
+test('a base group\'s spread: a line a recording under the median, the band with its recordings quiet, or both; past the most lines the band alone; one recording has none', () => {
+    const keys = ['b1', 'b2', 'c1'].map(key => ({ key, state: 'usable' as const, version: key }));
+    const lines = (spread: 'lines' | 'band' | 'both', base = ['b1', 'b2']): unknown[] => compareOverlay({ others: [], base, compare: ['c1'], delta: true, spread, keys }).lanes[0].lines;
+    const compared = { id: 'compare1', of: { key: 'c1' }, role: 'compare1' }, median = { id: 'base', of: { median: ['b1', 'b2'] }, role: 'base' };
+    assert.deepEqual(lines('lines'), [{ id: 'base1', of: { key: 'b1' } }, { id: 'base2', of: { key: 'b2' } }, median, compared]);
+    assert.deepEqual(lines('band'), [{ id: 'base1', of: { key: 'b1' }, quiet: true }, { id: 'base2', of: { key: 'b2' }, quiet: true }, { ...median, spread: true }, compared]);
+    assert.deepEqual(lines('both'), [{ id: 'base1', of: { key: 'b1' } }, { id: 'base2', of: { key: 'b2' } }, { ...median, spread: true }, compared]);
+    assert.deepEqual(lines('both', ['b1']), [{ id: 'base', of: { median: ['b1'] }, role: 'base' }, compared]);
+    const many = Array.from({ length: MEMBER_LINES_MOST + 1 }, (_, at) => `b${at}`);
+    assert.deepEqual(lines('band', many), [{ id: 'base', of: { median: many }, role: 'base', spread: true }, compared]);
+});
+
+test('a condition compared (a set of recordings): its line and the base\'s are means, and the Δ lane is the difference of the two; a lone recording beside it stays its own line', () => {
+    const keys = ['b1', 'b2', 'c1', 'c2', 'd'].map(key => ({ key, state: 'usable' as const, version: key }));
+    const spec = compareOverlay({ others: [], base: ['b1', 'b2'], compare: [['c1', 'c2'], 'd'], delta: true, spread: 'band', keys });
+    assert.deepEqual(spec.lanes[0].lines.map(line => [line.id, line.of, line.spread ?? line.quiet ?? null]), [
+        ['base1', { key: 'b1' }, true], ['base2', { key: 'b2' }, true], ['base', { mean: ['b1', 'b2'] }, true],
+        ['compare1.1', { key: 'c1' }, true], ['compare1.2', { key: 'c2' }, true], ['compare1', { mean: ['c1', 'c2'] }, true],
+        ['compare2', { key: 'd' }, null],
+    ]);
+    assert.deepEqual(spec.lanes[1].lines, [{ id: 'delta', of: { meanDelta: { compare: ['c1', 'c2'], base: ['b1', 'b2'] } }, role: 'compare1' }]);
+});
+
+test('a line\'s spread is drawn from its smallest to its largest value, broken at a gap; a quiet line is drawn only while it is read', () => {
+    const page = figurePage();
+    const { figure } = drawn(page, picture => ({ ...picture, lanes: picture.lanes!.map(lane => ({ ...lane, lines: lane.lines.map(line => (
+        line.id === 'median' ? { ...line, spread: { xs: [100, 200, 400, 800], low: [-50, null, -40, -40], high: [-20, null, -30, -20] } } : line.id === 'other' ? { ...line, quiet: true } : line)) })) }) as FigureDrawResult);
+    const lane = figure.inspect().lanes[0];
+    assert.deepEqual(lane.lines.map(line => line.id).sort(), ['compare', 'median'], 'the quiet line is not drawn');
+    const spread = lane.lines.find(line => line.id === 'median')!.spread!;
+    assert.deepEqual(spread.map(outline => outline.length), [2, 4], 'an outline a stretch: a point alone, then two points');
+    const yOf = (value: number): number => FRAME.top + FRAME.height * (-10 - value) / 50;
+    near(spread[1][0][1], yOf(-30), 'the top is the largest value');
+    near(spread[1][3][1], yOf(-40), 'the bottom is the smallest value');
+    near(spread[1][1][0], FRAME.left + FRAME.width * WHOLE_X.fraction(800), 'at its place across');
+    figure.dispose();
 });
 
 test('time signals overlaid (R1): each base recording is a line of its own, and a Δ lane is declared only against one base recording, never a group', () => {

@@ -11,8 +11,9 @@ and the order a tie of the pick goes by (第 5 節 エ). A line is of one of thr
   95 % interval of that difference where both have two recordings or more and share none (layer 1).
 
 A ``mean`` or ``median`` line may say ``"spread": true``: its recordings' lowest and highest value at each point go
-with it. A ``key`` line may say ``"quiet": true``: it is read as any line is, and drawn only while it is the one read
-(a condition's recordings behind the band of their spread: which recording is where can still be asked).
+with it. A ``key`` line may say ``"quiet": true``: it is drawn only while it is the line read, and read
+where no drawn line is pointed at (pick.py; a condition's recordings behind the band of their spread: which recording is
+where can still be asked).
 
 ``keys`` lists every key the spec names, each once, with the state answers/ decided for it and the version of the
 answer it was decided of. ``level`` is the key's level identity when answers/ knows it before the answer is usable
