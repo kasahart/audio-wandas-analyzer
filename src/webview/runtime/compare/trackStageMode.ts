@@ -916,7 +916,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         let asking = false;
         // A failure for good is an answer (a region past the file's end, lasting): nothing is on its way for it, so the
         // step is not waited for (its region and trigger lanes are not held back). One asked again after the pause is
-        // still waited for, as keyOf declares it pending; one refused for the memory is not (lasting), yet asked again.
+        // still waited for, as keyOf declares it pending. One refused for the memory is not waited for, yet asked again.
         const lasting = (wanted: StageSpec, path: string): boolean => { const found = source.answer(wanted, path); return found.state === 'failed' && found.retryAt === Infinity; };
         const lacks = (wanted: StageSpec, paths: readonly string[]): boolean => paths.some(path => source.result(wanted, path) === undefined && !lasting(wanted, path));
         const want = (wanted: StageSpec, paths: readonly string[]): boolean => {

@@ -291,8 +291,8 @@ def test_the_lag_is_right_after_a_trim_before_the_slice(files, service) -> None:
         kept = _kept(_scan(service, files["b"], recipe, "node-9", reference=base, offsetSeconds=-0.0665, **region))
         lag = round(float(kept.xs[int(np.argmax(kept.values))]) * RATE)
         assert lag == LATE - 3192, (
-            f"{lag} samples with {region or 'no region'}. Rule: a pair is of the same times (docs/display-rules/R06.md, "
-            "時間オフセット). Fix: _at_slice in python-backend/services/scan_service.py"
+            f"{lag} samples with {region or 'no region'}. Rule: a pair is of the same times ("
+            "docs/display-rules/R06.md, 時間オフセット). Fix: _at_slice in python-backend/services/scan_service.py"
         )
 
 
