@@ -7,8 +7,8 @@ import type { HeadlinePeak } from '../../figure/index';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { graphemes } from '../../../shared/utils/graphemes';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
-import { roleName, roleNameParts } from '../common/bottomControls';
-import { HEAD_LEAST, NAME_TAIL } from '../common/nameTail';
+import { roleName } from '../common/bottomControls';
+import { HEAD_LEAST, NAME_TAIL, sharedEnd, tailLength } from '../common/nameTail';
 
 type Strings = Pick<UiStrings, 'stageConclusionLouder' | 'stageConclusionQuieter' | 'stageConclusionHigher' | 'stageConclusionLower' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
     | 'ariaStageConclusion' | 'compareReportHint' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
@@ -34,10 +34,19 @@ export function conclusionLineHtml(strings: Strings, reportHint: string): string
         + `<button type="button" class="tb-btn" data-action="stage-conclusion-report" data-hint="${escapeHtml(reportHint)}" aria-description="${escapeHtml(reportHint)}">${escapeHtml(strings.stageConclusionHandOver)}</button></div></section>`;
 }
 
-/** A long name gives way in its middle, so that its end (the run number, or where it differs from the other's) stays in sight; on a narrow page its role stands for it (`data-role`, compareStyles.ts). */
+/** How much of a long name stays in sight at its end: where it differs from the other's, if that is whole words of it; else its last word (the run number) and the extension, and its head says the rest. */
+function endOf(characters: readonly string[], text: string, other: string): number {
+    const tail = tailLength(characters, sharedEnd(new Set([text, other])));
+    const before = characters[characters.length - tail - 1];
+    return /[_\-\s.]/u.test(before) ? tail : tailLength(characters, /\.\w{1,5}$/u.exec(text)?.[0].length ?? 0);
+}
+
+/** A long name gives way in its middle; on a narrow page its role stands for it (`data-role`, compareStyles.ts). */
 function nameHtml(strings: Strings, text: string, slot: number, other: string): string {
-    const { head, tail } = graphemes(text).length > NAME_TAIL + HEAD_LEAST ? roleNameParts(text, [other]) : { head: '', tail: text };
-    return `<b class="stage-conclusion-name" data-slot="${slot}" data-role="${escapeHtml(roleName(slot, strings))}" title="${escapeHtml(text)}">${head ? `<span class="stage-conclusion-head">${escapeHtml(head)}</span>` : ''}<span class="stage-conclusion-tail">${escapeHtml(tail)}</span></b>`;
+    const characters = graphemes(text);
+    const cut = characters.length > NAME_TAIL + HEAD_LEAST ? characters.length - endOf(characters, text, other) : 0;
+    const head = characters.slice(0, cut).join('');
+    return `<b class="stage-conclusion-name" data-slot="${slot}" data-role="${escapeHtml(roleName(slot, strings))}" title="${escapeHtml(text)}">${head ? `<span class="stage-conclusion-head">${escapeHtml(head)}</span>` : ''}<span class="stage-conclusion-tail">${escapeHtml(characters.slice(cut).join(''))}</span></b>`;
 }
 
 /** The sentence, each recording's name in its role's colour; empty with no peak a sentence can be made of. */
