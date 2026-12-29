@@ -203,7 +203,7 @@ export function createStepBar(deps: {
     const menuHtml = (): string => (menu && state.recipe ? stepMenuHtml(menu, menuContext(state.recipe)) : '');
     /** What the bar last drew, and its first node, so that a repaint with the same chain keeps the same elements. */
     let drawn: { html: string; first: ChildNode | null } | null = null;
-    /** Drawing waits for the release of the chip pressed or dragged. */
+    /** Drawing waits for the release of the chip or button pressed, or the chip dragged. */
     let drawLate = false;
     function render(): void {
         const steps = state.recipe ? recipeSteps(state.recipe, limits()) : [];

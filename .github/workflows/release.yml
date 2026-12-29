@@ -9,8 +9,23 @@ permissions:
   contents: read
 
 jobs:
+  # A tag on the wrong commit stops here, within a minute (docs/developer-guide.md §10).
+  tag:
+    name: Tag is at the tip of its release branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - run: node scripts/check-release-tag.mjs "$GITHUB_REF_NAME"
+
   # Every CI job (verify on each OS, UI smoke, VS Code E2E, browser parity) on the tagged commit.
   ci:
+    needs: tag
     uses: ./.github/workflows/ci.yml
 
   release:
@@ -30,16 +45,6 @@ jobs:
 
       - name: Install Node dependencies
         run: npm ci
-
-      - name: Validate tag matches package version
-        run: |
-          tag="${GITHUB_REF_NAME}"
-          pkg_version="$(node -p "require('./package.json').version")"
-          expected_tag="v${pkg_version}"
-          if [ "$tag" != "$expected_tag" ]; then
-            echo "Tag $tag does not match package.json version $pkg_version (expected $expected_tag)." >&2
-            exit 1
-          fi
 
       - name: Build VSIX
         run: npm run package:vsix
