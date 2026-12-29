@@ -1470,10 +1470,10 @@ test('a module lying in the temporary folder is not the one a setup command impo
 
 test('a wandas newer than the app works with is named, and an environment apart is offered before replacing it', async () => {
     const wandas = 'wandas[psychoacoustic,effects]>=0.17.0,<0.18.0';
-    const said = `python3 has wandas 0.17.0, which is newer than WaveGaze Audio Analyzer works with: it needs ${wandas}. Installing here would replace yours with an older version. A separate environment leaves it as it is.`;
+    const said = `python3 has wandas 0.18.0, which is newer than WaveGaze Audio Analyzer works with: it needs ${wandas}. Installing here would replace yours with an older version. A separate environment leaves it as it is.`;
     const { pythonEnvironment, warningMessages, warningButtons, restore } = loadPythonEnvironmentModule({
         spawnImpl: () => fakeProcess((proc) => {
-            proc.stdout.emit('data', Buffer.from(checkOutput([wandas], false, ['wandas 0.17.0'])));
+            proc.stdout.emit('data', Buffer.from(checkOutput([wandas], false, ['wandas 0.18.0'])));
             proc.emit('close', 0);
         }),
     });
