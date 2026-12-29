@@ -23,6 +23,9 @@ export function baseStyles(): string {
             /* The edge of what is pressed or typed in: 3:1 or more on every ground (docs/design-spec.md, D08); --line only parts the page. */
             --edge: #8394a7;
             --focus: var(--vscode-focusBorder, #80caff);
+            /* What is pressed has no line of its own (docs/design-spec.md, D08): its words say it, on a quiet ground where it stands by a figure and on none in a bar. High contrast draws the line again. */
+            --ctl-line: transparent;
+            --foot-height: 28px;
             --text: #edf3fa;
             --muted: #b4c3d3;
             --accent: #08766c;
@@ -36,7 +39,13 @@ export function baseStyles(): string {
             --track-header-bg: #14171c;
         }
         /* The quiet ground under words pointed at, or on without the accent (of the body: it follows the theme's line). */
-        body { --rest: var(--line); }
+        body {
+            --rest: var(--line);
+            --ctl: color-mix(in srgb, var(--text) 9%, transparent);
+            --ctl-hover: color-mix(in srgb, var(--text) 16%, transparent);
+            /* On: a ground and a line under the words. */
+            --on-line: inset 0 -2px 0 var(--accent-text);
+        }
         body.vscode-dark, body[data-theme-kind="dark"] {
             --surface: #1e1e1e;
             --panel: #252526;
@@ -68,7 +77,7 @@ export function baseStyles(): string {
         }
         /* The light role colours wherever the canvases take them (High Contrast Light too), so one role keeps one colour. */
         ${LIGHT_THEME_BODY_SELECTORS.map(function (selector) { return 'body' + selector; }).join(', ')} {
-            --entry-base: ${LIGHT_ROLE_COLORS[0]}; --entry-compare: ${LIGHT_ROLE_COLORS[1]}; --entry-slot-2: ${LIGHT_ROLE_COLORS[2]}; --entry-slot-3: ${LIGHT_ROLE_COLORS[3]}; --entry-delta: ${LIGHT_DIFF_COLOR}; --entry-flag: ${LIGHT_FLAG_COLOR};
+            --entry-base: ${LIGHT_ROLE_COLORS[0]}; --entry-compare: ${LIGHT_ROLE_COLORS[1]}; --entry-slot-2: ${LIGHT_ROLE_COLORS[2]}; --entry-slot-2-ink: #fff; --entry-slot-3: ${LIGHT_ROLE_COLORS[3]}; --entry-delta: ${LIGHT_DIFF_COLOR}; --entry-flag: ${LIGHT_FLAG_COLOR};
         }
         body.vscode-high-contrast,
         body.vscode-high-contrast-light {
@@ -76,6 +85,8 @@ export function baseStyles(): string {
             --panel:           var(--vscode-sideBar-background, var(--vscode-editor-background));
             --line:            var(--vscode-contrastBorder);
             --edge:            var(--vscode-contrastBorder);
+            --ctl-line:        var(--vscode-contrastBorder);
+            --ctl:             transparent;
             --text:            var(--vscode-editor-foreground);
             --muted:           var(--vscode-descriptionForeground);
             --accent:          var(--vscode-focusBorder);
@@ -97,6 +108,8 @@ export function baseStyles(): string {
             body[data-theme-kind] {
                 --line:            ButtonBorder;
                 --edge:            ButtonBorder;
+                --ctl-line:        ButtonBorder;
+                --ctl:             ButtonFace;
                 --focus:           Highlight;
                 --text:            ButtonText;
                 --muted:           GrayText;
@@ -109,8 +122,26 @@ export function baseStyles(): string {
                 --accent-ink:      HighlightText;
                 --rest:            Canvas;
             }
-            /* (A shadow is not drawn here.) */
-            :is(.entry-more[open] > summary, .role-chip-item.is-current, .bc-role[aria-pressed="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
+            /* (A shadow is not drawn here: what is on is filled, and the frame outside it is left to the focus.) */
+            :is(.tb-btn, .track-btn, .bottom-controls button:not(.bc-play), .entry-screen button)[aria-pressed="true"], .tb-btn.is-active, .entry-screen .entry-ftracks.is-on,
+            .step-bar .step-chip.is-current, .entry-more[open] > summary, .tb-menu[open] > summary, .role-chip-item.is-current { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+            :is(.tb-btn, .track-btn, .bottom-controls button:not(.bc-play), .entry-screen button)[aria-pressed="true"] *, .step-bar .step-chip.is-current > * { color: HighlightText !important; }
+            .step-bar .step-chip.is-current .step-dots { fill: HighlightText !important; }
+            .step-bar .step-chip.is-current .step-dot { background: HighlightText !important; }
+            /* (Words on a ground of the page's own get a backing here that hides them.) */
+            :is(.bottom-controls .bc-play, .entry-screen .entry-primary, #empty-state .empty-add, .track-btn.is-playing) { background: ButtonFace !important; color: ButtonText !important; }
+            :is(.entry-screen .entry-primary, #empty-state .empty-add):is(:disabled, [aria-disabled="true"]) { color: GrayText !important; }
+            .entry-table .entry-row.is-focused { outline: 2px solid Highlight; outline-offset: -2px; }
+            /* What says something by its colour keeps it: the level key, the lines' samples. */
+            :is(.entry-tiles-key-bar, .pair-legend-swatch, .spectrum-axis-legend-swatch, .entry-dist-swatch) { forced-color-adjust: none; }
+            #empty-state .sample-set.is-start { border-left: 4px solid Highlight; }
+            /* (A clear border is drawn here, over the tools' frames: the picked tile's name is filled instead.) */
+            .entry-tile > .entry-tile-caption { border-bottom-color: Canvas !important; }
+            .entry-tile.is-picked > .entry-tile-caption { forced-color-adjust: none; background: Highlight !important; border-bottom-color: Highlight !important; }
+            .entry-tile.is-picked > .entry-tile-caption, .entry-tile.is-picked > .entry-tile-caption * { color: HighlightText !important; }
+            :is(button, summary, select, input, a, canvas, [tabindex]):focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px !important; }
+            /* (A plot fills a box that cuts what is outside it.) */
+            :is(canvas, .entry-mark):focus-visible { outline-offset: -2px !important; }
         }
         body.vscode-high-contrast .tb-btn,
         body.vscode-high-contrast .track-btn,

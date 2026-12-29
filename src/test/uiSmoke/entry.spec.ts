@@ -500,7 +500,7 @@ test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys 
     await page.keyboard.press('Tab');
     await expect(page.locator('[data-action="stage-steps"]'), rule).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.locator('[data-action="stage-layout"]'), rule).toBeFocused();
+    await expect(page.locator('[data-action="stage-diff"]'), rule).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-entry-table]')).toBeFocused();
 });

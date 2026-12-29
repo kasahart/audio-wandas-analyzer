@@ -266,7 +266,7 @@ export function createRecordingSession(deps: RecordingSessionDeps): RecordingSes
             track.style.cssText = `display:block;height:${height}px;background:#333;border-radius:1px;overflow:hidden`;
             track.setAttribute('data-recording-meter-channel', String(index + 1));
             const fill = document.createElement('span');
-            fill.style.cssText = 'display:block;height:100%;width:0;background:linear-gradient(90deg,#3fb950 70%,#d29922 85%,#e5534b)';
+            fill.style.cssText = 'display:block;height:100%;width:0;forced-color-adjust:none;background:linear-gradient(90deg,#3fb950 70%,#d29922 85%,#e5534b)';
             track.append(fill);
             return { db: -Infinity, at: 0, fill, track };
         }).map(({ track, ...bar }) => { parts.meterTrack.append(track); return bar; });

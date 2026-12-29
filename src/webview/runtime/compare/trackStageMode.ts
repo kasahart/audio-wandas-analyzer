@@ -36,8 +36,10 @@ import { pictureSummary } from '../common/pictureSummary';
 import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
 import { reportCalibrated, type ReportLevels, type ReportResult } from './reportPage';
+import { stageControlsHtml } from './stageControls';
 import { createStepsFold, stepsFoldHtml } from './stepsFold';
 import { createStageStack } from './stageStack';
+import { placeFigureTitles, writeFigureTitle } from './figureTitle';
 import { colorOf, emptyStageText, leftFailedText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
 
 export type { StageTrack } from './trackStagePainter';
@@ -330,19 +332,13 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     // Focused as the comparison opens from the table (not a stop of Tab): the controls are the next ones Tab reaches.
     root.innerHTML = `<div class="track-stage-controls" role="group" aria-label="${escapeHtml(strings.btnStage)}" tabindex="-1">`
         + stepsFoldHtml(strings)
-        // How the figures are drawn: buttons in the row, or behind 「表示」 where the page is narrow (compareStyles.ts).
-        + `<span class="stage-view"><button type="button" class="tb-btn stage-view-open" data-action="stage-view-menu" aria-expanded="false" aria-controls="stage-view-choices">${escapeHtml(strings.stageViewMenu)} ▾</button><span class="stage-view-choices" id="stage-view-choices">`
-        + `<button type="button" class="tb-btn" data-action="stage-layout" aria-pressed="true">${escapeHtml(strings.stageLayoutSide)}</button>`
-        + `<button type="button" class="tb-btn" data-action="stage-diff" aria-pressed="false">${escapeHtml(strings.compareDiffShow)}</button>`
-        + `</span></span>`
-        + `<span class="track-stage-gate" data-stage-base-gate hidden><button type="button" class="tb-btn" data-action="stage-base-scan"></button></span>`
+        + stageControlsHtml(strings)
         // One place for the row's words, as wide as the controls leave it whatever is written there (the plots never
         // move for a word): the note, and at its end the pointer's readout on the plots below (R7), in this row above
         // them as the cursor spectrum's is in its header.
         + `<span class="track-stage-words"><span class="compare-value track-stage-headline" data-stage-headline></span>`
         + `<span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></span></div>`
         + `<div class="track-stage-panel" data-stage-panel>`
-        + `<div class="compare-pane-head compare-legend" data-stage-legend></div>`
         + `<div class="track-stage-base-info" data-stage-base-info hidden><div data-stage-base-aggregate>${escapeHtml(strings.stageBaseAggregate)}</div>`
         // The base chosen here, by the line it changes (the table's base select, the same choices): #1050.
         + `<label class="track-stage-base-choice" data-stage-base-choice-row hidden>${escapeHtml(strings.entryBase)} <select data-stage-base-choice aria-label="${escapeHtml(strings.entryBase)}"></select></label>`
@@ -350,6 +346,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // Where the Figure draws nothing (files on their way, a step that cannot run, a trigger with no event): the reason, in words.
         + `<div class="track-stage-message" data-stage-message role="status" hidden></div>`
         // The spectrum overlay and its Δ lane, one Figure (screens/compareOverlay.ts), in place of the two canvases.
+        // Its name and its legend right above it (docs/design-spec.md, D13), under the spectrograms where they are drawn.
+        + `<div class="stage-lines-head"><span class="stage-figure-title" data-stage-figure-title></span><div class="compare-pane-head compare-legend" data-stage-legend></div></div>`
         + `<div class="track-stage-figure" data-stage-figure hidden></div>`
         // Under a trigger's events, each recording as the trigger takes it: a Figure of its own (screens/triggerLanes.ts),
         // its readout row just above it (R7, R13) and each event's controls over it.
@@ -436,8 +434,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         ...(deps.saveFile ? { saveFile: (file, done) => deps.saveFile?.(file, done) } : {}),
         busy: text => deps.busy?.(text), failed: text => deps.failed?.(text), conditions: () => stepBar.conditions(),
     });
-    query<HTMLElement>('[data-action="stage-diff"]').after(stack.button);
-    query<HTMLElement>('[data-stage-figure]').before(stack.section);
+    query<HTMLElement>('.stage-view-choices').append(stack.button);
+    query<HTMLElement>('.stage-lines-head').before(stack.section);
+    const releaseTitles = placeFigureTitles(root, stack.section);
     /** The row's note; the footer says it whole where the row cuts it. */
     const headline = (text: string): void => {
         const note = query<HTMLElement>('[data-stage-headline]');
@@ -486,8 +485,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     }
     /** The Figure let go (nothing for it to draw, or the comparison left): disposed, its holdings released. */
     const leaveFigure = (): void => {
-        root.dataset.figure = 'false';
-        root.dataset.figureRows = 'false';
+        Object.assign(root.dataset, { figure: 'false', figureRows: 'false' });
+        writeFigureTitle(query<HTMLElement>('[data-stage-figure-title]'), '');
         stack.paint(null);
         conclusion.of(null, !!state.heldStep);
         if (overlayScreen.shown()) overlayScreen.hide();
@@ -1023,7 +1022,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             return pictureLevelOf(coarse(path), (scanned?.ok ? scanned.input : undefined) ?? allTracks.find(track => track.key === path)?.input, pairStage);
         });
         const levelOf = (path: string): LevelInput | undefined => { const at = levelPaths.indexOf(path); return at < 0 ? undefined : levels[at]; };
-        paintStageControls(dom, strings, { overlaid: state.overlaid, images, showDiff: state.showDiff, overlay, measuredAgainstBase: !!referencePath, nothingCompared: !comparedPath(tracks), baseEach: each, events: !!picture?.events || /Segments$/.test(picture?.frame ?? '') || /Segments$/.test(frameShown ?? '') });
+        paintStageControls(dom, { overlaid: state.overlaid, images, showDiff: state.showDiff, overlay, measuredAgainstBase: !!referencePath, nothingCompared: !comparedPath(tracks), baseEach: each, events: !!picture?.events || /Segments$/.test(picture?.frame ?? '') || /Segments$/.test(frameShown ?? '') });
         for (const { spec: wanted, paths } of byChannel.values()) want(wanted, paths);
         // The tracks under a trigger: each file as the trigger takes it, once the events are in.
         // A whole file (no channel compared) is drawn as the trigger's channel, the one held against its level.
@@ -1244,6 +1243,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         };
         // (While the picture before stays, so does what its sentence is of.)
         if (screen.show(recordings, paint)) {
+            writeFigureTitle(query<HTMLElement>('[data-stage-figure-title]'), at.step ? stepChipLabel(at.step, strings, comparison.region()) : '');
             const region = comparison.region();
             // (Played by its file, every channel of it: a base that is no track, or another channel of the compared file, has no sound of its own.)
             const heard = !!basePath && !!comparePath && !!trackOf(basePath) && fileOfKey(basePath) !== fileOfKey(comparePath);
@@ -1364,7 +1364,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 invalidSteps: stepBar.element.querySelectorAll('.step-chip.is-invalid').length,
             };
         },
-        dispose() { removeKeys(); removeViewKeys(); document.removeEventListener('pointerdown', outsideView, true); overlayScreen.hide(); lanesScreen.hide(); stack.dispose(); stepBar.dispose(); },
+        dispose() { releaseTitles(); removeKeys(); removeViewKeys(); document.removeEventListener('pointerdown', outsideView, true); overlayScreen.hide(); lanesScreen.hide(); stack.dispose(); stepBar.dispose(); },
         // The plots are the Figure's own (its gestures are attached to its canvas): nothing is attached to the tracks' surface.
         attach() { /* nothing of the tracks' surface is the comparison's */ },
     };

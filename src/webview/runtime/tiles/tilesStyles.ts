@@ -5,7 +5,7 @@ import { DARK_LEVEL_COLORS, LIGHT_LEVEL_COLORS, levelGradient } from '../../shel
 export function tilesStyles(): string {
     return `
         /* [Table | Tiles]: two presentations of the same rows, switched right above them. */
-        .entry-view-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+        .entry-view-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 10px 0; }
         /* The line over the tiles: what the colours mean and the readout. The table has no such line. */
         .entry-screen:not(.is-tiles) .entry-view-row { display: none; }
         /* Beside the tracks the readout has a line of its own under the key: no more room than its line. */
@@ -20,7 +20,7 @@ export function tilesStyles(): string {
         button.entry-tiles-range[data-axis="y"] { min-width: 12em; }
         .entry-tiles-key { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; color: var(--muted); }
         .entry-tiles-key[hidden], .entry-tiles-ranges[hidden] { display: none; }
-        button.entry-tiles-key-item, button.entry-tiles-range { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 4px; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+        button.entry-tiles-key-item, button.entry-tiles-range { background: none; border: 1px solid var(--ctl-line); border-radius: 3px; padding: 1px 4px; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
         button.entry-tiles-key-item:hover, button.entry-tiles-range:hover, button.entry-tiles-key-item:focus-visible, button.entry-tiles-range:focus-visible { border-color: var(--edge); color: var(--text); }
         .entry-tiles-ranges { display: inline-flex; gap: 4px; }
         .entry-tiles-key-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
@@ -33,10 +33,10 @@ export function tilesStyles(): string {
         .entry-screen .entry-view-switch button { border-radius: 0; }
         .entry-screen .entry-view-switch button:first-child { border-radius: 4px 0 0 4px; }
         .entry-screen .entry-view-switch button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
-        .entry-screen .entry-view-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+        .entry-screen .entry-view-switch button[aria-pressed="true"] { background: var(--ctl-hover); box-shadow: var(--on-line); }
         .entry-screen.is-tiles .entry-table-wrap { display: none; }
         /* The tiles are as wide as their room and as high as that makes them: the scroll bar has its room always, or its coming would make the tiles lower and take it away again. */
-        .entry-tiles { flex: 1 1 0; min-height: 120px; overflow: auto; position: relative; padding: 8px 10px; scrollbar-gutter: stable; }
+        .entry-tiles { flex: 1 1 0; min-height: 120px; overflow: auto; position: relative; padding: 4px 10px 8px; scrollbar-gutter: stable; }
         .entry-tiles[hidden] { display: none; }
         .entry-tiles-inner { position: relative; }
         .entry-screen.is-max .entry-list-width { display: none; }
@@ -54,7 +54,7 @@ export function tilesStyles(): string {
         .entry-tiles-large-head { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
         .entry-tiles-large-title { flex: 1 1 auto; min-width: 0; }
         button.entry-tiles-large-close { flex: none; }
-        button.entry-tiles-large-close { background: none; border: 1px solid transparent; border-radius: 3px; color: var(--muted); font: inherit; font-size: 14px; line-height: 1; padding: 1px 6px; cursor: pointer; }
+        button.entry-tiles-large-close { background: none; border: 1px solid var(--ctl-line); border-radius: 3px; color: var(--muted); font: inherit; font-size: 14px; line-height: 1; padding: 1px 6px; cursor: pointer; }
         button.entry-tiles-large-close:hover, button.entry-tiles-large-close:focus-visible { border-color: var(--edge); color: var(--text); }
         .entry-tiles-large-figures { display: flex; gap: 16px; align-items: flex-start; }
         .entry-tiles-large-figures.is-stacked { flex-direction: column; gap: 8px; }
@@ -68,6 +68,13 @@ export function tilesStyles(): string {
         .entry-tiles-groups { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
         .entry-tile-head { position: absolute; left: 0; right: 0; box-sizing: border-box; line-height: 24px; font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .entry-tile { position: absolute; box-sizing: border-box; cursor: pointer; }
+        /* Its tools, its name and its value: one line where the tile has the room, two in a small one (tileLayout.ts). */
+        .entry-tile.is-one-line { display: flex; flex-wrap: wrap; }
+        .entry-tile.is-one-line > .entry-tile-figure { flex: 0 0 100%; }
+        .entry-tile.is-one-line > .entry-tile-caption { order: 1; flex: 1 1 0; min-width: 0; margin-left: 0 !important; height: 28px; line-height: 28px; border-bottom: 0; }
+        .entry-tile.is-one-line > .entry-tile-tools { flex: none; padding-right: 8px; }
+        /* (The line is a shadow: a border would take its height from the tools and cut their frames.) */
+        .entry-tile.is-one-line.is-picked > :is(.entry-tile-tools, .entry-tile-caption) { background: var(--ctl); box-shadow: inset 0 -2px 0 var(--text); }
         .entry-tile-figure { position: relative; transform-origin: 0 0; }
         .entry-tile-note { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; color: var(--muted); font-size: 12px; border: 1px dashed var(--line); box-sizing: border-box; }
         .entry-tile-note[hidden] { display: none; }

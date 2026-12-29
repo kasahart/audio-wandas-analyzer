@@ -28,7 +28,10 @@ test('the footer row holds the word of the boot, the hint, then the hidden input
     assert.match(footer.pick.accept, /\.wav/);
     assert.equal(footer.folderPick.hasAttribute('webkitdirectory'), true);
     footer.announce('3 tracks');
-    assert.equal(document.querySelector('[role="status"]')?.textContent, '3 tracks');
+    const status = document.querySelector('[role="status"]')!;
+    assert.deepEqual([status.textContent, status.getAttribute('data-tone')], ['3 tracks', 'said'], 'Rule: only a failure is said in the colour of a failure (bottomStyles.ts data-tone).');
+    footer.announce('no', 'failed');
+    assert.equal(status.getAttribute('data-tone'), 'failed');
 });
 
 test('the Python state shows on the dot and, while it boots, in words in the footer, over nothing of the page', () => {

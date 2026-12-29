@@ -52,6 +52,8 @@ export class SelectionSync {
     get rootLabel(): string { return this.rootLabelValue; }
     /** How many recordings the host lists: the entry table's rows. */
     get listedCount(): number { return this.listedCountValue; }
+    /** Whether the host lists no file at all: the list has nothing to show, nor a file left out to name. */
+    get listsNothing(): boolean { return !this.listing.length; }
 
     has(filePath: string): boolean { return this.selection.has(filePath); }
     add(filePath: string): void { this.selection.add(filePath); }

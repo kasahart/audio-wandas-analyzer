@@ -20,7 +20,7 @@ export interface SourcesPanelDeps {
     document: Document;
     strings: UiStrings;
     layout: Pick<LayoutSettings, 'sidebarCollapsed' | 'listBeside' | 'setSidebarCollapsed'>;
-    selection: Pick<SelectionSync, 'rootLabel' | 'listedCount' | 'paths' | 'readProgress'>;
+    selection: Pick<SelectionSync, 'rootLabel' | 'listedCount' | 'listsNothing' | 'paths' | 'readProgress'>;
     /** The Python in use; null: the host offers no picker of one. */
     python: PythonEnvironmentState | null;
     /** What a take becomes, and where a sample set is made; undefined: the host has none. */
@@ -67,6 +67,7 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
         return selectionLayoutHtml({
             rootPath: selection.rootLabel,
             isEmpty: !selection.listedCount,
+            listsNothing: selection.listsNothing,
             sidebarCollapsed: layout.sidebarCollapsed,
             listOver: !layout.listBeside,
             resultsPaneHtml,
@@ -187,7 +188,9 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
                 folderButton.textContent = folder.text;
                 setHint(folderButton, folder.hint);
             }
-            requiredElementById(document, 'directory-selection-layout').classList.toggle('is-empty', !selection.listedCount);
+            const layoutClasses = requiredElementById(document, 'directory-selection-layout').classList;
+            layoutClasses.toggle('is-empty', !selection.listedCount);
+            layoutClasses.toggle('lists-nothing', selection.listsNothing);
             const empty = document.querySelector('#empty-state p');
             if (empty) empty.textContent = emptyText();
             countListed();

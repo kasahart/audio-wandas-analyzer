@@ -39,13 +39,13 @@ test('the mode\'s parts are found once; a part missing from its markup is an err
 test('the toggles: images cannot be overlaid, the difference needs an overlay, a compared file and no base measured against', () => {
     const { dom_ } = page();
     const layout = dom_.query<HTMLButtonElement>('[data-action="stage-layout"]'), diff = dom_.query<HTMLButtonElement>('[data-action="stage-diff"]');
-    paintStageControls(dom_, strings, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false });
-    assert.deepEqual([layout.textContent, layout.getAttribute('aria-pressed'), layout.hidden, diff.textContent, diff.hidden, diff.disabled], [strings.stageLayoutSide, 'true', false, strings.compareDiffShow, false, false]);
-    paintStageControls(dom_, strings, { overlaid: false, images: true, showDiff: true, overlay: false, measuredAgainstBase: false, nothingCompared: true });
-    assert.deepEqual([layout.textContent, layout.getAttribute('aria-pressed'), layout.hidden, diff.textContent, diff.hidden, diff.disabled], [strings.stageLayoutOverlay, 'false', true, strings.compareDiffHide, true, true]);
-    paintStageControls(dom_, strings, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: true, nothingCompared: false });
+    paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false });
+    assert.deepEqual([layout.getAttribute('aria-pressed'), layout.hidden, diff.getAttribute('aria-pressed'), diff.hidden, diff.disabled], ['false', false, 'false', false, false]);
+    paintStageControls(dom_, { overlaid: false, images: true, showDiff: true, overlay: false, measuredAgainstBase: false, nothingCompared: true });
+    assert.deepEqual([layout.getAttribute('aria-pressed'), layout.hidden, diff.getAttribute('aria-pressed'), diff.hidden, diff.disabled], ['true', true, 'true', true, true]);
+    paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: true, nothingCompared: false });
     assert.equal(diff.hidden, true);
-    paintStageControls(dom_, strings, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false, baseEach: true });
+    paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false, baseEach: true });
     assert.equal(diff.hidden, true, 'a base group drawn as its waveforms: no Δ against its median');
 });
 

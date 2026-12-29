@@ -45,14 +45,13 @@ export function stageDom(root: HTMLElement, bar: HTMLElement): StageDom {
 }
 
 /** The layout and difference toggles: images cannot be overlaid, and without a compared file there is no difference. */
-export function paintStageControls(dom: StageDom, strings: Pick<UiStrings, 'stageLayoutSide' | 'stageLayoutOverlay' | 'compareDiffHide' | 'compareDiffShow'>, view: { overlaid: boolean; images: boolean; showDiff: boolean; overlay: boolean; measuredAgainstBase: boolean; nothingCompared: boolean; baseEach?: boolean; events?: boolean }): void {
+export function paintStageControls(dom: StageDom, view: { overlaid: boolean; images: boolean; showDiff: boolean; overlay: boolean; measuredAgainstBase: boolean; nothingCompared: boolean; baseEach?: boolean; events?: boolean }): void {
     const layout = dom.query<HTMLButtonElement>('[data-action="stage-layout"]');
-    layout.textContent = view.overlaid ? strings.stageLayoutSide : strings.stageLayoutOverlay;
-    layout.setAttribute('aria-pressed', String(view.overlaid));
+    // A pressed toggle is drawn as on, so its words name what is on and stay the same.
+    layout.setAttribute('aria-pressed', String(!view.overlaid));
     // Images cannot be overlaid: the toggle has nothing to offer then.
     layout.hidden = view.images;
     const diffButton = dom.query<HTMLButtonElement>('[data-action="stage-diff"]');
-    diffButton.textContent = view.showDiff ? strings.compareDiffHide : strings.compareDiffShow;
     diffButton.setAttribute('aria-pressed', String(view.showDiff));
     diffButton.hidden = !view.overlay || view.measuredAgainstBase || !!view.baseEach || !!view.events;
     diffButton.disabled = view.nothingCompared;

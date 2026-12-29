@@ -32,7 +32,7 @@ export function stepBarStyles(): string {
         .step-label { color: var(--muted); font-size: 12px; letter-spacing: 0.06em; margin-right: 6px; }
         .step-arrow { color: var(--muted); font-size: 12px; padding: 0 1px; user-select: none; }
         .step-input, .step-bar .step-chip { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 32px; box-sizing: border-box; padding: 0 12px; border-radius: 16px; border: 1px solid var(--chip-line); background: var(--chip-bg); color: var(--text); font-size: 12px; white-space: nowrap; overflow: visible; transition: opacity 0.12s, background 0.12s, border-color 0.12s; }
-        .step-bar .step-chip:hover { border-color: var(--muted); }
+        .step-bar .step-chip:hover { background: var(--ctl-hover); }
         .entry-screen .step-bar .step-chip > button, .step-bar.track-stage-bar .step-chip > button { min-height: 0; height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
         .entry-screen .step-bar .step-chip > button.step-body:hover, .step-bar.track-stage-bar .step-chip > button.step-body:hover { background: transparent; }
         .step-bar .step-chip > .step-body { gap: 6px; }
@@ -43,7 +43,7 @@ export function stepBarStyles(): string {
         .step-dot[data-kind="SpectralFrame"], .step-dot[data-kind="NOctFrame"] { background: var(--kind-spectrum); border-radius: 1px; transform: rotate(45deg) scale(0.85); }
         .step-dot[data-kind=""] { background: var(--step-err); }
         /* The stage on screen: a soft fill, a double border, and its ⚙ inside the chip. */
-        .step-bar .step-chip.is-current { background: color-mix(in srgb, var(--step-accent) 14%, var(--chip-bg)); border-color: var(--step-accent); box-shadow: inset 0 0 0 1px var(--step-accent); }
+        .step-bar .step-chip.is-current { background: color-mix(in srgb, var(--step-accent) 24%, transparent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--step-accent); }
         .step-bar .step-chip.is-after { opacity: 0.6; }
         /* A step that cannot run stays in place: dashed in the warning colour (not a role colour), muted, its dot a ⚠. */
         .step-bar .step-chip.is-invalid { border: 1px dashed var(--entry-flag); background: transparent; color: var(--text); }
@@ -59,16 +59,16 @@ export function stepBarStyles(): string {
         .step-bar .step-chip.is-dragging { opacity: 0.3; }
         /* ↶ ↷ at the bar's start: undo and redo the bar's edits. */
         .step-bar .step-history { display: inline-flex; margin-right: 6px; padding-right: 6px; border-right: 1px solid var(--line); }
-        .entry-screen .step-bar .step-history > button, .step-bar.track-stage-bar .step-history > button { min-height: 32px; width: 32px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font-size: 15px; }
+        .entry-screen .step-bar .step-history > button, .step-bar.track-stage-bar .step-history > button { min-height: 32px; width: 32px; padding: 0; border: 1px solid var(--ctl-line); border-radius: 6px; background: transparent; color: var(--text); font-size: 15px; }
         .step-bar .step-history > button:disabled { color: var(--dim); opacity: 0.5; cursor: default; }
         .step-bar .step-history > button:not(:disabled):hover { border-color: var(--muted); }
-        .step-bar .step-chip.is-bypassed { border-style: dashed; background: transparent; }
+        .step-bar .step-chip.is-bypassed { border: 1px dashed var(--edge); background: transparent; }
         .step-bar .step-chip.is-bypassed > .step-body { color: var(--dim); text-decoration: line-through; }
         /* The input is a chip on the comparison: pressed, the files' waveforms. */
         .step-bar .step-chip.step-input > .step-body { cursor: pointer; }
         .step-menu-item.is-earlier .step-menu-hint { color: var(--text); }
         .step-drop { position: absolute; width: 3px; border-radius: 2px; background: var(--step-accent); pointer-events: none; }
-        .entry-screen .step-bar .step-add, .step-bar.track-stage-bar .step-add { height: 32px; min-height: 32px; min-width: 32px; padding: 0 10px; border-radius: 16px; border: 1px dashed var(--chip-line); background: transparent; color: var(--muted); }
+        .entry-screen .step-bar .step-add, .step-bar.track-stage-bar .step-add { height: 32px; min-height: 32px; min-width: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid var(--chip-line); background: transparent; color: var(--muted); }
         .step-bar .step-add:hover, .step-bar .step-add[aria-expanded="true"] { border-color: var(--step-accent); color: var(--step-accent); }
         .step-bar .step-end { display: inline-flex; align-items: center; gap: 4px; }
         .step-menu { width: 520px; max-width: calc(100vw - 24px); max-height: 440px; }

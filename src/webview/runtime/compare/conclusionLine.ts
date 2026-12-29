@@ -5,10 +5,13 @@
  */
 import type { HeadlinePeak } from '../../figure/index';
 import type { UiStrings } from '../../../shared/i18n/strings';
+import { graphemes } from '../../../shared/utils/graphemes';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { roleName } from '../common/bottomControls';
+import { HEAD_LEAST, NAME_TAIL, sharedEnd, tailLength } from '../common/nameTail';
 
 type Strings = Pick<UiStrings, 'stageConclusionLouder' | 'stageConclusionQuieter' | 'stageConclusionHigher' | 'stageConclusionLower' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
-    | 'ariaStageConclusion' | 'compareReportHint' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
+    | 'ariaStageConclusion' | 'compareReportHint' | 'stageConclusionGroup' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
 
 /** What the sentence is of, besides the Figure's peak. */
 export interface Compared {
@@ -31,11 +34,26 @@ export function conclusionLineHtml(strings: Strings, reportHint: string): string
         + `<button type="button" class="tb-btn" data-action="stage-conclusion-report" data-hint="${escapeHtml(reportHint)}" aria-description="${escapeHtml(reportHint)}">${escapeHtml(strings.stageConclusionHandOver)}</button></div></section>`;
 }
 
+/** How much of a long name stays in sight at its end: where it differs from the other's, if that is whole words of it; else its last word (the run number) and the extension, and its head says the rest. */
+function endOf(characters: readonly string[], text: string, other: string): number {
+    const tail = tailLength(characters, sharedEnd(new Set([text, other])));
+    const before = characters[characters.length - tail - 1];
+    return /[_\-\s.]/u.test(before) ? tail : tailLength(characters, /\.\w{1,5}$/u.exec(text)?.[0].length ?? 0);
+}
+
+/** A long name gives way in its middle; on a narrow page its role stands for it (`data-role`, compareStyles.ts). */
+function nameHtml(strings: Strings, text: string, slot: number, other: string): string {
+    const characters = graphemes(text);
+    // (The base group's median is no recording's name: its words stay.)
+    const cut = text !== strings.stageConclusionGroup && characters.length > NAME_TAIL + HEAD_LEAST ? characters.length - endOf(characters, text, other) : 0;
+    const head = characters.slice(0, cut).join('');
+    return `<b class="stage-conclusion-name" data-slot="${slot}" data-role="${escapeHtml(roleName(slot, strings))}" title="${escapeHtml(text)}">${head ? `<span class="stage-conclusion-head">${escapeHtml(head)}</span>` : ''}<span class="stage-conclusion-tail">${escapeHtml(characters.slice(cut).join(''))}</span></b>`;
+}
+
 /** The sentence, each recording's name in its role's colour; empty with no peak a sentence can be made of. */
 export function conclusionHtml(strings: Strings, peak: HeadlinePeak | null, of: Compared): string {
     if (!peak) return '';
-    const name = (text: string, slot: number): string => `<b class="stage-conclusion-name" data-slot="${slot}">${escapeHtml(text)}</b>`;
-    const parts: Record<string, string> = { compared: name(of.compared.name, of.compared.slot), base: name(of.base.name, 0), at: `<b>${escapeHtml(peak.at)}</b>`, amount: `<b>${escapeHtml(peak.amount)}</b>` };
+    const parts: Record<string, string> = { compared: nameHtml(strings, of.compared.name, of.compared.slot, of.base.name), base: nameHtml(strings, of.base.name, 0, of.compared.name), at: `<b>${escapeHtml(peak.at)}</b>`, amount: `<b>${escapeHtml(peak.amount)}</b>` };
     // (Filled in one pass: a recording's name with a brace in it is not a place to fill.)
     const said = peak.gain ? (peak.above ? strings.stageConclusionHigher : strings.stageConclusionLower) : peak.above ? strings.stageConclusionLouder : strings.stageConclusionQuieter;
     return escapeHtml(said).replace(/\{(\w+)\}/g, (whole, key: string) => parts[key] ?? whole);

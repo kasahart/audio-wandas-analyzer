@@ -271,7 +271,8 @@ test('a recording whose line is drawn but not its picture is named over the pict
     // A narrow window: the notes are one line, and the two levels are under How to read.
     await page.setViewportSize({ width: 390, height: 800 });
     const brief = page.locator('[data-stage-stack-short]');
-    await expect(brief).toContainText('Faint is not silent');
+    await expect(brief, 'the caution first: long names are cut at the end').toHaveText(/^Faint is not silent/u);
+    await expect(page.locator('[data-action="stage-layout"]'), 'the short label keeps its whole name').toHaveAccessibleName('One lane per track');
     await expect(page.locator('[data-stage-stack-note]')).toBeHidden();
     await page.locator('[data-stage-stack-how] summary').click();
     await expect(page.locator('[data-stage-stack-levels]')).toContainText('|Δ| ≤ 3 dB');
@@ -355,10 +356,18 @@ test('a step that is not a spectrum of the sound does not offer the choice', asy
     const stop = await openComparison(page, 'differs');
     const button = page.locator('[data-action="stage-stack"]');
     await expect(button).toBeVisible();
+    // (On a narrow page it is behind 「表示」.)
+    const opens = page.locator('[data-action="stage-view-menu"]'), size = page.viewportSize()!;
+    await page.setViewportSize({ width: 800, height: 700 });
+    await expect(opens).toBeVisible();
+    await page.setViewportSize(size);
     // The sound itself (the input) has no spectrum to fade by: the choice is not offered there.
     await page.locator('.track-stage-bar [data-step-hold="node-input"]').click();
     await expect(page.locator('.track-stage-bar')).toHaveAttribute('data-stage', 'node-input');
     await expect(button).toBeHidden();
+    // Nor, on a narrow page, is there a button that opens the choices with none in them.
+    await page.setViewportSize({ width: 800, height: 700 });
+    await expect(opens, 'Rule: no button opens an empty box. Fix: compareStyles.ts .stage-view').toBeHidden();
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
@@ -426,7 +435,9 @@ test('the two figures keep their room at every width: both in the first screen, 
     expect(form.x + form.width).toBeLessThanOrEqual(390);
     await page.keyboard.press('Escape');
     // The choices of how the figures are drawn are behind 「表示」 and work from there.
-    const side = page.locator('[data-action="stage-layout"]');
+    // The choices used most are on the row: the difference and the lanes.
+    for (const action of ['stage-diff', 'stage-layout']) await expect(page.locator(`[data-action="${action}"]`)).toBeVisible();
+    const side = page.locator('[data-action="stage-stack"]');
     await expect(side).toBeHidden();
     await page.locator('[data-action="stage-view-menu"]').click();
     await expect(side).toBeVisible();

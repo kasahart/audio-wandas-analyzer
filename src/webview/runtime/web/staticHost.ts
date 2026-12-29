@@ -126,7 +126,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         cancelReanalysis: () => { reanalysisGeneration.advance(); },
         crashed: () => {
             dispose(); snapshot();
-            announce(strings.browserWorkerFailed);
+            announce(strings.browserWorkerFailed, 'failed');
             emit({ type: 'reanalyze-end' });
         },
         bootFailedReason: strings.browserPythonFailed,
@@ -347,7 +347,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         const unloading = audioWorker.request({ cmd: 'unload', filePath: path });
         if (folder.has(path)) snapshot();
         try { await unloading; }
-        catch (error) { if (sourceGeneration.isCurrent(myGeneration)) { dispose(); snapshot(); emit({ type: 'reanalyze-end' }); announce(failedWith(strings.browserRemoveFailed, error)); } }
+        catch (error) { if (sourceGeneration.isCurrent(myGeneration)) { dispose(); snapshot(); emit({ type: 'reanalyze-end' }); announce(failedWith(strings.browserRemoveFailed, error), 'failed'); } }
     }
     async function fetchJson(url: string): Promise<unknown> {
         const response = await fetch(url);
@@ -386,7 +386,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             return {};
         },
         listed: filePath => folder.has(filePath),
-        lazyFailed: (_request, reason) => announce(reason),
+        lazyFailed: (_request, reason) => announce(reason, 'failed'),
         releaseTrackDetail(filePath): PromiseLike<unknown> | void {
             if (audioWorker.running && sources.get(filePath)) return analysisClient.releaseTrackDetail(filePath);
         },
@@ -464,7 +464,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                     try { await audioWorker.request({ cmd: 'unload', filePath: path }); }
                     catch (error) {
                         if (!sourceGeneration.isCurrent(myGeneration)) return;
-                        dispose(); snapshot(); announce(failedWith(strings.browserRemoveFailed, error));
+                        dispose(); snapshot(); announce(failedWith(strings.browserRemoveFailed, error), 'failed');
                         return;
                     }
                 }
@@ -493,8 +493,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         // The folder table's tile view (#993): pictures in memory only; no making of the rest (no `tileBuild`).
         tile: tileEntryFile,
         tileAudio,
-        showInformation: announce,
-        showError: announce,
+        showInformation: message => announce(message),
+        showError: message => announce(message, 'failed'),
         unsupported: reportUnavailable,
         // A browser cannot write a folder, so the report folder arrives as one zip named after it.
         async saveReportFolder(folder, files) {
@@ -588,7 +588,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                     if (sourceGeneration.isCurrent(myGeneration) && loadedPath) {
                         try { await audioWorker.request({ cmd: 'unload', filePath: loadedPath }); }
                         catch (releaseError) {
-                            if (sourceGeneration.isCurrent(myGeneration)) { dispose(); snapshot(); announce(String(releaseError)); }
+                            if (sourceGeneration.isCurrent(myGeneration)) { dispose(); snapshot(); announce(String(releaseError), 'failed'); }
                             throw releaseError;
                         }
                     }
@@ -616,13 +616,13 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         snapshot();
         const last = files.at(-1);
         const lastTitle = last ? recordingTitles(Array.from(folder.keys())).get(`/sources/${last.sourceId}`) ?? last.file.name : '';
-        announce(lead + failures.announcement(strings, lastTitle, sources.size));
+        announce(lead + failures.announcement(strings, lastTitle, sources.size), !failures.none ? 'failed' : lead ? 'said' : 'quiet');
     }
     /** Adds individually opened files to the list beside what is already listed and loads them as checked tracks. */
     function openFiles(files: File[], lead = ''): void {
         if (loading) return;
         const readable = files.filter(file => isSupportedAudioFile(file.name));
-        if (!readable.length) { announce(strings.browserDropNoWav); return; }
+        if (!readable.length) { announce(strings.browserDropNoWav, 'failed'); return; }
         // Picking an unchecked top-level file again checks its entry; a file from an opened folder, or one already loaded, gets its own top-level entry.
         const added = listOpenedFiles(folder, readable, path => !sources.get(path) && !pendingTreePaths.has(path));
         const myRequest = ++selectionRequests;
@@ -703,7 +703,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                         openFolderFiles(entry.name, found.sort(byPath), undefined, unreadable);
                     }
                     if (files.length) openFiles(files);
-                } catch (error) { announce(failedWith(strings.browserFolderReadFailed, error)); }
+                } catch (error) { announce(failedWith(strings.browserFolderReadFailed, error), 'failed'); }
             })();
         });
     }
@@ -714,7 +714,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     }
     /** Adds an opened folder to the list beside what is already listed; its files stay unchecked until picked in the tree. `csv`: its attribute CSV; `unreadable`: what of it could not be read. */
     function openFolderFiles(rootName: string, files: FoundFile[], csv?: { name: string; text: string }, unreadable: string[] = []): void {
-        const announceOpened = (text: string): void => announce(unreadable.length ? `${text} | ${leftOutText(strings, rootName, unreadable.map(path => path.slice(rootName.length + 1)))}` : text);
+        const announceOpened = (text: string): void => announce(unreadable.length ? `${text} | ${leftOutText(strings, rootName, unreadable.map(path => path.slice(rootName.length + 1)))}` : text, unreadable.length ? 'failed' : 'said');
         if (!files.length) { announceOpened(strings.selectionNoSupported); return; }
         // Opening a listed folder again keeps its entries; a different folder with a taken name gets a suffix.
         if (!listOpenedFolder(folder, rootName, files)) {
@@ -759,7 +759,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 if (myList !== listGeneration) return;
                 openFolderFiles(root.name, files.sort(byPath), undefined, unreadable);
             } catch (error) {
-                if ((error as { name?: unknown } | null)?.name !== 'AbortError') announce(failedWith(strings.browserFolderReadFailed, error));
+                if ((error as { name?: unknown } | null)?.name !== 'AbortError') announce(failedWith(strings.browserFolderReadFailed, error), 'failed');
             }
         })();
     }

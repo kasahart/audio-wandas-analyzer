@@ -7,7 +7,7 @@ export function entryScreenStyles(): string {
             position: relative; flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface);
             color: var(--text); font-family: var(--font-ui); font-size: 13px; }
         /* Maximized, the same table covers the window; in the side panel it fills the panel. */
-        .entry-screen.is-max { position: fixed; inset: calc(var(--recording-bar-height) + var(--top-row-height)) 0 calc(28px + var(--bottom-controls-height)) 0; z-index: 50; }
+        .entry-screen.is-max { position: fixed; inset: calc(var(--recording-bar-height) + var(--top-row-height)) 0 calc(var(--foot-height) + var(--bottom-controls-height)) 0; z-index: 50; }
         .entry-screen[hidden] { display: none; }
         #entry-dock { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         /* The side plots need the whole window; in the side panel the table is the name, channel, group and value. */
@@ -20,11 +20,11 @@ export function entryScreenStyles(): string {
         /* The table's own 書き出し while it covers the window; beside the tracks the toolbar's menu has the same. */
         /* The "…" menu at the row's end: the conditions that have no room in the row, then the older switches, the CSV and the exports. */
         .entry-more { position: relative; flex: none; }
-        .entry-more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28px; height: ${LINE_PX}px; border: 1px solid var(--chip-line); border-radius: 6px; padding: 0 6px; font-weight: 700; letter-spacing: 1px; }
+        .entry-more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28px; height: ${LINE_PX}px; border: 1px solid var(--ctl-line); border-radius: 6px; padding: 0 6px; font-weight: 700; letter-spacing: 1px; }
         .entry-more > summary::-webkit-details-marker { display: none; }
         .entry-more > summary:hover, .entry-more[open] > summary { background: var(--rest); }
         /* It holds conditions of this arrangement that the row had no room for. */
-        .entry-more > summary.is-holding { border-color: var(--text); }
+        .entry-more:not([open]) > summary.is-holding:not(:hover) { background: var(--ctl); }
         .entry-more-pop { position: absolute; right: 0; top: calc(100% + 2px); z-index: 29; display: flex; flex-direction: column; gap: 8px; padding: 8px; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 140px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.35); }
         /* Beside the tracks it is no wider than the narrowest panel, so it stays in the window. */
         .entry-screen:not(.is-max) .entry-more-pop { max-width: 224px; }
@@ -61,7 +61,7 @@ export function entryScreenStyles(): string {
         .entry-cond-name { color: var(--muted); font-size: 12px; }
         .entry-cond-count { color: var(--muted); font-variant-numeric: tabular-nums; }
         .entry-cond-count:empty { display: none; }
-        .entry-screen .entry-filters-brief { border-color: var(--text); border-radius: 12px; font-family: var(--font-mono); }
+        .entry-screen .entry-filters-brief { background: var(--ctl); border-radius: 12px; font-family: var(--font-mono); }
         ${(['trend', 'distribution', 'table', 'tiles'] as const).map(stop => `.entry-screen[data-row="${stop}"] .entry-cond[data-for]:not([data-for~="${stop}"])`).join(', ')} { display: none; }
         .entry-bar > .entry-primary { flex: none; height: ${LINE_PX}px; white-space: nowrap; }
         @media (max-width: 520px) { .entry-bar > .entry-primary > kbd { display: none; } }
@@ -69,7 +69,6 @@ export function entryScreenStyles(): string {
         .entry-confirm { padding: 4px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
         .entry-spacer { flex: 1; }
         .entry-screen button, .entry-screen select, .track-stage-bar button { box-sizing: border-box; min-height: 28px; min-width: 28px; font: inherit; color: inherit; background: transparent; border: 1px solid var(--edge); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
-        .entry-screen .entry-primary { border-color: var(--text); }
         .entry-screen kbd { font-family: var(--font-mono); font-size: 12px; opacity: 0.8; }
         .entry-filter[aria-pressed="true"] { border-color: var(--entry-flag); }
         .entry-body { flex: 1; display: flex; min-height: 0; position: relative; }

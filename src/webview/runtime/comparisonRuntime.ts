@@ -829,7 +829,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         current: arrangements.now, goal: () => arrange.travel?.goal() ?? null, refused: arrangements.refused,
         // (Said once the arrangement has laid itself out and taken the keys, a frame or two on.)
         go: stop => arrange.travel?.go(stop, () => { arrangements.goTo(stop); window.requestAnimationFrame(() => window.requestAnimationFrame(() => arrange.switcher?.sync())); }), drag: position => arrange.travel?.drag(position),
-        say(text) { announce(text); hintFooter.show(text); },
+        say(text, heard) { announce(text); hintFooter.show(heard ? '' : text); },
         // (The help, the analysis settings, an axis's range: `[` and `]` would leave it open over the next arrangement.)
         covered: pageLayout.covered,
     });

@@ -14,8 +14,8 @@ export interface StaticFooter {
     /** The hidden file and folder inputs the page's own buttons open. */
     pick: HTMLInputElement;
     folderPick: HTMLInputElement;
-    /** The status line. */
-    announce: (value: string) => void;
+    /** The status line. `quiet`: all went well, which a wide page shows by itself (bottomStyles.ts): screen readers still hear it. `failed`: in the colour of a failure. */
+    announce: (value: string, tone?: 'quiet' | 'said' | 'failed') => void;
     /** `quiet`: a restart the user did not ask for (after a folder scan) keeps to the footer dot, without the centred card. */
     showPythonState: (state: PythonState, quiet?: boolean) => void;
     /** Says in the hint footer, and to screen readers, that the browser version cannot do this. */
@@ -27,6 +27,7 @@ export interface StaticFooter {
 export function createStaticFooter(document: Document, window: Window, strings: UiStrings): StaticFooter {
     // The status line, About and the Python dot share the footer row with the hint text, so the page has no header row.
     const bar = document.createElement('div');
+    bar.setAttribute('data-browser-about-bar', '');
     bar.style.cssText = 'display:flex;gap:10px;align-items:center;min-width:0;max-width:60%;padding-right:8px';
     const pick = document.createElement('input');
     pick.setAttribute('data-action', 'browser-open-wav');
@@ -41,7 +42,7 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     pythonIndicator.setAttribute('data-python-indicator', '');
     pythonIndicator.style.cssText = 'display:flex;align-items:center;flex-shrink:0;padding-right:10px';
     const pythonDot = document.createElement('span');
-    pythonDot.style.cssText = 'width:8px;height:8px;border-radius:50%';
+    pythonDot.style.cssText = 'width:8px;height:8px;border-radius:50%;forced-color-adjust:none';
     const pythonState = document.createElement('span');
     pythonState.setAttribute('data-python-state', '');
     pythonState.setAttribute('aria-live', 'polite');
@@ -53,11 +54,11 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     const aboutToggle = document.createElement('summary');
     aboutToggle.setAttribute('data-action', 'browser-about');
     aboutToggle.textContent = strings.browserAbout;
-    aboutToggle.style.cssText = 'display:flex;align-items:center;min-height:28px;cursor:pointer;list-style:none;color:var(--muted);white-space:nowrap';
+    aboutToggle.style.cssText = 'display:flex;align-items:center;min-height:28px;box-sizing:border-box;padding:0 6px;border:1px solid var(--ctl-line);border-radius:6px;cursor:pointer;list-style:none;color:var(--muted);white-space:nowrap';
     setHint(aboutToggle, strings.hintBrowserAbout);
     const aboutPanel = document.createElement('ul');
     // Placed on the window: the footer row cuts whatever stands out of its height, so a panel placed on it was never seen.
-    aboutPanel.style.cssText = 'position:fixed;bottom:34px;right:8px;z-index:60;max-height:calc(100vh - 36px);overflow:auto;width:max-content;max-width:min(480px,calc(100vw - 16px));margin:0;'
+    aboutPanel.style.cssText = 'position:fixed;bottom:calc(6px + var(--foot-height) + var(--bottom-controls-height));right:8px;z-index:60;max-height:calc(100vh - 36px);overflow:auto;width:max-content;max-width:min(480px,calc(100vw - 16px));margin:0;'
         + 'padding:10px 14px 10px 28px;display:grid;gap:4px;background:var(--panel);color:var(--text);border:1px solid var(--line);'
         + 'border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,0.35);font-size:13px;line-height:1.5';
     for (const text of [strings.browserAboutPrivacy, strings.browserAboutFileLimits, strings.browserAboutSessionLimits, strings.browserAboutRecipes, strings.browserAboutRecording, strings.browserAboutUnsupported]) {
@@ -122,7 +123,7 @@ export function createStaticFooter(document: Document, window: Window, strings: 
         pythonDot.style.animation = booting ? 'python-dot-pulse 1.2s ease-in-out infinite' : 'none';
         pythonLoading.style.display = booting && !quiet ? 'flex' : 'none';
     }
-    const announce = (value: string): void => { status.textContent = value; };
+    const announce = (value: string, tone: 'quiet' | 'said' | 'failed' = 'said'): void => { status.setAttribute('data-tone', tone); status.textContent = value; };
     const showInFooter = (value: string): void => { const footer = document.getElementById('hint-footer'); if (footer) footer.textContent = value; };
     // Window listeners run around the runtime's document ones: the capture-phase click stops the action first,
     // and the bubble-phase mouseover replaces the hint the runtime has just shown.

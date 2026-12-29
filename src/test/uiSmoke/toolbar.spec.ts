@@ -277,8 +277,8 @@ test('static page prompts in the empty results pane and keeps limits behind the 
     const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
     await expect(page.locator('#empty-state p')).toHaveText(strings.browserEmptyPrompt);
     await expect(page.locator('span[role="status"]')).toHaveText('');
-    // The selection panel is the only place that opens sources; its entry table waits for something to list.
-    await expect(page.locator('#selection-sidebar')).toBeVisible();
+    // No empty list beside the invitation: it comes with something to list.
+    await expect(page.locator('#selection-sidebar')).toBeHidden();
     await expect(page.locator('#entry-screen')).toBeHidden();
     await expect(page.locator('#selection-toolbar [data-action="open-folder"]')).toHaveText(strings.btnOpenFolder);
     await expect(page.locator('#add-menu [data-action="open-file"]')).toHaveText(strings.btnOpenFile);

@@ -86,7 +86,7 @@ test('kept on, the two are laid over one another with no press; where they canno
     const painted = other.told.rerenders;
     assert.deepEqual([shows(), other.drawn('drawn'), other.told.rerenders], [none, [['stack']], painted + 1]);
     other.stack.paint(of('image-f'));
-    assert.deepEqual(shows(), [false, 'drawn', 'true', 'Hide the overlay']);
+    assert.deepEqual(shows(), [false, 'drawn', 'true', 'Overlay spectrograms']);
     other.stack.paint(of('image-g'));
     other.drawn('other-reference');
     other.stack.paint(of('image-g'));
@@ -152,11 +152,11 @@ test('the same words in Japanese carry the same numbers', () => {
     stack.paint(of());
     drawn();
     assert.equal(note(), '下：fan-01.wav、上：fan-09.wav · |Δ| ≤ 3 dB：薄い灰色 · ≥ 9 dB：元の濃さ、大きいほうの色 · 薄い所も無音ではありません。一瞬だけの違いは隠れることがあります');
-    // On, the button says what a press does then, as Show Δ / Hide Δ beside it.
-    assert.equal(stack.button.textContent, '重ねたスペクトログラムを隠す', 'Rule: Overlay spectrograms looks different on and off, as its neighbours do. Fix: paint in src/webview/runtime/compare/stageStack.ts.');
+    // On, the button keeps its words, which name what is on, and is drawn pressed, as the toggles beside it.
+    assert.deepEqual([stack.button.textContent, stack.button.getAttribute('aria-pressed')], ['スペクトログラムを重ねる', 'true'], 'Rule: Overlay spectrograms looks different on and off, as its neighbours do. Fix: paint in src/webview/runtime/compare/stageStack.ts.');
     stack.act('stage-stack');
     stack.paint(of());
-    assert.equal(stack.button.textContent, 'スペクトログラムを重ねる');
+    assert.equal(stack.button.getAttribute('aria-pressed'), 'false');
 });
 
 for (const [status, why] of [
@@ -276,7 +276,7 @@ test('a narrow window\'s line keeps what changes how the picture is read; the tw
     stack.paint({ ...at, of: { ...at.of, base: { ...at.of.base, short: '0 fan-01.wav' }, compare: { ...at.of.compare, short: '1 fan-09.wav' } } });
     assert.equal(stack.section.dataset.brief, 'false', 'the words of a wait are shown at any width');
     drawn();
-    assert.equal(text('[data-stage-stack-short]'), '上 1 fan-09.wav・下 0 fan-01.wav｜薄くても無音ではない');
+    assert.equal(text('[data-stage-stack-short]'), '薄くても無音ではない｜上 1 fan-09.wav・下 0 fan-01.wav');
     assert.match(text('[data-stage-stack-levels]'), /≤ 3 dB.*≥ 9 dB/u);
     assert.equal(stack.section.dataset.brief, 'true');
 });

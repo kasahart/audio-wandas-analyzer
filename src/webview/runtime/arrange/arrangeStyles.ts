@@ -3,11 +3,11 @@ export function arrangeStyles(): string {
     return `
         /* The switch at the top (arrangeSwitch.ts): the arrangements as named segments at the right end of the file buttons' row, where nothing beside it moves it. */
         .arrange-switch { position: relative; flex: none; margin-left: auto; user-select: none; -webkit-user-select: none; }
-        .arrange-stops { position: relative; display: flex; align-items: center; height: 32px; padding: 2px; box-sizing: border-box; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, var(--panel)); overflow-x: clip; touch-action: none; }
+        .arrange-stops { position: relative; display: flex; align-items: center; height: 32px; padding: 2px; box-sizing: border-box; border-radius: 8px; overflow-x: clip; touch-action: none; }
         /* The line between looking at the recordings and setting them against one another. */
-        .arrange-line { flex: none; width: 1px; height: 18px; margin: 0 7px; background: var(--edge); }
-        /* The plate under the chosen name: grey with an edge (white is no arrangement's colour, colours are the roles'). */
-        .arrange-plate { position: absolute; top: 2px; bottom: 2px; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 6px; background: color-mix(in srgb, var(--text) 30%, var(--panel)); pointer-events: none; }
+        .arrange-line { flex: none; width: 1px; height: 18px; margin: 0 7px; background: var(--line); }
+        /* The plate under the chosen name: a ground with a line under it (colours are the roles'). */
+        .arrange-plate { position: absolute; top: 2px; bottom: 2px; box-sizing: border-box; border: 1px solid var(--ctl-line); border-radius: 6px; background: var(--ctl-hover); box-shadow: var(--on-line); pointer-events: none; }
         .arrange-stops > button { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 96px; height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; line-height: 1; white-space: nowrap; cursor: pointer; }
         .arrange-stops > button:hover { color: var(--text); }
         .arrange-switch:not(.is-moving) .arrange-stops > button[aria-checked="true"], .arrange-stops > button.is-near { color: var(--text); }
@@ -26,6 +26,7 @@ export function arrangeStyles(): string {
             .arrange-line { margin: 0 3px; }
         }
         @media (width < 360px) { .arrange-stops > button { padding: 0; } .arrange-line { margin: 0 1px; } }
-        @media (forced-colors: active) { .arrange-stops { border: 1px solid CanvasText; padding: 1px; } .arrange-plate { border: 2px solid Highlight; } }
+        body:is(.vscode-high-contrast, .vscode-high-contrast-light) .arrange-stops > button { border: 1px solid var(--ctl-line); }
+        @media (forced-colors: active) { .arrange-stops > button { border: 1px solid ButtonBorder; } .arrange-plate { border: 2px solid Highlight; } .arrange-switch:not(.is-moving, .is-dragging) .arrange-stops > button[aria-checked="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 `;
 }

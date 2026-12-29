@@ -4,11 +4,13 @@
  */
 
 /**
- * A tile of the usual (medium) size where it is smallest: its picture, its caption's line and the line of its tools under it (CSS px), the
+ * A tile of the usual (medium) size where it is smallest: its picture, its caption's line and the line of its tools under it (CSS px; one line for both from `oneLine` wide on), the
  * room between tiles, the frequency axis left of a row, and a group's heading line above its rows.
  */
-export const TILE = { width: 180, height: 110, caption: 20, tools: 28, gap: 8, axis: 56, head: 24 } as const;
+export const TILE = { width: 180, height: 110, caption: 20, tools: 28, gap: 8, axis: 56, head: 24, oneLine: 240 } as const;
 export interface TileSize { width: number; height: number }
+/** Whether a tile's tools, name and value share one line under its picture. */
+export const tileOneLine = (size: TileSize): boolean => size.width >= TILE.oneLine;
 /**
  * A size to choose: the least a picture has (`width`, `height`), about how many lie across a wide window (`across`),
  * and the width over which one more is put beside them (`most`). The tiles of a line share its whole width (tileLayout).
@@ -19,8 +21,8 @@ export const TILE_SIZES = {
     small: { width: 120, height: 74, across: 7, most: 170 }, medium: { width: TILE.width, height: TILE.height, across: 4, most: 340 }, large: { width: 270, height: 165, across: 2, most: 700 },
 } as const satisfies Record<string, TileChoice>;
 export type TileSizeName = keyof typeof TILE_SIZES;
-/** A picture wider than twice its height grows in height with its width. */
-const TILE_RATIO = 0.5;
+/** A picture wider than about 1.7 times its height grows in height with its width. */
+const TILE_RATIO = 0.58;
 
 /** Tiles that lie together under a heading: so many, in the tiles' order. */
 export interface TileSection { label: string; count: number }
@@ -45,7 +47,7 @@ export function tileLayout(width: number, count: number, choice: TileChoice = TI
     const columns = Math.max(1, Math.min(fit(choice.width), Math.max(choice.across, fit(choice.most))));
     const across = Math.max(choice.width, Math.floor(line / columns) - TILE.gap);
     const size: TileSize = { width: across, height: Math.max(choice.height, Math.round(across * TILE_RATIO)) };
-    const rowHeight = size.height + TILE.caption + TILE.tools + TILE.gap;
+    const rowHeight = size.height + (tileOneLine(size) ? 0 : TILE.caption) + TILE.tools + TILE.gap;
     const lines: Array<{ top: number; first: number; count: number }> = [];
     const heads: Array<{ top: number; label: string; count: number }> = [];
     let top = 0;

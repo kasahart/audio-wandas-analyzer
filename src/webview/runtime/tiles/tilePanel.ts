@@ -27,7 +27,7 @@ import { levelIdentityOf } from '../common/figureModel';
 import { createTileMaking, type TileMaking, type TileMakingDeps } from './tileMaking';
 import { endsOf, filledEnds, inOrder, longestOf, tileAcross, type TileEnds, type TileFit } from './tileRanges';
 import { createSharedScale } from '../common/sharedScale';
-import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow, type TileChoice, type TileSection, type TileSize, type TileSizeName } from '../common/tileLayout';
+import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tileOneLine, tilePlace, tileWindow, type TileChoice, type TileSection, type TileSize, type TileSizeName } from '../common/tileLayout';
 import { createRowThumbs, type RowThumbs, type ThumbPlace, type ThumbRow } from '../common/rowThumbs';
 import { graphemes } from '../../../shared/utils/graphemes';
 import { HEAD_LEAST, sharedEnd, tailLength } from '../common/nameTail';
@@ -875,12 +875,11 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     /** Puts a tile's element in its place, its parts at the layout's size. */
     const lay = (tile: HTMLElement, index: number): void => {
         const place = tilePlace(index, layout);
-        tile.style.left = `${place.left}px`;
-        tile.style.top = `${place.top}px`;
-        tile.style.width = `${place.width}px`;
+        Object.assign(tile.style, { left: `${place.left}px`, top: `${place.top}px`, width: `${place.width}px` });
         const [figure, said, line, tools] = tile.children as unknown as HTMLElement[];
         figure.style.height = said.style.height = `${layout.size.height}px`;
         said.style.left = line.style.marginLeft = tools.style.marginLeft = `${place.axis}px`;
+        tile.classList.toggle('is-one-line', tileOneLine(layout.size));
     };
     /** Takes back the asking for the pictures at the tiles' new size, while it waits for the size to rest. */
     let resting: (() => void) | null = null;

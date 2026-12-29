@@ -7,6 +7,8 @@ export function cursorSpectrumStyles(): string {
         body.is-stage-view [data-action="spectrum-height-drag"] { display: none !important; }
         /* Before anything is open: the side panel says what will be there, and the lanes' controls wait for a track. */
         #directory-selection-layout.is-empty #entry-dock::before { content: attr(data-empty-hint); display: block; padding: 48px 20px; color: var(--muted); text-align: center; line-height: 1.6; }
+        /* No empty list and no empty time axis beside the invitation (D19). */
+        #directory-selection-layout.lists-nothing :is(#selection-sidebar, .tree-resizer), #directory-selection-layout.is-empty #ruler-row { display: none; }
         #directory-selection-layout.is-empty #toolbar, #directory-selection-layout.is-empty #spectrum-section,
         #directory-selection-layout.is-empty [data-action="spectrum-height-drag"] { display: none !important; }
         /* Export ▾ offers what can be written now: the comparison in the steps view, the table's exports while it is open. */
@@ -49,9 +51,9 @@ export function cursorSpectrumStyles(): string {
         /* The frame's controls beside it, in the row's box (frameControls.ts). */
         .frame-controls { position: absolute; z-index: 2; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); white-space: nowrap; }
         .frame-controls[hidden] { display: none; }
-        .frame-controls button { min-width: 28px; min-height: 28px; font-size: 12px; line-height: 14px; padding: 1px 6px; border: none; border-radius: 3px; background: transparent; color: var(--text); cursor: pointer; }
+        .frame-controls button { min-width: 28px; min-height: 28px; font-size: 12px; line-height: 14px; padding: 0 5px; border: 1px solid var(--ctl-line); border-radius: 3px; background: transparent; color: var(--text); cursor: pointer; }
         .frame-controls button:hover { background: var(--surface); }
-        .frame-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+        .frame-controls button:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
         .frame-controls .frame-handle { cursor: move; padding: 1px 4px; }
         body.zoom-dragging [id^="track-row-figure-"] canvas[data-figure] { cursor: zoom-in; }
         #zoom-drag-tip { display: none; position: absolute; top: calc(100% + 4px); right: 8px; max-width: calc(100% - 16px); padding: 4px 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); pointer-events: none; }
@@ -144,13 +146,13 @@ export function cursorSpectrumStyles(): string {
         .role-chip { position: relative; display: inline-block; flex-shrink: 0; }
         .role-chip > summary { list-style: none; cursor: pointer; }
         .role-chip > summary::-webkit-details-marker { display: none; }
-        .role-chip-face { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 3px; box-sizing: border-box; border-radius: 3px; font: 600 12px/1 var(--font-mono); color: #000; white-space: nowrap; }
+        .role-chip-face { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 3px; box-sizing: border-box; border: 1px solid var(--ctl-line); border-radius: 3px; font: 600 12px/1 var(--font-mono); color: #000; white-space: nowrap; }
         .role-chip-face.is-none { background: var(--role-fallback, transparent); color: #000; }
         .role-chip.is-named .role-chip-face { height: 28px; padding: 0 6px; font: 600 12px/1 var(--font-ui); }
-        .role-chip.is-named .role-chip-face.is-none { background: transparent; border: 1px dashed var(--muted); color: var(--text); }
-        .role-chip-face:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+        .role-chip.is-named .role-chip-face.is-none { border: 1px solid var(--ctl-line); background: var(--ctl); color: var(--text); }
+        .role-chip-face:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
         .role-chip-menu { position: absolute; z-index: 30; left: 0; top: calc(100% + 2px); display: flex; flex-direction: column; gap: 1px; min-width: 120px; padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
-        .role-chip-item { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border: 0; border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; white-space: nowrap; }
+        .role-chip-item { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 1px 5px; border: 1px solid var(--ctl-line); border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; white-space: nowrap; }
         .role-chip-item:hover, .role-chip-item:focus-visible, .role-chip-item.is-current { background: var(--rest); }
         .role-chip-item kbd { margin-left: auto; font: 12px var(--font-mono); color: var(--muted); }
         .role-chip-item:hover kbd, .role-chip-item:focus-visible kbd, .role-chip-item.is-current kbd { color: inherit; background: transparent; }

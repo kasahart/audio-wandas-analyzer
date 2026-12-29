@@ -6,12 +6,12 @@ export function controlStyles(): string {
            20 px tag without a border. Colour keeps to roles; focus is a white ring. Greys derive from the
            theme's text and surface, so the light and high-contrast themes follow. */
         .entry-screen, .track-stage-bar, .spec-pop {
-            --chip-bg: color-mix(in srgb, var(--text) 6%, var(--surface));
-            --chip-line: var(--edge);
-            --chip-hover-bg: color-mix(in srgb, var(--text) 10%, var(--surface));
-            --chip-hover-line: var(--text);
+            --chip-bg: var(--ctl);
+            --chip-line: var(--ctl-line);
+            --chip-hover-bg: var(--ctl-hover);
+            --chip-hover-line: var(--ctl-line);
             --dim: color-mix(in srgb, var(--text) 32%, var(--surface));
-            --dim-line: color-mix(in srgb, var(--text) 10%, var(--surface));
+            --dim-line: var(--ctl-line);
             --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--focus);
         }
         /* The spectrogram / spectrum ⚙: the same chips, 12 px text, a row per setting (label left, control right). */
@@ -25,10 +25,10 @@ export function controlStyles(): string {
         .spec-pop-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .spec-pop-pair { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
         .spec-pop-pair .spec-pop-field { width: 64px; }
-        .spec-pop-field { min-height: 28px; width: 120px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--chip-line); border-radius: 6px; background: var(--chip-bg); color: var(--text); font: 12px var(--font-mono); }
-        .spec-pop-field:hover:not(:disabled) { border-color: var(--chip-hover-line); }
+        .spec-pop-field { min-height: 28px; width: 120px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--edge); border-radius: 6px; background: var(--chip-bg); color: var(--text); font: 12px var(--font-mono); }
+        .spec-pop-field:hover:not(:disabled) { border-color: var(--text); }
         .spec-pop-field:focus-visible { outline: none; box-shadow: var(--ring); }
-        .spec-pop-field:disabled { color: var(--dim); border-color: var(--dim-line); cursor: not-allowed; }
+        .spec-pop-field:disabled { color: var(--dim); border-color: var(--line); cursor: not-allowed; }
         .spec-pop-field::placeholder { color: var(--dim); }
         .spec-pop-note { color: var(--muted); font-size: 12px; }
         .spec-pop-bar { display: flex; gap: 6px; justify-content: flex-end; }
@@ -37,9 +37,12 @@ export function controlStyles(): string {
         .entry-screen button, .entry-screen select, .track-stage-bar button {
             min-height: 28px; box-sizing: border-box; font-size: 12px; border-color: var(--chip-line); border-radius: 6px; padding: 0 10px;
         }
+        /* A choice says what it is by its value and ▾, on a quiet ground. */
+        .entry-screen select, .tb-menu-row select { background: var(--ctl); }
+        .entry-screen select option { background: var(--panel); color: var(--text); }
         /* A pressed toggle keeps its pressed look under the pointer: greyed on hover it read as off. */
         .entry-screen button:hover:not(:disabled):not([aria-pressed="true"]), .track-stage-bar button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--chip-hover-bg); border-color: var(--chip-hover-line); }
-        .entry-screen button:focus-visible, .entry-screen select:focus-visible, .track-stage-bar button:focus-visible, .track-stage-bar input:focus-visible { outline: none; box-shadow: var(--ring); }
+        .entry-screen button:focus-visible, .entry-screen select:focus-visible, .track-stage-bar button:focus-visible, .track-stage-bar input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
         .entry-screen button:disabled, .track-stage-bar button:disabled { color: var(--dim); border-color: var(--dim-line); cursor: not-allowed; }
         /* The next step of a screen is on the accent, not blue: blue is the base's colour (docs/design-spec.md, D06). */
         .entry-screen .entry-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
@@ -68,7 +71,6 @@ export function controlStyles(): string {
         .entry-screen .step-chip > .step-gear, .entry-screen .step-chip > .step-reset, .track-stage-bar .step-chip > .step-gear, .track-stage-bar .step-chip > .step-reset { padding: 0 8px; border-left: 1px solid var(--chip-line); display: inline-flex; align-items: center; }
         .entry-screen .step-chip > .step-gear:hover, .track-stage-bar .step-chip > .step-gear:hover { background: var(--chip-hover-bg); }
         .step-icon { width: 12px; height: 12px; stroke: var(--muted); fill: none; stroke-width: 1.6; flex: none; }
-        .step-chip.is-current { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
         .step-chip.is-open { border-color: var(--text); }
         .step-chip.is-open .step-icon { stroke: var(--text); }
         .step-chip.is-invalid { border-color: var(--entry-flag); color: var(--entry-flag); }
@@ -80,14 +82,14 @@ export function controlStyles(): string {
         .step-menu-title { font-size: 12px; color: var(--muted); }
         .step-menu input { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--edge); border-radius: 3px; padding: 2px 6px; }
         .step-menu-list { overflow: auto; display: flex; flex-direction: column; }
-        .entry-screen .step-menu-item, .track-stage-bar .step-menu-item { display: flex; align-items: baseline; gap: 8px; min-height: 28px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: var(--text); text-align: left; }
+        .entry-screen .step-menu-item, .track-stage-bar .step-menu-item { display: flex; align-items: baseline; gap: 8px; min-height: 28px; padding: 0 5px; border: 1px solid var(--ctl-line); border-radius: 4px; background: transparent; color: var(--text); text-align: left; }
         .entry-screen .step-menu-item:hover, .step-menu-item:focus-visible, .track-stage-bar .step-menu-item:hover { background: var(--chip-hover-bg); }
         .step-menu-item.is-off { color: var(--dim); cursor: not-allowed; }
         .step-preset { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; padding: 1px 6px 1px 8px; border: 1px solid var(--chip-line); border-radius: 4px; background: transparent; color: var(--text); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
         .step-preset:hover, .step-preset[aria-expanded="true"] { background: var(--chip-hover-bg); }
         .step-preset-menu { width: 280px; max-height: none; gap: 2px; }
         .step-preset-menu .step-menu-sep { height: 1px; margin: 4px 2px; background: var(--line); }
-        .track-stage-bar .step-preset-item { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 8px; border: 0; background: transparent; }
+        .track-stage-bar .step-preset-item { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 7px; border: 1px solid var(--ctl-line); background: transparent; }
         .track-stage-bar .step-preset-item[aria-checked="true"] .step-preset-name::after { content: " ✓"; }
         .step-preset-graph { font-size: 12px; color: var(--muted); white-space: nowrap; }
         .step-menu-id { font: 12px var(--font-mono); color: var(--muted); }

@@ -43,12 +43,13 @@ export function trackStyles(narrow: number, headerWidth: number): string {
         .track-btns { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; align-items: center; }
         .track-btn {
             box-sizing: border-box; min-width: 28px; min-height: 28px; font-size: 12px; padding: 1px 6px; border-radius: 3px;
-            border: 1px solid var(--edge); background: var(--surface);
-            color: var(--muted); cursor: pointer;
+            border: 1px solid var(--ctl-line); background: var(--ctl);
+            color: var(--text); cursor: pointer;
         }
         .track-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .track-btn:hover:not(:disabled) { background: var(--ctl-hover); }
         .track-mark { padding: 0; border-color: transparent; background: transparent; color: var(--text); }
-        .track-btn.is-playing { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+        .track-btn.is-playing, .track-btn.is-playing:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
         .track-offset { display: none; align-items: center; gap: 2px; margin-top: 3px; }
         .track-row.is-shifted .track-offset { display: flex; }
         .track-more { position: relative; display: inline-block; }

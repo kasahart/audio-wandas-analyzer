@@ -11,6 +11,9 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Changed**
 
+- **The figures and the conclusion come first, and the controls step back.** Fewer frames and lines around buttons, tiles and tracks; the first figure of Compare starts higher and the figures are larger (about a fifth more area at 1400 px). What is on has one look everywhere, apart from where the keys are. The numbers, the colours of the data and the display rules are as before.
+- Compare: a button that turns something on keeps one name and shows that it is on (**Overlay spectrograms** was *Hide the overlay* while they were shown).
+- Compare: a long recording name in the conclusion gives way in its middle, so that its number stays in sight; on a narrow page the recordings are named by their roles.
 - Japanese: one thing has one name. A track is taken off (外す), never deleted; サンプリング周波数, 書き出し and ブラウザー are written one way; Help names 囲んで拡大 and 追いかける as their buttons do (#1246).
 - **Compare 2 is a pale purple on dark themes and a deep purple on light ones**, on every screen. With red-green colour blindness (about 5 % of men) it could not be told from the base's blue (#1292).
 - The setting `audioWandasAnalyzer.pythonCommand` belongs to the computer: Settings Sync no longer copies it to others, and a remote window (SSH, WSL, container) takes it from the remote's settings (#1293).

@@ -63,6 +63,7 @@ export function selectionLayoutStyles(): string {
         }
         /* The collapse button sits in the panel's own top-right corner, like the spectrum's in its header. */
         #selection-sidebar > .panel-toggle { position: absolute; top: 8px; right: 8px; z-index: 1; }
+        #selection-sidebar > .panel-toggle:not(:hover) { background: transparent; }
 
         #selection-results-pane {
             display: flex;

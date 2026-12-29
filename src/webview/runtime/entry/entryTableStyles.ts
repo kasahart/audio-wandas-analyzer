@@ -5,17 +5,17 @@ export function entryTableStyles(): string {
     return `
         .entry-table { border-collapse: collapse; width: 100%; outline: 1px solid transparent; outline-offset: -1px; }
         .entry-table th { position: sticky; top: 0; background: var(--panel); text-align: left; font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-        .entry-table td { padding: 3px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        .entry-table td { padding: 3px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); white-space: nowrap; }
         .entry-table .entry-num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
         .entry-row { cursor: pointer; }
         /* Focus is not a role, so it is drawn without a role's colour. */
-        .entry-row.is-focused { background: color-mix(in srgb, var(--text) 10%, transparent); outline: 1px solid color-mix(in srgb, var(--text) 55%, transparent); outline-offset: -1px; }
+        .entry-row.is-focused { background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: inset 2px 0 0 var(--text); }
         .entry-badge { display: inline-block; min-width: 16px; border: 1px solid var(--muted); border-radius: 3px; font-size: 12px; text-align: center; }
-        /* The role's colour is the badge's border; its number is in the page's own ink (a role's colour is too pale to read on a light ground). */
-        .entry-badge.entry-slot-0 { border-color: var(--entry-base); color: var(--text); }
-        .entry-badge.entry-slot-1 { border-color: var(--entry-compare); color: var(--text); }
-        .entry-badge.entry-slot-2 { border-color: var(--entry-slot-2); color: var(--text); }
-        .entry-badge.entry-slot-3 { border-color: var(--entry-slot-3); color: var(--text); }
+        /* The role's colour is the badge's ground, its number black on it (white on the light theme's deep purple: roleColors.ts inkOnRole), as on the role's chip beside a track. */
+        .entry-badge.entry-slot-0 { border-color: transparent; background: var(--entry-base); color: #000; font-weight: 700; }
+        .entry-badge.entry-slot-1 { border-color: transparent; background: var(--entry-compare); color: #000; font-weight: 700; }
+        .entry-badge.entry-slot-2 { border-color: transparent; background: var(--entry-slot-2); color: var(--entry-slot-2-ink, #000); font-weight: 700; }
+        .entry-badge.entry-slot-3 { border-color: transparent; background: var(--entry-slot-3); color: #000; font-weight: 700; }
         /* The dataset table: four fixed columns (nothing scrolls sideways); a row's tools right after its name. */
         .entry-table { table-layout: fixed; }
         /* The name takes the width the other columns leave (the filler at the right end then takes none). */
@@ -104,14 +104,14 @@ export function entryTableStyles(): string {
         .entry-undo[hidden] { display: none; }
         .entry-undo-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .entry-undo > button { flex: none; }
-        .entry-screen .entry-rbtn { min-width: 28px; min-height: 0; height: 28px; padding: 0 4px; border-color: transparent; font-family: var(--font-mono); font-size: 12px; line-height: 1; }
+        .entry-screen .entry-rbtn { min-width: 28px; min-height: 0; height: 28px; padding: 0 4px; border-color: var(--ctl-line); font-family: var(--font-mono); font-size: 12px; line-height: 1; }
         .entry-screen .entry-rbtn-exclude { font-family: var(--font-ui); }
         /* Beside the tracks the tools stand close, so the name of the row under the mouse can still be read. */
         .entry-screen:not(.is-max) .entry-rowtools { gap: 0; }
         .entry-screen:not(.is-max) .entry-rbtn { padding: 0 1px; }
         /* Its memo (until there is one) and taking it out are in the 0–3 menu there (slotMenuHtml). */
         .entry-screen:not(.is-max) .entry-rowtools > :is([data-action="entry-row-memo"].is-hover, [data-action="entry-row-exclude"]) { display: none !important; }
-        .entry-screen .entry-rbtn:hover { border-color: var(--edge); }
+        .entry-screen .entry-rbtn:hover { background: var(--ctl-hover); }
         /* A row's hidden tools take no room at any width, so its name has it: they left "fan-01.wav" to "fan-12.wav" all reading "f…". */
         .entry-screen .entry-row:not(:hover):not(.is-focused) .entry-rbtn.is-hover { display: none; }
         /* The selected row looks like the others: its tools come under the mouse, yet stay in Tab's reach and show while one has the keyboard. */
@@ -145,11 +145,11 @@ export function entryTableStyles(): string {
         /* In the row the filters are the row's own items (each chip wraps as one); in the menu they are a block. */
         .entry-cond-items > .entry-chips { display: contents; }
         .entry-chips:empty { display: none; }
-        .entry-fchip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--text); border-radius: 12px; padding: 0 2px 0 8px; font-family: var(--font-mono); }
+        .entry-fchip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--ctl-line); background: var(--ctl); border-radius: 12px; padding: 0 2px 0 8px; font-family: var(--font-mono); }
         .entry-screen .entry-fchip button { border: 0; padding: 0 4px; max-width: 26em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .entry-screen .entry-fadd { border-style: dashed; color: var(--muted); }
-        .entry-screen .entry-ftracks { border-style: dashed; color: var(--muted); }
-        .entry-screen .entry-ftracks.is-on { border-style: solid; border-color: var(--text); color: var(--text); }
+        .entry-screen .entry-fadd { color: var(--muted); }
+        .entry-screen .entry-ftracks { color: var(--muted); }
+        .entry-screen .entry-ftracks.is-on { background: var(--ctl-hover); box-shadow: var(--on-line); color: var(--text); }
         .entry-table .entry-mark-all { min-height: 28px; font: inherit; color: inherit; background: none; border: 0; padding: 0; width: 100%; cursor: pointer; }
         .entry-table th.entry-mark.is-some, .entry-table th.entry-mark.is-all, .entry-table .entry-mark-all:hover { color: var(--text); }
         .entry-screen .entry-tracks-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -157,7 +157,7 @@ export function entryTableStyles(): string {
         .entry-pop { position: absolute; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); padding: 8px; }
         .entry-fpop, .entry-slotmenu, .entry-memo { display: grid; gap: 4px; width: 280px; }
         .entry-slotmenu { width: 190px; }
-        .entry-screen .entry-mi { display: flex; align-items: center; gap: 8px; border: 0; text-align: left; padding: 3px 6px; }
+        .entry-screen .entry-mi { display: flex; align-items: center; gap: 8px; border: 1px solid var(--ctl-line); text-align: left; padding: 2px 5px; }
         .entry-screen .entry-mi:hover:not(:disabled) { background: var(--surface); }
         .entry-screen .entry-mi:disabled { color: var(--muted); cursor: default; }
         .entry-mi-ic { width: 18px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }

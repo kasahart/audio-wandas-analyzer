@@ -74,8 +74,8 @@ export interface ArrangeSwitchDeps {
     go(stop: ArrangeStop): void;
     /** The plate is dragged: the position (0 the first stop, 1 the second …) it stands at. */
     drag(position: number): void;
-    /** Says a line to screen readers and in the hint footer. */
-    say(text: string): void;
+    /** Says a line to screen readers and in the hint footer. `heard`: to screen readers alone, for what the page shows by itself. */
+    say(text: string, heard?: boolean): void;
     /** Whether a view over the page (the help) has the keys. */
     covered?(): boolean;
 }
@@ -219,7 +219,7 @@ export function createArrangeSwitch(deps: ArrangeSwitchDeps): ArrangeSwitch {
         hideNote();
         deps.go(stop);
         sync();
-        if (heading() === stop) deps.say(arrangeStopName(stop, strings));
+        if (heading() === stop) deps.say(arrangeStopName(stop, strings), true);
     };
     const step = (direction: -1 | 1): ArrangeStop | null => {
         const next = neighbourStop(heading(), direction, stop => !deps.refused(stop));

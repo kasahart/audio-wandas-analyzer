@@ -18,7 +18,7 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
         #toolbar .tb-more { flex: none; }
         #toolbar .tb-more > summary { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 0 6px; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
         /* It holds conditions of this arrangement that the row had no room for. */
-        #toolbar .tb-more > summary.is-holding { border-color: var(--text); }
+        #toolbar .tb-more:where(:not([open])) > summary.is-holding:where(:not(:hover)) { background: var(--ctl); }
         .tb-menu-over { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
         .tb-menu-over:not(:has(> [data-cond])) { display: none; }
         .tb-menu-popover .tb-menu-over .tb-btn { width: auto; }
@@ -29,11 +29,11 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
         .tb-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
         /* A condition in the menu that is not as the page starts with it (box zoom on, linked axes off) stays in sight once the menu closes. */
         #tb-more-menu:has([data-cond-over] :is([aria-pressed="true"], .is-active):not([data-action="link-scales"])) > summary,
-        #tb-more-menu:has([data-cond-over] [data-action="link-scales"][aria-pressed="false"]) > summary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+        #tb-more-menu:has([data-cond-over] [data-action="link-scales"][aria-pressed="false"]) > summary { background: var(--ctl-hover); box-shadow: var(--on-line); }
         summary.tb-btn, summary.track-btn { display: inline-flex; align-items: center; }
         .tb-btn {
             box-sizing: border-box; min-height: 28px; min-width: 28px; font-size: 12px; padding: 2px 8px; border-radius: 3px;
-            border: 1px solid var(--edge); background: var(--surface);
+            border: 1px solid var(--ctl-line); background: var(--ctl);
             color: var(--text); cursor: pointer; white-space: nowrap;
         }
         .tb-btn.is-warning {
@@ -41,14 +41,17 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
             color: var(--vscode-statusBarItem-warningForeground, #111111);
             border-color: transparent;
         }
-        .tb-btn.is-active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+        .tb-btn:hover:not(:disabled, .is-warning, .is-recording) { background: var(--ctl-hover); }
+        /* In a bar, whose own ground holds them together, buttons have none. */
+        #selection-toolbar .tb-btn:not(:hover, .is-warning, .is-recording, :where(.tb-menu[open] > summary)), #toolbar:not([data-stop="compare"]) .tb-btn:not(:hover, .is-active, .is-holding, [aria-pressed="true"], :where(.tb-menu[open] > summary)) { background: transparent; }
+        .tb-btn.is-active, .tb-btn[aria-pressed="true"] { background: var(--ctl-hover); color: var(--text); box-shadow: var(--on-line); }
         /* ● Record while a take is open: pressed, in the recording colour, so it does not look ready to start another. */
         .tb-btn.is-recording { background: var(--recording); color: var(--recording-ink); border-color: transparent; }
         .tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
         .tb-menu { position: relative; display: inline-flex; }
         .tb-menu > summary { list-style: none; }
         .tb-menu > summary::-webkit-details-marker { display: none; }
-        .tb-menu[open] > summary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+        .tb-menu[open] > summary { background: var(--ctl-hover); }
         .tb-menu-popover {
             position: absolute; top: calc(100% + 4px); left: 0; z-index: 30;
             min-width: 190px; max-width: min(320px, 90vw); max-height: calc(100vh - 160px); overflow-y: auto; padding: 8px;

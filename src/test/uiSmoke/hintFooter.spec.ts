@@ -27,7 +27,11 @@ test('hints show in the footer instead of tooltips beside the pointer', async ({
     const footerBox = await footer.boundingBox();
     const viewport = page.viewportSize();
     if (!footerBox || !viewport) throw new Error('footer has no layout box');
-    expect(Math.round(footerBox.y + footerBox.height)).toBe(viewport.height);
+    // A wide page says them in the empty middle of the top row, a narrower one at the bottom (docs/design-spec.md, D01).
+    expect(viewport.width).toBeGreaterThanOrEqual(1360);
+    expect(Math.round(footerBox.y)).toBe(0);
+    await page.setViewportSize({ width: 1200, height: viewport.height });
+    await expect.poll(async () => { const box = (await footer.boundingBox())!; return Math.round(box.y + box.height); }).toBe(viewport.height);
 });
 
 test('axes, the spectrum and every toolbar control explain their gestures in the footer', async ({ page }) => {

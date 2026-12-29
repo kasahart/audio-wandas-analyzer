@@ -5,6 +5,7 @@
  */
 import { hintAttr } from '../common/hintFooter';
 import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
+import { shortLabelHtml } from './shortLabel';
 
 export const stepsFoldHtml = (strings: UiStrings): string =>
     `<button type="button" class="tb-btn stage-steps-fold" data-action="stage-steps" aria-expanded="false" ${hintAttr(strings.hintStageSteps)}>`
@@ -25,7 +26,7 @@ export function createStepsFold(root: HTMLElement, bar: HTMLElement, button: HTM
         const open = kept.open() || needed;
         // (Opened by it, the bar says the steps. There only while needed, the line has nothing to fold: a press keeps the bar.)
         const words = kept.open() ? strings.stageStepsOpened : fillTemplate(strings.stageSteps, { steps: chain });
-        if (said.textContent !== words) said.textContent = words;
+        if (said.textContent !== words) said.innerHTML = shortLabelHtml(words, strings.stageStepsShort);
         // (Whole where the page cuts it: the steps' words only, the others are short.)
         const whole = kept.open() ? '' : chain && words;
         if (button.title !== whole) { if (whole) button.title = whole; else button.removeAttribute('title'); }

@@ -29,7 +29,7 @@ test('controls follow the chip design: a white primary, a pressed toggle inverse
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('1');
     // The row's badge redraws as the file becomes a track, so read its colour once it settles.
-    await expect.poll(() => style(page.locator('[data-entry-rows] .entry-badge.entry-slot-1').first(), 'border-top-color')).toBe(YELLOW);
+    await expect.poll(() => style(page.locator('[data-entry-rows] .entry-badge.entry-slot-1').first(), 'background-color')).toBe(YELLOW);
     await page.keyboard.press('Enter');
     await expect(page.locator('.track-stage')).toBeVisible();
 });
