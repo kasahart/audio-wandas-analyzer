@@ -1513,7 +1513,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const focusList = (): void => query<HTMLElement>(deps.tileColumns?.() != null ? '[data-entry-tiles]' : '[data-entry-table]').focus({ preventScroll: true });
     /** The open popover, drawn only when it opens or changes, so what is typed in it is kept while the table redraws. */
     function renderPopovers(): void {
-        const old = screen.querySelector('[data-entry-pop]'), hadFocus = !!old?.contains(document.activeElement);
+        const old = screen.querySelector('[data-entry-pop]'), at = document.activeElement, hadFocus = !!old && (!at || at === document.body || old.contains(at));
         old?.remove();
         if (!filterPop.draft() && !popovers.slotMenu && !popovers.memoKey && !popovers.batch) { if (hadFocus) focusList(); return; }
         const pop = document.createElement('div');
@@ -1531,7 +1531,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         pop.style.left = `${Math.max(4, Math.min(left, screen.clientWidth - pop.offsetWidth - 4))}px`;
         const below = box ? box.bottom - outer.top + 2 : 80;
         pop.style.top = `${below + pop.offsetHeight > screen.clientHeight - 4 && box ? Math.max(4, box.top - outer.top - pop.offsetHeight - 2) : below}px`;
-        (pop.querySelector<HTMLElement>('[data-entry-memo-text], [data-entry-fsearch], [data-entry-flow], .entry-mi') ?? pop).focus?.();
+        (pop.querySelector<HTMLElement>('[data-entry-memo-text], [data-entry-fsearch], [data-entry-flow], .entry-mi, [data-entry-batch-scope]:checked') ?? pop).focus?.();
     }
     function closePopovers(): boolean {
         if (!filterPop.draft() && !popovers.slotMenu && !popovers.memoKey && !popovers.batch) return false;
