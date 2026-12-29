@@ -44,8 +44,8 @@ _CLEAR_STAMP = re.compile(
 )
 #: The time's cell in a row of units, below the row of names.
 _TIME_UNIT = re.compile(
-    r"[\[(]?\s*(?:ss?|(?:[muμ]|milli|micro)?sec(?:ond)?s?|[muμ]s|millis|micros|(?:ミリ|マイクロ)?秒"
-    r"|(?:[ymd]+[-/.][ymd]+[-/.][ymd]+\s*)?h+:m+(?::s+(?:[.,]\w+)?)?)\s*[\])]?",
+    r"[\[(【]?\s*(?:ss?|(?:[muμ]|milli|micro)?sec(?:ond)?s?|[muμ]s|millis|micros|(?:ミリ|マイクロ)?秒"
+    r"|(?:[ymd]+[-/.][ymd]+[-/.][ymd]+\s*)?h+:m+(?::s+(?:[.,]\w+)?)?)\s*[\])】]?",
     re.IGNORECASE,
 )
 #: A unit of numbers that wandas would read as seconds.
@@ -54,7 +54,7 @@ _OTHER_TIME_UNIT = re.compile(
 )
 
 _NAMES_A_TIME = re.compile(
-    r"time|sec|date|elapsed|zeit|temps|tiempo|経過|[時秒日]|^(?:t|[mμu]?s)\b|[\[(]\s*[mμu]?s\s*[\])]", re.IGNORECASE
+    r"time|sec|date|elapsed|zeit|temps|tiempo|経過|[時秒日]|^(?:t|[mμu]?s)\b|[\[(【]\s*[mμu]?s\s*[\])】]", re.IGNORECASE
 )
 
 
@@ -206,9 +206,11 @@ def csv_options(source: Path | bytes) -> dict[str, Any]:
     if encoding is not None and any("\uff75s" in cells[0].lower() for _, cells in rows[:first]):
         raise CsvFaultError("encoding", "The text is not Shift_JIS: save the file as CSV UTF-8")
     if not _STAMP.fullmatch(numbers[0]):
-        _refuse_unit(names[0], rows[:first])
+        _refuse_unit(names[0], rows[:first], numbers)
     above = rows[first - 2][1] if first > 1 else []
-    labels = _labels(names, above) if len(above) == len(names) else None
+    # (A line with a date or a clock time in it is of the measurement, though it may begin with the word.)
+    has_names = len(above) == len(names) and not any(map(_STAMP.fullmatch, above))
+    labels = _labels(names, above) if has_names else None
     # (A named column stays, though it is empty: its missing values are told. A line of the logger's own names none.)
     named = labels if labels is not None and _names_a_time(above[0]) else names
     channels = _used(named, source, encoding, mark, first)
@@ -252,7 +254,7 @@ def _width(cells: list[str]) -> int:
     return max((index + 1 for index, cell in enumerate(cells) if cell), default=0)
 
 
-def _refuse_unit(name: str, rows: list[tuple[int, list[str]]]) -> None:
+def _refuse_unit(name: str, rows: list[tuple[int, list[str]]], numbers: list[str]) -> None:
     """``rows``: those above the numbers, the last one with the time's ``name``, or its unit. wandas reads the unit
     from that one alone, and knows seconds, ms and µs. Minutes, and milliseconds above a row that names no time (ranges,
     a comment), would pass for seconds."""
@@ -265,10 +267,11 @@ def _refuse_unit(name: str, rows: list[tuple[int, list[str]]]) -> None:
         raise CsvFaultError(
             "time-not-seconds", f"The time in line {line} is not in seconds: {name}", line=line, value=name[:80]
         )
-    if _names_a_time(name):
+    if _names_a_time(name) or _steps_per_second(name) != 1:
         return
+    widths = {width for cells in (rows[-1][1], numbers) for width in (len(cells), _width(cells))}
     for line, cells in reversed(rows[:-1]):
-        if len(cells) != len(rows[-1][1]) and _width(cells) != _width(rows[-1][1]):
+        if widths.isdisjoint((len(cells), _width(cells))):
             continue
         if unknown(cells[0]) or _steps_per_second(cells[0]) != 1:
             raise CsvFaultError(
@@ -284,7 +287,7 @@ def _labels(units: list[str], names: list[str]) -> list[str] | None:
     if named and not _TIME_UNIT.fullmatch(unicodedata.normalize("NFKC", units[0])):
         return None
     return [
-        f"{name} {unit if unit[0] in '[(（［' else f'[{unit}]'}" if name and unit else name or unit
+        f"{name} {unit if unit[0] in '[(（［【' else f'[{unit}]'}" if name and unit else name or unit
         for name, unit in zip(names, units, strict=True)
     ]
 

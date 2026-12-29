@@ -669,5 +669,64 @@
       "line": 3,
       "value": "--"
     }
+  },
+  {
+    "name": "milliseconds above units with an empty last one",
+    "text": "Time [ms],CH1,Trigger\n,V,,\n0,0,0,\n1,1,0,\n2,2,0,\n3,3,0,\n4,4,0,\n",
+    "probe": {
+      "channels": 2
+    },
+    "read": {
+      "fault": "time-unit",
+      "line": 1
+    }
+  },
+  {
+    "name": "a line with a date as wide as the units",
+    "text": "計測日時,2026/01/09,機種,GL840\nms,加速度,,\n0,0,,\n1,1,,\n2,2,,\n3,3,,\n4,4,,\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "加速度"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "units in lenticular brackets",
+    "text": "時間【ms】,加速度\n【ms】,【m/s2】\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "加速度 【m/s2】"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "an interval in milliseconds above t_ms",
+    "text": "間隔(ms),1\nt_ms,x\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
   }
 ]

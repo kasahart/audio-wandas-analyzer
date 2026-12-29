@@ -68,18 +68,20 @@ function unitsPerSecond(name: string): number {
 const isBlank = (cell: string): boolean => NO_VALUE.test(cell) || NOT_FINITE.test(cell);
 /** A unit of numbers that wandas would read as seconds: opening the file says so (_OTHER_TIME_UNIT of csv_source.py). */
 const OTHER_TIME_UNIT = /(?:^|[\s[(/_【])(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)[\s\]).】]*$/i;
-const NAMES_A_TIME = /time|sec|date|elapsed|zeit|temps|tiempo|経過|[時秒日]|^(?:t|[mμu]?s)(?![\p{L}\p{N}_])|[[(]\s*[mμu]?s\s*[\])]/iu;
+const NAMES_A_TIME = /time|sec|date|elapsed|zeit|temps|tiempo|経過|[時秒日]|^(?:t|[mμu]?s)(?![\p{L}\p{N}_])|[[(【]\s*[mμu]?s\s*[\])】]/iu;
 const namesATime = (cell: string): boolean => NAMES_A_TIME.test(cell.normalize('NFKC'));
 /** Whether opening the file says that the time's unit is another one, or in a row above one that names no time (_refuse_unit). */
-function unitRefused(names: readonly string[], above: readonly string[][]): boolean {
-    const [name] = names, width = (row: readonly string[]): number => Math.max(0, ...row.map((cell, at) => (cell === '' ? 0 : at)));
+function unitRefused(names: readonly string[], above: readonly string[][], numbers: readonly string[]): boolean {
+    const [name] = names, width = (row: readonly string[]): number => Math.max(0, ...row.map((cell, at) => (cell === '' ? 0 : at + 1)));
     // The µ of a Western file, read as Shift_JIS.
     if ([names, ...above].some(([cell]) => /\uff75s/i.test(cell))) return true;
     const isOther = (cell: string): boolean => OTHER_TIME_UNIT.test(cell.normalize('NFKC'));
     if (isOther(name)) return true;
+    if (unitsPerSecond(name) !== 1) return false;
+    const widths = [names, numbers].flatMap(row => [row.length, width(row)]);
     // From the numbers up to the row that names the time: what is above that one is of the measurement.
     for (let at = above.length - 1, label = name; at >= 0 && !namesATime(label); at--) {
-        if (above[at].length !== names.length && width(above[at]) !== width(names)) continue;
+        if (!widths.includes(above[at].length) && !widths.includes(width(above[at]))) continue;
         label = above[at][0];
         if (isOther(label) || unitsPerSecond(label) !== 1) return true;
     }
@@ -171,7 +173,7 @@ export function probeCsv(bytes: Uint8Array, whole: boolean): ChannelProbe {
     if (times.some((time, at) => Math.abs(time - times[0] - at * interval) > allowed[at] * (1 + EVEN))) return { table: true };
     const probe = { channels };
     // A rate is named only where the times say it: rounded ones give it no better than the whole file does.
-    if (unitRefused(names, found.all.slice(0, Math.max(0, start - 1))) || steps.some(step => Math.abs(step - interval) > EVEN * interval) || rows.some(row => row.some(cell => COMMA_NUMBER.test(cell)))) return probe;
+    if (unitRefused(names, found.all.slice(0, Math.max(0, start - 1)), rows[0]) || steps.some(step => Math.abs(step - interval) > EVEN * interval) || rows.some(row => row.some(cell => COMMA_NUMBER.test(cell)))) return probe;
     const rate = perSecond / interval, near = Math.round(rate);
     const sampleRate = near > 0 && Math.abs(rate - near) <= EVEN * near ? near : rate;
     return { ...probe, sampleRate, ...(whole ? { durationS: rows.length / sampleRate } : {}) };
