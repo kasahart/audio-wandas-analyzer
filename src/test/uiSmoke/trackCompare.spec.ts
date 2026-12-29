@@ -632,10 +632,10 @@ test('the comparison\'s step bar grows the chain with ＋, offers only what take
     // As on the spectrum overlay under the tracks: the line nearest the pointer drawn thicker, the cursor at its
     // point, and its name, where and its value in its colour.
     await expect.poll(async () => (await figureSeen(page)).mark !== null).toBe(true);
-    await expect(page.locator('.track-stage-controls [data-plot-readout]')).toHaveText(/^.+ \/ [\d.]+ k?Hz \/ −?\d+\.\d dBFS$/);
-    const readoutColor = await page.locator('.track-stage-controls [data-plot-readout]').evaluate(element => (element as HTMLElement).style.color);
+    await expect(page.locator('.track-stage-words [data-plot-readout]')).toHaveText(/^.+ \/ [\d.]+ k?Hz \/ −?\d+\.\d dBFS$/);
+    const readoutColor = await page.locator('.track-stage-words [data-plot-readout]').evaluate(element => (element as HTMLElement).style.color);
     // In the row just above the plots, as the cursor spectrum's readout is in its header (R7).
-    await expect(page.locator('.track-stage-controls [data-plot-readout]:not([hidden])')).toHaveCount(1);
+    await expect(page.locator('.track-stage-words [data-plot-readout]:not([hidden])')).toHaveCount(1);
     await expect(page.locator('#plot-readout')).toBeHidden();
     expect(readoutColor).not.toBe('');
     // + and − zoom about the middle.
@@ -973,7 +973,7 @@ test('the readout row above the comparison keeps the values whole at any width, 
         await expect.poll(async () => (await plot.evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean } }).__figureInspect().waiting))).toBe(false);
         const onLine = await pointOnLine(page);
         await page.mouse.move(onLine.x, onLine.y);
-        const readout = page.locator('.track-stage-controls [data-plot-readout]');
+        const readout = page.locator('.track-stage-words [data-plot-readout]');
         await expect(readout).toHaveText(/ \/ [\d.]+ k?Hz \/ −?\d+\.\d dBFS$/);
         // The values end inside the row and the window (the canvas audit checks this in every test too); the row is above the plot.
         const values = (await readout.locator('.plot-readout-values').boundingBox())!;
@@ -1307,8 +1307,8 @@ test('the first opening shows the chain\'s end; on the input a base group draws 
     const overlay = (await figure.boundingBox())!;
     await page.mouse.move(overlay.x + 52 + (overlay.width - 56) * 0.75, overlay.y + overlay.height * 0.3);
     await expect.poll(() => figure.evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { mark: unknown } }).__figureInspect().mark !== null)).toBe(true);
-    await expect(page.locator('.track-stage-controls [data-plot-readout]')).toHaveText(/^.+ \/ 1\.\d+ s \/ −?0\.\d+ FS$/);
-    expect(await page.locator('.track-stage-controls [data-plot-readout]').evaluate(element => (element as HTMLElement).style.color)).not.toBe('');
+    await expect(page.locator('.track-stage-words [data-plot-readout]')).toHaveText(/^.+ \/ 1\.\d+ s \/ −?0\.\d+ FS$/);
+    expect(await page.locator('.track-stage-words [data-plot-readout]').evaluate(element => (element as HTMLElement).style.color)).not.toBe('');
     await page.mouse.move(0, 0);
     // No level difference against a median that is on no line: no headline numbers, no Δ.
     await expect(page.locator('[data-stage-headline]')).toHaveText('');
@@ -1394,7 +1394,7 @@ test('a trigger added from ＋ fires at half the tracks\' peak, draws each event
         if (await page.locator('#hint-footer').textContent() === STR.stageEventClickOut) break;
     }
     // …and where in the recording it was cut; a click on it leaves it out.
-    await expect(page.locator('.track-stage-controls [data-plot-readout]')).toHaveText(/#[123] @ \d\.\d\d s \/ 0\.00 s/);
+    await expect(page.locator('.track-stage-words [data-plot-readout]')).toHaveText(/#[123] @ \d\.\d\d s \/ 0\.00 s/);
     await page.screenshot({ path: 'test-results/trigger-events.png' });
     const footer = page.locator('#hint-footer');
     await expect(footer).toHaveText(STR.stageEventClickOut);

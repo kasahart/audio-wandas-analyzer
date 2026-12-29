@@ -422,7 +422,7 @@ export function renderComparisonStyles(): string {
         button.entry-tiles-range[data-axis="y"] { min-width: 12em; }
         .entry-tiles-key { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; color: var(--muted); }
         .entry-tiles-key[hidden], .entry-tiles-ranges[hidden] { display: none; }
-        button.entry-tiles-key-item, button.entry-tiles-range { background: none; border: 1px solid transparent; border-radius: 3px; padding: 1px 4px; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+        button.entry-tiles-key-item, button.entry-tiles-range { background: none; border: 1px solid var(--ctl-line); border-radius: 3px; padding: 1px 4px; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
         button.entry-tiles-key-item:hover, button.entry-tiles-range:hover, button.entry-tiles-key-item:focus-visible, button.entry-tiles-range:focus-visible { border-color: var(--edge); color: var(--text); }
         .entry-tiles-ranges { display: inline-flex; gap: 4px; }
         .entry-tiles-key-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
@@ -456,7 +456,7 @@ export function renderComparisonStyles(): string {
         .entry-tiles-large-head { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
         .entry-tiles-large-title { flex: 1 1 auto; min-width: 0; }
         button.entry-tiles-large-close { flex: none; }
-        button.entry-tiles-large-close { background: none; border: 1px solid transparent; border-radius: 3px; color: var(--muted); font: inherit; font-size: 14px; line-height: 1; padding: 1px 6px; cursor: pointer; }
+        button.entry-tiles-large-close { background: none; border: 1px solid var(--ctl-line); border-radius: 3px; color: var(--muted); font: inherit; font-size: 14px; line-height: 1; padding: 1px 6px; cursor: pointer; }
         button.entry-tiles-large-close:hover, button.entry-tiles-large-close:focus-visible { border-color: var(--edge); color: var(--text); }
         .entry-tiles-large-figures { display: flex; gap: 16px; align-items: flex-start; }
         .entry-tiles-large-figures.is-stacked { flex-direction: column; gap: 8px; }
@@ -708,7 +708,7 @@ export function renderComparisonStyles(): string {
         .entry-pop { position: absolute; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); padding: 8px; }
         .entry-fpop, .entry-slotmenu, .entry-memo { display: grid; gap: 4px; width: 280px; }
         .entry-slotmenu { width: 190px; }
-        .entry-screen .entry-mi { display: flex; align-items: center; gap: 8px; border: 0; text-align: left; padding: 3px 6px; }
+        .entry-screen .entry-mi { display: flex; align-items: center; gap: 8px; border: 1px solid var(--ctl-line); text-align: left; padding: 2px 5px; }
         .entry-screen .entry-mi:hover:not(:disabled) { background: var(--surface); }
         .entry-screen .entry-mi:disabled { color: var(--muted); cursor: default; }
         .entry-mi-ic { width: 18px; font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
@@ -779,7 +779,8 @@ export function renderComparisonStyles(): string {
         .track-stage-gate[hidden] { display: none; }
         .entry-batch-opt { display: flex; align-items: center; gap: 6px; }
         .compare-play { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 6px !important; background: transparent; color: var(--text); border: 1px solid var(--ctl-line); border-radius: 4px; font-size: 12px; line-height: 16px; cursor: pointer; }
-        .compare-play:hover { background: var(--ctl-hover); }
+        .compare-legend .compare-play { background: var(--ctl); }
+        .compare-play:hover, .compare-legend .compare-play:hover { background: var(--ctl-hover); }
         .compare-zoom-box { position: absolute; border: 1px dashed var(--text); pointer-events: none; }
         .compare-zoom-box[hidden] { display: none; }
         .entry-side { position: relative; }
@@ -893,8 +894,7 @@ export function renderComparisonStyles(): string {
             .track-stage-stack-missing { flex-wrap: nowrap; padding: 2px 4px 0; }
             .track-stage-stack-row { padding: 2px 4px 0; }
             /* One line of choices: the steps' button without the steps (they are in its bar), and the lanes' choice in short. */
-            .stage-steps-fold > [data-stage-steps-said][data-short], .track-stage-controls > [data-short][data-action="stage-layout"] { font-size: 0; }
-            .stage-steps-fold > [data-stage-steps-said][data-short]::after, .track-stage-controls > [data-short][data-action="stage-layout"]::after { content: attr(data-short) / ""; font-size: 12px; }
+            .track-stage-controls .label-more { display: none; }
         }
         /* Where the Figure draws nothing: the reason, in the plot's place. */
         .track-stage-message { flex: 1 1 0; min-height: 60px; display: flex; align-items: center; justify-content: center; padding: 8px 16px; color: var(--muted); text-align: center; }
@@ -1047,14 +1047,14 @@ export function renderComparisonStyles(): string {
         .step-menu-title { font-size: 12px; color: var(--muted); }
         .step-menu input { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--edge); border-radius: 3px; padding: 2px 6px; }
         .step-menu-list { overflow: auto; display: flex; flex-direction: column; }
-        .entry-screen .step-menu-item, .track-stage-bar .step-menu-item { display: flex; align-items: baseline; gap: 8px; min-height: 28px; padding: 0 6px; border: 0; border-radius: 4px; background: transparent; color: var(--text); text-align: left; }
+        .entry-screen .step-menu-item, .track-stage-bar .step-menu-item { display: flex; align-items: baseline; gap: 8px; min-height: 28px; padding: 0 5px; border: 1px solid var(--ctl-line); border-radius: 4px; background: transparent; color: var(--text); text-align: left; }
         .entry-screen .step-menu-item:hover, .step-menu-item:focus-visible, .track-stage-bar .step-menu-item:hover { background: var(--chip-hover-bg); }
         .step-menu-item.is-off { color: var(--dim); cursor: not-allowed; }
         .step-preset { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; padding: 1px 6px 1px 8px; border: 1px solid var(--chip-line); border-radius: 4px; background: transparent; color: var(--text); font: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; }
         .step-preset:hover, .step-preset[aria-expanded="true"] { background: var(--chip-hover-bg); }
         .step-preset-menu { width: 280px; max-height: none; gap: 2px; }
         .step-preset-menu .step-menu-sep { height: 1px; margin: 4px 2px; background: var(--line); }
-        .track-stage-bar .step-preset-item { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 8px; border: 0; background: transparent; }
+        .track-stage-bar .step-preset-item { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 7px; border: 1px solid var(--ctl-line); background: transparent; }
         .track-stage-bar .step-preset-item[aria-checked="true"] .step-preset-name::after { content: " ✓"; }
         .step-preset-graph { font-size: 12px; color: var(--muted); white-space: nowrap; }
         .step-menu-id { font: 12px var(--font-mono); color: var(--muted); }
@@ -1123,7 +1123,7 @@ export function renderComparisonStyles(): string {
         .step-bar .step-chip.is-dragging { opacity: 0.3; }
         /* ↶ ↷ at the bar's start: undo and redo the bar's edits. */
         .step-bar .step-history { display: inline-flex; margin-right: 6px; padding-right: 6px; border-right: 1px solid var(--line); }
-        .entry-screen .step-bar .step-history > button, .step-bar.track-stage-bar .step-history > button { min-height: 32px; width: 32px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font-size: 15px; }
+        .entry-screen .step-bar .step-history > button, .step-bar.track-stage-bar .step-history > button { min-height: 32px; width: 32px; padding: 0; border: 1px solid var(--ctl-line); border-radius: 6px; background: transparent; color: var(--text); font-size: 15px; }
         .step-bar .step-history > button:disabled { color: var(--dim); opacity: 0.5; cursor: default; }
         .step-bar .step-history > button:not(:disabled):hover { border-color: var(--muted); }
         .step-bar .step-chip.is-bypassed { border: 1px dashed var(--edge); background: transparent; }
@@ -1290,9 +1290,12 @@ export function renderComparisonStyles(): string {
             body.has-bottom-controls #app-footer { position: fixed; right: 0; bottom: 0; z-index: 62; width: calc(var(--foot-room) - 8px); height: 43px; overflow: visible; justify-content: flex-end; border-top: 0; background: transparent; }
             body.has-bottom-controls #app-footer > #task-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-right: auto; }
             body.has-bottom-controls :is(#hint-footer, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: 272px; right: 664px; height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: hidden; pointer-events: none; }
+            /* (With the list closed, its button leads the row.) */
+            body.has-bottom-controls:has(#directory-selection-layout.sidebar-collapsed):not(:has(.entry-screen.is-max:not([hidden]))) :is(#hint-footer, #app-footer [data-browser-about-bar] > [role="status"]) { left: 348px; }
             body.has-bottom-controls:has(#selection-python-environment.is-warning) :is(#hint-footer, #app-footer [role="status"]) { right: 1032px; }
             /* "All is ready" is seen on the page: said to a screen reader alone. */
             body.has-bottom-controls #app-footer [data-browser-about-bar] > [role="status"][data-quiet="true"] { clip-path: inset(50%); }
+            body.has-bottom-controls #app-footer [data-browser-about-bar] > [role="status"][data-quiet="false"] { color: var(--text); }
             /* What the host said (a failure) and a hint at once: a line each, neither hides the other. */
             body.has-bottom-controls #hint-footer:not(:empty):has(~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-quiet="true"])) { height: 22px; padding: 5px 0 1px; white-space: nowrap; text-overflow: ellipsis; }
             body.has-bottom-controls #hint-footer:not(:empty) ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-quiet="true"]) { top: calc(var(--recording-bar-height) + 22px); height: 22px; padding: 1px 0 5px; white-space: nowrap; text-overflow: ellipsis; }
@@ -1443,7 +1446,7 @@ export function renderComparisonStyles(): string {
         /* The frame's controls beside it, in the row's box (frameControls.ts). */
         .frame-controls { position: absolute; z-index: 2; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); white-space: nowrap; }
         .frame-controls[hidden] { display: none; }
-        .frame-controls button { min-width: 28px; min-height: 28px; font-size: 12px; line-height: 14px; padding: 1px 6px; border: none; border-radius: 3px; background: transparent; color: var(--text); cursor: pointer; }
+        .frame-controls button { min-width: 28px; min-height: 28px; font-size: 12px; line-height: 14px; padding: 0 5px; border: 1px solid var(--ctl-line); border-radius: 3px; background: transparent; color: var(--text); cursor: pointer; }
         .frame-controls button:hover { background: var(--surface); }
         .frame-controls button:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
         .frame-controls .frame-handle { cursor: move; padding: 1px 4px; }
@@ -1546,7 +1549,7 @@ export function renderComparisonStyles(): string {
         .role-chip.is-named .role-chip-face.is-none { border: 1px solid var(--ctl-line); background: var(--ctl); color: var(--text); }
         .role-chip-face:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
         .role-chip-menu { position: absolute; z-index: 30; left: 0; top: calc(100% + 2px); display: flex; flex-direction: column; gap: 1px; min-width: 120px; padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
-        .role-chip-item { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 6px; border: 0; border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; white-space: nowrap; }
+        .role-chip-item { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 1px 5px; border: 1px solid var(--ctl-line); border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; white-space: nowrap; }
         .role-chip-item:hover, .role-chip-item:focus-visible, .role-chip-item.is-current { background: var(--rest); }
         .role-chip-item kbd { margin-left: auto; font: 12px var(--font-mono); color: var(--muted); }
         .role-chip-item:hover kbd, .role-chip-item:focus-visible kbd, .role-chip-item.is-current kbd { color: inherit; background: transparent; }

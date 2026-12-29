@@ -119,9 +119,8 @@ export interface UiStrings {
     spectrumSectionTitle: string;
     btnStage: string;
     stageLayoutSide: string;
-    /** The two, and the steps' button, on a phone's width. */
+    /** The parts of it, and of the steps' button (stageSteps), that a phone's width shows. */
     stageLayoutSideShort: string;
-    stageLayoutOverlayShort: string;
     stageStepsShort: string;
     stageViewMenu: string;
     /** A role chip's hint, its menu's "none", and the comparison's headline while nothing is compared. */
@@ -130,7 +129,6 @@ export interface UiStrings {
     /** The comparison legend's chip of a recording without a role: it offers to choose one. */
     roleChoose: string;
     stageChooseRoles: string;
-    stageLayoutOverlay: string;
     btnAnalysisSettings: string;
     btnSpectrogramSettingsTitle: string;
     btnSpectrumSettingsTitle: string;
@@ -708,7 +706,6 @@ export interface UiStrings {
     stageConclusionHandOver: string;
     hintStageBaseListen: string;
     stageStackShow: string;
-    stageStackHide: string;
     hintStageStack: string;
     stageStackRule: string;
     /** The same in a narrow window's one line; the two levels are then said under stageStackHow. */
@@ -740,7 +737,6 @@ export interface UiStrings {
     compareHintPlot: string;
     compareHintAxis: string;
     compareDiffShow: string;
-    compareDiffHide: string;
     outside192: string;
     outsideMedian: string;
     outsideDelta: string;
@@ -1519,15 +1515,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         spectrumSectionTitle: 'Power spectrum at cursor (all tracks overlaid)',
         btnStage: 'Compare',
         stageLayoutSide: 'One lane per track',
-        stageLayoutSideShort: 'Lanes',
-        stageLayoutOverlayShort: 'Overlay',
+        stageLayoutSideShort: 'One lane',
         stageStepsShort: 'Steps',
         stageViewMenu: 'View',
         roleChipHint: 'Role: base 0 or compare 1–3 (0–3 while focused)',
         roleNone: 'None',
         roleChoose: 'Role',
         stageChooseRoles: 'Choose recordings to compare: their chips in the legend',
-        stageLayoutOverlay: 'Overlay',
         btnAnalysisSettings: 'Analysis',
         btnSpectrogramSettingsTitle: 'Analysis settings: the frequency analysis of the spectrograms and the cursor spectrum',
         btnSpectrumSettingsTitle: 'Analysis settings: the frequency analysis of the spectrograms and the cursor spectrum',
@@ -2046,7 +2040,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageConclusionHandOver: 'Export this result',
         hintStageBaseListen: 'Click, or Enter: play the base recording from its start through the same band / again: stop',
         stageStackShow: 'Overlay spectrograms',
-        stageStackHide: 'Hide the overlay',
         hintStageStack: 'Puts the compared recording\'s spectrogram over the base\'s and draws faint the heights where the Δ of their spectra (the Δ below) is small, so the heights that differ stand out. Drawing only: no value changes',
         stageStackRule: '{base} under, {compare} over · |Δ| ≤ {gone} dB: faint grey · ≥ {full} dB: full strength, in the louder one\'s colour · Faint is not silent: a brief difference can hide there',
         stageStackRuleShort: 'Over {compare} · under {base} | Faint is not silent',
@@ -2075,7 +2068,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         compareHintPlot: 'Drag: zoom into the box / Ctrl+Wheel: zoom / Shift+Wheel, swipe sideways: scroll / + −: zoom / Double-click: reset zoom',
         compareHintAxis: 'Double-click: set the range of this axis',
         compareDiffShow: 'Show Δ',
-        compareDiffHide: 'Hide Δ',
         outside192: '192 points',
         outsideMedian: 'group median',
         outsideDelta: 'Δ',
@@ -2783,14 +2775,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         btnStage: '重ねる',
         stageLayoutSide: '線を録音ごとに分ける',
         stageLayoutSideShort: '録音ごと',
-        stageLayoutOverlayShort: '1 段に',
         stageStepsShort: '手順',
         stageViewMenu: '表示',
         roleChipHint: '役割：基準 0・比較 1〜3（フォーカス中は 0〜3 キー）',
         roleNone: 'なし',
         roleChoose: '役割',
         stageChooseRoles: '比べる録音を選ぶ：凡例のチップで',
-        stageLayoutOverlay: '線を 1 段に重ねる',
         btnAnalysisSettings: '解析の設定',
         btnSpectrogramSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
         btnSpectrumSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
@@ -3309,7 +3299,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageConclusionHandOver: 'この結果を書き出す',
         hintStageBaseListen: 'クリックか Enter: 基準の録音を始めから、同じ帯だけで再生 / もう一度: 停止',
         stageStackShow: 'スペクトログラムを重ねる',
-        stageStackHide: '重ねたスペクトログラムを隠す',
         hintStageStack: '比較の録音のスペクトログラムを基準の上に重ね、スペクトルの Δ（下の Δ）が小さい周波数を薄く描いて、違う周波数を残します。描き方だけで、値は何も変わりません',
         stageStackRule: '下：{base}、上：{compare} · |Δ| ≤ {gone} dB：薄い灰色 · ≥ {full} dB：元の濃さ、大きいほうの色 · 薄い所も無音ではありません。一瞬だけの違いは隠れることがあります',
         stageStackRuleShort: '上 {compare}・下 {base}｜薄くても無音ではない',
@@ -3338,7 +3327,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         compareHintPlot: 'ドラッグ: 囲んだ範囲にズーム / Ctrl+ホイール: ズーム / Shift+ホイール・横スワイプ: 横にスクロール / + −: ズーム / ダブルクリック: ズームをリセット',
         compareHintAxis: 'ダブルクリック: この軸の範囲を設定',
         compareDiffShow: '差を表示',
-        compareDiffHide: '差を隠す',
         outside192: '192 点',
         outsideMedian: '群の中央値',
         outsideDelta: 'Δ',

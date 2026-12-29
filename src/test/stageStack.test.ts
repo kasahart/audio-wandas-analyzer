@@ -51,7 +51,7 @@ test('turned off, the choice asks for nothing, and is not offered where there is
     stack.paint(of());
     assert.deepEqual([stack.wants(false), stack.button.hidden, stack.button.getAttribute('aria-pressed'), stack.section.hidden], [false, false, 'false', true]);
     assert.deepEqual(drawn(), [], 'no picture is asked while it is off');
-    assert.equal(stack.button.textContent, 'Overlay spectrograms');
+    assert.equal(stack.button.getAttribute('aria-pressed'), 'false');
     stack.paint(null);
     assert.equal(stack.button.hidden, true);
     stack.act('stage-stack');
@@ -86,7 +86,7 @@ test('kept on, the two are laid over one another with no press; where they canno
     const painted = other.told.rerenders;
     assert.deepEqual([shows(), other.drawn('drawn'), other.told.rerenders], [none, [['stack']], painted + 1]);
     other.stack.paint(of('image-f'));
-    assert.deepEqual(shows(), [false, 'drawn', 'true', 'Hide the overlay']);
+    assert.deepEqual(shows(), [false, 'drawn', 'true', 'Overlay spectrograms']);
     other.stack.paint(of('image-g'));
     other.drawn('other-reference');
     other.stack.paint(of('image-g'));
@@ -152,11 +152,11 @@ test('the same words in Japanese carry the same numbers', () => {
     stack.paint(of());
     drawn();
     assert.equal(note(), '下：fan-01.wav、上：fan-09.wav · |Δ| ≤ 3 dB：薄い灰色 · ≥ 9 dB：元の濃さ、大きいほうの色 · 薄い所も無音ではありません。一瞬だけの違いは隠れることがあります');
-    // On, the button says what a press does then, as Show Δ / Hide Δ beside it.
-    assert.equal(stack.button.textContent, '重ねたスペクトログラムを隠す', 'Rule: Overlay spectrograms looks different on and off, as its neighbours do. Fix: paint in src/webview/runtime/compare/stageStack.ts.');
+    // On, the button keeps its words, which name what is on, and is drawn pressed, as the toggles beside it.
+    assert.deepEqual([stack.button.textContent, stack.button.getAttribute('aria-pressed')], ['スペクトログラムを重ねる', 'true'], 'Rule: Overlay spectrograms looks different on and off, as its neighbours do. Fix: paint in src/webview/runtime/compare/stageStack.ts.');
     stack.act('stage-stack');
     stack.paint(of());
-    assert.equal(stack.button.textContent, 'スペクトログラムを重ねる');
+    assert.equal(stack.button.getAttribute('aria-pressed'), 'false');
 });
 
 for (const [status, why] of [

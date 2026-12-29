@@ -272,7 +272,6 @@ export function createStageStack(deps: StageStackDeps): StageStack {
             standing = wanted && !unseen;
             button.hidden = at === null;
             button.setAttribute('aria-pressed', String(standing));
-            button.textContent = standing ? strings.stageStackHide : strings.stageStackShow;
             section.hidden = !standing;
             if (!wanted) { leave(); section.dataset.stack = ''; return; }
             if (unseen) section.dataset.stack = '';
