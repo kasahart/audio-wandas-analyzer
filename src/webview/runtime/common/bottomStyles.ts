@@ -20,7 +20,7 @@ const oneBar = (from: number, where: string): string => {
             ${page} #task-status:not([hidden]) ~ [data-browser-about-bar] > [role="status"] { clip-path: inset(50%); }
             /* One of them and a hint at once: a line each, neither hides the other. */
             ${page} #hint-footer:not(:empty):has(~ #task-status:not([hidden]), ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-tone="quiet"])) { height: 22px; padding: 5px 0 1px; white-space: nowrap; text-overflow: ellipsis; }
-            ${page} #hint-footer:not(:empty) ~ :is(#task-status, [data-browser-about-bar] > [role="status"]:not(:empty, [data-tone="quiet"])) { top: calc(var(--recording-bar-height) + 22px); height: 22px; padding: 1px 0 5px; white-space: nowrap; text-overflow: ellipsis; }
+            ${page} #hint-footer:not(:empty) ~ #task-status, ${page} #hint-footer:not(:empty) ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-tone="quiet"]) { top: calc(var(--recording-bar-height) + 22px); height: 22px; padding: 1px 0 5px; white-space: nowrap; text-overflow: ellipsis; }
         }`;
 };
 
