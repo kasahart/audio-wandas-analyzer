@@ -11,6 +11,8 @@ pictures (tile_builds.py).
 from __future__ import annotations
 
 import multiprocessing
+import os
+import threading
 from collections import deque
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
@@ -26,6 +28,20 @@ class Lost:
 
 
 LOST = Lost()
+
+
+def _end_with_parent() -> None:
+    """A worker ends when the process that started it does: one stopped from outside cannot tell its workers, which
+    would wait for work for good, each with its libraries in memory."""
+    parent = multiprocessing.parent_process()
+    if parent is None:
+        return
+
+    def watch() -> None:
+        parent.join()
+        os._exit(1)
+
+    threading.Thread(target=watch, daemon=True).start()
 
 
 def _ready() -> None:
@@ -52,7 +68,8 @@ def run_each(
         pending: dict[Future[Result], Item] = {}
         broken: list[Item] = []
         # spawn, not fork: a forked child of a process running dask's threads can wait forever on a lock.
-        with ProcessPoolExecutor(max_workers=used, mp_context=multiprocessing.get_context("spawn")) as pool:
+        spawn = multiprocessing.get_context("spawn")
+        with ProcessPoolExecutor(max_workers=used, mp_context=spawn, initializer=_end_with_parent) as pool:
             if source is suspects:
                 pool.submit(_ready).result()
             while not broken:

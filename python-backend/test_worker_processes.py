@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import os
+import socket
+import subprocess
+import sys
 import time
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
@@ -18,6 +21,11 @@ def _double(value: int) -> int:
         time.sleep(0.2)  # so that others are in flight when the process ends
         os._exit(9)
     return 2 * value
+
+
+def _hold_a_line(port: int) -> None:
+    with socket.create_connection(("127.0.0.1", port)) as line:
+        line.recv(1)  # Nothing is ever sent: the process ends, or the line stays open.
 
 
 def _refuse(value: int) -> int:
@@ -61,3 +69,27 @@ def test_the_helper_is_named_for_its_users() -> None:
             f"Rule: long lists are worked through with run_each, so one process ended by the system costs one item"
             f" (see services/worker_processes.py). Fix: {name} hands its task to run_each."
         )
+
+
+def test_a_worker_ends_with_the_process_that_started_it() -> None:
+    script = "import sys; from test_worker_processes import _hold_a_line, run_each\n"
+    script += "if __name__ == '__main__': list(run_each(_hold_a_line, [int(sys.argv[1])] * 2, 2))"
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        server.settimeout(60)
+        port = server.getsockname()[1]
+        parent = subprocess.Popen([sys.executable, "-c", script, str(port)], cwd=Path(__file__).parent)
+        try:
+            lines = [server.accept()[0] for _ in range(2)]
+        finally:
+            parent.kill()
+            parent.wait()
+        for line in lines:
+            line.settimeout(20)
+            try:
+                left = line.recv(1)
+            except ConnectionResetError:  # Windows, of a process that was ended.
+                left = b""
+            except TimeoutError:
+                pytest.fail("Rule: no worker outlives the backend. Fix: _end_with_parent in worker_processes.py")
+            assert left == b""
+            line.close()
