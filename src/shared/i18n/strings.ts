@@ -184,6 +184,9 @@ export interface UiStrings {
     rowTooLarge: string;
     /** A row's spectrogram lane of a recording shorter than the STFT's window (the FFT size was set for longer ones). */
     rowTooShort: string;
+    /** A row's spectrogram lane whose STFT, with the settings given in ⚙, does not fit in the memory: what to choose. */
+    rowNoMemory: string;
+    rowNoMemoryOverlap: string;
     /** A row's picture the figure service could not draw, in the rows' shared readout. */
     rowDrawFailed: string;
     reanalyzeChanged: string;
@@ -367,7 +370,6 @@ export interface UiStrings {
     stepNeedFrame: string;
     stepNeedSound: string;
     stepFailedOn: string;
-    stepNeedOverlap: string;
     stepAfterBroken: string;
     stepOctaveBroken: string;
     entryChainBroken: string;
@@ -1080,6 +1082,8 @@ export interface UiStrings {
     tilesCannotPlay: string;
     tilesNothingShown: string;
     nothingInFrame: string;
+    /** The recording ({name}) to go on with has no sound where the other one was: it is played from the start. */
+    nothingAtThisTime: string;
     tileLengthUnknown: string;
     /** The frame ▶ plays of every tile ({frame}: its stretch and band), on the button that takes it away. */
     /** What the mouse does on a tile, beside hintPictureDrag. */
@@ -1521,7 +1525,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserPythonStopped: 'Python: stopped (restarts when needed)',
         browserCleared: 'Worker cleared; audio memory released. Add short files.',
         browserRemoved: 'All tracks removed; audio memory released. Add short files.',
-        browserExported: 'Selected regions exported as PCM16 WAV.',
+        browserExported: 'Selected regions exported as WAV.',
         browserFolderOpened: 'Opened a folder with {count} readable files. Give files a role (0–3 on a row) or click ☐ on a row to show them as tracks.',
         browserDropNoWav: 'Drop audio or CSV files to add them as tracks; use Open Folder for folders.',
         browserUnavailable: 'Only in the VS Code version: not available in the browser.',
@@ -1584,6 +1588,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sourceChangedLane: 'The file changed after it was analysed',
         rowTooLarge: 'Not enough memory and disk space to draw this',
         rowTooShort: 'Shorter than the FFT size: choose a smaller one (⚙)',
+        rowNoMemory: 'Not enough memory for these settings: use the default analysis (⚙)',
+        rowNoMemoryOverlap: 'Not enough memory for these settings: use an overlap of {overlap}% (⚙)',
         rowDrawFailed: '— (could not be drawn)',
         reanalyzeChanged: 'Analyse again',
         reanalyzeChangedHint: 'The file changed on disk after it was analysed: analyse the tracks again',
@@ -1755,7 +1761,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedFrame: '{op} cannot take the result before it. Move it or remove it.',
         stepNeedSound: '{op} measures a sound, and the result before it is a metric\'s values. Remove one of the two.',
         stepFailedOn: 'Failed on a file ({reason}). Change the step or remove it.',
-        stepNeedOverlap: 'its overlap must be 0 or 0.5: with another the time of each value is unknown',
         stepAfterBroken: 'The step before ({op}) cannot run, so this one cannot either.',
         stepOctaveBroken: "The steps cannot run, so the table's 1/3-octave values cannot be computed.",
         entryChainBroken: "The steps cannot run · the table keeps the previous chain's values",
@@ -2224,7 +2229,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeCompare: 'In Compare playback keeps to the region (its chip in the step bar, the frame in Tracks); without one it plays the whole recording.',
         roleBarLabel: 'Roles',
         roleBarCompare: '＋ Compare',
-        hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops)',
+        hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops). While another recording plays, it goes on from the same time',
         hintRoleBarEmpty: 'Role {slot} ({role}) is empty. Press to give it to the chosen recording',
         roleBarNoChosen: 'Pick a recording first (a row, a tile or a track): the role goes to it.',
         playBarDetails: 'Details',
@@ -2384,6 +2389,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} has no sound in the time shown',
         tileLengthUnknown: '{name}: its length could not be read, so the frame\'s time could not be cut from it',
         nothingInFrame: '{name} has no sound in the frame\'s time',
+        nothingAtThisTime: '{name} has no sound at this time: played from the start',
         hintTileClick: 'Click: pick the recording',
         hintTileClickPlays: 'Click: pick the recording and play it, again stops it (inside the frame: play the frame from there)',
         hintTileDoubleClick: 'Double-click: larger view',
@@ -2792,7 +2798,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserPythonStopped: 'Python: 停止中（必要になると再起動）',
         browserCleared: 'Workerを終了し、音声メモリを解放しました。短いファイルを追加できます。',
         browserRemoved: '全トラックを削除し、音声メモリを解放しました。',
-        browserExported: '選択区間をPCM16 WAVで書き出しました。',
+        browserExported: '選択区間を WAV で書き出しました。',
         browserFolderOpened: '読み込めるファイルを{count}件含むフォルダを開きました。行の 0〜3 で役割を付けるか、行の ☐ でトラックとして表示します。',
         browserDropNoWav: 'ドロップできるのは音声ファイルとCSVです。フォルダは「フォルダを開く」から開いてください。',
         browserUnavailable: 'VS Code 版だけの機能です（ブラウザ版では使えません）。',
@@ -2855,6 +2861,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sourceChangedLane: 'ファイルが解析の後に変わりました',
         rowTooLarge: 'メモリとディスクの空きが足りず、描けません',
         rowTooShort: 'FFT サイズより短い録音です。小さいサイズを選んでください（⚙）',
+        rowNoMemory: 'この設定ではメモリが足りません。既定の解析設定を使ってください（⚙）',
+        rowNoMemoryOverlap: 'この設定ではメモリが足りません。重なり率 {overlap}% を使ってください（⚙）',
         rowDrawFailed: '—（描けませんでした）',
         reanalyzeChanged: '解析し直す',
         reanalyzeChangedHint: 'ファイルが解析の後に書き換えられました。トラックを解析し直します',
@@ -3026,7 +3034,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedFrame: '{op} は前の手順の結果に使えません。動かすか、削除してください',
         stepNeedSound: '{op} は音から計算する手順です。前の結果は音ではなく測った値なので、どちらかを削除してください',
         stepFailedOn: 'ファイルで失敗（{reason}）。設定を変えるか、この手順を削除してください',
-        stepNeedOverlap: '重なり（overlap）は 0 か 0.5 にしてください。ほかの値では、どの時刻の値か決められません',
         stepAfterBroken: '前の手順（{op}）が成立しないので表示できません',
         stepOctaveBroken: '手順が成立しないので、表の 1/3 oct の値を計算できません',
         entryChainBroken: '手順が成立しません · 表は前の手順の値です',
@@ -3495,7 +3502,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeCompare: '重ねるでは、区間（手順バーのチップ、並べるの枠）を鳴らします。区間がなければ録音全体です。',
         roleBarLabel: '役割',
         roleBarCompare: '＋ 比較',
-        hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）',
+        hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）。ほかの録音が鳴っている間に押すと、同じ時刻から続けます',
         hintRoleBarEmpty: '役割 {slot}（{role}）は空です。押すと、選んでいる録音に付けます',
         roleBarNoChosen: '先に録音を選んでください（行・タイル・トラック）。役割はその録音に付きます。',
         playBarDetails: '詳しく',
@@ -3655,6 +3662,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} は表示中の時間に録音がありません',
         tileLengthUnknown: '{name}: 録音の長さを読めないため、枠の時間を切り出せません',
         nothingInFrame: '{name} は枠の時間に録音がありません',
+        nothingAtThisTime: '{name} にはこの時刻の音がないので、始めから鳴らします',
         hintTileClick: 'クリック: 録音を選ぶ',
         hintTileClickPlays: 'クリック: 録音を選んで鳴らす、もう一度で止める（枠の中: 枠のそこから鳴らす）',
         hintTileDoubleClick: 'ダブルクリック: 大きく見る',

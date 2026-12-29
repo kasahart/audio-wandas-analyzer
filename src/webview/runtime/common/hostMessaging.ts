@@ -56,8 +56,10 @@ export type HostInboundMessage =
         hopSize: number;
         /** The levels are of the time window's own STFT (the automatic settings, R3). */
         windowed: boolean;
-        /** Why no channel names levels though they were asked for: the recording is shorter than half the STFT's window. */
-        noLevels?: 'too-short';
+        /** Why no channel names levels though they were asked for: the recording is shorter than half the STFT's window, or that STFT does not fit in the memory. */
+        noLevels?: 'too-short' | 'no-memory';
+        /** With `no-memory`: the largest overlap [%] that fits; absent where none does (the automatic settings do). */
+        fittingOverlapPercent?: number;
     })
     | (LazyResponseIdentity & {
         /**

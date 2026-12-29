@@ -667,8 +667,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "noLevels": {
                     "type": "string",
                     "enum": [
-                        "too-short"
+                        "too-short",
+                        "no-memory"
                     ]
+                },
+                "fittingOverlapPercent": {
+                    "type": "integer"
                 },
                 "calibrationSignature": {
                     "type": "string"
@@ -3314,7 +3318,6 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "order",
                         "region-outside",
                         "no-overlap",
-                        "window-overlap",
                         "unsettled"
                     ]
                 }
@@ -4841,7 +4844,8 @@ export interface TrackAnswersResult {
     windowSize: number;
     hopSize: number;
     windowed: boolean;
-    noLevels?: "too-short";
+    noLevels?: "too-short" | "no-memory";
+    fittingOverlapPercent?: number;
     calibrationSignature: string;
     analysisRevision: number;
     sourceVersion: string;
@@ -5428,7 +5432,7 @@ export interface ScanResult {
     stageDataTooLarge?: boolean;
     failedStep?: string;
     lasting?: boolean;
-    misfit?: "region-end" | "too-short" | "order" | "region-outside" | "no-overlap" | "window-overlap" | "unsettled";
+    misfit?: "region-end" | "too-short" | "order" | "region-outside" | "no-overlap" | "unsettled";
 }
 
 export interface BackendErrorPayload {

@@ -277,6 +277,11 @@ test("after a metric, a filter or an FFT is judged at the metric's series rate a
     assert.equal(recipeSteps(withParam(trendWelch, welch, STEP_PARAMS['wandas.audio.welch'].find(param => param.name === 'n_fft')!, 256), { sampleRate: 16000, shortestSamples: 160000 }).find(step => step.id === welch)!.invalid, undefined);
     const { recipe: loud, id: loudness } = withStep(entry, 'node-0', catalogOperation('wandas.audio.loudness_zwtv')!);
     assert.equal(recipeSteps(loud, 48000).find(step => step.id === loudness)!.sampleRate, 500);
+    // A roughness gives one value per 200 ms window, so its rate follows their overlap (wandas' own is 0.5).
+    const { recipe: rough, id: roughness } = withStep(entry, 'node-0', catalogOperation('wandas.audio.roughness_dw')!);
+    const overlap = { name: 'overlap', kind: 'float', min: 0 } as const;
+    const rateAt = (recipe: typeof rough): number => recipeSteps(recipe, 48000).find(step => step.id === roughness)!.sampleRate!;
+    assert.deepEqual([rateAt(rough), rateAt(withParam(rough, roughness, overlap, 0)), rateAt(withParam(rough, roughness, overlap, 0.75))], [10, 5, 20]);
 });
 
 test('a metric after a metric is refused: it would take sones or aspers for a sound (R8)', async () => {

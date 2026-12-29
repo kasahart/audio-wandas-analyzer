@@ -4,13 +4,22 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+**New**
+
+- **Hear the same moment of two recordings one after the other**: a role (0–3) pressed in the bottom bar while another recording plays goes on from the same time, in Tracks, Compare and Tiles. It used to begin again where playing had started. Time offsets are counted, the loop and the band stay, and a recording that has no sound at that time plays from the start and says so (#1306).
+
 **Fixed**
 
 - Compare: a step's chip is not drawn anew while it is pressed or dragged. When an answer came just then, the drag was lost (#1250).
 - Compare: 1–6 and 0 pressed right after opening it choose what to compare. They could go to the button last pressed in Tracks and give that recording a role (#1250).
 - Tracks: opening a track's **…** menu while another's is open no longer closes both now and then, and after a pause the analysis window shows on every channel, not on the first alone for a moment (#1250).
 - CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).
+- VS Code: STFT settings that a long recording has no memory for are told before anything is computed. 60 minutes with 50 % overlap took 25 s and 9 GiB and then showed no spectrogram, or Python was killed. The waveform is drawn, and the row says which setting fits (#1220).
 - Python 3.10 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
+- Updated to wandas 0.16.0 (#1227).
+- **A region exported as WAV keeps values past full scale.** It was always written as 16-bit PCM, which cut off everything beyond ±1: of a CSV of a ±10 m/s² vibration, 95 % of the samples. It is 32-bit float now, except of a file of 16 bits or less, whose regions are written as before. The browser version exports up to 64 MiB at a time (was 32), so a region of a 24-bit file that could be exported still can (#1291).
+- Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
+- Loudness and sharpness failed on almost every recording: whenever the length, or the region's, was not a whole number of 2 ms steps, and on every recording above 48 kHz (which is now resampled to 48 kHz for them). Values that were shown before stay the same (#1227).
 - VS Code: listening through a band and *Export WAV* work for long stretches. From about 17 minutes of stereo (35 for the export) nothing came back and the wait ended in a time-out (#1224).
 
 ## 0.4.1

@@ -14,7 +14,7 @@ import numpy as np
 import soundfile as sf
 import wandas as wd
 
-from services.analysis_engine import AnalysisEngine, CachedAnalysis, source_dtype
+from services.analysis_engine import AnalysisEngine, CachedAnalysis, region_subtype, source_dtype
 from services.analysis_service import AnalysisService, pair_overlap, pair_stft_params
 from services.analyzer import resolve_stft_params, sample_range
 from services.backend_errors import INTERNAL_ERROR, InputError, MemoryBudgetError, UnreadableFileError, error_payload
@@ -35,7 +35,8 @@ MIN_SAMPLE_RATE_HZ = 1000
 MAX_SAMPLE_RATE_HZ = 96000
 MAX_TOTAL_INPUT_BYTES = 256 * MIB
 MAX_SOURCES = 8
-MAX_EXPORT_BYTES = 32 * MIB
+# Twice what 16-bit samples took: a region of any other source is 32-bit float, and none that fitted is refused.
+MAX_EXPORT_BYTES = 64 * MIB
 # About as much decoded audio as the estimate below admits: three 5-minute 48 kHz stereo tracks load, a fourth does not.
 MAX_TOTAL_DECODED_BYTES = 384 * MIB
 # Measured peak wasm heaps stayed below 75 % of this estimate (four 5-minute 48 kHz stereo tracks: 1.5 GiB),
@@ -147,6 +148,7 @@ class BrowserEngine(AnalysisEngine):
             source_peaks=source_peaks,
             input_id=(content_id := f"sha256:{hashlib.sha256(payload).hexdigest()}"),
             content_id=content_id,
+            region_subtype=region_subtype(payload, suffix),
         )
         if passing:
             self._passing.add(path)
@@ -194,9 +196,8 @@ class BrowserEngine(AnalysisEngine):
         super().clear()
         self._passing.clear()
 
-    def check_stft_budget(self, length: int, channels: int, n_fft: int, hop_length: int) -> None:
-        if self.estimated_bytes(stft_working_bytes(length, channels, n_fft, hop_length)) > MAX_ESTIMATED_BYTES:
-            raise MemoryBudgetError("STFT exceeds prototype estimated memory budget; lower the overlap")
+    def stft_fits(self, length: int, channels: int, n_fft: int, hop_length: int, *, small_too: bool = False) -> bool:
+        return self.estimated_bytes(stft_working_bytes(length, channels, n_fft, hop_length)) <= MAX_ESTIMATED_BYTES
 
     def discard_spectrograms(self, file_path: str | Path) -> None:
         cached = self.get_file(file_path)
@@ -214,16 +215,9 @@ class BrowserEngine(AnalysisEngine):
 
     def get_spectrogram(self, file_path, n_fft, hop_length, window, calibration_profile=None, source_version=None):
         cached = self.get_file(file_path)
-        length, channels = cached.frame.n_samples, cached.frame.n_channels
         key = (n_fft, hop_length, window)
         if any(old[1:] != key for old in cached.spectrograms):
             self.discard_spectrograms(file_path)
-        existing = self.get_cached_spectrogram(
-            file_path, n_fft, hop_length, window, calibration_profile, source_version
-        )
-        if existing is not None:
-            return existing
-        self.check_stft_budget(length, channels, n_fft, hop_length)
         return super().get_spectrogram(file_path, n_fft, hop_length, window, calibration_profile, source_version)
 
 
@@ -342,7 +336,9 @@ def prepare_export_json(raw: str) -> str:
     for command in commands:
         cached = engine.get_file(command["filePath"])
         start, end = sample_range(command["startNorm"], command["endNorm"], cached.frame.n_samples)
-        sizes.append(max(0, end - start) * cached.frame.n_channels * 2 + 44)
+        # The samples, and at most this much header (a float WAV has a peak a channel in it).
+        sample_bytes = 2 if cached.region_subtype == "PCM_16" else 4
+        sizes.append((max(0, end - start) * sample_bytes + 8) * cached.frame.n_channels + 128)
     estimated = engine.estimated_bytes(sum(sizes) * 4 + max(sizes) * 6)
     if estimated > MAX_ESTIMATED_BYTES or sum(sizes) > MAX_EXPORT_BYTES:
         raise MemoryBudgetError("Export exceeds browser memory budget; choose a smaller region or fewer tracks")
