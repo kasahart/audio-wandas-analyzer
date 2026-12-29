@@ -1147,6 +1147,7 @@ export interface UiStrings {
     trendEstimate: string;
     trendProgress: string;
     trendStopped: string;
+    trendLost: string;
     trendUnavailable: string;
     trendNoteNarrowed: string;
     trendNoteUntimed: string;
@@ -2461,6 +2462,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendEstimate: 'about {time}',
         trendProgress: 'Reading {done} / {total}',
         trendStopped: 'Stopped at {done} / {total}. What was read is kept.',
+        trendLost: 'Python ended during the update. What was read is kept: "Update summary" goes on from there.',
         trendUnavailable: 'The trend view needs the VS Code version.',
         trendNoteNarrowed: 'Narrowed as the table is: {n} files',
         trendNoteUntimed: '{n} with no time in the name',
@@ -3748,6 +3750,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendEstimate: '約 {time}',
         trendProgress: '読み込み中 {done} / {total}',
         trendStopped: '{done} / {total} で止めました。読んだ分は保存されています。',
+        trendLost: '更新の途中で Python が終了しました。読んだ分は保存されています。「要約を更新」で続きから読みます。',
         trendUnavailable: '推移は VS Code 版で使えます。',
         trendNoteNarrowed: '表の絞り込みどおり {n} 本',
         trendNoteUntimed: '名前に時刻がない {n} 本',

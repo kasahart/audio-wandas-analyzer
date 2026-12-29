@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import test from 'node:test';
-import type { SummaryCommand } from '../shared/protocol/backendProtocol';
+import { BackendRequestError, type SummaryCommand } from '../shared/protocol/backendProtocol';
 import { isSummaryRequestMessage } from '../shared/protocol/summaryMessages';
 import { parsePanelMessage } from '../shared/protocol/panelMessages';
 import { getStrings } from '../shared/i18n/strings';
@@ -14,7 +14,7 @@ const STORAGE = path.resolve('/storage/summary');
 const STATUS = { buildId: 'b1', total: 2, done: 0, failed: 0, running: true, stopped: false, failure: '' };
 
 /** The extension's side of the summary table over a stand-in backend: what it asks Python, in whose name. */
-function host(options: { folder?: string | null; storage?: string | null; files?: string[]; calibrated?: string[]; relist?: (files: string[]) => void; heads?: Record<string, string> } = {}) {
+function host(options: { folder?: string | null; storage?: string | null; files?: string[]; calibrated?: string[]; relist?: (files: string[]) => void; status?: () => Error; heads?: Record<string, string> } = {}) {
     const asked: Array<{ command: SummaryCommand; payload: Record<string, unknown> }> = [];
     const deps: SummaryHostDeps = {
         backend: {
@@ -22,7 +22,8 @@ function host(options: { folder?: string | null; storage?: string | null; files?
                 asked.push({ command, payload });
                 switch (command) {
                     case 'summary-plan': return { new: 2, changed: 0, unchanged: 0, failed: 0, missing: 0, absent: 0, secondsPerRow: null, jobs: 4 };
-                    case 'summary-start': case 'summary-status': return STATUS;
+                    case 'summary-status': if (options.status) throw options.status(); return STATUS;
+                    case 'summary-start': return STATUS;
                     case 'summary-stop': return { ...STATUS, running: false, stopped: true };
                     case 'summary-trend': return { lines: [], images: [], rows: 0, failed: 0, failures: [], untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, bandsDiffer: 0, examples: [] };
                     default: throw new Error(`not asked by the host: ${command}`);
@@ -61,6 +62,17 @@ test('a plan and an update are of the folder as it is now: recordings put into i
         await h.summary.handle(ask(op));
         assert.deepEqual(h.asked[0].payload['files'], ['a.wav', 'new.wav'], `${FIX}: ${op} lists the folder again first`);
     }
+});
+
+test('an update that a new Python knows nothing of is no update, and another failure is told (#1390)', async () => {
+    let error: Error = new BackendRequestError('input-error', 'invalid-input', "That summary update is not this backend's");
+    const h = host({ status: () => error });
+    await h.summary.handle(ask('start'));
+    assert.deepEqual(await h.summary.handle(ask('status')), {}, `${FIX}: ofUpdate`);
+    assert.deepEqual(await h.summary.handle(ask('stop')), {}, `${FIX}: it is forgotten`);
+    await h.summary.handle(ask('start'));
+    error = new Error('Python ended');
+    await assert.rejects(h.summary.handle(ask('status')), /Python ended/);
 });
 
 test('a recording outside the folder is never named to the backend', async () => {
