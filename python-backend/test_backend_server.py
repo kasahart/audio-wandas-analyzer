@@ -1236,6 +1236,49 @@ def test_export_wav_loop_recenters_unsigned_8_bit_wav(tmp_path: Path) -> None:
     assert np.max(np.abs(exported)) == pytest.approx(0.5, abs=0.02)
 
 
+def test_export_wav_loop_keeps_values_past_full_scale_and_leaves_a_16_bit_source_as_it_was(tmp_path: Path) -> None:
+    rate = 8000
+    t = np.arange(rate) / rate
+    rule = "Rule: a region is written with the values of its source (#1291). Fix: region_subtype in analysis_engine.py"
+
+    def region(path: Path) -> tuple[np.ndarray, str]:
+        result = handle_export_wav_loop({"filePath": str(path), "startNorm": 0.25, "endNorm": 0.75})
+        payload = base64.b64decode(result["wavBase64"])
+        with sf.SoundFile(io.BytesIO(payload)) as written:
+            subtype = written.subtype
+        return sf.read(io.BytesIO(payload), dtype="float32", always_2d=True)[0], subtype
+
+    # A CSV of physical values: 10 m/s^2.
+    csv_path = tmp_path / "sensor.csv"
+    physical = 10 * np.sin(2 * math.pi * 50 * t)
+    csv_path.write_text(
+        "time,a\n" + "".join(f"{x!r},{y!r}\n" for x, y in zip(t.tolist(), physical.tolist(), strict=True))
+    )
+    samples, subtype = region(csv_path)
+    assert subtype == "FLOAT", rule
+    np.testing.assert_array_equal(samples[:, 0], physical[2000:6000].astype(np.float32), rule)
+
+    loud = np.stack([2 * np.sin(2 * math.pi * 440 * t), 0.1 * t], axis=1).astype(np.float32)
+    for name, source_format in (("float.wav", "FLOAT"), ("double.wav", "DOUBLE")):
+        sf.write(tmp_path / name, loud, rate, subtype=source_format)
+        samples, subtype = region(tmp_path / name)
+        assert subtype == "FLOAT", rule
+        np.testing.assert_array_equal(samples, loud[2000:6000], rule)
+
+    # Finer than 16 bits: its own values too, not the nearest 16-bit ones.
+    sf.write(tmp_path / "fine.wav", loud / 4, rate, subtype="PCM_24")
+    np.testing.assert_array_equal(
+        region(tmp_path / "fine.wav")[0], sf.read(tmp_path / "fine.wav", dtype="float32")[0][2000:6000]
+    )
+
+    # A 16-bit source: byte for byte the 16-bit file of the region's own samples.
+    sf.write(tmp_path / "pcm.wav", loud / 4, rate, subtype="PCM_16")
+    result = handle_export_wav_loop({"filePath": str(tmp_path / "pcm.wav"), "startNorm": 0.25, "endNorm": 0.75})
+    same = io.BytesIO()
+    sf.write(same, sf.read(tmp_path / "pcm.wav", dtype="int16")[0][2000:6000], rate, format="WAV", subtype="PCM_16")
+    assert base64.b64decode(result["wavBase64"]) == same.getvalue()
+
+
 def test_export_wav_loop_zero_frames_raises(tmp_path: Path) -> None:
     """export-wav-loop raises ValueError when the loop region produces 0 frames."""
     sr = 16000
