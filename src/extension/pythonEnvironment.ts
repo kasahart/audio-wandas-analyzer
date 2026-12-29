@@ -270,7 +270,7 @@ class SetupError extends Error {
 
 interface PythonQuickPickItem extends PickItem {
     pythonCommand?: string;
-    action?: 'browse' | 'create-venv' | 'shared';
+    action?: 'browse' | 'create-venv' | 'shared' | 'install';
 }
 
 /** A candidate given as a string (a setting value: path, folder or command) or as a command with arguments. */
@@ -602,7 +602,13 @@ export class PythonEnvironment implements vscode.Disposable {
         for (const name of vscode.workspace.isTrusted && root ? workspaceVenvCommands(root) : []) {
             add(name, text.pyPickWorkspaceVenv);
         }
+        // One chosen by hand is none of those looked for: it is the one in use all the same.
+        if (hasExplicitPythonCommand(vscode.workspace.getConfiguration('audioWandasAnalyzer')) && !seen.has(resolvePythonCommand(current, process.platform, root))) {
+            found.unshift({ label: current, description: text.pyPickCurrent, pythonCommand: current });
+        }
         return [
+            // The page and the status bar say that the packages are installed from here (#1384).
+            ...(this.packagesMissing ? [{ icon: 'cloud-download', label: text.pyPickInstall, description: this.shownName(current), action: 'install' as const }] : []),
             ...found,
             { label: text.pyPickOther, kind: vscode.QuickPickItemKind.Separator },
             ...(this.sharedExists() ? [] : [{ icon: 'add', label: text.pyBtnCreateShared, detail: text.pyPickCreateSharedDetail, action: 'shared' as const }]),
@@ -621,6 +627,11 @@ export class PythonEnvironment implements vscode.Disposable {
         });
 
         if (!selectedItem) {
+            return;
+        }
+        if (selectedItem.action === 'install') {
+            // Checked again: its notification says what is missing, and has the Install button.
+            this.reselectedEmitter.fire(this.interpreterLabel());
             return;
         }
         if (selectedItem.action === 'shared') {

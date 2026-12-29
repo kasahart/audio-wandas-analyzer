@@ -1000,6 +1000,7 @@ export class PanelController implements vscode.Disposable {
         for (const result of analysed) {
             const change = changes.find(({ filePath }) => filePath === result.filePath);
             if (!change || !stands(change) || !this.isLiveResult(result) || result.analysisRevision !== change.analysisRevision) { continue; }
+            session.madeWithoutPython ||= this.panelFactory.getResults(session.panel).some(shown => shown.pythonNotReady && shown.filePath === result.filePath);
             const replaced = this.panelFactory.replaceResult(session.panel, result);
             if (!replaced) { continue; }
             results = replaced;
@@ -1040,7 +1041,7 @@ export class PanelController implements vscode.Disposable {
         const reported = new Map(
             message.calibrationRevisions.map((entry) => [entry.filePath, entry.analysisRevision]),
         );
-        const isCurrent = current.length === message.calibrationRevisions.length
+        const isCurrent = !session.madeWithoutPython && current.length === message.calibrationRevisions.length
             && current.every((result) => (
                 this.isLiveResult(result)
                 && reported.get(result.filePath) === (result.analysisRevision ?? 0)

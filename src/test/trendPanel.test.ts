@@ -188,6 +188,28 @@ test('an update that ended while the view was closed gives the Update button bac
     p.trend.dispose();
 });
 
+test('an update whose Python ended gives the Update button back, keeps the reason in sight and reads what was written (#1383)', async () => {
+    const LOST = `${FIX}: lost()`;
+    for (const how of ['the status fails', 'a new Python knows of no update', 'the view was closed meanwhile'] as const) {
+        const p = panel();
+        p.toggle();
+        await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND });
+        p.click('trend-update');
+        await p.answer({ start: RUNNING });
+        if (how === 'the view was closed meanwhile') { p.toggle(); p.toggle(); }
+        else { p.timers.shift()!(); }
+        if (how === 'a new Python knows of no update') { assert.deepEqual(await p.answer({ status: { build: null } }), ['status']); }
+        else { assert.ok((await p.failAll('Python ended')).includes('status')); }
+        assert.equal(p.trend.inspect().updating, false, `${how}: ${LOST}`);
+        assert.deepEqual([p.update.hidden, p.stop.hidden], [false, true], `${how}: ${LOST}`);
+        assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 2, new: 4 }, trend: { ...NO_TREND, rows: 2 } }), ['plan', 'trend'], `${how}: what was written is read`);
+        assert.equal(p.state(), how === 'a new Python knows of no update' ? '4 recordings to read (4 new, 0 changed)' : 'Python ended', how);
+        p.click('trend-update');
+        assert.deepEqual(await p.answer({ start: RUNNING }), ['start'], `${how}: it can be started again`);
+        p.trend.dispose();
+    }
+});
+
 test('many changes told at once (a bulk calibration tells one per recording) are read once more, not once each', async () => {
     const p = panel();
     p.toggle();

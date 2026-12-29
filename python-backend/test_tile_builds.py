@@ -127,7 +127,6 @@ def test_a_start_after_a_stop_answers_at_once_and_waits_for_the_stopped_one_on_i
     tmp_path: Path,
 ) -> None:
     import threading
-    import time
 
     from services.tile_builds import _Build
 
@@ -136,13 +135,15 @@ def test_a_start_after_a_stop_answers_at_once_and_waits_for_the_stopped_one_on_i
     draining = _Build("old", 3)
     draining.stop.set()
     builds._build = draining  # noqa: SLF001 - a stopped making still finishing, as the summary lane sees it
-    builds._thread = threading.Thread(target=time.sleep, args=(2.0,))  # noqa: SLF001
-    builds._thread.start()  # noqa: SLF001
-    asked = time.monotonic()
+    ended = threading.Event()
+    builds._thread = old = threading.Thread(target=ended.wait, args=(60,))  # noqa: SLF001
+    old.start()
     started = builds.start(store, items, "linear", None, jobs=1)
-    assert time.monotonic() - asked < 1.0, "the lane that answers status and Stop is not held while the old one drains"
+    # (No clock: a slow machine takes over a second for the start itself.)
+    assert old.is_alive(), "the lane that answers status and Stop is not held while the old one drains"
     assert started["running"] is True
     assert _rows(store) == 0, "nothing is made before the stopped making has ended"
+    ended.set()
     builds.wait(180)
     assert builds.status(started["buildId"])["done"] == 2
     assert _rows(store) == 2

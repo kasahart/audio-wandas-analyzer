@@ -1360,6 +1360,7 @@ export interface UiStrings {
     pyTooltipBackendStopped: string;
     pyStatusImporting: string;
     pyPickPlaceholder: string;
+    pyPickInstall: string;
     pyPickFromPythonExtension: string;
     pyPickFromVirtualEnv: string;
     pyPickWorkspaceVenv: string;
@@ -2640,6 +2641,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         analysisPythonNotReady: 'The Python environment is not ready for analysis. Install the packages or select another environment from the Python item in the status bar.',
         pyTooltipBackendStopped: 'The Python backend stopped: {message}. It restarts on the next request.',
         pyStatusImporting: 'Python: importing modules',
+        pyPickInstall: 'Install the packages...',
         pyPickPlaceholder: 'Select the Python environment for WaveGaze Audio Analyzer',
         pyPickFromPythonExtension: 'Selected in the Python extension',
         pyPickFromVirtualEnv: 'Active virtual environment (VIRTUAL_ENV)',
@@ -3909,6 +3911,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         analysisPythonNotReady: 'Python 環境の準備ができていないため解析できません。ステータスバーの Python からパッケージをインストールするか、別の環境を選択してください。',
         pyTooltipBackendStopped: 'Python バックエンドが停止しました: {message}。次の要求で再起動します。',
         pyStatusImporting: 'Python: モジュール読み込み中',
+        pyPickInstall: 'パッケージをインストール...',
         pyPickPlaceholder: 'WaveGaze Audio Analyzer で使う Python 環境を選択',
         pyPickFromPythonExtension: 'Python 拡張機能で選択中',
         pyPickFromVirtualEnv: '有効な仮想環境 (VIRTUAL_ENV)',

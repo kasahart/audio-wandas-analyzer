@@ -15,6 +15,7 @@ function loadActivation(options: {
     checkDependencies?: (pythonCommand: string) => Promise<boolean>;
     /** Stubs the panel controller and orchestrator so the analysis wrapper handed to the panel can be driven. */
     capturePanelAnalysis?: boolean;
+    analysing?: (filePaths: string[]) => Promise<unknown[]>;
     /** The calibration revision every file reports (default: the real store's). */
     analysisRevision?: number;
     /** The folder the open dialog answers with (default: cancelled). */
@@ -170,7 +171,7 @@ function loadActivation(options: {
                 AnalysisOrchestrator: class {
                     async analyzeFiles(filePaths: string[]): Promise<unknown[]> {
                         state.analyzedFiles.push(filePaths);
-                        return [];
+                        return await options.analysing?.(filePaths) ?? [];
                     }
                     warmup(): void {}
                 },
@@ -537,6 +538,46 @@ test('the pages opened before Python had its packages are opened again the first
         harness.listeners.reselected?.('.venv');
         await settle();
         assert.deepEqual([harness.state.openedAgain, harness.state.readAgain], [1, 1]);
+    } finally {
+        harness.restore();
+    }
+});
+
+test('a recording whose analysis ended because the interpreter was changed is read by the new one, whichever is ready first (#1378)', async () => {
+    const answers: Array<(results: unknown[]) => void> = [];
+    let usable = true;
+    const harness = loadActivation({ checkDependencies: async () => usable, capturePanelAnalysis: true, analysing: () => new Promise(resolve => { answers.push(resolve); }) });
+    const FIX = 'Fix: analyzeFiles in src/extension/index.ts';
+    const stopped = [{ filePath: '/audio/a.wav' }, { filePath: '/audio/b.wav', error: 'PythonBackendServer disposed' }];
+    const analyse = (): Promise<Array<{ filePath: string; error?: string; pythonNotReady?: true }>> => harness.state.panelAnalysis!.analyzeFiles(['/audio/a.wav', '/audio/b.wav']) as never;
+    try {
+        harness.activate();
+        for (const newOneFirst of [false, true]) {
+            harness.state.analyzedFiles.length = 0;
+            const results = analyse();
+            await settle();
+            harness.listeners.reselected?.('.venv');
+            if (newOneFirst) { await settle(); }
+            answers.pop()!(stopped);
+            await settle();
+            assert.deepEqual(harness.state.analyzedFiles, [['/audio/a.wav', '/audio/b.wav'], ['/audio/b.wav']], `only what failed is asked again. ${FIX}`);
+            answers.pop()!([{ filePath: '/audio/b.wav' }]);
+            assert.deepEqual(await results, [{ filePath: '/audio/a.wav' }, { filePath: '/audio/b.wav' }], FIX);
+        }
+        // The new one lacks its packages: read once it has them.
+        const waiting = analyse();
+        await settle();
+        usable = false;
+        harness.listeners.reselected?.('.venv');
+        answers.pop()!(stopped);
+        assert.deepEqual((await waiting).map(result => result.pythonNotReady), [undefined, true], FIX);
+        usable = true;
+        harness.listeners.reselected?.('.venv');
+        await settle();
+        const failing = analyse();
+        await settle();
+        answers.pop()!(stopped);
+        assert.deepEqual(await failing, stopped, 'one that failed for itself stays so');
     } finally {
         harness.restore();
     }
