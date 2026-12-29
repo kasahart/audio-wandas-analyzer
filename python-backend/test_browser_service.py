@@ -429,9 +429,9 @@ def test_typescript_extension_list_matches_wandas() -> None:
 @pytest.mark.parametrize(
     ("payload", "reason"),
     [
-        (b"time,x\n", "Cannot derive a sampling rate"),
-        ("time,x\n" + "".join(f"{i / 1000},abc\n" for i in range(100)), "must be numeric"),
-        ("time,x\n" + "".join(f"{(i % 10) / 1000},{i}\n" for i in range(100)), "Cannot derive a sampling rate"),
+        (b"time,x\n", "fewer than two rows"),
+        ("time,x\n" + "".join(f"{i / 1000},abc\n" for i in range(100)), "Column x has text in line 2"),
+        ("time,x\n" + "".join(f"{(i % 10) / 1000},{i}\n" for i in range(100)), "does not go up in line 12"),
     ],
     ids=["header-only", "non-numeric", "non-monotonic-time"],
 )
@@ -441,7 +441,6 @@ def test_unreadable_csv_is_an_input_error_on_one_line(monkeypatch, payload, reas
     monkeypatch.setattr(browser_service, "service", create_service())
     data = payload if isinstance(payload, bytes) else payload.encode()
     message = _input_error(browser_service.load_source("bad.csv", data))
-    assert message.startswith("Unable to read CSV:")
     assert reason in message
     assert "\n" not in message
     assert not browser_service.service.engine._files

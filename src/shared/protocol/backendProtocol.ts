@@ -221,7 +221,26 @@ const ERROR_SUMMARY = {
     'analysis-failed': 'errorAnalysisFailed',
 } as const satisfies Record<BackendErrorKind, keyof UiStrings>;
 
-export type ErrorSummaryStrings = Pick<UiStrings, typeof ERROR_SUMMARY[BackendErrorKind] | 'errorBackendKilled' | 'errorBackendKilledOn'>;
+export type CsvRecordingFault = NonNullable<BackendErrorPayload['csv']>;
+const CSV_FAULT = {
+    encoding: 'csvRecordingEncoding',
+    columns: 'csvRecordingColumns',
+    'time-text': 'csvRecordingTimeText',
+    'time-order': 'csvRecordingTimeOrder',
+    'time-uneven': 'csvRecordingTimeUneven',
+    'time-unit': 'csvRecordingTimeUnit',
+    'decimal-comma': 'csvRecordingDecimalComma',
+    'text-cell': 'csvRecordingTextCell',
+    'empty-cells': 'csvRecordingEmptyCells',
+    'too-short': 'csvRecordingTooShort',
+} as const satisfies Record<CsvRecordingFault['fault'], keyof UiStrings>;
+
+function csvRecordingFaultText(fault: CsvRecordingFault, strings: Pick<UiStrings, typeof CSV_FAULT[CsvRecordingFault['fault']]>): string {
+    const values = fault as Partial<Record<string, string | number>>;
+    return strings[CSV_FAULT[fault.fault]].replace(/\{(\w+)\}/g, (_whole, name: string) => String(values[name] ?? ''));
+}
+
+export type ErrorSummaryStrings = Pick<UiStrings, typeof ERROR_SUMMARY[BackendErrorKind] | typeof CSV_FAULT[CsvRecordingFault['fault']] | 'errorBackendKilled' | 'errorBackendKilledOn'>;
 
 export type BackendNotification = BackendReadyNotification | BackendHeartbeatNotification | BackendStartedNotification | BackendDroppedNotification;
 
@@ -234,7 +253,7 @@ export class BackendProtocolError extends Error {
 
 /** A request the backend answered with an error envelope. */
 export class BackendRequestError extends Error {
-    constructor(readonly code: BackendErrorCode, readonly kind: BackendErrorKind, message: string) {
+    constructor(readonly code: BackendErrorCode, readonly kind: BackendErrorKind, message: string, readonly csv?: CsvRecordingFault) {
         super(message);
         this.name = 'BackendRequestError';
     }
@@ -264,21 +283,21 @@ export function backendErrorCode(error: unknown): BackendErrorCode | undefined {
 
 /**
  * What the user reads about `error`: for a backend error, the summary of its kind in the UI's language, then the
- * backend's own text on the next line as the detail; for a killed process, what probably happened and what helps (the
+ * backend's own text on the next line as the detail; for a CSV that is no recording, the row to change; for a killed process, what probably happened and what helps (the
  * signal is in the log); any other error's message as it is.
  */
 export function userErrorText(error: unknown, strings: ErrorSummaryStrings): string {
     const killed = causeOfKind(error, BackendKilledError);
     if (killed) return killed.files.length ? strings.errorBackendKilledOn.replace('{files}', () => killed.files.join(', ')) : strings.errorBackendKilled;
     const backend = causeOfKind(error, BackendRequestError);
+    if (backend?.csv) return csvRecordingFaultText(backend.csv, strings);
     if (backend) return backend.message ? `${strings[ERROR_SUMMARY[backend.kind]]}\n${backend.message}` : strings[ERROR_SUMMARY[backend.kind]];
     return error instanceof Error ? error.message : String(error);
 }
 
 export function parseBackendErrorPayload(value: unknown): BackendErrorPayload | null {
     if (schemaViolation('BackendErrorPayload', value) !== null) return null;
-    const { code, kind, message } = value as BackendErrorPayload;
-    return { code, kind, message };
+    return value as BackendErrorPayload;
 }
 
 export function isBackendCommand(value: unknown): value is BackendCommand {
@@ -437,7 +456,7 @@ export function settleBackendRequest<T>(
         const extraKeys = isJsonObject(response) ? Object.keys(response).filter(key => key !== 'error' && response[key] !== undefined) : [];
         const payload = extraKeys.length === 0 ? parseBackendErrorPayload(failure) : null;
         if (payload) {
-            request.reject(new BackendRequestError(payload.code, payload.kind, payload.message));
+            request.reject(new BackendRequestError(payload.code, payload.kind, payload.message, payload.csv));
             return;
         }
         const error = new BackendProtocolError(`Invalid error response for ${request.command}`);

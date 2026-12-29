@@ -2,6 +2,12 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**Fixed**
+
+- **CSV files from Japanese loggers and Excel open**: Shift_JIS, semicolons or tabs, lines above the column names, a row of units, and dates with a time. A CSV that still cannot be read says which line to change and how, in English or Japanese, instead of "Invalid sampling_rate" or "could not be processed". CSV files that opened before are read the same, except one with more values than column names, whose columns were taken one off: it is refused. The exported Recipe bundle reads a CSV the same way (#1239).
+
 ## 0.5.0
 
 **New**

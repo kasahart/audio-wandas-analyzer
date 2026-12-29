@@ -5,6 +5,7 @@ import {
     BACKEND_ERROR_KINDS, BackendKilledError, BackendRequestError, settleBackendRequest, userErrorText,
     type BackendErrorKind, type PendingBackendRequest,
 } from '../shared/protocol/backendProtocol';
+import { BACKEND_PROTOCOL_SCHEMA } from '../shared/protocol/generated/backendProtocolSchema';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionPublication } from '../shared/session/comparisonSessionController';
 import { spectrogramFailureText } from '../webview/runtime/tracks/spectrogramRaster';
 import { LoadFailures } from '../webview/runtime/web/staticSources';
@@ -51,6 +52,19 @@ test('the summary comes from the backend error in the cause chain; other errors 
     assert.equal(userErrorText(wrapped, ja), `${ja.errorOutOfMemory}\nUnable to allocate 8.00 GiB`);
     assert.equal(userErrorText(new Error('Python backend exited'), ja), 'Python backend exited');
     assert.equal(userErrorText('plain', en), 'plain');
+});
+
+test('a CSV that is no recording says which row to change, in the UI language and without the general summary (#1239)', () => {
+    const faults = BACKEND_PROTOCOL_SCHEMA.$defs.BackendErrorPayload.properties.csv.properties.fault.enum;
+    const said = (strings: typeof en, fault: typeof faults[number]): string => userErrorText(rejectedWith({
+        code: 'input-error', kind: 'invalid-input', message: 'English', csv: { fault, line: 7, count: 3, found: 4, expected: 2, column: '$& V', value: '1,5' },
+    }), strings);
+    for (const strings of [en, ja]) {
+        const texts = faults.map(fault => said(strings, fault));
+        assert.equal(new Set(texts).size, faults.length);
+        for (const text of texts) assert.doesNotMatch(text, /[{}]|English/, 'Fix: csvRecording… in src/shared/i18n/strings.ts');
+    }
+    assert.equal(said(ja, 'text-cell'), 'この CSV の「$& V」列は、7 行目が文字です（1,5）。時刻より右の列は数値だけにしてください。');
 });
 
 test('a killed Python process reads as memory running out, with the recordings it was working on (#1221)', () => {

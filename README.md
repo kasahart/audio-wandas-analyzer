@@ -40,7 +40,7 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0�
 - **Trend** at the top (VS Code): a folder of recordings named by date and time, such as one machine recorded every morning, drawn as its levels over the months (LAeq and LZeq, a line per channel) above a heatmap of the 1/3-octave band levels. See [change over a long time](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#5-change-over-a-long-time-sample-set-maintenance-vs-code).
 - **● Record** from a microphone, saved as a 32-bit float WAV and shown as a track.
 - **Bundled recipes**, including loudness and roughness.
-- **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (first column = time). Playback covers WAV, FLAC, OGG, OGA, Opus and MP3. The VS Code version also opens a wandas `.wdf` time signal with the calibration saved in it (needs `pip install "wandas[io]"`).
+- **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (first column = time, in seconds, ms, µs or as a date and time; UTF-8 or Shift_JIS; commas, semicolons or tabs; lines above the names are skipped). Playback covers WAV, FLAC, OGG, OGA, Opus and MP3. The VS Code version also opens a wandas `.wdf` time signal with the calibration saved in it (needs `pip install "wandas[io]"`).
 - English and Japanese, following your VS Code or browser language. Press **? Help** for the keys.
 
 **[▶ Try the samples in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: choose **Getting started** to compare a normal fan with a whining one.

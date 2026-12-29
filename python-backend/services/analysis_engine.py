@@ -17,12 +17,20 @@ import soundfile as sf
 import wandas as wd
 
 from services.answer_store import STORE
-from services.backend_errors import AnalysisSettingsError, MemoryBudgetError, StaleSourceError, UnreadableFileError
+from services.backend_errors import (
+    AnalysisSettingsError,
+    CsvRecordingError,
+    InputError,
+    MemoryBudgetError,
+    StaleSourceError,
+    UnreadableFileError,
+)
 from services.calibration_profile import (
     ResolvedCalibrationProfile,
     finite_source_channel_peaks,
     resolve_calibration_profile,
 )
+from services.csv_source import CsvFaultError, read_csv
 from services.free_memory import free_memory_bytes
 from services.machine_turn import LARGE_COMPUTATION
 from services.wav_length import WAV_HEAD_BYTES, declared_seconds
@@ -99,13 +107,27 @@ def load_wdf(path: Path) -> wd.ChannelFrame:
     return frame
 
 
+def read_samples(
+    source: Path | bytes, dtype: np.dtype, file_type: str | None = None, source_name: str | None = None
+) -> wd.ChannelFrame:
+    """``wd.read`` of a file, or of its bytes with ``file_type`` and ``source_name``; a CSV as it is laid out
+    (``csv_source``)."""
+    suffix = file_type or (source.suffix if isinstance(source, Path) else "")
+    if suffix.lower() != ".csv":
+        return wd.read(source, dtype=dtype, file_type=file_type, source_name=source_name)
+    try:
+        return read_csv(source, dtype=dtype, file_type=file_type, source_name=source_name)
+    except CsvFaultError as fault:
+        raise CsvRecordingError(str(fault), fault.fault, fault.values) from None
+
+
 def read_source(path: Path) -> wd.ChannelFrame:
     """A recording read whole as the Analyzer reads it, not kept: a .wdf with ``load_wdf``, any other source with
-    ``wd.read`` in the dtype that holds its samples exactly. For the readers of many files (a folder's summary, the
+    ``read_samples`` in the dtype that holds its samples exactly. For the readers of many files (a folder's summary, the
     survey before Calibrate all); a track is read and kept by ``AnalysisEngine.get_file``."""
     if path.suffix.lower() == WDF_SUFFIX:
         return load_wdf(path)
-    return wd.read(path, dtype=source_dtype(path))
+    return read_samples(path, source_dtype(path))
 
 
 #: The most memory a dense STFT and its levels take at once, for each of its cells: 48 bytes measured (60 min mono at
@@ -362,14 +384,14 @@ class AnalysisEngine:
                     # Counted at float64, the widest a .wdf holds its samples in: the cache never undercounts it.
                     return load_wdf(source).cache(), FLOAT64
                 dtype = source_dtype(source)
-                return wd.read(source, dtype=dtype).cache(), dtype
+                return read_samples(source, dtype).cache(), dtype
 
             try:
                 # The samples and the content id are of one version of the file, and that version is the identity
                 # the read is cached under (taken again: the file may have changed since the cache was looked at).
                 (frame, dtype), content_id, identity = read_with_content_id(path, read)
-            except UnreadableFileError:
-                # load_wdf's own words (what the file holds, the install line): said once, as they are.
+            except InputError:
+                # load_wdf's own words (what the file holds, the install line) and a CSV's row to change: said once.
                 raise
             except sf.LibsndfileError as error:
                 raise UnreadableFileError(f"Unable to read audio: {error.error_string}") from error

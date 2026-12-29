@@ -77,6 +77,7 @@ def test_an_exported_bundle_runs_its_recipe_over_its_targets_and_the_outputs_loa
         "README.txt",
         "Standard.ch2.recipe.json",
         "Standard.recipe.json",
+        "csv_source.py",
         "run_recipe.py",
         "targets.csv",
     ]
@@ -389,3 +390,13 @@ def test_the_bundles_wandas_range_is_the_analyzers() -> None:
     low, high = (tuple(int(part) for part in version.split(".")) for version in re.findall(r"[<>]=?([\d.]+)", wandas))
     assert module.REQUIRES_WANDAS[: len(low)] == low
     assert module.BEFORE_WANDAS[: len(high)] == high
+
+
+def test_the_bundle_s_script_reads_a_csv_as_the_analyzer_does(tmp_path: Path) -> None:
+    backend = REPO / "python-backend"
+    for script in (backend / "batch" / "run_recipe.py", backend / "services" / "csv_source.py"):
+        shutil.copy(script, tmp_path)
+    (tmp_path / "x.csv").write_bytes("logger\n時刻;加速度\nms;V\n0;1\n1;2\n".encode("cp932"))
+    read = "from run_recipe import _read, Path; f = _read(Path('x.csv')); print(f.sampling_rate, ascii(f.labels))"
+    done = subprocess.run([sys.executable, "-c", read], cwd=tmp_path, capture_output=True, text=True, check=False)
+    assert done.stdout.split(maxsplit=1) == ["1000.0", ascii(["加速度 [V]"]) + "\n"], done.stderr

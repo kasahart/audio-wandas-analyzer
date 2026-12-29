@@ -14,7 +14,7 @@ import numpy as np
 import soundfile as sf
 import wandas as wd
 
-from services.analysis_engine import AnalysisEngine, CachedAnalysis, region_subtype, source_dtype
+from services.analysis_engine import AnalysisEngine, CachedAnalysis, read_samples, region_subtype, source_dtype
 from services.analysis_service import AnalysisService, pair_overlap, pair_stft_params
 from services.analyzer import resolve_stft_params, sample_range
 from services.backend_errors import INTERNAL_ERROR, InputError, MemoryBudgetError, UnreadableFileError, error_payload
@@ -93,7 +93,9 @@ class BrowserEngine(AnalysisEngine):
             if self.estimated_bytes(len(payload) * 2 + worst_frame_bytes * 8) > MAX_ESTIMATED_BYTES:
                 raise MemoryBudgetError(self._load_budget_message())
             try:
-                frame = wd.read(payload, file_type=suffix, source_name=source_id, dtype=dtype).cache()
+                frame = read_samples(payload, dtype, file_type=suffix, source_name=source_id).cache()
+            except InputError:
+                raise
             except ValueError as error:
                 raise UnreadableFileError(f"Unable to read CSV: {str(error).splitlines()[0]}") from error
             length, channels, rate = frame.n_samples, frame.n_channels, float(frame.sampling_rate)

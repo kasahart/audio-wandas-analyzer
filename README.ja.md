@@ -40,7 +40,7 @@
 - 上のボタンの列の **推移**（VS Code 版）：日時を名前に入れた録音のフォルダ（1 台の機械を毎朝録ったものなど）を、何か月にもわたるレベルの線（LAeq と LZeq、チャンネルごとに 1 本）と、その下の 1/3 オクターブ帯域レベルのヒートマップで見せます。[長い期間の変化を見る](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md#5-長い期間の変化を見るサンプル保全vs-code-版) を見てください。
 - **● 録音**：マイクから録って 32 bit float の WAV に保存し、トラックに出します。
 - **同梱レシピ**：ラウドネス、ラフネスなど。
-- **形式**：WAV、FLAC、OGG、OGA、Opus、MP3、AIFF、AIF、AU、SND、CAF、W64、RF64、CSV（1 列目が時刻）。再生は WAV、FLAC、OGG、OGA、Opus、MP3。VS Code 版は wandas の `.wdf`（時間信号）も、保存されている校正ごと開けます（`pip install "wandas[io]"` が必要）。
+- **形式**：WAV、FLAC、OGG、OGA、Opus、MP3、AIFF、AIF、AU、SND、CAF、W64、RF64、CSV（1 列目が時刻。秒、ms、µs、日時のどれでも。UTF-8 か Shift_JIS。区切りはコンマ、セミコロン、タブ。列名より上の行は読み飛ばす）。再生は WAV、FLAC、OGG、OGA、Opus、MP3。VS Code 版は wandas の `.wdf`（時間信号）も、保存されている校正ごと開けます（`pip install "wandas[io]"` が必要）。
 - 表示は VS Code やブラウザーの言語に合わせて日本語 / 英語。キー操作は **? ヘルプ** から。
 
 **[▶ ブラウザーでサンプルを試す](https://kasahart.github.io/audio-wandas-analyzer/)**：**はじめて** を選ぶと、ふつうのファンとうなるファンを比べられます。

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import { AUDIO_HEAD_BYTES, channelsFromHeader } from '../shared/analysis/audioHeader';
 
@@ -19,6 +21,22 @@ test('a CSV of evenly spaced times and numbers is a recording: a channel a colum
     for (const word of ['na', 'off']) assert.deepEqual(probe(`time,x\n0,1\n0.5,${word}\n1,3\n`), { table: true }, `${word}: wandas refuses it. ${FIX}`);
 });
 
+interface CsvForm { name: string; text?: string; cp932Base64?: string; probe: unknown }
+
+test('a CSV of a logger or of Excel is told a recording in the form the backend reads it in', () => {
+    const forms = JSON.parse(readFileSync(path.join(__dirname, '../../src/test/fixtures/csvForms.json'), 'utf8')) as CsvForm[];
+    for (const { name, text, cp932Base64, probe: expected } of forms) {
+        const bytes = cp932Base64 === undefined ? new TextEncoder().encode(text) : new Uint8Array(Buffer.from(cp932Base64, 'base64'));
+        assert.deepEqual(channelsFromHeader(bytes, '/d/x.csv'), expected, `${name}: the same as python-backend/services/csv_source.py makes of it (csvForms.json). ${FIX}`);
+    }
+});
+
+test('a log slower than a row a second is a table, whichever way it writes the time', () => {
+    for (const [first, second] of [['2026-01-01 00:00', '2026-01-01 00:01'], ['23:59:59', '00:00:09'], ['2026-01-01', '2026-01-02']]) {
+        assert.deepEqual(probe(`time,x\n${first},1\n${second},2\n`), { table: true }, FIX);
+    }
+});
+
 test('times rounded as they were written are still even, and name no rate', () => {
     assert.deepEqual(probe(signal(300, 48_000, at => (at / 48_000).toFixed(6))), { channels: 2 }, FIX);
     assert.deepEqual(probe(signal(300, 48_000, at => (at / 48_000).toFixed(5))), { channels: 2 }, FIX);
@@ -29,13 +47,12 @@ test('times rounded as they were written are still even, and name no rate', () =
 test('a CSV of values is a table: names, dates, uneven or repeated numbers in the first column, or words in another', () => {
     for (const text of [
         'filename,score\na.wav,0.1\nb.wav,0.4\n',
-        'time,x\n2026-01-01 00:00:00,1\n2026-01-01 00:00:01,2\n',
         'score,rpm\n0.1,900\n0.9,900\n0.2,1200\n',
         'rpm,score\n900,0.1\n900,0.2\n1200,0.4\n',
         'rpm,score\n900,0.1\n1200,0.2\n3000,0.4\n3100,0.4\n',
         'eps,loss\n1e-4,0.8\n1e-3,0.4\n1e-2,0.2\n', 'eps,loss\n1e-3,1\n2e-3,2\n5e-3,3\n1e-2,4\n',
         'time,x\n0,1\n1,na\n2,off\n', 'id,file\n1,a.wav\n2,b.wav\n3,c.wav\n',
-        'time\n0\n1\n2\n', 'a;b\n0;1\n1;2\n', 'time,x\n0,1\n', 'time,x\n0,\n1,\n', '',
+        'time\n0\n1\n2\n', 'time,x\n0,1\n', 'time,x\n0,\n1,\n', '',
     ]) assert.deepEqual(probe(text), { table: true }, `${JSON.stringify(text)}. ${FIX}`);
 });
 
