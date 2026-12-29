@@ -10,7 +10,7 @@ import { SPECTRUM_HEIGHT_MAX, SPECTRUM_HEIGHT_MIN, type LayoutChange, type Layou
 import { syncPanelToggle, syncSpectrumMaximize } from './panelCollapse';
 
 /** The tracks keep this much of the pane however tall the spectrum is made. */
-const TRACKS_MIN_VISIBLE = 120;
+export const TRACKS_MIN_VISIBLE = 120;
 
 export interface PageLayoutDeps {
     document: Document;
