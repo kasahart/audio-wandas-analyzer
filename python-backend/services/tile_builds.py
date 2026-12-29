@@ -20,12 +20,15 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
-from typing import NotRequired, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from services.backend_errors import InputError
 from services.tile_store import TileStore, asked_of, source_of
 from services.tracks_answers import XScale
 from services.worker_processes import run_each
+
+if TYPE_CHECKING:
+    from typing_extensions import NotRequired
 
 #: Processes the rest is made with unless the host names a number: half the cores, so the screen stays usable.
 DEFAULT_JOBS = max(1, min(4, (os.cpu_count() or 2) // 2))

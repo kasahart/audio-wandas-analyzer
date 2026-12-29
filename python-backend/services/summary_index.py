@@ -335,8 +335,9 @@ class Row(TypedDict):
 
 def _damaged(error: sqlite3.DatabaseError) -> bool:
     """Whether the file itself is at fault: not a database, or cut short or overwritten in places."""
-    # The extended code holds the kind of error in its lowest byte. A locked file, or one not writable, is no damage.
-    return (getattr(error, "sqlite_errorcode", 0) & 0xFF) in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+    # Told by the class, as Python 3.10 has no error code: these two are DatabaseError itself, and a locked file, or
+    # one not writable, is one of its subclasses.
+    return type(error) is sqlite3.DatabaseError
 
 
 class SummaryIndex:
@@ -374,9 +375,10 @@ class SummaryIndex:
         try:
             return step(self._db)
         except sqlite3.DatabaseError as error:
-            if getattr(error, "sqlite_errorcode", 0) == sqlite3.SQLITE_READONLY_DBMOVED:
+            if "readonly database" in str(error):
                 # Another connection made the file afresh meanwhile (a screen read the table during an update): on
-                # with the new file.
+                # with the new file. (Python 3.10 does not tell this from a file that may not be written, which only
+                # fails again below.)
                 self._db.close()
                 self._db = sqlite3.connect(self._file)
                 self._prepare()

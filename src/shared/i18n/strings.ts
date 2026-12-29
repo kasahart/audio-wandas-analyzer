@@ -1372,7 +1372,7 @@ export interface UiStrings {
     pyInterpreterNotFound: string;
     /** No candidate interpreter ran; {tried} lists each with why (pyCandidateNotFound, pyCandidateFailed). */
     pyNoInterpreterRuns: string;
-    /** As pyNoInterpreterRuns, where at least one ran but is older than {minimum} (listed as "Python 3.10.12"). */
+    /** As pyNoInterpreterRuns, where at least one ran but is older than {minimum} (listed as "Python 3.9.18"). */
     pyTooOld: string;
     pyCandidateNotFound: string;
     pyCandidateFailed: string;

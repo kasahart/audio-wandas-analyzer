@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -55,7 +55,7 @@ def _profile(file: Path) -> dict[str, object]:
 
 
 def _at(*parts: int) -> float:
-    return datetime(*parts, tzinfo=UTC).timestamp()  # type: ignore[arg-type]
+    return datetime(*parts, tzinfo=timezone.utc).timestamp()  # type: ignore[arg-type]
 
 
 def test_a_line_is_the_recordings_of_one_level_identity_in_the_order_of_their_names_times(tmp_path: Path) -> None:

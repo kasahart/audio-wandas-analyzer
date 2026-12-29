@@ -100,6 +100,42 @@ jobs:
           name: runtime-sharing-audit
           path: test-results/runtime-sharing.json
 
+  # 3.10 runs, but is not officially supported: 3.11 and later are (docs/developer-guide.md, section 2).
+  python-3-10:
+    name: pytest (Python 3.10, not officially supported)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install Linux runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libsndfile1
+      # Without constraints.txt, whose pins are for 3.11: the newest packages 3.10 can have, as a user's pip takes them.
+      - run: python -m venv .venv && .venv/bin/pip install -e ".[dev]"
+      # The exported batch bundle's tests run the compiled bundle.
+      - run: npm ci && npm run compile
+      # These four compare to the last bits of the pinned NumPy and SciPy. With the older ones 3.10 has (2.2, 1.15) they
+      # are up to 0.001 dB off, on Python 3.11 just the same.
+      - name: Run pytest
+        run: >-
+          .venv/bin/python -m pytest python-backend -n auto --dist worksteal --record-skips pytest-skips.json
+          --deselect python-backend/test_numpy_reference.py::test_the_difference_headline_is_the_notch_at_its_bin_with_its_unrounded_depth
+          --deselect python-backend/test_numpy_reference.py::test_every_value_of_the_difference_is_the_frames_unrounded_difference_bin_by_bin
+          --deselect python-backend/test_scan_timeline.py::test_a_scan_is_plain_wandas_on_the_frame_with_the_offset
+          --deselect python-backend/test_scan_timeline.py::test_the_reports_recipe_on_frames_with_their_offsets_gives_the_numbers_of_the_comparison
+      - name: No test skipped that scripts/test-skip-allowlist.json does not list
+        run: node scripts/test-skips.mjs check pytest=pytest-skips.json
+
   # The UI tests run in two halves at the same time: in one job they were the last to finish in nearly every run.
   test-ui-part:
     name: test:ui part ${{ matrix.part }}

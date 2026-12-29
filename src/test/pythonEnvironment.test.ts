@@ -1380,15 +1380,15 @@ test('when no candidate runs, one message names every candidate with why it fail
 
 test('a Python older than the backend needs is named with both versions and gets nothing installed', async () => {
     const root = makeWorkspace();
-    const { spawned, spawnImpl } = fakeSpawn({ python3: { tooOld: '3.10.12' } });
+    const { spawned, spawnImpl } = fakeSpawn({ python3: { tooOld: '3.9.18' } });
     const { pythonEnvironment, warningMessages, warningButtons, errorMessages, restore } = loadPythonEnvironmentModule({ platform: 'linux', workspaceFolderRoot: root, spawnImpl });
     const item = statusItem();
     try {
         assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies(pythonEnvironment.getPythonCandidates(), item as never), false);
         await settle();
-        assert.deepEqual(warningMessages, ['WaveGaze Audio Analyzer needs Python 3.11 or later. Tried: python3 (Python 3.10.12); python (not found). Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.']);
+        assert.deepEqual(warningMessages, ['WaveGaze Audio Analyzer needs Python 3.10 or later. Tried: python3 (Python 3.9.18); python (not found). Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.']);
         assert.deepEqual(warningButtons, [['Select Environment', 'Try Browser Version', 'Show Log']], 'no Install, and no .venv, which would be made with the same Python');
-        assert.equal(item.tooltip, 'Python 3.11 or later is needed. Click to select an environment.');
+        assert.equal(item.tooltip, 'Python 3.10 or later is needed. Click to select an environment.');
         assert.deepEqual(errorMessages, []);
         assert.deepEqual(spawned.map(start => start.command), ['python3', 'python'], 'the next interpreter is tried');
     } finally {
@@ -1425,9 +1425,9 @@ test('the dependency check stops at an old version before it imports anything, a
     assert.ok(python, 'a Python interpreter (AGENTS.md section 3)');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { spawnSync } = require('node:child_process') as typeof import('node:child_process');
-    const run = spawnSync(python.command, [...python.args, '-c', `import sys\nsys.version_info = (3, 10, 12, 'final', 0)\nsys.modules['importlib'] = None\n${script}`], { encoding: 'utf8' });
+    const run = spawnSync(python.command, [...python.args, '-c', `import sys\nsys.version_info = (3, 9, 18, 'final', 0)\nsys.modules['importlib'] = None\n${script}`], { encoding: 'utf8' });
     assert.equal(run.status, 0, run.stderr);
-    assert.deepEqual(JSON.parse(run.stdout), { tooOld: '3.10.12' });
+    assert.deepEqual(JSON.parse(run.stdout), { tooOld: '3.9.18' });
 });
 
 test('a module lying in the temporary folder is not the one a setup command imports', async (t) => {

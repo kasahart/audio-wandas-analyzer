@@ -4,7 +4,7 @@ import math
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Literal, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Literal, TypedDict
 
 import numpy as np
 import wandas as wd
@@ -19,6 +19,9 @@ from services.calibration_profile import (
     source_channel_peaks,
 )
 from services.perf import perf_log
+
+if TYPE_CHECKING:
+    from typing_extensions import NotRequired
 
 SPECTROGRAM_TIME_BIN_LIMIT = 720
 # Cursor-spectrum display budget per channel: a row of up to this many FFT bins (n_fft <= 2048, the auto

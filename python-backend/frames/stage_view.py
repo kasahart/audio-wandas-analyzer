@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import inspect
 from dataclasses import dataclass, fields, replace
-from typing import Any, Literal, NotRequired, TypedDict, TypeGuard
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, TypeGuard
 
 import numpy as np
 from wandas.frames import (
@@ -32,6 +32,9 @@ from wandas.frames import (
 from wandas.frames.segments import ChannelFrameSegments
 
 from frames import analysis_spec as spec
+
+if TYPE_CHECKING:
+    from typing_extensions import NotRequired
 
 #: Operations whose ChannelFrame is a metric over time, drawn as its own values however long it is, and
 #: the unit of those values: wandas keeps the input channel's unit on them (rms_trend's is right: its own).

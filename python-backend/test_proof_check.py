@@ -164,7 +164,8 @@ def test_the_discovery_names_tests_as_pytest_collects_them() -> None:
 
 def test_every_checker_script_is_under_the_same_ruff_and_pyright_commands() -> None:
     # Ruff runs on the paths verify.mjs gives it; pyright on pyproject.toml's include.
-    import tomllib
+    # Python 3.10 has no tomllib; pytest brings tomli there.
+    tomllib = importlib.import_module("tomllib" if sys.version_info >= (3, 11) else "tomli")
 
     root = SCRIPT.parents[1]
     verify = (root / "scripts" / "verify.mjs").read_text(encoding="utf-8")

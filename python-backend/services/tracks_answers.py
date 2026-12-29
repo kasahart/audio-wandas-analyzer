@@ -24,7 +24,7 @@ import hashlib
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from typing import Literal, NotRequired, TypedDict, TypeVar, cast
+from typing import TYPE_CHECKING, Literal, TypedDict, TypeVar, cast
 
 import numpy as np
 
@@ -33,6 +33,9 @@ from frames.level_identity import LevelIdentity, level_identity
 from frames.level_spread import LevelSpread
 from frames.stage_view import floored_db
 from services.answer_store import EXTENTS, STORE
+
+if TYPE_CHECKING:
+    from typing_extensions import NotRequired
 
 XScale = Literal["log", "linear"]
 

@@ -49,7 +49,7 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0â
 
 | | Browser | VS Code |
 | --- | --- | --- |
-| Setup | None: open the page | Python 3.11+ |
+| Setup | None: open the page | Python 3.11+ (3.10 also runs, without official support) |
 | Files | Short files (see [Browser limits](#browser-limits)) | Large and long files |
 | Calibration | Not available | Available |
 | Trend over months | Not available | Available |
@@ -57,7 +57,7 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0â
 
 ## Get started in VS Code
 
-1. Install [Python 3.11+](https://www.python.org/downloads/) and this extension.
+1. Install [Python 3.11+](https://www.python.org/downloads/) and this extension. Python 3.10 also runs, but is not officially supported: some of its packages no longer get security fixes.
 2. Right-click an audio file or folder in the Explorer and choose **Analyze with Audio Analyzer**.
 3. If the Python packages are missing, choose **Create Environment (about 570 MB)**. The extension makes one Python environment in its own storage, once, and uses it for every folder. Uninstalling the extension leaves it there. To remove it, delete the folder named `python-env`; the setting `audioWandasAnalyzer.pythonCommand` shows where it is while this environment is selected.
 

@@ -20,10 +20,13 @@ import json
 import re
 import sys
 from pathlib import Path
-from typing import Any, Literal, NotRequired, TypedDict, TypeVar
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, TypeVar
 
 from wandas.pipeline import RecipeParameterDescription, default_recipe_registry
 from wandas.pipeline.registry import RecipeOperation
+
+if TYPE_CHECKING:
+    from typing_extensions import NotRequired
 
 TS_TARGET = Path(__file__).parents[2] / "src" / "shared" / "recipe" / "generated" / "wandasOperations.ts"
 

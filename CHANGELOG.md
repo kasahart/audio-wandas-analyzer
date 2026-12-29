@@ -17,6 +17,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Japanese: one thing has one name. A track is taken off (外す), never deleted; サンプリング周波数, 書き出し and ブラウザー are written one way; Help names 囲んで拡大 and 追いかける as their buttons do (#1246).
 - **Compare 2 is a pale purple on dark themes and a deep purple on light ones**, on every screen. With red-green colour blindness (about 5 % of men) it could not be told from the base's blue (#1292).
 - The setting `audioWandasAnalyzer.pythonCommand` belongs to the computer: Settings Sync no longer copies it to others, and a remote window (SSH, WSL, container) takes it from the remote's settings (#1293).
+- Python 3.10 (Ubuntu 22.04) runs the app too. The packages installed into it, and then nothing worked. It is not officially supported: some of its packages no longer get security fixes, so take 3.11 or later where you can (#1369).
 
 **Removed**
 
@@ -38,7 +39,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).
 - Compare: a long recording's sound after a filter takes about a third less memory. One too long to be kept (over about 35 minutes at 48 kHz) is told at once: 60 minutes of stereo took 13 s and 6 GiB before it said so. Where the free memory is not enough for the steps of a long recording, Compare says so before it computes them (#1264).
 - VS Code: STFT settings that a long recording has no memory for are told before anything is computed. 60 minutes with 50 % overlap took 25 s and 9 GiB and then showed no spectrogram, or Python was killed. The waveform is drawn, and the row says which setting fits (#1220).
-- Python 3.10 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
+- Python 3.9 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
 - Before an install would replace a newer wandas with an older one, the message names the installed version and says so, and a separate environment is offered first (#1237).
 - Three dead ends of the Python setup are gone: on an Intel Mac pip no longer tries to compile numba, an environment without pip gets Python's own, and the setup log is readable on a Japanese Windows (#1238).
 - Updated to wandas 0.16.0 (#1227).

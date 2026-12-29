@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 import pytest
 
@@ -8,7 +8,7 @@ from services.recording_time import time_in_name
 
 
 def _at(*parts: int) -> float:
-    return datetime(*parts, tzinfo=UTC).timestamp()  # type: ignore[arg-type]
+    return datetime(*parts, tzinfo=timezone.utc).timestamp()  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
