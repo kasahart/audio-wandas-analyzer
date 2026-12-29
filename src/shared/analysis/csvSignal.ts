@@ -68,7 +68,7 @@ function unitsPerSecond(name: string): number {
 const isBlank = (cell: string): boolean => NO_VALUE.test(cell) || NOT_FINITE.test(cell);
 /** A unit of numbers that wandas would read as seconds: opening the file says so (_OTHER_TIME_UNIT of csv_source.py). */
 const OTHER_TIME_UNIT = /(?:^|[\s[(/_【])(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)[\s\]).】]*$/i;
-const NAMES_A_TIME = /time|sec|date|elapsed|経過|[時秒日]|^(?:t|[mμu]?s)(?![\p{L}\p{N}_])|[[(]\s*[mμu]?s\s*[\])]/iu;
+const NAMES_A_TIME = /time|sec|date|elapsed|zeit|temps|tiempo|経過|[時秒日]|^(?:t|[mμu]?s)(?![\p{L}\p{N}_])|[[(]\s*[mμu]?s\s*[\])]/iu;
 const namesATime = (cell: string): boolean => NAMES_A_TIME.test(cell.normalize('NFKC'));
 /** Whether opening the file says that the time's unit is another one, or in a row above one that names no time (_refuse_unit). */
 function unitRefused(names: readonly string[], above: readonly string[][]): boolean {
@@ -98,9 +98,15 @@ function firstRow(rows: readonly string[][], run: number): number {
     for (let at = run - 1; at >= 0; at--) {
         const [time, ...samples] = rows[at], timed = samples.length > 0 && isTime(time);
         if (!timed && (rows[at].length !== size || namesATime(time) || !samples.every(isSample))) break;
-        if (timed || (rows[at - 1]?.length === size && namesATime(rows[at - 1][0]))) start = at;
+        const belowNames = rows[at - 1]?.length === size && samples.some(isNumber);
+        if (timed || (belowNames && (isBlank(time) || !/[\p{L}\p{N}]/u.test(time) || namesATime(rows[at - 1][0])))) start = at;
     }
-    return start;
+    // Whatever the rows between: right below names that begin with the time's, numbers are the recording's.
+    const below = rows.slice(0, start).findIndex(([time, ...samples], at) => {
+        const [name, ...others] = rows[at - 1] ?? [''];
+        return samples.length === size - 1 && others.length === size - 1 && namesATime(name) && !others.some(isTime) && isTime(time) && samples.every(isNumber);
+    });
+    return below < 0 ? start : below;
 }
 /** Where the numbers begin, and how many of their rows have nothing but numbers: _layout of csv_source.py. */
 function numbersOf(rows: readonly string[][]): { first: number; whole: number } {

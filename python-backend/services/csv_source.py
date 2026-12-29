@@ -54,7 +54,7 @@ _OTHER_TIME_UNIT = re.compile(
 )
 
 _NAMES_A_TIME = re.compile(
-    r"time|sec|date|elapsed|経過|[時秒日]|^(?:t|[mμu]?s)\b|[\[(]\s*[mμu]?s\s*[\])]", re.IGNORECASE
+    r"time|sec|date|elapsed|zeit|temps|tiempo|経過|[時秒日]|^(?:t|[mμu]?s)\b|[\[(]\s*[mμu]?s\s*[\])]", re.IGNORECASE
 )
 
 
@@ -78,6 +78,11 @@ def _is_time(cell: str) -> bool:
 
 def _is_sample(cell: str) -> bool:
     return any(form.fullmatch(cell) for form in (_NUMBER, _NO_VALUE, _COMMA_NUMBER))
+
+
+def _is_blank(cell: str) -> bool:
+    """No value, or a mark for none (--, ***)."""
+    return _NO_VALUE.fullmatch(cell) is not None or not any(map(str.isalnum, cell))
 
 
 def _rows(text: io.TextIOBase, delimiter: str) -> Iterator[tuple[int, list[str]]]:
@@ -149,7 +154,8 @@ def _names_a_time(cell: str) -> bool:
 def _first_row(rows: list[list[str]], start: int) -> int:
     """Where the numbers begin, from the place of their longest run: a row above it is one of them too, not one of
     names, if it begins with a time (a word or a missing cell follows), or if only its time is damaged: numbers follow,
-    below another row of numbers or the name of the time."""
+    below another row of numbers, the name of the time, or, where the time is missing, any names. (A row of nothing
+    below the names is an empty row of units.)"""
     size, at = len(rows[start]), start
     while at > 0:
         cells = rows[at - 1]
@@ -157,8 +163,15 @@ def _first_row(rows: list[list[str]], start: int) -> int:
         if not timed and (len(cells) != size or _names_a_time(cells[0]) or not all(map(_is_sample, cells[1:]))):
             break
         at -= 1
-        if timed or (at > 0 and len(rows[at - 1]) == size and _names_a_time(rows[at - 1][0])):
+        below_names = at > 0 and len(rows[at - 1]) == size and any(map(_is_number, cells[1:]))
+        if timed or (below_names and (_is_blank(cells[0]) or _names_a_time(rows[at - 1][0]))):
             start = at
+    # Whatever the rows between: right below names that begin with the time's, numbers are the recording's.
+    for at in range(1, start):
+        (name, *others), (time, *samples) = rows[at - 1], rows[at]
+        named = _names_a_time(name) and not any(map(_is_time, others))
+        if named and len(others) == len(samples) == size - 1 and _is_time(time) and all(map(_is_number, samples)):
+            return at
     return start
 
 

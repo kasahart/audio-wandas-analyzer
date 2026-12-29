@@ -615,5 +615,59 @@
       ],
       "samples": 5
     }
+  },
+  {
+    "name": "no time in the first row, below names in another language",
+    "text": "Index;Kanal1\n;0.5\n0;1\n0.001;2\n0.002;3\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "empty-cells",
+      "line": 2,
+      "count": 1,
+      "column": "Index"
+    }
+  },
+  {
+    "name": "an empty row of units",
+    "text": "Time,CH1\n,\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a row of nothing among the first numbers",
+    "text": "time,x\n0,1\n,\n0.002,3\n0.003,4\n0.004,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "empty-cells",
+      "line": 3,
+      "count": 2,
+      "column": "time"
+    }
+  },
+  {
+    "name": "a damaged row among the first numbers",
+    "text": "time,x\n0,1\n--,***\n0.002,3\n0.003,4\n0.004,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 3,
+      "value": "--"
+    }
   }
 ]
