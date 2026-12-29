@@ -160,6 +160,18 @@ test('a recording refused for the memory says so, also while it is asked again, 
     assert.deepEqual(draw(), said, `the pause over. ${rule}`);
     assert.equal(stages.ensure(spec, ['/long.wav']), true, 'asked again after the pause: it may have room');
     assert.deepEqual(draw(), said, `asked again. ${rule}`);
+    // Another outcome takes its place: a passing failure is waited for again.
+    answer({ ok: false, reason: 'OSError: busy' });
+    assert.deepEqual(draw(), ['failed', now + FAILED_RETRY_MS, 'OSError: busy', null]);
+    now += FAILED_RETRY_MS;
+    stages.ensure(spec, ['/long.wav']);
+    answer({ ok: false, reason: 'not enough memory', misfit: 'no-memory' });
+    assert.deepEqual(draw(), said, rule);
+    // Not drawn for a while (another step, or the recording taken out), back within the pause: asked for anew at once.
+    stages.drawing();
+    stages.drawing();
+    assert.deepEqual(draw(), ['missing', undefined, undefined, undefined], `an old refusal is not said of a picture drawn anew. ${rule}`);
+    assert.equal(stages.ensure(spec, ['/long.wav']), true);
     answer({ ok: true, input: { id: 'v1' }, stage });
     assert.equal(draw()[0], 'ready', `there is room. ${rule}`);
     assert.equal(stages.failure(spec, '/long.wav'), undefined);

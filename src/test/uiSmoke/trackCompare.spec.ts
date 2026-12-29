@@ -1613,6 +1613,7 @@ test('recordings too long for the free memory say so, also while they are asked 
     await expect(message).toHaveText(said);
     // Asked again after the pause: the reason stays, over the retry and the next refusal.
     await expect.poll(async () => (await stageScans(page)).length, { timeout: 15_000 }).toBeGreaterThan(asked);
+    expect((await stageScans(page)).at(-1)?.stage).toBe('node-2');
     await expect(message).toHaveText(said);
     await refuse();
     await expect(message).toHaveText(said);

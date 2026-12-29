@@ -21,7 +21,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/common/hostRequests.ts#known': inLayer('requests on their way by id (which slot an answer is for)'),
     'src/webview/runtime/common/hostRequests.ts#current': inLayer('each slot\'s current request id'),
     'src/webview/runtime/compare/stageSource.ts#needed': inLayer('the keys of the specs read since the comparison last started to draw: whose answers the store never lets go'),
-    'src/webview/runtime/compare/stageSource.ts#refused': inLayer('the keys (the store\'s) of the answers last refused for the memory: asked again after the store\'s pause, but not waited for'),
+    'src/webview/runtime/compare/stageSource.ts#refused': inLayer('the keys (the store\'s) of the answers last refused for the memory: asked again after the store\'s pause, but not waited for, and whether the picture on show reads each'),
     'src/webview/runtime/common/regionPeak.ts#waiting': notAnswer('region peaks on their way by request id: the callback each answer goes to (the answers are kept in the store beside it)'),
     'src/webview/runtime/tracks/pageKeys.ts#held': notAnswer('the disposers of the key contexts, for the page\'s end'),
     'src/webview/runtime/tracks/spectrumRequestScheduler.ts#desired': notAnswer('the latest cursor-spectrum request wanted per track, not yet sent'),

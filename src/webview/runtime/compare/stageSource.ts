@@ -108,10 +108,11 @@ export function createStageSource(prefix: string, post: (message: CompareScanMes
     const requests = new HostRequests<{ key: string; spec: StageSpec; bases: ReadonlyMap<string, string> }>();
     let count = 0;
     /**
-     * The answers whose last outcome was a refusal for the memory (`no-memory`), by key and the spec it is of. Asked
-     * again after the pause (it may have room by then), but not waited for: the screen says why all the while.
+     * The answers whose last outcome was a refusal for the memory (`no-memory`), by key, and whether the
+     * picture on show reads it. Asked again after the pause (it may have room by then), but not waited for: the screen
+     * says why all the while.
      */
-    const refused = new Map<string, string>();
+    const refused = new Map<string, { key: AnswerKey; read: boolean }>();
     /**
      * What a file's picture for `spec` is of beyond the spec: the file's basis and, for a step measured against
      * another recording (the base slot's: `reference`), that recording's basis too: a new version or calibration of
@@ -122,14 +123,24 @@ export function createStageSource(prefix: string, post: (message: CompareScanMes
         return against ? JSON.stringify([basisOf(filePath), against, basisOf(against)]) : basisOf(filePath);
     };
     /** The key of a file's answer to `spec` under its basis now, read for the picture on show. */
-    const read = (spec: StageSpec, filePath: string, basis = basisFor(spec, filePath)): AnswerKey => { needed.add(spec.key); return fileKey(spec.key, filePath, basis); };
+    const read = (spec: StageSpec, filePath: string, basis = basisFor(spec, filePath)): AnswerKey => {
+        needed.add(spec.key);
+        const key = fileKey(spec.key, filePath, basis);
+        const refusal = refused.get(key.id);
+        if (refusal) refusal.read = true;
+        return key;
+    };
     const current = (spec: StageSpec, filePath: string): ScanResult | undefined => answers.value(read(spec, filePath));
     const stateOf = (spec: StageSpec, filePath: string) => answers.state(read(spec, filePath));
     const isRefused = (spec: StageSpec, filePath: string): boolean => refused.has(read(spec, filePath).id);
     return {
         drawing() {
-            // A refusal of a spec no longer drawn is let go: that spec waits for its answer when it is drawn again.
-            for (const [id, ask] of refused) if (!needed.has(ask)) refused.delete(id);
+            // A refusal the last picture did not read (another step, a recording taken out, an earlier version) is let
+            // go with its failure: it is asked for anew, and waited for, when it is drawn again.
+            for (const [id, refusal] of refused) {
+                if (!refusal.read) { refused.delete(id); answers.forget(refusal.key); }
+                refusal.read = false;
+            }
             needed = new Set();
         },
         ensure(spec, files) {
@@ -196,7 +207,7 @@ export function createStageSource(prefix: string, post: (message: CompareScanMes
             if (publication.type === 'compare-scan-result' && request && basis !== undefined) {
                 const { key, spec } = request.meta;
                 const answer = fileKey(key, publication.filePath, basis);
-                if (!publication.result.ok && publication.result.misfit === 'no-memory') refused.set(answer.id, key);
+                if (!publication.result.ok && publication.result.misfit === 'no-memory') refused.set(answer.id, { key: answer, read: true });
                 else refused.delete(answer.id);
                 // A step that cannot run on the file (failedStep) is its answer. A request that does not fit the file
                 // (lasting: a region past its end) fails the same way until the key changes, so it is not asked again;
