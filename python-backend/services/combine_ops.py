@@ -9,6 +9,13 @@ The rules are 第 1 節「答えを作る順序」 of the design:
 - the median is taken point by point; a point where any recording has no value (NaN) has none; an even count takes
   the mean of the two middle values; one recording is its own values (no median is taken);
 - the quartiles are linear (position = (count − 1) × p), none for fewer than three recordings, none where any lacks;
+- the line of a condition (a set of recordings) is their mean, point by point: of the dB values where they are
+  levels. A point where any recording has no value, or is silent (at the level floor), has none (``mean``);
+- how far a condition's recordings lie apart is their lowest and highest value at each point (``extremes``);
+- how far the difference of two conditions' means may move on measuring again is its 95 % interval, by Welch's
+  method (the two sets may spread differently and may be of different sizes): none where either set has fewer than
+  two recordings, or where either has no mean (``mean_difference_interval``). It takes the recordings of the two
+  sets to be independent: a caller whose sets share a recording asks for none;
 - a level Δ is the difference of the dB values, compare − base (never a Frame subtraction, which is of amplitudes);
 - a trend's usual is the median per point over the recordings that have a value there, none where fewer than three
   have one (``median_of_present``): a recording that lacks a band does not take that band's usual from the others;
@@ -30,6 +37,7 @@ import warnings
 from collections.abc import Sequence
 
 import numpy as np
+from scipy.special import stdtrit
 
 #: The design's level floor (第 1 節: NaN and −inf → −300 dB, +inf → +300 dB). The same value as
 #: analysis_spec.MIN_LEVEL_DB, which stage_view.floored_db uses when it reads a Frame.
@@ -73,6 +81,47 @@ def median_of_present(rows: Sequence[np.ndarray], least: int) -> np.ndarray:
         out = np.nanmedian(np.where(present, stacked, np.nan), axis=0)
     out[present.sum(axis=0) < least] = np.nan
     return out
+
+
+def _stacked(rows: Sequence[np.ndarray], silent: float | None) -> np.ndarray:
+    """``rows`` as one float64 array, a recording a row; a value at or under ``silent`` is no value (NaN)."""
+    if not rows:
+        raise ValueError("a mean of no recordings")
+    stacked = np.stack([np.asarray(row, dtype=np.float64) for row in rows])
+    if silent is not None:
+        stacked[stacked <= silent] = np.nan
+    return stacked
+
+
+def mean(rows: Sequence[np.ndarray], silent: float | None = None) -> np.ndarray:
+    """The recordings' point-by-point mean, float64: NaN where any has no value. ``silent``: the level at and under
+    which a recording has none (``FLOOR_DB`` for levels; one silent recording must not pull the mean to it)."""
+    return _stacked(rows, silent).mean(axis=0)
+
+
+def extremes(rows: Sequence[np.ndarray], silent: float | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """The recordings' lowest and highest value at each point, float64: NaN where any has no value (as ``mean``)."""
+    stacked = _stacked(rows, silent)
+    return stacked.min(axis=0), stacked.max(axis=0)
+
+
+def mean_difference_interval(
+    compare: Sequence[np.ndarray], base: Sequence[np.ndarray], silent: float | None = None
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """The two ends (low, high) of the 95 % interval of mean(compare) − mean(base) at each point, float64, by Welch's
+    method; None where either set has fewer than two recordings. NaN where either has no mean. Where no recording of
+    either set differs from its own set, both ends are the difference itself."""
+    ours, theirs = _stacked(compare, silent), _stacked(base, silent)
+    if len(ours) < 2 or len(theirs) < 2:
+        return None
+    delta = ours.mean(axis=0) - theirs.mean(axis=0)
+    a, b = ours.var(axis=0, ddof=1) / len(ours), theirs.var(axis=0, ddof=1) / len(theirs)
+    spread = a + b
+    with np.errstate(divide="ignore", invalid="ignore"):
+        freedom = spread**2 / (a**2 / (len(ours) - 1) + b**2 / (len(theirs) - 1))
+        half = np.where(spread > 0, stdtrit(freedom, 0.975) * np.sqrt(spread), 0.0)
+    half[np.isnan(spread)] = np.nan
+    return delta - half, delta + half
 
 
 def level_delta(compare: np.ndarray, base: np.ndarray) -> np.ndarray:
