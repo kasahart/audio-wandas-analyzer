@@ -146,25 +146,28 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
         void warmPythonBackend(pythonCommand);
     };
 
+    const analyzeFiles: AnalysisOrchestrator['analyzeFiles'] = async (filePaths, ...rest) => {
+        // Wait for the check (and any install the user accepts) so the backend never spawns without wandas.
+        // When the environment is not usable, the check has already shown its Install/Select prompt; each
+        // file becomes an error track saying so, as a backend that failed to start would. The track carries the
+        // file's current revision, or the panel would take it as stale and ask again without end.
+        if (!await preparePython(false)) {
+            const message = getStrings(vscode.env.language).analysisPythonNotReady;
+            return filePaths.map(filePath => ({
+                filePath, fileName: path.basename(filePath), sampleRateHz: 0, durationSeconds: 0, channelCount: 0,
+                sampleCount: 0, channels: [], analysisRevision: calibration.analysisRevision(filePath), error: message, pythonNotReady: true,
+            }));
+        }
+        const generation = preparationGeneration;
+        const results = await analysis.analyzeFiles(filePaths, ...rest);
+        // The interpreter was changed meanwhile, which stopped the backend: what failed is asked of the new one.
+        const failed = generation === preparationGeneration ? [] : results.filter(result => result.error).map(result => result.filePath);
+        if (!failed.length) { return results; }
+        const again = new Map((await analyzeFiles(failed, ...rest)).map(result => [result.filePath, result]));
+        return results.map(result => again.get(result.filePath) ?? result);
+    };
     const panelController = new PanelController(context, backend, {
-        analyzeFiles: async (...args) => {
-            // Wait for the check (and any install the user accepts) so the backend never spawns without wandas.
-            // When the environment is not usable, the check has already shown its Install/Select prompt; each
-            // file becomes an error track saying so, as a backend that failed to start would. The track carries the
-            // file's current revision, or the panel would take it as stale and ask again without end.
-            if (!await preparePython(false)) {
-                const message = getStrings(vscode.env.language).analysisPythonNotReady;
-                return args[0].map(filePath => ({
-                    filePath, fileName: path.basename(filePath), sampleRateHz: 0, durationSeconds: 0, channelCount: 0,
-                    sampleCount: 0, channels: [], analysisRevision: calibration.analysisRevision(filePath), error: message, pythonNotReady: true,
-                }));
-            }
-            const generation = preparationGeneration;
-            const results = await analysis.analyzeFiles(...args);
-            // The interpreter was changed meanwhile, which stopped the backend: what failed for it is asked again.
-            return generation === preparationGeneration ? results
-                : results.map(result => result.error ? { ...result, pythonNotReady: true as const } : result);
-        },
+        analyzeFiles,
         warmup: () => { void preparePython(false); },
     }, exports, calibration, pythonEnvironment);
 
