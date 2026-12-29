@@ -961,6 +961,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "endNorm": {
                     "type": "number"
+                },
+                "wavPath": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -968,13 +971,15 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "ExportWavLoopResult": {
             "type": "object",
             "required": [
-                "wavBase64",
                 "sampleRate",
                 "startSeconds",
                 "durationSeconds"
             ],
             "properties": {
                 "wavBase64": {
+                    "type": "string"
+                },
+                "wavPath": {
                     "type": "string"
                 },
                 "sampleRate": {
@@ -1016,6 +1021,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "highHz": {
                     "type": "number"
+                },
+                "wavPath": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -1023,13 +1031,15 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "BandAudioResult": {
             "type": "object",
             "required": [
-                "wavBase64",
                 "sampleRate",
                 "startSeconds",
                 "durationSeconds"
             ],
             "properties": {
                 "wavBase64": {
+                    "type": "string"
+                },
+                "wavPath": {
                     "type": "string"
                 },
                 "sampleRate": {
@@ -4906,10 +4916,12 @@ export interface ExportWavLoopPayload {
     filePath: string;
     startNorm: number;
     endNorm: number;
+    wavPath?: string;
 }
 
 export interface ExportWavLoopResult {
-    wavBase64: string;
+    wavBase64?: string;
+    wavPath?: string;
     sampleRate: number;
     startSeconds: number;
     durationSeconds: number;
@@ -4922,10 +4934,12 @@ export interface BandAudioPayload {
     endNorm: number;
     lowHz: number;
     highHz: number;
+    wavPath?: string;
 }
 
 export interface BandAudioResult {
-    wavBase64: string;
+    wavBase64?: string;
+    wavPath?: string;
     sampleRate: number;
     startSeconds: number;
     durationSeconds: number;

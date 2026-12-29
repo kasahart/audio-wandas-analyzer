@@ -81,7 +81,7 @@ import numpy as np
 # 物理単位付きフレーム（ch_units='Pa' で参照値 2e-5 が自動設定）
 frame = wd.from_numpy(signal_pa, sampling_rate=sr, ch_units=["Pa"])
 spl = frame.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
-print(f"Leq: {np.mean(spl.data):.1f} dB(A)")
+print(f"Leq: {10 * np.log10(np.mean(10 ** (spl.data / 10))):.1f} dB(A)")
 print(f"Lmax: {np.max(spl.data):.1f} dB(A)")
 ```
 
@@ -132,6 +132,7 @@ harmonic.describe()
 |--------|------|
 | `.band_pass_filter(low=100, high=5000)` | `.band_pass_filter(low_cutoff=100, high_cutoff=5000)` |
 | `.fft().a_weighting()` | `a_weighting()` は ChannelFrame にのみ適用可能 |
+| Leq を dB 値の算術平均で求める | エネルギー平均: `10 * np.log10(np.mean(10 ** (spl.data / 10)))` |
 | `normalize()` が RMS 正規化 | デフォルトはピーク正規化（`norm=inf`） |
 | カットオフをナイキスト以上に設定 | `cutoff < sampling_rate / 2` を確認 |
 | `loudness_zwst().plot()` を呼ぶ | `loudness_zwst` は NDArrayReal を返す。フレームではない |

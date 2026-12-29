@@ -188,9 +188,12 @@ function loadCalibrationStoreWith(vscodeMock: unknown): typeof import('../extens
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
     const originalLoad = NodeModule._load;
-    const modulePath = require.resolve('../extension/calibrationStore');
-    const cached = require.cache[modulePath];
-    delete require.cache[modulePath];
+    const kept = ['calibrationStore', 'notify'].map(name => {
+        const modulePath = require.resolve(`../extension/${name}`);
+        const cached = require.cache[modulePath];
+        delete require.cache[modulePath];
+        return { modulePath, cached };
+    });
     NodeModule._load = function(request, parent, isMain): unknown {
         if (request === 'vscode') return vscodeMock;
         return originalLoad.call(this, request, parent, isMain);
@@ -200,7 +203,7 @@ function loadCalibrationStoreWith(vscodeMock: unknown): typeof import('../extens
         return require('../extension/calibrationStore') as typeof import('../extension/calibrationStore');
     } finally {
         NodeModule._load = originalLoad;
-        if (cached) require.cache[modulePath] = cached; else delete require.cache[modulePath];
+        for (const { modulePath, cached } of kept) if (cached) require.cache[modulePath] = cached; else delete require.cache[modulePath];
     }
 }
 
@@ -745,6 +748,8 @@ test('the calibration command follows the panel in front, its live results and r
         } };
         return originalLoad.call(this, request, parent, isMain);
     };
+    // notify.ts may have been loaded by an earlier test with another vscode.
+    delete require.cache[require.resolve('../extension/notify')];
     let runtime: typeof import('../extension/calibrationPanelRuntime');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     try { runtime = require('../extension/calibrationPanelRuntime'); }

@@ -443,11 +443,11 @@
       "command": "export-wav-loop",
       "response": {
         "requestId": "export-wav-loop",
-        "sampleRate": 16000,
+        "wavPath": "/tmp/loop.wav",
         "startSeconds": 0.5,
         "durationSeconds": 1.0
       },
-      "violation": "wavBase64"
+      "violation": "sampleRate"
     },
     {
       "command": "release-track-detail",

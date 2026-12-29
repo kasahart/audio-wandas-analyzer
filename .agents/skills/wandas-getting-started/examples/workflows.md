@@ -34,10 +34,10 @@ sensor.plot(title="Vibration Waveform")
 import numpy as np
 import wandas as wd
 
-# 80 dB SPL の 440 Hz 正弦波
-amplitude = 2e-5 * 10**(80/20)
-t = np.linspace(0, 1, 16000)
-signal_pa = amplitude * np.sin(2 * np.pi * 440 * t)
+# 80 dB SPL の 1 kHz 正弦波（1 kHz は A 特性の補正が 0 dB）
+amplitude = 2e-5 * 10**(80/20) * np.sqrt(2)  # 80 dB は実効値のレベル
+t = np.arange(2 * 16000) / 16000
+signal_pa = amplitude * np.sin(2 * np.pi * 1000 * t)
 
 # ch_units=['Pa'] で参照値 2e-5 Pa が自動設定される
 frame = wd.from_numpy(
@@ -47,7 +47,8 @@ frame = wd.from_numpy(
 )
 
 spl = frame.sound_level("A", "Fast", dB=True)
-print(f"SPL: {np.mean(spl.data):.1f} dB(A)")  # ~80 dB(A)
+steady = spl.data[..., 16000:]  # 時定数 Fast の立ち上がりを除く
+print(f"Leq: {10 * np.log10(np.mean(10 ** (steady / 10))):.1f} dB(A)")  # 80.0 dB(A)
 ```
 
 **物理単位と参照値:**
@@ -55,8 +56,7 @@ print(f"SPL: {np.mean(spl.data):.1f} dB(A)")  # ~80 dB(A)
 | `ch_units` | 物理量 | 参照値 | 用途 |
 |-----------|--------|--------|------|
 | `"Pa"` | 音圧 | 2e-5 Pa | 騒音・音響 |
-| `"m/s²"` | 加速度 | 1e-6 m/s² | 振動計測 |
-| `"V"` | 電圧 | 1 V | 電気信号 |
+| `"m/s²"`, `"V"` など | 加速度、電圧など | 1 | 別の参照値は `.with_calibration([wd.ChannelCalibration(unit="m/s²", ref=1e-6)])` |
 
 ## Recipe 4: テスト信号を生成する
 

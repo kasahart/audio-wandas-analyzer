@@ -609,13 +609,21 @@ DEFINITIONS: dict[str, Schema] = {
     "ExportWavLoopPayload": {
         "type": "object",
         "required": ["filePath", "startNorm", "endNorm"],
-        "properties": {"filePath": {"type": "string"}, "startNorm": _NUMBER, "endNorm": _NUMBER},
+        "properties": {
+            "filePath": {"type": "string"},
+            "startNorm": _NUMBER,
+            "endNorm": _NUMBER,
+            "wavPath": {"type": "string"},
+        },
     },
+    # A sound is a file when the host names one to write (``wavPath``, echoed): VS Code, where a long one as text would
+    # be more than Node's longest string. Without it the WAV is in the answer (``wavBase64``): the browser version.
     "ExportWavLoopResult": {
         "type": "object",
-        "required": ["wavBase64", "sampleRate", "startSeconds", "durationSeconds"],
+        "required": ["sampleRate", "startSeconds", "durationSeconds"],
         "properties": {
             "wavBase64": {"type": "string"},
+            "wavPath": {"type": "string"},
             "sampleRate": {"type": "integer"},
             "startSeconds": _NUMBER,
             "durationSeconds": _NUMBER,
@@ -632,13 +640,16 @@ DEFINITIONS: dict[str, Schema] = {
             "endNorm": _NUMBER,
             "lowHz": _NUMBER,
             "highHz": _NUMBER,
+            "wavPath": {"type": "string"},
         },
     },
+    # ``wavBase64`` or ``wavPath``, as for ExportWavLoopResult.
     "BandAudioResult": {
         "type": "object",
-        "required": ["wavBase64", "sampleRate", "startSeconds", "durationSeconds"],
+        "required": ["sampleRate", "startSeconds", "durationSeconds"],
         "properties": {
             "wavBase64": {"type": "string"},
+            "wavPath": {"type": "string"},
             "sampleRate": {"type": "integer"},
             "startSeconds": _NUMBER,
             "durationSeconds": _NUMBER,

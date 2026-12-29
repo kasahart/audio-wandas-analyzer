@@ -1,9 +1,10 @@
 /**
  * The sound of a stretch of a recording through one frequency band (the band picked on the cursor spectrum, which
  * every ▶ then plays through). wandas filters it in the backend ('request-band-audio', AnalysisService.band_audio);
- * this module only asks for it, keeps the last clip of each recording and turns it into a URL an <audio> element plays.
+ * this module only asks for it, keeps the last clip of each recording and has a URL an
+ * <audio> element plays: of the host's file (VS Code), or of the bytes in the answer (the browser version).
  */
-import type { BandAudioRequest } from '../../../shared/utils/audioTarget';
+import type { BandAudioRelease, BandAudioRequest } from '../../../shared/utils/audioTarget';
 import { pageRequestId } from '../../answers/requestIds';
 
 /** The band listened to through: its edges in Hz, low then high. */
@@ -51,15 +52,44 @@ export const bandText = (band: ListenBand): string => {
 };
 
 export function createBandAudio(
-    post: (message: BandAudioRequest) => void,
+    post: (message: BandAudioRequest | BandAudioRelease) => void,
     toUrl: (wavBase64: string) => string,
     revoke: (url: string) => void,
+    /** Whether an element still plays that address: a clip let go sounds on until the next one is here. */
+    sounding: (url: string) => boolean,
+    /** Runs that a little later. */
+    later: (run: () => void) => void = run => { setTimeout(run, 1000); },
 ): BandAudio {
     /** The last clip of each recording, by what it was asked of. */
     const kept = new Map<string, { key: string; clip: Promise<BandClip> }>();
+    /** Each clip whose sound is the host's file, by its URL: the request to name when it is let go, and whether it is. */
+    const ofHost = new Map<string, { requestId: string; leaving: boolean }>();
+    let looksAgain = false;
+    /**
+     * (An element reads the host's file as it plays, where a blob: address revoked plays on: the file goes once none does.
+     * While one still does this looks again, for the sound may end or stop with nothing asked for after it.)
+     */
+    const sweep = (): void => {
+        let held = false;
+        for (const [url, { requestId, leaving }] of ofHost) {
+            if (!leaving) continue;
+            if (sounding(url)) { held = true; continue; }
+            ofHost.delete(url);
+            post({ type: 'release-band-audio', requestId });
+        }
+        if (!held || looksAgain) return;
+        looksAgain = true;
+        later(() => { looksAgain = false; sweep(); });
+    };
+    const letGo = (url: string): void => {
+        const file = ofHost.get(url);
+        if (!file) { revoke(url); return; }
+        file.leaving = true;
+        sweep();
+    };
     const waiting = new Map<string, { resolve: (clip: BandClip) => void; reject: (error: Error) => void }>();
     const forget = (entry: { clip: Promise<BandClip> } | undefined): void => {
-        entry?.clip.then(clip => revoke(clip.url), () => undefined);
+        entry?.clip.then(clip => letGo(clip.url), () => undefined);
     };
     return {
         clip(ask) {
@@ -67,6 +97,7 @@ export function createBandAudio(
             const before = kept.get(ask.filePath);
             if (before?.key === key) return before.clip;
             forget(before);
+            sweep();
             const requestId = pageRequestId(PREFIX);
             const clip = new Promise<BandClip>((resolve, reject) => waiting.set(requestId, { resolve, reject }));
             // A failed clip is not kept: the next press asks again.
@@ -83,10 +114,16 @@ export function createBandAudio(
             if (typeof requestId !== 'string' || !requestId.startsWith(`${PREFIX}-`)) return false;
             const done = waiting.get(requestId);
             waiting.delete(requestId);
-            if (!done) return true;
-            const made = message as { type: string; wavBase64?: unknown; startSeconds?: unknown; durationSeconds?: unknown; error?: unknown };
-            if (message.type === 'band-audio-result' && typeof made.wavBase64 === 'string' && typeof made.startSeconds === 'number' && typeof made.durationSeconds === 'number') {
-                done.resolve({ url: toUrl(made.wavBase64), startSeconds: made.startSeconds, durationSeconds: made.durationSeconds });
+            const made = message as { type: string; wavBase64?: unknown; url?: unknown; startSeconds?: unknown; durationSeconds?: unknown; error?: unknown };
+            const { url: file, wavBase64: text } = made;
+            if (!done) {
+                // Nobody waits for it any more (cleared meanwhile).
+                if (typeof file === 'string') post({ type: 'release-band-audio', requestId });
+                return true;
+            }
+            if (message.type === 'band-audio-result' && typeof made.startSeconds === 'number' && typeof made.durationSeconds === 'number' && (typeof file === 'string' || typeof text === 'string')) {
+                if (typeof file === 'string') ofHost.set(file, { requestId, leaving: false });
+                done.resolve({ url: typeof file === 'string' ? file : toUrl(text as string), startSeconds: made.startSeconds, durationSeconds: made.durationSeconds });
             } else {
                 done.reject(new Error(typeof made.error === 'string' ? made.error : 'band-audio failed'));
             }
@@ -105,7 +142,14 @@ export function createBandAudio(
     };
 }
 
-/** A WAV sent as base64, as a blob: URL an <audio> element plays (the Webview's CSP lets media come from blob:). */
+/**
+ * Whether an audio element of the page plays that address (the tracks' own and the tiles', which add `#t=` to start inside
+ * it). One that stopped keeps the address of a clip, and is given another before it plays again.
+ */
+export const soundsIn = (document: Document) => (url: string): boolean =>
+    [...document.querySelectorAll('audio')].some(audio => !audio.paused && audio.getAttribute('src')?.split('#')[0] === url);
+
+/** A WAV sent as base64 (the browser version), as a blob: URL an <audio> element plays (the Webview's CSP lets media come from blob:). */
 export function wavUrl(wavBase64: string): string {
     const bytes = Uint8Array.from(atob(wavBase64), char => char.charCodeAt(0));
     return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
