@@ -1545,7 +1545,7 @@ test('a region past the end of the compared recording leaves its line out, says 
     await page.evaluate(({ request, spectrum, files, compared }) => {
         for (const filePath of request.filePaths) {
             const file = files.find(item => item.filePath === filePath)!;
-            const result = filePath === compared ? { ok: false, reason: 'region ends after the file (5.000 s)', lasting: true } : { ...file.result, stage: spectrum };
+            const result = filePath === compared ? { ok: false, reason: 'region ends after the file (5.000 s)', misfit: 'too-short', lasting: true } : { ...file.result, stage: spectrum };
             window.postMessage({ type: 'compare-scan-result', requestId: request.requestId, filePath, result }, '*');
         }
         window.postMessage({ type: 'compare-scan-done', requestId: request.requestId }, '*');
@@ -1559,7 +1559,7 @@ test('a region past the end of the compared recording leaves its line out, says 
     const legend = page.locator('[data-stage-legend] .compare-legend-item');
     // The base's heading waits for nothing; the compared recording's name says why it has no line.
     await expect(legend.first()).not.toContainText(STR.dsBaseNoIdentity.split('{n}')[1].trim());
-    await expect(legend.filter({ hasText: path.basename(compared) })).toContainText(STR.stageLeftFailed.trim());
+    await expect(legend.filter({ hasText: path.basename(compared) })).toContainText(STR.stageLeftFailedWhy.replace('{why}', STR.stageTooShort).trim());
     // A standing failure is an answer: the headline keeps the region.
     await expect(page.locator('[data-stage-headline]')).toContainText(`${STR.stepRegion} 0.50–1.50 s`);
 });

@@ -158,8 +158,8 @@ export interface EntryScreenDeps {
     openFiles(filePaths: string[], comparison: CompareData): void;
     /** New results or conditions while the comparison is open, so it can redraw. */
     compareChanged?(): void;
-    /** The files the table is narrowed to (`narrowed()`) changed. */
-    narrowedChanged?(): void;
+    /** `narrowedChanged`: the files the table is narrowed to (`narrowed()`) changed. `showTable`: what was pressed over another arrangement opens in the table. */
+    narrowedChanged?(): void; showTable?(): void;
     /** The table was drawn again: its rows, their order or the row picked may have changed (the tile view follows). */
     painted?(): void;
     /** How many tiles the tile view shows in a row while it is open (the arrow keys then move among tiles); null: the table is shown. */
@@ -1567,7 +1567,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const actions: Record<string, (target: HTMLElement) => void> = {
         'entry-filters-clear': () => { choose({ mode: 'all', filters: [], tracksOnly: false }, true); query<HTMLElement>('[data-entry-table]').focus({ preventScroll: true }); },
         'entry-list-width': target => deps.setListWidth?.(Number(target.dataset.width)),
-        'entry-view-unmatched': () => choose({ mode: chosen.mode === 'unmatched' ? 'all' : 'unmatched' }, true),
+        'entry-view-unmatched': () => { const open = chosen.mode === 'unmatched' && conditions.inspect().stop === 'table'; choose({ mode: open ? 'all' : 'unmatched' }, true); if (!open) deps.showTable?.(); },
         'entry-view-excluded': () => choose({ mode: chosen.mode === 'excluded' ? 'all' : 'excluded' }, true),
         'entry-probe-cancel': () => cancelProbe(),
         'entry-export-csv': exportCsv,

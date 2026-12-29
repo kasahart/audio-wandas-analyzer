@@ -232,6 +232,8 @@ export interface UiStrings {
     /** The entry CSV's column of what the base group left out of its set, with why. */
     entryCsvGroupLeft: string;
     entrySourceGone: string;
+    /** A browser's read of a file that was written, moved or taken away after it was opened. */
+    browserFileChanged: string;
     entryFolderLevel: string;
     comparePlay: string;
     stepNeedBelow: string;
@@ -439,6 +441,12 @@ export interface UiStrings {
     dsReasonRepeated: string;
     dsReasonNoRow: string;
     dsReasonUnreadable: string;
+    /** Why a recording could not be read, where the host's text is one the app knows (fileFaults.ts). */
+    faultHeader: string;
+    faultEmpty: string;
+    faultGone: string;
+    faultPermission: string;
+    faultChanged: string;
     dsReasonTable: string;
     dsReasonTableDetail: string;
     dsCsvRow: string;
@@ -546,6 +554,7 @@ export interface UiStrings {
     stageLeftOtherReference: string;
     /** After the name of a recording drawn on no line because it could not be computed (a region past its end). */
     stageLeftFailed: string;
+    stageLeftFailedWhy: string;
     /** The comparison panel when no recording could be computed for the step (each failed for good). */
     stageNothingComputed: string;
     stageNothingComputedWhy: string;
@@ -1149,6 +1158,8 @@ export interface UiStrings {
     trendNoteUntimed: string;
     trendNoteSilent: string;
     trendNoteFailed: string;
+    trendFailures: string;
+    trendFailuresMore: string;
     trendNoteSourceChanged: string;
     trendNoteInvalid: string;
     trendNoteBandsDiffer: string;
@@ -1543,7 +1554,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserCleared: 'Worker cleared; audio memory released. Add short files.',
         browserRemoved: 'All tracks removed; audio memory released. Add short files.',
         browserExported: 'Selected regions exported as WAV.',
-        browserFolderOpened: 'Opened a folder with {count} readable files. Give files a role (0–3 on a row) or click ☐ on a row to show them as tracks.',
+        browserFolderOpened: 'Opened a folder with {count} audio or CSV files. Give files a role (0–3 on a row) or click ☐ on a row to show them as tracks.',
         browserDropNoWav: 'Drop audio or CSV files to add them as tracks; use Open Folder for folders.',
         browserUnavailable: 'Only in the VS Code version: not available in the browser.',
 
@@ -1649,6 +1660,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trackNoAudio: 'No playback: this track has no decoded audio.',
         entryCsvGroupLeft: 'Base group left out',
         entrySourceGone: 'The file is no longer listed',
+        browserFileChanged: 'The file was changed, moved or deleted after it was opened: open it again.',
         entryFolderLevel: 'Folder {n}',
         comparePlay: 'Play',
         stepNeedBelow: 'Must be below {max}',
@@ -1842,6 +1854,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonRepeated: 'Repeated, not used',
         dsReasonNoRow: 'No CSV row',
         dsReasonUnreadable: 'Unreadable',
+        faultHeader: 'Its start is damaged, or it is not the format its extension says.',
+        faultEmpty: 'The file is empty (0 bytes).',
+        faultGone: 'The file is no longer there (moved or deleted).',
+        faultPermission: 'There is no permission to read the file.',
+        faultChanged: 'The file was changed while it was read.',
         dsReasonTable: 'A table of values',
         dsReasonTableDetail: 'A CSV recording has evenly spaced times in seconds in its first column and numbers in every other one. To use these values: Add, then "A CSV of values".',
         dsCsvRow: 'CSV row {n}',
@@ -1934,6 +1951,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageFigureTooLarge: '— too large to draw: {n}',
         stageLeftOtherReference: ' (not drawn: another unit or reference)',
         stageLeftFailed: ' (not drawn: could not be computed)',
+        stageLeftFailedWhy: ' (not drawn: {why})',
         stageNothingComputed: 'No recording could be computed here',
         stageNothingComputedWhy: 'No recording could be computed here: {why}',
         stageRegionEnd: 'the region is past the end of the recording',
@@ -2461,6 +2479,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendNoteUntimed: '{n} with no time in the name',
         trendNoteSilent: '{n} with a silent channel',
         trendNoteFailed: '{n} failed',
+        trendFailures: 'What failed, and why',
+        trendFailuresMore: '{n} more',
         trendNoteSourceChanged: '{n} with a calibration of other content',
         trendNoteInvalid: '{n} with a calibration that cannot be applied',
         trendNoteBandsDiffer: '{n} whose 1/3-octave bands differ: band picture not drawn',
@@ -2828,7 +2848,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserCleared: 'Workerを終了し、音声メモリを解放しました。短いファイルを追加できます。',
         browserRemoved: '全トラックを削除し、音声メモリを解放しました。',
         browserExported: '選択区間を WAV で書き出しました。',
-        browserFolderOpened: '読み込めるファイルを{count}件含むフォルダを開きました。行の 0〜3 で役割を付けるか、行の ☐ でトラックとして表示します。',
+        browserFolderOpened: '音声か CSV のファイルを{count}件含むフォルダを開きました。行の 0〜3 で役割を付けるか、行の ☐ でトラックとして表示します。',
         browserDropNoWav: 'ドロップできるのは音声ファイルとCSVです。フォルダは「フォルダを開く」から開いてください。',
         browserUnavailable: 'VS Code 版だけの機能です（ブラウザ版では使えません）。',
 
@@ -2934,6 +2954,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trackNoAudio: '再生できません: このトラックには復号済みの音声がありません',
         entryCsvGroupLeft: '基準群から除外',
         entrySourceGone: 'ファイルが一覧から外れました',
+        browserFileChanged: '開いたあとで、ファイルが書き換えられたか、移動・削除されました。もう一度開いてください。',
         entryFolderLevel: 'フォルダ階層{n}',
         comparePlay: '再生',
         stepNeedBelow: '{max} 未満にしてください',
@@ -3127,6 +3148,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonRepeated: '重複で不採用',
         dsReasonNoRow: '属性なし',
         dsReasonUnreadable: '読めない',
+        faultHeader: '先頭が壊れているか、拡張子と違う形式です。',
+        faultEmpty: '空のファイルです（0 バイト）。',
+        faultGone: 'ファイルが見つかりません（移動か削除されています）。',
+        faultPermission: 'ファイルを読む権限がありません。',
+        faultChanged: '読んでいる間にファイルが書き換えられました。',
         dsReasonTable: '数値の表',
         dsReasonTableDetail: 'CSV の録音は、1 列目が等間隔の時刻（秒）、残りの列がすべて数です。この表の値を使うには「追加」の「録音の数値の CSV」で読み込みます。',
         dsCsvRow: 'CSV {n} 行目',
@@ -3219,6 +3245,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageFigureTooLarge: '— 大きすぎて描けない録音：{n} 本',
         stageLeftOtherReference: '（単位か基準が違うので描いていません）',
         stageLeftFailed: '（計算できなかったので描いていません）',
+        stageLeftFailedWhy: '（描いていません: {why}）',
         stageNothingComputed: 'ここで計算できた録音がありません',
         stageNothingComputedWhy: 'ここで計算できた録音がありません：{why}',
         stageRegionEnd: '区間が録音の終わりより後ろです',
@@ -3746,6 +3773,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendNoteUntimed: '名前に時刻がない {n} 本',
         trendNoteSilent: '無音のチャンネルあり {n} 本',
         trendNoteFailed: '失敗 {n} 本',
+        trendFailures: '失敗した録音と理由',
+        trendFailuresMore: 'ほか {n} 本',
         trendNoteSourceChanged: '校正が別の音のもの {n} 本',
         trendNoteInvalid: '校正を使えない {n} 本',
         trendNoteBandsDiffer: '1/3 オクターブの帯がそろわない {n} 本 (帯の図は描いていません)',

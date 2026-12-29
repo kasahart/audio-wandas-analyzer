@@ -43,6 +43,7 @@ function connection(selected: WorkerSource[] = []) {
         cancelReanalysis: () => { events.push('cancel-reanalysis'); },
         crashed: () => { events.push('crashed'); },
         bootFailedReason: 'Python failed to start',
+        fileChangedReason: 'changed',
     });
     return { audio, states, events, sources, sourceGeneration };
 }

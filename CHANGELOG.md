@@ -15,6 +15,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Recordings that could not be read are told of with why. **Unreadable** is there in Trend too, and pressed in Trend, Distribution or Tiles it opens its list in the table (nothing was shown there before); the reasons are in the display language. Trend lists what failed under its notes, Compare says what it has words for ("too short for this step") after the recording's name, and the browser version says that a file was changed, moved or deleted after it was opened (#1243).
 - Tracks: opening 1,000 tracks no longer stops the panel for most of a minute over their names. The names shown are the same (#1218).
 - Compare: **＋** and the other buttons of the step bar act on every press. When an answer redrew the bar between press and release, the press was lost (#1327).
 - Browser version: a sample set pressed while another is still being read opens in its place, with its own scores and tracks. The press was lost, or recordings of the set before stayed (#1216).

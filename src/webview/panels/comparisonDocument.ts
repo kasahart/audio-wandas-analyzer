@@ -346,6 +346,8 @@ export function renderComparisonStyles(): string {
         .entry-trend-bar > button { flex: none; }
         .entry-trend-notes { color: var(--muted); font-size: 12px; white-space: pre-line; }
         .entry-trend-notes:empty { display: none; }
+        .entry-trend-failures { color: var(--muted); font-size: 12px; } .entry-trend-failures summary { cursor: pointer; width: fit-content; }
+        .entry-trend-failures ul { margin: 2px 0; padding-left: 20px; max-height: 96px; overflow-y: auto; }
         .entry-trend-empty { color: var(--muted); padding: 24px 0; text-align: center; }
         .entry-trend-figure { position: relative; }
         .entry-trend-readout { min-height: 16px; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }

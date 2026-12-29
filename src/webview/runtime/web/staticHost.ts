@@ -31,7 +31,7 @@ import { createBrowserCapture } from './browserCapture';
 import { clockText, WAV_HEADER_BYTES } from '../../../shared/utils/recordingFile';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
-    LoadFailures, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
+    LoadFailures, readBytes, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
 } from './staticSources';
 
 /** The time every generated sample file carries (2026-01-01). */
@@ -130,6 +130,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             emit({ type: 'reanalyze-end' });
         },
         bootFailedReason: strings.browserPythonFailed,
+        fileChangedReason: strings.browserFileChanged,
     });
     // Session limits are browser_service.py's, written into the bundle (browserLimits.ts), so the pre-checks and a
     // recording's budget never wait for Python to start (#884). The Worker enforces the same constants.
@@ -193,7 +194,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     }
     /** A listed recording that is no track, read into the Worker for one answer; `letGo` takes it out again. Inside `exclusive`. */
     async function loadPassing(at: string, file: File): Promise<string> {
-        return (await audioWorker.request({ cmd: 'load', sourceId: at.slice('/sources/'.length), passing: true }, await file.arrayBuffer())).filePath;
+        return (await audioWorker.request({ cmd: 'load', sourceId: at.slice('/sources/'.length), passing: true }, await readBytes(file, strings.browserFileChanged))).filePath;
     }
     async function letGo(loaded: string): Promise<void> {
         await audioWorker.request({ cmd: 'unload', filePath: loaded }).catch(() => undefined);
@@ -511,13 +512,13 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             readFile: async path => {
                 const file = folder.get(path);
                 if (!file) throw new Error(strings.entrySourceGone);
-                return new Uint8Array(await file.arrayBuffer());
+                return new Uint8Array(await readBytes(file, strings.browserFileChanged));
             },
             // Only the header: a slice of the file, so a folder of long recordings is read in a moment.
             readHead: async (path, length) => {
                 const file = folder.get(path) ?? sources.get(path)?.file;
                 if (!file) throw new Error(strings.entrySourceGone);
-                return { bytes: new Uint8Array(await file.slice(0, length).arrayBuffer()), size: file.size };
+                return { bytes: new Uint8Array(await readBytes(file.slice(0, length), strings.browserFileChanged)), size: file.size };
             },
             // A folder's session and CSV in IndexedDB (they outgrow localStorage); the rest as before.
             read: async key => (folderKeys.isFolderKey(key) ? folderKeys.read(key) : readSaved(key)),
@@ -576,7 +577,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 try {
                     const refused = inputTooLarge(file.size, limit, strings) ?? sessionFull(file.size, sources.snapshot(source => source.inputBytes), limit, strings);
                     if (refused) throw new Error(refused);
-                    const bytes = await file.arrayBuffer();
+                    const bytes = await readBytes(file, strings.browserFileChanged);
                     if (!sourceGeneration.isCurrent(myGeneration)) throw new Error('Analysis cancelled');
                     const loaded = await audioWorker.request({ cmd: 'load', sourceId }, bytes);
                     if (!sourceGeneration.isCurrent(myGeneration)) throw new Error('Analysis cancelled');

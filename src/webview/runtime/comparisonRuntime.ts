@@ -675,10 +675,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         painted: () => { tilePanel?.rowsChanged(); chosenRecording.followTable(); arrangementSeen(); bottom.controls?.sync(); }, tileColumns: () => tilePanel?.columns() ?? null,
         // The table's small pictures read recordings unasked (the rows in view): not in the Web version, whose one Worker would keep a comparison waiting behind them.
         ...(browserHost ? {} : { thumbs: (...args: Parameters<TilePanel['thumbs']>) => tilePanel?.thumbs(...args), pictureTouched: (row: ThumbRow) => (layout.touchPlays ? tilePanel?.playPicture(row) : undefined) }), tileGrouped: () => tilePanel?.grouped() ?? false, tileBeside: (key: string, step: -1 | 1) => tilePanel?.beside(key, step) ?? null, closeTileLarge: () => tilePanel?.closeLarge() ?? false,
-        document,
-        figures,
-        window,
-        comparison,
+        document, figures, window, comparison,
+        // (Not from the list beside the tracks, which is the table whatever arrangement was left.)
+        showTable: () => { if (['trend', 'distribution', 'tiles'].includes(arrangements.now())) arrangements.goTo('table'); },
         steps,
         strings: STR,
         dock: document.getElementById('entry-dock'),
