@@ -47,6 +47,8 @@ const REQUIRED_PACKAGES = [
         maximum: [0, 16, 0],
     },
 ] as const;
+/** The oldest Python the backend runs on (pyproject.toml `requires-python`). */
+const MINIMUM_PYTHON = [3, 11] as const;
 const INSTALL_TIMEOUT_MS = 20 * 60 * 1000;
 const CREATE_VENV_TIMEOUT_MS = 5 * 60 * 1000;
 const PYTHON_EXTENSION_TIMEOUT_MS = 5000;
@@ -89,11 +91,17 @@ interface PythonExtensionApi {
 }
 
 const DEPENDENCY_CHECK_SCRIPT = `
+import sys
+
+# Before anything an old Python lacks: every other line may use what MINIMUM_PYTHON has.
+if sys.version_info < (${MINIMUM_PYTHON.join(', ')}):
+    print('{"tooOld": "%d.%d.%d"}' % tuple(sys.version_info[:3]))
+    sys.exit(0)
+
 import importlib.util
 import importlib.metadata
 import json
 import os
-import sys
 import sysconfig
 
 try:
@@ -158,16 +166,21 @@ export interface PythonEnvironmentState {
 }
 
 /**
- * No candidate interpreter ran (each was started with the dependency check, which failed). The message names every
- * candidate with why it failed and the setting that chooses the interpreter: the one notification for this case.
+ * No candidate interpreter can be used: none ran the dependency check, or those that did are too old. The message names
+ * every candidate with why, and the setting that chooses the interpreter: the one notification for this case.
  */
 class NoPythonRunsError extends Error {
+    readonly tooltip: string;
+
     constructor(failures: readonly { label: string; error: unknown }[]) {
         const text = strings();
-        super(fillTemplate(text.pyNoInterpreterRuns, {
+        const tooOld = failures.some(({ error }) => error instanceof PythonTooOldError);
+        super(fillTemplate(tooOld ? text.pyTooOld : text.pyNoInterpreterRuns, {
+            minimum: MINIMUM_PYTHON.join('.'),
             tried: failures.map(({ label, error }) => `${label} (${probeFailureReason(error)})`).join('; '),
         }));
         this.name = 'NoPythonRunsError';
+        this.tooltip = tooOld ? fillTemplate(text.pyTooltipTooOld, { minimum: MINIMUM_PYTHON.join('.') }) : text.pyTooltipNoInterpreterRuns;
     }
 }
 
@@ -178,6 +191,7 @@ class NoPythonRunsError extends Error {
 function probeFailureReason(error: unknown): string {
     const text = strings();
     if (error instanceof PythonNotFoundError) { return text.pyCandidateNotFound; }
+    if (error instanceof PythonTooOldError) { return error.message; }
     const lines = (error instanceof Error ? error.message : String(error)).trim().split(/\r?\n/u).map(line => line.trim()).filter(Boolean);
     const line = (lines[0]?.startsWith('Traceback') ? lines.at(-1) : lines[0]) ?? '';
     return fillTemplate(text.pyCandidateFailed, { detail: line.length > 160 ? `${line.slice(0, 160)}…` : line });
@@ -187,6 +201,14 @@ class PythonNotFoundError extends Error {
     constructor(pythonCommand: string) {
         super(fillTemplate(strings().pyInterpreterNotFound, { command: pythonCommand }));
         this.name = 'PythonNotFoundError';
+    }
+}
+
+/** The candidate runs, but is older than MINIMUM_PYTHON: nothing is installed into it, and the next candidate is tried. */
+class PythonTooOldError extends Error {
+    constructor(version: string) {
+        super(`Python ${version}`);
+        this.name = 'PythonTooOldError';
     }
 }
 
@@ -645,7 +667,7 @@ export class PythonEnvironment implements vscode.Disposable {
             }
 
             if (error instanceof NoPythonRunsError) {
-                this.setStatusBarWarning(statusBarItem, selection, text.pyTooltipNoInterpreterRuns);
+                this.setStatusBarWarning(statusBarItem, selection, error.tooltip);
                 void this.showProblem('warning', error.message, ['select', 'open-browser', 'show-log'], statusBarItem);
                 return false;
             }
@@ -688,7 +710,8 @@ export class PythonEnvironment implements vscode.Disposable {
 
     /**
      * Starts `candidate` with the dependency check: its missing requirements, or a rejection when it does not run
-     * (PythonNotFoundError when there is no such program, an Error with what it printed otherwise). This is the
+     * (PythonNotFoundError when there is no such program, an Error with what it printed otherwise) or is too old
+     * (PythonTooOldError). This is the
      * probe checkAndPromptInstallDependencies tries each candidate with.
      */
     checkMissingDependencies(
@@ -740,7 +763,11 @@ export class PythonEnvironment implements vscode.Disposable {
                 }
 
                 try {
-                    const parsed = JSON.parse(stdout.trim()) as { missing?: unknown; externallyManaged?: unknown } | null;
+                    const parsed = JSON.parse(stdout.trim()) as { tooOld?: unknown; missing?: unknown; externallyManaged?: unknown } | null;
+                    if (typeof parsed?.tooOld === 'string') {
+                        reject(new PythonTooOldError(parsed.tooOld));
+                        return;
+                    }
                     const missing = parsed?.missing;
                     if (!Array.isArray(missing) || !missing.every((entry) => typeof entry === 'string')) {
                         reject(new Error('dependency check returned an invalid package list'));
