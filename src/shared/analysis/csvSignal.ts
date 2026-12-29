@@ -50,7 +50,9 @@ function stampOf(cell: string): { day: string; seconds: number | null } | null {
     const found = STAMP.exec(cell);
     if (!found) return null;
     const [hour, minute, second = '0'] = found[2] === undefined ? found.slice(5, 8) : found.slice(2, 5);
-    return { day: found[1] ?? '', seconds: hour === undefined ? null : Number(hour) * 3600 + Number(minute) * 60 + Number(second.replace(',', '.')) };
+    const half = /([ap])m/i.exec(cell)?.[1]?.toLowerCase();
+    const hours = half ? Number(hour) % 12 + (half === 'p' ? 12 : 0) : Number(hour);
+    return { day: found[1] ?? '', seconds: hour === undefined ? null : hours * 3600 + Number(minute) * 60 + Number(second.replace(',', '.')) };
 }
 const isTime = (cell: string): boolean => isNumber(cell) || COMMA_NUMBER.test(cell) || stampOf(cell) !== null;
 const isSample = (cell: string): boolean => isNumber(cell) || isBlank(cell) || COMMA_NUMBER.test(cell);
@@ -64,10 +66,29 @@ function unitsPerSecond(name: string): number {
     return unit ? Number(unit[0]) : 1;
 }
 const isBlank = (cell: string): boolean => NO_VALUE.test(cell) || NOT_FINITE.test(cell);
+/** A unit of numbers that wandas would read as seconds: opening the file says so (_OTHER_TIME_UNIT of csv_source.py). */
+const OTHER_TIME_UNIT = /(?:^|[[(])\s*(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)\s*[\])]?$/i;
 /** The place of the last digit written, and whether by an exponent ("1.25e-3": 5 decimals). */
 function lastDigitOf(cell: string): { decimals: number; exponent: boolean } {
     const [, decimals = '', exponent] = /^[^.eE]*(?:\.(\d*))?(?:[eE](.*))?$/.exec(cell) ?? [];
     return { decimals: decimals.length - Number(exponent ?? 0), exponent: exponent !== undefined };
+}
+
+/** Where the numbers begin, and how many of their rows have nothing but numbers: _layout of csv_source.py. */
+function numbersOf(rows: readonly string[][]): { first: number; whole: number } {
+    const isLine = (row: readonly string[] | undefined): boolean => row !== undefined && row.length > 1 && isTime(row[0]);
+    let first = 0, size = 0;
+    for (let at = 0; at < rows.length;) {
+        let end = at + 1;
+        if (isLine(rows[at])) {
+            while (rows[end]?.length === rows[at].length && isLine(rows[end])) end++;
+            if (end - at > Math.max(size, 1)) { first = at; size = end - at; }
+        }
+        at = end;
+    }
+    const whole = rows.slice(first, first + size).filter(isRow).length;
+    while (size && isLine(rows[first - 1])) first--;
+    return { first, whole };
 }
 
 /** `whole`: these bytes are all of the file; else its last line may be cut and is left out. */
@@ -78,16 +99,16 @@ export function probeCsv(bytes: Uint8Array, whole: boolean): ChannelProbe {
         const lines = rowsOf(text, delimiter);
         const cut = whole ? undefined : lines.pop();
         const all = lines.filter(cells => cells.length > 1 || cells[0] !== '');
-        return { delimiter, cut, all, first: all.findIndex((row, at) => row.length > 1 && all[at + 1]?.length === row.length && isRow(row) && isRow(all[at + 1])) };
+        return { delimiter, cut, all, ...numbersOf(all) };
     });
     // Rows so long that two of them do not fit in what was read: nothing to judge by, so wandas is left to say.
     const [{ cut, all }] = tables;
     if (cut !== undefined && all.length < 3) return all.length && all[0].length > 1 ? { channels: all[0].length - 1 } : { unknown: true };
-    const found = tables.find(table => table.first >= 0);
-    if (!found) return { table: true };
+    const found = tables.reduce((most, table) => (table.whole > most.whole ? table : most));
+    if (!found.whole) return { table: true };
     // Without a row of names the first row of numbers is taken for it, with commas alone (csv_source.py).
     const start = found.first === 0 && found.delimiter === ',' ? 1 : found.first;
-    const rows = found.all.slice(start), names = start ? found.all[start - 1] : rows[0].map(() => 'x');
+    const rows = found.all.slice(start), names = start ? found.all[start - 1] : rows[0].map(() => '');
     if (names.length < 2 || rows.length < 2 || !rows.every(isRow)) return { table: true };
     if (!rows.some(([, ...samples]) => samples.some(cell => !isBlank(cell)))) return { table: true };
     // A delimiter at the end of every line makes a last column without a name or a value.
@@ -98,25 +119,26 @@ export function probeCsv(bytes: Uint8Array, whole: boolean): ChannelProbe {
     if (stamps.some(stamp => stamp !== null)) {
         const seconds = stamps.map(stamp => stamp?.seconds ?? null);
         if (seconds.some(value => value === null)) return { table: true };
-        const step = (Number(seconds[1]) - Number(seconds[0]) + 86400) % 86400;
         // Times of one second or less apart, or written without their seconds: opening the file says which.
-        return step > SLOWEST_STAMPS_S ? { table: true } : { channels };
+        const steps = stamps.slice(1).map((stamp, at) => Number(seconds[at + 1]) - Number(seconds[at]) + (stamp?.day === stamps[at]?.day ? 0 : 86400));
+        return steps.every(step => step >= 0 && step <= SLOWEST_STAMPS_S + EVEN) ? { channels } : { table: true };
     }
-    if (rows.some(row => row.some(cell => COMMA_NUMBER.test(cell)))) return { channels };
     const perSecond = unitsPerSecond(names[0]);
-    const times = rows.map(([time]) => Number(time));
+    // A decimal comma in the time: read here as a point, to tell the even times of a recording.
+    const times = rows.map(([time]) => Number(time.replace(',', '.')));
+    if (times.some(Number.isNaN)) return { table: true };
     const interval = (times[times.length - 1] - times[0]) / (times.length - 1);
     const steps = times.slice(1).map((time, at) => time - times[at]);
     if (!(interval > 0) || steps.some(step => step <= 0)) return { table: true };
     // Times written with few decimals lie off the grid by as much as their last digit: the finest one of the column (0.5 is
     // 0.500 beside 0.125), or with an exponent each time's own (1e-3 beside 1e-2).
-    const digits = rows.map(([time]) => lastDigitOf(time));
+    const digits = rows.map(([time]) => lastDigitOf(time.replace(',', '.')));
     const finest = Math.max(0, ...digits.filter(digit => !digit.exponent).map(digit => digit.decimals));
     const allowed = digits.map(digit => Math.max(MOST_OFF_GRID * interval, Math.min(10 ** -(digit.exponent ? digit.decimals : finest), interval)));
     if (times.some((time, at) => Math.abs(time - times[0] - at * interval) > allowed[at] * (1 + EVEN))) return { table: true };
     const probe = { channels };
     // A rate is named only where the times say it: rounded ones give it no better than the whole file does.
-    if (steps.some(step => Math.abs(step - interval) > EVEN * interval)) return probe;
+    if (OTHER_TIME_UNIT.test(names[0].normalize('NFKC')) || steps.some(step => Math.abs(step - interval) > EVEN * interval) || rows.some(row => row.some(cell => COMMA_NUMBER.test(cell)))) return probe;
     const rate = perSecond / interval, near = Math.round(rate);
     const sampleRate = near > 0 && Math.abs(rate - near) <= EVEN * near ? near : rate;
     return { ...probe, sampleRate, ...(whole ? { durationS: rows.length / sampleRate } : {}) };

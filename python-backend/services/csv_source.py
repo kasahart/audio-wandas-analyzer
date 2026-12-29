@@ -13,6 +13,7 @@ from __future__ import annotations
 import codecs
 import csv
 import io
+import itertools
 import re
 import unicodedata
 from collections.abc import Iterator
@@ -43,8 +44,14 @@ _CLEAR_STAMP = re.compile(
 )
 #: The time's cell in a row of units, below the row of names.
 _TIME_UNIT = re.compile(
-    r"[\[(]?\s*(?:s|sec|seconds?|秒|ms|msec|[uμ]s|[uμ]sec|ミリ秒|マイクロ秒)\s*[\])]?", re.IGNORECASE
+    r"[\[(]?\s*(?:s|sec|seconds?|秒|ms|msec|[uμ]s|[uμ]sec|ミリ秒|マイクロ秒"
+    r"|(?:[ymd]+[-/.][ymd]+[-/.][ymd]+\s*)?h+:m+(?::s+(?:[.,]\w+)?)?)\s*[\])]?",
+    re.IGNORECASE,
 )
+#: A unit of numbers that wandas would read as seconds.
+_OTHER_TIME_UNIT = re.compile(r"(?:^|[\[(])\s*(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)\s*[\])]?$", re.IGNORECASE)
+
+_NAMES_A_TIME = re.compile(r"time|sec|date|[時秒日]|^(?:t|[mμu]?s)\b|[\[(]\s*[mμu]?s\s*[\])]", re.IGNORECASE)
 
 
 class CsvFaultError(ValueError):
@@ -96,6 +103,11 @@ def _encoding(source: Path | bytes) -> str | None:
     raise CsvFaultError("encoding", "The text is neither UTF-8 nor Shift_JIS: save the file as CSV UTF-8")
 
 
+def _text(source: Path | bytes, encoding: str | None) -> io.TextIOWrapper:
+    binary = io.BytesIO(source) if isinstance(source, bytes) else source.open("rb")
+    return io.TextIOWrapper(binary, encoding=encoding or "utf-8-sig", newline="")
+
+
 def _head(source: Path | bytes, encoding: str | None) -> str:
     """The file's first whole lines."""
     with io.BytesIO(source) if isinstance(source, bytes) else source.open("rb") as stream:
@@ -106,18 +118,26 @@ def _head(source: Path | bytes, encoding: str | None) -> str:
 
 
 def _layout(text: str) -> tuple[str, int, list[tuple[int, list[str]]]]:
-    """The delimiter, the place of the first row of numbers, and the rows: two rows of one length that begin with a
-    time, each other cell a number or empty; else two that begin with a time (a word among the samples)."""
-    tables = [(mark, list(_rows(io.StringIO(text, newline=""), mark))) for mark in _DELIMITERS]
-    for whole in (True, False):
-        for mark, rows in tables:
-            for at in range(len(rows) - 1):
-                pair = rows[at][1], rows[at + 1][1]
-                if len(pair[0]) == len(pair[1]) >= 2 and all(
-                    _is_time(row[0]) and (not whole or all(map(_is_sample, row[1:]))) for row in pair
-                ):
-                    return mark, at, rows
-    return ",", 1, tables[0][1]
+    """The delimiter, the place of the first row of numbers, and the rows. The numbers are the longest run of rows of
+    one length that begin with a time (a table above the names is a shorter one), with the rows right above it that
+    begin with a time too: a word or a missing cell in the first of them makes it no row of names. The delimiter is the
+    one that gives the most rows of nothing but numbers."""
+    found = []
+    for mark in _DELIMITERS:
+        rows = list(_rows(io.StringIO(text, newline=""), mark))
+        lengths = [len(cells) if len(cells) > 1 and _is_time(cells[0]) else 0 for _, cells in rows]
+        size, start, at = 0, 0, 0
+        for length, run in itertools.groupby(lengths):
+            count = len(list(run))
+            if length and count > max(size, 1):
+                size, start = count, at
+            at += count
+        whole = sum(all(map(_is_sample, cells[1:])) for _, cells in rows[start : start + size])
+        while size and start > 0 and lengths[start - 1]:
+            start -= 1
+        found.append((whole, size, mark, start if size else 1, rows))
+    _, _, mark, start, rows = max(found, key=lambda one: one[:2])
+    return mark, start, rows
 
 
 def _steps_per_second(label: str) -> float:
@@ -138,7 +158,10 @@ def csv_options(source: Path | bytes) -> dict[str, Any]:
     line, numbers = rows[first]
     if first == 0:
         # No row of names. (With commas the first row is taken for one, as it always was.)
-        return options if mark == "," else {**options, "header": None, "ch_labels": _numbered(len(numbers) - 1)}
+        if mark == ",":
+            return options
+        channels = _used([""] * len(numbers), source, encoding, mark, 0) - 1
+        return {**options, "header": None, "channel": list(range(channels)), "ch_labels": _numbered(channels)}
     names = rows[first - 1][1]
     if len(names) < len(numbers):
         # wandas would take the first column for row numbers and the first channel for the time.
@@ -148,12 +171,11 @@ def csv_options(source: Path | bytes) -> dict[str, Any]:
     # Shift_JIS reads the µ of a Western file as a kana, and its microseconds would pass for seconds.
     if encoding is not None and "\uff75s" in names[0]:
         raise CsvFaultError("encoding", "The text is not Shift_JIS: save the file as CSV UTF-8")
+    if not _STAMP.fullmatch(numbers[0]):
+        _refuse_unit(names[0], rows[:first])
     above = rows[first - 2][1] if first > 1 else []
-    labels = _labels(names, above, rows[first - 2][0]) if len(above) == len(names) else None
-    # A delimiter at the end of every line makes a last column without a name or a value.
-    channels = len(names)
-    while channels > 2 and not names[channels - 1] and not any("".join(row[channels - 1 :]) for _, row in rows[first:]):
-        channels -= 1
+    labels = _labels(names, above) if len(above) == len(names) else None
+    channels = _used(names, source, encoding, mark, first)
     if channels < len(names):
         options["channel"] = list(range(channels - 1))
     if labels is not None:
@@ -175,18 +197,47 @@ def _columns(line: int, found: int, expected: int) -> CsvFaultError:
     )
 
 
-def _labels(units: list[str], names: list[str], line: int) -> list[str] | None:
-    """The names with their units, where the last row above the numbers is one of units; None where it has the names."""
-    unnamed = not any(map(str.isalnum, units[0]))
-    if not unnamed and not _TIME_UNIT.fullmatch(unicodedata.normalize("NFKC", units[0])):
-        return None
-    if unnamed and _steps_per_second(names[0]) != 1:
-        # wandas reads the time's unit from the last row above the numbers alone: it would take these for seconds.
+def _used(names: list[str], source: Path | bytes, encoding: str | None, mark: str, first: int) -> int:
+    """How many columns there are, the time's too: a delimiter at the end of every line makes a last one without a name
+    or a value (in the whole file: a channel may begin late)."""
+    columns = len(names)
+    while columns > 2 and not names[columns - 1]:
+        columns -= 1
+    if columns < len(names):
+        with _text(source, encoding) as text:
+            for _, row in itertools.islice(_rows(text, mark), first, None):
+                while columns < len(names) and any(row[columns:]):
+                    columns += 1
+    return columns
+
+
+def _refuse_unit(name: str, rows: list[tuple[int, list[str]]]) -> None:
+    """``rows``: those above the numbers, the last one with the time's ``name``, or its unit. wandas reads the unit
+    from that one alone, and knows seconds, ms and µs. Minutes, and milliseconds above a row that names no time (ranges,
+    a comment), would pass for seconds."""
+
+    def unknown(cell: str) -> bool:
+        return _OTHER_TIME_UNIT.search(unicodedata.normalize("NFKC", cell)) is not None
+
+    if unknown(name):
+        line = rows[-1][0]
         raise CsvFaultError(
-            "time-unit",
-            f"The time's unit is in line {line}, above another row of text: remove the row below it",
-            line=line,
+            "time-not-seconds", f"The time in line {line} is not in seconds: {name}", line=line, value=name[:80]
         )
+    if _NAMES_A_TIME.search(unicodedata.normalize("NFKC", name)):
+        return
+    for line, cells in rows[:-1]:
+        if len(cells) > 1 and (unknown(cells[0]) or _steps_per_second(cells[0]) != 1):
+            raise CsvFaultError(
+                "time-unit", f"The time's unit is in line {line}, above another row of text: remove that row", line=line
+            )
+
+
+def _labels(units: list[str], names: list[str]) -> list[str] | None:
+    """The names with their units, where the last row above the numbers is one of units; None where it has the names."""
+    named = any(map(str.isalnum, units[0]))
+    if named and not _TIME_UNIT.fullmatch(unicodedata.normalize("NFKC", units[0])):
+        return None
     return [
         f"{name} {unit if unit[0] in '[(（［' else f'[{unit}]'}" if name and unit else name or unit
         for name, unit in zip(names, units, strict=True)
@@ -196,13 +247,12 @@ def _labels(units: list[str], names: list[str], line: int) -> list[str] | None:
 def _fault(source: Path | bytes, options: dict[str, Any], refused: bool) -> CsvFaultError | None:
     """The first thing in the file that keeps it from being a recording. ``refused``: wandas gave no recording, so
     where every cell reads it was the times."""
-    binary = io.BytesIO(source) if isinstance(source, bytes) else source.open("rb")
     header = options.get("header", 0)
     names: list[str] = []
     empty: tuple[int, str] | None = None
     count = empties = 0
     before = ""
-    with io.TextIOWrapper(binary, encoding=options.get("encoding") or "utf-8-sig", newline="") as text:
+    with _text(source, options.get("encoding")) as text:
         for at, (line, cells) in enumerate(_rows(text, options.get("delimiter", ","))):
             if header is not None and at <= header:
                 names = cells

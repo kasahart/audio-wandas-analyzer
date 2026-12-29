@@ -268,5 +268,154 @@
     "read": {
       "fault": "too-short"
     }
+  },
+  {
+    "name": "a word in the first row of numbers",
+    "text": "time [ms],x\n0,OL\n1,2\n2,3\n3,4\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "text-cell",
+      "line": 2,
+      "column": "x",
+      "value": "OL"
+    }
+  },
+  {
+    "name": "a comment between the names and the numbers",
+    "text": "time[ms],x\nComment,Mic 1\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1,
+      "durationS": 5
+    },
+    "read": {
+      "fault": "time-unit",
+      "line": 1
+    }
+  },
+  {
+    "name": "an interval in milliseconds above the names",
+    "text": "間隔(ms),1\n時刻,x\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a table of numbers above the names",
+    "text": "Channel,Gain\n1,10\n2,20\ntime,x\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a delimiter at the end of lines without names",
+    "text": "0.0;0;\n0.001;1;\n0.002;2;\n0.003;3;\n0.004;4;\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "ch1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "decimal commas and a word",
+    "text": "time;x\n0,000;OL\n0,001;2,5\n0,002;3,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "decimal-comma",
+      "line": 2,
+      "value": "0,000"
+    }
+  },
+  {
+    "name": "minutes in a row of units",
+    "text": "time,x\nmin,V\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 2,
+      "value": "min"
+    }
+  },
+  {
+    "name": "minutes in Japanese in a row of units",
+    "text": "時間,加速度\n分,m/s2\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 2,
+      "value": "分"
+    }
+  },
+  {
+    "name": "minutes in the name of the time",
+    "text": "経過（分）,x\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 1,
+      "value": "経過（分）"
+    }
+  },
+  {
+    "name": "hours above a row of ranges",
+    "text": "time [h],x\nRange,5 V\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1,
+      "durationS": 5
+    },
+    "read": {
+      "fault": "time-unit",
+      "line": 1
+    }
+  },
+  {
+    "name": "the form of clock times in a row of units",
+    "text": "time,x\nhh:mm:ss,V\n12:00:00,0\n12:00:01,1\n12:00:02,2\n12:00:03,3\n12:00:04,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "rate": 1,
+      "labels": [
+        "x [V]"
+      ],
+      "samples": 5
+    }
   }
 ]

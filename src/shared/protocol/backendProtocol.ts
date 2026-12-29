@@ -229,6 +229,7 @@ const CSV_FAULT = {
     'time-order': 'csvRecordingTimeOrder',
     'time-uneven': 'csvRecordingTimeUneven',
     'time-unit': 'csvRecordingTimeUnit',
+    'time-not-seconds': 'csvRecordingTimeNotSeconds',
     'decimal-comma': 'csvRecordingDecimalComma',
     'text-cell': 'csvRecordingTextCell',
     'empty-cells': 'csvRecordingEmptyCells',

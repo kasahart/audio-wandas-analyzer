@@ -3376,6 +3376,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                                 "time-order",
                                 "time-uneven",
                                 "time-unit",
+                                "time-not-seconds",
                                 "decimal-comma",
                                 "text-cell",
                                 "empty-cells",
@@ -5511,7 +5512,7 @@ export interface BackendErrorPayload {
     kind: "analysis-settings" | "unreadable-file" | "out-of-memory" | "invalid-input" | "analysis-failed";
     message: string;
     csv?: {
-    fault: "encoding" | "columns" | "time-text" | "time-order" | "time-uneven" | "time-unit" | "decimal-comma" | "text-cell" | "empty-cells" | "too-short";
+    fault: "encoding" | "columns" | "time-text" | "time-order" | "time-uneven" | "time-unit" | "time-not-seconds" | "decimal-comma" | "text-cell" | "empty-cells" | "too-short";
     line?: number;
     count?: number;
     found?: number;

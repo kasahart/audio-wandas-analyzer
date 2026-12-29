@@ -1527,6 +1527,7 @@ DEFINITIONS: dict[str, Schema] = {
                             "time-order",
                             "time-uneven",
                             "time-unit",
+                            "time-not-seconds",
                             "decimal-comma",
                             "text-cell",
                             "empty-cells",

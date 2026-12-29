@@ -57,3 +57,11 @@ def test_a_fault_and_a_character_past_the_first_bytes_are_found() -> None:
     with pytest.raises(CsvFaultError) as raised:
         read_csv(f"time,x\n{rows}99,済\n".encode("cp932"), file_type=".csv")
     assert (raised.value.fault, raised.value.values["value"]) == ("text-cell", "済"), FIX
+
+
+def test_a_channel_without_a_name_that_begins_late_is_not_left_out() -> None:
+    late = HEAD_BYTES // 8
+    rows = "".join(f"{at / 1000},{at},{at if at >= late else ''}\n" for at in range(late + 9))
+    with pytest.raises(CsvFaultError) as refused:
+        read_csv(f"time,x,\n{rows}".encode(), file_type=".csv")
+    assert (refused.value.fault, refused.value.values) == ("empty-cells", {"count": late, "line": 2, "column": "3"})

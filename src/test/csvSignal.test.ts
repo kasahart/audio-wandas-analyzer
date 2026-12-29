@@ -32,9 +32,12 @@ test('a CSV of a logger or of Excel is told a recording in the form the backend 
 });
 
 test('a log slower than a row a second is a table, whichever way it writes the time', () => {
-    for (const [first, second] of [['2026-01-01 00:00', '2026-01-01 00:01'], ['23:59:59', '00:00:09'], ['2026-01-01', '2026-01-02']]) {
+    for (const [first, second] of [['2026-01-01 00:00', '2026-01-01 00:01'], ['23:59:59', '00:00:09'], ['2026-01-01', '2026-01-02'], ['2026-01-01 09:00:00', '2026-01-02 09:00:00'], ['9:00:00 AM', '9:00:00 PM']]) {
         assert.deepEqual(probe(`time,x\n${first},1\n${second},2\n`), { table: true }, FIX);
     }
+    assert.deepEqual(probe('time,x\n10:00:00,1\n10:00:01,2\n10:03:00,3\n'), { table: true }, FIX);
+    assert.deepEqual(probe('rpm,price\n900,"1,200"\n1000,"1,300"\n5000,"1,400"\n5100,"1,500"\n'), { table: true }, FIX);
+    assert.deepEqual(probe('time,x\n2026-01-01 23:59:59.5,1\n2026-01-02 00:00:00,2\n'), { channels: 1 }, FIX);
 });
 
 test('times rounded as they were written are still even, and name no rate', () => {

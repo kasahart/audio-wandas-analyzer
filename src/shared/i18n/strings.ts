@@ -181,6 +181,7 @@ export interface UiStrings {
     csvRecordingTimeOrder: string;
     csvRecordingTimeUneven: string;
     csvRecordingTimeUnit: string;
+    csvRecordingTimeNotSeconds: string;
     csvRecordingDecimalComma: string;
     csvRecordingTextCell: string;
     csvRecordingEmptyCells: string;
@@ -1609,6 +1610,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         csvRecordingTimeOrder: "The time in this CSV does not go up in line {line} (\"{value}\"). Excel drops the seconds of a date when it saves a CSV: show them in the cell's format, then save again.",
         csvRecordingTimeUneven: "The times in this CSV are not evenly spaced. Look for missing rows, and write dates as year-month-day.",
         csvRecordingTimeUnit: "This CSV has the unit of its time in line {line}, with another row of text below it. Write the unit in the lower row, or remove that row.",
+        csvRecordingTimeNotSeconds: "The time in this CSV is not in a unit that can be read (line {line}: \"{value}\"). Write it in seconds, milliseconds or microseconds.",
         csvRecordingDecimalComma: "Line {line} of this CSV has a comma within a number (\"{value}\"). Write decimals with a point, and no commas between thousands.",
         csvRecordingTextCell: "Column \"{column}\" of this CSV has text in line {line} (\"{value}\"). Leave only numbers in the columns after the time.",
         csvRecordingEmptyCells: "This CSV has cells without a number ({count}), the first in line {line}, column \"{column}\". Fill them in, or remove those rows at the start or the end.",
@@ -2896,6 +2898,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         csvRecordingTimeOrder: 'この CSV は {line} 行目で時刻が進んでいません（{value}）。Excel で CSV に保存すると日時の秒が消えます。セルの表示形式で秒まで出してから、保存し直してください。',
         csvRecordingTimeUneven: 'この CSV は時刻の間隔がそろっていません。抜けた行がないか確かめ、日付は年-月-日の順で書いてください。',
         csvRecordingTimeUnit: 'この CSV は時刻の単位が {line} 行目にあり、その下にも文字の行があります。単位を下の行に書くか、下の行を消してください。',
+        csvRecordingTimeNotSeconds: 'この CSV の時刻は、読めない単位で書かれています（{line} 行目の「{value}」）。秒、ミリ秒、マイクロ秒のどれかに直してください。',
         csvRecordingDecimalComma: 'この CSV の {line} 行目に、コンマの入った数値があります（{value}）。小数点はピリオドにし、3 桁ごとのコンマは消してください。',
         csvRecordingTextCell: 'この CSV の「{column}」列は、{line} 行目が文字です（{value}）。時刻より右の列は数値だけにしてください。',
         csvRecordingEmptyCells: 'この CSV に数値のないセルが {count} 個あります。最初は {line} 行目の「{column}」列です。値を入れるか、先頭や末尾ならその行を消してください。',
