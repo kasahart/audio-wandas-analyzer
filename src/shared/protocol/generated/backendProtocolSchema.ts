@@ -267,6 +267,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "durationSeconds": {
                     "type": "number"
                 },
+                "declaredSeconds": {
+                    "type": "number"
+                },
                 "channelCount": {
                     "type": "integer"
                 },
@@ -4738,6 +4741,7 @@ export interface AnalysisResult {
     fileName: string;
     sampleRateHz: number;
     durationSeconds: number;
+    declaredSeconds?: number;
     channelCount: number;
     sampleCount: number;
     calibrationSignature?: string;

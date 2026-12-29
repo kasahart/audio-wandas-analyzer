@@ -75,6 +75,8 @@ export function createTrackRowsBox(deps: TrackRowsBoxDeps): TrackRowsBox {
             filePath: result.filePath,
             channelCount: result.channelCount,
             sampleRateHz: result.sampleRateHz,
+            durationSeconds: result.durationSeconds,
+            declaredSeconds: result.declaredSeconds,
             channels,
             roleChipHtml: deps.roleChip.html(result.filePath, trackIndex),
             playable: !!result.audioSource,

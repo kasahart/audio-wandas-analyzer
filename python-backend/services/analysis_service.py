@@ -320,6 +320,10 @@ class AnalysisService:
             calibration_profile=resolved,
             raw_peaks=cached.source_peaks,
         )
+        # (Longer by a sample at least: a file cut inside its last sample lacks nothing that could be read.)
+        declared = cached.declared_seconds
+        if declared is not None and declared - result["durationSeconds"] > 1 / result["sampleRateHz"]:
+            result["declaredSeconds"] = declared
         result["analysisRevision"] = _analysis_revision(analysis_revision)
         result["sourceVersion"] = cached.version
         result["sourceContentId"] = cached.content_id

@@ -54,7 +54,8 @@ def test_service_analyze_defaults(tmp_path: Path, service: AnalysisService) -> N
     result = service.analyze(wav)
     ch = result["channels"][0]
     assert ch["unit"] == "FS"
-    assert set(result) == _typed_dict_keys(AnalysisResult)
+    # (declaredSeconds: of a file that ends early alone, test_wav_length.py.)
+    assert set(result) == _typed_dict_keys(AnalysisResult) - {"declaredSeconds"}
     assert set(ch) == _typed_dict_keys(ChannelSummary)
     assert set(ch["measurement"]) == _typed_dict_keys(MeasurementMetadata)
     assert result["units"]["spectrumLevel"] == {
