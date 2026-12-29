@@ -315,7 +315,10 @@ def number(name: str, digits: int | None = None) -> str:
 
 def fill(text: str) -> str:
     """文章の {round_1.lmax_a} を値に替える。{round_1.lmax_a:2} は小数 2 桁。名前がなければ KeyError で止まる。"""
-    return re.sub(r"\{(\w+\.\w+)(?::(\d+))?\}", lambda m: number(m[1], int(m[2]) if m[2] else None), text)
+    filled = re.sub(r"\{(\w+\.\w+)(?::(\d+))?\}", lambda m: number(m[1], int(m[2]) if m[2] else None), text)
+    left = re.findall(r"\{\w+\.\w+[^}]*\}", filled)
+    assert not left, f"値に替わらなかった名前: {left}"
+    return filled
 
 # Notebook 組み立て
 cells = []

@@ -186,7 +186,6 @@ import json
 from pathlib import Path
 
 
-
 def halves(signal):
     middle = signal.duration / 2
     return signal.trim(0, middle), signal.trim(middle, signal.duration)
