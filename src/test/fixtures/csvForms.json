@@ -200,9 +200,7 @@
     "name": "the unit of the time above another row",
     "text": "time[ms],x\n,V\n0,0\n1,1\n2,2\n3,3\n4,4\n",
     "probe": {
-      "channels": 1,
-      "sampleRate": 1,
-      "durationS": 5
+      "channels": 1
     },
     "read": {
       "fault": "time-unit",
@@ -286,9 +284,7 @@
     "name": "a comment between the names and the numbers",
     "text": "time[ms],x\nComment,Mic 1\n0,0\n1,1\n2,2\n3,3\n4,4\n",
     "probe": {
-      "channels": 1,
-      "sampleRate": 1,
-      "durationS": 5
+      "channels": 1
     },
     "read": {
       "fault": "time-unit",
@@ -395,9 +391,7 @@
     "name": "hours above a row of ranges",
     "text": "time [h],x\nRange,5 V\n0,0\n1,1\n2,2\n3,3\n4,4\n",
     "probe": {
-      "channels": 1,
-      "sampleRate": 1,
-      "durationS": 5
+      "channels": 1
     },
     "read": {
       "fault": "time-unit",
@@ -412,6 +406,109 @@
     },
     "read": {
       "rate": 1,
+      "labels": [
+        "x [V]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "milliseconds above an empty cell in a row of units",
+    "text": "time [ms],x\n,V\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-unit",
+      "line": 1
+    }
+  },
+  {
+    "name": "an interval in milliseconds above the names and their units",
+    "text": "間隔(ms),1\n時刻,加速度\n,m/s2\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "加速度 [m/s2]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a longer table of settings above the names",
+    "text": "Ch,Name\n0,Mic0\n1,Mic1\n2,Mic2\n3,Mic3\n4,Mic4\n5,Mic5\n6,Mic6\n7,Mic7\n8,Mic8\ntime,x\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "commas without names, one at the end of every line",
+    "text": "0,5,\n1,0,\n2,1,\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1,
+      "durationS": 2
+    },
+    "read": {
+      "rate": 1,
+      "labels": [
+        "5"
+      ],
+      "samples": 2
+    }
+  },
+  {
+    "name": "commas without names, the first row a value short",
+    "text": "0,1\n1,2,3\n2,3,4\n3,4,5\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1,
+      "durationS": 3
+    },
+    "read": {
+      "fault": "columns",
+      "line": 2,
+      "found": 3,
+      "expected": 2
+    }
+  },
+  {
+    "name": "a word below a row of units",
+    "text": "time,Mic 1,Mic 2\nms,V,V\n0,1,1\n1,2,OL\n2,3,3\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "text-cell",
+      "line": 4,
+      "column": "Mic 2 [V]",
+      "value": "OL"
+    }
+  },
+  {
+    "name": "the whole word milliseconds in a row of units",
+    "text": "time,x\nmilliseconds,V\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
       "labels": [
         "x [V]"
       ],

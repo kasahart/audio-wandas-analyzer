@@ -44,14 +44,16 @@ _CLEAR_STAMP = re.compile(
 )
 #: The time's cell in a row of units, below the row of names.
 _TIME_UNIT = re.compile(
-    r"[\[(]?\s*(?:s|sec|seconds?|秒|ms|msec|[uμ]s|[uμ]sec|ミリ秒|マイクロ秒"
+    r"[\[(]?\s*(?:ss?|(?:[muμ]|milli|micro)?sec(?:ond)?s?|[muμ]s|millis|micros|(?:ミリ|マイクロ)?秒"
     r"|(?:[ymd]+[-/.][ymd]+[-/.][ymd]+\s*)?h+:m+(?::s+(?:[.,]\w+)?)?)\s*[\])]?",
     re.IGNORECASE,
 )
 #: A unit of numbers that wandas would read as seconds.
 _OTHER_TIME_UNIT = re.compile(r"(?:^|[\[(])\s*(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)\s*[\])]?$", re.IGNORECASE)
 
-_NAMES_A_TIME = re.compile(r"time|sec|date|[時秒日]|^(?:t|[mμu]?s)\b|[\[(]\s*[mμu]?s\s*[\])]", re.IGNORECASE)
+_NAMES_A_TIME = re.compile(
+    r"time|sec|date|elapsed|経過|[時秒日]|^(?:t|[mμu]?s)\b|[\[(]\s*[mμu]?s\s*[\])]", re.IGNORECASE
+)
 
 
 class CsvFaultError(ValueError):
@@ -118,21 +120,22 @@ def _head(source: Path | bytes, encoding: str | None) -> str:
 
 
 def _layout(text: str) -> tuple[str, int, list[tuple[int, list[str]]]]:
-    """The delimiter, the place of the first row of numbers, and the rows. The numbers are the longest run of rows of
-    one length that begin with a time (a table above the names is a shorter one), with the rows right above it that
-    begin with a time too: a word or a missing cell in the first of them makes it no row of names. The delimiter is the
-    one that gives the most rows of nothing but numbers."""
+    """The delimiter, the place of the first row of numbers, and the rows. The numbers are the run of rows of one
+    length that begin with a time and have the most rows of nothing but numbers (a table above the names has fewer),
+    with the rows right above it that begin with a time too: a word or a missing cell in the first of them makes it no
+    row of names. The delimiter is the one that gives the most such rows."""
     found = []
     for mark in _DELIMITERS:
         rows = list(_rows(io.StringIO(text, newline=""), mark))
         lengths = [len(cells) if len(cells) > 1 and _is_time(cells[0]) else 0 for _, cells in rows]
-        size, start, at = 0, 0, 0
+        size, whole, start, at = 0, 0, 0, 0
         for length, run in itertools.groupby(lengths):
             count = len(list(run))
-            if length and count > max(size, 1):
-                size, start = count, at
+            if length and count > 1:
+                numeric = sum(all(map(_is_sample, cells[1:])) for _, cells in rows[at : at + count])
+                if (numeric, count) > (whole, size):
+                    whole, size, start = numeric, count, at
             at += count
-        whole = sum(all(map(_is_sample, cells[1:])) for _, cells in rows[start : start + size])
         while size and start > 0 and lengths[start - 1]:
             start -= 1
         found.append((whole, size, mark, start if size else 1, rows))
@@ -153,13 +156,12 @@ def csv_options(source: Path | bytes) -> dict[str, Any]:
     options: dict[str, Any] = {} if encoding is None else {"encoding": encoding}
     if mark != ",":
         options["delimiter"] = mark
+    if first == 0 and mark == ",":
+        first = 1  # Without a row of names the first row is taken for it, with commas alone, as it always was.
     if first >= len(rows):
         return options
     line, numbers = rows[first]
     if first == 0:
-        # No row of names. (With commas the first row is taken for one, as it always was.)
-        if mark == ",":
-            return options
         channels = _used([""] * len(numbers), source, encoding, mark, 0) - 1
         return {**options, "header": None, "channel": list(range(channels)), "ch_labels": _numbered(channels)}
     names = rows[first - 1][1]
@@ -175,7 +177,7 @@ def csv_options(source: Path | bytes) -> dict[str, Any]:
         _refuse_unit(names[0], rows[:first])
     above = rows[first - 2][1] if first > 1 else []
     labels = _labels(names, above) if len(above) == len(names) else None
-    channels = _used(names, source, encoding, mark, first)
+    channels = _used(labels or names, source, encoding, mark, first)
     if channels < len(names):
         options["channel"] = list(range(channels - 1))
     if labels is not None:
@@ -226,11 +228,15 @@ def _refuse_unit(name: str, rows: list[tuple[int, list[str]]]) -> None:
         )
     if _NAMES_A_TIME.search(unicodedata.normalize("NFKC", name)):
         return
-    for line, cells in rows[:-1]:
-        if len(cells) > 1 and (unknown(cells[0]) or _steps_per_second(cells[0]) != 1):
+    for line, cells in reversed(rows[:-1]):
+        if len(cells) != len(rows[-1][1]):
+            continue
+        if unknown(cells[0]) or _steps_per_second(cells[0]) != 1:
             raise CsvFaultError(
                 "time-unit", f"The time's unit is in line {line}, above another row of text: remove that row", line=line
             )
+        if _NAMES_A_TIME.search(unicodedata.normalize("NFKC", cells[0])):
+            return  # What is above it is of the measurement, not of this column.
 
 
 def _labels(units: list[str], names: list[str]) -> list[str] | None:
@@ -249,6 +255,7 @@ def _fault(source: Path | bytes, options: dict[str, Any], refused: bool) -> CsvF
     where every cell reads it was the times."""
     header = options.get("header", 0)
     names: list[str] = []
+    labels: list[str] | None = options.get("ch_labels")
     empty: tuple[int, str] | None = None
     count = empties = 0
     before = ""
@@ -263,7 +270,7 @@ def _fault(source: Path | bytes, options: dict[str, Any], refused: bool) -> CsvF
                 return _columns(line, len(cells), len(names))
             used = len(options["channel"]) + 1 if "channel" in options else len(names)
             for index, cell in enumerate((cells + [""] * len(names))[:used]):
-                column = names[index] or str(index + 1)
+                column = (labels[index - 1] if labels and index > 0 else names[index]) or str(index + 1)
                 if _NO_VALUE.fullmatch(cell):
                     empties += 1
                     empty = empty or (line, column)

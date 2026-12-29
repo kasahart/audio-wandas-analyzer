@@ -68,6 +68,19 @@ function unitsPerSecond(name: string): number {
 const isBlank = (cell: string): boolean => NO_VALUE.test(cell) || NOT_FINITE.test(cell);
 /** A unit of numbers that wandas would read as seconds: opening the file says so (_OTHER_TIME_UNIT of csv_source.py). */
 const OTHER_TIME_UNIT = /(?:^|[[(])\s*(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)\s*[\])]?$/i;
+const NAMES_A_TIME = /time|sec|date|elapsed|経過|[時秒日]|^(?:t|[mμu]?s)(?![\p{L}\p{N}_])|[[(]\s*[mμu]?s\s*[\])]/iu;
+/** Whether opening the file says that the time's unit is another one, or in a row above one that names no time (_refuse_unit). */
+function unitRefused(name: string, above: readonly string[][], columns: number): boolean {
+    const isOther = (cell: string): boolean => OTHER_TIME_UNIT.test(cell.normalize('NFKC'));
+    if (isOther(name)) return true;
+    // From the numbers up to the row that names the time: what is above that one is of the measurement.
+    for (let at = above.length - 1, label = name; at >= 0 && !NAMES_A_TIME.test(label.normalize('NFKC')); at--) {
+        if (above[at].length !== columns) continue;
+        label = above[at][0];
+        if (isOther(label) || unitsPerSecond(label) !== 1) return true;
+    }
+    return false;
+}
 /** The place of the last digit written, and whether by an exponent ("1.25e-3": 5 decimals). */
 function lastDigitOf(cell: string): { decimals: number; exponent: boolean } {
     const [, decimals = '', exponent] = /^[^.eE]*(?:\.(\d*))?(?:[eE](.*))?$/.exec(cell) ?? [];
@@ -77,16 +90,16 @@ function lastDigitOf(cell: string): { decimals: number; exponent: boolean } {
 /** Where the numbers begin, and how many of their rows have nothing but numbers: _layout of csv_source.py. */
 function numbersOf(rows: readonly string[][]): { first: number; whole: number } {
     const isLine = (row: readonly string[] | undefined): boolean => row !== undefined && row.length > 1 && isTime(row[0]);
-    let first = 0, size = 0;
+    let first = 0, size = 0, whole = 0;
     for (let at = 0; at < rows.length;) {
         let end = at + 1;
         if (isLine(rows[at])) {
             while (rows[end]?.length === rows[at].length && isLine(rows[end])) end++;
-            if (end - at > Math.max(size, 1)) { first = at; size = end - at; }
+            const count = end - at, numeric = count > 1 ? rows.slice(at, end).filter(isRow).length : 0;
+            if (count > 1 && (numeric > whole || (numeric === whole && count > size))) { first = at; size = count; whole = numeric; }
         }
         at = end;
     }
-    const whole = rows.slice(first, first + size).filter(isRow).length;
     while (size && isLine(rows[first - 1])) first--;
     return { first, whole };
 }
@@ -138,7 +151,7 @@ export function probeCsv(bytes: Uint8Array, whole: boolean): ChannelProbe {
     if (times.some((time, at) => Math.abs(time - times[0] - at * interval) > allowed[at] * (1 + EVEN))) return { table: true };
     const probe = { channels };
     // A rate is named only where the times say it: rounded ones give it no better than the whole file does.
-    if (OTHER_TIME_UNIT.test(names[0].normalize('NFKC')) || steps.some(step => Math.abs(step - interval) > EVEN * interval) || rows.some(row => row.some(cell => COMMA_NUMBER.test(cell)))) return probe;
+    if (unitRefused(names[0], found.all.slice(0, Math.max(0, start - 1)), names.length) || steps.some(step => Math.abs(step - interval) > EVEN * interval) || rows.some(row => row.some(cell => COMMA_NUMBER.test(cell)))) return probe;
     const rate = perSecond / interval, near = Math.round(rate);
     const sampleRate = near > 0 && Math.abs(rate - near) <= EVEN * near ? near : rate;
     return { ...probe, sampleRate, ...(whole ? { durationS: rows.length / sampleRate } : {}) };
