@@ -258,7 +258,7 @@ test('[ and ] leave the arrangement while the analysis settings are open over it
     await expect(settings).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press(']');
-    await expect(page.locator('#arrange-switch'), 'Rule: [ and ] do nothing behind an open popover, which would stay over the next arrangement (docs/display-rules.md, 並べ方の行き来). Fix: `covered` of createArrangeSwitch (comparisonRuntime.ts).').toHaveAttribute('data-stop', 'tracks');
+    await expect(page.locator('#arrange-switch'), 'Rule: [ and ] do nothing behind an open popover, which would stay over the next arrangement (docs/display-rules/R10.md, 並べ方の行き来). Fix: `covered` of createArrangeSwitch (comparisonRuntime.ts).').toHaveAttribute('data-stop', 'tracks');
     await expect(settings).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(settings).toBeHidden();

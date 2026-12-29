@@ -610,7 +610,7 @@ def test_recordings_at_one_time_are_each_marked_in_their_own_column_and_keep_no_
 
 
 def test_a_recording_of_a_lower_sample_rate_leaves_the_others_their_usual_in_its_missing_bands(tmp_path: Path) -> None:
-    """Rule: a band's usual is the median of the recordings that have that band (docs/display-rules.md: 推移の
+    """Rule: a band's usual is the median of the recordings that have that band (docs/display-rules/R02.md: 推移の
     「ふだんとの差」), so an 8 kHz recording among 32 kHz ones does not leave every recording without a difference
     above 4 kHz. Fix: services/summary_trend.py _spread (combine_ops.median_of_present)."""
     rng = np.random.default_rng(3)
@@ -648,7 +648,7 @@ def test_a_spread_needs_three_recordings_and_reads_as_the_schema_says(tmp_path: 
 
 def test_a_line_has_a_point_of_no_value_in_every_stretch_where_the_image_has_a_blank_column() -> None:
     """Rule: the line is broken where no recording is, by the rule the image's blank columns are laid by (two
-    recordings further apart than the usual interval; docs/display-rules.md: 推移の線). Fix:
+    recordings further apart than the usual interval; docs/display-rules/R02.md: 推移の線). Fix:
     services/summary_trend.py line_with_gaps (and recording_columns, which it must agree with)."""
     times = np.array([0.0, 10.0, 20.0, 50.0, 60.0, 95.0])
     values = np.array([-10.0, -11.0, -12.0, -13.0, -14.0, -15.0])

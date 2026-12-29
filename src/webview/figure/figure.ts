@@ -688,7 +688,7 @@ const RANGE_UP_MIN_PX = 8;
 const RANGE_UP_EDGE = 0.04;
 /** Half the height (px) a tick's name takes up the canvas (drawn about its middle). */
 const TICK_NAME_HALF = PLOT_TEXT_PX / 2;
-/** How long a picture is waited for before the plot says so (docs/display-rules.md, 待つ間). */
+/** How long a picture is waited for before the plot says so (docs/display-rules/R03.md, 待つ間). */
 export const LATE_MS = 200;
 /** How high the plate under a word written over a lane is. */
 const PLATE_PX = PLOT_TEXT_PX + 6;
