@@ -8,12 +8,14 @@ import { pathToFileURL } from 'node:url';
 export const TITLE = 'The weekly CI run failed';
 const OPENED_BY = 'github-actions[bot]';
 
-/** What to do about a run that ended: its conclusion, link and jobs, and the open issues. Null: nothing. */
-export function reportOf(run, jobs, openIssues) {
+/** What to do about a run that ended: its conclusion, link and jobs, the open issues, and the newest weekly run. Null: nothing. */
+export function reportOf(run, jobs, openIssues, newest) {
     // A run named by hand can be any: one still running has no conclusion, and a pull request's says nothing of the weekly one.
     if (run.event !== 'schedule' || run.status !== 'completed') {
         throw new Error(`Run ${run.id} is not a weekly run that has ended (event ${run.event}, status ${run.status}).`);
     }
+    // An older run that is run again says nothing of how the newest one ended.
+    if (run.id !== newest.id) return null;
     const open = openIssues.find(issue => issue.title === TITLE && issue.user.login === OPENED_BY && !issue.pull_request);
     const link = `[The run of ${run.created_at.slice(0, 10)}](${run.html_url})`;
     if (run.conclusion === 'success') return open ? { number: open.number, comment: `${link} passed.`, close: true } : null;
@@ -36,8 +38,9 @@ async function main() {
     const run = await ask('GET', `actions/runs/${RUN_ID}`);
     const { jobs } = await ask('GET', `actions/runs/${RUN_ID}/jobs?per_page=100`);
     const issues = await ask('GET', `issues?state=open&per_page=100&creator=${encodeURIComponent(OPENED_BY)}`);
-    const report = reportOf(run, jobs, issues);
-    if (!report) return console.log(`Run ${RUN_ID} passed and no issue is open: nothing to say.`);
+    const { workflow_runs: [newest] } = await ask('GET', `actions/workflows/ci.yml/runs?event=schedule&per_page=1`);
+    const report = reportOf(run, jobs, issues, newest);
+    if (!report) return console.log(`Nothing to say of run ${RUN_ID}: it passed and no issue is open, or it is not the newest weekly run (${newest.id}).`);
     if (report.title) {
         const issue = await ask('POST', 'issues', { title: report.title, body: report.body });
         return console.log(`Opened ${issue.html_url}`);

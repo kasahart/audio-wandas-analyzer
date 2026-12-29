@@ -12,15 +12,15 @@ const script = pathToFileURL(path.join(repoRoot, 'scripts', 'report-scheduled-ci
 const TITLE = 'The weekly CI run failed';
 
 interface Report { number?: number; title?: string; body?: string; comment?: string; close?: boolean }
-function runReport(conclusion: string | null, openIssues: object[], other = {}) {
+function runReport(conclusion: string | null, openIssues: object[], other = {}, newest = { id: 9 }) {
     const run = { id: 9, event: 'schedule', status: 'completed', conclusion, created_at: '2026-12-28T11:39:23Z', html_url: 'https://example.test/run', head_sha: 'abc', ...other };
     const jobs = [['verify (ubuntu-latest)', 'success'], ['verify (macos-latest)', 'cancelled'], ['deploy', 'skipped'], ['e2e', 'failure']]
         .map(([name, ended]) => ({ name, conclusion: conclusion === 'success' ? 'success' : ended, html_url: `https://example.test/${name}` }));
     return spawnSync(process.execPath, ['--input-type=module', '-e', `import { reportOf } from ${JSON.stringify(script)};
-        console.log(JSON.stringify(reportOf(...${JSON.stringify([run, jobs, openIssues])})));`], { encoding: 'utf8' });
+        console.log(JSON.stringify(reportOf(...${JSON.stringify([run, jobs, openIssues, newest])})));`], { encoding: 'utf8' });
 }
-function reportOf(conclusion: string, openIssues: object[]): Report | null {
-    const done = runReport(conclusion, openIssues);
+function reportOf(conclusion: string, openIssues: object[], newest?: { id: number }): Report | null {
+    const done = runReport(conclusion, openIssues, {}, newest);
     assert.equal(done.status, 0, done.stderr);
     return JSON.parse(done.stdout) as Report | null;
 }
@@ -40,6 +40,11 @@ test('the next failure is said in the same issue, and the next pass closes it; a
     assert.match(again?.comment ?? '', /e2e/u);
     assert.deepEqual(reportOf('success', [ours]), { number: 7, comment: '[The run of 2026-12-28](https://example.test/run) passed.', close: true });
     assert.equal(reportOf('success', []), null);
+});
+
+test('an older weekly run that is run again neither closes the issue of the newest one nor opens one', () => {
+    assert.equal(reportOf('success', [ours], { id: 10 }), null);
+    assert.equal(reportOf('failure', [], { id: 10 }), null);
 });
 
 test('a run named by hand that still runs, or is not a weekly one, is refused and neither opens nor closes an issue', () => {
