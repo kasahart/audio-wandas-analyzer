@@ -206,9 +206,16 @@ test('.vscodeignore excludes development-only assets from the published VSIX', (
     }
 });
 
-test('the job that publishes runs actions pinned to commits, with their version beside them', () => {
-    const release = readText('.github/workflows/release.yml').split('\n  release:\n')[1];
-    const used = [...release.matchAll(/uses: (.+)/gu)].map(match => match[1]);
-    assert.ok(used.length > 0);
-    for (const action of used) assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/u, 'Rule: this job holds the Marketplace token, and a tag such as v7 can be moved to other code. Fix: in .github/workflows/release.yml write the commit, then "# v<version>".');
+test('a workflow that may write runs actions pinned to commits, with their version beside them', () => {
+    const folder = '.github/workflows';
+    const writing = fs.readdirSync(path.join(repoRoot, folder)).map(name => `${folder}/${name}`)
+        .filter(file => /^ +[\w-]+: write\b/mu.test(readText(file)));
+    // The ones known to hold a token that writes: the search above must keep finding them.
+    for (const name of ['claude', 'claude-code-review', 'pages', 'python-pins', 'release', 'report-scheduled-ci']) assert.ok(writing.includes(`${folder}/${name}.yml`), name);
+    for (const file of writing) {
+        // A workflow of this repository (uses: ./…) is not another's code.
+        const used = [...readText(file).matchAll(/uses: ((?!\.\/).+)/gu)].map(match => match[1]);
+        assert.ok(used.length > 0, file);
+        for (const action of used) assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/u, `Rule: this workflow may write to the repository or holds a token, and a tag such as v7 can be moved to other code. Fix: in ${file} write the commit, then "# v<version>".`);
+    }
 });
