@@ -37,6 +37,7 @@ function loadActivation(options: {
         dependencyChecks: [] as string[],
         backendWarmupCalls: 0,
         backendDisposeCalls: 0,
+        backendRests: [] as Array<Promise<void>>,
         defaultInterpreterLookups: 0,
         statusShown: false,
         statusShowCalls: 0,
@@ -57,7 +58,7 @@ function loadActivation(options: {
         tabs?: Listener;
         environment?: Listener;
         reselected?: Listener<string>;
-        installing?: Listener<void>;
+        installing?: Listener<Promise<void>>;
         trustGranted?: Listener;
         welcomeVisibility?: Listener<{ visible: boolean }>;
     } = {};
@@ -182,6 +183,7 @@ function loadActivation(options: {
                         this.onReady();
                     }
                     dispose(): void { state.backendDisposeCalls += 1; }
+                    restUntil(ended: Promise<void>): void { state.backendRests.push(ended); }
                 },
             };
         }
@@ -217,7 +219,7 @@ function loadActivation(options: {
                     onDidChangeDefaultInterpreter() { return { dispose() {} }; }
                     setStatusBarNormal(): void { listeners.environment?.({}); }
                     backendStarted(): void { listeners.environment?.({}); }
-                    onInstallingPackages(listener: Listener<void>) {
+                    onInstallingPackages(listener: Listener<Promise<void>>) {
                         listeners.installing = listener;
                         return { dispose() {} };
                     }
@@ -411,9 +413,9 @@ test('packages installed into the interpreter in use stop the backend that runs 
     const harness = loadActivation();
     try {
         harness.activate();
-        const before = harness.state.backendDisposeCalls;
-        harness.listeners.installing?.();
-        assert.equal(harness.state.backendDisposeCalls, before + 1);
+        const ended = Promise.resolve();
+        harness.listeners.installing?.(ended);
+        assert.deepEqual(harness.state.backendRests, [ended]);
     } finally {
         harness.restore();
     }

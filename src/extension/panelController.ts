@@ -1067,6 +1067,7 @@ export class PanelController implements vscode.Disposable {
             pythonCommand: state.pythonCommand,
             status: state.status,
             tooltip: state.tooltip,
+            ...(state.packagesMissing ? { packagesMissing: true } : {}),
         });
     }
 

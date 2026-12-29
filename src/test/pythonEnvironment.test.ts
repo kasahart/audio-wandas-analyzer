@@ -1519,16 +1519,18 @@ test('a backend that starts with packages too old leaves the warning, until they
     const item = statusItem();
     // (`python3`, or `py -3` on Windows.)
     const candidates = pythonEnvironment.getPythonCandidates(), label = pythonEnvironment.interpreterLabel();
-    let installing = 0;
-    pythonEnvironment.onInstallingPackages(() => { installing += 1; });
+    const installs: string[] = [];
+    pythonEnvironment.onInstallingPackages(ended => { installs.push('begun'); void ended.then(() => installs.push('ended')); });
     try {
         // The notification closed without an answer; listing the folder starts the backend with the old wandas.
         assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies(candidates, item as never), false);
         pythonEnvironment.backendStarted(item as never);
         assert.equal(item.text, `Python: ${label} $(warning)`, 'Fix: PythonEnvironment.backendStarted');
+        assert.equal(pythonEnvironment.getCurrentPythonEnvironmentState().packagesMissing, true);
         assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies(candidates, item as never), true);
-        assert.equal(installing, 2, 'the backend stops before and after');
+        assert.deepEqual(installs, ['begun', 'ended'], 'the backend rests from before the install to its end');
         pythonEnvironment.setStatusBarWarning(item as never, label, 'stopped');
+        assert.equal(pythonEnvironment.getCurrentPythonEnvironmentState().packagesMissing, undefined, 'a Python that stopped lacks nothing');
         pythonEnvironment.backendStarted(item as never);
         assert.equal(item.text, `Python: ${label}`);
     } finally {

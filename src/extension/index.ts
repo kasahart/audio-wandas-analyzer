@@ -177,7 +177,7 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
             if (state.status === 'warning') { openedWithoutPython = true; }
             updateStatusBarVisibility();
         }),
-        pythonEnvironment.onInstallingPackages(() => { backend.dispose(); }),
+        pythonEnvironment.onInstallingPackages(ended => { backend.restUntil(ended); }),
         pythonEnvironment.onDidReselectPythonCommand(() => {
             backend.dispose();
             void warmPythonBackend(pythonEnvironment.getPythonCommand());

@@ -40,6 +40,8 @@ export interface PythonEnvironmentState {
     pythonCommand: string;
     status: 'normal' | 'warning';
     tooltip: string;
+    /** Packages are to be installed first: until then no recording is read. */
+    packagesMissing?: true;
 }
 
 export type ComparisonState = ComparisonResultsState | DirectorySelectionState;

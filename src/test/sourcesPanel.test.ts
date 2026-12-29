@@ -88,12 +88,20 @@ test('a recording chosen while the Python packages are missing says so, not that
     const { panel, selection, document } = mount({ ready: () => false });
     const said = (): string | null => document.querySelector('#empty-state p')!.textContent;
     const python = { pythonCommand: '.venv', tooltip: 'wandas is too old' };
-    panel.showPython({ ...python, status: 'warning' });
+    panel.showPython({ ...python, status: 'warning', packagesMissing: true });
     assert.equal(said(), strings.emptyNoTracks);
     selection.add('/a.wav');
     selection.nextRequest('session', false);
     panel.listed();
     assert.equal(said(), strings.analysisPythonNotReady);
+    // The notification closed by hand: the host answers with a failed track, and Compare still says why (progress).
+    selection.noteAnswer(['/a.wav'], undefined);
+    assert.deepEqual(panel.progress(), { read: 0, total: 1 });
+    assert.equal(panel.emptyText(), strings.analysisPythonNotReady);
+    selection.nextRequest('session', false);
+    // Python that stopped starts again by itself: nothing to install, and the recordings are being read.
+    panel.showPython({ ...python, status: 'warning', tooltip: 'Python stopped' });
+    assert.equal(said(), strings.tracksReading.replace('{done}', '0').replace('{n}', '1'), 'Fix: emptyText in sourcesPanel.ts asks packagesMissing');
     panel.showPython({ ...python, status: 'normal' });
     assert.equal(said(), strings.tracksReading.replace('{done}', '0').replace('{n}', '1'));
 });

@@ -7,11 +7,12 @@ export const DEFAULT_PYTHON_ENVIRONMENT_STATE: PythonEnvironmentState = {
     tooltip: 'Click to select Python environment',
 };
 
-export function pythonEnvironmentStateFromMessage(msg: { pythonCommand?: unknown; status?: unknown; tooltip?: unknown }): PythonEnvironmentState {
+export function pythonEnvironmentStateFromMessage(msg: { pythonCommand?: unknown; status?: unknown; tooltip?: unknown; packagesMissing?: unknown }): PythonEnvironmentState {
     return {
         pythonCommand: typeof msg.pythonCommand === 'string' ? msg.pythonCommand : DEFAULT_PYTHON_ENVIRONMENT_STATE.pythonCommand,
         status: msg.status === 'warning' ? 'warning' : 'normal',
         tooltip: typeof msg.tooltip === 'string' ? msg.tooltip : DEFAULT_PYTHON_ENVIRONMENT_STATE.tooltip,
+        ...(msg.packagesMissing === true ? { packagesMissing: true } : {}),
     };
 }
 
