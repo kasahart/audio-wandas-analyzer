@@ -10,16 +10,17 @@ const oneBar = (from: number, where: string): string => {
             ${page}:has(#app-footer [data-browser-about]) { --foot-room: 320px; }
             ${page} .bottom-controls { padding-right: var(--foot-room); }
             ${page} #app-footer { position: fixed; right: 0; bottom: 0; z-index: 62; width: calc(var(--foot-room) - 8px); height: 43px; overflow: visible; justify-content: flex-end; border-top: 0; background: transparent; }
-            ${page} #app-footer > #task-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-right: auto; }
-            ${page} :is(#hint-footer, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: 272px; right: 664px; height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: clip; overflow-clip-margin: content-box; pointer-events: none; }
+            ${page} :is(#hint-footer, #task-status, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: 272px; right: 664px; height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: clip; overflow-clip-margin: content-box; pointer-events: none; }
             /* (With the list closed, its button leads the row.) */
-            ${page}:has(#directory-selection-layout.sidebar-collapsed):not(:has(.entry-screen.is-max:not([hidden]))) :is(#hint-footer, #app-footer [data-browser-about-bar] > [role="status"]) { left: 348px; }
+            ${page}:has(#directory-selection-layout.sidebar-collapsed):not(:has(.entry-screen.is-max:not([hidden]))) :is(#hint-footer, #task-status, #app-footer [data-browser-about-bar] > [role="status"]) { left: 348px; }
             /* "All is ready" is seen on the page: said to a screen reader alone. */
             ${page} #app-footer [data-browser-about-bar] > [role="status"][data-tone="quiet"] { clip-path: inset(50%); }
-            ${page} #app-footer [data-browser-about-bar] > [role="status"][data-tone="failed"] { color: var(--entry-flag); }
-            /* What the host said and a hint at once: a line each, neither hides the other. */
-            ${page} #hint-footer:not(:empty):has(~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-tone="quiet"])) { height: 22px; padding: 5px 0 1px; white-space: nowrap; text-overflow: ellipsis; }
-            ${page} #hint-footer:not(:empty) ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-tone="quiet"]) { top: calc(var(--recording-bar-height) + 22px); height: 22px; padding: 1px 0 5px; white-space: nowrap; text-overflow: ellipsis; }
+            ${page} :is(#task-status[data-state="failed"], #app-footer [data-browser-about-bar] > [role="status"][data-tone="failed"]) { color: var(--entry-flag); }
+            /* The state of what was asked for goes before the host's own line. */
+            ${page} #task-status:not([hidden]) ~ [data-browser-about-bar] > [role="status"] { clip-path: inset(50%); }
+            /* One of them and a hint at once: a line each, neither hides the other. */
+            ${page} #hint-footer:not(:empty):has(~ #task-status:not([hidden]), ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-tone="quiet"])) { height: 22px; padding: 5px 0 1px; white-space: nowrap; text-overflow: ellipsis; }
+            ${page} #hint-footer:not(:empty) ~ :is(#task-status, [data-browser-about-bar] > [role="status"]:not(:empty, [data-tone="quiet"])) { top: calc(var(--recording-bar-height) + 22px); height: 22px; padding: 1px 0 5px; white-space: nowrap; text-overflow: ellipsis; }
         }`;
 };
 
@@ -129,8 +130,8 @@ export function bottomStyles(): string {
         #help-open-btn { flex: none; height: 28px; margin: 0 4px; padding: 0 8px; font: inherit; color: var(--text); background: transparent; border: 1px solid var(--ctl-line); border-radius: 6px; cursor: pointer; white-space: nowrap; }
         #help-open-btn:hover { background: var(--rest); }
         /*
-         * A page wide enough for all of both (docs/design-spec.md, D01): one bar at the bottom. The footer's buttons and a long task's state end the bar of
-         * controls, and what the pointer is on, and the host's own line, are said in the empty middle of the top row.
+         * A page wide enough for all of both (docs/design-spec.md, D01): one bar at the bottom. The footer's buttons end the bar of controls;
+         * what the pointer is on, the state of what was asked for and the host's own line are said in the empty middle of the top row.
          */
         ${oneBar(1360, `:where(:not(:has(${PYTHON_WARNING})))`)}
         /* (The button that warns of the Python environment takes the middle of the row: one bar only where the words have room beside it.) */

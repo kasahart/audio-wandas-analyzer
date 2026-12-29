@@ -21,6 +21,29 @@ test('beside the button that warns of the Python environment the words at the to
     }
 });
 
+test('what became of an opened file or an export is read clear of every button, with a hint shown too', async ({ page }) => {
+    await openEntry(page, entry100Results()!);
+    await expect(page.locator('body')).toHaveClass(/has-bottom-controls/u);
+    for (const width of [900, 1200, 1360, 1400, 2000]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const hint of ['', 'Drag: zoom into the box']) {
+            const wrong = await page.evaluate(words => {
+                document.getElementById('hint-footer')!.textContent = words;
+                const said = document.getElementById('task-status')!;
+                said.textContent = 'a-recording-of-the-gearbox-2026.json is not a wandas recipe';
+                said.dataset.state = 'failed';
+                said.hidden = false;
+                const box = said.getBoundingClientRect();
+                const covers = (other: DOMRect): boolean => other.width > 0 && other.height > 0 && other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top;
+                const covered = [...document.querySelectorAll('button, summary, input, select')].filter(element => element.checkVisibility() && covers(element.getBoundingClientRect())).map(element => element.id || element.className);
+                if (words && covers(document.getElementById('hint-footer')!.getBoundingClientRect())) covered.push('the hint');
+                return said.scrollWidth > said.clientWidth + 1 ? [...covered, 'cut'] : covered;
+            }, hint);
+            expect(wrong, `Rule: a passing word covers nothing that is used (docs/design-spec.md, D01; ${width} px, hint "${hint}"). Fix: bottomStyles.ts oneBar`).toEqual([]);
+        }
+    }
+});
+
 test('an open menu\'s button keeps the ground of what is open with the pointer elsewhere', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
