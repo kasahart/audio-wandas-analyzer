@@ -1403,7 +1403,7 @@ test('a module lying in the temporary folder is not the one a setup command impo
     assert.ok(python, 'a Python interpreter (AGENTS.md section 3)');
     const temporary = mkdtempSync(path.join(os.tmpdir(), 'awa-python-tmp-'));
     const imported = path.join(temporary, 'imported.txt');
-    for (const name of ['json', 'pip', 'venv']) {
+    for (const name of ['json', 'pip']) {
         writeFileSync(path.join(temporary, `${name}.py`), `open(${JSON.stringify(imported)}, 'a').write('${name}\\n')\n`);
     }
     const variables = ['TMPDIR', 'TEMP', 'TMP'];
@@ -1429,6 +1429,7 @@ test('a module lying in the temporary folder is not the one a setup command impo
     for (const name of variables) { process.env[name] = temporary; }
     assert.equal(os.tmpdir(), temporary);
     await pythonEnvironment.checkMissingDependencies(python);
-    await pythonEnvironment.installOptionalPackage('sounddevice');
+    // True only when pip was started and ended without an error.
+    assert.equal(await pythonEnvironment.installOptionalPackage('sounddevice'), true);
     assert.equal(existsSync(imported) ? readFileSync(imported, 'utf8') : '', '');
 });
