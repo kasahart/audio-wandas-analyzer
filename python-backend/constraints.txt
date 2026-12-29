@@ -58,7 +58,7 @@ pytest==9.2.0
 pytest-xdist==3.9.0
 python-dateutil==4.0.0
 pyuff==2.5.8 ; python_full_version < '3.13'
-pyuff==2.8.2 ; python_full_version >= '3.13'
+pyuff==2.8.3 ; python_full_version >= '3.13'
 pyyaml==6.0.5
 referencing==0.37.0
 requests==2.34.2
