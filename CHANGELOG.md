@@ -19,6 +19,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - VS Code: STFT settings that a long recording has no memory for are told before anything is computed. 60 minutes with 50 % overlap took 25 s and 9 GiB and then showed no spectrogram, or Python was killed. The waveform is drawn, and the row says which setting fits (#1220).
 - Python 3.10 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
 - Before an install would replace a newer wandas with an older one, the message names the installed version and says so, and a separate environment is offered first (#1237).
+- Three dead ends of the Python setup are gone: on an Intel Mac pip no longer tries to compile numba, an environment without pip gets Python's own, and the setup log is readable on a Japanese Windows (#1238).
 - Updated to wandas 0.16.0 (#1227).
 - **A region exported as WAV keeps values past full scale.** It was always written as 16-bit PCM, which cut off everything beyond ±1: of a CSV of a ±10 m/s² vibration, 95 % of the samples. It is 32-bit float now, except of a file of 16 bits or less, whose regions are written as before. The browser version exports up to 64 MiB at a time (was 32), so a region of a 24-bit file that could be exported still can (#1291).
 - Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).

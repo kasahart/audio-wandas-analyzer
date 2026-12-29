@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { StringDecoder } from 'string_decoder';
 import * as vscode from 'vscode';
 import { fillTemplate, getStrings, type UiStrings } from '../shared/i18n/strings';
 import {
@@ -310,6 +311,9 @@ type ProblemAction = 'select' | 'create-venv' | 'show-log' | 'open-browser';
 /** The browser version, which needs no Python; offered when no interpreter is found. */
 export const BROWSER_VERSION_URL = 'https://kasahart.github.io/audio-wandas-analyzer/';
 
+/** The setup commands' output as UTF-8 on every system: a Japanese Windows writes paths in its own code page otherwise. */
+const setupEnv = (): NodeJS.ProcessEnv => ({ ...process.env, PYTHONIOENCODING: 'utf-8' });
+
 interface LoggedRun {
     code: number | null;
     /** The run's stdout and stderr, kept to recognise known failures such as PEP 668. */
@@ -331,19 +335,23 @@ function runLogged(
     const command = python.command;
     log.appendLine(`$ ${invocationText(python)} ${args.join(' ')}`);
     return new Promise((resolve, reject) => {
-        const child = spawn(command, [...python.args, ...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(command, [...python.args, ...args], { cwd, env: setupEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
         let output = '';
         let cancelled = false;
         let timedOut = false;
-        const onData = (chunk: Buffer | string): void => {
-            const textChunk = chunk.toString();
+        const onText = (textChunk: string): void => {
+            if (!textChunk) { return; }
             output += textChunk;
             log.append(textChunk);
             const lastLine = textChunk.split(/\r?\n/u).map(line => line.trim()).filter(Boolean).pop();
             if (lastLine) { progress.report({ message: lastLine.slice(0, 120) }); }
         };
-        child.stdout.on('data', onData);
-        child.stderr.on('data', onData);
+        // Decoded by stream: a character's bytes may come in two chunks.
+        for (const stream of [child.stdout, child.stderr]) {
+            const decoder = new StringDecoder('utf8');
+            stream.on('data', (chunk: Buffer) => { onText(decoder.write(chunk)); });
+            stream.on('end', () => { onText(decoder.end()); });
+        }
         const timer = setTimeout(() => {
             timedOut = true;
             child.kill();
@@ -741,11 +749,12 @@ export class PythonEnvironment implements vscode.Disposable {
         const resolved = resolveConfiguredInvocation(candidate);
         const resolvedPythonCommand = invocationText(resolved);
         return new Promise((resolve, reject) => {
-            const process = spawn(
+            const child = spawn(
                 resolved.command,
                 [...resolved.args, '-c', DEPENDENCY_CHECK_SCRIPT],
                 {
                     cwd: this.extensionPath,
+                    env: setupEnv(),
                     stdio: ['ignore', 'pipe', 'pipe'],
                 },
             );
@@ -753,15 +762,15 @@ export class PythonEnvironment implements vscode.Disposable {
             let stdout = '';
             let stderr = '';
 
-            process.stdout.on('data', (chunk: Buffer | string) => {
+            child.stdout.on('data', (chunk: Buffer | string) => {
                 stdout += chunk.toString();
             });
 
-            process.stderr.on('data', (chunk: Buffer | string) => {
+            child.stderr.on('data', (chunk: Buffer | string) => {
                 stderr += chunk.toString();
             });
 
-            process.on('error', (error: NodeJS.ErrnoException) => {
+            child.on('error', (error: NodeJS.ErrnoException) => {
                 if (error.code === 'ENOENT' || error.code === 'EACCES') {
                     this.pythonSetupLog().appendLine(`[check] ${resolvedPythonCommand}: ${error.message}`);
                     reject(new PythonNotFoundError(resolvedPythonCommand));
@@ -770,7 +779,7 @@ export class PythonEnvironment implements vscode.Disposable {
                 reject(error);
             });
 
-            process.on('close', (code: number | null, signal: NodeJS.Signals | null) => {
+            child.on('close', (code: number | null, signal: NodeJS.Signals | null) => {
                 const stderrTrimmed = stderr.trim();
                 if (signal) {
                     reject(new Error(`dependency check was terminated by signal ${signal}`));
@@ -903,9 +912,19 @@ export class PythonEnvironment implements vscode.Disposable {
                 title: fillTemplate(strings().pyInstallProgress, { command: pythonCommand }),
                 cancellable: true,
             },
-            (progress, token) => runLogged(
-                this.pythonSetupLog(), resolved, ['-m', 'pip', 'install', ...packages], this.extensionPath, INSTALL_TIMEOUT_MS, progress, token,
-            ),
+            async (progress, token) => {
+                const start = (args: string[]): Promise<LoggedRun> => runLogged(
+                    this.pythonSetupLog(), resolved, args, this.extensionPath, INSTALL_TIMEOUT_MS, progress, token,
+                );
+                // --prefer-binary: the newest numba has no wheel for an Intel Mac, and pip would compile it.
+                const install = ['-m', 'pip', 'install', '--prefer-binary', ...packages];
+                const first = await start(install);
+                if (first.cancelled || !first.output.includes('No module named pip')) { return first; }
+                // A .venv made by `uv venv`, or left half-made, has no pip; Python brings one of its own.
+                // --default-pip: the `pip` command too, which the README's line uses; without it only pip3 is there.
+                const ensured = await start(['-m', 'ensurepip', '--default-pip']);
+                return ensured.code === 0 ? start(install) : ensured.cancelled || ensured.timedOut ? ensured : first;
+            },
         );
         const interrupted = interruptedError(run, INSTALL_TIMEOUT_MS);
         if (interrupted) { throw interrupted; }
