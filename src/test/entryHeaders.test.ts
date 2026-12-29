@@ -15,8 +15,10 @@ test('headers are asked for once per file not read yet; answers of another reque
     assert.equal(probe.channels.get('/a'), 2);
     assert.deepEqual(probe.info.get('/a'), { durationS: 3 });
     // The host says the file has a calibration for its second channel now: its information says so, its header as it was.
-    probe.calibrated('/a', [1]);
-    assert.deepEqual(probe.info.get('/a'), { durationS: 3, calibrated: [1] });
+    const second = { channelIndex: 1, source: 'manual' as const, factor: 10, unit: 'Pa', referenceValue: 2e-5 };
+    probe.calibrated('/a', [second]);
+    assert.deepEqual(probe.info.get('/a'), { durationS: 3, calibrated: [second] });
+    assert.deepEqual(probe.calibrations(['/a', '/b', '/a']), [{ path: '/a', channels: [second] }, { path: '/b', channels: null }]);
     assert.equal(probe.errors.get('/b'), 'not audio');
     assert.equal(probe.take({ type: 'entry-probe-done', requestId: 'probe-1' }), 'done');
     assert.equal(probe.progress(), null);

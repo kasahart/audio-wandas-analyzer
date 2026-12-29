@@ -12,6 +12,10 @@ import numpy as np
 import pytest
 import soundfile as sf
 import wandas as wd
+from wandas.pipeline import RecipePlan
+
+from services.analysis_engine import file_content_id
+from services.calibration_profile import resolve_calibration_profile
 
 REPO = Path(__file__).parents[1]
 BUNDLE_JS = REPO / "dist" / "shared" / "batch" / "batchBundle.js"
@@ -28,7 +32,7 @@ const all = datasetRows(input.files, input.root, attributes, new Map(Object.entr
 const rows = all.filter(row => input.keep.includes(row.key));
 const bundle = batchBundle({
     recipe: input.recipe, recipeName: 'Standard', rows, allRows: all, rootPath: input.root,
-    idColumn: 'sample_id', now: new Date(),
+    idColumn: 'sample_id', now: new Date(), calibrations: path => (input.calibrations ?? {})[path] ?? [],
 });
 process.stdout.write(JSON.stringify(bundle));
 """
@@ -78,7 +82,7 @@ def test_an_exported_bundle_runs_its_recipe_over_its_targets_and_the_outputs_loa
     ]
     # A missing recording is written down and does not stop the rest.
     with open(folder / "targets.csv", "a", encoding="utf-8", newline="") as targets:
-        targets.write("gone.wav,,Standard.recipe.json,S9\r\n")
+        targets.write("gone.wav,,Standard.recipe.json,,,,,S9\r\n")
     out = tmp_path / "out"
     run = subprocess.run(
         [sys.executable, str(folder / "run_recipe.py"), "--root", str(root), "--out", str(out), "--jobs", "2"],
@@ -104,6 +108,181 @@ def test_an_exported_bundle_runs_its_recipe_over_its_targets_and_the_outputs_loa
     levels = np.atleast_2d(np.asarray(ch2.data))[0]
     peak = ch2.freqs[int(np.argmax(np.abs(levels)))]
     assert 3000 < peak < 3300
+
+
+def _script():  # noqa: ANN202 - the module of the bundle's script.
+    spec = importlib.util.spec_from_file_location("run_recipe", REPO / "python-backend" / "batch" / "run_recipe.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _entered(index: int, factor: float) -> dict[str, object]:
+    return {"channelIndex": index, "source": "manual", "factor": factor, "unit": "Pa", "referenceValue": 2e-5}
+
+
+@pytest.mark.skipif(
+    not BUNDLE_JS.exists() or shutil.which("node") is None,
+    reason="needs the compiled webview (npm run compile) and node",
+)
+@pytest.mark.parametrize("preset", ["loudness", "octave"])
+def test_a_bundles_output_is_the_apps_for_calibrated_recordings(tmp_path: Path, preset: str) -> None:
+    root = tmp_path / "recordings"
+    root.mkdir()
+    rate = 48000
+    t = np.arange(rate) / rate
+    tone = 0.05 * np.sin(2 * np.pi * 1000 * t)
+    sf.write(root / "mono.wav", tone, rate, subtype="FLOAT")
+    sf.write(root / "two.wav", np.stack([tone, 0.5 * tone], axis=1), rate, subtype="FLOAT")
+    # A .wdf holding its own factor for its stored samples: one as it is, and one with a factor entered on top.
+    own = wd.ChannelCalibration(factor=4.0, unit="Pa", ref=2e-5)
+    wd.read(root / "mono.wav").with_calibration({0: own}).save(root / "own.wdf")
+    shutil.copy(root / "own.wdf", root / "again.wdf")
+    channels = {"mono.wav": 1, "two.wav": 2, "own.wdf": 1, "again.wdf": 1}
+    # The second channel of two.wav alone is calibrated.
+    entered = {
+        "mono.wav": [_entered(0, 10.0)],
+        "two.wav": [_entered(1, 7.3)],
+        "own.wdf": [],
+        "again.wdf": [_entered(0, 2.5)],
+    }
+    files = [str(root / name) for name in channels]
+    recipe = json.loads((REPO / "python-backend" / "recipes" / f"{preset}.recipe.json").read_text(encoding="utf-8"))
+    made = subprocess.run(
+        ["node", "-e", EXPORT, str(BUNDLE_JS), str(DATASET_JS)],
+        input=json.dumps(
+            {
+                "files": files,
+                "root": str(root),
+                "attributes": {},
+                "channels": {str(root / name): count for name, count in channels.items()},
+                "keep": [
+                    *(file for file in files if "two" not in file),
+                    *(f"{root / 'two.wav'}#ch{ch}" for ch in (1, 2)),
+                ],
+                "recipe": recipe,
+                "calibrations": {str(root / name): given for name, given in entered.items()},
+            }
+        ),
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    )
+    bundle = json.loads(made.stdout)
+    for file in bundle["files"]:
+        (tmp_path / file["name"]).write_text(file["text"], encoding="utf-8", newline="")
+    out = tmp_path / "out"
+    run = subprocess.run(
+        [sys.executable, str(tmp_path / "run_recipe.py"), "--root", str(root), "--out", str(out)],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    assert run.returncode == 0, run.stdout + run.stderr
+
+    plan = RecipePlan.load(tmp_path / "Standard.recipe.json")
+    for name, given in entered.items():
+        frame = wd.load(root / name) if name.endswith(".wdf") else wd.read(root / name)
+        stored = {
+            "schemaVersion": 1,
+            "channels": [
+                {"channelIndex": index, "expectedLabel": label, "status": "uncalibrated"}
+                | next(({"status": "calibrated"} | item for item in given if item["channelIndex"] == index), {})
+                for index, label in enumerate(frame.labels)
+            ],
+        }
+        # What an analysis of the app runs its Recipe on.
+        app = plan.apply({plan.inputs[0].name: resolve_calibration_profile(stored, frame).apply(frame)})
+        bundled = wd.load(out / f"{name}.wdf")
+        np.testing.assert_allclose(np.asarray(bundled.data), np.asarray(app.data), rtol=1e-6, err_msg=name)
+        assert [channel.calibration.unit for channel in bundled.channels] == [
+            channel.calibration.unit for channel in app.channels
+        ]
+        assert [channel.calibration.ref for channel in bundled.channels] == [
+            channel.calibration.ref for channel in app.channels
+        ]
+
+
+def test_a_calibration_that_does_not_fit_the_recording_is_an_error_not_an_uncalibrated_value(tmp_path: Path) -> None:
+    module = _script()
+    sf.write(tmp_path / "a.wav", np.zeros(100), 8000)
+    frame = wd.read(tmp_path / "a.wav")
+    assert module._calibrated(frame, {"path": "a.wav", "channel": "", "recipe": "r"}, tmp_path / "a.wav") is frame, (
+        "a list without the columns"
+    )
+    with pytest.raises(ValueError, match="channel 2; the recording has 1"):
+        module._calibrated(frame, {"factor": ";2", "unit": ";Pa", "reference": ";2e-5"}, tmp_path / "a.wav")
+    with pytest.raises(ValueError, match="another number"):
+        module._calibrated(frame, {"factor": "1;2", "unit": "Pa", "reference": "2e-5;2e-5"}, tmp_path / "a.wav")
+
+
+def test_a_calibration_keeps_a_unit_with_a_semicolon_and_is_of_the_content_it_was_entered_for(tmp_path: Path) -> None:
+    module = _script()
+    path = tmp_path / "two.wav"
+    sf.write(path, np.full((100, 2), 0.25), 8000)
+    frame = wd.read(path)
+    content = file_content_id(path)
+    row = {"factor": "2;3", "unit": '"V;rms";Pa', "reference": "1;2e-5", "content_id": f"{content};"}
+    calibrated = module._calibrated(frame, row, path)
+    assert [(item.calibration.factor, item.calibration.unit) for item in calibrated.channels] == [
+        (2, "V;rms"),
+        (3, "Pa"),
+    ]
+    of_one = {"channel": "2", "factor": "3", "unit": "V;rms", "reference": "1", "content_id": content}
+    assert module._calibrated(frame, of_one, path).channels[1].calibration.unit == "V;rms"
+    # Recorded again under its name: the factor is of another sound.
+    sf.write(path, np.full((100, 2), 0.5), 8000)
+    for given in (row, of_one):
+        with pytest.raises(ValueError, match="changed since it was calibrated"):
+            module._calibrated(wd.read(path), given, path)
+
+
+def test_the_index_says_what_caused_a_failure_and_the_script_asks_for_the_extras_the_recipe_needs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    module = _script()
+    try:
+        try:
+            raise ImportError("needs 'mosqito'.\nInstall it")
+        except ImportError as cause:
+            raise ValueError("Recipe operation failed\n  Step: 1") from cause
+    except ValueError as failure:
+        said = module._why(failure)
+    assert said == "ValueError: Recipe operation failed Step: 1; caused by ImportError: needs 'mosqito'. Install it"
+
+    recipes = REPO / "python-backend" / "recipes"
+    found = importlib.util.find_spec
+    monkeypatch.setattr(module.importlib.util, "find_spec", lambda name: None if name == "mosqito" else found(name))
+    module._check_wandas([recipes / "filter-welch.recipe.json", tmp_path / "gone.recipe.json"])
+    with pytest.raises(SystemExit, match=r"wandas\[psychoacoustic\].*wandas\[io,psychoacoustic\]>="):
+        module._check_wandas([recipes / "loudness.recipe.json"])
+
+
+def test_the_scripts_extras_cover_every_operation_that_needs_an_optional_package() -> None:
+    module = _script()
+    import wandas.processing.effects as effects
+    import wandas.processing.psychoacoustic as psychoacoustic
+
+    def named(source: object, base: type) -> set[str]:
+        return {
+            item.name
+            for item in vars(source).values()
+            if isinstance(item, type) and issubclass(item, base) and isinstance(getattr(item, "name", None), str)
+        }
+
+    needing = {
+        "psychoacoustic": named(psychoacoustic, psychoacoustic._PsychoacousticOperation)
+        | {"noct_spectrum", "noct_synthesis"},
+        "effects": named(effects, effects._HpssBase),
+    }
+    starts = {extra: tuple(names.split()) for extra, _, names in module.EXTRAS}
+    for extra, names in needing.items():
+        missed = sorted(name for name in names if name and not name.startswith(starts[extra]))
+        assert not missed, (
+            f"Rule: a bundle's install line has every extra its Recipe needs (#1290). Missing: {missed} ({extra}). "
+            "Fix: EXTRAS in python-backend/batch/run_recipe.py, then node scripts/generate-run-recipe-script.mjs"
+        )
 
 
 def test_a_wdf_recording_is_read_as_the_analyzer_reads_it(tmp_path: Path) -> None:

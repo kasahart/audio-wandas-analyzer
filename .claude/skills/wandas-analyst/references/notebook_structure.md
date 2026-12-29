@@ -48,7 +48,7 @@
 **注意:**
 - `source` は改行込みの文字列（配列でも可）
 - `id` は8文字程度のユニークな文字列
-- `outputs` は空配列（未実行状態）
+- `outputs` は空配列で書く。渡す前に Notebook を実行すると埋まる（SKILL.md の「渡す前の実行」）
 
 ## セクション構成
 
@@ -83,7 +83,7 @@
 ```
 
 → コードセル（解析コード）
-→ コードセル（数値サマリー）
+→ コードセル（数値サマリー。`results/round_{N}.json` に書いて表示）
 
 ```markdown
 ### Findings
@@ -95,6 +95,18 @@
 **示唆**: {次に調べるべきこと}
 ```
 
+### 確かめ直し（固定）
+
+→ コードセル（設定を 1 つ変えた計算。`results/check.json` に書く）
+
+```markdown
+## 確かめ直し
+
+| 主張 | 変えた設定 | 元の値 | 変えた後の値 | 残ったとみなす幅 | 印 |
+|------|-----------|--------|-------------|-----------------|----|
+| {主張} | {設定: 元 → 後} | {results から} | {results から} | {先に決めた幅} | 確かめた / 一部だけ / まだ |
+```
+
 ### Section Final: 統合考察（固定）
 
 ```markdown
@@ -104,7 +116,7 @@
 {Synthesis Agent の出力}
 
 ### 結論
-{主要な結論リスト}
+{主要な結論リスト。主張ごとに「確かめた・一部だけ・まだ」を付ける}
 
 ### 次のステップ
 {推奨する追加調査}
@@ -114,6 +126,8 @@
 ```
 
 ## Python ヘルパー（Notebook 組み立て用）
+
+文章に入れる数値は `results/*.json` から差し込む（SKILL.md の `number()`）。
 
 ```python
 import json
@@ -163,7 +177,6 @@ cells.append(code_cell("import wandas as wd\nimport numpy as np"))
 
 notebook = build_notebook(cells)
 
-# Write ツールでファイルに保存
-notebook_json = json.dumps(notebook, ensure_ascii=False, indent=2)
-# → Write ツールに渡す
+with open("analysis_report.ipynb", "w", encoding="utf-8") as f:
+    json.dump(notebook, f, ensure_ascii=False, indent=2)
 ```

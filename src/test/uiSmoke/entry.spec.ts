@@ -4,7 +4,8 @@ import { expect, settled, test, type Locator, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
 
 import { FLAG_COLOR } from '../../shared/gui/roleColors';
-import { answerProbe, entry100Metadata, entry100Results, openEntry, openStepsView, pickCsv, type ScannedFile } from './entryHelpers';
+import type { AppliedCalibration } from '../../shared/analysis/calibrationModel';
+import { answerProbe, calibratedAt, entry100Metadata, entry100Results, openEntry, openStepsView, pickCsv, type ScannedFile } from './entryHelpers';
 import { MORE_MENU, pressInMenu, toggleTableSize } from './viewSwitch';
 import { paramWords } from '../../webview/runtime/steps/stepLabels';
 import { pressStepTool } from './stepTools';
@@ -67,17 +68,17 @@ test('the table shows each file\'s own information from its header (length, samp
     // What each header says: lengths of 2, 12 and 22 s, two sample rates, and the host has a calibration for the last channel of one file in four.
     const headers = Object.fromEntries(scanned!.map((file, index) => {
         const result = file.result as { ok?: boolean; input?: { channels: number[] } };
-        return [file.filePath, result.ok ? { channels: result.input!.channels.length, durationS: 2 + (index % 3) * 10, sampleRate: index % 2 ? 48000 : 16000, calibrated: index % 4 === 0 ? [result.input!.channels.length - 1] : [] } : 'not a WAV header'];
+        return [file.filePath, result.ok ? { channels: result.input!.channels.length, durationS: 2 + (index % 3) * 10, sampleRate: index % 2 ? 48000 : 16000, calibrated: index % 4 === 0 ? [calibratedAt(result.input!.channels.length - 1)] : [] } : 'not a WAV header'];
     }));
     await openEntry(page, scanned!, { headers });
     await expect(page.locator('[data-entry-head] th.entry-col-info .entry-th-label')).toHaveText([STR.entryColDuration, STR.entryColRate, STR.entryColCalibration]);
     const info = (row: number): Promise<string[]> => rows(page).nth(row).locator('.entry-col-info').allTextContents();
     // Each row says its own file's (a file of two channels: two rows of the same length and rate).
     const said = (row: number): Promise<string[]> => rows(page).nth(row).evaluate(item => [item.getAttribute('data-file-path') ?? '', item.getAttribute('data-key') ?? '']).then(([filePath, key]) => {
-        const header = headers[filePath] as { durationS: number; sampleRate: number; calibrated: number[] };
+        const header = headers[filePath] as { durationS: number; sampleRate: number; calibrated: AppliedCalibration[] };
         // Its calibration is its own channel's.
         const channel = Number(/#ch(\d+)$/u.exec(key)?.[1] ?? 1) - 1;
-        return [header.durationS.toFixed(header.durationS < 10 ? 2 : 1), String(header.sampleRate), header.calibrated.includes(channel) ? STR.entryCalibrated : STR.entryUncalibrated];
+        return [header.durationS.toFixed(header.durationS < 10 ? 2 : 1), String(header.sampleRate), header.calibrated.some(item => item.channelIndex === channel) ? STR.entryCalibrated : STR.entryUncalibrated];
     });
     for (const row of [0, 1, 2, 3, 4]) await expect.poll(() => info(row)).toEqual(await said(row));
     expect(new Set((await Promise.all([0, 2, 4, 6, 8, 10].map(info))).map(cells => cells.join(' '))).size, 'the rows differ: lengths, rates and calibrations of several files').toBeGreaterThan(2);
@@ -88,7 +89,7 @@ test('the table shows each file\'s own information from its header (length, samp
     const second = (await rows(page).nth(uncalibrated).getAttribute('data-file-path'))!;
     const before = await info(uncalibrated);
     const probes = (await posted(page)).filter(message => message.type === 'entry-probe').length;
-    await page.evaluate(filePath => window.postMessage({ type: 'entry-calibration-changed', filePath, calibrated: [0, 1] }, '*'), second);
+    await page.evaluate(message => window.postMessage(message, '*'), { type: 'entry-calibration-changed', filePath: second, calibrated: [calibratedAt(0), calibratedAt(1)] });
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryCalibrated]);
     expect((await posted(page)).filter(message => message.type === 'entry-probe').length).toBe(probes);
     // Only the mark changed (a read named another content, #901): the row says uncalibrated, and nothing is read or scanned again.
@@ -97,7 +98,7 @@ test('the table shows each file\'s own information from its header (length, samp
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryUncalibrated]);
     expect((await posted(page)).filter(message => message.type === 'entry-probe' || message.type === 'compare-scan').length,
         'Rule: a mark-only change keeps the pictures\' basis (#901). Fix: entryRuntime handles entry-calibration-mark without bumping the calibration epoch').toBe(asked);
-    await page.evaluate(filePath => window.postMessage({ type: 'entry-calibration-mark', filePath, calibrated: [0, 1] }, '*'), second);
+    await page.evaluate(message => window.postMessage(message, '*'), { type: 'entry-calibration-mark', filePath: second, calibrated: [calibratedAt(0), calibratedAt(1)] });
     await expect.poll(() => info(uncalibrated)).toEqual([before[0], before[1], STR.entryCalibrated]);
     // Ordered by length, the longest first.
     await filterBy(page, 'duration');

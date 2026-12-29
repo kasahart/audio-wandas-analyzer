@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { backendRequired, testPython } from '../helpers/python';
+import type { AppliedCalibration } from '../../shared/analysis/calibrationModel';
 import { buildUiSmokeEntryHtml } from './buildHtml';
 import { toggleTableSize } from './viewSwitch';
 
@@ -64,7 +65,7 @@ export interface OpenEntryOptions {
      * What the files' headers say, by path: a channel count, an error, or its channels, length and rate. A file not
      * named here is answered with its fixture's own header (`result.input`). `null` leaves the probe running.
      */
-    headers?: Record<string, number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: number[]; declaredS?: number } | { table: true }> | null;
+    headers?: Record<string, number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: AppliedCalibration[]; declaredS?: number } | { table: true }> | null;
     /** The table opens beside the tracks; most table checks widen it first (the switch's Table), as a user looking at many rows does. */
     docked?: boolean;
     /** The page as a new panel opens it, with none of the settings the smoke pages start with (buildHtml.ts). */
@@ -73,7 +74,10 @@ export interface OpenEntryOptions {
     keptCsv?: { name: string; text: string };
 }
 
-type Header = number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: number[]; declaredS?: number } | { table: true };
+/** A calibration of a file's channel (from 0), as the host tells it. */
+export const calibratedAt = (channelIndex: number, factor = 1): AppliedCalibration => ({ channelIndex, source: 'manual', factor, unit: 'Pa', referenceValue: 2e-5 });
+
+type Header = number | string | { channels: number; durationS: number; sampleRate?: number; calibrated?: AppliedCalibration[]; declaredS?: number } | { table: true };
 
 /**
  * A fixture file's own header, as the host's probe reads it: its channels, length, rate and whether it is calibrated.
@@ -83,24 +87,27 @@ function headerOf(file: ScannedFile): Header | undefined {
     if (file.result.ok === false) return typeof file.result.reason === 'string' && file.result.reason ? file.result.reason : 'not a WAV header';
     const input = file.result.input as { channels?: unknown[]; durationS?: number; fs?: number; calibrationStatus?: string } | undefined;
     if (!input || !Array.isArray(input.channels) || typeof input.durationS !== 'number') return undefined;
-    return { channels: input.channels.length, durationS: input.durationS, ...(typeof input.fs === 'number' ? { sampleRate: input.fs } : {}), calibrated: input.calibrationStatus === 'calibrated' ? input.channels.map((_, channel) => channel) : [] };
+    return { channels: input.channels.length, durationS: input.durationS, ...(typeof input.fs === 'number' ? { sampleRate: input.fs } : {}), calibrated: input.calibrationStatus === 'calibrated' ? input.channels.map((_, channel) => calibratedAt(channel)) : [] };
 }
 
 export async function openEntry(page: Page, files: ScannedFile[], options: OpenEntryOptions | string = {}): Promise<number> {
     const { language = 'en', table = null, metadataPath, recipe, headers = {}, session, csv, docked = false, fresh = false, keptCsv } = typeof options === 'string' ? { language: options } : options;
     const listed = [...files.map(file => file.filePath), ...(metadataPath ? [metadataPath] : [])];
     const html = buildUiSmokeEntryHtml(listed, language);
+    // A second page in one window: what the first one posted is still there, under the same ids, and the first one still
+    // runs (it reads a header that failed again 5 s later). This page's are its opening and the probe right after it.
+    const before = await page.evaluate(() => ((window as unknown as { __uiSmokePostedMessages?: unknown[] }).__uiSmokePostedMessages ?? []).length);
     await page.setContent(fresh || keptCsv ? html.replace('<head>', () => `<head><script>window.__uiSmokeViewState = ${JSON.stringify(keptCsv ? { entryCsv: keptCsv } : null)};</script>`) : html, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#entry-screen')).toBeVisible();
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     if (!docked) await toggleTableSize(page);
-    const request = await page.waitForFunction(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId?: string }> })
-        .__uiSmokePostedMessages.find(message => message.type === 'entry-open'));
+    const request = await page.waitForFunction(from => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId?: string }> })
+        .__uiSmokePostedMessages.slice(from).find(message => message.type === 'entry-open'), before);
     const { requestId } = await request.jsonValue() as { requestId: string };
     if (headers) {
         const own: Record<string, Header> = {};
         for (const file of files) { const header = headerOf(file); if (header !== undefined) own[file.filePath] = header; }
-        await answerProbe(page, { ...own, ...headers });
+        await answerProbe(page, { ...own, ...headers }, before);
     }
     return page.evaluate(({ requestId, count, table, metadataPath, recipe, session, csv }) => new Promise<number>(resolve => {
         const started = performance.now();
@@ -137,10 +144,14 @@ export async function pickCsv(page: Page, name: string, text: string): Promise<v
     await page.locator('[data-entry-csv-input]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text, 'utf8') });
 }
 
-/** Answers the entry screen's latest header probe as a host does: one result per named file, then done. */
-export async function answerProbe(page: Page, headers: Record<string, Header>): Promise<void> {
-    const probe = await page.waitForFunction(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> })
-        .__uiSmokePostedMessages.filter(message => message.type === 'entry-probe').at(-1));
+/** Answers the entry screen's latest header probe as a host does: one result per named file, then done; with `from`, the first one of the page whose opening is among the messages from there on. */
+export async function answerProbe(page: Page, headers: Record<string, Header>, from?: number): Promise<void> {
+    const probe = await page.waitForFunction(after => {
+        const posted = (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages;
+        if (after === undefined) return posted.filter(message => message.type === 'entry-probe').at(-1);
+        const opened = posted.findIndex((message, at) => at >= after && message.type === 'entry-open');
+        return opened < 0 ? undefined : posted.slice(opened).find(message => message.type === 'entry-probe');
+    }, from);
     const { requestId, filePaths } = await probe.jsonValue() as unknown as { requestId: string; filePaths: string[] };
     await page.evaluate(({ requestId, filePaths, headers }) => {
         for (const filePath of filePaths) {

@@ -2,6 +2,7 @@
  * What the comparison's report is handed of a compared recording and its base (the folder table gives them in its own
  * words, entryBase.ts), and how a region is written there: the report itself (compareReport.ts) makes no number.
  */
+import type { AppliedCalibration } from '../../../shared/analysis/calibrationModel';
 import { csvNumber } from '../../../shared/utils/csv';
 import { spacingDecimals } from '../../../shared/utils/numberText';
 
@@ -31,6 +32,8 @@ export interface ReportRow {
     channel: number | null;
     /** What it is compared against, and that base's recordings. */
     base: BaseDefinition;
+    /** The calibrations that apply to its file and to its base's files (no channels: nothing is entered for it; null: not known yet). */
+    calibrations: ReadonlyArray<{ path: string; channels: readonly AppliedCalibration[] | null }>;
     /** Its cells of the condition columns, in their order. */
     cells: readonly string[];
 }
