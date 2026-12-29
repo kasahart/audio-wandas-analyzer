@@ -36,6 +36,12 @@ SOUNDS = ROOT / "src" / "test" / "fixtures"
 #: more than the absolute part: a value may also be off by that part of itself.
 TOLERANCE = 1e-6
 RELATIVE = 1e-6
+#: The case whose recordings are brought to one rate first: that filter's rounding differs by processor, which shows
+#: where the gain is far under the largest one (Apple's: 0.0005 dB and 0.007° at a gain of -88 dB). The absolute part
+#: there, for the gain (dB) and the phase (degrees); the maintainer chose it (#1400).
+RESAMPLED_CASE = "pair-resampled"
+RESAMPLED_GAIN_TOLERANCE = 1e-3
+RESAMPLED_PHASE_TOLERANCE = 1e-2
 
 #: The recordings the cases are of. ``changing`` and ``short`` are the committed fixtures (8 kHz, two channels);
 #: the others are written by ``sounds`` from sines alone (16-bit: the same samples on every machine).
@@ -95,10 +101,10 @@ def _values(recorded: list[float | None]) -> np.ndarray:
     return np.array([np.nan if value is None else value for value in recorded], dtype=np.float64)
 
 
-def _same(found: np.ndarray, recorded: np.ndarray, what: str) -> None:
+def _same(found: np.ndarray, recorded: np.ndarray, what: str, tolerance: float = TOLERANCE) -> None:
     assert found.shape == recorded.shape, what
     assert np.array_equal(np.isnan(found), np.isnan(recorded)), f"{what}: the bins with no value differ"
-    assert np.allclose(found, recorded, rtol=RELATIVE, atol=TOLERANCE, equal_nan=True), what
+    assert np.allclose(found, recorded, rtol=RELATIVE, atol=tolerance, equal_nan=True), what
 
 
 #: A gain under this is the rounding of an FFT where the measured channel has nothing (a ratio of 1e-10). Which
@@ -112,12 +118,12 @@ def _nothing(recorded_gain: np.ndarray) -> np.ndarray:
     return np.nan_to_num(recorded_gain, nan=0.0) < GAIN_FLOOR_DB
 
 
-def _same_gain(found: np.ndarray, recorded: np.ndarray, what: str) -> None:
+def _same_gain(found: np.ndarray, recorded: np.ndarray, what: str, tolerance: float = TOLERANCE) -> None:
     assert found.shape == recorded.shape, what
     assert np.array_equal(np.isnan(found), np.isnan(recorded)), f"{what}: the bins with no value differ"
     nothing = _nothing(recorded)
     assert np.all(found[nothing] < GAIN_FLOOR_DB), f"{what}: a bin with nothing in it is no longer under the floor"
-    _same(found[~nothing], recorded[~nothing], what)
+    _same(found[~nothing], recorded[~nothing], what, tolerance)
 
 
 def _line(key: str) -> LineData:
@@ -189,10 +195,13 @@ def test_a_kept_pair_s_lines_are_the_old_reply_s_with_the_phase_in_degrees(name:
     gain, phase, coherence = _line(keys["gain"]), _line(keys["phase"]), _line(keys["coherence"])
     # A gain with no value (the reference channel silent in that bin) stays without one: it is not a level at
     # the floor.
-    _same_gain(gain.values, _values(recorded["gainDb"]), f"{name} gain")
+    resampled = name == RESAMPLED_CASE
+    gain_tolerance = RESAMPLED_GAIN_TOLERANCE if resampled else TOLERANCE
+    _same_gain(gain.values, _values(recorded["gainDb"]), f"{name} gain", gain_tolerance)
     held = ~_nothing(_values(recorded["gainDb"]))
     assert phase.values.shape == coherence.values.shape == held.shape
-    _same(phase.values[held], np.degrees(_values(recorded["phaseRad"]))[held], f"{name} phase")
+    phase_tolerance = RESAMPLED_PHASE_TOLERANCE if resampled else TOLERANCE
+    _same(phase.values[held], np.degrees(_values(recorded["phaseRad"]))[held], f"{name} phase", phase_tolerance)
     _same(coherence.values[held], _values(recorded["coherence"])[held], f"{name} coherence")
     assert (gain.quantity, phase.quantity, phase.unit, coherence.quantity) == ("gain", "phase", "deg", "coherence")
     for line in (gain, phase, coherence):
