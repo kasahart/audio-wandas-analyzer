@@ -128,11 +128,13 @@ jobs:
       # are up to 0.001 dB off, on Python 3.11 just the same.
       - name: Run pytest
         run: >-
-          .venv/bin/python -m pytest python-backend -n auto --dist worksteal
+          .venv/bin/python -m pytest python-backend -n auto --dist worksteal --record-skips pytest-skips.json
           --deselect python-backend/test_numpy_reference.py::test_the_difference_headline_is_the_notch_at_its_bin_with_its_unrounded_depth
           --deselect python-backend/test_numpy_reference.py::test_every_value_of_the_difference_is_the_frames_unrounded_difference_bin_by_bin
           --deselect python-backend/test_scan_timeline.py::test_a_scan_is_plain_wandas_on_the_frame_with_the_offset
           --deselect python-backend/test_scan_timeline.py::test_the_reports_recipe_on_frames_with_their_offsets_gives_the_numbers_of_the_comparison
+      - name: No test skipped that scripts/test-skip-allowlist.json does not list
+        run: node scripts/test-skips.mjs check pytest=pytest-skips.json
 
   # The UI tests run in two halves at the same time: in one job they were the last to finish in nearly every run.
   test-ui-part:
