@@ -25,8 +25,8 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 # The Recipe is written by the Analyzer's wandas: the same range as its own dependency (pyproject.toml).
-REQUIRES_WANDAS = (0, 15, 0)
-BEFORE_WANDAS = (0, 16, 0)
+REQUIRES_WANDAS = (0, 16, 0)
+BEFORE_WANDAS = (0, 17, 0)
 # wandas' optional packages some operations need: the extra that installs them, a module of it, and how those
 # operations' names start. The README's install line is made from this table too (scriptExtras in batchBundle.ts).
 EXTRAS = (

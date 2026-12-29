@@ -315,7 +315,8 @@ export const FIXED_RATE: Readonly<Record<string, number>> = { 'wandas.spectral.n
 
 /**
  * The rate of a metric's series, where wandas fixes it whatever the input's rate (MoSQITo's time steps):
- * test_operation_catalog.py checks wandas still gives these. rms_trend's is the input's over its hop.
+ * test_operation_catalog.py checks wandas still gives these. rms_trend's is the input's over its hop, and a
+ * roughness's follows the overlap of its windows (rateAfter).
  */
 export const METRIC_RATE: Readonly<Record<string, number>> = {
     'wandas.audio.loudness_zwtv': 500, 'wandas.audio.sharpness_din': 500, 'wandas.audio.roughness_dw': 10,
@@ -337,6 +338,11 @@ function rateAfter(node: RecipeNode, rate: number | undefined): number | undefin
         const found = node.params.entries.find(([key]) => key === name)?.[1];
         return found === undefined ? undefined : decodeParam(found);
     };
+    if (node.operation === 'wandas.audio.roughness_dw') {
+        // One value per 200 ms window: METRIC_RATE is the rate at wandas' own overlap, 0.5.
+        const overlap = value('overlap') ?? 0.5;
+        return typeof overlap === 'number' && overlap >= 0 && overlap < 1 ? METRIC_RATE[node.operation] * 0.5 / (1 - overlap) : undefined;
+    }
     if (node.operation in METRIC_RATE) return METRIC_RATE[node.operation];
     if (node.operation === 'wandas.audio.rms_trend') {
         const hop = value('hop_length') ?? 512;
