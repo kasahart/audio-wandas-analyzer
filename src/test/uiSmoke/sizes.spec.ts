@@ -39,7 +39,7 @@ const tooSmall = (page: Page): Promise<string[]> => page.evaluate(({ words, pres
 for (const [width, height] of [[1400, 900], [390, 800]]) {
     test(`no word is under 12 px and nothing to press under 28 px, in every arrangement at ${width}×${height} (D09, D10)`, async ({ page }) => {
         const right = async (where: string): Promise<void> => {
-            expect(await tooSmall(page), `Rule: words are 12 px or more, what is pressed 28 px or more each way (docs/design-spec.md, D09 and D10), in ${where}. Fix: src/webview/panels/comparisonDocument.ts, the control's own rule`).toEqual([]);
+            expect(await tooSmall(page), `Rule: words are 12 px or more, what is pressed 28 px or more each way (docs/design-spec.md, D09 and D10), in ${where}. Fix: the *Styles.ts of the screen's folder under src/webview/runtime, the control's own rule`).toEqual([]);
         };
         await page.setViewportSize({ width, height });
         await openEntry(page, FILES, { recipe: RECIPE, csv: { name: 'scores.csv', text: `file,score\n${FILES.map((file, at) => `${file.filePath.split('/').at(-1)},${0.2 * (at + 1)}`).join('\n')}\n` } });

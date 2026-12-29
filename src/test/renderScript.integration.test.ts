@@ -217,7 +217,7 @@ test('renderStyles() defaults the panel palette to dark tones', () => {
 
 test('the tiles\' colour key is the theme\'s level palette: the dark one by default, the light one under every light theme\'s body class (R5)', () => {
     const styles = getRenderStyles();
-    const fix = 'Rule: docs/display-rules.md R5 (色の見本は絵と同じ色). Fix: src/webview/panels/comparisonDocument.ts .entry-tiles-key-bar, from src/webview/shell/levelColours.ts.';
+    const fix = 'Rule: docs/display-rules.md R5 (色の見本は絵と同じ色). Fix: src/webview/runtime/tiles/tilesStyles.ts .entry-tiles-key-bar, from src/webview/shell/levelColours.ts.';
     assert.match(styles, /\.entry-tiles-key-bar \{[^}]*linear-gradient\(to right, rgb\(34, 16, 62\) 0%, rgb\(96, 30, 140\) 30%, rgb\(228, 74, 44\) 68%, rgb\(252, 244, 170\) 100%\)/u, fix);
     assert.match(styles, /body\.vscode-light \.entry-tiles-key-bar, body\.vscode-high-contrast-light \.entry-tiles-key-bar, body\[data-theme-kind="light"\] \.entry-tiles-key-bar \{ background: linear-gradient\(to right, rgb\(255, 246, 196\) 0%, rgb\(250, 214, 72\) 30%, rgb\(226, 69, 42\) 68%, rgb\(52, 12, 84\) 100%\)/u, fix);
 });
@@ -249,9 +249,9 @@ test('words are read at 4.5:1 or more on every ground of the light and the dark 
                 assert.ok(behind, `${theme} ${ground}`);
                 for (const words of ['--text', '--muted', '--accent-text']) {
                     const ratio = contrastOf(colours.get(words) ?? behind, behind);
-                    assert.ok(ratio >= 4.5, `${theme}: ${words} on ${ground} is ${ratio.toFixed(2)}:1. ${rule}comparisonDocument.ts, the theme's block`);
+                    assert.ok(ratio >= 4.5, `${theme}: ${words} on ${ground} is ${ratio.toFixed(2)}:1. ${rule}baseStyles.ts, the theme's block`);
                 }
-                assert.ok(contrastOf(colours.get('--edge') ?? behind, behind) >= 3, `${theme}: the edge of a control on ${ground} is ${contrastOf(colours.get('--edge') ?? behind, behind).toFixed(2)}:1, not 3:1 (docs/design-spec.md D08). Fix: comparisonDocument.ts --edge`);
+                assert.ok(contrastOf(colours.get('--edge') ?? behind, behind) >= 3, `${theme}: the edge of a control on ${ground} is ${contrastOf(colours.get('--edge') ?? behind, behind).toFixed(2)}:1, not 3:1 (docs/design-spec.md D08). Fix: baseStyles.ts --edge`);
                 const flag = theme.endsWith('light') ? LIGHT_FLAG_COLOR : FLAG_COLOR;
                 assert.ok(contrastOf(flag, behind) >= 4.5, `${theme}: a failure's words on ${ground} are ${contrastOf(flag, behind).toFixed(2)}:1. ${rule}src/shared/gui/roleColors.ts FLAG_COLOR, LIGHT_FLAG_COLOR`);
                 assert.ok(contrastOf(axisInk(), behind) >= 4.5, `${theme}: the axis numbers on ${ground}. ${rule}levelColours.ts axisInk`);
@@ -261,7 +261,7 @@ test('words are read at 4.5:1 or more on every ground of the light and the dark 
             assert.ok(contrastOf(axisInk(), theme.endsWith('light') ? '#ffffff' : '#000000') >= 4.5);
         }
     } finally { useLightLevelColors(false); }
-    assert.match(styles, new RegExp(`body\\.vscode-light, body\\.vscode-high-contrast-light[^{]*\\{[^}]*--entry-flag: ${LIGHT_FLAG_COLOR}`, 'u'), `${rule}comparisonDocument.ts, the light role colours`);
+    assert.match(styles, new RegExp(`body\\.vscode-light, body\\.vscode-high-contrast-light[^{]*\\{[^}]*--entry-flag: ${LIGHT_FLAG_COLOR}`, 'u'), `${rule}baseStyles.ts, the light role colours`);
     assert.doesNotMatch(styles, /[^-]color:\s*var\(--accent\)/u, `${rule}--accent is a ground for words; as words it is --accent-text`);
     // A control that is on: its words are the accent's ink. In high contrast the accent is the theme's focus colour and its line the contrast border, so neither may be a ground for just any words.
     assert.doesNotMatch(styles, /background:\s*var\(--accent\);[^}]*[^-]color:(?!\s*var\(--accent-ink\))/u, `${rule}words on --accent are written in --accent-ink`);

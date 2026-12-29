@@ -186,7 +186,7 @@ test('dragging the spectrum edge can go past the old 320 px cap but keeps a stri
 
 for (const [name, html, listOver] of [['the tracks alone', buildUiSmokeHtml, false], ['a folder beside them', buildUiSmokeSelectionHtml, true]] as const) {
     test(`in a short window (200 % zoom) the tracks keep their room with the spectrum open, and the rest is scrolled to: ${name} (#1235)`, async ({ page }) => {
-        const rule = 'Rule: the tracks keep 120 px however short the window is (#1235). Fix: the @media (max-height: 620px) rules in src/webview/panels/comparisonDocument.ts';
+        const rule = 'Rule: the tracks keep 120 px however short the window is (#1235). Fix: the @media (max-height: 620px) rules in src/webview/runtime/tracks/trackStyles.ts';
         await page.setViewportSize({ width: 700, height: 450 });
         await page.setContent(html(), { waitUntil: 'domcontentloaded' });
         // (In a page this narrow the folder's list lies over the figures until it is closed.)

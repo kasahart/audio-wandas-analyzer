@@ -1,0 +1,36 @@
+/** The page before anything is open, and the line about a sample set. (A part of the page's one style sheet: panels/comparisonDocument.ts puts them in order.) */
+export function emptyStyles(): string {
+    return `
+        /* ── Empty state ── */
+        #empty-state {
+            display: none; flex: 1; align-items: center; justify-content: center;
+            flex-direction: column; gap: 12px; color: var(--muted); font-size: 14px;
+        }
+        #empty-state.is-visible { display: flex; }
+        /* The samples are the way to start for a visitor with no audio: a button of the prompt's size, not a toolbar one. */
+        #empty-state .sample-sets { width: min(820px, 92%); margin: 6px auto 4px; }
+        #empty-state #sample-sets-heading { margin: 0 0 8px; }
+        #empty-state .sample-set-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; text-align: left; }
+        #empty-state .sample-set { display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+        #empty-state .sample-set:hover, #empty-state .sample-set:focus-visible { border-color: var(--accent); }
+        #empty-state .sample-set.is-start { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+        #empty-state .sample-set-tag { font-size: 12px; color: var(--muted); }
+        #empty-state .sample-set.is-start .sample-set-tag { color: var(--accent-text); }
+        #empty-state .sample-set-title { font-size: 13px; font-weight: 600; }
+        #empty-state .sample-set-text { font-size: 12px; color: var(--muted); line-height: 1.45; }
+        /* Once something is listed, the empty view no longer offers them; nor has a page without a list of its own the button. */
+        #empty-state .empty-add { display: none; }
+        #directory-selection-layout.is-empty #empty-state .empty-add { display: block; padding: 0 16px; }
+        #directory-selection-layout:not(.is-empty) #empty-state .sample-sets, #directory-selection-layout:not(.is-empty) #empty-state .own-data-guide { display: none; }
+        #empty-state .own-data-guide { font-size: 12px; color: var(--muted); }
+        /* A sample set just opened says in one line what it shows (sampleSetText look), until its ✕ or another set or folder. */
+        #sample-note { flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--panel); color: var(--text); font-size: 12px; line-height: 1.45; }
+        #sample-note[hidden] { display: none; }
+        #sample-note .sample-note-label { flex: none; font-weight: 600; color: var(--accent-text); }
+        #sample-note .sample-note-text { flex: 1; min-width: 0; }
+        #sample-note .sample-note-close { flex: none; min-width: 28px; min-height: 28px; margin: -5px -6px -5px 0; padding: 0 4px; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+        #sample-note .sample-note-close:hover, #sample-note .sample-note-close:focus-visible { color: var(--text); }
+        #audio-host { display: none; }
+
+`;
+}

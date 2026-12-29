@@ -350,7 +350,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
             hint: where => { if (where) hintFooter.show(where === 'plot' ? hints.plot : hints.axis); else hintFooter.clear(); },
         });
-    /** The room between a row's two lanes: the split's height (comparisonDocument.ts `.track-split`). */
+    /** The room between a row's two lanes: the split's height (trackStyles.ts `.track-split`). */
     const ROW_SPLIT_PX = 5;
     const shownRows = createShownRows({
         document, strings: STR, trackStore, titleOf: looks.title, seriesName: looks.channel, colourOf: looks.colour, zoom: waveformView, layout,

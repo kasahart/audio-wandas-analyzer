@@ -80,7 +80,7 @@ test('selection layout offers "another" folder only while something is listed an
 test('the file list carries its own collapse toggle that reflects the collapsed state', () => {
     const open = selectionLayoutHtml(parts, strings);
     const toolbar = open.slice(open.indexOf('id="selection-toolbar"'), open.indexOf('id="selection-body"'));
-    // The way back once it is out of sight stands first in the toolbar (shown then only: comparisonDocument.ts).
+    // The way back once it is out of sight stands first in the toolbar (shown then only: cursorSpectrumStyles.ts).
     assert.ok(toolbar.indexOf('id="selection-list-button"') < toolbar.indexOf('data-action="open-file"'));
     const sidebar = open.slice(open.indexOf('<div id="selection-sidebar">') + '<div id="selection-sidebar">'.length);
     assert.ok(sidebar.trimStart().startsWith(panelToggleHtml('sidebar', false, strings)));
