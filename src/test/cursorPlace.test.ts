@@ -65,6 +65,9 @@ test('a row says why it draws nothing, a file written again before all else, and
     assert.equal(rowSays(STR, 'failed', 'x', row(true)), STR.sourceChangedLane);
     assert.equal(rowSays(STR, 'too-large', undefined, row(false)), STR.rowTooLarge);
     assert.equal(rowSays(STR, 'too-short', undefined, row(false)), STR.rowTooShort);
+    // The overlap named is one that ⚙ offers.
+    assert.equal(rowSays(STR, 'no-memory', '70', row(false)), STR.rowNoMemoryOverlap.replace('{overlap}', '67'));
+    for (const none of [undefined, '40']) assert.equal(rowSays(STR, 'no-memory', none, row(false)), STR.rowNoMemory);
     const plain = { zoomArmed: false, touchPlays: false };
     assert.equal(rowHint(STR, 'axis', plain), STR.compareHintAxis);
     assert.equal(rowHint(STR, 'plot', plain), [STR.hintRowClickPlaces, STR.hintRowDrag, STR.hintDoubleClickResetZoom, STR.hintWheelGestures].join(' / '));

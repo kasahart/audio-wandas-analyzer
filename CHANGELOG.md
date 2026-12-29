@@ -11,7 +11,11 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **Fixed**
 
 - CSV recordings in an opened folder are listed and are part of Trend, like any other recording. All of a folder's CSVs were left out without a word. A CSV of values (scores, conditions) is still no row; the table names it under **Not listed**, with why (#1230).
+- VS Code: STFT settings that a long recording has no memory for are told before anything is computed. 60 minutes with 50 % overlap took 25 s and 9 GiB and then showed no spectrogram, or Python was killed. The waveform is drawn, and the row says which setting fits (#1220).
 - Python 3.10 and older are named as too old, with the version found and the one needed, before anything is downloaded, and the next Python is tried. The packages were installed into it and then failed without a reason (#1236).
+- Updated to wandas 0.16.0 (#1227).
+- Roughness runs at any overlap of its windows from 0 up to, but not including, 1; only 0 and 0.5 worked (#1227).
+- Loudness and sharpness failed on almost every recording: whenever the length, or the region's, was not a whole number of 2 ms steps, and on every recording above 48 kHz (which is now resampled to 48 kHz for them). Values that were shown before stay the same (#1227).
 - VS Code: listening through a band and *Export WAV* work for long stretches. From about 17 minutes of stereo (35 for the export) nothing came back and the wait ended in a time-out (#1224).
 - A WAV that ends early (a copy that stopped halfway, a recorder that lost power) is marked *Cut off* on its row and its track, with both lengths. The table showed the length the header says, 2.00 s for a file of which 1.00 s is there. A file whose header was never finished is listed under *Unmatched* with the reason, not as 0.00 s; one written to a pipe shows its real length instead of 22369.6 s (#1240).
 
