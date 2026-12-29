@@ -191,6 +191,7 @@ export function renderComparisonStyles(): string {
             /* (Words on a ground of the page's own get a backing here that hides them.) */
             :is(.bottom-controls .bc-play, .entry-screen .entry-primary, #empty-state .empty-add, .track-btn.is-playing) { background: ButtonFace !important; color: ButtonText !important; }
             :is(.entry-screen .entry-primary, #empty-state .empty-add):is(:disabled, [aria-disabled="true"]) { color: GrayText !important; }
+            .entry-table .entry-row.is-focused { outline: 2px solid Highlight; outline-offset: -2px; }
             :is(button, summary, select, input, a, canvas, [tabindex]):focus-visible { outline: 2px solid Highlight !important; outline-offset: 1px; }
             :is(.entry-more[open] > summary, .role-chip-item.is-current, .bc-role[aria-pressed="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
         }
@@ -654,7 +655,7 @@ export function renderComparisonStyles(): string {
         .entry-undo[hidden] { display: none; }
         .entry-undo-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .entry-undo > button { flex: none; }
-        .entry-screen .entry-rbtn { min-width: 28px; min-height: 0; height: 28px; padding: 0 4px; border-color: transparent; font-family: var(--font-mono); font-size: 12px; line-height: 1; }
+        .entry-screen .entry-rbtn { min-width: 28px; min-height: 0; height: 28px; padding: 0 4px; border-color: var(--ctl-line); font-family: var(--font-mono); font-size: 12px; line-height: 1; }
         .entry-screen .entry-rbtn-exclude { font-family: var(--font-ui); }
         /* Beside the tracks the tools stand close, so the name of the row under the mouse can still be read. */
         .entry-screen:not(.is-max) .entry-rowtools { gap: 0; }
@@ -848,9 +849,18 @@ export function renderComparisonStyles(): string {
         .stage-figure-title:empty { display: none; }
         .stage-lines-head { display: flex; align-items: center; gap: 4px 12px; flex: none; padding: 4px 8px 0; }
         .stage-lines-head > .compare-legend { flex: 1 1 auto; min-width: 0; justify-content: flex-end; padding: 0; }
-        /* A page with less room: the names short (the steps' row has the settings), a phone's width says what the figures are by their axes. */
+        /* A page with less room: the names short (the steps' row has the settings), at the head of the readout's row over each figure (figureTitle.ts), to which they give way. */
         @media (width < 1360px) { .stage-figure-more { display: none; } }
-        @media (width < 840px) { .stage-lines-head { padding-top: 0; } .track-stage .track-stage-panel { margin-bottom: 0; } .track-stage .stage-figure-title { display: none; } .stage-lines-head > .compare-legend { justify-content: flex-start; } }
+        @media (width < 840px) {
+            .stage-lines-head { padding-top: 0; }
+            .track-stage .track-stage-panel { margin-bottom: 0; }
+            .stage-lines-head > .compare-legend { justify-content: flex-start; }
+            .track-stage-panel > .track-stage-words { flex: none; padding: 0 4px; }
+            :is(.track-stage-words, .track-stage-lanes-row) > .stage-figure-title { margin-right: auto; font-family: var(--font-ui); }
+            .stage-figure-title:has(~ .plot-readout:not([hidden])) { display: none; }
+            .track-stage-stack .track-stage-lanes-row > .plot-readout { min-width: 0; }
+            .track-stage-stack .track-stage-lanes-row > .plot-readout[hidden] { flex: 0 0 0; }
+        }
         /* What is not in the picture stands in the picture's own row where it has the room. */
         @container (width >= 900px) {
             .track-stage-stack-row > .track-stage-stack-missing { padding: 0; }
@@ -874,8 +884,6 @@ export function renderComparisonStyles(): string {
         @media (width < 840px) {
             .stage-view { display: inline-block; position: relative; flex: none; }
             .stage-view-open { display: inline-flex; align-items: center; }
-            /* The row's words after its buttons, so that the buttons are one line. */
-            .track-stage-words { order: 1; }
             .stage-view-choices { display: none; }
             .stage-view-open[aria-expanded="true"] + .stage-view-choices { display: flex; flex-direction: column; align-items: stretch; gap: 4px; position: absolute; z-index: 30; left: 0; top: calc(100% + 4px); padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); white-space: nowrap; }
         }
@@ -884,8 +892,9 @@ export function renderComparisonStyles(): string {
             .track-stage .compare-legend { gap: 2px 8px; padding: 2px 4px; }
             .track-stage-stack-missing { flex-wrap: nowrap; padding: 2px 4px 0; }
             .track-stage-stack-row { padding: 2px 4px 0; }
-            /* The steps' button gives way first: the choices beside it are one line. */
-            .track-stage .track-stage-controls > .stage-steps-fold { max-width: 34%; }
+            /* One line of choices: the steps' button without the steps (they are in its bar), and the lanes' choice in short. */
+            .stage-steps-fold > [data-stage-steps-said][data-short], .track-stage-controls > [data-short][data-action="stage-layout"] { font-size: 0; }
+            .stage-steps-fold > [data-stage-steps-said][data-short]::after, .track-stage-controls > [data-short][data-action="stage-layout"]::after { content: attr(data-short) / ""; font-size: 12px; }
         }
         /* Where the Figure draws nothing: the reason, in the plot's place. */
         .track-stage-message { flex: 1 1 0; min-height: 60px; display: flex; align-items: center; justify-content: center; padding: 8px 16px; color: var(--muted); text-align: center; }
@@ -1284,7 +1293,9 @@ export function renderComparisonStyles(): string {
             body.has-bottom-controls:has(#selection-python-environment.is-warning) :is(#hint-footer, #app-footer [role="status"]) { right: 1032px; }
             /* "All is ready" is seen on the page: said to a screen reader alone. */
             body.has-bottom-controls #app-footer [data-browser-about-bar] > [role="status"][data-quiet="true"] { clip-path: inset(50%); }
-            body.has-bottom-controls #hint-footer:not(:empty) ~ [data-browser-about-bar] > [role="status"] { display: none; }
+            /* What the host said (a failure) and a hint at once: a line each, neither hides the other. */
+            body.has-bottom-controls #hint-footer:not(:empty):has(~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-quiet="true"])) { height: 22px; padding: 5px 0 1px; white-space: nowrap; text-overflow: ellipsis; }
+            body.has-bottom-controls #hint-footer:not(:empty) ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-quiet="true"]) { top: calc(var(--recording-bar-height) + 22px); height: 22px; padding: 1px 0 5px; white-space: nowrap; text-overflow: ellipsis; }
         }
         /* On the entry table and the comparison the footer is where symbols explain themselves, so it reads as text, not as a status line. */
         body:has(#entry-screen:not([hidden])) #hint-footer { color: var(--text); font-size: 12px; }
@@ -1571,7 +1582,7 @@ export function renderComparisonStyles(): string {
         #sample-note[hidden] { display: none; }
         #sample-note .sample-note-label { flex: none; font-weight: 600; color: var(--accent-text); }
         #sample-note .sample-note-text { flex: 1; min-width: 0; }
-        #sample-note .sample-note-close { flex: none; min-width: 28px; min-height: 28px; margin: -5px -6px -5px 0; padding: 0 4px; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+        #sample-note .sample-note-close { flex: none; min-width: 28px; min-height: 28px; margin: -5px -6px -5px 0; padding: 0 4px; border: 1px solid var(--ctl-line); border-radius: 6px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
         #sample-note .sample-note-close:hover, #sample-note .sample-note-close:focus-visible { color: var(--text); }
         #audio-host { display: none; }
 

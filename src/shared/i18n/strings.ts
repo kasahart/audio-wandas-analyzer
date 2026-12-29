@@ -119,6 +119,10 @@ export interface UiStrings {
     spectrumSectionTitle: string;
     btnStage: string;
     stageLayoutSide: string;
+    /** The two, and the steps' button, on a phone's width. */
+    stageLayoutSideShort: string;
+    stageLayoutOverlayShort: string;
+    stageStepsShort: string;
     stageViewMenu: string;
     /** A role chip's hint, its menu's "none", and the comparison's headline while nothing is compared. */
     roleChipHint: string;
@@ -1515,6 +1519,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         spectrumSectionTitle: 'Power spectrum at cursor (all tracks overlaid)',
         btnStage: 'Compare',
         stageLayoutSide: 'One lane per track',
+        stageLayoutSideShort: 'Lanes',
+        stageLayoutOverlayShort: 'Overlay',
+        stageStepsShort: 'Steps',
         stageViewMenu: 'View',
         roleChipHint: 'Role: base 0 or compare 1–3 (0–3 while focused)',
         roleNone: 'None',
@@ -2775,6 +2782,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         spectrumSectionTitle: 'カーソル時刻のパワースペクトル（全トラック重ね合わせ）',
         btnStage: '重ねる',
         stageLayoutSide: '線を録音ごとに分ける',
+        stageLayoutSideShort: '録音ごと',
+        stageLayoutOverlayShort: '1 段に',
+        stageStepsShort: '手順',
         stageViewMenu: '表示',
         roleChipHint: '役割：基準 0・比較 1〜3（フォーカス中は 0〜3 キー）',
         roleNone: 'なし',

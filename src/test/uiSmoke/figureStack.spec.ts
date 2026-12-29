@@ -424,7 +424,9 @@ test('the two figures keep their room at every width: both in the first screen, 
     expect(form.x + form.width).toBeLessThanOrEqual(390);
     await page.keyboard.press('Escape');
     // The choices of how the figures are drawn are behind 「表示」 and work from there.
-    const side = page.locator('[data-action="stage-layout"]');
+    // The choices used most are on the row: the difference and the lanes.
+    for (const action of ['stage-diff', 'stage-layout']) await expect(page.locator(`[data-action="${action}"]`)).toBeVisible();
+    const side = page.locator('[data-action="stage-stack"]');
     await expect(side).toBeHidden();
     await page.locator('[data-action="stage-view-menu"]').click();
     await expect(side).toBeVisible();

@@ -3,12 +3,13 @@
  * bar of steps and closes it again (#1118). Folded until opened; what was chosen is kept. The bar is there whatever was
  * chosen while something of it is needed: one of its forms or menus is open, the step on screen cannot be shown, or a step cannot run (its ⚠ is on the bar).
  */
+import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hintAttr } from '../common/hintFooter';
 import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 
 export const stepsFoldHtml = (strings: UiStrings): string =>
     `<button type="button" class="tb-btn stage-steps-fold" data-action="stage-steps" aria-expanded="false" ${hintAttr(strings.hintStageSteps)}>`
-    + `<span data-stage-steps-said></span><span class="stage-steps-mark" aria-hidden="true"></span></button>`;
+    + `<span data-stage-steps-said data-short="${escapeHtml(strings.stageStepsShort)}"></span><span class="stage-steps-mark" aria-hidden="true"></span></button>`;
 
 export interface StepsFold {
     /** The steps up to the one on screen in words, whether the bar is needed now, and whether the keyboard was in it before it was drawn anew. */

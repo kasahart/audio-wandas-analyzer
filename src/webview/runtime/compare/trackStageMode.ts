@@ -38,7 +38,7 @@ import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
 import { reportCalibrated, type ReportLevels, type ReportResult } from './reportPage';
 import { createStepsFold, stepsFoldHtml } from './stepsFold';
 import { createStageStack } from './stageStack';
-import { writeFigureTitle } from './figureTitle';
+import { placeFigureTitles, writeFigureTitle } from './figureTitle';
 import { colorOf, emptyStageText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
 
 export type { StageTrack } from './trackStagePainter';
@@ -332,10 +332,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     root.innerHTML = `<div class="track-stage-controls" role="group" aria-label="${escapeHtml(strings.btnStage)}" tabindex="-1">`
         + stepsFoldHtml(strings)
         // How the figures are drawn: buttons in the row, or behind 「表示」 where the page is narrow (comparisonDocument.ts).
-        // The difference is never behind a menu.
+        // The difference and the lanes are never behind a menu.
         + `<button type="button" class="tb-btn" data-action="stage-diff" aria-pressed="false">${escapeHtml(strings.compareDiffShow)}</button>`
-        + `<span class="stage-view"><button type="button" class="tb-btn stage-view-open" data-action="stage-view-menu" aria-expanded="false" aria-controls="stage-view-choices">${escapeHtml(strings.stageViewMenu)} ▾</button><span class="stage-view-choices" id="stage-view-choices">`
         + `<button type="button" class="tb-btn" data-action="stage-layout" aria-pressed="true">${escapeHtml(strings.stageLayoutSide)}</button>`
+        + `<span class="stage-view"><button type="button" class="tb-btn stage-view-open" data-action="stage-view-menu" aria-expanded="false" aria-controls="stage-view-choices">${escapeHtml(strings.stageViewMenu)} ▾</button><span class="stage-view-choices" id="stage-view-choices">`
         + `</span></span>`
         + `<span class="track-stage-gate" data-stage-base-gate hidden><button type="button" class="tb-btn" data-action="stage-base-scan"></button></span>`
         // One place for the row's words, as wide as the controls leave it whatever is written there (the plots never
@@ -439,8 +439,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         ...(deps.saveFile ? { saveFile: (file, done) => deps.saveFile?.(file, done) } : {}),
         busy: text => deps.busy?.(text), failed: text => deps.failed?.(text), conditions: () => stepBar.conditions(),
     });
-    query<HTMLElement>('[data-action="stage-layout"]').after(stack.button);
+    query<HTMLElement>('.stage-view-choices').append(stack.button);
     query<HTMLElement>('.stage-lines-head').before(stack.section);
+    const releaseTitles = placeFigureTitles(root, stack.section);
     /** The row's note; the footer says it whole where the row cuts it. */
     const headline = (text: string): void => {
         const note = query<HTMLElement>('[data-stage-headline]');
@@ -1367,7 +1368,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 invalidSteps: stepBar.element.querySelectorAll('.step-chip.is-invalid').length,
             };
         },
-        dispose() { removeKeys(); removeViewKeys(); document.removeEventListener('pointerdown', outsideView, true); overlayScreen.hide(); lanesScreen.hide(); stack.dispose(); stepBar.dispose(); },
+        dispose() { releaseTitles(); removeKeys(); removeViewKeys(); document.removeEventListener('pointerdown', outsideView, true); overlayScreen.hide(); lanesScreen.hide(); stack.dispose(); stepBar.dispose(); },
         // The plots are the Figure's own (its gestures are attached to its canvas): nothing is attached to the tracks' surface.
         attach() { /* nothing of the tracks' surface is the comparison's */ },
     };
