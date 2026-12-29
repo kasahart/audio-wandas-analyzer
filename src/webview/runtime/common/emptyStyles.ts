@@ -13,6 +13,7 @@ export function emptyStyles(): string {
         #empty-state .sample-set-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; text-align: left; }
         #empty-state .sample-set { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid var(--ctl-line); border-radius: 6px; background: var(--ctl); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
         #empty-state .sample-set:hover { background: var(--ctl-hover); }
+        #empty-state button:focus-visible, #sample-note .sample-note-close:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
         #empty-state .sample-set.is-start { box-shadow: inset 3px 0 0 var(--accent); }
         #empty-state .sample-set-tag { font-size: 12px; color: var(--muted); }
         #empty-state .sample-set.is-start .sample-set-tag { color: var(--accent-text); }

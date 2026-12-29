@@ -14,8 +14,8 @@ export interface StaticFooter {
     /** The hidden file and folder inputs the page's own buttons open. */
     pick: HTMLInputElement;
     folderPick: HTMLInputElement;
-    /** The status line. `quiet`: all went well, which a wide page shows by itself (bottomStyles.ts): screen readers still hear it. */
-    announce: (value: string, quiet?: boolean) => void;
+    /** The status line. `quiet`: all went well, which a wide page shows by itself (bottomStyles.ts): screen readers still hear it. `failed`: in the colour of a failure. */
+    announce: (value: string, tone?: 'quiet' | 'said' | 'failed') => void;
     /** `quiet`: a restart the user did not ask for (after a folder scan) keeps to the footer dot, without the centred card. */
     showPythonState: (state: PythonState, quiet?: boolean) => void;
     /** Says in the hint footer, and to screen readers, that the browser version cannot do this. */
@@ -123,7 +123,7 @@ export function createStaticFooter(document: Document, window: Window, strings: 
         pythonDot.style.animation = booting ? 'python-dot-pulse 1.2s ease-in-out infinite' : 'none';
         pythonLoading.style.display = booting && !quiet ? 'flex' : 'none';
     }
-    const announce = (value: string, quiet = false): void => { status.setAttribute('data-quiet', String(quiet)); status.textContent = value; };
+    const announce = (value: string, tone: 'quiet' | 'said' | 'failed' = 'said'): void => { status.setAttribute('data-tone', tone); status.textContent = value; };
     const showInFooter = (value: string): void => { const footer = document.getElementById('hint-footer'); if (footer) footer.textContent = value; };
     // Window listeners run around the runtime's document ones: the capture-phase click stops the action first,
     // and the bubble-phase mouseover replaces the hint the runtime has just shown.

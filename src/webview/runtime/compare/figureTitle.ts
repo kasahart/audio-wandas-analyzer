@@ -3,6 +3,8 @@
  * out (compareStyles.ts): the steps' row says them.
  */
 export function writeFigureTitle(element: HTMLElement, label: string): void {
+    // (Empty, not a part with nothing in it: compareStyles.ts takes its room away then.)
+    if (!label) { element.replaceChildren(); return; }
     const cut = label.search(/\s?[（(]/u);
     const name = cut > 0 ? label.slice(0, cut) : label;
     const more = element.ownerDocument.createElement('span');

@@ -103,6 +103,10 @@ test('an empty page shows no empty file list beside its invitation (D19)', async
     // Files are listed, none of them known to be a recording (CSVs being read, or left out with why): the list names them.
     await page.evaluate(() => document.getElementById('directory-selection-layout')!.classList.remove('lists-nothing'));
     await expect(page.locator('#selection-sidebar')).toBeVisible();
+    const sidebar = (await page.locator('#selection-sidebar').boundingBox())!;
+    const toggle = (await page.locator('#selection-sidebar [data-action="toggle-selection-sidebar"]').boundingBox())!;
+    expect(toggle.y).toBeGreaterThanOrEqual(sidebar.y);
+    expect(toggle.y + toggle.height).toBeLessThanOrEqual(sidebar.y + sidebar.height);
     await page.evaluate(() => document.getElementById('directory-selection-layout')!.classList.remove('is-empty'));
     await expect(page.locator('#selection-sidebar')).toBeVisible();
 });

@@ -1,0 +1,49 @@
+import { expect, test, type Locator } from './canvasAudit';
+import { buildUiSmokeSelectionHtml } from './buildHtml';
+import { entry100Results, openEntry } from './entryHelpers';
+
+const ground = (locator: Locator): Promise<string> => locator.evaluate(element => getComputedStyle(element).backgroundColor);
+
+test('beside the button that warns of the Python environment the words at the top keep their room: until the page is wide enough they are said at the bottom', async ({ page }) => {
+    await openEntry(page, entry100Results()!);
+    await expect(page.locator('body')).toHaveClass(/has-bottom-controls/u);
+    await page.evaluate(() => {
+        const button = document.getElementById('selection-python-environment') ?? document.getElementById('selection-toolbar')!.appendChild(document.createElement('button'));
+        button.id = 'selection-python-environment';
+        button.className = 'tb-btn is-warning';
+        document.getElementById('hint-footer')!.textContent = 'Drag: zoom into the box';
+    });
+    for (const width of [1360, 1500, 1719, 1720, 2000]) {
+        await page.setViewportSize({ width, height: 900 });
+        const hint = (await page.locator('#hint-footer').boundingBox())!;
+        expect(hint.width, `Rule: a hint has room to be read (${width} px). Fix: bottomStyles.ts oneBar`).toBeGreaterThan(300);
+        expect(hint.y < 100, `at the top only from 1720 px (${width} px)`).toBe(width >= 1720);
+    }
+});
+
+test('an open menu\'s button keeps the ground of what is open with the pointer elsewhere', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
+    for (const menu of ['#add-menu', '#tb-more-menu']) {
+        const button = page.locator(`${menu} > summary`);
+        await page.mouse.move(700, 600);
+        const closed = await ground(button);
+        await page.locator(menu).evaluate(element => { (element as HTMLDetailsElement).open = true; });
+        expect(await ground(button), `Fix: toolbarStyles.ts, the grounds of a bar's buttons (${menu})`).not.toBe(closed);
+        await page.locator(menu).evaluate(element => { (element as HTMLDetailsElement).open = false; });
+    }
+});
+
+test('a role\'s number in the table is read on its colour in the light theme too', async ({ page }) => {
+    await openEntry(page, entry100Results()!);
+    const ink = await page.evaluate(() => {
+        document.body.className = document.body.className.replace(/vscode-\w+/u, '');
+        document.body.classList.add('vscode-light');
+        const badge = document.createElement('span');
+        badge.className = 'entry-badge entry-slot-2';
+        document.body.append(badge);
+        const style = getComputedStyle(badge);
+        return [style.backgroundColor, style.color];
+    });
+    expect(ink, 'Fix: entryTableStyles.ts, --entry-slot-2-ink (roleColors.ts inkOnRole)').toEqual(['rgb(76, 29, 149)', 'rgb(255, 255, 255)']);
+});

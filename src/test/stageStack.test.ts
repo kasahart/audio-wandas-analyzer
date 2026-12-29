@@ -51,7 +51,7 @@ test('turned off, the choice asks for nothing, and is not offered where there is
     stack.paint(of());
     assert.deepEqual([stack.wants(false), stack.button.hidden, stack.button.getAttribute('aria-pressed'), stack.section.hidden], [false, false, 'false', true]);
     assert.deepEqual(drawn(), [], 'no picture is asked while it is off');
-    assert.equal(stack.button.getAttribute('aria-pressed'), 'false');
+    assert.equal(stack.button.textContent, 'Overlay spectrograms');
     stack.paint(null);
     assert.equal(stack.button.hidden, true);
     stack.act('stage-stack');

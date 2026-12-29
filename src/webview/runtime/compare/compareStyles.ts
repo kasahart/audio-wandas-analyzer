@@ -93,8 +93,7 @@ export function compareStyles(narrow: number): string {
             .track-stage-panel > .track-stage-words { flex: none; padding: 0 4px; }
             :is(.track-stage-words, .track-stage-lanes-row) > .stage-figure-title { margin-right: auto; font-family: var(--font-ui); }
             .stage-figure-title:has(~ .plot-readout:not([hidden])) { display: none; }
-            .track-stage-stack .track-stage-lanes-row > .plot-readout { min-width: 0; }
-            .track-stage-stack .track-stage-lanes-row > .plot-readout[hidden] { flex: 0 0 0; }
+            .track-stage-stack .track-stage-lanes-row > .plot-readout[hidden] { flex: 0 0 0; min-width: 0; }
         }
         /* What is not in the picture stands in the picture's own row where it has the room. */
         @container (width >= 900px) {
@@ -120,6 +119,8 @@ export function compareStyles(narrow: number): string {
             .stage-view { display: inline-block; position: relative; flex: none; }
             .stage-view-open { display: inline-flex; align-items: center; }
             .stage-view-choices { display: none; }
+            /* (Nothing to choose at this step: no button that opens nothing.) */
+            .stage-view:not(:has(.stage-view-choices > :not([hidden]))) { display: none; }
             .stage-view-open[aria-expanded="true"] + .stage-view-choices { display: flex; flex-direction: column; align-items: stretch; gap: 4px; position: absolute; z-index: 30; left: 0; top: calc(100% + 4px); padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); white-space: nowrap; }
         }
         @media (width < 560px) {

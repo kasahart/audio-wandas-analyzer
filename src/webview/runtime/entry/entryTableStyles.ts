@@ -11,10 +11,10 @@ export function entryTableStyles(): string {
         /* Focus is not a role, so it is drawn without a role's colour. */
         .entry-row.is-focused { background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: inset 2px 0 0 var(--text); }
         .entry-badge { display: inline-block; min-width: 16px; border: 1px solid var(--muted); border-radius: 3px; font-size: 12px; text-align: center; }
-        /* The role's colour is the badge's ground, its number black on it, as on the role's chip beside a track. */
+        /* The role's colour is the badge's ground, its number black on it (white on the light theme's deep purple: roleColors.ts inkOnRole), as on the role's chip beside a track. */
         .entry-badge.entry-slot-0 { border-color: transparent; background: var(--entry-base); color: #000; font-weight: 700; }
         .entry-badge.entry-slot-1 { border-color: transparent; background: var(--entry-compare); color: #000; font-weight: 700; }
-        .entry-badge.entry-slot-2 { border-color: transparent; background: var(--entry-slot-2); color: #000; font-weight: 700; }
+        .entry-badge.entry-slot-2 { border-color: transparent; background: var(--entry-slot-2); color: var(--entry-slot-2-ink, #000); font-weight: 700; }
         .entry-badge.entry-slot-3 { border-color: transparent; background: var(--entry-slot-3); color: #000; font-weight: 700; }
         /* The dataset table: four fixed columns (nothing scrolls sideways); a row's tools right after its name. */
         .entry-table { table-layout: fixed; }

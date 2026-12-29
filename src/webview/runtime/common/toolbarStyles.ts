@@ -18,7 +18,7 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
         #toolbar .tb-more { flex: none; }
         #toolbar .tb-more > summary { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 0 6px; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
         /* It holds conditions of this arrangement that the row had no room for. */
-        #toolbar .tb-more > summary.is-holding { background: var(--ctl); }
+        #toolbar .tb-more:where(:not([open])) > summary.is-holding:where(:not(:hover)) { background: var(--ctl); }
         .tb-menu-over { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
         .tb-menu-over:not(:has(> [data-cond])) { display: none; }
         .tb-menu-popover .tb-menu-over .tb-btn { width: auto; }
@@ -43,7 +43,7 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
         }
         .tb-btn:hover:not(:disabled) { background: var(--ctl-hover); }
         /* In a bar, whose own ground holds them together, buttons have none. */
-        #selection-toolbar .tb-btn:not(:hover, .is-warning, .is-recording), #toolbar:not([data-stop="compare"]) .tb-btn:not(:hover, .is-active, [aria-pressed="true"]) { background: transparent; }
+        #selection-toolbar .tb-btn:not(:hover, .is-warning, .is-recording, :where(.tb-menu[open] > summary)), #toolbar:not([data-stop="compare"]) .tb-btn:not(:hover, .is-active, .is-holding, [aria-pressed="true"], :where(.tb-menu[open] > summary)) { background: transparent; }
         .tb-btn.is-active, .tb-btn[aria-pressed="true"] { background: var(--ctl-hover); color: var(--text); box-shadow: var(--on-line); }
         /* ● Record while a take is open: pressed, in the recording colour, so it does not look ready to start another. */
         .tb-btn.is-recording { background: var(--recording); color: var(--recording-ink); border-color: transparent; }

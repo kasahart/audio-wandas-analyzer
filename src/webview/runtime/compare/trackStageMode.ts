@@ -485,8 +485,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     }
     /** The Figure let go (nothing for it to draw, or the comparison left): disposed, its holdings released. */
     const leaveFigure = (): void => {
-        root.dataset.figure = 'false';
-        root.dataset.figureRows = 'false';
+        Object.assign(root.dataset, { figure: 'false', figureRows: 'false' });
+        writeFigureTitle(query<HTMLElement>('[data-stage-figure-title]'), '');
         stack.paint(null);
         conclusion.of(null, !!state.heldStep);
         if (overlayScreen.shown()) overlayScreen.hide();

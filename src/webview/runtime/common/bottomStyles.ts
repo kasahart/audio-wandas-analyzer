@@ -1,5 +1,28 @@
 import { BOTTOM_CONTROLS_HEIGHT_PX } from './bottomControls';
 
+const PYTHON_WARNING = '#selection-python-environment.is-warning';
+
+/** The bar of controls and the footer as one bar, on a page of at least `from` px that `where` (of no weight of its own) holds for. */
+const oneBar = (from: number, where: string): string => {
+    const page = 'body.has-bottom-controls' + where;
+    return `@media (width >= ${from}px) {
+            ${page} { --bottom-controls-height: 44px; --foot-height: 0px; --foot-room: 200px; }
+            ${page}:has(#app-footer [data-browser-about]) { --foot-room: 320px; }
+            ${page} .bottom-controls { padding-right: var(--foot-room); }
+            ${page} #app-footer { position: fixed; right: 0; bottom: 0; z-index: 62; width: calc(var(--foot-room) - 8px); height: 43px; overflow: visible; justify-content: flex-end; border-top: 0; background: transparent; }
+            ${page} #app-footer > #task-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-right: auto; }
+            ${page} :is(#hint-footer, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: 272px; right: 664px; height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: clip; overflow-clip-margin: content-box; pointer-events: none; }
+            /* (With the list closed, its button leads the row.) */
+            ${page}:has(#directory-selection-layout.sidebar-collapsed):not(:has(.entry-screen.is-max:not([hidden]))) :is(#hint-footer, #app-footer [data-browser-about-bar] > [role="status"]) { left: 348px; }
+            /* "All is ready" is seen on the page: said to a screen reader alone. */
+            ${page} #app-footer [data-browser-about-bar] > [role="status"][data-tone="quiet"] { clip-path: inset(50%); }
+            ${page} #app-footer [data-browser-about-bar] > [role="status"][data-tone="failed"] { color: var(--entry-flag); }
+            /* What the host said and a hint at once: a line each, neither hides the other. */
+            ${page} #hint-footer:not(:empty):has(~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-tone="quiet"])) { height: 22px; padding: 5px 0 1px; white-space: nowrap; text-overflow: ellipsis; }
+            ${page} #hint-footer:not(:empty) ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-tone="quiet"]) { top: calc(var(--recording-bar-height) + 22px); height: 22px; padding: 1px 0 5px; white-space: nowrap; text-overflow: ellipsis; }
+        }`;
+};
+
 /** The bar of controls and the footer. (A part of the page's one style sheet: panels/comparisonDocument.ts puts them in order.) */
 export function bottomStyles(): string {
     return `
@@ -109,23 +132,9 @@ export function bottomStyles(): string {
          * A page wide enough for all of both (docs/design-spec.md, D01): one bar at the bottom. The footer's buttons and a long task's state end the bar of
          * controls, and what the pointer is on, and the host's own line, are said in the empty middle of the top row.
          */
-        @media (width >= 1360px) {
-            body.has-bottom-controls { --bottom-controls-height: 44px; --foot-height: 0px; --foot-room: 200px; }
-            body.has-bottom-controls:has(#app-footer [data-browser-about]) { --foot-room: 320px; }
-            body.has-bottom-controls .bottom-controls { padding-right: var(--foot-room); }
-            body.has-bottom-controls #app-footer { position: fixed; right: 0; bottom: 0; z-index: 62; width: calc(var(--foot-room) - 8px); height: 43px; overflow: visible; justify-content: flex-end; border-top: 0; background: transparent; }
-            body.has-bottom-controls #app-footer > #task-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin-right: auto; }
-            body.has-bottom-controls :is(#hint-footer, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: 272px; right: 664px; height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: clip; overflow-clip-margin: content-box; pointer-events: none; }
-            /* (With the list closed, its button leads the row.) */
-            body.has-bottom-controls:has(#directory-selection-layout.sidebar-collapsed):not(:has(.entry-screen.is-max:not([hidden]))) :is(#hint-footer, #app-footer [data-browser-about-bar] > [role="status"]) { left: 348px; }
-            body.has-bottom-controls:has(#selection-python-environment.is-warning) :is(#hint-footer, #app-footer [role="status"]) { right: 1032px; }
-            /* "All is ready" is seen on the page: said to a screen reader alone. */
-            body.has-bottom-controls #app-footer [data-browser-about-bar] > [role="status"][data-quiet="true"] { clip-path: inset(50%); }
-            body.has-bottom-controls #app-footer [data-browser-about-bar] > [role="status"][data-quiet="false"] { color: var(--entry-flag); }
-            /* What the host said (a failure) and a hint at once: a line each, neither hides the other. */
-            body.has-bottom-controls #hint-footer:not(:empty):has(~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-quiet="true"])) { height: 22px; padding: 5px 0 1px; white-space: nowrap; text-overflow: ellipsis; }
-            body.has-bottom-controls #hint-footer:not(:empty) ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-quiet="true"]) { top: calc(var(--recording-bar-height) + 22px); height: 22px; padding: 1px 0 5px; white-space: nowrap; text-overflow: ellipsis; }
-        }
+        ${oneBar(1360, `:where(:not(:has(${PYTHON_WARNING})))`)}
+        /* (The button that warns of the Python environment takes the middle of the row: one bar only where the words have room beside it.) */
+        ${oneBar(1720, `:where(:has(${PYTHON_WARNING}))`)}
         /* On the entry table and the comparison the footer is where symbols explain themselves, so it reads as text, not as a status line. */
         body:has(#entry-screen:not([hidden])) #hint-footer { color: var(--text); font-size: 12px; }
 

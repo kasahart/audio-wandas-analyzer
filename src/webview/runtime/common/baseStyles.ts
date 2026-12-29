@@ -77,7 +77,7 @@ export function baseStyles(): string {
         }
         /* The light role colours wherever the canvases take them (High Contrast Light too), so one role keeps one colour. */
         ${LIGHT_THEME_BODY_SELECTORS.map(function (selector) { return 'body' + selector; }).join(', ')} {
-            --entry-base: ${LIGHT_ROLE_COLORS[0]}; --entry-compare: ${LIGHT_ROLE_COLORS[1]}; --entry-slot-2: ${LIGHT_ROLE_COLORS[2]}; --entry-slot-3: ${LIGHT_ROLE_COLORS[3]}; --entry-delta: ${LIGHT_DIFF_COLOR}; --entry-flag: ${LIGHT_FLAG_COLOR};
+            --entry-base: ${LIGHT_ROLE_COLORS[0]}; --entry-compare: ${LIGHT_ROLE_COLORS[1]}; --entry-slot-2: ${LIGHT_ROLE_COLORS[2]}; --entry-slot-2-ink: #fff; --entry-slot-3: ${LIGHT_ROLE_COLORS[3]}; --entry-delta: ${LIGHT_DIFF_COLOR}; --entry-flag: ${LIGHT_FLAG_COLOR};
         }
         body.vscode-high-contrast,
         body.vscode-high-contrast-light {
@@ -124,8 +124,10 @@ export function baseStyles(): string {
             }
             /* (A shadow is not drawn here: what is on is filled, and the frame outside it is left to the focus.) */
             :is(.tb-btn, .track-btn, .bottom-controls button:not(.bc-play), .entry-screen button)[aria-pressed="true"], .tb-btn.is-active, .entry-screen .entry-ftracks.is-on,
-            .step-bar .step-chip.is-current, .entry-more[open] > summary, .role-chip-item.is-current { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+            .step-bar .step-chip.is-current, .entry-more[open] > summary, .tb-menu[open] > summary, .role-chip-item.is-current { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
             :is(.tb-btn, .track-btn, .bottom-controls button:not(.bc-play), .entry-screen button)[aria-pressed="true"] *, .step-bar .step-chip.is-current > * { color: HighlightText !important; }
+            .step-bar .step-chip.is-current .step-dots { fill: HighlightText !important; }
+            .step-bar .step-chip.is-current .step-dot { background: HighlightText !important; }
             /* (Words on a ground of the page's own get a backing here that hides them.) */
             :is(.bottom-controls .bc-play, .entry-screen .entry-primary, #empty-state .empty-add, .track-btn.is-playing) { background: ButtonFace !important; color: ButtonText !important; }
             :is(.entry-screen .entry-primary, #empty-state .empty-add):is(:disabled, [aria-disabled="true"]) { color: GrayText !important; }

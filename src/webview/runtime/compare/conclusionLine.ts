@@ -11,7 +11,7 @@ import { roleName } from '../common/bottomControls';
 import { HEAD_LEAST, NAME_TAIL, sharedEnd, tailLength } from '../common/nameTail';
 
 type Strings = Pick<UiStrings, 'stageConclusionLouder' | 'stageConclusionQuieter' | 'stageConclusionHigher' | 'stageConclusionLower' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
-    | 'ariaStageConclusion' | 'compareReportHint' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
+    | 'ariaStageConclusion' | 'compareReportHint' | 'stageConclusionGroup' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
 
 /** What the sentence is of, besides the Figure's peak. */
 export interface Compared {
@@ -44,7 +44,8 @@ function endOf(characters: readonly string[], text: string, other: string): numb
 /** A long name gives way in its middle; on a narrow page its role stands for it (`data-role`, compareStyles.ts). */
 function nameHtml(strings: Strings, text: string, slot: number, other: string): string {
     const characters = graphemes(text);
-    const cut = characters.length > NAME_TAIL + HEAD_LEAST ? characters.length - endOf(characters, text, other) : 0;
+    // (The base group's median is no recording's name: its words stay.)
+    const cut = text !== strings.stageConclusionGroup && characters.length > NAME_TAIL + HEAD_LEAST ? characters.length - endOf(characters, text, other) : 0;
     const head = characters.slice(0, cut).join('');
     return `<b class="stage-conclusion-name" data-slot="${slot}" data-role="${escapeHtml(roleName(slot, strings))}" title="${escapeHtml(text)}">${head ? `<span class="stage-conclusion-head">${escapeHtml(head)}</span>` : ''}<span class="stage-conclusion-tail">${escapeHtml(characters.slice(cut).join(''))}</span></b>`;
 }
