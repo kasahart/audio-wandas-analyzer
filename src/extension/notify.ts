@@ -11,6 +11,11 @@ export function plainText(text: string): string {
     return text.replace(/\](?=\()/gu, ']\u200B');
 }
 
+/** `text` without icons, for the places where VS Code draws `$(name)` as one (input box, pick list, status bar): a zero-width space parts them. */
+export function withoutIcons(text: string): string {
+    return text.replaceAll('$(', '$\u200B(');
+}
+
 export const showInformation = (message: string, ...buttons: string[]): Thenable<string | undefined> =>
     vscode.window.showInformationMessage(plainText(message), ...buttons);
 
@@ -41,16 +46,16 @@ export function withProgress<T>(
     );
 }
 
-/** An input box; its prompt and what `validateInput` says are plain text too. */
+/** An input box; its prompt and what `validateInput` says are plain text too, and VS Code would draw icons in both. */
 export function askInput(options: {
     title: string; prompt: string; value: string; validateInput: (value: string) => string | undefined;
 }): Thenable<string | undefined> {
     return vscode.window.showInputBox({
         ...options,
-        prompt: plainText(options.prompt),
+        prompt: withoutIcons(plainText(options.prompt)),
         validateInput: value => {
             const refusal = options.validateInput(value);
-            return refusal === undefined ? undefined : plainText(refusal);
+            return refusal === undefined ? undefined : withoutIcons(plainText(refusal));
         },
     });
 }
@@ -62,11 +67,10 @@ export interface PickItem extends vscode.QuickPickItem {
 
 /** A pick list. VS Code draws `$(name)` in a choice as an icon: only a choice's own `icon` is one, the rest reads as it is. */
 export function pickItem<T extends PickItem>(items: readonly T[], options: vscode.QuickPickOptions): Thenable<Omit<T, 'icon'> | undefined> {
-    const plain = (text: string): string => text.replaceAll('$(', '$\u200B(');
     return vscode.window.showQuickPick(items.map(({ icon, ...item }) => ({
         ...item,
-        label: (icon ? `$(${icon}) ` : '') + plain(item.label),
-        ...(item.description === undefined ? {} : { description: plain(item.description) }),
-        ...(item.detail === undefined ? {} : { detail: plain(item.detail) }),
+        label: (icon ? `$(${icon}) ` : '') + withoutIcons(item.label),
+        ...(item.description === undefined ? {} : { description: withoutIcons(item.description) }),
+        ...(item.detail === undefined ? {} : { detail: withoutIcons(item.detail) }),
     })), options);
 }

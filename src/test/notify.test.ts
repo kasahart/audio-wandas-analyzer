@@ -26,8 +26,8 @@ function loadNotify() {
                 shown.push(options.title ?? '');
                 return task({ report: (step: { message?: string }) => { shown.push(step.message ?? ''); } }, {});
             },
-            showQuickPick: async (items: Array<{ label: string; description?: string }>) => {
-                shown.push(...items.flatMap(item => [item.label, item.description ?? '']));
+            showQuickPick: async (items: Array<{ label: string; description?: string; detail?: string }>) => {
+                shown.push(...items.flatMap(item => [item.label, item.description ?? '', item.detail ?? '']));
                 return items[0];
             },
             showInputBox: async (options: { prompt: string; validateInput: (value: string) => string | undefined }) => {
@@ -75,10 +75,18 @@ for (const name of NAMES) test(`the file name ${name} reads as it is, in whichev
 test('in a pick list only a choice\'s own icon is drawn as one', async () => {
     const { notify, shown } = loadNotify();
     const name = '$(warning) fan.wav';
-    const picked = await notify.pickItem([{ label: name, description: name, value: 1 }, { icon: 'discard', label: name, value: 2 }], {});
+    const picked = await notify.pickItem([{ label: name, description: name, detail: name, value: 1 }, { icon: 'discard', label: name, value: 2 }], {});
     assert.equal(picked?.value, 1);
     const plain = '$\u200B(warning) fan.wav';
-    assert.deepEqual(shown, [plain, plain, `$(discard) ${plain}`, '']);
+    assert.deepEqual(shown, [plain, plain, plain, `$(discard) ${plain}`, '', '']);
+});
+
+test('an input box draws no icon from a name in its prompt or its refusal', async () => {
+    const { notify, shown } = loadNotify();
+    const text = 'Level of $(warning) fan.wav';
+    await notify.askInput({ title: 'Level', prompt: text, value: '1', validateInput: value => value === 'bad' ? text : undefined });
+    const plain = 'Level of $\u200B(warning) fan.wav';
+    assert.deepEqual(shown, [plain, plain]);
 });
 
 test('a text VS Code would not format is shown unchanged', () => {
