@@ -938,12 +938,15 @@ export class PythonEnvironment implements vscode.Disposable {
     async installOptionalPackage(requirement: string): Promise<boolean> {
         const python = this.interpreterInUse();
         // Every window uses the shared environment: two installs at once would write over each other.
-        const release = python.command === this.sharedPath ? takeSetupLock(`${this.sharedPath}.lock`) : () => {};
-        if (!release) {
-            void showInformation(strings().pySharedInstalling);
-            return false;
-        }
+        let release: (() => void) | undefined;
         try {
+            if (python.command === this.sharedPath) {
+                release = takeSetupLock(`${this.sharedPath}.lock`);
+                if (!release) {
+                    void showInformation(strings().pySharedInstalling);
+                    return false;
+                }
+            }
             await this.installPackages(python, [requirement]);
             return true;
         } catch (error) {
@@ -952,7 +955,7 @@ export class PythonEnvironment implements vscode.Disposable {
             void showError(message);
             return false;
         } finally {
-            release();
+            release?.();
         }
     }
 
@@ -1091,7 +1094,7 @@ export class PythonEnvironment implements vscode.Disposable {
     /**
      * Takes up the shared environment that another window is working on. Where the user setting that window stores
      * changes nothing here (it is the shared environment already, or this workspace's own choice hides it), this
-     * window waits and selects it itself; a setup that failed there, or another choice made here meanwhile, ends that.
+     * window waits and selects it itself; a setup that failed there, or another choice stored meanwhile, ends that.
      */
     private async useSharedWhenReady(statusBarItem: vscode.StatusBarItem): Promise<void> {
         const before = this.pythonSettings();
@@ -1100,7 +1103,10 @@ export class PythonEnvironment implements vscode.Disposable {
         try {
             await setupLockFree(`${this.sharedPath}.lock`);
             const ready = (await this.sharedMissingPackages())?.length === 0;
-            if (!ready || this.pythonSettings().workspaceValue !== before.workspaceValue) { return; }
+            const now = this.pythonSettings();
+            const chosenMeanwhile = now.workspaceValue !== before.workspaceValue
+                || ![before.globalValue, this.sharedPath].includes(now.globalValue);
+            if (!ready || chosenMeanwhile) { return; }
             await this.keptWhenNotStored(this.sharedPath, () => this.storeSharedEnvironment());
         } catch (error) {
             this.reportSetupFailure(error, this.interpreterLabel(), statusBarItem);

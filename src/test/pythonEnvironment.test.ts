@@ -1636,16 +1636,18 @@ test('while another window works on the shared environment, this one installs no
     const cases = [
         { missing: [], workspacePythonCommand: undefined, took: { updates: [], reselected: 1 } },
         { missing: [], workspacePythonCommand: '.venv', took: { updates: ['global', 'workspace'], reselected: 0 } },
+        // Another Python chosen while this window waited stays, in the user settings or the workspace's.
+        { missing: [], workspacePythonCommand: undefined, meanwhile: { currentPythonCommand: '/usr/bin/python3' }, took: { updates: [], reselected: 0 } },
+        { missing: [], workspacePythonCommand: '.venv', meanwhile: { workspacePythonCommand: '/usr/bin/python3' }, took: { updates: [], reselected: 0 } },
         // The setup in the other window failed: this one keeps what it has.
         { missing: ['numpy>=2.0.2'], workspacePythonCommand: '.venv', took: { updates: [], reselected: 0 } },
     ];
-    for (const { missing, workspacePythonCommand, took } of cases) {
+    for (const { missing, workspacePythonCommand, meanwhile, took } of cases) {
         const { root, storagePath, shared, started, spawnImpl } = sharedStorage(t, () => checkOutput(missing));
         makeVenv(shared);
         writeFileSync(`${shared}.lock`, 'another-computer\n1');
-        const { pythonEnvironment, infoMessages, updates, restore } = loadPythonEnvironmentModule({
-            storagePath, spawnImpl, workspaceFolderRoot: root, currentPythonCommand: shared, workspacePythonCommand, showQuickPickResult: { action: 'shared' },
-        });
+        const options = { storagePath, spawnImpl, workspaceFolderRoot: root, currentPythonCommand: shared, workspacePythonCommand, showQuickPickResult: { action: 'shared' } };
+        const { pythonEnvironment, infoMessages, updates, restore } = loadPythonEnvironmentModule(options);
         let reselected = 0;
         pythonEnvironment.onDidReselectPythonCommand(() => { reselected++; });
         try {
@@ -1656,10 +1658,12 @@ test('while another window works on the shared environment, this one installs no
                 'Packages are being installed into the WaveGaze environment already, perhaps from another window. Try again when that is done.',
             ]);
             assert.deepEqual([started, updates, reselected], [[], [], 0], 'nothing while it is held');
+            Object.assign(options, meanwhile);
             rmSync(`${shared}.lock`);
             for (let index = 0; index < 300 && !started.length; index++) { await new Promise(resolve => setTimeout(resolve, 10)); }
             await settle();
             assert.deepEqual({ updates: updates.map(({ target }) => target), reselected }, took);
+            options.currentPythonCommand = shared;
             assert.equal(await pythonEnvironment.installOptionalPackage('sounddevice'), true);
             assert.deepEqual([started, existsSync(`${shared}.lock`)], [['shared check', 'shared pip'], false]);
         } finally {
