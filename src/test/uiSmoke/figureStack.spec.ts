@@ -355,16 +355,18 @@ test('a step that is not a spectrum of the sound does not offer the choice', asy
     const stop = await openComparison(page, 'differs');
     const button = page.locator('[data-action="stage-stack"]');
     await expect(button).toBeVisible();
+    // (On a narrow page it is behind 「表示」.)
+    const opens = page.locator('[data-action="stage-view-menu"]'), size = page.viewportSize()!;
+    await page.setViewportSize({ width: 800, height: 700 });
+    await expect(opens).toBeVisible();
+    await page.setViewportSize(size);
     // The sound itself (the input) has no spectrum to fade by: the choice is not offered there.
     await page.locator('.track-stage-bar [data-step-hold="node-input"]').click();
     await expect(page.locator('.track-stage-bar')).toHaveAttribute('data-stage', 'node-input');
     await expect(button).toBeHidden();
     // Nor, on a narrow page, is there a button that opens the choices with none in them.
-    const opens = page.locator('[data-action="stage-view-menu"]');
     await page.setViewportSize({ width: 800, height: 700 });
     await expect(opens, 'Rule: no button opens an empty box. Fix: compareStyles.ts .stage-view').toBeHidden();
-    await page.evaluate(() => document.querySelector<HTMLElement>('[data-action="stage-stack"]')!.hidden = false);
-    await expect(opens).toBeVisible();
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
