@@ -27,8 +27,9 @@ RECOMMENDED_ANALYSES: [level, spectral, temporal]
 import wandas as wd
 import numpy as np
 
-day = wd.read_wav("day.wav")
-night = wd.read_wav("night.wav")
+# どの値も 1 チャンネル目から求める
+day = wd.read_wav("day.wav").get_channel(0)
+night = wd.read_wav("night.wav").get_channel(0)
 
 
 def leq(signal):
