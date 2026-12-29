@@ -26,7 +26,7 @@ const BYPASSES: Record<string, RegExp> = {
     // A set made by hand (a cast) instead of by countedSet.
     'cast-set': /as (?:unknown as )?FigureSet\b/gu,
     // The base's heading count written outside figureModel (setCountText / setExclusionText).
-    'heading-count': /\b(?:entryBaseMedian|entryBaseCount|entryCount|dsBase(?:Failed|Empty|Missing|Pending|Stale|OtherUnits|OtherChannels|OtherBins|NoIdentity|Fewer)|dsDistApart)\.replace\(|\$\{[\w.?]*members\??\.length\}|\b(?:members|shown|drawn|counted)\??\.toLocaleString\(/gu,
+    'heading-count': /\b(?:entryBaseMedian|entryBaseCount|entryCount|dsBase(?:Failed|Empty|Missing|Pending|Stale|OtherUnits|OtherChannels|OtherBins|NoIdentity|Fewer))\.replace\(|\$\{[\w.?]*members\??\.length\}|\b(?:members|shown|drawn|counted)\??\.toLocaleString\(/gu,
     // An identity taken from "the first ready one" or the compared file's level assumed for a member (`?? like`).
     'first-ready': /\.find\(\(?\w+\)? => \w+\.state === 'ready'\)|\.filter\(isReady\)\[0\]|\.find\(isReady\)/gu,
     'assumed-level': /\?\?\s*like\b/gu,
