@@ -922,6 +922,10 @@ def test_a_cross_channel_step_pairs_the_scanned_recording_with_the_reference_rec
     far = _scan(service, other, recipe=coherence, stage="node-2", reference=reference)["stage"]
     # The base side's own calibration goes with the scan: a pair is calibrated only when both sides are (R4).
     assert paired["input"]["baseCalibrationStatus"] == "uncalibrated"
+    # So does what it is, as a scan of its own would say it: the exported comparison names both sides (#1396).
+    alone = _scan(service, base)["input"]
+    assert paired["input"]["base"] == {key: value for key, value in alone.items() if key != "region"}
+    assert "base" not in alone
 
     # The pair is the recording over the base one, said so (not two channels of one recording).
     assert near["pair"] == far["pair"] == {"output": 2, "input": 1, "base": True}

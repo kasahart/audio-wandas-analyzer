@@ -41,7 +41,9 @@ async function answer(page: Page, view: Record<string, unknown> = spectrum): Pro
     await page.evaluate(({ request, stages, files }) => {
         request.filePaths.forEach((filePath, index) => {
             const file = files.find(item => item.filePath === filePath)!;
-            window.postMessage({ type: 'compare-scan-result', requestId: request.requestId, filePath, result: { ...file.result, stage: stages[index] } }, '*');
+            // (A scan paired with the base recording says what that one is.)
+            const base = files.find(item => item.filePath === request.reference?.filePath)?.result.input, input = file.result.input as object | undefined;
+            window.postMessage({ type: 'compare-scan-result', requestId: request.requestId, filePath, result: { ...file.result, ...(input && base ? { input: { ...input, base } } : {}), stage: stages[index] } }, '*');
         });
         window.postMessage({ type: 'compare-scan-done', requestId: request.requestId }, '*');
     }, { request, stages, files: scanned! });
@@ -1182,6 +1184,10 @@ test('with a one-channel recording, coherence is measured against the base slot:
     const written = JSON.parse(folder.files!.find(file => file.name === `${STR.stepRecipeName}.recipe.json`)!.text!) as { inputs: Array<{ name: string }>; nodes: Array<{ operation: string }> };
     expect(written.inputs.map(input => input.name)).toEqual(['signal', 'base']);
     expect(written.nodes.map(node => node.operation.split('.').pop()).slice(-3)).toEqual(['concat_frame', 'coherence', 'select_pair']);
+    // The base is asked for in no scan of its own here: the pair's says what it is (#1396).
+    const told = JSON.parse(folder.files!.find(file => file.name === 'wavegaze-compare.json')!.text!) as { recordings: Array<{ role: string; contentId: string | null; durationS: number | null; leftOutOfFigure: string | null }> };
+    expect(told.recordings.map(item => [item.role, item.contentId?.slice(0, 7), item.leftOutOfFigure]), 'Fix: linesRead() in compareManifest.ts').toEqual([['base', 'sha256:', null], ['compared', 'sha256:', null]]);
+    expect(told.recordings[0].contentId).not.toBe(told.recordings[1].contentId);
     // Against a group no figure of this step can be drawn: the folder's page says nothing of the calibration of the one before (#1131).
     const calibration = `<dt>${STR.reportPageCalibration}</dt>`;
     expect(folder.files![0].text).toContain(calibration);

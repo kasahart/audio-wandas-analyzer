@@ -10,7 +10,7 @@ import { recipeNodes, recipeSteps, withDefaults } from '../shared/recipe/recipeS
 import { getStrings } from '../shared/i18n/strings';
 import { excludedList, SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
 import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, reportRecipes, type ReportFile, type ReportInput } from '../webview/runtime/compare/compareReport';
-import { COMPARE_MANIFEST_NAME, localIsoTime, type ManifestInput } from '../webview/runtime/compare/compareManifest';
+import { COMPARE_MANIFEST_NAME, linesRead, localIsoTime, type ManifestInput } from '../webview/runtime/compare/compareManifest';
 import { reportCalibrated } from '../webview/runtime/compare/reportPage';
 import type { ReportRow } from '../webview/runtime/common/reportRow';
 
@@ -200,6 +200,21 @@ test('定義.json gives the calibration of every file compared and of its base, 
 const scanned = (hash: string, over: object = {}): ManifestInput['lines'][number]['answer'] => ({
     ok: true, wandasVersion: '0.17.0',
     input: { id: hash, fs: 16000, channels: [0, 1], durationS: 3, unit: '', ref: 1, levelReferenceLabel: 'dBFS', calibrationStatus: 'uncalibrated', fullScale: true, channelCalibration: ['uncalibrated', 'uncalibrated'], sourceContentId: `sha256:${hash}`, ...over },
+});
+test('a base the step is made of as a pair is told by its pairs: it has no answer of its own (#1396)', () => {
+    const base = scanned('base'), pair = scanned('s', { base: base?.input });
+    const lines = linesRead(['/d/base.wav'], ['/d/base.wav', null, '/d/s.wav', null], line => (line === '/d/s.wav' ? pair : undefined));
+    assert.deepEqual(lines.map(item => [item.line, item.base, item.answer?.input?.sourceContentId]), [['/d/base.wav', true, 'sha256:base'], ['/d/s.wav', false, 'sha256:s']], 'Fix: linesRead() in compareManifest.ts');
+    assert.deepEqual(linesRead(['/d/base.wav'], ['/d/base.wav', '/d/s.wav'], line => (line === '/d/s.wav' ? scanned('s') : undefined))[0].answer, undefined, 'a base not analysed yet stays so');
+});
+test('a recording of the base group that is compared too is in the file as both, and one that could not be read is left out (#1396)', () => {
+    const group = { kind: 'group' as const, group: { column: 'line', name: 'L1' }, channel: 1, filters: [], files: ['b.wav', 's.wav'] };
+    const row: ReportRow = { label: 'x', value: '', memo: '', channel: 2, calibrations: [], cells: [], base: group };
+    const lines = linesRead(['/d/b.wav', '/d/s.wav'], [null, '/d/t.wav', '/d/s.wav', null], line => (line === '/d/t.wav' ? { ok: false, reason: 'unreadable' } : scanned(line)));
+    const said = manifestOf(reportInput({ slots: [null, '/d/t.wav', '/d/s.wav', null], row: () => row, manifest: { appVersion: null, nameOf: path => path.slice(3), lines } }));
+    assert.deepEqual((said['recordings'] as Array<Record<string, unknown>>).map(item => [item['role'], item['slot'], item['path'], item['channel'], item['leftOutOfFigure']]), [
+        ['base', null, 'b.wav', 1, null], ['base', null, 's.wav', 1, null], ['compared', 1, 't.wav', 2, 'failed'], ['compared', 2, 's.wav', 2, null],
+    ], 'Rule: a recording is said in each role it has, with that role\'s channel. Fix: linesRead() and linesOf() in compareManifest.ts');
 });
 const manifestOf = (input: ReportInput, language: 'en' | 'ja' = 'en'): Record<string, unknown> =>
     JSON.parse((reportFiles(input, getStrings(language)).files.find(file => file.name === COMPARE_MANIFEST_NAME) as { text: string }).text) as Record<string, unknown>;

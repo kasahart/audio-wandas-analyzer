@@ -24,9 +24,19 @@ export interface ReadLine {
     leftOut?: string;
 }
 
-/** The recordings a comparison is of: its base's (`measured`) and the compare slots', each once, with their answers. */
-export const linesRead = (measured: readonly string[], slots: readonly (string | null)[], answer: (line: string) => ScanResult | undefined): ReadLine[] =>
-    [...new Set([...measured, ...slots.slice(1).filter((line): line is string => !!line)])].map(line => ({ line, base: measured.includes(line), answer: answer(line) }));
+/**
+ * The recordings a comparison is of, with their answers: its base's (`measured`), then the compare slots'. One of a
+ * base group that is compared too is there as both.
+ * A base the step is made of as a pair (a transfer function over it) has none of its own: its pairs' say what it is.
+ */
+export function linesRead(measured: readonly string[], slots: readonly (string | null)[], answerOf: (line: string) => ScanResult | undefined): ReadLine[] {
+    const compared = slots.slice(1).filter((line): line is string => !!line), pair = compared.map(answerOf).find(answer => answer?.ok && answer.input?.base);
+    const ofPair = pair && { ...pair, input: pair.input?.base };
+    return [
+        ...[...new Set(measured)].map(line => ({ line, base: true, answer: answerOf(line) ?? ofPair })),
+        ...compared.map(line => ({ line, base: false, answer: answerOf(line) })),
+    ];
+}
 
 /** The lines, those the figure is without with its reason. */
 export function withLeftOut(lines: readonly ReadLine[], leftOut: ReadonlyArray<{ path: string; reason: string }>): ReadLine[] {
@@ -62,20 +72,18 @@ export function localIsoTime(at: Date): string {
         + `${ahead < 0 ? '-' : '+'}${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
 }
 
-/** The slots' recordings and the base's, each line once: the base first, then by slot. */
-function linesOf(input: ReportInput, manifest: ManifestInput, group: boolean): Array<ReadLine & { slot: number | null }> {
-    const slotOf = (line: string): number | null => { const slot = input.slots.indexOf(line); return slot < 0 ? null : slot; };
-    const read = new Map(manifest.lines.map(item => [item.line, item]));
+/** The base's recordings, then the compare slots' in their order. */
+function linesOf({ slots }: ReportInput, { lines }: ManifestInput, group: boolean): Array<ReadLine & { slot: number | null }> {
+    const [first] = slots, bases = lines.filter(item => item.base).map(item => ({ ...item, slot: item.line === first ? 0 : null }));
     // (Slot 0 is no part of a comparison against a group, but as one of its recordings.)
-    const slotted = input.slots.flatMap((line, slot) => (line && (slot || !group || read.has(line)) ? [{ line, base: slot === 0, answer: undefined, ...read.get(line), slot }] : []));
-    const members = manifest.lines.filter(item => slotOf(item.line) === null).map(item => ({ ...item, slot: null }));
-    const all = [...slotted, ...members];
-    return [...all.filter(item => item.base), ...all.filter(item => !item.base)];
+    if (first && !group && !bases.some(item => item.slot === 0)) bases.unshift({ line: first, base: true, answer: undefined, slot: 0 });
+    const compared = slots.flatMap((line, slot) => (line && slot ? [{ ...(lines.find(item => !item.base && item.line === line) ?? { line, base: false, answer: undefined }), slot }] : []));
+    return [...bases, ...compared];
 }
 
 function recording(item: ReadLine & { slot: number | null }, input: ReportInput, manifest: ManifestInput, baseChannel: number | null): Record<string, unknown> {
     const filePath = fileOfKey(item.line), read = item.answer?.ok ? item.answer.input : undefined;
-    const channel = item.slot ? input.row(item.line).channel : baseChannel;
+    const channel = item.base ? baseChannel : input.row(item.line).channel;
     const entered = calibrationsByFile(input.slots.slice(1).flatMap(line => (line ? [input.row(line)] : []))).get(filePath);
     const statuses = read?.channelCalibration;
     return {
@@ -100,7 +108,7 @@ function recording(item: ReadLine & { slot: number | null }, input: ReportInput,
             };
         }),
         // ("not-analysed": of a large base group before its analysis is started, say.)
-        leftOutOfFigure: item.leftOut ?? (item.answer ? null : 'not-analysed'),
+        leftOutOfFigure: item.leftOut ?? (!item.answer ? 'not-analysed' : item.answer.ok ? null : 'failed'),
     };
 }
 
