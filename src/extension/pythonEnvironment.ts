@@ -731,8 +731,8 @@ export class PythonEnvironment implements vscode.Disposable {
 
             if (error instanceof NoPythonRunsError) {
                 this.setStatusBarWarning(statusBarItem, selection, error.tooltip);
-                // A chosen interpreter that is gone leaves the system's untried, which may make the shared environment.
-                const untried = !fallbackPythonCommands(this.platform).some(fallback => tried.some(candidate => invocationText(candidate) === invocationText(fallback)));
+                // A chosen interpreter that is gone leaves (some of) the system's untried, which may make the shared environment.
+                const untried = !fallbackPythonCommands(this.platform).every(fallback => tried.some(candidate => invocationText(candidate) === invocationText(fallback)));
                 void this.showProblem('warning', error.message, [...(untried ? ['shared' as const] : []), 'select', 'open-browser', 'show-log'], statusBarItem);
                 return false;
             }
@@ -1053,16 +1053,26 @@ export class PythonEnvironment implements vscode.Disposable {
                 if (!this.sharedExists()) { throw new SetupError(fillTemplate(text.pyVenvMoved, { path: this.sharedPath })); }
             }
             const packages = missing ?? requiredPackageRequirements();
-            if (packages.length > 0) {
-                await this.installPackages(pythonInvocation(this.sharedPath), packages);
-                void showInformation(text.pyInstallSucceeded);
-            }
-            await this.storeSharedEnvironment();
+            if (packages.length > 0) { await this.installPackages(pythonInvocation(this.sharedPath), packages); }
+            createdHere = false;
+            await this.keptWhenNotStored(this.sharedPath, () => this.storeSharedEnvironment());
+            if (packages.length > 0) { void showInformation(text.pyInstallSucceeded); }
         } catch (error) {
             if (createdHere) { await this.removeVenv(this.sharedPath); }
             this.reportSetupFailure(error, this.interpreterLabel(), statusBarItem);
         } finally {
             release();
+        }
+    }
+
+    /** Runs `store` for an environment that is complete: when VS Code cannot write the settings, it stays, and the message says which part failed. */
+    private async keptWhenNotStored(venvPath: string, store: () => Promise<void>): Promise<void> {
+        try {
+            await store();
+        } catch (error) {
+            const detail = error instanceof Error ? error.message : String(error);
+            this.pythonSetupLog().appendLine(`[settings] ${detail}`);
+            throw new SetupError(fillTemplate(strings().pyNotStored, { path: this.shownName(venvPath), error: detail }));
         }
     }
 
@@ -1089,12 +1099,13 @@ export class PythonEnvironment implements vscode.Disposable {
         if (!root) { return; }
         const venvPath = path.join(root, '.venv');
         // Only a .venv this call made is ours to remove; a half-made one (no pip) would hide "Create .venv" for good.
-        const createdHere = !fs.existsSync(venvPath);
+        let createdHere = !fs.existsSync(venvPath);
         try {
             await this.createVenv(base, venvPath);
             await this.installPackages(pythonInvocation(venvPath), requiredPackageRequirements());
+            createdHere = false;
+            await this.keptWhenNotStored(venvPath, () => this.storePythonCommand('.venv'));
             void showInformation(text.pyInstallSucceeded);
-            await this.storePythonCommand('.venv');
         } catch (error) {
             if (createdHere) {
                 await this.removeVenv(venvPath);

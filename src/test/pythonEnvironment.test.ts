@@ -85,6 +85,8 @@ function loadPythonEnvironmentModule(options: {
     spawnImpl?: (...args: unknown[]) => FakeProcess;
     /** The OS whose fallback commands PythonEnvironment tries (pythonInterpreter.ts fallbackPythonCommands). */
     platform?: NodeJS.Platform;
+    /** VS Code cannot write the settings of this target (a file with a syntax error, or read-only). */
+    settingsNotWritten?: 'global' | 'workspace';
 }) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as {
@@ -218,6 +220,7 @@ function loadPythonEnvironmentModule(options: {
                 },
                 inspect: () => ({ globalValue: options.currentPythonCommand, workspaceValue: options.workspacePythonCommand }),
                 update: async (key: string, value: string | undefined, target: unknown) => {
+                    if (target === options.settingsNotWritten) throw new Error('Unable to write into settings.json');
                     updates.push({ key, value, target });
                 },
             }),
@@ -815,7 +818,7 @@ test('checkAndPromptInstallDependencies treats invalid dependency output as an i
         assert.equal(item.tooltip, 'No Python interpreter could be run. Click to select an environment.');
         assert.equal(warningMessages.length, 1);
         assert.match(warningMessages[0], /^No Python interpreter could be run\. Tried: python3 \(did not run: Failed to parse dependency check output: /u);
-        assert.deepEqual(warningButtons, [['Select Environment', 'Try Browser Version', 'Show Log']]);
+        assert.deepEqual(warningButtons, [[CREATE_SHARED, 'Select Environment', 'Try Browser Version', 'Show Log']], 'the other fallback command is untried');
         assert.deepEqual(errorMessages, []);
         assert.match(log(), /Failed to parse dependency check output/u);
     } finally {
@@ -1648,6 +1651,43 @@ test('a chosen environment that is gone is replaced by the shared one, made with
     assert.equal(warningButtons[0][0], CREATE_SHARED);
     assert.deepEqual(started.slice(2), ['python3 check', 'python3 venv', 'shared pip']);
     assert.deepEqual(updates, [{ key: 'pythonCommand', value: shared, target: 'global' }]);
+});
+
+test('a chosen `python` that is not there leaves `python3` untried, so the shared environment is offered; with both tried it is not', async (t) => {
+    const { storagePath, spawnImpl } = sharedStorage(t, () => null);
+    for (const [currentPythonCommand, offered] of [['python', true], [undefined, false]] as const) {
+        const { pythonEnvironment, warningButtons, restore } = loadPythonEnvironmentModule({ storagePath, spawnImpl, currentPythonCommand, platform: 'linux' });
+        try {
+            await pythonEnvironment.checkAndPromptInstallDependencies(pythonEnvironment.getPythonCandidates(), statusItem() as never);
+            await settle();
+            assert.equal(warningButtons[0].includes(CREATE_SHARED), offered, String(currentPythonCommand));
+        } finally {
+            restore();
+        }
+    }
+});
+
+test('an environment that is complete stays when VS Code cannot save the setting, and the message says that', async (t) => {
+    const cases = [
+        { action: 'shared', settingsNotWritten: 'global' },
+        { action: 'shared', settingsNotWritten: 'workspace' },
+        { action: 'create-venv', settingsNotWritten: 'workspace' },
+    ] as const;
+    for (const { action, settingsNotWritten } of cases) {
+        const { root, storagePath, shared, spawnImpl } = sharedStorage(t, () => checkOutput(['numpy>=2.0.2'], true));
+        const { pythonEnvironment, errorMessages, infoMessages, restore } = loadPythonEnvironmentModule({
+            storagePath, spawnImpl, settingsNotWritten, workspaceFolderRoot: root, workspacePythonCommand: 'python3', showQuickPickResult: { action }, platform: 'linux',
+        });
+        const made = action === 'shared' ? shared : path.join(root, '.venv'), name = action === 'shared' ? 'WaveGaze environment' : made;
+        try {
+            await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+            await settle();
+            assert.deepEqual(errorMessages, [`The environment is ready (${name}), but it is not selected, because VS Code could not save the setting: Unable to write into settings.json`]);
+            assert.deepEqual([infoMessages, existsSync(made), existsSync(`${shared}.lock`)], [[], true, false], `${action} ${settingsNotWritten}`);
+        } finally {
+            restore();
+        }
+    }
 });
 
 test('a Python that writes the environment to another place (Microsoft Store) is named as the reason', async (t) => {

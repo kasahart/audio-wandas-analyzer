@@ -1410,6 +1410,8 @@ export interface UiStrings {
     pyCreateVenvProgress: string;
     pyInstallSucceeded: string;
     pyInstallFailed: string;
+    /** The environment {path} is complete, but VS Code did not write the setting that selects it. */
+    pyNotStored: string;
     pyInstallTimedOut: string;
     pyInstallCancelled: string;
     pyVenvFailed: string;
@@ -2700,6 +2702,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyCreateVenvProgress: 'Creating {path}',
         pyInstallSucceeded: 'Python packages installed.',
         pyInstallFailed: 'Installing the Python packages failed. See the log for details.',
+        pyNotStored: 'The environment is ready ({path}), but it is not selected, because VS Code could not save the setting: {error}',
         pyInstallTimedOut: 'Installing the Python packages took longer than {minutes} minutes and was stopped.',
         pyInstallCancelled: 'Installing the Python packages was cancelled.',
         pyVenvFailed: 'Creating {path} failed. See the log for details.',
@@ -3983,6 +3986,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyCreateVenvProgress: '{path} を作成しています',
         pyInstallSucceeded: 'Python パッケージをインストールしました。',
         pyInstallFailed: 'Python パッケージのインストールに失敗しました。詳細はログを参照してください。',
+        pyNotStored: '環境はできましたが（{path}）、VS Code が設定を保存できず、選択されていません: {error}',
         pyInstallTimedOut: 'Python パッケージのインストールが {minutes} 分を超えたため中止しました。',
         pyInstallCancelled: 'Python パッケージのインストールを取り消しました。',
         pyVenvFailed: '{path} を作成できませんでした。詳細はログを参照してください。',
