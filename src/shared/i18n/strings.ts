@@ -3293,7 +3293,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageConclusionHigher: '{compared} は {base} より、{at} で {amount} 高い',
         stageConclusionLower: '{compared} は {base} より、{at} で {amount} 低い',
         stageConclusionGroup: '基準グループの中央値',
-        stageConclusionOf: '「{step}」どうしの差がいちばん大きい所{region}。',
+        stageConclusionOf: '差がいちばん大きい所（{step}{region}）。',
         stageConclusionUncalibrated: '未校正なので、絶対の大きさは言えません。',
         stageConclusionListen: 'この帯を聴く',
         stageConclusionHandOver: 'この結果を書き出す',

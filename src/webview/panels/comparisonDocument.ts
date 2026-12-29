@@ -195,10 +195,12 @@ export function renderComparisonStyles(): string {
             :is(.entry-screen .entry-primary, #empty-state .empty-add):is(:disabled, [aria-disabled="true"]) { color: GrayText !important; }
             .entry-table .entry-row.is-focused { outline: 2px solid Highlight; outline-offset: -2px; }
             /* What says something by its colour keeps it: the level key, the lines' samples. */
-            :is(.entry-tiles-key-bar, .pair-legend-swatch, .spectrum-axis-legend-swatch) { forced-color-adjust: none; }
+            :is(.entry-tiles-key-bar, .pair-legend-swatch, .spectrum-axis-legend-swatch, .entry-dist-swatch) { forced-color-adjust: none; }
             #empty-state .sample-set.is-start { border-left: 4px solid Highlight; }
-            /* (A clear border is drawn here: only the picked tile keeps its line.) */
-            .entry-tile:not(.is-picked) > :is(.entry-tile-tools, .entry-tile-caption) { border-bottom-color: Canvas !important; }
+            /* (A clear border is drawn here, over the tools' frames: the picked tile's name is filled instead.) */
+            .entry-tile > .entry-tile-caption { border-bottom-color: Canvas !important; }
+            .entry-tile.is-picked > .entry-tile-caption { forced-color-adjust: none; background: Highlight !important; border-bottom-color: Highlight !important; }
+            .entry-tile.is-picked > .entry-tile-caption, .entry-tile.is-picked > .entry-tile-caption * { color: HighlightText !important; }
             :is(button, summary, select, input, a, canvas, [tabindex]):focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px !important; }
         }
         body.vscode-high-contrast .tb-btn,
@@ -479,10 +481,10 @@ export function renderComparisonStyles(): string {
         /* Its tools, its name and its value: one line where the tile has the room, two in a small one (tileLayout.ts). */
         .entry-tile.is-one-line { display: flex; flex-wrap: wrap; }
         .entry-tile.is-one-line > .entry-tile-figure { flex: 0 0 100%; }
-        .entry-tile.is-one-line > .entry-tile-caption { order: 1; flex: 1 1 0; min-width: 0; margin-left: 0 !important; height: 28px; line-height: 28px; }
-        .entry-tile.is-one-line > .entry-tile-tools { flex: none; padding-right: 8px; border-bottom: 2px solid transparent; }
-        .entry-tile.is-one-line.is-picked > .entry-tile-tools { border-bottom-color: var(--text); }
-        .entry-tile.is-one-line.is-picked > :is(.entry-tile-tools, .entry-tile-caption) { background: var(--ctl); }
+        .entry-tile.is-one-line > .entry-tile-caption { order: 1; flex: 1 1 0; min-width: 0; margin-left: 0 !important; height: 28px; line-height: 28px; border-bottom: 0; }
+        .entry-tile.is-one-line > .entry-tile-tools { flex: none; padding-right: 8px; }
+        /* (The line is a shadow: a border would take its height from the tools and cut their frames.) */
+        .entry-tile.is-one-line.is-picked > :is(.entry-tile-tools, .entry-tile-caption) { background: var(--ctl); box-shadow: inset 0 -2px 0 var(--text); }
         .entry-tile-figure { position: relative; transform-origin: 0 0; }
         .entry-tile-note { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 6px; color: var(--muted); font-size: 12px; border: 1px dashed var(--line); box-sizing: border-box; }
         .entry-tile-note[hidden] { display: none; }
