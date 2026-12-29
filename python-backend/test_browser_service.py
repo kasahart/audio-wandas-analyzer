@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import re
@@ -267,7 +268,7 @@ def test_browser_limits_are_published_from_the_python_constants() -> None:
         "maxSampleRateHz": 96000,
         "maxSources": 8,
         "maxTotalInputBytes": 256 * 1024 * 1024,
-        "maxExportBytes": 32 * 1024 * 1024,
+        "maxExportBytes": 64 * 1024 * 1024,
     }
     with pytest.raises(ValueError, match="up to 80 MiB"):
         browser.create_service().engine.load("selected.wav", b"")
@@ -516,3 +517,25 @@ def test_a_tile_s_stft_is_held_to_the_browser_budget_as_a_track_s_is(monkeypatch
     monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", service.engine.estimated_bytes(0) + 1)
     with pytest.raises(ValueError, match="memory budget"):
         service.tile_answers(path)
+
+
+@pytest.mark.parametrize(("source_format", "written"), [("PCM_16", "PCM_16"), ("PCM_24", "FLOAT"), ("FLOAT", "FLOAT")])
+def test_a_region_is_written_and_counted_in_the_form_that_keeps_its_source_s_values(
+    monkeypatch, source_format: str, written: str
+) -> None:
+    import browser_service as browser
+
+    rule = "Rule: a region is written with the values of its source (#1291). Fix: load, prepare_export_json"
+    samples = 0.5 * np.sin(np.arange(8000) / 7)
+    encoded = io.BytesIO()
+    sf.write(encoded, samples, 8000, format="WAV", subtype=source_format)
+    service = create_service()
+    monkeypatch.setattr(browser, "service", service)
+    service.engine.load("a.wav", encoded.getvalue())
+    command = {"cmd": "export-wav-loop", "filePath": "/sources/a.wav", "startNorm": 0.0, "endNorm": 1.0}
+    payload = base64.b64decode(service.export_wav_loop("/sources/a.wav", start_norm=0.0, end_norm=1.0)["wavBase64"])
+    assert sf.info(io.BytesIO(payload)).subtype == written, rule
+    np.testing.assert_array_equal(sf.read(io.BytesIO(payload))[0], sf.read(io.BytesIO(encoded.getvalue()))[0], rule)
+    # Room for exactly 16-bit samples: a float region is told to be too large before it is made.
+    monkeypatch.setattr(browser, "MAX_EXPORT_BYTES", 8000 * 2 + 8 + 128)
+    assert (browser.prepare_export_json(json.dumps([command])) == "{}") == (written == "PCM_16"), rule
