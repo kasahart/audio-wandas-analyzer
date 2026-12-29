@@ -94,17 +94,20 @@ export async function openEntry(page: Page, files: ScannedFile[], options: OpenE
     const { language = 'en', table = null, metadataPath, recipe, headers = {}, session, csv, docked = false, fresh = false, keptCsv } = typeof options === 'string' ? { language: options } : options;
     const listed = [...files.map(file => file.filePath), ...(metadataPath ? [metadataPath] : [])];
     const html = buildUiSmokeEntryHtml(listed, language);
+    // A second page in one window: what the first one posted is still there, under the same ids, and the first one still
+    // runs (it reads a header that failed again 5 s later). This page's are its opening and the probe right after it.
+    const before = await page.evaluate(() => ((window as unknown as { __uiSmokePostedMessages?: unknown[] }).__uiSmokePostedMessages ?? []).length);
     await page.setContent(fresh || keptCsv ? html.replace('<head>', () => `<head><script>window.__uiSmokeViewState = ${JSON.stringify(keptCsv ? { entryCsv: keptCsv } : null)};</script>`) : html, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#entry-screen')).toBeVisible();
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
     if (!docked) await toggleTableSize(page);
-    const request = await page.waitForFunction(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId?: string }> })
-        .__uiSmokePostedMessages.find(message => message.type === 'entry-open'));
+    const request = await page.waitForFunction(from => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId?: string }> })
+        .__uiSmokePostedMessages.slice(from).find(message => message.type === 'entry-open'), before);
     const { requestId } = await request.jsonValue() as { requestId: string };
     if (headers) {
         const own: Record<string, Header> = {};
         for (const file of files) { const header = headerOf(file); if (header !== undefined) own[file.filePath] = header; }
-        await answerProbe(page, { ...own, ...headers });
+        await answerProbe(page, { ...own, ...headers }, before);
     }
     return page.evaluate(({ requestId, count, table, metadataPath, recipe, session, csv }) => new Promise<number>(resolve => {
         const started = performance.now();
@@ -141,10 +144,14 @@ export async function pickCsv(page: Page, name: string, text: string): Promise<v
     await page.locator('[data-entry-csv-input]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text, 'utf8') });
 }
 
-/** Answers the entry screen's latest header probe as a host does: one result per named file, then done. */
-export async function answerProbe(page: Page, headers: Record<string, Header>): Promise<void> {
-    const probe = await page.waitForFunction(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> })
-        .__uiSmokePostedMessages.filter(message => message.type === 'entry-probe').at(-1));
+/** Answers the entry screen's latest header probe as a host does: one result per named file, then done; with `from`, the first one of the page whose opening is among the messages from there on. */
+export async function answerProbe(page: Page, headers: Record<string, Header>, from?: number): Promise<void> {
+    const probe = await page.waitForFunction(after => {
+        const posted = (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages;
+        if (after === undefined) return posted.filter(message => message.type === 'entry-probe').at(-1);
+        const opened = posted.findIndex((message, at) => at >= after && message.type === 'entry-open');
+        return opened < 0 ? undefined : posted.slice(opened).find(message => message.type === 'entry-probe');
+    }, from);
     const { requestId, filePaths } = await probe.jsonValue() as unknown as { requestId: string; filePaths: string[] };
     await page.evaluate(({ requestId, filePaths, headers }) => {
         for (const filePath of filePaths) {

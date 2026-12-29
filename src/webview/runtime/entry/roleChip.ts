@@ -56,11 +56,17 @@ export function attachRoleChips(root: Document, host: RoleChipHost, strings: Rol
         host.setRole(filePath, slot);
         if (!focused) return;
         const face = (): HTMLElement | null => root.querySelector<HTMLElement>(scope + ' details.role-chip[data-file-path="' + CSS.escape(filePath) + '"] > summary');
-        face()?.focus();
+        let held = face();
+        held?.focus();
         let frames = 10;
         const keep = (): void => {
             const active = root.activeElement;
-            if (!active || active === root.body) face()?.focus();
+            if (!active || active === root.body) {
+                // Still there and without the focus: it was let go (Compare was opened), and is not taken back (#1250).
+                if (held?.isConnected) return;
+                held = face();
+                held?.focus();
+            }
             if (--frames > 0) requestAnimationFrame(keep);
         };
         requestAnimationFrame(keep);

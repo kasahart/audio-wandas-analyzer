@@ -1482,7 +1482,8 @@ DEFINITIONS: dict[str, Schema] = {
             # With ``lasting``: the region ends after the file, too little of it is left for the step, or the average
             # spectrum stands before the steps that need the sound; or, at the time offsets, the region does not reach
             # the file, or the file and the base recording have no common part; or the sound ends before the step's
-            # calculation settles. The screen has words for each.
+            # calculation settles. Without ``lasting``: the free memory is not enough for the recording's steps, told
+            # before they are computed (``no-memory``). The screen has words for each.
             "misfit": {
                 "type": "string",
                 "enum": [
@@ -1492,6 +1493,7 @@ DEFINITIONS: dict[str, Schema] = {
                     "region-outside",
                     "no-overlap",
                     "unsettled",
+                    "no-memory",
                 ],
             },
         },
