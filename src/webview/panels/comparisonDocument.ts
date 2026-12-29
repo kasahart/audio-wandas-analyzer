@@ -5,6 +5,7 @@ import { createNonce } from './nonce';
 import { TRAVEL_LAYER_CLASS } from '../runtime/arrange/arrangeSwitch';
 import { TRACK_NARROW, trackHeaderBeside } from '../runtime/arrange/arrangeGeometry';
 import { BOTTOM_CONTROLS_HEIGHT_PX } from '../runtime/common/bottomControls';
+import { TRACKS_MIN_VISIBLE } from '../runtime/common/pageLayout';
 import { LINE_GAP_PX, LINE_PX } from '../runtime/entry/entryConditions';
 import { THUMB, THUMB_COLUMN_PX } from '../runtime/common/rowThumbs';
 import { ENTRY_HEAD_LINE_PX, ENTRY_HEAD_LINES, ENTRY_ROW_HEIGHT } from '../runtime/common/listSizes';
@@ -1232,7 +1233,7 @@ export function renderComparisonStyles(): string {
          */
         @media (max-height: 620px) {
             body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) { overflow: hidden auto; }
-            body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) > #tracks-wrapper { min-height: 120px; }
+            body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) > #tracks-wrapper { min-height: ${TRACKS_MIN_VISIBLE}px; }
             body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) > :is(#selection-toolbar, #toolbar, #sample-note) { flex-shrink: 0; }
         }
 

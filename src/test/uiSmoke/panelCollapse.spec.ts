@@ -184,14 +184,13 @@ test('dragging the spectrum edge can go past the old 320 px cap but keeps a stri
     expect(Math.round(section.y + section.height)).toBe(Math.round(below.y));
 });
 
-for (const [name, html] of [['the tracks alone', buildUiSmokeHtml], ['a folder beside them', buildUiSmokeSelectionHtml]] as const) {
+for (const [name, html, listOver] of [['the tracks alone', buildUiSmokeHtml, false], ['a folder beside them', buildUiSmokeSelectionHtml, true]] as const) {
     test(`in a short window (200 % zoom) the tracks keep their room with the spectrum open, and the rest is scrolled to: ${name} (#1235)`, async ({ page }) => {
-        const rule = 'Rule: the tracks keep 120 px however short the window is (#1235). Fix: the max-height rules of #tracks-wrapper in src/webview/panels/comparisonDocument.ts';
+        const rule = 'Rule: the tracks keep 120 px however short the window is (#1235). Fix: the @media (max-height: 620px) rules in src/webview/panels/comparisonDocument.ts';
         await page.setViewportSize({ width: 700, height: 450 });
         await page.setContent(html(), { waitUntil: 'domcontentloaded' });
         // (In a page this narrow the folder's list lies over the figures until it is closed.)
-        const list = page.locator('#selection-list-scrim');
-        if (await list.isVisible()) await list.click({ position: { x: 690, y: 200 } });
+        if (listOver) await page.locator('#selection-list-scrim').click({ position: { x: 690, y: 200 } });
         const tracks = page.locator('#tracks-wrapper'), section = page.locator('#spectrum-section');
         await expect(page.locator('#spectrum-overlay-wrap')).toBeVisible();
         expect((await tracks.boundingBox())!.height, rule).toBeGreaterThanOrEqual(120);
@@ -199,6 +198,7 @@ for (const [name, html] of [['the tracks alone', buildUiSmokeHtml], ['a folder b
         await section.evaluate(element => { element.parentElement!.scrollTop = 1e6; });
         const [end, below] = [(await section.boundingBox())!, (await page.locator('#bottom-controls:visible, #app-footer').first().boundingBox())!];
         expect(Math.round(end.y + end.height), rule).toBe(Math.round(below.y));
+        await expect(section, rule).toBeInViewport({ ratio: 1 });
         await section.evaluate(element => { element.parentElement!.scrollTop = 0; });
         // The bar's menu opens whole, and a folded spectrum leaves nothing to scroll.
         await page.locator('#toolbar .tb-menu > summary').last().click();
@@ -206,5 +206,10 @@ for (const [name, html] of [['the tracks alone', buildUiSmokeHtml], ['a folder b
         await page.keyboard.press('Escape');
         await section.locator('[data-action="toggle-spectrum-panel"]').click();
         await expect.poll(() => section.evaluate(element => element.parentElement!.scrollHeight - element.parentElement!.clientHeight)).toBe(0);
+        // The "…" menu opens leftwards: beside the list of a wide, short window it is whole too.
+        await section.locator('[data-action="toggle-spectrum-panel"]').click();
+        await page.setViewportSize({ width: 1200, height: 450 });
+        await page.locator('#tb-more-menu > summary').click();
+        await expect(page.locator('#tb-more-menu .tb-menu-popover')).toBeInViewport({ ratio: 1 });
     });
 }
