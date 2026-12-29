@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
+import { ROLE_COLORS } from '../../shared/gui/roleColors';
 import { getStrings } from '../../shared/i18n/strings';
 import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
@@ -292,7 +293,10 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await page.locator('[data-action="stage-conclusion-report"]').click();
     const folder = (): Promise<Array<{ name: string; text?: string }> | undefined> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; files?: Array<{ name: string; text?: string }> }> }).__uiSmokePostedMessages.find(message => message.type === 'save-report-folder')?.files);
     await expect.poll(async () => (await folder())?.[0].name, { timeout: 30_000 }).toBe('0-result.html');
-    expect((await folder())![0].text, 'Fix: src/webview/runtime/compare/reportPage.ts').toContain(`<h1>${await line.textContent()}</h1>`);
+    const heading = /<h1>(.*)<\/h1>/u.exec((await folder())![0].text!)![1];
+    expect(heading.replace(/<[^>]*>/gu, ''), 'Fix: src/webview/runtime/compare/reportPage.ts').toBe(await line.textContent());
+    expect([...heading.matchAll(/<b style="border-color:(#\w+)">([^<]*)</gu)].map(([, color, name]) => [name, color]), 'each name has its line\'s colour. Fix: words() in src/webview/runtime/compare/conclusionLine.ts')
+        .toEqual([['compare.wav', ROLE_COLORS[1]], ['base.wav', ROLE_COLORS[0]]]);
     // The bottom bar says the band ▶ now plays through, as on every arrangement (R1).
     const chip = page.locator('[data-bc-band-said]');
     await expect(chip, fix).toHaveText(/^1\.\d+–1\.\d+ kHz…?$/u);

@@ -213,13 +213,16 @@ test('two channels of one file in two compared slots are two rows of the report,
 });
 
 test('the first file to open is one page: Compare\'s own sentence, the figure in it, what it is of, and which files repeat the calculation; with no words of Compare the folder is as it was (#1131)', () => {
-    const result = { said: 'run2 is 25.8 dB louder than run1 at 3.5 kHz', of: 'Not calibrated: no absolute levels. Where the two differ most in: <b>', steps: 'HPF 20 Hz → Average spectrum', calibrated: false };
+    const result = { said: [{ text: 'run<2>', color: '#d4b20f' }, { text: ' is 25.8 dB louder than ' }, { text: 'run1', color: '#3b82f6' }, { text: ' at 3.5 kHz' }], of: 'Not calibrated: no absolute levels. Where the two differ most in: <b>', steps: 'HPF 20 Hz → Average spectrum', calibrated: false };
     const figure = { dataId: 'd1', png: 'iVBORw0=', table: { header: ['Hz'], rows: [['1']] } };
     const before = reportFiles(reportInput({ figure }), strings).files, { files } = reportFiles(reportInput({ figure, result }), strings);
     assert.deepEqual(files.slice(1), before, 'the files there were are as they were');
     assert.equal(files[0].name, '0-result.html');
     const page = (files[0] as { text: string }).text;
-    assert.match(page, /<h1>run2 is 25\.8 dB louder than run1 at 3\.5 kHz<\/h1>\n<p class="warn">Not calibrated: no absolute levels\. Where the two differ most in: &lt;b&gt;<\/p>/u);
+    // Each name is underlined in the colour of its line in the figure.
+    assert.ok(page.includes('<h1><b style="border-color:#d4b20f">run&lt;2&gt;</b> is 25.8 dB louder than <b style="border-color:#3b82f6">run1</b> at 3.5 kHz</h1>'), 'Fix: reportPageHtml in src/webview/runtime/compare/reportPage.ts');
+    assert.ok(page.includes('<title>run&lt;2&gt; is 25.8 dB louder than run1 at 3.5 kHz</title>'));
+    assert.match(page, /<\/h1>\n<p class="warn">Not calibrated: no absolute levels\. Where the two differ most in: &lt;b&gt;<\/p>/u);
     assert.match(page, /<img alt="[^"]+" src="data:image\/png;base64,iVBORw0=">/u);
     // The rows of the CSV: the conditions, the memo and the base in words; a name is text, whatever is in it.
     assert.match(page, /<td>Compare 1<\/td><td>run2<\/td><td>L1<\/td><td>night<\/td><td>Base group line L1 · shift: night<\/td><td>rattle, &quot;loud&quot;<\/td>/u);
@@ -229,14 +232,14 @@ test('the first file to open is one page: Compare\'s own sentence, the figure in
     assert.match(page, /<td>entry-scan\.recipe\.json<\/td><td>Repeats the calculation/u);
     // It runs nothing and loads nothing.
     assert.doesNotMatch(page, /<script|https?:|\son\w+=/iu);
-    const [none] = reportFiles(reportInput({ result: { said: '', of: '', steps: 'input', calibrated: null } }), strings).files;
+    const [none] = reportFiles(reportInput({ result: { said: [], of: '', steps: 'input', calibrated: null } }), strings).files;
     assert.match((none as { text: string }).text, /<h1>Compared recordings<\/h1>\n<h2>/u);
     // Two conditions of one name (a CSV's column named as a folder's): both are there.
     const twins = reportFiles(reportInput({ columns: ['Folder 1', 'Folder 1'], result }), strings).files[0] as { text: string };
     assert.match(twins.text, /<th>Folder 1<\/th><th>Folder 1<\/th>/u);
     assert.match(twins.text, /<td>run2<\/td><td>L1<\/td><td>night<\/td>/u);
     // The Δ's own words, or why there is none, are no title; and of two Recipes each says which it is.
-    const early = reportFiles(reportInput({ region: { start: -1.5, end: 1 }, offsets: [{ path: '/d/run2.wav', seconds: 2 }], result: { said: '', of: 'No Δ: another unit', steps: 'input', calibrated: null } }), strings).files;
+    const early = reportFiles(reportInput({ region: { start: -1.5, end: 1 }, offsets: [{ path: '/d/run2.wav', seconds: 2 }], result: { said: [], of: 'No Δ: another unit', steps: 'input', calibrated: null } }), strings).files;
     const said = (early[0] as { text: string }).text;
     assert.match(said, /<h1>Compared recordings<\/h1>\n<p>No Δ: another unit<\/p>/u);
     assert.match(said, /<td>entry-scan\.recipe\.json<\/td><td>The steps to open in the app again[^<]*Time offsets and events left out are not in it: definitions\.json has them\.<\/td>/u);
