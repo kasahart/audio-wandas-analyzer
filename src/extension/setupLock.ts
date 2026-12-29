@@ -97,10 +97,13 @@ const claimOn = (lock: string, file: string, id: string): string => `${lock}.${c
 export function takeSetupLock(lock: string, now = Date.now()): (() => void) | undefined {
     const mine = `${os.hostname()}\n${process.pid}\n${randomUUID()}`;
     // The work is done by now, so a lock that another program has open for a moment is no failure: it is tried again.
-    const giveBack = (triesLeft = 10): void => {
-        if (readLock(lock) !== mine) { return; }
-        removeIfPossible(lock);
-        if (triesLeft > 0 && readLock(lock) === mine) { setTimeout(() => { giveBack(triesLeft - 1); }, 200).unref(); }
+    const giveBack = (wait = 200): void => {
+        if (readLock(lock) === mine) { removeIfPossible(lock); }
+        const text = readLock(lock);
+        // One that is there and cannot be read now may still be this window's.
+        const stays = text === mine || (text === undefined && fs.existsSync(lock));
+        // It keeps every window waiting, so this one tries for as long as it is open, ever more seldom.
+        if (stays) { setTimeout(() => { giveBack(Math.min(wait * 2, 10_000)); }, wait).unref(); }
     };
     if (create(lock, mine)) { return giveBack; }
     const left = stateOf(lock, now);

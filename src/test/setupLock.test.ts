@@ -188,14 +188,18 @@ test('a lock that cannot be written or removed right now leaves nothing that blo
 
 test('a lock given back while another program has the file open is no failure, and goes a moment later', async (t) => {
     const { folder, lock } = leftLock(t);
-    const { rmSync: remove } = fs;
-    const release = takeSetupLock(lock);
-    assert.ok(release);
-    fs.rmSync = () => { throw new Error('open in a scanner'); };
-    release();
-    assert.deepEqual(readdirSync(folder), ['python-env.lock']);
-    fs.rmSync = remove;
-    // The next try is unref'd, so the test keeps the process running.
-    for (let waited = 0; existsSync(lock) && waited < 5000; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); }
-    assert.deepEqual(readdirSync(folder), []);
+    const { rmSync: remove, readFileSync: read } = fs;
+    const refuse = (): never => { throw new Error('open in a scanner'); };
+    // The other program may refuse the removal only, or reading too.
+    for (const refused of [{ rmSync: refuse }, { rmSync: refuse, readFileSync: refuse }]) {
+        const release = takeSetupLock(lock);
+        assert.ok(release);
+        Object.assign(fs, refused);
+        release();
+        Object.assign(fs, { rmSync: remove, readFileSync: read });
+        assert.deepEqual(readdirSync(folder), ['python-env.lock']);
+        // The next try is unref'd, so the test keeps the process running.
+        for (let waited = 0; existsSync(lock) && waited < 5000; waited += 50) { await new Promise(resolve => setTimeout(resolve, 50)); }
+        assert.deepEqual(readdirSync(folder), []);
+    }
 });
