@@ -1350,6 +1350,7 @@ export interface UiStrings {
     pyTooltipMissingDeps: string;
     pyTooltipMissingInterpreter: string;
     pyTooltipNoInterpreterRuns: string;
+    pyTooltipTooOld: string;
     pyTooltipPipUnavailable: string;
     pyTooltipCheckFailed: string;
     pyTooltipImporting: string;
@@ -1370,6 +1371,8 @@ export interface UiStrings {
     pyInterpreterNotFound: string;
     /** No candidate interpreter ran; {tried} lists each with why (pyCandidateNotFound, pyCandidateFailed). */
     pyNoInterpreterRuns: string;
+    /** As pyNoInterpreterRuns, where at least one ran but is older than {minimum} (listed as "Python 3.10.12"). */
+    pyTooOld: string;
     pyCandidateNotFound: string;
     pyCandidateFailed: string;
     pyPipUnavailable: string;
@@ -2623,6 +2626,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyTooltipMissingDeps: 'Python packages are missing or incompatible. Click to select an environment or install them.',
         pyTooltipMissingInterpreter: 'The Python interpreter was not found. Click to select another environment.',
         pyTooltipNoInterpreterRuns: 'No Python interpreter could be run. Click to select an environment.',
+        pyTooltipTooOld: 'Python {minimum} or later is needed. Click to select an environment.',
         pyTooltipPipUnavailable: 'pip is not available in this environment. Click to select another environment.',
         pyTooltipCheckFailed: 'The Python environment check failed. Click to select another environment.',
         pyTooltipImporting: 'Importing the Python analysis modules in the background.',
@@ -2636,12 +2640,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPickWorkspaceVenv: 'Virtual environment in this workspace',
         pyPickCurrent: 'Current',
         pyPickOther: 'Other',
-        pyPickCreateVenv: '$(add) Create .venv and install packages',
+        pyPickCreateVenv: 'Create .venv and install packages',
         pyPickCreateVenvDetail: 'Runs python -m venv .venv in the workspace and installs the required packages',
-        pyPickBrowse: '$(folder) Browse...',
+        pyPickBrowse: 'Browse...',
         pyPickBrowseOpenLabel: 'Select Python environment',
         pyInterpreterNotFound: 'Python interpreter not found: {command}. Select an environment, or try the browser version, which needs no Python.',
         pyNoInterpreterRuns: 'No Python interpreter could be run. Tried: {tried}. Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.',
+        pyTooOld: 'WaveGaze Audio Analyzer needs Python {minimum} or later. Tried: {tried}. Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.',
         pyCandidateNotFound: 'not found',
         pyCandidateFailed: 'did not run: {detail}',
         pyPipUnavailable: 'pip is not available in {command}. Select another environment or create a .venv.',
@@ -3888,6 +3893,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyTooltipMissingDeps: 'Python パッケージが不足しているか互換性がありません。クリックして環境を選択するかインストールします。',
         pyTooltipMissingInterpreter: 'Python インタープリターが見つかりません。クリックして別の環境を選択します。',
         pyTooltipNoInterpreterRuns: 'Python インタープリターを起動できませんでした。クリックして環境を選択します。',
+        pyTooltipTooOld: 'Python {minimum} 以降が必要です。クリックして環境を選択します。',
         pyTooltipPipUnavailable: 'この環境では pip を使えません。クリックして別の環境を選択します。',
         pyTooltipCheckFailed: 'Python 環境の確認に失敗しました。クリックして別の環境を選択します。',
         pyTooltipImporting: 'Python の解析モジュールをバックグラウンドで読み込んでいます。',
@@ -3901,12 +3907,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPickWorkspaceVenv: 'このワークスペースの仮想環境',
         pyPickCurrent: '現在の設定',
         pyPickOther: 'その他',
-        pyPickCreateVenv: '$(add) .venv を作成してパッケージをインストール',
+        pyPickCreateVenv: '.venv を作成してパッケージをインストール',
         pyPickCreateVenvDetail: 'ワークスペースで python -m venv .venv を実行し、必要なパッケージをインストールします',
-        pyPickBrowse: '$(folder) 参照...',
+        pyPickBrowse: '参照...',
         pyPickBrowseOpenLabel: 'Python 環境を選択',
         pyInterpreterNotFound: 'Python インタープリターが見つかりません: {command}。環境を選択するか、Python 不要のブラウザ版で試せます。',
         pyNoInterpreterRuns: 'Python インタープリターを起動できませんでした。試したもの: {tried}。audioWandasAnalyzer.pythonCommand に Python 環境フォルダかインタープリターを設定するか（「環境を選択」で設定できます）、Python 不要のブラウザ版で試せます。',
+        pyTooOld: 'WaveGaze Audio Analyzer には Python {minimum} 以降が必要です。試したもの: {tried}。audioWandasAnalyzer.pythonCommand に Python 環境フォルダかインタープリターを設定するか（「環境を選択」で設定できます）、Python 不要のブラウザ版で試せます。',
         pyCandidateNotFound: '見つかりません',
         pyCandidateFailed: '起動できません: {detail}',
         pyPipUnavailable: '{command} では pip を使えません。別の環境を選択するか .venv を作成してください。',

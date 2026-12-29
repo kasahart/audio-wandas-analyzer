@@ -1,10 +1,11 @@
 import * as vscode from 'vscode';
 import type { BulkCalibrationUi } from './bulkCalibration';
+import { askInput, confirmModal, pickItem, showInformation, withProgress } from './notify';
 
 /** Calibrate all's questions and notices as VS Code shows them: a progress notification, quick picks, input boxes, a modal. */
 export function vscodeBulkCalibrationUi(): BulkCalibrationUi {
     return {
-        progress: (title, total, work) => Promise.resolve(vscode.window.withProgress(
+        progress: (title, total, work) => Promise.resolve(withProgress(
             { location: vscode.ProgressLocation.Notification, title, cancellable: true },
             async (progress, token) => {
                 let done = 0;
@@ -15,11 +16,11 @@ export function vscodeBulkCalibrationUi(): BulkCalibrationUi {
                 return token.isCancellationRequested ? undefined : result;
             },
         )),
-        pick: async (items, placeHolder) => (await vscode.window.showQuickPick(items, { placeHolder }))?.value,
-        input: ({ title, prompt, value, validate }) => Promise.resolve(vscode.window.showInputBox({ title, prompt, value, validateInput: validate })),
-        confirm: async (message, detail, action) => (await vscode.window.showWarningMessage(message, { modal: true, detail }, action)) === action,
+        pick: async (items, placeHolder) => (await pickItem(items, { placeHolder }))?.value,
+        input: ({ title, prompt, value, validate }) => Promise.resolve(askInput({ title, prompt, value, validateInput: validate })),
+        confirm: confirmModal,
         info: async (message, action) => action
-            ? (await vscode.window.showInformationMessage(message, action)) === action
-            : (void vscode.window.showInformationMessage(message), false),
+            ? (await showInformation(message, action)) === action
+            : (void showInformation(message), false),
     };
 }
