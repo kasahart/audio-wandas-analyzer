@@ -183,11 +183,16 @@ test('dragging the spectrum edge can go past the old 320 px cap but keeps a stri
 
     // A smaller window shrinks the tall spectrum again instead of squeezing the tracks out.
     await page.setViewportSize({ width: 1200, height: 600 });
-    await expect.poll(async () => (await page.locator('#tracks-wrapper').boundingBox())!.height).toBeGreaterThanOrEqual(119);
-    const section = (await page.locator('#spectrum-section').boundingBox())!;
-    // (The bar of controls, on the footer, is what stands under the spectrum.)
-    const below = (await page.locator('#bottom-controls').boundingBox())!;
-    expect(Math.round(section.y + section.height)).toBe(Math.round(below.y));
+    // (Read at one moment: between two calls the page may be laid out for the new size. The bar of controls, on the
+    // footer, is what stands under the spectrum.)
+    await expect.poll(() => page.evaluate(() => {
+        const box = (id: string): DOMRect => document.getElementById(id)!.getBoundingClientRect();
+        return {
+            windowHeight: window.innerHeight,
+            tracksKeepTheirStrip: box('tracks-wrapper').height >= 119,
+            gapUnderSpectrum: Math.round(box('bottom-controls').top) - Math.round(box('spectrum-section').bottom),
+        };
+    })).toEqual({ windowHeight: 600, tracksKeepTheirStrip: true, gapUnderSpectrum: 0 });
 });
 
 for (const [name, html, listOver] of [['the tracks alone', buildUiSmokeHtml, false], ['a folder beside them', buildUiSmokeSelectionHtml, true]] as const) {
