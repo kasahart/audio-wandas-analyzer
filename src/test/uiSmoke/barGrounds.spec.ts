@@ -4,7 +4,7 @@ import { entry100Results, openEntry } from './entryHelpers';
 
 const ground = (locator: Locator): Promise<string> => locator.evaluate(element => getComputedStyle(element).backgroundColor);
 
-test('beside the button that warns of the Python environment the words at the top keep their room: until the page is wide enough they are said at the bottom', async ({ page }) => {
+test('beside the button that warns of the Python environment the words are said at the bottom at every width, clear of it', async ({ page }) => {
     await openEntry(page, entry100Results()!);
     await expect(page.locator('body')).toHaveClass(/has-bottom-controls/u);
     await page.evaluate(() => {
@@ -13,11 +13,44 @@ test('beside the button that warns of the Python environment the words at the to
         button.className = 'tb-btn is-warning';
         document.getElementById('hint-footer')!.textContent = 'Drag: zoom into the box';
     });
-    for (const width of [1360, 1500, 1719, 1720, 2000]) {
+    for (const width of [1360, 1720, 2000]) {
         await page.setViewportSize({ width, height: 900 });
         const hint = (await page.locator('#hint-footer').boundingBox())!;
-        expect(hint.width, `Rule: a hint has room to be read (${width} px). Fix: bottomStyles.ts oneBar`).toBeGreaterThan(300);
-        expect(hint.y < 100, `at the top only from 1720 px (${width} px)`).toBe(width >= 1720);
+        expect(hint.width, `Rule: a hint has room to be read (${width} px). Fix: bottomStyles.ts ONE_BAR`).toBeGreaterThan(300);
+        expect(hint.y, `not over the button that warns (${width} px)`).toBeGreaterThan(800);
+    }
+});
+
+test('what became of an opened file or an export is read clear of every button, with a hint shown too', async ({ page }) => {
+    await openEntry(page, entry100Results()!);
+    await expect(page.locator('body')).toHaveClass(/has-bottom-controls/u);
+    for (const width of [900, 1200, 1360, 1400, 2000]) {
+        await page.setViewportSize({ width, height: 900 });
+        // (The host's line is the browser version's, staticFooter.ts; one bar only, as below it has a row of its own.)
+        for (const [hint, host] of [['', false], ['Drag: zoom into the box', false], ...(width >= 1360 ? [['', true], ['Drag: zoom into the box', true]] as const : [])] as const) {
+            const wrong = await page.evaluate(({ hint: words, host: byHost }) => {
+                document.getElementById('hint-footer')!.textContent = words;
+                const status = document.getElementById('task-status')!;
+                document.querySelector('[data-browser-about-bar]')?.remove();
+                const bar = document.createElement('div');
+                bar.dataset.browserAboutBar = '';
+                bar.innerHTML = '<span role="status" data-tone="said"></span>';
+                if (byHost) document.getElementById('app-footer')!.append(bar);
+                const said = byHost ? bar.firstElementChild as HTMLElement : status;
+                status.hidden = byHost;
+                status.dataset.state = 'failed';
+                said.textContent = 'a-recording-of-the-gearbox-2026.json is not a wandas recipe';
+                const box = said.getBoundingClientRect();
+                const covers = (other: DOMRect): boolean => other.width > 0 && other.height > 0 && other.left < box.right && other.right > box.left && other.top < box.bottom && other.bottom > box.top;
+                const covered = [...document.querySelectorAll('button, summary, input, select')].filter(element => element.checkVisibility() && covers(element.getBoundingClientRect())).map(element => element.id || element.className);
+                if (words && covers(document.getElementById('hint-footer')!.getBoundingClientRect())) covered.push('the hint');
+                return said.scrollWidth > said.clientWidth + 1 || said.scrollHeight > said.clientHeight + 1 ? [...covered, 'cut'] : covered;
+            }, { hint, host });
+            await page.locator('#task-status').evaluate(element => { element.textContent = 'very-long-name '.repeat(20); });
+            const help = (await page.locator('#help-open-btn').boundingBox())!;
+            expect(help.x + help.width, `Rule: Help stays on the page beside words of any length (${width} px). Fix: bottomStyles.ts #task-status`).toBeLessThanOrEqual(width);
+            expect(wrong, `Rule: a passing word covers nothing that is used (docs/design-spec.md, D01; ${width} px, hint "${hint}"${host ? ', the host\'s line' : ''}). Fix: bottomStyles.ts ONE_BAR`).toEqual([]);
+        }
     }
 });
 
