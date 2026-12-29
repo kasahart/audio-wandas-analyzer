@@ -138,3 +138,25 @@ def test_the_command_is_routed_and_its_reply_follows_the_schema(tmp_path: Path) 
     reply = dispatch(command, _service())
     assert result_violation("band-audio", reply) is None
     assert reply["durationSeconds"] == pytest.approx(1.0)
+
+
+def test_a_sound_the_host_names_a_file_for_is_written_there_and_is_not_in_the_answer(tmp_path: Path) -> None:
+    path = _two_tones(tmp_path / "tones.wav", channels=2)
+    service = _service()
+    stretch = {"filePath": str(path), "startNorm": 0.25, "endNorm": 0.75}
+    for command in (
+        {"cmd": "band-audio", **stretch, "lowHz": 2500.0, "highHz": 3500.0},
+        {"cmd": "export-wav-loop", **stretch},
+    ):
+        name = command["cmd"]
+        text = dict(dispatch(dict(command), service))  # type: ignore[arg-type]
+        to = str(tmp_path / f"{name}.wav")
+        file = dict(dispatch({**command, "wavPath": to}, service))  # type: ignore[arg-type]
+        assert result_violation(name, file) is None
+        assert file.pop("wavPath") == to
+        assert "wavBase64" not in file, (
+            f"Rule: a long sound as text is longer than any string Node holds (#1224)."
+            f" Fix: {name} writes it to wavPath (services/analysis_service.py _wav)."
+        )
+        assert Path(to).read_bytes() == base64.b64decode(str(text.pop("wavBase64")))
+        assert file == text

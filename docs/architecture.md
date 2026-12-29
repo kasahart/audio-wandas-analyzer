@@ -409,6 +409,7 @@ src/
     panelSession.ts         パネルと Webview の間のポートと選択状態
     targetDiscovery.ts      対象ファイル／ディレクトリの選択とツリー構築
     exportFlows.ts          WAV / PNG / CSV の書き出し
+    soundFiles.ts           Python が作る音（帯域の再生、WAV の書き出し）の一時ファイル。長い音は base64 の 1 行では Node が読めない
     calibrationStore.ts     CalibrationStore: 校正プロファイルの保存・revision・変更通知
     calibrationPanelRuntime.ts CalibrationPanels: 前面パネルへの校正コマンド（configureCalibration）
     folderStore.ts          フォルダ単位のスキャン索引・セッションの保存

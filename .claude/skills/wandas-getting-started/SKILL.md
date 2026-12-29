@@ -18,7 +18,7 @@ wandas は音声・振動信号解析のための Python ライブラリ。panda
 
 | 関数 | シグネチャ | 返り値 | 注意 |
 |------|-----------|--------|------|
-| `wd.read_wav` | `(filename, labels=None, normalize=False)` | ChannelFrame | `normalize=False` は生 PCM 値。`normalize=True` で [-1, 1] に正規化 |
+| `wd.read_wav` | `(filename, labels=None)` | ChannelFrame | 整数 PCM はフルスケールを 1 とした [-1, 1]、浮動小数点の WAV は記録された値のまま（1 を超えることもある）。32768 で割らない。`normalize` パラメータは存在しない |
 | `wd.read_csv` | `(filename, time_column=0, labels=None, delimiter=",", header=0)` | ChannelFrame | `time_column` は列インデックス(int)または列名(str) |
 | `wd.from_numpy` | `(data, sampling_rate, label=None, metadata=None, ch_labels=None, ch_units=None)` | ChannelFrame | shape: `(channels, samples)` または 1-D（自動変換）。`ch_refs` パラメータは存在しない |
 | `wd.generate_sin` | `(freqs=1000.0, sampling_rate=16000, duration=1.0, label=None)` | ChannelFrame | `freqs` をリストにすると多チャンネル |
@@ -110,7 +110,9 @@ signal.describe(fmin=100, fmax=8000, cmap="inferno")
 | `frame.data.compute()` を呼ぶ | `.data` は既に NumPy 配列。`.compute()` 不要 |
 | `wd.from_ndarray(...)` を使う | 非推奨。`wd.from_numpy(...)` を使う |
 | `ChannelFrame(data=..., sampling_rate=...)` で直接作成 | `wd.from_numpy()` / `wd.read_wav()` を使う |
-| `read_wav()` で [-1,1] を期待する | デフォルト `normalize=False` は生 PCM 値。正規化するには `normalize=True` |
+| `read_wav()` の値を 32768 で割る | 整数 PCM の値は既に [-1, 1]（フルスケール = 1）。割るとレベルが 90 dB 低くなる |
+| `read_wav(..., normalize=True)` を使う | `normalize` パラメータは存在しない。ピークをそろえるには `.normalize()` |
+| `ch_units=['m/s²']` で dB の参照値も決まると思う | 参照値が自動で決まるのは `Pa` だけ。ほかは 1。`.with_calibration([wd.ChannelCalibration(unit="m/s²", ref=1e-6)])` で指定する |
 | `from_numpy(data, sr, ch_refs=[2e-5])` を使う | `ch_refs` パラメータは存在しない。`ch_units=['Pa']` で参照値は自動設定 |
 | `from_numpy` に 1-D 配列を渡せないと思う | 1-D は自動的に `(1, n_samples)` に変換される |
 

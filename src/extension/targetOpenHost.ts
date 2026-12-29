@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { fillTemplate, getStrings } from '../shared/i18n/strings';
+import { showError } from './notify';
 
 export interface TargetOpenHost {
     stat(uri: vscode.Uri): Thenable<vscode.FileStat>;
@@ -9,7 +10,7 @@ export interface TargetOpenHost {
 
 export const defaultTargetOpenHost: TargetOpenHost = {
     stat: (uri) => vscode.workspace.fs.stat(uri),
-    showError: (message) => { void vscode.window.showErrorMessage(message); },
+    showError: (message) => { void showError(message); },
     language: () => vscode.env.language,
 };
 

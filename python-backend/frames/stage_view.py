@@ -188,35 +188,6 @@ def _taken(values: Any) -> np.ndarray:
     return array.astype(np.complex128 if np.iscomplexobj(array) else np.float64, copy=False)
 
 
-class ValueCountError(ValueError):
-    """A step gave another number of values than its Frame says: the time of each is unknown, so none is drawn."""
-
-
-def _as_declared(frame: Any, computed: int, declared: int) -> None:
-    """Refuses a metric that came out with another number of values than its Frame says: which time each value is of
-    is then unknown. wandas' roughness does so for an overlap other than 0 and 0.5 (MoSQITo takes the overlap for the
-    hop), and its settings are what the user can change (services/backend_errors.py says so of it)."""
-    if computed != declared:
-        raise ValueCountError(
-            f"{metric_operation(frame) or type(frame).__name__} gave {computed} values where {declared} were expected"
-            " with these settings (roughness: use an overlap of 0 or 0.5)"
-        )
-
-
-def computed_once(frame: Any) -> Any:
-    """``frame.cache()``, a metric that came out with another number of values than its Frame says refused as
-    ``_as_declared`` refuses it: the steps of a chain are computed once, before any of them is read."""
-    try:
-        return frame.cache()
-    except ValueError as error:
-        if "do not add up to shape" not in str(error):
-            raise
-        raise ValueCountError(
-            "A step gave another number of values than expected with these settings"
-            " (roughness: use an overlap of 0 or 0.5)"
-        ) from error
-
-
 #: Samples, over all channels, a long recording's signal is averaged at a time: 64 MiB in float64.
 _PART_SAMPLES = 1 << 23
 
@@ -235,7 +206,7 @@ def _mean_signal(frame: ChannelFrame) -> np.ndarray:
     time for each, need several times the recording's own size (issue #1264). The mean of a sample is of that sample
     alone, so the values are those of the whole at once, bit for bit."""
     # Computed once: a part of a frame still to be computed would run the steps before it over the whole recording.
-    kept, count = computed_once(frame), int(frame.n_samples)
+    kept, count = frame.cache(), int(frame.n_samples)
     length = max(1, _PART_SAMPLES // max(1, int(frame.n_channels)))
     if count <= length:
         return np.mean(_rows(kept.data, frame.n_channels), axis=0)
@@ -382,7 +353,6 @@ def _read_frame(frame: object, signal_s: float | None, silence_s: float) -> Fram
             # them.
             return FrameReading("series", times, _power_mean(data))
         # A metric (loudness, ...) is its own values however long or short the region.
-        _as_declared(frame, data.shape[1], frame.n_samples)
         return FrameReading("series", times, np.mean(data, axis=0))
     if isinstance(frame, (SpectralFrame, CoherenceFrame, CrossSpectralFrame, TransferFunctionFrame)):
         quantity, rows = _spectral_rows(frame)
@@ -408,7 +378,6 @@ def _read_frame(frame: object, signal_s: float | None, silence_s: float) -> Fram
         )
     if isinstance(frame, RoughnessFrame):
         plane = np.mean(_plane(frame.data), axis=0)  # (Bark band, time)
-        _as_declared(frame, plane.shape[1], frame.n_time_points)
         times = _taken(frame.time)[: plane.shape[1]] + _offset(frame)
         return FrameReading("roughness", times, plane, _taken(frame.bark_axis)[: plane.shape[0]])
     return None

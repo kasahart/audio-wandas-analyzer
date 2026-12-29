@@ -744,20 +744,36 @@ def test_a_step_that_fails_on_a_file_is_named(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("overlap", [0.25, 0.75])
-def test_a_roughness_whose_overlap_leaves_its_times_unknown_fails_in_the_screens_own_words(
-    tmp_path: Path, overlap: float
-) -> None:
-    # wandas computes the step before anything reads it: its own failure ("Chunks do not add up to shape") says
-    # nothing of what to change.
+def test_a_roughness_runs_at_any_overlap_of_its_windows(tmp_path: Path, overlap: float) -> None:
     service = AnalysisService(AnalysisEngine())
     path = _write(tmp_path / "tone.wav", [_sine(1000, 2.0)])
     recipe = wd.pipeline.RecipePlan.from_frame(wd.read(path).roughness_dw(overlap=overlap)).to_dict()
 
-    result = _scan(service, path, recipe=recipe, stage=recipe["nodes"][-1]["id"])
+    result = _scan(service, path, recipe=recipe)
 
-    assert (result["ok"], result.get("misfit")) == (False, "window-overlap"), result
-    assert result["failedStep"] == recipe["nodes"][-1]["id"]
-    assert "overlap of 0 or 0.5" in result["reason"]
+    assert result["ok"] is True, result
+    # 200 ms windows, each (1 - overlap) of one after the one before.
+    assert np.diff(_kept(result["stage"]).xs) == pytest.approx(0.2 * (1 - overlap))
+
+
+@pytest.mark.parametrize("metric", ["loudness_zwtv", "sharpness_din"])
+@pytest.mark.parametrize(("rate", "samples"), [(48_000, 150_001), (44_100, 150_001), (96_000, 150_001)])
+def test_a_metric_over_time_runs_whatever_the_recordings_length_and_rate(
+    tmp_path: Path, metric: str, rate: int, samples: int
+) -> None:
+    # A recording hardly ever ends on one of the metric's 2 ms steps: the last, partly filled step has its time too.
+    service = AnalysisService(AnalysisEngine())
+    noise = np.random.default_rng(1).normal(0.0, 0.05, samples)
+    path = _write(tmp_path / "noise.wav", [noise], rate)
+    recipe = wd.pipeline.RecipePlan.from_frame(getattr(wd.read(path), metric)()).to_dict()
+
+    result = _scan(service, path, recipe=recipe)
+
+    assert result["ok"] is True, result
+    kept = _kept(result["stage"])
+    assert kept.xs.size == kept.values.size
+    assert np.diff(kept.xs) == pytest.approx(0.002)
+    assert samples / rate - 0.002 <= kept.xs[-1] <= samples / rate
 
 
 def test_a_steps_description_comes_alone(tmp_path: Path) -> None:
@@ -1268,8 +1284,8 @@ def test_a_signal_too_large_to_be_kept_is_told_before_it_is_computed(
             " Fix: _signal_too_large (services/scan_service.py)"
         )
 
-    monkeypatch.setattr(scan_service, "computed_once", computed)
-    monkeypatch.setattr(stage_view, "computed_once", computed)
+    monkeypatch.setattr(scan_service, "_computed", computed)
+    monkeypatch.setattr(stage_view, "_mean_signal", computed)
     monkeypatch.setattr(STORE, "_budget", 1000)
     result = _scan(AnalysisService(AnalysisEngine()), path, stage=stage)
     assert result["ok"] and result["stageDataTooLarge"] is True, result
@@ -1331,9 +1347,9 @@ def test_a_pair_with_the_base_is_refused_before_either_recording_is_computed_whe
     reference = {"filePath": base, "step": "node-c", "recipe": _with_channel(recipe, 0)}
     one = 2 * RATE * scan_service.STEP_BYTES_PER_SAMPLE
     computed: list[object] = []
-    computed_once = scan_service.computed_once
+    compute = scan_service._computed
     monkeypatch.setattr(scan_service, "SMALL_STEPS_BYTES", 0)
-    monkeypatch.setattr(scan_service, "computed_once", lambda frame: computed.append(frame) or computed_once(frame))
+    monkeypatch.setattr(scan_service, "_computed", lambda frame: computed.append(frame) or compute(frame))
 
     def asked(free: int) -> dict:
         monkeypatch.setattr(scan_service, "free_memory_bytes", lambda: free)

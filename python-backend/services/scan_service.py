@@ -50,9 +50,7 @@ from frames.stage_view import (
     SIGNAL_VALUE_BYTES,
     FrameReading,
     StageView,
-    ValueCountError,
     channel_unit,
-    computed_once,
     describe,
     first_is_silence,
     half_window_s,
@@ -139,18 +137,16 @@ class ScanResult(TypedDict):
     #: With ``ok: false``: the request does not fit this file (its region, channels or Recipe), so asking again
     #: for the same file version, calibration, Recipe and region gives the same answer. Other failures may pass.
     lasting: NotRequired[bool]
-    #: With ``lasting`` or ``failedStep``: what does not fit, where the screen has words of its own for it.
+    #: With ``lasting``: what does not fit, where the screen has words of its own for it.
     misfit: NotRequired[Misfit]
 
 
 #: The region ends after the file; less than the average spectrum's FFT is left of the file or region; the average
 #: spectrum stands before the steps that need the sound (nothing cuts the region before it); at its time offset the
-#: recording has no part of the region; at theirs, it and the base recording have no common part. With ``failedStep``:
-#: the step's overlap of its windows leaves the time of its values unknown (a roughness takes 0 or 0.5). The sound ends
-#: before the step's calculation settles (SETTLING_MARK), so no value of it is left.
-Misfit = Literal[
-    "region-end", "too-short", "order", "region-outside", "no-overlap", "window-overlap", "unsettled", "no-memory"
-]
+#: recording has no part of the region; at theirs, it and the base recording have no common part. The
+#: sound ends before the step's calculation settles (SETTLING_MARK), so no value of it is left. The computer has no
+#: memory free for it (services/free_memory.py).
+Misfit = Literal["region-end", "too-short", "order", "region-outside", "no-overlap", "unsettled", "no-memory"]
 
 #: A step whose first values are of a calculation still settling comes as two nodes: the calculation, named by the
 #: step's id and this mark, and wandas' trim of its start, which has the step's id (src/shared/recipe/settledStart.ts).
@@ -198,6 +194,11 @@ def _whole_need(frame: wd.ChannelFrame, steps: Collection[str]) -> int:
     """What ``steps`` take over the whole of ``frame``, in bytes."""
     channels = 1 if CHANNEL_NODE in steps else int(frame.n_channels)
     return int(frame.n_samples) * channels * STEP_BYTES_PER_SAMPLE
+
+
+def _computed(region: Any) -> Any:
+    """The region after its steps, computed once and kept: what the memory was asked for (``_room_for_steps``)."""
+    return region.cache()
 
 
 def _region_need(frame: wd.ChannelFrame, upstream: Collection[str], region: Any) -> int:
@@ -316,10 +317,10 @@ def apply_step(plan: RecipePlan, current: object) -> Any:
     """
     [node] = plan.nodes
     if isinstance(current, BaseFrame) and not _gives_segments(node.operation, node.version):
-        return computed_once(plan.apply({plan.inputs[0].name: current}))
+        return plan.apply({plan.inputs[0].name: current}).cache()
     operation = default_recipe_registry().require(node.operation, node.version)
     result = operation.invoke((current,), node.params)
-    return computed_once(result) if isinstance(result, BaseFrame) else result
+    return result.cache() if isinstance(result, BaseFrame) else result
 
 
 class ScanPlans(TypedDict):
@@ -379,9 +380,7 @@ def _upstream_step(recipe: Mapping[str, object], stage: str, input_name: str, pi
     if first is None:
         return upstream_plan(recipe, stage).apply({input_name: picked})
     before = path[first]["inputs"][0]  # type: ignore[index]
-    current: Any = (
-        picked if first == 0 else computed_once(upstream_plan(recipe, str(before)).apply({input_name: picked}))
-    )
+    current: Any = picked if first == 0 else upstream_plan(recipe, str(before)).apply({input_name: picked}).cache()
     for node in path[first:]:
         current = apply_step(_single_node_plan(node, input_name), current)
     return current
@@ -770,7 +769,7 @@ def scan_cached(
             return _stage_result(described, result, None, data_key)
         # Computed once: every later step and branch reads it, and a lazy frame would rerun the steps before.
         with _room_for_steps(_region_need(picked, plans["upstream"], result)):
-            region_frame = computed_once(result)
+            region_frame = _computed(result)
     except (RecipeExecutionError, ValueError) as error:
         named = _named_node(error)
         if named in settled:
@@ -997,7 +996,7 @@ def _paired_upstream_step(
     path = _path(recipe, stage)
     at = next(index for index, node in enumerate(path) if node["id"] == paired_at)
     before = str(path[at]["inputs"][0])  # type: ignore[index]
-    own = picked if at == 0 else computed_once(upstream_plan(recipe, before).apply({input_name: picked}))
+    own = picked if at == 0 else upstream_plan(recipe, before).apply({input_name: picked}).cache()
     calibrated = _reference_frame(reference, float(picked.sampling_rate), placed)
     # The base runs its own Recipe up to the step: its steps before it may differ (its row's channel selection).
     theirs_recipe = described["recipe"]
@@ -1011,7 +1010,7 @@ def _paired_upstream_step(
         theirs = (
             calibrated
             if theirs_before not in theirs_by_id
-            else computed_once(upstream_plan(theirs_recipe, theirs_before).apply({theirs_input: calibrated}))
+            else upstream_plan(theirs_recipe, theirs_before).apply({theirs_input: calibrated}).cache()
         )
     except Exception as error:  # noqa: BLE001 - the base's own steps failed: the base's, not this recording's step.
         raise InputError(f"The base recording fails before it is paired: {wandas_cause(error)}") from error
@@ -1092,7 +1091,7 @@ def _reference_region(
     plans = scan_plans(reference[1]["recipe"], start, end, sampling_rate, begins)
     region = plans["region"].apply({plans["region"].inputs[0].name: calibrated})
     with _room_for_steps(_region_need(calibrated, plans["upstream"], region)):
-        return computed_once(region), dict(plans["steps"])
+        return _computed(region), dict(plans["steps"])
 
 
 def _reference_step(steps: Mapping[str, RecipePlan], step: str, frame: wd.ChannelFrame) -> wd.ChannelFrame:
@@ -1294,8 +1293,6 @@ def scan(
         result: ScanResult = {"ok": False, "reason": _first_line(error)}
         if isinstance(error, StepFailure):
             result["failedStep"] = error.step
-            if isinstance(error.__cause__, ValueCountError):
-                result["misfit"] = "window-overlap"
         elif isinstance(error, MemoryBudgetError):
             result["misfit"] = "no-memory"
         elif lasting_failure(error):

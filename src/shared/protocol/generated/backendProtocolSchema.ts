@@ -962,6 +962,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "endNorm": {
                     "type": "number"
+                },
+                "wavPath": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -969,13 +972,15 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "ExportWavLoopResult": {
             "type": "object",
             "required": [
-                "wavBase64",
                 "sampleRate",
                 "startSeconds",
                 "durationSeconds"
             ],
             "properties": {
                 "wavBase64": {
+                    "type": "string"
+                },
+                "wavPath": {
                     "type": "string"
                 },
                 "sampleRate": {
@@ -1017,6 +1022,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "highHz": {
                     "type": "number"
+                },
+                "wavPath": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -1024,13 +1032,15 @@ export const BACKEND_PROTOCOL_SCHEMA = {
         "BandAudioResult": {
             "type": "object",
             "required": [
-                "wavBase64",
                 "sampleRate",
                 "startSeconds",
                 "durationSeconds"
             ],
             "properties": {
                 "wavBase64": {
+                    "type": "string"
+                },
+                "wavPath": {
                     "type": "string"
                 },
                 "sampleRate": {
@@ -3311,7 +3321,6 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "order",
                         "region-outside",
                         "no-overlap",
-                        "window-overlap",
                         "unsettled",
                         "no-memory"
                     ]
@@ -4911,10 +4920,12 @@ export interface ExportWavLoopPayload {
     filePath: string;
     startNorm: number;
     endNorm: number;
+    wavPath?: string;
 }
 
 export interface ExportWavLoopResult {
-    wavBase64: string;
+    wavBase64?: string;
+    wavPath?: string;
     sampleRate: number;
     startSeconds: number;
     durationSeconds: number;
@@ -4927,10 +4938,12 @@ export interface BandAudioPayload {
     endNorm: number;
     lowHz: number;
     highHz: number;
+    wavPath?: string;
 }
 
 export interface BandAudioResult {
-    wavBase64: string;
+    wavBase64?: string;
+    wavPath?: string;
     sampleRate: number;
     startSeconds: number;
     durationSeconds: number;
@@ -5424,7 +5437,7 @@ export interface ScanResult {
     stageDataTooLarge?: boolean;
     failedStep?: string;
     lasting?: boolean;
-    misfit?: "region-end" | "too-short" | "order" | "region-outside" | "no-overlap" | "window-overlap" | "unsettled" | "no-memory";
+    misfit?: "region-end" | "too-short" | "order" | "region-outside" | "no-overlap" | "unsettled" | "no-memory";
 }
 
 export interface BackendErrorPayload {
