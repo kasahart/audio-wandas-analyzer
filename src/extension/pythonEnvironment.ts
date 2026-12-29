@@ -18,7 +18,7 @@ import {
     type PythonInvocation,
     type PythonProbeFailure,
 } from './pythonInterpreter';
-import { pickItem, showError, showInformation, showWarning, withProgress, type PickItem } from './notify';
+import { pickItem, showError, showInformation, showWarning, withoutIcons, withProgress, type PickItem } from './notify';
 import { setupLockFree, takeSetupLock } from './setupLock';
 
 export { resolvePythonCommand };
@@ -536,7 +536,7 @@ export class PythonEnvironment implements vscode.Disposable {
 
     setStatusBarNormal(item: vscode.StatusBarItem, pythonCommand: string): void {
         const tooltip = strings().pyTooltipSelect;
-        item.text = `Python: ${this.shownName(pythonCommand)}`;
+        item.text = `Python: ${withoutIcons(this.shownName(pythonCommand))}`;
         item.tooltip = tooltip;
         item.backgroundColor = undefined;
         this.currentPythonEnvironmentState = { pythonCommand, status: 'normal', tooltip };
@@ -548,7 +548,7 @@ export class PythonEnvironment implements vscode.Disposable {
         pythonCommand: string,
         tooltip: string = strings().pyTooltipMissingDeps,
     ): void {
-        item.text = `Python: ${this.shownName(pythonCommand)} $(warning)`;
+        item.text = `Python: ${withoutIcons(this.shownName(pythonCommand))} $(warning)`;
         item.tooltip = tooltip;
         item.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
         item.show();

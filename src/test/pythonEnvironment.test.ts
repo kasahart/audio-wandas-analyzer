@@ -314,6 +314,22 @@ test('setStatusBarNormal clears warning state without forcing the item visible',
     }
 });
 
+test('the status bar draws no icon from an interpreter path: only the warning is one', () => {
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({});
+    const item = statusItem();
+    const plain = 'Python: /data/$\u200B(flame)/bin/python';
+
+    try {
+        pythonEnvironment.setStatusBarNormal(item as never, '/data/$(flame)/bin/python');
+        assert.equal(item.text, plain);
+        assert.equal(pythonEnvironment.getCurrentPythonEnvironmentState().pythonCommand, '/data/$(flame)/bin/python');
+        pythonEnvironment.setStatusBarWarning(item as never, '/data/$(flame)/bin/python');
+        assert.equal(item.text, `${plain} $(warning)`);
+    } finally {
+        restore();
+    }
+});
+
 test('setStatusBarImporting shows background module import progress', () => {
     const { pythonEnvironmentModule, restore } = loadPythonEnvironmentModule({});
     const item = { ...statusItem(), backgroundColor: 'warning' as unknown };
