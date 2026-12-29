@@ -140,6 +140,13 @@ def test_the_command_is_routed_and_its_reply_follows_the_schema(tmp_path: Path) 
     assert reply["durationSeconds"] == pytest.approx(1.0)
 
 
+def _undated(wav: bytes) -> bytes:
+    """A float WAV without the time libsndfile writes into its PEAK chunk (seconds, after the chunk's name, size and
+    version): two writes of one sound differ there when the second changes between them."""
+    time_at = wav.index(b"PEAK") + 12
+    return wav[:time_at] + wav[time_at + 4 :]
+
+
 def test_a_sound_the_host_names_a_file_for_is_written_there_and_is_not_in_the_answer(tmp_path: Path) -> None:
     path = _two_tones(tmp_path / "tones.wav", channels=2)
     service = _service()
@@ -158,5 +165,5 @@ def test_a_sound_the_host_names_a_file_for_is_written_there_and_is_not_in_the_an
             f"Rule: a long sound as text is longer than any string Node holds (#1224)."
             f" Fix: {name} writes it to wavPath (services/analysis_service.py _wav)."
         )
-        assert Path(to).read_bytes() == base64.b64decode(str(text.pop("wavBase64")))
+        assert _undated(Path(to).read_bytes()) == _undated(base64.b64decode(str(text.pop("wavBase64"))))
         assert file == text
