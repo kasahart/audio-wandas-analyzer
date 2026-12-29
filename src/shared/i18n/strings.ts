@@ -673,6 +673,9 @@ export interface UiStrings {
     stageNoDelta: string;
     /** A plot's readout where the pointer is over a gap of the line and no point with a value is within reach (R7): answered, no value; a blank readout is a read still on its way. */
     plotNoValue: string;
+    /** After a line's value in a readout: its recordings' lowest and highest there; a difference of means' 95 % interval. */
+    plotSpread: string;
+    plotInterval: string;
     /** After a value read on the spectrogram of a long recording: it is the largest of a stretch ({span}) of it. */
     plotLargestIn: string;
     stageTooLarge: string;
@@ -2040,6 +2043,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisUnitUnknown: 'unit unknown',
         stageNoDelta: '— (Δ only between pictures of one kind on the same axes)',
         plotNoValue: '— (no value here)',
+        plotSpread: ' (min–max {low} to {high})',
+        plotInterval: ' (95 % interval {low} to {high})',
         plotLargestIn: ' (highest in {span})',
         stageTooLarge: '— (too much data to take the median and Δ at full resolution)',
         stageBusy: '— (busy with other figures: change the view to try again)',
@@ -3318,6 +3323,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisUnitUnknown: '単位不明',
         stageNoDelta: '— 差は同じ種類・同じ軸の結果どうしでだけ出せます',
         plotNoValue: '— ここに値はありません',
+        plotSpread: '（最小〜最大 {low}〜{high}）',
+        plotInterval: '（95 % 区間 {low}〜{high}）',
         plotLargestIn: '（{span} の間の最大）',
         stageTooLarge: '— データが多すぎて、元の分解能で中央値と差を出せません',
         stageBusy: '— ほかの図の計算で混んでいます。表示を変えるとやり直します',

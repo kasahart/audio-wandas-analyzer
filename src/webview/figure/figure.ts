@@ -122,6 +122,9 @@ export interface FigureWords extends LineAxisWords {
     stageBusy: string;
     /** A read with no value at the place. */
     plotNoValue: string;
+    /** What goes with a line's value in the readout: its recordings' lowest and highest there; a Δ of means' 95 % interval. */
+    plotSpread: string;
+    plotInterval: string;
     /** Said after the name of a line uncalibrated on an axis named calibrated (R4: the picture's calibration words). */
     axisUncalibrated: string;
     /** The Δ lane's headline: where the difference is largest in the confirmed range ({at}, {delta}), or why there is none. */
@@ -539,7 +542,7 @@ export interface FigureInspection {
         /** `bars`: a line of bands as drawn, a bar a point from its band's left edge to its right one (px) at its value's place; absent on any other line. */
         /** `under`: the stretches (px, left to right) where the line's kept points are drawn under it (lineUnder); absent where none are. */
         /** `marks`: the points marked with a dot (pointMarks), as placed; absent without the option. */
-        lines: Array<{ id: string; colour: string; width: number; dash?: readonly number[]; under?: Array<[number, number]>; marks?: Array<[number, number]>; points: Array<[number, number] | null>; bars?: Array<[number, number, number] | null> }>;
+        lines: Array<{ id: string; colour: string; width: number; dash?: readonly number[]; under?: Array<[number, number]>; marks?: Array<[number, number]>; points: Array<[number, number] | null>; bars?: Array<[number, number, number] | null>; spread?: Array<Array<[number, number]>> }>;
         /**
          * An image lane's picture as drawn: how many cells, the colour axis (its confirmed ends, its name, its ticks
          * beside the colour bar) and the px its outer cell edges fall at. Absent on a lane of lines.
@@ -801,6 +804,8 @@ function paintWaiting(ctx: CanvasRenderingContext2D, frame: { left: number; top:
     ctx.restore();
 }
 /** The lines at a lane's ticks, under its lines: faint, so no line of the data is mistaken for one. */
+/** How strongly a line's spread is filled: two lie over one another and both lines stay readable on them. */
+const SPREAD_ALPHA = 0.2;
 const GRID_COLOUR = 'rgba(255, 255, 255, 0.08)';
 /** The same on a light ground, and over a level image in the light theme's palette, whose quiet end is pale. */
 const GRID_COLOUR_LIGHT = 'rgba(26, 16, 35, 0.1)';
@@ -1362,6 +1367,12 @@ export function createFigure(options: FigureOptions): Figure {
         const read = pickOf(selected);
         return read ? { ...read, index: read.point.index, ...(selected?.key !== undefined ? { key: selected.key } : {}) } : null;
     };
+    /** What goes with a line's value there (R7): its recordings' lowest and highest, or a Δ of means' 95 % interval. */
+    const withPoint = (lane: PictureLane | undefined, point: FigurePick['point']): string => {
+        if (lane?.kind !== 'lines' || point.low === undefined || point.high === undefined) return '';
+        const text = lane.axis.quantity === 'delta' ? words.plotInterval : words.plotSpread;
+        return text.replace('{low}', () => lineValueText(lane, point.low as number)).replace('{high}', () => lineValueText(lane, point.high as number));
+    };
     const readoutText = (): string => {
         if (held()) return words.pairWaiting;
         if (failure === 'too-large') return words.stageTooLarge;
@@ -1381,7 +1392,7 @@ export function createFigure(options: FigureOptions): Figure {
             const rowText = (y: number): string => (rows === 'quefrency' ? quefrencyText(y, mark.point.yStep) : rows === 'bark' ? amountText(y, 'Bark') : frequencyText(y, mark.point.yStep));
             const where = mark.point.y !== undefined ? [when(), rowText(mark.point.y)] : band ? [when()] : [acrossText(lane, mark.point.x, mark.point.xStep)];
             // As every plot's readout row writes it: the line's name (of the recording the point was read of), then where and what (R7).
-            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value + (mark.point.xSpan === undefined ? '' : words.plotLargestIn.replace('{span}', secondsText(mark.point.xSpan, spacingDecimals(mark.point.xSpan / 10, 1))))].filter(Boolean).join(' / ');
+            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value + withPoint(lane, mark.point) + (mark.point.xSpan === undefined ? '' : words.plotLargestIn.replace('{span}', secondsText(mark.point.xSpan, spacingDecimals(mark.point.xSpan / 10, 1))))].filter(Boolean).join(' / ');
         }
         if (selected) return '';
         if (said === 'no-value') return words.plotNoValue;
@@ -1391,6 +1402,25 @@ export function createFigure(options: FigureOptions): Figure {
     /** A line of bands as drawn: a bar a band between its edges' places, at its value's (a gap: no value). */
     const barsOf = (lane: LaneView, edges: readonly number[], values: ReadonlyArray<number | null>): Array<[number, number, number] | null> =>
         values.map((value, at) => (value === null || value === undefined ? null : [xPx(lane, edges[at]), xPx(lane, edges[at + 1]), lane.y.yOf(value)]));
+    /** A line's spread as drawn: closed outlines (px), one a stretch without a gap; of bands, along their bars' edges. */
+    const spreadOf = (lane: LaneView, line: DrawnLine): Array<Array<[number, number]>> => {
+        const spread = line.spread;
+        if (!spread) return [];
+        const outlines: Array<Array<[number, number]>> = [];
+        let top: Array<[number, number]> = [], bottom: Array<[number, number]> = [];
+        const close = (): void => { if (top.length) outlines.push([...top, ...bottom.reverse()]); top = []; bottom = []; };
+        spread.xs.forEach((x, at) => {
+            const low = spread.low[at], high = spread.high[at];
+            if (low === null || low === undefined || high === null || high === undefined) { close(); return; }
+            for (const place of line.edges ? [line.edges[at], line.edges[at + 1]] : [x]) {
+                const px = xPx(lane, place);
+                top.push([px, lane.y.yOf(high)]);
+                bottom.push([px, lane.y.yOf(low)]);
+            }
+        });
+        close();
+        return outlines;
+    };
     const inspect = (): FigureInspection => {
         const lanes = laneViews();
         const mark = markNow(), rowsPictured = !!options.rowPictures?.();
@@ -1407,7 +1437,8 @@ export function createFigure(options: FigureOptions): Figure {
                 return [{ lane: lane.id, status: stack.status, ...(stack.status === 'drawn' && stack.gone !== null && stack.full !== null ? { gone: stack.gone, full: stack.full, rows: rows.length, over: rows.filter(row => (row ?? 0) > 0).length, under: rows.filter(row => (row ?? 0) < 0).length } : {}) }];
             }),
             lanes: lanes.map(lane => {
-                const order = drawOrder(lane.lane.lines, mark?.lane === lane.id ? mark.line : null);
+                const read = mark?.lane === lane.id ? mark.line : null;
+                const order = drawOrder(lane.lane.lines.filter(line => !line.quiet || line.id === read), read);
                 return {
                     id: lane.id, frame: lane.frame, range: lane.range, wholeY: wholeOf(lane, 'y'), part: partOf(lane), axisNames: rowsPictured && lane.lane.bins ? { ...axisNames(lane.lane), y: '' } : axisNames(lane.lane), xLog: lane.x.log, yLog: lane.up.log,
                     // The axis across is shared: its ticks are written under the last lane, at its places on each.
@@ -1426,7 +1457,8 @@ export function createFigure(options: FigureOptions): Figure {
                         const points = line.xs.map((x, at) => { const value = line.values[at]; return value === null || value === undefined ? null : [xPx(lane, x), lane.y.yOf(value)] as [number, number]; });
                         return { id: line.id, ...styleOf(line, order.length > 1 && mark?.lane === lane.id && mark.line === line.id), ...(lineUnderOf(lane, line) ? { under: lineUnderOf(lane, line)?.spans } : {}), points,
                             ...(options.pointMarks && !line.edges ? { marks: pointMarksOf(points) } : {}),
-                            ...(line.edges ? { bars: barsOf(lane, line.edges, line.values) } : {}) };
+                            ...(line.edges ? { bars: barsOf(lane, line.edges, line.values) } : {}),
+                            ...(line.spread ? { spread: spreadOf(lane, line) } : {}) };
                     }),
                 };
             }),
@@ -1706,7 +1738,7 @@ export function createFigure(options: FigureOptions): Figure {
         seen.lanes.map(({ order: _order, ...lane }) => ({
             ...lane,
             guides: lane.guides.map(guide => ({ ...guide, label: options.guideLabel?.(lane.id, guide) ?? null })),
-            lines: [...lane.lines].sort((one, other) => (one.id < other.id ? -1 : one.id > other.id ? 1 : 0)).map(({ points, colour: _colour, width: _width, ...line }) => ({ ...line, count: points.length, first: points.find(Boolean) ?? null, last: lastPoint(points) })),
+            lines: [...lane.lines].sort((one, other) => (one.id < other.id ? -1 : one.id > other.id ? 1 : 0)).map(({ points, spread: _spread, colour: _colour, width: _width, ...line }) => ({ ...line, count: points.length, first: points.find(Boolean) ?? null, last: lastPoint(points) })),
             styles: views.find(view => view.id === lane.id)?.lane.lines.map(line => [line.id, styleOf(line, false), options.lineName?.({ id: line.id, ...(line.role !== undefined ? { role: line.role } : {}), ...(line.key !== undefined ? { key: line.key } : {}) }, lane.id) ?? null]) ?? [],
             ...(lane.bins ? { colours: lane.bins.marks.map(mark => markColour(mark)) } : {}),
         })),
@@ -1941,6 +1973,19 @@ export function createFigure(options: FigureOptions): Figure {
                 for (const tick of lane.yTicks) ctx.fillRect(frame.left, Math.round(tick.px), frame.width, 1);
             }
             if (lane.bins) paintBins(ctx, lane.pictured ? { ...lane.bins, bars: [], dots: [], ticks: [] } : lane.bins, frame, markColour);
+            // The lines' spreads, under every line: one line's never covers another line.
+            for (const line of lane.lines) if (line.spread) {
+                ctx.save();
+                ctx.globalAlpha = SPREAD_ALPHA;
+                ctx.fillStyle = line.colour;
+                for (const outline of line.spread) {
+                    ctx.beginPath();
+                    outline.forEach(([px, py], at) => { if (at) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
             // Each line, after the points kept under it (lineUnder) in the stretches it leaves.
             const painted = lane.lines.map(line => {
                 const own = viewed?.lane.lines.find(item => item.id === line.id);

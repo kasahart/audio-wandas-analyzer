@@ -5,7 +5,14 @@ and the order a tie of the pick goes by (第 5 節 エ). A line is of one of thr
 
 - ``{"key": k}``: one recording's answer;
 - ``{"median": [k, ...]}``: the point-by-point median of the recordings' answers (layer 1);
-- ``{"delta": {"compare": k, "base": [k, ...]}}``: compare − the base's median (layer 1).
+- ``{"delta": {"compare": k, "base": [k, ...]}}``: compare − the base's median (layer 1);
+- ``{"mean": [k, ...]}``: a condition (a set of recordings) as the point-by-point mean of its recordings (layer 1);
+- ``{"meanDelta": {"compare": [k, ...], "base": [k, ...]}}``: the compared condition's mean − the base's, with the
+  95 % interval of that difference where both have two recordings or more and share none (layer 1).
+
+A ``mean`` or ``median`` line may say ``"spread": true``: its recordings' lowest and highest value at each point go
+with it. A ``key`` line may say ``"quiet": true``: it is read as any line is, and drawn only while it is the one read
+(a condition's recordings behind the band of their spread: which recording is where can still be asked).
 
 ``keys`` lists every key the spec names, each once, with the state answers/ decided for it and the version of the
 answer it was decided of. ``level`` is the key's level identity when answers/ knows it before the answer is usable
@@ -58,7 +65,7 @@ from typing import Literal, cast
 
 from figures.answers import KEY_STATES, KeyState, LevelIdentity
 
-LineOf = Literal["key", "median", "delta"]
+LineOf = Literal["key", "median", "delta", "mean", "meanDelta"]
 LaneKind = Literal["lines", "image", "band", "bins"]
 LANE_KINDS: tuple[LaneKind, ...] = ("lines", "image", "band", "bins")
 FrequencyScale = Literal["log", "linear"]
@@ -88,8 +95,15 @@ class LineSpec:
     role: str | None
     #: The recording of a ``key`` line, the compared recording of a ``delta`` line.
     key: str | None = None
-    #: The base recordings of a ``median`` or ``delta`` line, in declared order.
+    #: The recordings of a ``median`` or ``mean`` line, the base's of a ``delta`` or ``meanDelta`` one, in declared
+    #: order.
     base: tuple[str, ...] = ()
+    #: The compared condition's recordings of a ``meanDelta`` line, in declared order.
+    compared: tuple[str, ...] = ()
+    #: A ``median`` or ``mean`` line's: its recordings' lowest and highest values go with it.
+    spread: bool = False
+    #: A ``key`` line's: drawn only while it is the line read.
+    quiet: bool = False
 
 
 @dataclass(frozen=True)
@@ -183,6 +197,8 @@ def keys_of(lanes: tuple[LaneSpec, ...]) -> tuple[str, ...]:
                 seen.setdefault(key, None)
             if line.of == "delta" and line.key is not None:
                 seen.setdefault(line.key, None)
+            for key in line.compared:
+                seen.setdefault(key, None)
     return tuple(seen)
 
 
@@ -314,17 +330,33 @@ def _line(raw: object, where: str, band: bool = False) -> LineSpec:
         raise SpecError(f"{where}.role: expected a string")
     of = line.get("of")
     if not isinstance(of, dict) or len(of) != 1:
-        raise SpecError(f"{where}.of: expected one of key, median, delta")
+        raise SpecError(f"{where}.of: expected one of key, median, delta, mean, meanDelta")
     ((kind, what),) = cast(dict[str, object], of).items()
-    if role == "base" and kind != "median" and not band:
+    spread, quiet = line.get("spread", False), line.get("quiet", False)
+    if not isinstance(spread, bool) or (spread and (kind not in ("median", "mean") or band)):
+        raise SpecError(f"{where}.spread: true or false, and only of a lines lane's median or mean")
+    if not isinstance(quiet, bool) or (quiet and (kind != "key" or band)):
+        raise SpecError(f"{where}.quiet: true or false, and only of a lines lane's line of one recording (a key)")
+    if role == "base" and kind not in ("median", "mean") and not band:
         # The base is declared as its set of recordings: whether its line is one recording or their median is 計算ア's
         # (members.py), never the screen's. (A band lane draws each base recording's own signal, an image lane one
         # recording's image: no median is taken of time signals or of images.)
         raise SpecError(f"{where}.of: the base is declared as its recordings' set (median), not {kind!r}")
     if kind == "key":
-        return LineSpec(line_id, "key", role, key=_text(what, f"{where}.of.key"))
-    if kind == "median":
-        return LineSpec(line_id, "median", role, base=_keys(what, f"{where}.of.median"))
+        return LineSpec(line_id, "key", role, key=_text(what, f"{where}.of.key"), quiet=quiet)
+    if kind in ("median", "mean"):
+        return LineSpec(line_id, cast(LineOf, kind), role, base=_keys(what, f"{where}.of.{kind}"), spread=spread)
+    if kind == "meanDelta":
+        if not isinstance(what, dict) or band:
+            raise SpecError(f"{where}.of.meanDelta: expected {{compare, base}}, on a lines lane")
+        sets = cast(dict[str, object], what)
+        return LineSpec(
+            line_id,
+            "meanDelta",
+            role,
+            base=_keys(sets.get("base"), f"{where}.of.meanDelta.base"),
+            compared=_keys(sets.get("compare"), f"{where}.of.meanDelta.compare"),
+        )
     if kind == "delta":
         if not isinstance(what, dict):
             raise SpecError(f"{where}.of.delta: expected {{compare, base}}")

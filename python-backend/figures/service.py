@@ -52,6 +52,7 @@ from figures.answers import (
 )
 from figures.budget import Budget, Verdict
 from figures.headline import BAND_FLOOR_DB, Headline, delta_peak, peak_band, signal_peak
+from figures.levels import SILENT_DB
 from figures.members import Excluded, Members, bin_counts, laid_over, members, rows_picked, rows_shown
 from figures.pick import (
     Ask,
@@ -102,6 +103,7 @@ from figures.ranges import (
     image_axes,
     image_colour,
     image_extent,
+    interval_ends,
     shared_amplitude,
     value_axis,
     whole_band,
@@ -167,6 +169,8 @@ class _Holding:
     answers: frozenset[str] = frozenset()
     #: Per bins lane: its plan (the rows, their placement and counts: a read's point is named of them).
     bins: dict[str, BinsPlan] = field(default_factory=dict)
+    #: Per line that has one: what goes with it at each point, low then high (LinePlan.spread), before any thinning.
+    spreads: dict[str, tuple[Values, Values]] = field(default_factory=dict)
 
 
 @dataclass
@@ -182,6 +186,11 @@ class _Prepared:
     answers: dict[str, AnyAnswer] = field(default_factory=dict)
     #: Per line drawn: the version of its answer (_Holding.versions).
     versions: dict[str, str] = field(default_factory=dict)
+
+
+def _numbers(values: Values) -> list[float | None]:
+    """Every value of a line, one with none as None."""
+    return [float(value) if math.isfinite(value) else None for value in values.tolist()]
 
 
 def _hash(*parts: object) -> str:
@@ -314,7 +323,7 @@ def _recording_lanes_together(plans: list[AnyPlan], spec: FigureSpec, ups: Mappi
     one unit and reference share one range (the widest of theirs), a lane whose range up is specified apart. A Δ
     lane is no recording's own: it keeps its range. A lane on a value axis of its own (the spec's ``axis``: of another
     quantity or reference than its neighbours) shows the same part across and keeps its own range up."""
-    own = {lane.id for lane in spec.lanes if all(line.of != "delta" for line in lane.lines)}
+    own = {lane.id for lane in spec.lanes if all(line.of not in ("delta", "meanDelta") for line in lane.lines)}
     apart = {lane.id for lane in spec.lanes if lane.own_axis}
     nothing = Ends(None, None)
 
@@ -402,7 +411,7 @@ def _delta_lanes_across(plans: list[AnyPlan], spec: FigureSpec) -> list[AnyPlan]
     where the shorter recording does, and the lanes are drawn one under another over one width with the ticks
     under the last: left to its own range, the Δ and the lines above it would be at different times at the same
     place across. Past its last point the Δ lane is empty."""
-    delta = {lane.id for lane in spec.lanes if any(line.of == "delta" for line in lane.lines)}
+    delta = {lane.id for lane in spec.lanes if any(line.of in ("delta", "meanDelta") for line in lane.lines)}
     drawn = [plan for plan in plans if isinstance(plan, (LanePlan, BandPlan)) and plan.range is not None]
     own = [plan for plan in drawn if plan.id not in delta and plan.whole is not None]
     if not own or len(own) == len(drawn):
@@ -513,20 +522,25 @@ class FigureService:
         # The answers of the line lanes: lines over one axis (a spectrum).
         answers = {key: answer for key, answer in held.items() if isinstance(answer, Answer)}
         line_keys = {
-            key for lane in spec.lanes if lane.kind == "lines" for line in lane.lines for key in (line.key, *line.base)
+            key
+            for lane in spec.lanes
+            if lane.kind == "lines"
+            for line in lane.lines
+            for key in (line.key, *line.compared, *line.base)
         }
         shared_keys = {
             key
             for lane in spec.lanes
             if lane.kind == "lines" and not lane.own_axis
             for line in lane.lines
-            for key in (line.key, *line.base)
+            for key in (line.key, *line.compared, *line.base)
         }
 
         def target_of(lane: LaneSpec) -> Answer | None:
             """The answer a lines lane's axes are named and ranged by: the first combined one of the lanes on the
             figure's axis, or, for a lane on an axis of its own, of its own keys."""
-            keys = {key for line in lane.lines for key in (line.key, *line.base)} if lane.own_axis else shared_keys
+            own = {key for line in lane.lines for key in (line.key, *line.compared, *line.base)}
+            keys = own if lane.own_axis else shared_keys
             return next((answers[key] for key in found.combined.used if key in answers and key in keys), None)
 
         if any(key in line_keys and not isinstance(answer, Answer) for key, answer in held.items()):
@@ -543,6 +557,10 @@ class FigureService:
                 xs, rows = self._common([(own.xs, own.values) for own in whole_points(compared)[: len(used)]])
                 medians[group] = xs, self._ops.median(rows)
             return medians[group]
+
+        def rows_of(used: tuple[str, ...]) -> tuple[Values, Sequence[Values]]:
+            """Recordings' values, a row each, over the points all of them have."""
+            return self._common([(own.xs, own.values) for own in whole_points([answers[key] for key in used])])
 
         plans: list[AnyPlan] = []
         headlines: dict[str, Headline] = {}
@@ -583,10 +601,11 @@ class FigureService:
                     if peak is not None:
                         headlines.setdefault(lane.id, peak)
                 continue
-            delta = any(line.of == "delta" for line in lane.lines)
+            delta = any(line.of in ("delta", "meanDelta") for line in lane.lines)
             target = target_of(lane)
             # A level and a gain are in dB: under the silent floor is no value, and their Δ is a level Δ.
             in_db = target is not None and target.quantity in DB_QUANTITIES
+            silent = SILENT_DB if in_db else None
             # Across, a frequency and a quefrency have no point at or under 0 (0 Hz, a cepstrum's first coefficient)
             # on a log axis. A spectrum on a linear axis is drawn and read from 0 Hz, so its 0 Hz bin counts in the
             # range up as well.
@@ -602,14 +621,31 @@ class FigureService:
                     continue
                 if line.of == "key":
                     answer = answers[drawn.used[0]]
-                    lines.append(LinePlan(line.id, line.role, line.key, answer.xs, answer.values, in_db))
-                elif line.of == "median" and len(line.base) == 1:
+                    lines.append(
+                        LinePlan(line.id, line.role, line.key, answer.xs, answer.values, in_db, quiet=line.quiet)
+                    )
+                elif line.of in ("median", "mean") and len(line.base) == 1:
                     # The base of one recording (計算ア said so): its own answer, and the line is of its key.
                     answer = answers[drawn.used[0]]
                     lines.append(LinePlan(line.id, line.role, drawn.used[0], answer.xs, answer.values, in_db))
                 elif line.of == "median":
                     xs, values = median_of(drawn.used)
-                    lines.append(LinePlan(line.id, line.role, None, xs, values, in_db))
+                    apart = self._ops.extremes(rows_of(drawn.used)[1], silent) if line.spread else None
+                    lines.append(LinePlan(line.id, line.role, None, xs, values, in_db, apart))
+                elif line.of == "mean":
+                    xs, rows = rows_of(drawn.used)
+                    apart = self._ops.extremes(rows, silent) if line.spread else None
+                    lines.append(LinePlan(line.id, line.role, None, xs, self._ops.mean(rows, silent), in_db, apart))
+                elif line.of == "meanDelta":
+                    xs, rows = rows_of(drawn.used)
+                    row = dict(zip(drawn.used, rows, strict=True))
+                    ours, theirs = ([row[key] for key in part if key in row] for part in (line.compared, line.base))
+                    means = self._ops.mean(ours, silent), self._ops.mean(theirs, silent)
+                    values = self._ops.level_delta(*means) if in_db else self._ops.difference(*means)
+                    # The interval takes the two conditions' recordings to be independent: none where they share one.
+                    alone = set(line.compared).isdisjoint(line.base)
+                    interval = self._ops.mean_difference_interval(ours, theirs, silent) if alone else None
+                    lines.append(LinePlan(line.id, line.role, None, xs, values, False, interval))
                 else:
                     key, group = drawn.used[0], drawn.used[1:]
                     compare = whole_points([answers[name] for name in drawn.used])[0]
@@ -617,10 +653,15 @@ class FigureService:
                     values = self._ops.level_delta(compared, base) if in_db else self._ops.difference(compared, base)
                     lines.append(LinePlan(line.id, line.role, None, xs, values, False))
                 nbytes += int(getattr(lines[-1].values, "nbytes", 0)) + int(getattr(lines[-1].xs, "nbytes", 0))
+                nbytes += sum(int(getattr(part, "nbytes", 0)) for part in lines[-1].spread or ())
             confirmed = whole = None
             spans = ((lane.listen.low, lane.listen.high),) if lane.listen is not None else ()
             if target is not None:
                 answered = [(plan.xs, plan.values) for plan in lines]
+                for plan in lines:
+                    if plan.spread is not None:
+                        ends = interval_ends(*plan.spread) if delta and in_db else plan.spread
+                        answered += [(plan.xs, end) for end in ends]
                 limits = target.x_limits
                 shown = [answers[plan.key] for plan in lines if plan.key is not None and plan.key in answers]
                 if target.x_kind in ("frequency", "band", "date"):
@@ -678,7 +719,9 @@ class FigureService:
                     positive=positive,
                     shared=shared,
                 )
-                for plan in lines if delta else ():
+                # (A Δ of two conditions' means names no point of its own accord: its numbers are read where asked.)
+                named = {line.id for line in lane.lines if line.of == "delta"}
+                for plan in (plan for plan in lines if plan.id in named):
                     peak = delta_peak(plan.id, plan.xs, plan.values, confirmed.x, positive)
                     if peak is not None and target.x_kind in ("frequency", "band"):
                         # Over frequency the peak stands in a band (what its sound is listened to through).
@@ -1138,7 +1181,13 @@ class FigureService:
         looked = {key: self._source.answer(key) for key in dict.fromkeys((*spec.keys_in_order(), *spec.fade_keys()))}
         sizes = [answer.nbytes for answer in looked.values() if isinstance(answer, Answer)]
         largest = max(sizes, default=0)
-        lines = sum(len(lane.lines) for lane in spec.lanes if lane.kind == "lines")
+        # (A line with a spread, or a Δ of means with its interval, holds two more rows.)
+        lines = sum(
+            3 if line.spread or line.of == "meanDelta" else 1
+            for lane in spec.lanes
+            if lane.kind == "lines"
+            for line in lane.lines
+        )
         # An image is held as its answer is (nothing is stacked or combined of it): once.
         images = sum(answer.nbytes for answer in looked.values() if isinstance(answer, ImageAnswer))
         band = BAND_WORK_BYTES * sum(isinstance(answer, SignalAnswer) for answer in looked.values())
@@ -1334,6 +1383,13 @@ class FigureService:
             },
             frozenset((*prepared.found.shown.used, *prepared.spec.fade_keys())),
             {plan.id: plan for plan in prepared.lanes if isinstance(plan, BinsPlan)},
+            {
+                line.id: line.spread
+                for plan in prepared.lanes
+                if isinstance(plan, LanePlan)
+                for line in plan.lines
+                if line.spread is not None
+            },
         )
         if not self._keep(figure_id, holding):
             return {"status": "superseded", **echo}
@@ -1584,12 +1640,15 @@ class FigureService:
 
         def point(item: Any) -> dict[str, Any]:
             key = holding.keys.get(item.line)
+            spread = holding.spreads.get(item.line)
+            ends = [float(part[item.index]) for part in spread] if spread is not None else []
             return {
                 "index": item.index,
                 "x": item.x,
                 "value": item.value,
                 **({"xStep": item.x_step} if item.x_step is not None else {}),
                 **({"key": key} if key is not None else {}),
+                **({"low": ends[0], "high": ends[1]} if ends and all(map(math.isfinite, ends)) else {}),
             }
 
         role = holding.roles.get(got.point.line)
@@ -1630,7 +1689,12 @@ class FigureService:
                         **({"key": line.key} if line.key is not None else {}),
                         "quantity": plan.quantity,
                         "xs": [float(x) for x in line.xs.tolist()],
-                        "values": [float(v) if math.isfinite(v) else None for v in line.values.tolist()],
+                        "values": _numbers(line.values),
+                        **(
+                            {"low": _numbers(line.spread[0]), "high": _numbers(line.spread[1])}
+                            if line.spread is not None
+                            else {}
+                        ),
                     }
                 )
         return {

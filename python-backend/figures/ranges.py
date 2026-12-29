@@ -10,7 +10,8 @@ thinning (R9), never from drawn points (rule B: this file never sees a ``Drawn``
   (``scaleWith``), each end rounded out to the finest 5/10/20/25 dB step giving at most six steps,
   never more than 100 dB under the top; with no value, −100 to 0 dB. A specified top leaves the bottom at most 100 dB
   under it;
-- a Δ in dB: symmetric about 0, at least ±6 dB, rounded up to 4, 8 or 20 dB;
+- a Δ in dB: symmetric about 0, at least ±6 dB, rounded up to 4, 8 or 20 dB; a Δ of two conditions' means takes in
+  its interval too, up to 30 dB from 0 (``interval_ends``);
 - the other quantities' value axes: a coherence 0 to 1; a correlation −1 to 1; a
   cepstrum ± its largest magnitude with a little room (5%), to a round end; any other value (an RMS, a loudness) its
   lowest to its highest with a little room (5% of the span), to round ends. A Δ of them: ± its largest magnitude
@@ -150,6 +151,17 @@ def confirmed_ends(specified: Ends, auto: tuple[float, float]) -> tuple[float, f
     """A linear axis's confirmed ends of a specified range and an automatic one, by the one rule (_ends): for the
     service, where it ranges lanes of several kinds together."""
     return _ends(specified, auto)
+
+
+#: How far from 0 the interval of a Δ in dB still widens the Δ's axis: of two recordings a side it can be wider than
+#: any level, and the Δ itself would then be a flat line.
+INTERVAL_SPAN_DB = 30.0
+
+
+def interval_ends(low: np.ndarray, high: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The two ends of a Δ's interval (dB) as the automatic Δ axis takes them in: at most ``INTERVAL_SPAN_DB`` from 0.
+    The interval itself is unchanged; what is past the axis is cut at the frame."""
+    return np.clip(low, -INTERVAL_SPAN_DB, INTERVAL_SPAN_DB), np.clip(high, -INTERVAL_SPAN_DB, INTERVAL_SPAN_DB)
 
 
 def confirmed_range(

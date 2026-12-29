@@ -36,8 +36,9 @@ rules, and its keys are counted in the same two sets. An image lane may be on an
 heatmap a channel, each of its channel's unit and reference). ``Members.target`` is then of the lanes on the
 figure's axis (none when every lane is on its own), and ``Members.own`` says each such lane's.
 
-A median, and the Δ of it, is drawn only once no recording of its group is ``pending``: of part of a group it is not
-drawn (the comparison waits, as it does today); stale, failed and evicted recordings are left out and counted.
+A median, a mean, and the Δ of either, is drawn only once no recording of its group is ``pending``: of part of a
+group it is not drawn (the comparison waits, as it does today); stale, failed and evicted recordings are left out and
+counted.
 
 It never sees a drawn point (rule B), and computes nothing of the values.
 """
@@ -102,7 +103,8 @@ class LineMembers:
 
     line: str
     drawn: bool
-    #: A key line: its key. A median: the base keys in ``combined``. A Δ: the compared key, then the base keys.
+    #: A key line: its key. A median or a mean: its keys in ``combined``. A Δ: the compared key (of means: the compared
+    #: condition's keys), then the base keys.
     used: tuple[str, ...]
     excluded: tuple[Excluded, ...]
     #: A Δ's compared key (None for the other lines).
@@ -144,16 +146,18 @@ class Members:
 
 
 def _compared_key(lanes: Sequence[LaneSpec]) -> str | None:
+    """The recording compared: the first line's with role ``compare1``, else the first ``compare…``; of a condition
+    (a mean), its first recording."""
     lines = [
         line
         for lane in lanes
         if lane.kind != "bins"
         for line in lane.lines
-        if line.of == "key" and line.key is not None
+        if (line.of == "key" and not line.quiet) or line.of == "mean"
     ]
     first = next((line for line in lines if line.role == "compare1"), None)
     first = first or next((line for line in lines if (line.role or "").startswith("compare")), None)
-    return first.key if first is not None else None
+    return (first.key or first.base[0]) if first is not None else None
 
 
 def _held(spec: FigureSpec, key: str, found: Mapping[str, AnyAnswer | None]) -> AnyAnswer | None:
@@ -197,7 +201,7 @@ def _role_keys(lanes: tuple[LaneSpec, ...]) -> set[str]:
         if lane.kind != "bins"
         for line in lane.lines
         if line.role is not None
-        for key in ((line.key,) if line.key is not None else ()) + line.base
+        for key in ((line.key,) if line.key is not None else ()) + line.compared + line.base
     }
 
 
@@ -276,13 +280,19 @@ def _line_members(
         reason = reasons[line.key]
         drawn = reason is None
         return LineMembers(line.id, drawn, (line.key,) if drawn else (), () if drawn else (Excluded(line.key, reason),))  # type: ignore[arg-type]
-    used = tuple(key for key in line.base if combined_reason(key) is None)
-    excluded = tuple(Excluded(key, combined_reason(key)) for key in line.base if combined_reason(key) is not None)  # type: ignore[arg-type]
+    # (A recording in both conditions of a Δ of means is counted once.)
+    named = tuple(dict.fromkeys((*line.compared, *line.base)))
+    used = tuple(key for key in named if combined_reason(key) is None)
+    excluded = tuple(Excluded(key, combined_reason(key)) for key in named if combined_reason(key) is not None)  # type: ignore[arg-type]
     # A base recording still on its way: the median (and the Δ of it) waits for the whole group, never drawn of part of
     # it (the comparison's rule today: no median is asked until none is pending). The pending ones are counted as such;
     # stale, failed and evicted ones are left out, as every other reason.
     waiting = any(item.reason == "pending" for item in excluded)
-    if line.of == "median" and len(line.base) == 1:
+    if line.of == "meanDelta":
+        both = all(any(key in used for key in part) for part in (line.compared, line.base))
+        drawn = both and not waiting
+        return LineMembers(line.id, drawn, used if drawn else (), excluded)
+    if line.of in ("median", "mean") and len(line.base) == 1:
         # A base of one recording is that recording (1 本だけの基準には中央値を取らない): drawn as a recording's
         # line is, on whatever axis its answer is, as long as it is shown.
         (only,) = line.base
@@ -290,7 +300,7 @@ def _line_members(
         if reason is None:
             return LineMembers(line.id, True, (only,), ())
         return LineMembers(line.id, False, (), (Excluded(only, reason),))
-    if line.of == "median":
+    if line.of in ("median", "mean"):
         return LineMembers(line.id, bool(used) and not waiting, used, excluded)
     compare = line.key
     assert compare is not None
@@ -321,7 +331,7 @@ def _calibration_of(keys: tuple[str, ...], spec: FigureSpec) -> Literal["calibra
 
 
 def _with_calibration(found: LineMembers, line: LineSpec, spec: FigureSpec) -> LineMembers:
-    if line.of == "delta" or not found.drawn:
+    if line.of in ("delta", "meanDelta") or not found.drawn:
         return found
     return replace(found, calibration=_calibration_of(found.used, spec))
 

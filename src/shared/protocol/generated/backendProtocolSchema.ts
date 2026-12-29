@@ -1438,6 +1438,34 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "type": "string"
                     }
                 },
+                "mean": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "meanDelta": {
+                    "type": "object",
+                    "required": [
+                        "compare",
+                        "base"
+                    ],
+                    "properties": {
+                        "compare": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "base": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "additionalProperties": false
+                },
                 "delta": {
                     "type": "object",
                     "required": [
@@ -1475,6 +1503,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "role": {
                     "type": "string"
+                },
+                "spread": {
+                    "type": "boolean"
+                },
+                "quiet": {
+                    "type": "boolean"
                 }
             },
             "additionalProperties": false
@@ -2180,6 +2214,55 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "type": "number",
                         "x-place": true
                     }
+                },
+                "spread": {
+                    "type": "object",
+                    "required": [
+                        "xs",
+                        "low",
+                        "high"
+                    ],
+                    "properties": {
+                        "xs": {
+                            "type": "array",
+                            "items": {
+                                "type": "number",
+                                "x-place": true
+                            }
+                        },
+                        "low": {
+                            "type": "array",
+                            "items": {
+                                "anyOf": [
+                                    {
+                                        "type": "number",
+                                        "x-drawn": true
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            }
+                        },
+                        "high": {
+                            "type": "array",
+                            "items": {
+                                "anyOf": [
+                                    {
+                                        "type": "number",
+                                        "x-drawn": true
+                                    },
+                                    {
+                                        "type": "null"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "quiet": {
+                    "type": "boolean"
                 }
             },
             "additionalProperties": false
@@ -2797,6 +2880,12 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "key": {
                     "type": "string"
+                },
+                "low": {
+                    "type": "number"
+                },
+                "high": {
+                    "type": "number"
                 }
             },
             "additionalProperties": false
@@ -3120,6 +3209,34 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                                 }
                             },
                             "values": {
+                                "type": "array",
+                                "items": {
+                                    "anyOf": [
+                                        {
+                                            "type": "number",
+                                            "x-whole": true
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                }
+                            },
+                            "low": {
+                                "type": "array",
+                                "items": {
+                                    "anyOf": [
+                                        {
+                                            "type": "number",
+                                            "x-whole": true
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                }
+                            },
+                            "high": {
                                 "type": "array",
                                 "items": {
                                     "anyOf": [
@@ -5068,6 +5185,11 @@ export interface FigureKey {
 export interface FigureLineOf {
     key?: string;
     median?: string[];
+    mean?: string[];
+    meanDelta?: {
+    compare: string[];
+    base: string[];
+};
     delta?: {
     compare: string;
     base: string[];
@@ -5078,6 +5200,8 @@ export interface FigureLine {
     id: string;
     of: FigureLineOf;
     role?: string;
+    spread?: boolean;
+    quiet?: boolean;
 }
 
 export interface FigureLane {
@@ -5217,6 +5341,12 @@ export interface FigureDrawnLine {
     xs: number[];
     values: (FigureDrawn | null)[];
     edges?: number[];
+    spread?: {
+    xs: number[];
+    low: (FigureDrawn | null)[];
+    high: (FigureDrawn | null)[];
+};
+    quiet?: boolean;
 }
 
 export interface FigureDrawnImage {
@@ -5352,6 +5482,8 @@ export interface FigurePoint {
     yStep?: number;
     xSpan?: number;
     key?: string;
+    low?: number;
+    high?: number;
 }
 
 export interface FigureReadResult {
@@ -5415,6 +5547,8 @@ export interface FigureExportResult {
     quantity: "level" | "delta" | "value";
     xs: number[];
     values: (number | null)[];
+    low?: (number | null)[];
+    high?: (number | null)[];
 }[];
     headlines?: FigureHeadline[];
     members?: FigureMembers;

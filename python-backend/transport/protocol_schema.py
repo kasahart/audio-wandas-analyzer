@@ -810,12 +810,22 @@ DEFINITIONS: dict[str, Schema] = {
             "channels": {"type": "integer", "minimum": 1},
         },
     },
-    # Exactly one of key, median, delta (figures/spec.py checks it).
+    # Exactly one of key, median, delta, mean, meanDelta (figures/spec.py checks it). ``mean`` and ``meanDelta`` are of
+    # conditions: sets of recordings.
     "FigureLineOf": {
         "type": "object",
         "properties": {
             "key": {"type": "string"},
             "median": {"type": "array", "items": {"type": "string"}},
+            "mean": {"type": "array", "items": {"type": "string"}},
+            "meanDelta": {
+                "type": "object",
+                "required": ["compare", "base"],
+                "properties": {
+                    "compare": {"type": "array", "items": {"type": "string"}},
+                    "base": {"type": "array", "items": {"type": "string"}},
+                },
+            },
             "delta": {
                 "type": "object",
                 "required": ["compare", "base"],
@@ -826,7 +836,15 @@ DEFINITIONS: dict[str, Schema] = {
     "FigureLine": {
         "type": "object",
         "required": ["id", "of"],
-        "properties": {"id": {"type": "string"}, "of": {"$ref": "#/$defs/FigureLineOf"}, "role": {"type": "string"}},
+        "properties": {
+            "id": {"type": "string"},
+            "of": {"$ref": "#/$defs/FigureLineOf"},
+            "role": {"type": "string"},
+            # A median's or a mean's: its recordings' lowest and highest values go with it.
+            "spread": {"type": "boolean"},
+            # A recording's line drawn only while it is the one read.
+            "quiet": {"type": "boolean"},
+        },
     },
     "FigureLane": {
         "type": "object",
@@ -1069,6 +1087,14 @@ DEFINITIONS: dict[str, Schema] = {
             # A line of bands (the axis's ``x`` is "band"): the edges its bars are drawn between (配置), one more
             # than its points; bar i is from edges[i] to edges[i + 1].
             "edges": _PLACES,
+            # What goes with the line at each place, as drawn: its recordings' lowest and highest values, or the 95 %
+            # interval of a Δ of two conditions' means. On a line of bands, a pair a bar.
+            "spread": {
+                "type": "object",
+                "required": ["xs", "low", "high"],
+                "properties": {"xs": _PLACES, "low": _DRAWN_GAPPED, "high": _DRAWN_GAPPED},
+            },
+            "quiet": {"type": "boolean"},
         },
     },
     # An image lane's cells as drawn (計算ウ) with where they are (配置): column c is between columnEdges[c] and
@@ -1308,6 +1334,10 @@ DEFINITIONS: dict[str, Schema] = {
             # overview of a long recording).
             "xSpan": _NUMBER,
             "key": {"type": "string"},
+            # What goes with the line's value there, unthinned: its recordings' lowest and highest values, or the ends
+            # of the 95 % interval of a Δ of two conditions' means. Absent where there is none.
+            "low": _NUMBER,
+            "high": _NUMBER,
         },
     },
     # ``point``: the one point read (never its neighbours: the arrow keys ask a step each time), with its line's
@@ -1393,6 +1423,9 @@ DEFINITIONS: dict[str, Schema] = {
                         "quantity": {"type": "string", "enum": ["level", "delta", "value"]},
                         "xs": _PLACES,
                         "values": _WHOLE_GAPPED,
+                        # A line's spread or interval (FigurePoint's ``low`` and ``high``), at every place.
+                        "low": _WHOLE_GAPPED,
+                        "high": _WHOLE_GAPPED,
                     },
                 },
             },
