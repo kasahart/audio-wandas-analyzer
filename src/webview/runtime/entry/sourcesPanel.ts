@@ -179,8 +179,8 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
 
     return {
         emptyText, layoutHtml, attach, act, offer, countListed, showPython,
-        /** Another folder is listed, or more files: the row over the list and the words where no track is follow. */
-        listed(): void {
+        /** Another folder is listed, or more files: the row over the list and the words where no track is follow. `first`: there was nothing to offer until now. */
+        listed(first = false): void {
             const folderButton = requiredElementById(document, 'selection-toolbar').querySelector<HTMLElement>('[data-action="open-folder"]');
             if (folderButton) {
                 const folder = selectionFolderButton(Boolean(selection.rootLabel) || selection.listedCount > 0, strings);
@@ -191,6 +191,7 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
             const empty = document.querySelector('#empty-state p');
             if (empty) empty.textContent = emptyText();
             countListed();
+            if (first) offer();
         },
         /** The list was folded, or opened by hand. */
         folded(): void { offered = false; },

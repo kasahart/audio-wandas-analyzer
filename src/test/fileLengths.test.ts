@@ -10,8 +10,8 @@ const root = path.resolve(__dirname, '..', '..');
  * goes down: a pull request that moves work out of its file writes the new length.
  */
 const MOST_LINES: Readonly<Record<string, number>> = {
-    'src/webview/runtime/comparisonRuntime.ts': 1377,
-    'src/webview/runtime/entry/entryRuntime.ts': 2104,
+    'src/webview/runtime/comparisonRuntime.ts': 1375,
+    'src/webview/runtime/entry/entryRuntime.ts': 2103,
     'src/webview/runtime/tiles/tilePanel.ts': 1653,
 };
 

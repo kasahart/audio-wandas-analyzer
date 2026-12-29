@@ -367,7 +367,6 @@ export interface UiStrings {
     stepNeedFrame: string;
     stepNeedSound: string;
     stepFailedOn: string;
-    stepNeedOverlap: string;
     stepAfterBroken: string;
     stepOctaveBroken: string;
     entryChainBroken: string;
@@ -414,6 +413,8 @@ export interface UiStrings {
     dsCsvRead: string;
     dsUnmatched: string;
     hintUnmatched: string;
+    dsNotListed: string;
+    hintNotListed: string;
     dsUnreadable: string;
     hintUnreadable: string;
     dsExcluded: string;
@@ -435,6 +436,8 @@ export interface UiStrings {
     dsReasonRepeated: string;
     dsReasonNoRow: string;
     dsReasonUnreadable: string;
+    dsReasonTable: string;
+    dsReasonTableDetail: string;
     dsCsvRow: string;
     dsReason: string;
     dsComputing: string;
@@ -1076,6 +1079,8 @@ export interface UiStrings {
     tilesCannotPlay: string;
     tilesNothingShown: string;
     nothingInFrame: string;
+    /** The recording ({name}) to go on with has no sound where the other one was: it is played from the start. */
+    nothingAtThisTime: string;
     tileLengthUnknown: string;
     /** The frame ▶ plays of every tile ({frame}: its stretch and band), on the button that takes it away. */
     /** What the mouse does on a tile, beside hintPictureDrag. */
@@ -1751,7 +1756,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedFrame: '{op} cannot take the result before it. Move it or remove it.',
         stepNeedSound: '{op} measures a sound, and the result before it is a metric\'s values. Remove one of the two.',
         stepFailedOn: 'Failed on a file ({reason}). Change the step or remove it.',
-        stepNeedOverlap: 'its overlap must be 0 or 0.5: with another the time of each value is unknown',
         stepAfterBroken: 'The step before ({op}) cannot run, so this one cannot either.',
         stepOctaveBroken: "The steps cannot run, so the table's 1/3-octave values cannot be computed.",
         entryChainBroken: "The steps cannot run · the table keeps the previous chain's values",
@@ -1794,7 +1798,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCsvError: 'Could not read the CSV: {reason}',
         dsCsvRead: 'Read {name}: {matched} of {total} recordings matched',
         dsUnmatched: 'Unmatched {n}',
-        hintUnmatched: 'CSV rows and recordings that did not match, and recordings that could not be read',
+        hintUnmatched: 'CSV rows and recordings that did not match, and files of the folder that are no row of the table',
+        dsNotListed: 'Not listed {n}',
+        hintNotListed: 'Files of the folder that are no row of the table, and why',
         dsUnreadable: 'Unreadable {n}',
         hintUnreadable: 'Recordings that could not be read',
         dsExcluded: 'Excluded {n}',
@@ -1814,6 +1820,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonRepeated: 'Repeated, not used',
         dsReasonNoRow: 'No CSV row',
         dsReasonUnreadable: 'Unreadable',
+        dsReasonTable: 'A table of values',
+        dsReasonTableDetail: 'A CSV recording has evenly spaced times in seconds in its first column and numbers in every other one. To use these values: Add, then "A CSV of values".',
         dsCsvRow: 'CSV row {n}',
         dsReason: 'Reason',
         dsComputing: 'Computing {done} / {n}',
@@ -2216,7 +2224,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeCompare: 'In Compare playback keeps to the region (its chip in the step bar, the frame in Tracks); without one it plays the whole recording.',
         roleBarLabel: 'Roles',
         roleBarCompare: '＋ Compare',
-        hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops)',
+        hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops). While another recording plays, it goes on from the same time',
         hintRoleBarEmpty: 'Role {slot} ({role}) is empty. Press to give it to the chosen recording',
         roleBarNoChosen: 'Pick a recording first (a row, a tile or a track): the role goes to it.',
         playBarDetails: 'Details',
@@ -2376,6 +2384,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} has no sound in the time shown',
         tileLengthUnknown: '{name}: its length could not be read, so the frame\'s time could not be cut from it',
         nothingInFrame: '{name} has no sound in the frame\'s time',
+        nothingAtThisTime: '{name} has no sound at this time: played from the start',
         hintTileClick: 'Click: pick the recording',
         hintTileClickPlays: 'Click: pick the recording and play it, again stops it (inside the frame: play the frame from there)',
         hintTileDoubleClick: 'Double-click: larger view',
@@ -3018,7 +3027,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedFrame: '{op} は前の手順の結果に使えません。動かすか、削除してください',
         stepNeedSound: '{op} は音から計算する手順です。前の結果は音ではなく測った値なので、どちらかを削除してください',
         stepFailedOn: 'ファイルで失敗（{reason}）。設定を変えるか、この手順を削除してください',
-        stepNeedOverlap: '重なり（overlap）は 0 か 0.5 にしてください。ほかの値では、どの時刻の値か決められません',
         stepAfterBroken: '前の手順（{op}）が成立しないので表示できません',
         stepOctaveBroken: '手順が成立しないので、表の 1/3 oct の値を計算できません',
         entryChainBroken: '手順が成立しません · 表は前の手順の値です',
@@ -3061,7 +3069,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsCsvError: 'CSV を読めませんでした：{reason}',
         dsCsvRead: '{name} を読みました：{total} 本中 {matched} 本が対応',
         dsUnmatched: '対応なし {n}',
-        hintUnmatched: 'CSV と対応しなかった行と録音、読めなかった録音',
+        hintUnmatched: 'CSV と対応しなかった行と録音、フォルダにあって一覧に出していないファイル',
+        dsNotListed: '一覧にない {n}',
+        hintNotListed: 'フォルダにあって一覧に出していないファイルと、その理由',
         dsUnreadable: '読めない {n}',
         hintUnreadable: '読めなかった録音',
         dsExcluded: '除外 {n}',
@@ -3081,6 +3091,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsReasonRepeated: '重複で不採用',
         dsReasonNoRow: '属性なし',
         dsReasonUnreadable: '読めない',
+        dsReasonTable: '数値の表',
+        dsReasonTableDetail: 'CSV の録音は、1 列目が等間隔の時刻（秒）、残りの列がすべて数です。この表の値を使うには「追加」の「録音の数値の CSV」で読み込みます。',
         dsCsvRow: 'CSV {n} 行目',
         dsReason: '理由',
         dsComputing: '計算中 {done} / {n}',
@@ -3483,7 +3495,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         playModeCompare: '重ねるでは、区間（手順バーのチップ、並べるの枠）を鳴らします。区間がなければ録音全体です。',
         roleBarLabel: '役割',
         roleBarCompare: '＋ 比較',
-        hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）',
+        hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）。ほかの録音が鳴っている間に押すと、同じ時刻から続けます',
         hintRoleBarEmpty: '役割 {slot}（{role}）は空です。押すと、選んでいる録音に付けます',
         roleBarNoChosen: '先に録音を選んでください（行・タイル・トラック）。役割はその録音に付きます。',
         playBarDetails: '詳しく',
@@ -3643,6 +3655,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tilesNothingShown: '{name} は表示中の時間に録音がありません',
         tileLengthUnknown: '{name}: 録音の長さを読めないため、枠の時間を切り出せません',
         nothingInFrame: '{name} は枠の時間に録音がありません',
+        nothingAtThisTime: '{name} にはこの時刻の音がないので、始めから鳴らします',
         hintTileClick: 'クリック: 録音を選ぶ',
         hintTileClickPlays: 'クリック: 録音を選んで鳴らす、もう一度で止める（枠の中: 枠のそこから鳴らす）',
         hintTileDoubleClick: 'ダブルクリック: 大きく見る',

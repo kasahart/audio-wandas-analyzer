@@ -9,7 +9,6 @@ import pytest
 import wandas as wd
 
 from frames.stage_view import FrameReading, read_frame, stage_view
-from services.backend_errors import error_payload
 from transport.protocol_schema import DEFINITIONS, first_violation
 
 RATE = 16000
@@ -79,15 +78,13 @@ def test_a_long_metric_stays_its_values_with_its_unit_even_after_a_trim() -> Non
 
 
 @pytest.mark.parametrize("step", ["roughness_dw", "roughness_dw_spec"])
-def test_a_roughness_whose_overlap_gives_another_number_of_values_is_refused_as_a_setting(step: str) -> None:
-    # wandas declares 200 ms windows at the overlap asked, MoSQITo computes others except at 0 and 0.5: at which time
-    # a value stands would be a guess, so none is drawn and the reason names the setting to change.
+@pytest.mark.parametrize(("overlap", "hop_s"), [(0.0, 0.2), (0.25, 0.15), (0.5, 0.1), (0.75, 0.05)])
+def test_a_roughness_reads_one_value_per_window_at_the_overlap_asked(step: str, overlap: float, hop_s: float) -> None:
     noise = wd.from_numpy(np.random.default_rng(0).normal(size=(1, 96_000)) * 0.1, sampling_rate=48_000)
-    with pytest.raises(ValueError) as raised:
-        read_frame(getattr(noise, step)(overlap=0.75), 2.0)
-    assert error_payload(raised.value)["kind"] == "analysis-settings"
-    assert "overlap of 0 or 0.5" in str(raised.value)
-    assert read_frame(getattr(noise, step)(overlap=0.5), 2.0) is not None
+    reading = _read(getattr(noise, step)(overlap=overlap), 2.0)
+    # 200 ms windows, each a hop after the one before, as many as fit in the 2 s.
+    assert reading.xs.size == reading.values.shape[-1] == int((2.0 - 0.2) / hop_s + 1e-9) + 1
+    assert np.diff(reading.xs) == pytest.approx(hop_s)
 
 
 def test_spectra_bands_and_spectrograms_share_the_comparisons_log_frequency_axis(signal: wd.ChannelFrame) -> None:
