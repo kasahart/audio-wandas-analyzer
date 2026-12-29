@@ -151,8 +151,9 @@ test('beside the tracks the narrow row keeps three lines at most: the rest waits
     await summary.click();
     const menu = page.locator('[data-entry-more-pop]');
     await expect(menu).toBeVisible();
+    // (It is moved inside in the <details>' toggle event, which the browser sends just after it has opened.)
+    await expect.poll(async () => (await menu.boundingBox())!.x, 'the menu is inside the window. Fix: conditionRow.ts onToggle').toBeGreaterThanOrEqual(0);
     const box = (await menu.boundingBox())!;
-    expect(box.x, 'the menu is inside the window').toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(1000);
     if (waiting === 'sort') {
         await menu.locator('[data-action="entry-sort"]').selectOption('ch:down');

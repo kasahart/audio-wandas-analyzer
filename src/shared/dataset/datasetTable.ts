@@ -7,6 +7,7 @@
 import type { ScanResult } from '../protocol/backendProtocol';
 import { csvFile } from '../utils/csv';
 import { graphemes } from '../utils/graphemes';
+import { CsvFaultError } from './csvDiagnostics';
 import { auditAudioMatches, finiteNumber, MAX_CSV_BYTES, parseCSV, profileColumns, resolveAudio, sourceColumns, type DataRow } from './asdData';
 import { recordingTitles } from './recordingTitles';
 
@@ -24,10 +25,10 @@ export interface DatasetCsv {
 
 /** Reads a picked CSV/TSV as asd-insight does: ≤ 20 MiB, UTF-8 only, ≤ 128 named columns, ≥ 1 numeric column. */
 export function readDatasetCsv(bytes: Uint8Array, name: string): DatasetCsv {
-    if (!/\.(csv|tsv)$/i.test(name)) throw new Error('CSVまたはTSV形式のファイルを選んでください。');
-    if (bytes.byteLength > MAX_CSV_BYTES) throw new Error('CSVは20MB・128列までです。');
+    if (!/\.(csv|tsv)$/i.test(name)) throw new CsvFaultError('csvFaultNotCsv');
+    if (bytes.byteLength > MAX_CSV_BYTES) throw new CsvFaultError('csvFaultTooLarge');
     let text: string;
-    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { throw new Error('UTF-8のCSVまたはTSVとして保存し直してください。'); }
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { throw new CsvFaultError('csvFaultNotUtf8'); }
     const data = parseCSV(text, name);
     const { idColumn, audioColumn } = sourceColumns(data.columns);
     const numeric = Object.fromEntries(profileColumns(data).map(profile => [profile.column, profile.numeric]));

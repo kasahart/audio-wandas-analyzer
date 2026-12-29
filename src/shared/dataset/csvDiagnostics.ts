@@ -3,6 +3,8 @@
  * a data row whose column count differs from the header's is reported with the evidence around it.
  * The words are the UI's (csvColumnCountMessage); the diagnostic carries only the facts.
  */
+import type { UiStrings } from '../i18n/strings';
+
 export type CSVColumnCountDiagnostic = {
   kind: 'column-count';
   fileName: string;
@@ -136,6 +138,23 @@ export class CSVColumnCountError extends Error {
     this.name = 'CSVColumnCountError';
     this.diagnostic = diagnostic;
   }
+}
+
+/** Why a CSV of values could not be read: the name of the UI's words for it. */
+export type CsvFault = Extract<keyof UiStrings, `csvFault${string}`>;
+
+export class CsvFaultError extends Error {
+  constructor(readonly fault: CsvFault) {
+    super(fault);
+    this.name = 'CsvFaultError';
+  }
+}
+
+/** Why the CSV could not be read, in the UI's language; another error's own text. */
+export function csvErrorText(error: unknown, words: Pick<UiStrings, CsvFault> & CSVColumnCountWords): string {
+  if (error instanceof CsvFaultError) return words[error.fault];
+  if (error instanceof CSVColumnCountError) return csvColumnCountMessage(error.diagnostic, words);
+  return error instanceof Error ? error.message : String(error);
 }
 
 export interface CSVColumnCountWords {

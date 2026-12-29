@@ -29,7 +29,7 @@ import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeCh
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import { baseName, isMetadataCandidate } from '../../../shared/analysis/entryMetadata';
 import { roleColorOf } from '../../../shared/gui/roleColors';
-import { CSVColumnCountError, csvColumnCountMessage } from '../../../shared/dataset/csvDiagnostics';
+import { csvErrorText } from '../../../shared/dataset/csvDiagnostics';
 import { keyRouterFor } from '../../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
 import { createRedraw, createThrottle } from './entryRedraw';
@@ -1475,8 +1475,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 applyCsv(read, { name: file.name, text: new TextDecoder('utf-8').decode(bytes) });
                 deps.announce(strings.dsCsvRead.replace('{name}', file.name).replace('{matched}', String(attached.match?.attributes.size ?? 0)).replace('{total}', String(filePaths.length)));
             } catch (error) {
-                const reason = error instanceof CSVColumnCountError ? csvColumnCountMessage(error.diagnostic, strings) : error instanceof Error ? error.message : String(error);
-                deps.announce(strings.dsCsvError.replace('{reason}', reason));
+                deps.announce(strings.dsCsvError.replace('{reason}', () => csvErrorText(error, strings)));
             }
         });
     }
