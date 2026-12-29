@@ -129,7 +129,9 @@ export function compareStyles(narrow: number): string {
             .track-stage-stack-missing { flex-wrap: nowrap; padding: 2px 4px 0; }
             .track-stage-stack-row { padding: 2px 4px 0; }
             /* One line of choices: the steps' button without the steps (they are in its bar), and the lanes' choice in short. */
-            .track-stage-controls .label-more { display: none; }
+            .track-stage-controls .tb-btn:has(.label-more) { position: relative; }
+            /* (Out of sight, not out of the button's name.) */
+            .track-stage-controls .label-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
         }
         /* Where the Figure draws nothing: the reason, in the plot's place. */
         .track-stage-message { flex: 1 1 0; min-height: 60px; display: flex; align-items: center; justify-content: center; padding: 8px 16px; color: var(--muted); text-align: center; }

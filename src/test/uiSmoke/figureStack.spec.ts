@@ -271,7 +271,8 @@ test('a recording whose line is drawn but not its picture is named over the pict
     // A narrow window: the notes are one line, and the two levels are under How to read.
     await page.setViewportSize({ width: 390, height: 800 });
     const brief = page.locator('[data-stage-stack-short]');
-    await expect(brief).toContainText('Faint is not silent');
+    await expect(brief, 'the caution first: long names are cut at the end').toHaveText(/^Faint is not silent/u);
+    await expect(page.locator('[data-action="stage-layout"]'), 'the short label keeps its whole name').toHaveAccessibleName('One lane per track');
     await expect(page.locator('[data-stage-stack-note]')).toBeHidden();
     await page.locator('[data-stage-stack-how] summary').click();
     await expect(page.locator('[data-stage-stack-levels]')).toContainText('|Δ| ≤ 3 dB');

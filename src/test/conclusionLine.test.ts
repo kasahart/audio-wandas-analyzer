@@ -34,6 +34,6 @@ test('a long name is cut in its middle: the end that tells it from the other rec
 
 test('what the sentence is of: the step, the region, and that nothing absolute can be said of recordings not calibrated', () => {
     assert.equal(conclusionOf(en, peak, of), 'Not calibrated: no absolute levels. Where the two differ most in: Average spectrum.');
-    assert.equal(conclusionOf(ja, { ...peak, calibrated: true }, { ...of, region: '区間 1–2 s' }), '差がいちばん大きい所（Average spectrum · 区間 1–2 s）。');
+    assert.equal(conclusionOf(ja, { ...peak, calibrated: true }, { ...of, region: '区間 1–2 s' }), '「Average spectrum」どうしの差がいちばん大きい所 · 区間 1–2 s。');
     assert.equal(conclusionOf(en, peak, { ...of, step: '' }), 'Not calibrated: no absolute levels.', 'while a step is held: the picture is of the chain without it');
 });

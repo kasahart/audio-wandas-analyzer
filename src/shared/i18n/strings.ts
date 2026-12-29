@@ -722,6 +722,7 @@ export interface UiStrings {
     hintStageStack: string;
     stageStackRule: string;
     /** The same in a narrow window's one line; the two levels are then said under stageStackHow. */
+    /** (The caution first: long names are cut at the line's end, the caution never, R6.) */
     stageStackRuleShort: string;
     stageStackHow: string;
     /** The name over the spectrograms laid over one another. */
@@ -1538,7 +1539,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         spectrumSectionTitle: 'Power spectrum at cursor (all tracks overlaid)',
         btnStage: 'Compare',
         stageLayoutSide: 'One lane per track',
-        stageLayoutSideShort: 'One lane',
+        stageLayoutSideShort: 'per track',
         stageStepsShort: 'Steps',
         stageViewMenu: 'View',
         roleChipHint: 'Role: base 0 or compare 1–3 (0–3 while focused)',
@@ -2070,7 +2071,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackShow: 'Overlay spectrograms',
         hintStageStack: 'Puts the compared recording\'s spectrogram over the base\'s and draws faint the heights where the Δ of their spectra (the Δ below) is small, so the heights that differ stand out. Drawing only: no value changes',
         stageStackRule: '{base} under, {compare} over · |Δ| ≤ {gone} dB: faint grey · ≥ {full} dB: full strength, in the louder one\'s colour · Faint is not silent: a brief difference can hide there',
-        stageStackRuleShort: 'Over {compare} · under {base} | Faint is not silent',
+        stageStackRuleShort: 'Faint is not silent | Over {compare} · under {base}',
         stageStackHow: 'How to read',
         stageStackTitle: 'Spectrograms',
         stageStackLevels: '|Δ| ≤ {gone} dB: faint grey · ≥ {full} dB: full strength, in the louder one\'s colour · A brief difference can hide where it is faint',
@@ -3331,7 +3332,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageConclusionHigher: '{compared} は {base} より、{at} で {amount} 高い',
         stageConclusionLower: '{compared} は {base} より、{at} で {amount} 低い',
         stageConclusionGroup: '基準グループの中央値',
-        stageConclusionOf: '差がいちばん大きい所（{step}{region}）。',
+        stageConclusionOf: '「{step}」どうしの差がいちばん大きい所{region}。',
         stageConclusionUncalibrated: '未校正なので、絶対の大きさは言えません。',
         stageConclusionListen: 'この帯を聴く',
         stageConclusionHandOver: 'この結果を書き出す',
@@ -3339,7 +3340,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackShow: 'スペクトログラムを重ねる',
         hintStageStack: '比較の録音のスペクトログラムを基準の上に重ね、スペクトルの Δ（下の Δ）が小さい周波数を薄く描いて、違う周波数を残します。描き方だけで、値は何も変わりません',
         stageStackRule: '下：{base}、上：{compare} · |Δ| ≤ {gone} dB：薄い灰色 · ≥ {full} dB：元の濃さ、大きいほうの色 · 薄い所も無音ではありません。一瞬だけの違いは隠れることがあります',
-        stageStackRuleShort: '上 {compare}・下 {base}｜薄くても無音ではない',
+        stageStackRuleShort: '薄くても無音ではない｜上 {compare}・下 {base}',
         stageStackHow: '見方',
         stageStackTitle: 'スペクトログラム',
         stageStackLevels: '|Δ| ≤ {gone} dB：薄い灰色 · ≥ {full} dB：元の濃さ、大きいほうの色 · 薄い所には、一瞬だけの違いが隠れることがあります',

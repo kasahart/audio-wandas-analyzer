@@ -276,7 +276,7 @@ test('a narrow window\'s line keeps what changes how the picture is read; the tw
     stack.paint({ ...at, of: { ...at.of, base: { ...at.of.base, short: '0 fan-01.wav' }, compare: { ...at.of.compare, short: '1 fan-09.wav' } } });
     assert.equal(stack.section.dataset.brief, 'false', 'the words of a wait are shown at any width');
     drawn();
-    assert.equal(text('[data-stage-stack-short]'), '上 1 fan-09.wav・下 0 fan-01.wav｜薄くても無音ではない');
+    assert.equal(text('[data-stage-stack-short]'), '薄くても無音ではない｜上 1 fan-09.wav・下 0 fan-01.wav');
     assert.match(text('[data-stage-stack-levels]'), /≤ 3 dB.*≥ 9 dB/u);
     assert.equal(stack.section.dataset.brief, 'true');
 });

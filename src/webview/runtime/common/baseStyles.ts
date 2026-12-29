@@ -140,6 +140,8 @@ export function baseStyles(): string {
             .entry-tile.is-picked > .entry-tile-caption { forced-color-adjust: none; background: Highlight !important; border-bottom-color: Highlight !important; }
             .entry-tile.is-picked > .entry-tile-caption, .entry-tile.is-picked > .entry-tile-caption * { color: HighlightText !important; }
             :is(button, summary, select, input, a, canvas, [tabindex]):focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px !important; }
+            /* (A plot fills a box that cuts what is outside it.) */
+            :is(canvas, .entry-mark):focus-visible { outline-offset: -2px !important; }
         }
         body.vscode-high-contrast .tb-btn,
         body.vscode-high-contrast .track-btn,

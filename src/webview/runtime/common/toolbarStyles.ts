@@ -41,7 +41,7 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
             color: var(--vscode-statusBarItem-warningForeground, #111111);
             border-color: transparent;
         }
-        .tb-btn:hover:not(:disabled) { background: var(--ctl-hover); }
+        .tb-btn:hover:not(:disabled, .is-warning, .is-recording) { background: var(--ctl-hover); }
         /* In a bar, whose own ground holds them together, buttons have none. */
         #selection-toolbar .tb-btn:not(:hover, .is-warning, .is-recording, :where(.tb-menu[open] > summary)), #toolbar:not([data-stop="compare"]) .tb-btn:not(:hover, .is-active, .is-holding, [aria-pressed="true"], :where(.tb-menu[open] > summary)) { background: transparent; }
         .tb-btn.is-active, .tb-btn[aria-pressed="true"] { background: var(--ctl-hover); color: var(--text); box-shadow: var(--on-line); }

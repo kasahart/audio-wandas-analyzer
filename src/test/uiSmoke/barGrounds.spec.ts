@@ -47,3 +47,32 @@ test('a role\'s number in the table is read on its colour in the light theme too
     });
     expect(ink, 'Fix: entryTableStyles.ts, --entry-slot-2-ink (roleColors.ts inkOnRole)').toEqual(['rgb(76, 29, 149)', 'rgb(255, 255, 255)']);
 });
+
+test('a button that warns or records keeps its colour with the pointer over it', async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
+    for (const state of ['is-warning', 'is-recording']) {
+        const button = page.locator('#add-menu > summary');
+        await button.evaluate((element, name) => element.classList.add(name), state);
+        await page.mouse.move(700, 600);
+        const rest = await ground(button);
+        await button.hover();
+        expect(await ground(button), `Fix: toolbarStyles.ts, the ground under the pointer (${state})`).toBe(rest);
+        await button.evaluate((element, name) => element.classList.remove(name), state);
+    }
+});
+
+test('in forced colours the ring of a focused plot is inside the box that cuts it', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.setContent(buildUiSmokeSelectionHtml(), { waitUntil: 'domcontentloaded' });
+    const offset = await page.evaluate(() => {
+        const box = document.createElement('div');
+        box.className = 'track-row-figure';
+        box.innerHTML = '<canvas data-figure tabindex="0"></canvas>';
+        document.body.append(box);
+        const canvas = box.firstElementChild as HTMLCanvasElement;
+        canvas.focus({ focusVisible: true } as FocusOptions);
+        return canvas.matches(':focus-visible') ? getComputedStyle(canvas).outlineOffset : 'no ring';
+    });
+    expect(offset, 'Fix: baseStyles.ts, the forced colours\' focus ring').toBe('-2px');
+});
