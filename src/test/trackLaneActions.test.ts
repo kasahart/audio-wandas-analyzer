@@ -88,6 +88,7 @@ test('opening a track\'s … menu closes the one another track had open, however
     const doc = dom.window.document;
     attachTrackLaneActions(doc.getElementById('wrap') as unknown as HTMLElement, { trackIdFromElement: () => null, trackIndexForId: () => null }, {} as TrackLaneHandlers);
     const a = doc.getElementById('a') as HTMLDetailsElement, b = doc.getElementById('b') as HTMLDetailsElement;
-    b.dispatchEvent(new dom.window.Event('toggle'));
-    assert.deepEqual([a.open, b.open], [false, true], 'Rule: one track menu is open at a time (#1200). Fix: the toggle listener in trackLaneActions.ts');
+    b.querySelector('summary')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    b.open = true;
+    assert.deepEqual([a.open, b.open], [false, true], "Rule: one track menu is open at a time (#1200). Fix: the click listener on the menus' buttons in trackLaneActions.ts");
 });

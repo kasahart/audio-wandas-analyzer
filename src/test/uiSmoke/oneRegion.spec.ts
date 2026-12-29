@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
 import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
-import { showView, viewSwitch } from './viewSwitch';
+import { showView, VIEW_SWITCH, viewSwitch } from './viewSwitch';
 import { pressStepTool } from './stepTools';
 
 /**
@@ -136,6 +136,27 @@ test('the region compared ends with the recording being compared, not with a sho
     await expect(stage, why).toHaveAttribute('data-region', '0.50–1.50');
 });
 
+test('a role given in Tracks, Compare opened and 1 pressed at once: it compares slot 1 and gives no role (#1250)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const paths = await twoTracks(page);
+    const chip = page.locator(`.track-header details.role-chip[data-file-path="${paths[1]}"]`);
+    await chip.locator('summary').click();
+    await chip.locator('[data-action="track-role-set"][data-slot="2"]').click();
+    // The key comes in the very task the comparison is opened in, as it can where a frame takes long.
+    await page.evaluate(stop => new Promise<void>(done => {
+        new MutationObserver((_, observer) => {
+            if (!document.body.classList.contains('is-stage-view')) return;
+            observer.disconnect();
+            for (const type of ['keydown', 'keyup']) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent(type, { key: '1', bubbles: true, cancelable: true }));
+            done();
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+        document.querySelector<HTMLElement>(stop)!.click();
+    }), VIEW_SWITCH.compare);
+    const why = 'Rule: the side left takes no keys (a digit in Compare compares that slot). Fix: show() in src/webview/runtime/compare/comparisonView.ts';
+    await expect(page.locator('.track-stage'), why).toHaveAttribute('data-compared', '1');
+    await expect(chip.locator('.role-chip-face'), why).toHaveAttribute('data-role', '2');
+});
+
 test('▶ on a recording the region has nothing of plays nothing and says so; one it has plays', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     /** Silence of that length, 8 bit at 8 kHz. */
@@ -210,13 +231,19 @@ test('Esc closes a track\'s … menu alone: the region stays, and the focus is b
     // Opened with the keys, a second track's menu closes the first: the one Esc closes is the one at hand.
     await showView(page, 'tracks');
     const next = page.locator('details.track-more').nth(1);
+    const oneOpen = 'Rule: one track menu is open at a time, the one opened last (#1200). Fix: the click listener on the menus\' buttons in trackLaneActions.ts';
+    // (Both before the browser tells of the first one's opening, as on a page busy drawing: #1250.)
+    await page.evaluate(() => { for (const summary of [...document.querySelectorAll<HTMLElement>('details.track-more > summary')].slice(0, 2)) summary.click(); });
+    await page.evaluate(() => new Promise(done => { setTimeout(done, 100); }));
+    expect(await page.locator('details.track-more').evaluateAll(menus => menus.map(menu => (menu as HTMLDetailsElement).open)), oneOpen).toEqual([false, true]);
+    await page.keyboard.press('Escape');
     await button.focus();
     await page.keyboard.press('Enter');
     await expect(more).toHaveAttribute('open', '');
     await next.locator('summary').focus();
     await page.keyboard.press('Enter');
     await expect(next).toHaveAttribute('open', '');
-    await expect(more, 'Rule: one track menu is open at a time (#1200). Fix: the toggle listener in trackLaneActions.ts').not.toHaveAttribute('open', '');
+    await expect(more, oneOpen).not.toHaveAttribute('open', '');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Escape');
     await expect(next).not.toHaveAttribute('open', '');

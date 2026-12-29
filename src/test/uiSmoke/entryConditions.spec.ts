@@ -188,12 +188,13 @@ test('in a narrow window the rows\' file names are told apart: the tools not sho
         await withCsv(page);
         for (const width of [500, 420, 360]) {
             await page.setViewportSize({ width, height: 700 });
-            const hidden = await page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.flatMap(row => {
+            const hidden = (): Promise<Array<string | null>> => page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.flatMap(row => {
                 const cell = row.querySelector('td.entry-name')!.getBoundingClientRect(), name = row.querySelector('.entry-nm')!, tail = name.querySelector('.entry-nm-tail');
                 const inSight = tail !== null && tail.getBoundingClientRect().width > 0 && tail.getBoundingClientRect().right <= Math.min(cell.right, name.getBoundingClientRect().right) + 0.5;
                 return inSight ? [] : [name.getAttribute('title')];
             }));
-            expect(hidden, `Rule: "fan-01.wav" and "fan-12.wav" are not both "fan-…" (${language}, ${width} px). Fix: comparisonDocument.ts (.entry-rbtn.is-hover, 760 px or less) and nameTail.ts`).toEqual([]);
+            // (The names are cut again a frame after the width changed.)
+            await expect.poll(hidden, `Rule: "fan-01.wav" and "fan-12.wav" are not both "fan-…" (${language}, ${width} px). Fix: comparisonDocument.ts (.entry-rbtn.is-hover, 760 px or less) and nameTail.ts`).toEqual([]);
         }
     }
 });

@@ -61,6 +61,10 @@ export function createComparisonView(deps: ComparisonViewDeps) {
         const line = deps.entry().pickedLine(), chosen = deps.chosen();
         if (next && chosen) stage?.showCompared(chosen, line && fileOfKey(line) === chosen ? line : undefined);
         deps.changed();
+        // The side left takes no more keys: the browser lets go of the focus in it only once it is hidden and a frame
+        // drawn, and a digit pressed before that gave a recording's chip there its role instead of comparing that slot (#1250).
+        const at = document.activeElement as HTMLElement | null, left = next ? document.getElementById('stacked-wrap') : stage?.root;
+        if (at && left?.contains(at)) at.blur();
     }
     return {
         shown: (): boolean => shown,

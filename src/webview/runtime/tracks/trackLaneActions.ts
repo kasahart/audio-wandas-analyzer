@@ -62,15 +62,15 @@ export function attachTrackLaneActions(wrapper: HTMLElement, resolver: TrackLane
             if (!target || !menu.contains(target)) menu.open = false;
         });
     }, true);
-    // One is open at a time, also when the next one is opened with the keys (which press nowhere).
-    // (A <details> tells of its opening without bubbling.)
-    wrapper.addEventListener('toggle', function (e) {
-        const opened = eventTarget(e) as HTMLDetailsElement | null;
-        if (!opened?.open || !opened.classList?.contains('track-more')) return;
+    // One is open at a time, also when the next one is opened with the keys (Enter on its button is a click too, with no
+    // press before it). Not on the menus' own toggle event: it is told a frame late, and the first menu's closed the next (#1250).
+    wrapper.addEventListener('click', function (e) {
+        const opening = eventTarget(e)?.closest?.('details.track-more > summary')?.parentElement;
+        if (!opening) return;
         wrapper.querySelectorAll<HTMLDetailsElement>('details.track-more[open]').forEach(function (menu) {
-            if (menu !== opened) menu.open = false;
+            if (menu !== opening) menu.open = false;
         });
-    }, true);
+    });
     // One Esc closes it alone, before a sound, a zoom or a view behind it.
     const keyWindow = wrapper.ownerDocument.defaultView;
     return keyWindow ? keyRouterFor(keyWindow).add({

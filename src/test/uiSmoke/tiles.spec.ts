@@ -1529,10 +1529,10 @@ test('the tiles settle where the ranges\' row decides whether one more line of t
         await expect.poll(drawn, { timeout: 120_000 }).toBe(true);
         // The window made so high that, with the ranges' row above the tiles, the third line of tiles begins just under
         // the tiles' room; without that row (it is as high as a line of the view row) it would be on screen.
-        const settled = await room();
-        const line = settled.tops[1] - settled.tops[0];
+        const before = await room();
+        const line = before.tops[1] - before.tops[0];
         expect(line).toBeGreaterThan(100);
-        await page.setViewportSize({ width: 1000, height: 900 + (2 * line - 6) - settled.height });
+        await page.setViewportSize({ width: 1000, height: 900 + (2 * line - 6) - before.height });
         await expect.poll(async () => (await room()).height).toBe(2 * line - 6);
         await expect.poll(drawn, { timeout: 60_000 }).toBe(true);
         // The third line, on screen before, is taken away once, a moment after the window is lower: watched from there on.
