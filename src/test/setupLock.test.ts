@@ -135,6 +135,29 @@ test('empty files that a full disk left behind do not keep the lock for good', a
     assert.deepEqual(readdirSync(folder), []);
 });
 
+test('an empty lock left behind is not mistaken for the lock that another window is just making', (t) => {
+    const { folder, lock } = leftLock(t);
+    const { openSync: open } = fs;
+    writeFileSync(lock, '');
+    const longAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(lock, longAgo, longAgo);
+    let making = -1;
+    // Between this window's look at the empty lock and its claim, the lock is taken over, given back and made anew.
+    fs.openSync = (...args) => {
+        if (args[0] !== lock) {
+            fs.openSync = open;
+            fs.rmSync(lock);
+            making = open(lock, 'wx');
+        }
+        return open(...args);
+    };
+    assert.equal(takeSetupLock(lock), undefined);
+    fs.writeFileSync(making, 'the other window');
+    fs.closeSync(making);
+    assert.equal(fs.readFileSync(lock, 'utf8'), 'the other window');
+    assert.deepEqual(readdirSync(folder), ['python-env.lock']);
+});
+
 test('a lock that cannot be written or removed right now leaves nothing that blocks the next try', (t) => {
     const { folder, lock } = leftLock(t);
     const { rmSync: remove, writeFileSync: write } = fs;
@@ -146,7 +169,17 @@ test('a lock that cannot be written or removed right now leaves nothing that blo
     fs.rmSync = remove;
     assert.deepEqual(readdirSync(folder), ['python-env.lock']);
 
-    fs.rmSync(lock);
+    fs.rmSync = (...args) => {
+        if (args[0] !== lock) { throw new Error('open in a scanner'); }
+        remove(...args);
+    };
+    const release = takeSetupLock(lock);
+    fs.rmSync = remove;
+    assert.ok(release, 'a claim that cannot be removed does not cost the lock');
+    release();
+    assert.equal(existsSync(lock), false);
+    for (const claim of readdirSync(folder)) { fs.rmSync(path.join(folder, claim)); }
+
     fs.writeFileSync = () => { throw new Error('disk full'); };
     assert.throws(() => takeSetupLock(lock), /disk full/u);
     fs.writeFileSync = write;
