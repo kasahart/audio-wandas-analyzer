@@ -5,11 +5,12 @@ import { fileCountLabel, fillTemplate, getStrings } from '../shared/i18n/strings
 import type { ExportReportOptionsMessage, ExportWavLoopMessage } from '../shared/utils/audioTarget';
 import type { ReportFormat } from '../shared/utils/exportArtifact';
 import { userErrorText, type ExportWavLoopResult } from '../shared/protocol/backendProtocol';
+import { dropSoundFile, newSoundFile } from './soundFiles';
 import type { ReportArtifactFile, WavExportPlan } from '../shared/session/comparisonSessionController';
 import { pickItem, showError, showInformation } from './notify';
 
 export interface WavExportBackend {
-    exportWavLoop(filePath: string, startNorm: number, endNorm: number): Promise<ExportWavLoopResult>;
+    exportWavLoop(filePath: string, startNorm: number, endNorm: number, wavPath?: string): Promise<ExportWavLoopResult>;
 }
 
 export interface ExportHost {
@@ -19,6 +20,8 @@ export interface ExportHost {
     pickRecipeDestination(fileName: string): Promise<vscode.Uri | undefined>;
     pickFileDestination(fileName: string): Promise<vscode.Uri | undefined>;
     writeFile(uri: vscode.Uri, content: Uint8Array): Thenable<void>;
+    /** Moves a file of this computer into the folder the person picked; fails where one of its name is there. */
+    moveFile(from: string, to: vscode.Uri): Thenable<void>;
     exists(uri: vscode.Uri): Promise<boolean>;
     showInformation(message: string): void;
     showError(message: string): void;
@@ -75,6 +78,7 @@ const defaultHost: ExportHost = {
         });
     },
     writeFile: (uri, content) => vscode.workspace.fs.writeFile(uri, content),
+    moveFile: (from, to) => vscode.workspace.fs.rename(vscode.Uri.file(from), to, { overwrite: false }),
     async exists(uri) {
         try {
             await vscode.workspace.fs.stat(uri);
@@ -106,10 +110,24 @@ export class ExportFlows {
             sources: message.filePaths.map(filePath => ({ filePath, fileName: path.basename(filePath) })),
             sink: {
                 isCurrent: () => true,
-                exportWavLoop: (filePath, start, end) => this.backend.exportWavLoop(filePath, start, end),
+                exportWavLoop: async (filePath, start, end) => {
+                    const wavPath = newSoundFile();
+                    try {
+                        return await this.backend.exportWavLoop(filePath, start, end, wavPath);
+                    } catch (error) {
+                        dropSoundFile(wavPath);
+                        throw error;
+                    }
+                },
                 exists: name => this.host.exists(vscode.Uri.joinPath(outputFolder, name)),
                 write: async (_source, name, result) => {
-                    await this.host.writeFile(vscode.Uri.joinPath(outputFolder, name), Buffer.from(result.wavBase64, 'base64'));
+                    if (result.wavPath === undefined) throw new Error('export-wav-loop answered without its file');
+                    try {
+                        await this.host.moveFile(result.wavPath, vscode.Uri.joinPath(outputFolder, name));
+                    } catch (error) {
+                        dropSoundFile(result.wavPath);
+                        throw error;
+                    }
                     successCount++;
                 },
                 failed: (source, error) => {

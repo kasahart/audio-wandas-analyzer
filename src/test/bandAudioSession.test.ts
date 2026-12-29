@@ -24,7 +24,7 @@ function controllerWith(options: { context?: boolean | 'throws'; listed?: boolea
         listed: () => options.listed === true,
         client: { requestBandAudio: async () => { if (options.revisionMoves) context.analysisRevision = 1; return made; } },
     } as unknown as ComparisonSessionPorts;
-    return { controller: new ComparisonSessionController(ports), published };
+    return { controller: new ComparisonSessionController(ports), published, ports, context };
 }
 
 test('a band clip is answered with its sound', async () => {
@@ -47,6 +47,27 @@ test('an ask for a file no longer shown, or one analysed again meanwhile, is ans
         const { controller, published } = controllerWith(options);
         await controller.handle(ask);
         assert.deepEqual(published.map(message => [message.type, 'requestId' in message && message.requestId]), [['band-audio-error', 'band-audio-1']], JSON.stringify(options));
+    }
+});
+
+test('a sound made as a file is answered with its address, never its path, and let go when it cannot be used (#1224)', async () => {
+    for (const revisionMoves of [false, true]) {
+        const { controller, published, ports, context } = controllerWith({});
+        const released: string[] = [];
+        ports.bandAudioFile = async () => {
+            if (revisionMoves) context.analysisRevision = 1;
+            return { wavPath: '/tmp/x.wav', url: 'https://file/x.wav', sampleRate: 48000, startSeconds: 0, durationSeconds: 1 };
+        };
+        ports.releaseBandAudio = requestId => { released.push(requestId); };
+        await controller.handle(ask);
+        if (revisionMoves) {
+            assert.deepEqual([published[0].type, released], ['band-audio-error', ['band-audio-1']]);
+            continue;
+        }
+        assert.deepEqual(published, [{ type: 'band-audio-result', requestId: 'band-audio-1', url: 'https://file/x.wav', sampleRate: 48000, startSeconds: 0, durationSeconds: 1 }]);
+        assert.deepEqual(released, []);
+        await controller.dispatch({ type: 'release-band-audio', requestId: 'band-audio-1' });
+        assert.deepEqual(released, ['band-audio-1']);
     }
 });
 

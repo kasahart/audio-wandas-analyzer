@@ -27,6 +27,7 @@ import { calibratedChannels } from '../shared/analysis/calibrationModel';
 import { calibrateAll } from './bulkCalibration';
 import { vscodeBulkCalibrationUi } from './bulkCalibrationUi';
 import { openSamples } from './openSamples';
+import { dropSoundFolder, PanelSounds } from './soundFiles';
 import { RecordingClaim, RecordingHost } from './recordingHost';
 import { SummaryHost } from './summaryHost';
 import { TileHost } from './tileHost';
@@ -249,6 +250,7 @@ export class PanelController implements vscode.Disposable {
     private readonly recordings = new WeakMap<PanelSession<PanelHandle>, RecordingHost>();
     /** Each panel's summary table steps (summaryHost.ts): the update it started is asked after by its id. */
     private readonly summaries = new WeakMap<PanelSession<PanelHandle>, SummaryHost>();
+    private readonly sounds = new WeakMap<PanelSession<PanelHandle>, PanelSounds>();
     private readonly tiles = new WeakMap<PanelSession<PanelHandle>, TileHost>();
     /** The backend records one take at a time, for one panel (recordingHost.ts). */
     private readonly recordingClaim = new RecordingClaim();
@@ -447,6 +449,7 @@ export class PanelController implements vscode.Disposable {
         this.calibrationAppliedDisposable.dispose();
         for (const session of this.sessions.values()) { this.disposeWatchers(session); session.dispose(); }
         this.sessions.clear();
+        dropSoundFolder();
     }
 
     private async analyzeMultipleFiles(
@@ -568,6 +571,7 @@ export class PanelController implements vscode.Disposable {
             void this.summaries.get(session)?.dispose().catch(() => undefined);
             // So is a making of the rest of the tiles (the pictures made stay on disk).
             void this.tiles.get(session)?.dispose().catch(() => undefined);
+            this.sounds.get(session)?.clear();
             this.disposeWatchers(session);
             this.pendingSampleOpenings.delete(session);
             this.openings.delete(session);
@@ -600,6 +604,16 @@ export class PanelController implements vscode.Disposable {
             client: this.backend,
             lazyContext: (filePath) => this.displayedCalibration(session, filePath),
             listed: (filePath) => session.directorySelection?.allFilePaths.includes(filePath) ?? false,
+            bandAudioFile: async (ask, requestId) => {
+                const sounds = this.sounds.get(session) ?? new PanelSounds();
+                this.sounds.set(session, sounds);
+                return sounds.make(requestId, async (wavPath) => {
+                    const made = await this.backend.requestBandAudio(ask, requestId, wavPath);
+                    if (session.isDisposed) throw new Error('The panel is closed');
+                    return { ...made, url: this.panelFactory.audioSource?.(session.panel, wavPath) ?? '' };
+                });
+            },
+            releaseBandAudio: (requestId) => { this.sounds.get(session)?.drop(requestId); },
             releaseTrackDetail: (filePath) => { void this.backend.releaseTrackDetail(filePath); },
             activeFilePaths: () => session.getActiveFilePaths(),
             reanalyze: (stftOptions, scope) => this.reanalyze(session, stftOptions, scope),
@@ -701,6 +715,7 @@ export class PanelController implements vscode.Disposable {
     private async endRecording(panel: PanelHandle | undefined): Promise<void> {
         const session = panel ? this.sessions.get(panel) : undefined;
         if (!session) return;
+        this.sounds.get(session)?.clear();
         await this.tiles.get(session)?.dispose().catch(() => undefined);
         await this.recordings.get(session)?.endPage('replaced');
     }

@@ -8,7 +8,7 @@ import type {
 } from '../analysis/analysisTypes';
 import { compareScanAsker, saveSession, runFigureRequest, runCompareScan, runEntryOpen, runEntryProbe, type ComparePublication, type EntryProbePublication, type EntryPublication, type EntryScanPorts, type SaveReportFolderMessage } from '../analysis/entryScan';
 import type { ViewSettings } from '../analysis/savedViewSettings';
-import { BackendRequestError, backendErrorCode, userErrorText, type CalibrationRequestContext, type ErrorSummaryStrings, type PairAnswersResult } from '../protocol/backendProtocol';
+import { BackendRequestError, backendErrorCode, userErrorText, type BandAudioResult, type CalibrationRequestContext, type ErrorSummaryStrings, type PairAnswersResult } from '../protocol/backendProtocol';
 import { parsePanelMessage, type PanelMessage, type SaveFileMessage, type SaveFileResultMessage, type SaveRecipeMessage } from '../protocol/panelMessages';
 import type { FigureResultMessage } from '../protocol/figureMessages';
 import type { RecordingRequestMessage, RecordingResultMessage, RecordingValues } from '../protocol/recordingMessages';
@@ -53,7 +53,7 @@ export type RegionPeakPublication =
 
 /** A stretch of a recording through a frequency band as a WAV (AnalysisService.band_audio), or why it could not be made. */
 export type BandAudioPublication =
-    | { type: 'band-audio-result'; requestId: string; wavBase64: string; sampleRate: number; startSeconds: number; durationSeconds: number }
+    | { type: 'band-audio-result'; requestId: string; wavBase64?: string; url?: string; sampleRate: number; startSeconds: number; durationSeconds: number }
     | { type: 'band-audio-error'; requestId: string; error: string };
 
 /** A failure no asking again can mend: the file changed on disk since its track was analysed (stale-source). */
@@ -100,6 +100,9 @@ export interface ComparisonSessionPorts {
     lazyContext(filePath: string): CalibrationRequestContext | undefined;
     /** Whether the open folder lists that recording: a tile of it is listened to without being a track. Left out: none is. */
     listed?(filePath: string): boolean;
+    /** Makes a band's sound as a file for the page to load at `url`, kept until `releaseBandAudio`. Left out: the sound is in the answer. */
+    bandAudioFile?(request: Omit<BandAudioRequest, 'type' | 'requestId'>, requestId: string): Promise<BandAudioResult & { url: string }>;
+    releaseBandAudio?(requestId: string): void;
     lazyFailed?(request: LazyAnalysisRequest, reason: string): void;
     releaseTrackDetail(filePath: string): PromiseLike<unknown> | void;
     /** Paths currently shown; an empty list skips reanalysis entirely. */
@@ -221,6 +224,7 @@ export class ComparisonSessionController {
                 case 'request-pair-spectrum': await this.pair(message, scope); return;
                 case 'request-region-peak': await this.regionPeak(message, scope); return;
                 case 'request-band-audio': await this.bandAudio(message, scope); return;
+                case 'release-band-audio': this.ports.releaseBandAudio?.(message.requestId); return;
                 case 'release-track-detail': { const pending = this.ports.releaseTrackDetail(message.filePath); if (thenable(pending)) await pending; } return;
                 case 'export-wav-loop': await this.exportWav(message, scope); return;
                 case 'export-report-options': await this.exportReport(message); return;
@@ -521,8 +525,12 @@ export class ComparisonSessionController {
         if (!context && !listed) return failed('The recording is no longer shown');
         const current = (): boolean => (context ? scope.canPublish(request.filePath, context.analysisRevision) : scope.isCurrent());
         try {
-            const made = await this.ports.client.requestBandAudio(ask, requestId);
-            if (!current()) return failed('The recording was analysed again; press ▶ again');
+            const { wavPath: _wavPath, ...made } = this.ports.bandAudioFile
+                ? await this.ports.bandAudioFile(ask, requestId) : await this.ports.client.requestBandAudio(ask, requestId);
+            if (!current()) {
+                this.ports.releaseBandAudio?.(requestId);
+                return failed('The recording was analysed again; press ▶ again');
+            }
             const pending = this.ports.publish({ type: 'band-audio-result', requestId, ...made });
             if (thenable(pending)) await pending;
         } catch (error) {
