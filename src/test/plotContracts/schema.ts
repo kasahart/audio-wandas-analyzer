@@ -82,6 +82,7 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'RecordStopResult.overflows': 'how many input blocks were dropped while recording: the saved message says the take has gaps',
     'AnalysisResult.channelCount': ['track-header.meta'],
     'AnalysisResult.durationSeconds': ['time-ruler.ticks', 'analysis-report.export'],
+    'AnalysisResult.declaredSeconds': 'the length the file\'s header says where the file ends before it: the hint of the track\'s mark',
     'AnalysisResult.sampleCount': 'the file\'s sample count; the webview does not read it',
     'AnalysisResult.analysisRevision': 'the analysis revision an answer is of, so a stale answer is dropped; not shown',
     // The same two figures' answers kept by key for the figure service: the reply carries no value of a line.

@@ -239,6 +239,7 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
             return hasString(value, 'requestId') && hasString(value, 'filePath')
                 && (value.channels === undefined || (typeof value.channels === 'number' && Number.isInteger(value.channels) && value.channels > 0))
                 && (value.durationS === undefined || (typeof value.durationS === 'number' && Number.isFinite(value.durationS) && value.durationS >= 0))
+                && (value.declaredS === undefined || (typeof value.declaredS === 'number' && Number.isFinite(value.declaredS) && value.declaredS >= 0))
                 && (value.sampleRate === undefined || (typeof value.sampleRate === 'number' && Number.isFinite(value.sampleRate) && value.sampleRate > 0))
                 && (value.calibrated === undefined || isChannels(value.calibrated))
                 && (value.table === undefined || value.table === true)

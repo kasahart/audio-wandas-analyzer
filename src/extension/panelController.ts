@@ -772,7 +772,7 @@ export class PanelController implements vscode.Disposable {
             backend: this.backend,
             folder: () => session.directorySelection?.rootPath,
             files: () => session.directorySelection?.allFilePaths ?? [],
-            readHead: (filePath, length) => this.readHead(session, filePath, length),
+            readHead: async (filePath, length) => (await this.readHead(session, filePath, length)).bytes,
             relist: () => this.relistFolder(session),
             storage: () => this.storageFolder('summary'),
             calibration: (filePath) => this.calibration.profile(filePath),
@@ -782,14 +782,14 @@ export class PanelController implements vscode.Disposable {
         return summary;
     }
 
-    /** The first `length` bytes of a file the panel lists. */
-    private async readHead(session: PanelSession<PanelHandle>, filePath: string, length: number): Promise<Uint8Array> {
+    /** The first `length` bytes of a file the panel lists, and how many it has in all (`size`). */
+    private async readHead(session: PanelSession<PanelHandle>, filePath: string, length: number): Promise<{ bytes: Uint8Array; size: number }> {
         this.assertListed(session, filePath);
         const handle = await fs.open(filePath, 'r');
         try {
             const buffer = new Uint8Array(length);
             const { bytesRead } = await handle.read(buffer, 0, length, 0);
-            return buffer.subarray(0, bytesRead);
+            return { bytes: buffer.subarray(0, bytesRead), size: (await handle.stat()).size };
         } finally {
             await handle.close();
         }
