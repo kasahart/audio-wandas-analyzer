@@ -194,6 +194,9 @@ export function renderComparisonStyles(): string {
             :is(.bottom-controls .bc-play, .entry-screen .entry-primary, #empty-state .empty-add, .track-btn.is-playing) { background: ButtonFace !important; color: ButtonText !important; }
             :is(.entry-screen .entry-primary, #empty-state .empty-add):is(:disabled, [aria-disabled="true"]) { color: GrayText !important; }
             .entry-table .entry-row.is-focused { outline: 2px solid Highlight; outline-offset: -2px; }
+            /* What says something by its colour keeps it: the level key, the lines' samples. */
+            :is(.entry-tiles-key-bar, .pair-legend-swatch, .spectrum-axis-legend-swatch) { forced-color-adjust: none; }
+            #empty-state .sample-set.is-start { border-left: 4px solid Highlight; }
             /* (A clear border is drawn here: only the picked tile keeps its line.) */
             .entry-tile:not(.is-picked) > :is(.entry-tile-tools, .entry-tile-caption) { border-bottom-color: Canvas !important; }
             :is(button, summary, select, input, a, canvas, [tabindex]):focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px !important; }

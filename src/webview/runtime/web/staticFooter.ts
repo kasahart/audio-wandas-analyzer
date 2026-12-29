@@ -42,7 +42,7 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     pythonIndicator.setAttribute('data-python-indicator', '');
     pythonIndicator.style.cssText = 'display:flex;align-items:center;flex-shrink:0;padding-right:10px';
     const pythonDot = document.createElement('span');
-    pythonDot.style.cssText = 'width:8px;height:8px;border-radius:50%';
+    pythonDot.style.cssText = 'width:8px;height:8px;border-radius:50%;forced-color-adjust:none';
     const pythonState = document.createElement('span');
     pythonState.setAttribute('data-python-state', '');
     pythonState.setAttribute('aria-live', 'polite');
