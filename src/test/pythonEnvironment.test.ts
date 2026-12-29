@@ -1538,6 +1538,30 @@ test('a backend that starts with packages too old leaves the warning, until they
     }
 });
 
+test('an interpreter refused in an untrusted workspace is not said to lack the packages of the one before it (#1371)', async () => {
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
+        platform: 'linux',
+        trusted: false,
+        workspaceFolderRoot: makeWorkspace(['.venv']),
+        warningAnswers: [undefined, undefined],
+        spawnImpl: () => fakeProcess((proc) => {
+            proc.stdout.emit('data', Buffer.from(checkOutput(['wandas>=0.16.0'])));
+            proc.emit('close', 0);
+        }),
+    });
+    const item = statusItem();
+    try {
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', item as never), false);
+        assert.equal(pythonEnvironment.getCurrentPythonEnvironmentState().packagesMissing, true);
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('.venv', item as never), false);
+        const state = pythonEnvironment.getCurrentPythonEnvironmentState();
+        assert.match(state.tooltip, /Restricted Mode/);
+        assert.equal(state.packagesMissing, undefined);
+    } finally {
+        restore();
+    }
+});
+
 test('an environment without pip gets Python\'s own once, and the install is started again', async () => {
     for (const [ensured, sequence, expected] of [
         [0, ['pip', 'ensurepip', 'pip'], true],

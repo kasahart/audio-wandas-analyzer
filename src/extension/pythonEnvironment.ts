@@ -756,6 +756,7 @@ export class PythonEnvironment implements vscode.Disposable {
                 return false;
             }
             if (error instanceof UntrustedWorkspacePathError) {
+                this.packagesMissing = false; // It was not checked: what the one before it lacked is not its.
                 this.setStatusBarWarning(statusBarItem, selection, text.pyTooltipUntrustedWorkspacePath);
                 void this.showProblem('warning', error.message, ['select'], statusBarItem);
                 return false;
