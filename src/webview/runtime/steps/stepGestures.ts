@@ -76,7 +76,9 @@ export function attachStepGrip(element: HTMLElement, view: Pick<Window, 'addEven
     element.addEventListener('dragstart', () => { if (grip === 'pressed') grip = 'moving'; });
     // (The browser cancels the pointer as a drag begins: that one goes on until its drop or its end.)
     view.addEventListener('pointercancel', () => { if (grip === 'pressed') release(); });
-    for (const type of ['pointerup', 'drop', 'dragend', 'blur']) view.addEventListener(type, release, true);
+    for (const type of ['pointerup', 'drop', 'dragend']) view.addEventListener(type, release, true);
+    // (The window's own only: the press itself takes the focus from another control, whose blur a capturing listener hears.)
+    view.addEventListener('blur', release);
     return () => grip !== 'none';
 }
 

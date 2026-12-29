@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import type { RecipeStep } from '../shared/recipe/recipeSteps';
-import { attachStepDrag, attachStepHold, STEP_TAP_MS } from '../webview/runtime/steps/stepGestures';
+import { attachStepDrag, attachStepGrip, attachStepHold, STEP_TAP_MS } from '../webview/runtime/steps/stepGestures';
 
 const step = (id: string): RecipeStep => ({ id, operation: `wandas.x.${id}`, name: id, params: {}, editable: [], input: 'ChannelFrame', output: 'ChannelFrame' });
 const chipsHtml = (ids: string[]): string => `<span data-step-input></span>`
@@ -133,4 +133,25 @@ test('without a Recipe nothing is dragged', () => {
     const chip = element.querySelector('[data-step-id="a"]') as HTMLElement;
     chip.dispatchEvent(new dom.window.MouseEvent('dragstart', { bubbles: true }));
     assert.equal(chip.classList.contains('is-dragging'), false);
+});
+
+test('a chip is held from its press to its release, also when the press takes the focus from another control (#1250)', async () => {
+    const { dom, element } = setup(['a']);
+    const { window } = dom, { document } = window, chip = element.querySelector<HTMLElement>('.step-body')!;
+    const other = document.body.appendChild(document.createElement('button'));
+    let released = 0;
+    const gripped = attachStepGrip(element, window, () => { released += 1; });
+    const send = (type: string, target: EventTarget = chip): void => { target.dispatchEvent(new window.MouseEvent(type, { bubbles: true, button: 0 })); };
+    const why = 'Rule: the bar is not drawn anew under a press or a drag. Fix: attachStepGrip in src/webview/runtime/steps/stepGestures.ts';
+    for (const end of ['pointerup', 'dragend', 'blur']) {
+        other.focus();
+        send('pointerdown');
+        chip.focus();
+        assert.equal(gripped(), true, `${why} (the press moves the focus)`);
+        if (end === 'dragend') { send('dragstart'); send('pointercancel'); assert.equal(gripped(), true, `${why} (a drag)`); }
+        if (end === 'blur') window.dispatchEvent(new window.Event('blur')); else send(end);
+        assert.equal(gripped(), false, `${why} (${end} ends it)`);
+    }
+    await new Promise(done => { window.setTimeout(done, 5); });
+    assert.equal(released, 3, 'what waited is drawn after each release');
 });

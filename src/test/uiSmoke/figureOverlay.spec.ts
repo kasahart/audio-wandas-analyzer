@@ -801,6 +801,8 @@ test('a chip pressed for a while and then dragged is moved: the steps stay under
     const bar = page.locator('.track-stage-bar');
     const filter = bar.locator('.step-chip', { hasText: 'HPF' }), spectrum = bar.locator('[data-step-id="node-2"]');
     const from = (await spectrum.boundingBox())!, to = (await filter.boundingBox())!;
+    // (Another chip has the focus, as after a press on it: this press takes it.)
+    await filter.locator('.step-body').focus();
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
     // Longer than a tap: the picture without the step is shown, which has no sentence over the steps.

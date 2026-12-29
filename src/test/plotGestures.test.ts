@@ -62,7 +62,7 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'runtime/common/sampleOpening.ts': { sites: ['*:pointerdown', '*:wheel'], why: 'a sample set\'s opening (#1015) only notes that the user pressed, scrolled or typed, anywhere, to stop setting the view; it acts on nothing and takes no event from a plot' },
     'runtime/recording/recordingSession.ts': { sites: ['*:click'], why: 'the recording bar\'s Stop and Cancel buttons' },
     'runtime/steps/stepBar.ts': { sites: ['element:click', 'element:keydown', 'document:pointerdown'], why: 'the step bar\'s chips, menu and forms' },
-    'runtime/steps/stepGestures.ts': { sites: ['element:pointerdown', 'element:dragstart', 'element:dragover', 'element:dragleave', 'element:drop', 'element:dragend', '*:pointerup', 'element:pointerdown', 'element:dragstart', 'view:pointercancel'], why: 'a step chip held to show the chain without it, or dragged to reorder the chain, and that the bar is not drawn anew meanwhile' },
+    'runtime/steps/stepGestures.ts': { sites: ['element:pointerdown', 'element:dragstart', 'element:dragover', 'element:dragleave', 'element:drop', 'element:dragend', '*:pointerup', 'element:pointerdown', 'element:dragstart', 'view:pointercancel', 'view:blur'], why: 'a step chip held to show the chain without it, or dragged to reorder the chain, and that the bar is not drawn anew meanwhile' },
     'runtime/common/toolbarEvents.ts': {
         sites: ['container:click', 'toolbar:click', 'toolbar.ownerDocument:pointerdown', 'surface:pointerdown', 'doc:pointerdown', 'win:pointerdown', 'doc:pointermove', 'win:pointermove', 'doc:pointerup', 'win:pointerup', 'win:pointercancel'],
         why: 'the toolbar\'s buttons and menus, and the height edges dragged',
