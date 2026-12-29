@@ -88,7 +88,8 @@ Folder listing skips hidden folders (such as `.git` or `.venv`), `node_modules` 
 
 ### Troubleshooting
 
-- **No Python interpreter could be run / was not found:** the message lists each interpreter tried and why it failed. Select the environment where the packages are installed, or set `audioWandasAnalyzer.pythonCommand`.
+- **Python was not found:** install [Python 3.11 or later](https://www.python.org/downloads/) (64-bit), restart VS Code and open the recording again. If it is installed and still not found, choose its folder with **Browse...** in **Audio Analyzer: Select Python Environment**; the message lists what was tried.
+- **The packages were not installed:** the message says why where pip tells (no network, a full disk, a Python they are not made for). Once that is solved, press **Try Again**.
 - **Analysis failed:** open **Output: WaveGaze Audio Analyzer** and check the Python error.
 - **A file does not load:** check that its format is in the list above. M4A is not supported.
 - **Large files feel slow:** the waveform is fetched only for the visible range; for spectrograms, try a smaller FFT size or a lower overlap.

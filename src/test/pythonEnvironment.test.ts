@@ -575,16 +575,18 @@ test('selectPythonEnvironment reports the selected environment when it is alread
     }
 });
 
-test('selectPythonEnvironment falls back to global config for browsed environment folder without workspace', async () => {
+test('selectPythonEnvironment falls back to global config for browsed environment folder without workspace', async (t) => {
+    const chosen = makeWorkspace(['custom-env']);
+    t.after(() => { rmSync(chosen, { recursive: true, force: true }); });
     const { pythonEnvironment, updates, openDialogCalls, restore } = loadPythonEnvironmentModule({
         showQuickPickResult: { label: '$(folder) Browse...', action: 'browse' },
-        showOpenDialogResult: [{ fsPath: '/tmp/custom-python' }],
+        showOpenDialogResult: [{ fsPath: path.join(chosen, 'custom-env') }],
         currentPythonCommand: 'python3',
     });
 
     try {
         await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
-        assert.deepEqual(updates, [{ key: 'pythonCommand', value: '/tmp/custom-python', target: 'global' }]);
+        assert.deepEqual(updates, [{ key: 'pythonCommand', value: path.join(chosen, 'custom-env'), target: 'global' }]);
         assert.deepEqual(openDialogCalls, [{
             canSelectMany: false,
             canSelectFiles: false,
@@ -596,18 +598,48 @@ test('selectPythonEnvironment falls back to global config for browsed environmen
     }
 });
 
-test('in Restricted Mode the pick is saved to the user settings, and the user is told so', async () => {
+test('Browse takes the folder Python is installed in, and a folder without Python is not stored: the dialog is offered again (#1394)', async (t) => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'awa-browse-'));
+    t.after(() => { rmSync(root, { recursive: true, force: true }); });
+    // python.org's own folder on Windows: named like an interpreter, with python.exe directly in it.
+    const installed = path.join(root, 'Python312'), empty = path.join(root, 'recordings');
+    mkdirSync(path.join(installed, 'bin'), { recursive: true });
+    mkdirSync(empty);
+    writeFileSync(process.platform === 'win32' ? path.join(installed, 'python.exe') : path.join(installed, 'bin', 'python3'), '');
+    const FIX = 'Fix: browseForPython in src/extension/pythonEnvironment.ts, resolvePythonCommand in src/extension/pythonInterpreter.ts';
+    for (const { folder, answers, stored, dialogs } of [
+        { folder: installed, answers: [], stored: [installed], dialogs: 1 },
+        { folder: empty, answers: ['Browse...', undefined], stored: [], dialogs: 2 },
+    ]) {
+        const { pythonEnvironment, updates, warningMessages, openDialogCalls, restore } = loadPythonEnvironmentModule({
+            showQuickPickResult: { label: '$(folder) Browse...', action: 'browse' }, showOpenDialogResult: [{ fsPath: folder }], warningAnswers: answers,
+        });
+        try {
+            await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+            assert.deepEqual(updates.map(update => update.value), stored, FIX);
+            assert.equal(openDialogCalls.length, dialogs, FIX);
+            assert.equal(warningMessages.length, answers.length);
+            if (answers.length) { assert.match(warningMessages[0], /^No Python in this folder: .*recordings/u); }
+        } finally {
+            restore();
+        }
+    }
+});
+
+test('in Restricted Mode the pick is saved to the user settings, and the user is told so', async (t) => {
+    const chosen = path.join(makeWorkspace(['audio']), 'audio');
+    t.after(() => { rmSync(path.dirname(chosen), { recursive: true, force: true }); });
     const { pythonEnvironment, updates, infoMessages, restore } = loadPythonEnvironmentModule({
         showQuickPickResult: { label: '$(folder) Browse...', action: 'browse' },
-        showOpenDialogResult: [{ fsPath: '/opt/envs/audio' }],
+        showOpenDialogResult: [{ fsPath: chosen }],
         workspaceFolderRoot: '/workspace/project',
         trusted: false,
     });
 
     try {
         await pythonEnvironment.selectPythonEnvironment(statusItem() as never);
-        assert.deepEqual(updates, [{ key: 'pythonCommand', value: '/opt/envs/audio', target: 'global' }]);
-        assert.deepEqual(infoMessages, ['This workspace is in Restricted Mode, so /opt/envs/audio was saved to your user settings.']);
+        assert.deepEqual(updates, [{ key: 'pythonCommand', value: chosen, target: 'global' }]);
+        assert.deepEqual(infoMessages, [`This workspace is in Restricted Mode, so ${chosen} was saved to your user settings.`]);
     } finally {
         restore();
     }
@@ -984,10 +1016,75 @@ test('a failed pip install shows a short message with Show Log; pip output goes 
     try {
         assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), false);
         assert.deepEqual(errorMessages, ['Installing the Python packages failed. See the log for details.']);
-        assert.deepEqual(errorButtons, [['Show Log', 'Select Environment']]);
+        assert.deepEqual(errorButtons, [['Try Again', 'Select Environment', 'Show Log']]);
         assert.match(log(), /\$ python3 -m pip install --prefer-binary numpy>=2\.0\.2/u);
         assert.match(log(), /Collecting numpy/u);
         assert.match(log(), /Could not find a version/u);
+    } finally {
+        restore();
+    }
+});
+
+test('why pip failed is said where its output tells, and Try Again repeats the setup (#1394)', async (t) => {
+    // As pip 26 writes it; its last line speaks of the package.
+    const unknown = 'ERROR: Could not find a version that satisfies the requirement numpy>=2.0.2 (from versions: none)\nERROR: No matching distribution found for numpy>=2.0.2\n';
+    const offline = `WARNING: Retrying (Retry(total=0)) after connection broken by 'NameResolutionError("Failed to resolve 'pypi.org' ([Errno 11001] getaddrinfo failed)")': /simple/numpy/\n${unknown}`;
+    const cases: Array<[output: string, message: RegExp, first: string]> = [
+        [offline, /was not reached/u, 'Try Again'],
+        [`${offline}error: subprocess-exited-with-error\n`, /was not reached/u, 'Try Again'],
+        ['ERROR: Could not install packages due to an OSError: [Errno 28] No space left on device\n', /disk is full/u, 'Try Again'],
+        ['error: subprocess-exited-with-error\nERROR: Failed building wheel for numpy\n', /not available for this Python/u, 'Get Python'],
+        // A proxy that answers 403 or 407: pip says no more than this.
+        [unknown, /was not reached/u, 'Try Again'],
+        ['ERROR: HTTP error 403 while getting https://files.pythonhosted.org/numpy.whl\n', /was not reached/u, 'Try Again'],
+        [`ERROR: Ignored the following versions that require a different python version: 2.0.2 Requires-Python >=3.9\n${unknown}`, /not available for this Python/u, 'Get Python'],
+        ['ERROR: Could not find a version that satisfies the requirement numpy>=2.0.2 (from versions: 1.26.4)\nERROR: No matching distribution found for numpy>=2.0.2\n', /not available for this Python/u, 'Get Python'],
+        [`WARNING: pip is configured with locations that require TLS/SSL, however the ssl module in Python is not available.\n${unknown}`, /not available for this Python/u, 'Get Python'],
+        // An attempt that was repeated with success, then another reason.
+        [`${offline.split('\n')[0]}\nERROR: Ignored the following versions that require a different python version: 2.0.2 Requires-Python >=3.9\n${unknown}`, /not available for this Python/u, 'Get Python'],
+        [`${offline.split('\n')[0]}\nERROR: Could not install packages due to an OSError: [WinError 5] Access is denied\n`, /See the log/u, 'Try Again'],
+        ['ERROR: something else\n', /See the log/u, 'Try Again'],
+    ];
+    for (const [output, message, first] of cases) {
+        let failing = true;
+        const { storagePath, started, spawnImpl } = sharedStorage(t, () => checkOutput(['numpy>=2.0.2'], true));
+        const { pythonEnvironment, errorMessages, errorButtons, updates, openedExternal, restore } = loadPythonEnvironmentModule({
+            storagePath, platform: 'linux', warningAnswers: [CREATE_SHARED], errorAnswers: [first],
+            spawnImpl: (...spawnArgs: unknown[]) => {
+                if ((spawnArgs[1] as string[])[1] !== 'pip' || !failing) { return spawnImpl(...spawnArgs); }
+                failing = false;
+                return fakeProcess((proc) => { proc.stderr.emit('data', Buffer.from(output)); proc.emit('close', 1); });
+            },
+        });
+        try {
+            await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never);
+            for (let index = 0; index < 100 && !updates.length && !openedExternal.length; index++) { await new Promise(resolve => setTimeout(resolve, 10)); }
+            const fix = 'Fix: installFailure and reportSetupFailure in src/extension/pythonEnvironment.ts';
+            assert.match(errorMessages[0], message, fix);
+            assert.equal(errorButtons[0][0], first, fix);
+            if (first === 'Try Again') { assert.deepEqual([updates.length, started.at(-1)], [1, 'shared pip'], fix); }
+            else { assert.deepEqual(openedExternal, ['https://www.python.org/downloads/'], fix); }
+        } finally {
+            restore();
+        }
+    }
+});
+
+test('Try Again after a failed install into the chosen environment installs again and starts the backend (#1394)', async () => {
+    let installs = 0;
+    const { pythonEnvironment, warningMessages, infoMessages, restore } = loadPythonEnvironmentModule({
+        warningAnswers: ['Install'], errorAnswers: ['Try Again'],
+        spawnImpl: (...spawnArgs: unknown[]) => fakeProcess((proc) => {
+            const isPip = (spawnArgs[1] as string[])[1] === 'pip';
+            if (!isPip) { proc.stdout.emit('data', Buffer.from(checkOutput(['numpy>=2.0.2']))); }
+            proc.emit('close', isPip && ++installs === 1 ? 1 : 0);
+        }),
+    });
+    try {
+        const started = new Promise<string>(resolve => { pythonEnvironment.onDidReselectPythonCommand(resolve); });
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), false);
+        assert.equal(await started, 'python3');
+        assert.deepEqual([installs, warningMessages.length, infoMessages], [2, 1, ['Python packages installed.']], 'Fix: installMissing in src/extension/pythonEnvironment.ts');
     } finally {
         restore();
     }
@@ -1388,7 +1485,7 @@ test('on Linux and macOS, with no interpreter chosen, python3 and then python ar
     }
 });
 
-test('when no candidate runs, one message names every candidate with why it failed and the setting to set', async () => {
+test('when the system has no Python, one message says to install it and names every candidate with why it failed', async () => {
     const storeStub = 'Python was not found; run without arguments to install from the Microsoft Store, or disable this shortcut from Settings > Manage App Execution Aliases.';
     const cases = [
         { platform: 'win32', answers: { python: { exit: 9009, stderr: `${storeStub}\r\n` } }, tried: `py -3 (not found); python (did not run: ${storeStub})` },
@@ -1403,8 +1500,8 @@ test('when no candidate runs, one message names every candidate with why it fail
         try {
             assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies(pythonEnvironment.getPythonCandidates(), item as never), false);
             await settle();
-            assert.deepEqual(warningMessages, [noInterpreterRuns(tried)], platform);
-            assert.deepEqual(warningButtons, [['Select Environment', 'Try Browser Version', 'Show Log']]);
+            assert.deepEqual(warningMessages, [`Python was not found. Install Python 3.11 or later (64-bit) from python.org, restart VS Code, and open the recording again. The browser version needs no Python. Tried: ${tried}.`], platform);
+            assert.deepEqual(warningButtons, [['Get Python', 'Select Environment', 'Try Browser Version', 'Show Log']]);
             assert.deepEqual(errorMessages, []);
             assert.equal(item.tooltip, 'No Python interpreter could be run. Click to select an environment.');
         } finally {
@@ -1422,7 +1519,7 @@ test('a Python older than the backend needs is named with both versions and gets
         assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies(pythonEnvironment.getPythonCandidates(), item as never), false);
         await settle();
         assert.deepEqual(warningMessages, ['WaveGaze Audio Analyzer needs Python 3.10 or later. Tried: python3 (Python 3.9.18); python (not found). Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.']);
-        assert.deepEqual(warningButtons, [['Select Environment', 'Try Browser Version', 'Show Log']], 'no Install, and no .venv, which would be made with the same Python');
+        assert.deepEqual(warningButtons, [['Get Python', 'Select Environment', 'Try Browser Version', 'Show Log']], 'no Install, and no .venv, which would be made with the same Python');
         assert.equal(item.tooltip, 'Python 3.10 or later is needed. Click to select an environment.');
         assert.deepEqual(errorMessages, []);
         assert.deepEqual(spawned.map(start => start.command), ['python3', 'python'], 'the next interpreter is tried');

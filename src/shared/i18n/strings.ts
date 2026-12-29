@@ -1383,6 +1383,9 @@ export interface UiStrings {
     pyInterpreterNotFound: string;
     /** No candidate interpreter ran; {tried} lists each with why (pyCandidateNotFound, pyCandidateFailed). */
     pyNoInterpreterRuns: string;
+    /** The system's own commands do not run either: Python has to be installed. {recommended} {tried} */
+    pyNoPython: string;
+    pyNoPythonInFolder: string;
     /** As pyNoInterpreterRuns, where at least one ran but is older than {minimum} (listed as "Python 3.9.18"). */
     pyTooOld: string;
     pyCandidateNotFound: string;
@@ -1406,10 +1409,15 @@ export interface UiStrings {
     pyBtnSelect: string;
     pyBtnShowLog: string;
     pyBtnOpenBrowser: string;
+    pyBtnGetPython: string;
+    pyBtnRetry: string;
     pyInstallProgress: string;
     pyCreateVenvProgress: string;
     pyInstallSucceeded: string;
     pyInstallFailed: string;
+    pyNoNetwork: string;
+    pyDiskFull: string;
+    pyNotForThisPython: string;
     /** The environment {path} is complete, but VS Code did not write the setting that selects it. */
     pyNotStored: string;
     pyInstallTimedOut: string;
@@ -2674,6 +2682,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPickBrowseOpenLabel: 'Select Python environment',
         pyInterpreterNotFound: 'Python interpreter not found: {command}. Select an environment, or try the browser version, which needs no Python.',
         pyNoInterpreterRuns: 'No Python interpreter could be run. Tried: {tried}. Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.',
+        pyNoPython: 'Python was not found. Install Python {recommended} or later (64-bit) from python.org, restart VS Code, and open the recording again. The browser version needs no Python. Tried: {tried}.',
+        pyNoPythonInFolder: 'No Python in this folder: {path}. Choose the folder of a virtual environment (such as .venv) or the folder Python is installed in. The environment used until now stays selected.',
         pyTooOld: 'WaveGaze Audio Analyzer needs Python {minimum} or later. Tried: {tried}. Set audioWandasAnalyzer.pythonCommand to a Python environment folder or interpreter (Select Environment does it), or try the browser version, which needs no Python.',
         pyCandidateNotFound: 'not found',
         pyCandidateFailed: 'did not run: {detail}',
@@ -2694,10 +2704,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyBtnSelect: 'Select Environment',
         pyBtnShowLog: 'Show Log',
         pyBtnOpenBrowser: 'Try Browser Version',
+        pyBtnGetPython: 'Get Python',
+        pyBtnRetry: 'Try Again',
         pyInstallProgress: 'Installing Python packages into {command}',
         pyCreateVenvProgress: 'Creating {path}',
         pyInstallSucceeded: 'Python packages installed.',
         pyInstallFailed: 'Installing the Python packages failed. See the log for details.',
+        pyNoNetwork: 'The Python packages could not be downloaded: the package server (pypi.org) was not reached. Check the network connection, and a proxy where there is one, then try again.',
+        pyDiskFull: 'The Python packages could not be installed: the disk is full. About 1 GB of free space is needed while installing.',
+        pyNotForThisPython: 'Some of the packages are not available for this Python: it may be newer than they support, or a 32-bit one. Install another Python (64-bit, such as the version before), and select it. See the log for details.',
         pyNotStored: 'The environment is ready ({path}), but it is not selected, because VS Code could not save the setting: {error}',
         pyInstallTimedOut: 'Installing the Python packages took longer than {minutes} minutes and was stopped.',
         pyInstallCancelled: 'Installing the Python packages was cancelled.',
@@ -3954,6 +3969,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyPickBrowseOpenLabel: 'Python 環境を選択',
         pyInterpreterNotFound: 'Python インタープリターが見つかりません: {command}。環境を選択するか、Python 不要のブラウザー版で試せます。',
         pyNoInterpreterRuns: 'Python インタープリターを起動できませんでした。試したもの: {tried}。audioWandasAnalyzer.pythonCommand に Python 環境フォルダかインタープリターを設定するか（「環境を選択」で設定できます）、Python 不要のブラウザー版で試せます。',
+        pyNoPython: 'Python が見つかりません。python.org から Python {recommended} 以降（64 ビット版）を入れ、VS Code を起動し直してから、録音をもう一度開いてください。ブラウザー版なら Python は要りません。試したもの: {tried}。',
+        pyNoPythonInFolder: 'このフォルダに Python はありません: {path}。仮想環境のフォルダ（.venv など）か、Python を入れたフォルダを選んでください。いままでの環境は、選ばれたままです。',
         pyTooOld: 'WaveGaze Audio Analyzer には Python {minimum} 以降が必要です。試したもの: {tried}。audioWandasAnalyzer.pythonCommand に Python 環境フォルダかインタープリターを設定するか（「環境を選択」で設定できます）、Python 不要のブラウザー版で試せます。',
         pyCandidateNotFound: '見つかりません',
         pyCandidateFailed: '起動できません: {detail}',
@@ -3974,10 +3991,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         pyBtnSelect: '環境を選択',
         pyBtnShowLog: 'ログを表示',
         pyBtnOpenBrowser: 'ブラウザー版で試す',
+        pyBtnGetPython: 'Python を入手',
+        pyBtnRetry: 'もう一度',
         pyInstallProgress: '{command} に Python パッケージをインストールしています',
         pyCreateVenvProgress: '{path} を作成しています',
         pyInstallSucceeded: 'Python パッケージをインストールしました。',
         pyInstallFailed: 'Python パッケージのインストールに失敗しました。詳細はログを参照してください。',
+        pyNoNetwork: 'Python パッケージをダウンロードできませんでした。配布元 (pypi.org) につながりません。ネットワークの接続と、プロキシがあればその設定を確かめて、もう一度試してください。',
+        pyDiskFull: 'ディスクの空きが足りず、Python パッケージをインストールできませんでした。インストールの間は、約 1 GB の空きが要ります。',
+        pyNotForThisPython: 'この Python 用に配られていないパッケージがあります。Python が新しすぎるか、32 ビット版の可能性があります。別の Python（64 ビット版で、1 つ前の版など）を入れて選んでください。詳細はログを参照してください。',
         pyNotStored: '環境はできましたが（{path}）、VS Code が設定を保存できず、選択されていません: {error}',
         pyInstallTimedOut: 'Python パッケージのインストールが {minutes} 分を超えたため中止しました。',
         pyInstallCancelled: 'Python パッケージのインストールを取り消しました。',
