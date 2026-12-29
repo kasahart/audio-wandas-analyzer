@@ -37,20 +37,33 @@ def test_the_limit_of_the_process_own_group_and_of_every_group_above_it_counts(t
         " Fix: _left_of_groups (services/free_memory.py)"
     )
     membership = "9:name=systemd:/x\n0::/system.slice/wave.service\n"
-    own = tmp_path / "system.slice" / "wave.service"
+    root = tmp_path / "cgroup"
+    own = root / "system.slice" / "wave.service"
     own.mkdir(parents=True)
 
     def limit(group: Path, most: str, taken: int = 0) -> None:
         for name, said in (("memory.max", most), ("memory.current", str(taken)), ("memory.stat", "anon 0")):
             (group / name).write_text(f"{said}\n", encoding="ascii")
 
-    assert _left_of_groups(tmp_path, membership) is None, "no limit anywhere: none is made up. " + rule
+    assert _left_of_groups(root, membership) is None, "no limit anywhere: none is made up. " + rule
     limit(own, "4000", 1000)
-    assert _left_of_groups(tmp_path, membership) == 3000, "its own. " + rule
+    assert _left_of_groups(root, membership) == 3000, "its own. " + rule
     limit(own.parent, "5000", 3500)
-    assert _left_of_groups(tmp_path, membership) == 1500, "the group above it has less left. " + rule
-    limit(tmp_path, "900")
-    assert _left_of_groups(tmp_path, membership) == 900, "the root, a container's own group. " + rule
+    assert _left_of_groups(root, membership) == 1500, "the group above it has less left. " + rule
+    limit(root, "900")
+    assert _left_of_groups(root, membership) == 900, "the root, a container's own group. " + rule
+    # The tightest counts wherever it is, a group without a limit is passed by, and a full one leaves nothing.
+    limit(own, "4000", 3800)
+    assert _left_of_groups(root, membership) == 200, "its own is the tightest. " + rule
+    limit(own, "max")
+    limit(own.parent, "max")
+    assert _left_of_groups(root, membership) == 900, "only the root has one. " + rule
+    limit(own, "4000", 4000)
+    assert _left_of_groups(root, membership) == 0, "full. " + rule
+    # Nothing outside the mounted groups is read.
+    (tmp_path / "outside").mkdir()
+    for outside in (tmp_path, tmp_path / "outside"):
+        limit(outside, "100")
     # In a container the group is the root ("0::/"), named from outside its namespace, not there, or not said at all.
     for said in ("0::/\n", "0::/../outside\n", "0::/not/there\n", "4:memory:/old\n", ""):
-        assert _left_of_groups(tmp_path, said) == 900, f"{said!r}. " + rule
+        assert _left_of_groups(root, said) == 900, f"{said!r}. " + rule
