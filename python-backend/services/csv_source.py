@@ -210,8 +210,9 @@ def csv_options(source: Path | bytes) -> dict[str, Any]:
         _refuse_unit(names[0], rows[:first], numbers)
     above = rows[first - 2][1] if first > 1 else []
     # (A line with a date or a clock time in it is of the measurement, though it may begin with the word.)
-    has_names = len(above) == len(names) and not any(map(_STAMP.fullmatch, above))
-    labels = _labels(names, above) if has_names else None
+    is_wide = _width(above) <= len(names) and len(above) >= max(_width(names), _width(numbers))
+    has_names = is_wide and not any(map(_STAMP.fullmatch, above))
+    labels = _labels(names, (above + [""] * len(names))[: len(names)]) if has_names else None
     # (A named column stays, though it is empty: its missing values are told. A line of the logger's own names none.)
     named = labels if labels is not None and _names_a_time(above[0]) else names
     channels = _used(named, source, encoding, mark, first)
