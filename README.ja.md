@@ -64,7 +64,7 @@
 このボタンが出ないとき（信頼していないワークスペースや、`.venv` がすでにあるとき）や自分の環境を使うときは、次のパッケージを入れてから **Audio Analyzer: Python 環境を選択** で選びます。
 
 ```bash
-pip install "wandas[psychoacoustic,effects]>=0.16.0,<0.17.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12"
+pip install "wandas[psychoacoustic,effects]>=0.16.0,<0.17.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12" --prefer-binary
 ```
 
 マイクからの録音（フォルダ表示の **● 録音**）には、解析には要らない `sounddevice` も必要です。**● 録音** がインストールを案内します（`pip install sounddevice` でも可）。Ubuntu では PortAudio ライブラリをシステムから入れます：`sudo apt install libportaudio2`。Remote-SSH・WSL・開発コンテナーで開いたウィンドウでは拡張機能がそのマシンで動くので、**● 録音** はそのマシンのマイクで録音します（押したときに表示します）。

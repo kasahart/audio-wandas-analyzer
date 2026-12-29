@@ -137,9 +137,24 @@ Use this checklist:
 4. Confirm you did not modify generated or read-only paths
 5. Confirm docs changed if behavior or workflow changed (a changed word or gesture on screen also changes the steps and expected results of the [end-to-end scenarios](./e2e-scenarios.ja.md), in Japanese)
 
-Before a release, run the [end-to-end scenarios](./e2e-scenarios.ja.md) in a real VS Code and record the results. The finer manual checks, feature by feature, are in [manual-check.ja.md](./manual-check.ja.md).
+## 10. Releasing a version
 
-## 10. If you are unsure where to start
+A version is published from a short-lived branch, `release/vX.Y.Z`. Pull requests keep merging into `main` meanwhile; there is no `develop` branch.
+
+**A version of what is on `main`**
+
+1. Merge a pull request into `main` that sets the version in `package.json` and `package-lock.json` and turns **Unreleased** in [CHANGELOG.md](../CHANGELOG.md) into its heading. Later pull requests start a new **Unreleased**.
+2. Make `release/vX.Y.Z` at that merge commit.
+3. Check that branch: Actions > CI > Run workflow on it (this includes macOS), and the [end-to-end scenarios](./e2e-scenarios.ja.md) in a real VS Code, with the results recorded. The finer manual checks, feature by feature, are in [manual-check.ja.md](./manual-check.ja.md).
+4. What has to be fixed for this version is fixed on `main` first, with its CHANGELOG line under this version. Then bring that commit over (`git cherry-pick -x`) in a pull request into the release branch, and check again what it touches. Nothing else goes in.
+5. Once the maintainer has decided to publish, tag the tip of the release branch `vX.Y.Z`. The tag publishes to GitHub and the Marketplace, so never push one as a trial.
+6. When the [release workflow](../.github/workflows/release.yml) is green, delete the branch. The tag keeps the commit.
+
+**An urgent fix of a published version**, while `main` has changes that are not ready: fix it on `main`, make `release/vX.Y.Z` from the tag of the published version, and bring over the fix and the new version with its CHANGELOG section in a pull request into that branch. Continue at step 5. Then bring the CHANGELOG section to `main`, take its lines out of **Unreleased**, and set the version there too unless `main` is already ahead.
+
+The workflow stops before it builds anything when the tag is not at the tip of `release/vX.Y.Z` or `package.json` has another version there (`scripts/check-release-tag.mjs`). A tag runs the workflow of its own commit, so a branch made from v0.4.1 or older has no such check: bring over the commit that added it (#1328) too.
+
+## 11. If you are unsure where to start
 
 Use this order:
 

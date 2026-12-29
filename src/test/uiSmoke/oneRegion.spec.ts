@@ -157,6 +157,22 @@ test('a role given in Tracks, Compare opened and 1 pressed at once: it compares 
     await expect(chip.locator('.role-chip-face'), why).toHaveAttribute('data-role', '2');
 });
 
+for (const by of ['pointer', 'Space'] as const) test(`＋ pressed (${by}) as the step bar changes still opens its menu (#1327)`, async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await twoTracks(page);
+    await showView(page, 'compare');
+    const add = bar(page).locator('[data-action="step-add"]:visible').last();
+    if (by === 'pointer') { await add.hover(); await page.mouse.down(); }
+    else { await add.focus(); await page.keyboard.down('Space'); }
+    // The bar changes under the press, as when an answer comes just then: the region's chip is new.
+    await frame(page, 0.5, 1);
+    await page.evaluate(() => new Promise(done => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
+    if (by === 'pointer') await page.mouse.up(); else await page.keyboard.up('Space');
+    await expect(bar(page).locator('[data-step-menu-filter]'), 'Rule: the bar is not drawn anew under a press. Fix: attachStepGrip in src/webview/runtime/steps/stepGestures.ts').toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(chip(page), 'what waited is drawn').toHaveCount(1);
+});
+
 test('▶ on a recording the region has nothing of plays nothing and says so; one it has plays', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     /** Silence of that length, 8 bit at 8 kHz. */

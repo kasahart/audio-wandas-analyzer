@@ -918,7 +918,7 @@ test('a failed pip install shows a short message with Show Log; pip output goes 
         assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), false);
         assert.deepEqual(errorMessages, ['Installing the Python packages failed. See the log for details.']);
         assert.deepEqual(errorButtons, [['Show Log', 'Select Environment']]);
-        assert.match(log(), /\$ python3 -m pip install numpy>=2\.0\.2/u);
+        assert.match(log(), /\$ python3 -m pip install --prefer-binary numpy>=2\.0\.2/u);
         assert.match(log(), /Collecting numpy/u);
         assert.match(log(), /Could not find a version/u);
     } finally {
@@ -981,8 +981,9 @@ test('Create .venv and Install makes a workspace venv, installs the README packa
         const venvPath = path.join(root, '.venv');
         assert.deepEqual(spawned.slice(1, 2), [{ command: 'python3', args: ['-m', 'venv', venvPath] }]);
         assert.equal(spawned[2].command, venvInterpreter(venvPath));
-        assert.deepEqual(spawned[2].args.slice(0, 3), ['-m', 'pip', 'install']);
-        assert.deepEqual(spawned[2].args.slice(3).sort(), readmePackages);
+        assert.deepEqual(spawned[2].args.slice(0, 4), ['-m', 'pip', 'install', '--prefer-binary']);
+        assert.match(readmeLine, / --prefer-binary$/u);
+        assert.deepEqual(spawned[2].args.slice(4).sort(), readmePackages);
         assert.deepEqual(progressTitles, [`Creating ${venvPath}`, `Installing Python packages into ${venvPath}`]);
         assert.deepEqual(updates, [{ key: 'pythonCommand', value: '.venv', target: 'workspace' }]);
         assert.deepEqual(infoMessages, ['Python packages installed.']);
@@ -1483,5 +1484,62 @@ test('the dependency check tells a newer wandas from an older or missing one', a
         const run: { status: number | null; stdout: string; stderr: string } = spawnSync(python.command, [...python.args, '-c', stub + script], { encoding: 'utf8' });
         assert.equal(run.status, 0, run.stderr);
         assert.deepEqual((JSON.parse(run.stdout) as { newer: string[] }).newer, newer, String(version));
+    }
+});
+
+test('an environment without pip gets Python\'s own once, and the install is started again', async () => {
+    for (const [ensured, sequence, expected] of [
+        [0, ['pip', 'ensurepip', 'pip'], true],
+        [1, ['pip', 'ensurepip'], false],
+    ] as const) {
+        const started: string[] = [];
+        const { pythonEnvironment, warningMessages, infoMessages, restore } = loadPythonEnvironmentModule({
+            warningAnswers: ['Install'],
+            spawnImpl: (...spawnArgs: unknown[]) => {
+                const args = spawnArgs[1] as string[];
+                if (args[0] === '-m') { started.push(args[1]); }
+                if (args[1] === 'ensurepip') { assert.deepEqual(args, ['-m', 'ensurepip', '--default-pip']); }
+                const noPip = args[1] === 'pip' && !started.includes('ensurepip');
+                return fakeProcess((proc) => {
+                    if (args[0] === '-c') { proc.stdout.emit('data', Buffer.from(checkOutput(['numpy>=2.0.2']))); }
+                    if (noPip) { proc.stderr.emit('data', Buffer.from('/w/.venv/bin/python: No module named pip\n')); }
+                    proc.emit('close', noPip ? 1 : args[1] === 'ensurepip' ? ensured : 0);
+                });
+            },
+        });
+        try {
+            assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('.venv', statusItem() as never), expected);
+            assert.deepEqual(started, sequence);
+            assert.deepEqual(infoMessages, expected ? ['Python packages installed.'] : []);
+            assert.deepEqual(warningMessages.slice(1), expected ? [] : ['pip is not available in .venv. Select another environment or create a .venv.']);
+        } finally {
+            restore();
+        }
+    }
+});
+
+test('the setup log keeps a Japanese path whole: Python writes UTF-8, and a character split between chunks is put together', async () => {
+    const line = Buffer.from('Installing into C:\\ユーザー\\測定\\.venv\n');
+    const environments: Array<NodeJS.ProcessEnv | undefined> = [];
+    const { pythonEnvironment, log, restore } = loadPythonEnvironmentModule({
+        warningAnswers: ['Install'],
+        spawnImpl: (...spawnArgs: unknown[]) => {
+            const args = spawnArgs[1] as string[];
+            environments.push((spawnArgs[2] as { env?: NodeJS.ProcessEnv }).env);
+            return fakeProcess((proc) => {
+                if (args[0] === '-c') { proc.stdout.emit('data', Buffer.from(checkOutput(['numpy>=2.0.2']))); }
+                else { for (const byte of line) { proc.stdout.emit('data', Buffer.from([byte])); } }
+                proc.emit('close', 0);
+            });
+        },
+    });
+    try {
+        assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), true);
+        assert.ok(log().includes(line.toString()), log());
+        // The rest of the environment is kept.
+        const expected = { ...process.env, PYTHONIOENCODING: 'utf-8' };
+        assert.deepEqual(environments, [expected, expected]);
+    } finally {
+        restore();
     }
 });

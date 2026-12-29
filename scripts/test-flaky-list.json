@@ -1,9 +1,4 @@
 {
   "about": "The tests of npm run test:ui known to pass only on the second try now and then (scripts/playwright-flaky-reporter.mjs), each with the issue that ends it. In CI a test that does so and is not listed fails the run. Only shrinks: fix the cause and take the entry out; src/test/testFlakyGate.test.ts holds the count to a ceiling.",
-  "flaky": [
-    {
-      "test": "src/test/uiSmoke/toolbar.spec.ts > static page: the empty view offers the sample sets, the one to start with first; a set opens as a folder with its CSV and first tracks, and then is no longer offered",
-      "issue": "#1216"
-    }
-  ]
+  "flaky": []
 }
