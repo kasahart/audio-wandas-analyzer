@@ -35,12 +35,12 @@ spl_day = day.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
 spl_night = night.sound_level(freq_weighting="A", time_weighting="Fast", dB=True)
 
 print("=== 昼間 ===")
-print(f"Leq: {np.mean(spl_day.data):.1f} dB(A)")
+print(f"Leq: {10 * np.log10(np.mean(10 ** (spl_day.data / 10))):.1f} dB(A)")
 print(f"Lmax: {np.max(spl_day.data):.1f} dB(A)")
 print(f"L90:  {np.percentile(spl_day.data, 10):.1f} dB(A)")
 
 print("=== 夜間 ===")
-print(f"Leq: {np.mean(spl_night.data):.1f} dB(A)")
+print(f"Leq: {10 * np.log10(np.mean(10 ** (spl_night.data / 10))):.1f} dB(A)")
 print(f"Lmax: {np.max(spl_night.data):.1f} dB(A)")
 print(f"L90:  {np.percentile(spl_night.data, 10):.1f} dB(A)")
 ```
@@ -138,9 +138,11 @@ after = wd.read_wav("after.wav")
 spl_b = before.sound_level("A", "Fast", dB=True)
 spl_a = after.sound_level("A", "Fast", dB=True)
 
-reduction = np.mean(spl_b.data) - np.mean(spl_a.data)
-print(f"Before Leq: {np.mean(spl_b.data):.1f} dB(A)")
-print(f"After  Leq: {np.mean(spl_a.data):.1f} dB(A)")
+# Leq は dB 値の平均ではなく、エネルギーの平均
+leq_b, leq_a = (10 * np.log10(np.mean(10 ** (spl.data / 10))) for spl in (spl_b, spl_a))
+reduction = leq_b - leq_a
+print(f"Before Leq: {leq_b:.1f} dB(A)")
+print(f"After  Leq: {leq_a:.1f} dB(A)")
 print(f"Reduction:  {reduction:.1f} dB")
 ```
 
