@@ -35,19 +35,32 @@ function stateOf(lock: string, now: number): LockState {
     }
 }
 
-/** Writes `file` unless it is there. */
+/** Writes `file` unless it is there. On a full disk it leaves no empty file behind. */
 function create(file: string, text: string): boolean {
+    let opened: number;
     try {
-        fs.writeFileSync(file, text, { flag: 'wx' });
-        return true;
+        opened = fs.openSync(file, 'wx');
     } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EEXIST') { throw error; }
         return false;
     }
+    try {
+        fs.writeFileSync(opened, text);
+    } catch (error) {
+        fs.rmSync(file, { force: true });
+        throw error;
+    } finally {
+        fs.closeSync(opened);
+    }
+    return true;
 }
 
-/** The file that stands for the right to remove what a window that ended left with this text (each writes a text of its own). */
-const claimOn = (lock: string, text: string): string => `${lock}.${createHash('sha256').update(text).digest('hex').slice(0, 16)}`;
+/**
+ * The file that stands for the right to remove `file`, which a window that ended left with this text. Its name comes from
+ * both: a window that ended may have left its text in the lock and in a claim, and a full disk leaves empty files. With one
+ * claim for two files, a window that is late for one of them would remove the claim another holds on the other.
+ */
+const claimOn = (lock: string, file: string, text: string): string => `${lock}.${createHash('sha256').update(`${file}\0${text}`).digest('hex').slice(0, 16)}`;
 
 /**
  * Takes the lock file `lock`, so that one window at a time works on what it stands for; the function returned gives it
@@ -65,23 +78,31 @@ export function takeSetupLock(lock: string, now = Date.now()): (() => void) | un
     const left = stateOf(lock, now);
     if (left.state !== 'left') { return undefined; }
     const claims: string[] = [];
-    for (let claim = claimOn(lock, left.text); ;) {
+    for (let claim = claimOn(lock, lock, left.text); ;) {
         claims.push(claim);
         if (create(claim, mine)) { break; }
         const claimed = stateOf(claim, now);
         if (claimed.state !== 'left') { return undefined; }
-        claim = claimOn(lock, claimed.text);
+        claim = claimOn(lock, claim, claimed.text);
     }
-    if (readLock(lock) === left.text) { fs.rmSync(lock, { force: true }); }
-    const taken = create(lock, mine);
-    for (const claim of claims) { fs.rmSync(claim, { force: true }); }
-    return taken ? giveBack : undefined;
+    try {
+        if (readLock(lock) === left.text) { fs.rmSync(lock, { force: true }); }
+    } catch (error) {
+        // The left lock stays (on Windows a scanner may have it open): so do the claims of the windows that ended.
+        fs.rmSync(claims[claims.length - 1], { force: true });
+        throw error;
+    }
+    try {
+        return create(lock, mine) ? giveBack : undefined;
+    } finally {
+        for (const claim of claims) { fs.rmSync(claim, { force: true }); }
+    }
 }
 
 /** Whether a window works on what `lock` stands for, or is taking it over. */
 function isBusy(lock: string, file = lock): boolean {
     const found = stateOf(file, Date.now());
-    return found.state === 'left' ? isBusy(lock, claimOn(lock, found.text)) : found.state === 'held';
+    return found.state === 'left' ? isBusy(lock, claimOn(lock, file, found.text)) : found.state === 'held';
 }
 
 /** Resolves when nobody holds `lock` any more: given back, or left behind. */

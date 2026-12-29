@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import fs, { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { existsSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import test, { type TestContext } from 'node:test';
@@ -32,7 +32,7 @@ test('a setup lock is held by one at a time, given back, and taken over from a p
 /** A folder with a lock whose process ended. */
 function leftLock(t: TestContext): { folder: string; lock: string } {
     const folder = mkdtempSync(path.join(os.tmpdir(), 'awa-setup-lock-'));
-    const original = { writeFileSync: fs.writeFileSync, renameSync: fs.renameSync, rmSync: fs.rmSync };
+    const original = { writeFileSync: fs.writeFileSync, openSync: fs.openSync, renameSync: fs.renameSync, rmSync: fs.rmSync };
     t.after(() => { Object.assign(fs, original); rmSync(folder, { recursive: true, force: true }); });
     const lock = path.join(folder, 'python-env.lock');
     writeFileSync(lock, `${os.hostname()}\n${spawnSync(process.execPath, ['-e', '']).pid}`);
@@ -41,16 +41,16 @@ function leftLock(t: TestContext): { folder: string; lock: string } {
 
 test('several windows that find the same lock left behind: one takes it over, and its lock is never away', (t) => {
     const { folder, lock } = leftLock(t);
-    const { writeFileSync: write, renameSync: move } = fs;
+    const { openSync: open, renameSync: move } = fs;
     let other: (() => void) | undefined, third: (() => void) | undefined;
     // The other window takes it over between this one's look at the lock and its first step to take it over.
     const takeFirst = (): void => {
-        Object.assign(fs, { writeFileSync: write, renameSync: move });
+        Object.assign(fs, { openSync: open, renameSync: move });
         other = takeSetupLock(lock);
     };
-    fs.writeFileSync = (...args) => {
+    fs.openSync = (...args) => {
         if (args[0] !== lock) { takeFirst(); }
-        write(...args);
+        return open(...args);
     };
     // A third window comes whenever a file has been moved.
     fs.renameSync = (from, to) => {
@@ -103,19 +103,52 @@ test('two windows that find the same takeover left in the middle: one takes the 
     const left = fs.readFileSync(lock);
     writeFileSync(endWhileTakingOver(folder, lock), `${left.toString()}\nended too`);
     const files = readdirSync(folder).map(name => path.join(folder, name));
-    const { writeFileSync: write } = fs;
+    const { openSync: open } = fs;
     let other: (() => void) | undefined;
     // The other window does all of it between this one's look at the left takeover and its own claim.
-    fs.writeFileSync = (...args) => {
+    fs.openSync = (...args) => {
         if (!files.includes(String(args[0]))) {
-            fs.writeFileSync = write;
+            fs.openSync = open;
             other = takeSetupLock(lock);
         }
-        write(...args);
+        return open(...args);
     };
     assert.equal(takeSetupLock(lock), undefined);
     assert.ok(other);
     assert.deepEqual(readdirSync(folder), ['python-env.lock'], 'the other window still holds it');
     other();
+    assert.deepEqual(readdirSync(folder), []);
+});
+
+test('empty files that a full disk left behind do not keep the lock for good', async (t) => {
+    const { folder, lock } = leftLock(t);
+    writeFileSync(lock, '');
+    const later = Date.now() + 2 * 60 * 60 * 1000, longAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    utimesSync(lock, longAgo, longAgo);
+    const claim = endWhileTakingOver(folder, lock);
+    writeFileSync(claim, '');
+    utimesSync(claim, longAgo, longAgo);
+    await setupLockFree(lock);
+    const release = takeSetupLock(lock, later);
+    assert.ok(release);
+    release();
+    assert.deepEqual(readdirSync(folder), []);
+});
+
+test('a lock that cannot be written or removed right now leaves nothing that blocks the next try', (t) => {
+    const { folder, lock } = leftLock(t);
+    const { rmSync: remove, writeFileSync: write } = fs;
+    fs.rmSync = (...args) => {
+        if (args[0] === lock) { throw new Error('open in a scanner'); }
+        remove(...args);
+    };
+    assert.throws(() => takeSetupLock(lock), /open in a scanner/u);
+    fs.rmSync = remove;
+    assert.deepEqual(readdirSync(folder), ['python-env.lock']);
+
+    fs.rmSync(lock);
+    fs.writeFileSync = () => { throw new Error('disk full'); };
+    assert.throws(() => takeSetupLock(lock), /disk full/u);
+    fs.writeFileSync = write;
     assert.deepEqual(readdirSync(folder), []);
 });
