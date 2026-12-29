@@ -1498,6 +1498,7 @@ test('an environment without pip gets Python\'s own once, and the install is sta
             spawnImpl: (...spawnArgs: unknown[]) => {
                 const args = spawnArgs[1] as string[];
                 if (args[0] === '-m') { started.push(args[1]); }
+                if (args[1] === 'ensurepip') { assert.deepEqual(args, ['-m', 'ensurepip', '--default-pip']); }
                 const noPip = args[1] === 'pip' && !started.includes('ensurepip');
                 return fakeProcess((proc) => {
                     if (args[0] === '-c') { proc.stdout.emit('data', Buffer.from(checkOutput(['numpy>=2.0.2']))); }
@@ -1535,8 +1536,9 @@ test('the setup log keeps a Japanese path whole: Python writes UTF-8, and a char
     try {
         assert.equal(await pythonEnvironment.checkAndPromptInstallDependencies('python3', statusItem() as never), true);
         assert.ok(log().includes(line.toString()), log());
-        assert.deepEqual(environments.map(env => env?.['PYTHONIOENCODING']), ['utf-8', 'utf-8']);
-        assert.equal(environments[0]?.['PATH'], process.env['PATH'], 'the rest of the environment is kept');
+        // The rest of the environment is kept.
+        const expected = { ...process.env, PYTHONIOENCODING: 'utf-8' };
+        assert.deepEqual(environments, [expected, expected]);
     } finally {
         restore();
     }

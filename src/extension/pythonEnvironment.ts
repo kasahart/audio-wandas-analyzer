@@ -921,7 +921,8 @@ export class PythonEnvironment implements vscode.Disposable {
                 const first = await start(install);
                 if (first.cancelled || !first.output.includes('No module named pip')) { return first; }
                 // A .venv made by `uv venv`, or left half-made, has no pip; Python brings one of its own.
-                const ensured = await start(['-m', 'ensurepip']);
+                // --default-pip: the `pip` command too, which the README's line uses; without it only pip3 is there.
+                const ensured = await start(['-m', 'ensurepip', '--default-pip']);
                 return ensured.code === 0 ? start(install) : ensured.cancelled || ensured.timedOut ? ensured : first;
             },
         );
