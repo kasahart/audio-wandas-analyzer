@@ -49,7 +49,9 @@ _TIME_UNIT = re.compile(
     re.IGNORECASE,
 )
 #: A unit of numbers that wandas would read as seconds.
-_OTHER_TIME_UNIT = re.compile(r"(?:^|[\[(/_])\s*(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)\s*[\])]?$", re.IGNORECASE)
+_OTHER_TIME_UNIT = re.compile(
+    r"(?:^|[\s\[(/_【])(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)[\s\]).】]*$", re.IGNORECASE
+)
 
 _NAMES_A_TIME = re.compile(
     r"time|sec|date|elapsed|経過|[時秒日]|^(?:t|[mμu]?s)\b|[\[(]\s*[mμu]?s\s*[\])]", re.IGNORECASE
@@ -188,13 +190,15 @@ def csv_options(source: Path | bytes) -> dict[str, Any]:
     if first > 1:
         options["header"] = first - 1
     # Shift_JIS reads the µ of a Western file as a kana, and its microseconds would pass for seconds.
-    if encoding is not None and "\uff75s" in names[0]:
+    if encoding is not None and any("\uff75s" in cells[0].lower() for _, cells in rows[:first]):
         raise CsvFaultError("encoding", "The text is not Shift_JIS: save the file as CSV UTF-8")
     if not _STAMP.fullmatch(numbers[0]):
         _refuse_unit(names[0], rows[:first])
     above = rows[first - 2][1] if first > 1 else []
     labels = _labels(names, above) if len(above) == len(names) else None
-    channels = _used(labels or names, source, encoding, mark, first)
+    # (A named column stays, though it is empty: its missing values are told. A line of the logger's own names none.)
+    named = labels if labels is not None and _names_a_time(above[0]) else names
+    channels = _used(named, source, encoding, mark, first)
     if channels < len(names):
         options["channel"] = list(range(channels - 1))
     if labels is not None:
@@ -230,6 +234,11 @@ def _used(names: list[str], source: Path | bytes, encoding: str | None, mark: st
     return columns
 
 
+def _width(cells: list[str]) -> int:
+    """How many cells there are to the last with something in it: some lines alone may end with a delimiter."""
+    return max((index + 1 for index, cell in enumerate(cells) if cell), default=0)
+
+
 def _refuse_unit(name: str, rows: list[tuple[int, list[str]]]) -> None:
     """``rows``: those above the numbers, the last one with the time's ``name``, or its unit. wandas reads the unit
     from that one alone, and knows seconds, ms and µs. Minutes, and milliseconds above a row that names no time (ranges,
@@ -246,7 +255,7 @@ def _refuse_unit(name: str, rows: list[tuple[int, list[str]]]) -> None:
     if _names_a_time(name):
         return
     for line, cells in reversed(rows[:-1]):
-        if len(cells) != len(rows[-1][1]):
+        if len(cells) != len(rows[-1][1]) and _width(cells) != _width(rows[-1][1]):
             continue
         if unknown(cells[0]) or _steps_per_second(cells[0]) != 1:
             raise CsvFaultError(

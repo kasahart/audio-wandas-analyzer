@@ -566,5 +566,54 @@
       "line": 1,
       "value": "Time / min"
     }
+  },
+  {
+    "name": "milliseconds above units with one more delimiter",
+    "text": "time [ms],x\n,V,\n0,0,\n1,1,\n2,2,\n3,3,\n4,4,\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-unit",
+      "line": 1
+    }
+  },
+  {
+    "name": "minutes in lenticular brackets",
+    "text": "時間【分】,x\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 1,
+      "value": "時間【分】"
+    }
+  },
+  {
+    "name": "microseconds of a Western file, read as Shift_JIS",
+    "cp932Base64": "VGltZSBbtVNdLHgKLFYKMCwwCjEsMQoyLDIKMywzCjQsNAo=",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "encoding"
+    }
+  },
+  {
+    "name": "a line of the logger as wide as the units and their last delimiter",
+    "text": "Model,GL840,Note\ns,Accel,\n0.0,0,\n0.001,1,\n0.002,2,\n0.003,3,\n0.004,4,\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "GL840 [Accel]"
+      ],
+      "samples": 5
+    }
   }
 ]
