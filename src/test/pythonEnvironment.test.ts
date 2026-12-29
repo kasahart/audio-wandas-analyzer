@@ -1030,6 +1030,7 @@ test('why pip failed is said where its output tells, and Try Again repeats the s
     const offline = `WARNING: Retrying (Retry(total=0)) after connection broken by 'NameResolutionError("Failed to resolve 'pypi.org' ([Errno 11001] getaddrinfo failed)")': /simple/numpy/\nERROR: No matching distribution found for numpy>=2.0.2\n`;
     const cases: Array<[output: string, message: RegExp, first: string]> = [
         [offline, /was not reached/u, 'Try Again'],
+        [`${offline}error: subprocess-exited-with-error\n`, /was not reached/u, 'Try Again'],
         ['ERROR: Could not install packages due to an OSError: [Errno 28] No space left on device\n', /disk is full/u, 'Try Again'],
         ['error: subprocess-exited-with-error\nERROR: Failed building wheel for numpy\n', /not available for this Python/u, 'Get Python'],
         ['ERROR: No matching distribution found for numpy>=2.0.2\n', /not available for this Python/u, 'Get Python'],

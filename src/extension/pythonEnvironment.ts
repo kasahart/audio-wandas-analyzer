@@ -404,9 +404,10 @@ function interruptedError(run: LoggedRun, timeoutMs: number): SetupError | undef
 function installFailure(output: string): SetupError {
     const text = strings();
     if (/No space left on device|\[Errno 28\]|\[WinError 112\]/u.test(output)) { return new SetupError(text.pyDiskFull); }
-    if (/subprocess-exited-with-error|metadata-generation-failed|Failed (?:building|to build)/iu.test(output)) { return new SetupError(text.pyNotForThisPython, false, true); }
+    // Before the failed build: a build that could not fetch its own tools says both.
     // pip says "connection broken by" for each attempt (no name, a proxy, a certificate), and the error's name where it gives up in the middle of a file.
     if (/connection broken by|Could not fetch URL|(?:Connection|Timeout|Proxy|SSL|Protocol|Resolution)Error|IncompleteRead/u.test(output)) { return new SetupError(text.pyNoNetwork); }
+    if (/subprocess-exited-with-error|metadata-generation-failed|Failed (?:building|to build)/iu.test(output)) { return new SetupError(text.pyNotForThisPython, false, true); }
     if (output.includes('No matching distribution found')) { return new SetupError(text.pyNotForThisPython, false, true); }
     return new SetupError(text.pyInstallFailed);
 }
