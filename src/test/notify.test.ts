@@ -3,7 +3,7 @@ import test from 'node:test';
 
 /** Words VS Code formats in a notification or an input box. */
 const FORMATTED = /\[[^\]]+\]\([^)\s]+\)/u;
-const NAME = 'fan [1](https://example.com).wav';
+const NAMES = ['fan [1](https://example.com).wav', '[open](command:workbench.action.showCommands).wav'];
 
 /** notify.ts loaded with a vscode that records every text it is given to show. */
 function loadNotify() {
@@ -51,9 +51,9 @@ function loadNotify() {
     }
 }
 
-test('a file name reads as it is, in whichever window it is shown', async () => {
+for (const name of NAMES) test(`the file name ${name} reads as it is, in whichever window it is shown`, async () => {
     const { notify, shown } = loadNotify();
-    const text = `Could not open ${NAME}`;
+    const text = `Could not open ${name}`;
     assert.match(text, FORMATTED);
     assert.equal(await notify.showInformation(text, 'OK'), 'OK');
     await notify.showWarning(text);

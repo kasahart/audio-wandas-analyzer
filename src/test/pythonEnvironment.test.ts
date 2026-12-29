@@ -1395,3 +1395,40 @@ test('the dependency check stops at an old version before it imports anything, a
     assert.equal(run.status, 0, run.stderr);
     assert.deepEqual(JSON.parse(run.stdout), { tooOld: '3.10.12' });
 });
+
+test('a module lying in the temporary folder is not the one a setup command imports', async (t) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { spawn } = require('node:child_process') as typeof import('node:child_process');
+    const python = testPythonCommand();
+    assert.ok(python, 'a Python interpreter (AGENTS.md section 3)');
+    const temporary = mkdtempSync(path.join(os.tmpdir(), 'awa-python-tmp-'));
+    const imported = path.join(temporary, 'imported.txt');
+    for (const name of ['json', 'pip', 'venv']) {
+        writeFileSync(path.join(temporary, `${name}.py`), `open(${JSON.stringify(imported)}, 'a').write('${name}\\n')\n`);
+    }
+    const variables = ['TMPDIR', 'TEMP', 'TMP'];
+    const before = variables.map(name => process.env[name]);
+    const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
+        currentPythonCommand: python.command,
+        // The real interpreter, with the options the extension starts it with.
+        spawnImpl: (command, args, options) => {
+            const given = args as string[];
+            // --help imports the module and changes nothing.
+            const run = given.includes('-c') ? given : [...given.slice(0, given.indexOf('-m') + 2), '--help'];
+            return spawn(command as string, run, options as { cwd: string });
+        },
+    });
+    t.after(() => {
+        restore();
+        variables.forEach((name, index) => {
+            const value = before[index];
+            if (value === undefined) { delete process.env[name]; } else { process.env[name] = value; }
+        });
+        rmSync(temporary, { recursive: true, force: true });
+    });
+    for (const name of variables) { process.env[name] = temporary; }
+    assert.equal(os.tmpdir(), temporary);
+    await pythonEnvironment.checkMissingDependencies(python);
+    await pythonEnvironment.installOptionalPackage('sounddevice');
+    assert.equal(existsSync(imported) ? readFileSync(imported, 'utf8') : '', '');
+});
