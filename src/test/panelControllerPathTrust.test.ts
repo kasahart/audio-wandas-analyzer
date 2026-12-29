@@ -63,7 +63,7 @@ function directoryFileSystem(listing: Record<string, Array<[string, number]>>, r
 }
 
 /** A folder panel over a real folder (so an unguarded read would succeed) and a file outside it. */
-function folderPanel(options: { listing?: (root: string) => Record<string, Array<[string, number]>>; refused?: RegExp; withProgress?: PanelControllerHost['withProgress']; analysing?: () => void } = {}) {
+function folderPanel(options: { listing?: (root: string) => Record<string, Array<[string, number]>>; refused?: RegExp; withProgress?: PanelControllerHost['withProgress']; analysing?: (filePaths: string[]) => Partial<AnalysisResultWithError> | void; keepsResults?: boolean } = {}) {
     const root = mkdtempSync(path.join(os.tmpdir(), 'awa-trust-root-'));
     const outside = path.join(mkdtempSync(path.join(os.tmpdir(), 'awa-trust-outside-')), 'secret.wav');
     writeFileSync(path.join(root, 'a.wav'), Buffer.alloc(64));
@@ -79,9 +79,12 @@ function folderPanel(options: { listing?: (root: string) => Record<string, Array
         },
         onDidDispose: () => ({ dispose() {} }),
     };
+    let shown: AnalysisResultWithError[] = [];
     const factory: PanelFactory = {
-        getResults: () => [], updateResults() {}, replaceResult: () => undefined,
-        showResults: () => panel, showDirectory: () => panel, updateDirectoryResults: async () => true,
+        getResults: () => shown, updateResults() {},
+        replaceResult: (_panel, result) => shown = shown.map(at => at.filePath === result.filePath ? result : at),
+        showResults: () => panel, showDirectory: () => panel,
+        updateDirectoryResults: async results => { if (options.keepsResults) { shown = results; } return true; },
     };
     const errors: string[] = [], infos: string[] = [];
     const host: PanelControllerHost = {
@@ -107,8 +110,8 @@ function folderPanel(options: { listing?: (root: string) => Record<string, Array
     } as unknown as SpectrogramSettingsContext & { extensionUri: vscode.Uri };
     const analysis = {
         warmup() {},
-        analyzeFiles: async (filePaths: string[]) => (options.analysing?.(), filePaths).map(filePath => ({ filePath, fileName: path.basename(filePath), sampleRateHz: 16000,
-            durationSeconds: 1, channelCount: 0, sampleCount: 16000, channels: [], analysisRevision: 0 } satisfies AnalysisResultWithError)),
+        analyzeFiles: async (filePaths: string[]) => ((extra) => filePaths.map(filePath => ({ filePath, fileName: path.basename(filePath), sampleRateHz: 16000,
+            durationSeconds: 1, channelCount: 0, sampleCount: 16000, channels: [], analysisRevision: 0, ...extra } satisfies AnalysisResultWithError)))(options.analysing?.(filePaths) ?? {}),
     };
     const controller = new PanelController(context, backend, analysis, exports, { analysisRevision: () => 0, onDidChange: () => ({ dispose() {} }), profile: () => undefined, configureTrack: async () => undefined }, pythonEnvironment, factory, host);
     // Waits for the reply that ends the request (compare-scan-done, ...) or, for an export, a few turns of the loop.
@@ -119,7 +122,7 @@ function folderPanel(options: { listing?: (root: string) => Record<string, Array
             await new Promise<void>(resolve => setTimeout(resolve, done ? 5 : 0));
         }
     };
-    return { root, inside, outside, controller, panel, published, scanned, exported, errors, infos, send };
+    return { shown: () => shown, root, inside, outside, controller, panel, published, scanned, exported, errors, infos, send };
 }
 
 test('entry probe reads headers of listed files only', async () => {
@@ -154,6 +157,33 @@ test('opening every page again passes over one closed meanwhile, and one that fa
     openings.set({}, async () => { opened.push('last'); });
     await assert.rejects(controller.openAgain(), /no such folder/u);
     assert.deepEqual(opened, ['first', 'last'], 'Rule: once Python has its packages every page still open is opened again. Fix: src/extension/panelController.ts openAgain');
+});
+
+test('a recording ticked while Python was not ready is read once it is, and so is one ticked again (#1378)', async () => {
+    let ready = false;
+    const asked: string[][] = [];
+    const env = folderPanel({ analysing: filePaths => { asked.push(filePaths); return ready ? {} : { error: 'not ready', pythonNotReady: true }; }, keepsResults: true });
+    await env.controller.analyzeTarget(uri(env.root) as vscode.Uri);
+    const tick = (requestId: string, filePaths: string[]) => env.send({ type: 'analyze-selected-files', requestId, filePaths });
+    await tick('on', [env.inside]);
+    assert.equal(env.shown()[0].error, 'not ready');
+    ready = true;
+    await env.controller.readWhatPythonCouldNot();
+    assert.equal(env.shown()[0].error, undefined, 'Fix: readWhatPythonCouldNot in src/extension/panelController.ts');
+    assert.ok(env.published.some(message => message['type'] === 'analysis-update'));
+    await env.controller.readWhatPythonCouldNot();
+    assert.deepEqual(asked, [[env.inside], [env.inside]], 'one that was read is not read again');
+
+    // Unticked when Python came back: nothing shown is to be read, and the kept failure is no answer.
+    ready = false;
+    const other = folderPanel({ analysing: () => ready ? {} : { error: 'not ready', pythonNotReady: true }, keepsResults: true });
+    await other.controller.analyzeTarget(uri(other.root) as vscode.Uri);
+    await other.send({ type: 'analyze-selected-files', requestId: 'on', filePaths: [other.inside] });
+    await other.send({ type: 'analyze-selected-files', requestId: 'off', filePaths: [] });
+    ready = true;
+    await other.controller.readWhatPythonCouldNot();
+    await other.send({ type: 'analyze-selected-files', requestId: 'again', filePaths: [other.inside] });
+    assert.deepEqual(other.shown().map(result => result.error), [undefined], 'Fix: hasCachedResult in src/extension/panelSession.ts');
 });
 
 test('a folder opened again keeps the recordings ticked, and those added whose analysis was cancelled; opened over by another folder, it adds nothing there', async () => {

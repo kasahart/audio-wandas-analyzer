@@ -96,7 +96,9 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
                 pythonEnvironment.setStatusBarNormal(pythonStatusBarItem, pythonEnvironment.interpreterLabel());
                 const again = !readyOnce && openedWithoutPython;
                 readyOnce = true;
-                if (again) { void panelController.openAgain().catch(error => { logChannel.error(`Opening again failed: ${String(error)}`); }); }
+                // (Later, only what was asked for while it was not ready is read: the pages stay as the user has them.)
+                void (again ? panelController.openAgain() : panelController.readWhatPythonCouldNot())
+                    .catch(error => { logChannel.error(`Opening again failed: ${String(error)}`); });
             }
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
@@ -154,7 +156,7 @@ export function activate(context: vscode.ExtensionContext, calibration = new Cal
                 const message = getStrings(vscode.env.language).analysisPythonNotReady;
                 return args[0].map(filePath => ({
                     filePath, fileName: path.basename(filePath), sampleRateHz: 0, durationSeconds: 0, channelCount: 0,
-                    sampleCount: 0, channels: [], analysisRevision: calibration.analysisRevision(filePath), error: message,
+                    sampleCount: 0, channels: [], analysisRevision: calibration.analysisRevision(filePath), error: message, pythonNotReady: true,
                 }));
             }
             return analysis.analyzeFiles(...args);

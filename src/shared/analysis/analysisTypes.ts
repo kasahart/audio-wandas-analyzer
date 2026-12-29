@@ -56,6 +56,8 @@ export interface CalibrationProfile {
 
 export interface AnalysisResultWithError extends AnalysisResult {
     error?: string;
+    /** The file was not read, as Python lacks its packages: no answer about the file, which is read once they are there. */
+    pythonNotReady?: true;
 }
 
 export interface DirectoryTreeNode {

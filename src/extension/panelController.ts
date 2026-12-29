@@ -286,7 +286,7 @@ export class PanelController implements vscode.Disposable {
                 const filePaths = new Set(session.getActiveFilePaths()
                     .filter((activePath) => calibrationFileKey(activePath) === event.filePath));
                 for (const filePath of filePaths) {
-                    void this.enqueueCalibrationRefresh(session, { ...event, filePath }).catch((error) => {
+                    void this.enqueueResultRefresh(session, { ...event, filePath }, this.progressTitle('progressApplyCalibration', 1)).catch((error) => {
                         this.host.showError(userErrorText(error, this.strings()));
                     });
                 }
@@ -433,6 +433,13 @@ export class PanelController implements vscode.Disposable {
             catch (error) { failed.push(String(error)); }
         }
         if (failed.length) throw new Error(failed.join('; '));
+    }
+
+    /** Reads the recordings shown as "Python is not ready", now that it is; the rest of each page stays as it is. */
+    async readWhatPythonCouldNot(): Promise<void> {
+        await Promise.all([...this.sessions.values()].flatMap(session => this.panelFactory.getResults(session.panel)
+            .filter(result => result.pythonNotReady)
+            .map(({ filePath }) => this.enqueueResultRefresh(session, { filePath, analysisRevision: this.calibration.analysisRevision(filePath) }, undefined))));
     }
 
     getActiveFilePaths(panel: PanelHandle): string[] {
@@ -955,14 +962,16 @@ export class PanelController implements vscode.Disposable {
         return acceptedResults;
     }
 
-    private enqueueCalibrationRefresh(
+    /** One shown recording analysed again, after what is under way for the panel. `title`: what the progress says (undefined: that it is analysed). */
+    private enqueueResultRefresh(
         session: PanelSession<PanelHandle>,
         message: CalibrationChangeEvent,
+        title: string | undefined,
     ): Promise<void> {
         const previous = this.calibrationRefreshQueues.get(session) ?? Promise.resolve();
         const current = previous
             .catch(() => undefined)
-            .then(async () => this.handleCalibrationRefresh(session, message));
+            .then(async () => this.handleResultRefresh(session, message, title));
         this.calibrationRefreshQueues.set(session, current);
         const clearCurrent = (): void => {
             if (this.calibrationRefreshQueues.get(session) === current) {
@@ -973,9 +982,10 @@ export class PanelController implements vscode.Disposable {
         return current;
     }
 
-    private async handleCalibrationRefresh(
+    private async handleResultRefresh(
         session: PanelSession<PanelHandle>,
         message: CalibrationChangeEvent,
+        title: string | undefined,
     ): Promise<void> {
         if (!session.getActiveFilePaths().includes(message.filePath)
             || this.calibration.analysisRevision(message.filePath) !== message.analysisRevision) {
@@ -987,7 +997,7 @@ export class PanelController implements vscode.Disposable {
         const [result] = await this.analysis.analyzeFiles(
             [message.filePath],
             stftOptions,
-            this.progressTitle('progressApplyCalibration', 1),
+            title,
             undefined,
             false,
         );
@@ -1008,10 +1018,10 @@ export class PanelController implements vscode.Disposable {
     private async refreshStalePanelResults(session: PanelSession<PanelHandle>): Promise<void> {
         const stale = this.panelFactory.getResults(session.panel).filter((result) => !this.isLiveResult(result));
         for (const result of stale) {
-            await this.enqueueCalibrationRefresh(session, {
+            await this.enqueueResultRefresh(session, {
                 filePath: result.filePath,
                 analysisRevision: this.calibration.analysisRevision(result.filePath),
-            });
+            }, this.progressTitle('progressApplyCalibration', 1));
         }
     }
 
