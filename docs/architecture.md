@@ -297,6 +297,8 @@ flowchart LR
 
 比較台の「報告に」で、1 つのフォルダに 報告.csv、定義.json、`<レシピ名>.recipe.json`、図.png、図.csv を書き出す。報告.csv と 定義.json は言葉だけ（録音、条件、区間、基準、メモなど。列は [docs/plot-contracts.md](plot-contracts.md) の報告の行）で、解析の値の欄は持たない。図.png と 図.csv は、比較台に出ている図を図のサービスが書き出したもの（[figure-list.md](figure-list.md)）。Webview が中身を作り、`save-report-folder` でホストに渡す: VS Code は選んだフォルダの下にフォルダを作って書き、Web はフォルダ名の zip を 1 つダウンロードさせる。ホストは書き終えてから `save-file-result` で名前を返し、画面はそれを受けてから「保存しました」と言う（取り消しなら何も言わない）。定義.json には、録音の始めと終わりの 0.15 秒を比較が使わないことも書く（Recipe ファイルはそこを切らない）。また、比べた録音と基準の録音の校正（チャンネルごとの係数、単位、0 dB の基準値）を `calibrations` に書く。Recipe は校正を持たないので、これが無いと、受け取った人の値がアプリと違う。
 
+同じフォルダの `wavegaze-compare.json`（[compareManifest.ts](../src/webview/runtime/compare/compareManifest.ts)）は、スクリプトや AI エージェントが読む条件ファイル。名前と項目名は画面の言語で変わらない。録音は、開いたフォルダからのパスと、解析が読んだ中身の SHA-256（`contentId`）で名指す。ほかに、チャンネル、長さ、時間のオフセット、校正、0 dB の基準、基準の録音、区間、手順、図に出した手順、除いたイベント、図から外れた録音とその理由、アプリと wandas の版を書く。分からないものは `null`。値は、比較台が持っている各録音の scan の答え（`linesRead`）と表の言葉から写すだけで、このモジュールは数を作らない。項目を足すときは `version` の小数の側を、意味を変えたり消したりするときは整数の側を上げる。
+
 フォルダ表の「レシピをまとめて書き出す」（[batchBundle.ts](../src/shared/batch/batchBundle.ts)）も、同じ校正を targets.csv の factor、unit、reference の列に、校正したときのファイルの中身を content_id の列に書き、`run_recipe.py` が Recipe の前に `with_calibration` で与える（中身が変わったファイルはエラーにする）。校正の値は、ホストがフォルダ表の印と一緒に送る（`entry-probe-result`、`entry-calibration-changed`、`entry-calibration-mark` の `calibrated`）。.wdf が自分で持つ校正は、ファイルと一緒に渡るので列は空にする。README は、校正していない録音の名前と、Recipe に要る wandas の追加の部品（`run_recipe.py` の `EXTRAS`）を書く。
 
 ### 8. Figure（図の部品）と図のサービス

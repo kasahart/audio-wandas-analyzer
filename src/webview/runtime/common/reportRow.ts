@@ -38,6 +38,23 @@ export interface ReportRow {
     cells: readonly string[];
 }
 
+/** What the table tells the report. */
+export interface ReportRows {
+    /**
+     * A compared recording as the report writes it: its name, value on show, memo, channel, base and condition cells.
+     * `byGroup`: the comparison measures against the group though slot 0 holds a recording (its B switch). `against`:
+     * the recording whose base the comparison's figure has (the active one's; every line of the figure shares it).
+     */
+    reportRow(path: string, byGroup?: boolean, against?: string | null): ReportRow;
+    /** A recording's path below the opened folder, as tables name it. */
+    nameBelow(filePath: string): string;
+    /** The table's condition columns (the CSV's and the folders'), as the report heads them. */
+    conditionColumns(): string[];
+}
+
+/** The calibrations that apply to the rows' files and to their bases', each file once (null: not known yet). */
+export const calibrationsByFile = (rows: readonly ReportRow[]): Map<string, ReportRow['calibrations'][number]['channels']> => new Map(rows.flatMap(row => row.calibrations).map(item => [item.path, item.channels]));
+
 /**
  * A region as two cells, start and end in seconds; both empty for the whole file. To 10 ms, finer where the region
  * is so short its ends would read alike (to a tenth of its length, as secondsSpanText writes it).

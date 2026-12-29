@@ -10,6 +10,7 @@ import { recipeNodes, recipeSteps, withDefaults } from '../shared/recipe/recipeS
 import { getStrings } from '../shared/i18n/strings';
 import { excludedList, SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
 import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, reportRecipes, type ReportFile, type ReportInput } from '../webview/runtime/compare/compareReport';
+import { COMPARE_MANIFEST_NAME, localIsoTime, type ManifestInput } from '../webview/runtime/compare/compareManifest';
 import { reportCalibrated } from '../webview/runtime/compare/reportPage';
 import type { ReportRow } from '../webview/runtime/common/reportRow';
 
@@ -194,6 +195,66 @@ test('定義.json gives the calibration of every file compared and of its base, 
     assert.match(String(said.calibrationsSay), /not named is uncalibrated.*inFile.*null: not known/u);
     for (const note of Object.values(said.recipes as Record<string, string>)) assert.match(note, /it holds no calibration.*with_calibration/u);
     assert.doesNotMatch(JSON.stringify(reportDefinitions(reportInput()).recipes), /with_calibration/u, 'nothing is calibrated: nothing to give');
+});
+
+const scanned = (hash: string, over: object = {}): ManifestInput['lines'][number]['answer'] => ({
+    ok: true, wandasVersion: '0.17.0',
+    input: { id: hash, fs: 16000, channels: [0, 1], durationS: 3, unit: '', ref: 1, levelReferenceLabel: 'dBFS', calibrationStatus: 'uncalibrated', fullScale: true, channelCalibration: ['uncalibrated', 'uncalibrated'], sourceContentId: `sha256:${hash}`, ...over },
+});
+const manifestOf = (input: ReportInput, language: 'en' | 'ja' = 'en'): Record<string, unknown> =>
+    JSON.parse((reportFiles(input, getStrings(language)).files.find(file => file.name === COMPARE_MANIFEST_NAME) as { text: string }).text) as Record<string, unknown>;
+
+test('wavegaze-compare.json says the comparison for a program: the same in every language but for the other files\' names (#1396)', () => {
+    const pascal = { channelIndex: 1, source: 'embedded' as const, factor: 10, unit: 'Pa', referenceValue: 2e-5 };
+    const group = { kind: 'group' as const, group: { column: 'line', name: 'L1' }, channel: 2, filters: ['shift: night'], files: ['run1.wdf', 'run4.wav'] };
+    const row = (channel: number | null): ReportRow => ({ label: 'x', value: '', memo: 'private words', channel, calibrations: [{ path: '/d/a/run1.wdf', channels: [pascal] }], cells: [], base: group });
+    const calibrated = { unit: 'Pa', ref: 2e-5, levelReferenceLabel: 'dB SPL', fullScale: false, channelCalibration: ['uncalibrated', 'calibrated'] };
+    const input = reportInput({
+        slots: ['/d/other.wav', '/d/s.wav#ch1', '/d/s.wav#ch2', null], row: line => row(line.endsWith('#ch1') ? 1 : 2), stage: null, offsets: [{ path: '/d/s.wav', seconds: -0.25 }],
+        excluded: [{ trigger: 'node-3', path: '/d/s.wav', channel: 2, ids: [1, 4] }], figure: { dataId: 'd1', png: 'iVBORw0=', table: { header: ['Hz'], rows: [['1']] } },
+        manifest: {
+            appVersion: '1.2.3', nameOf: path => path.slice(3),
+            lines: [
+                { line: '/d/a/run1.wdf', base: true, answer: scanned('one', calibrated) }, { line: '/d/run4.wav', base: true, answer: { ok: false, reason: 'unreadable' }, leftOut: 'failed' },
+                { line: '/d/s.wav#ch1', base: false, answer: scanned('s') }, { line: '/d/s.wav#ch2', base: false, answer: scanned('s') },
+            ],
+        },
+    });
+    const said = manifestOf(input), rule = 'Fix: compareManifest() in src/webview/runtime/compare/compareManifest.ts';
+    const recordings = said['recordings'] as Array<Record<string, unknown>>;
+    assert.deepEqual(recordings.map(item => [item['role'], item['slot'], item['path'], item['channel'], item['contentId'], item['offsetS'], item['leftOutOfFigure']]), [
+        ['base', null, 'a/run1.wdf', 2, 'sha256:one', 0, null], ['base', null, 'run4.wav', 2, null, 0, 'failed'],
+        ['compared', 1, 's.wav', 1, 'sha256:s', -0.25, null], ['compared', 2, 's.wav', 2, 'sha256:s', -0.25, null],
+    ], `Rule: slot 0 is no part of a comparison against a group, and what is not known is null. ${rule}`);
+    assert.deepEqual(recordings[0]['calibration'], [{ channel: 2, calibrated: true, factor: 10, unit: 'Pa', reference: 2e-5, from: 'file' }], `Rule: the channel compared says its calibration, and whether the file holds it. ${rule}`);
+    assert.deepEqual(recordings[0]['level'], { unit: 'Pa', reference: 2e-5, label: 'dB SPL' });
+    assert.equal(recordings[1]['calibration'], null);
+    assert.deepEqual([recordings[2]['calibration'], recordings[2]['level']], [[{ channel: 1, calibrated: false }], { unit: 'FS', reference: 1, label: 'dBFS' }]);
+    assert.deepEqual(said['base'], { kind: 'group', channel: 2, column: 'line', name: 'L1', filters: ['shift: night'] });
+    assert.deepEqual([said['region'], said['skippedEndsS'], said['shownStep'], said['figureDataId'], said['appVersion'], said['wandasVersion']], [{ startS: 0.5, endS: 1.5, axis: 'shared' }, SKIPPED_ENDS_S, 'input', 'd1', '1.2.3', '0.17.0']);
+    assert.deepEqual(said['eventsLeftOut'], [{ step: 'node-3', path: 's.wav', channel: 2, eventIds: [1, 4] }]);
+    assert.ok((said['steps'] as Array<{ id: string }>).every(step => step.id));
+    // Every file it names is in the folder, and every other file of the folder is named.
+    const named = said['files'] as Record<string, unknown> & { recipes: Array<{ name: string }> };
+    const names = Object.values(named).flatMap(value => (Array.isArray(value) ? named.recipes.map(item => item.name) : value === null ? [] : [value]));
+    assert.deepEqual([...names, COMPARE_MANIFEST_NAME].sort(), reportFiles(input, strings).files.map(file => file.name).sort(), rule);
+    // Neither where the folder lies on this machine nor the user's memo goes into it.
+    assert.doesNotMatch(JSON.stringify(said), /\/d\/|private words/u);
+    const { files: inEnglish, ...rest } = said, { files: inJapanese, ...same } = manifestOf(input, 'ja');
+    assert.deepEqual(same, rest, `Rule: a program reads one file whatever the screen's language. ${rule}`);
+    assert.deepEqual(Object.keys(inJapanese as object), Object.keys(inEnglish as object));
+});
+
+test('wavegaze-compare.json against one recording, with nothing analysed yet: slot 0 is the base, its files say which Recipe to run, and the rest of the folder is as it was (#1396)', () => {
+    const manifest: ManifestInput = { appVersion: null, nameOf: path => path.slice(3), lines: [] };
+    const over = { slots: ['/d/run1.wav', '/d/run3.wav', null, null], region: { start: -1.5, end: 1 }, offsets: [{ path: '/d/run3.wav', seconds: -2 }], row: (line: string) => ({ ...reportInput().row('/d/run3.wav'), channel: line === '/d/run3.wav' ? 1 : null }) };
+    const said = manifestOf(reportInput({ ...over, manifest }));
+    assert.deepEqual((said['recordings'] as Array<Record<string, unknown>>).map(item => [item['role'], item['slot'], item['contentId'], item['level'], item['calibration']]), [['base', 0, null, null, null], ['compared', 1, null, null, null]]);
+    assert.deepEqual([said['wandasVersion'], said['appVersion'], said['shownStep'], said['base']], [null, null, null, { kind: 'recording', channel: null }]);
+    assert.deepEqual((said['files'] as { recipes: unknown }).recipes, [{ name: 'entry-scan.recipe.json', channel: null, run: false, open: true }, { name: 'entry-scan.from0.recipe.json', channel: null, run: true, open: false }]);
+    assert.deepEqual(reportFiles(reportInput({ ...over, manifest }), strings).files.slice(0, -1), reportFiles(reportInput(over), strings).files);
+    assert.match(localIsoTime(new Date(2026, 0, 2, 3, 4, 5)), /^2026-01-02T03:04:05[+-]\d\d:\d\d$/u);
+    assert.equal(Date.parse(localIsoTime(new Date(2026, 0, 2, 3, 4, 5))), new Date(2026, 0, 2, 3, 4, 5).getTime());
 });
 
 test('two channels of one file in two compared slots are two rows of the report, each its own channel (#1027)', () => {

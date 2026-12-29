@@ -4,14 +4,16 @@
  * calibration, the memos, and which files of the folder repeat the calculation (#1131). It stands alone (the figure is
  * in it), runs nothing and loads nothing. This module makes no number: every one is a word it is handed.
  */
+import type { ReadLine } from './compareManifest';
 import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
+import { COMPARE_MANIFEST_NAME } from './compareManifest';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 
 export type ReportPageStrings = Pick<UiStrings,
     | 'uiLocale' | 'entryColFile' | 'reportDefinitions' | 'entryBase' | 'dsSlotCompare' | 'reportMemo' | 'reportOffset' | 'stepRegion' | 'stepAll'
     | 'reportPage' | 'reportCsv' | 'reportPageNoResult' | 'reportPageRecordings' | 'reportPageOf' | 'reportPageSteps' | 'reportPageCalibration' | 'reportPageCalibrated' | 'stageConclusionUncalibrated'
-    | 'reportPageEnds' | 'reportPageExcluded' | 'reportPageFiles' | 'reportPageRecipe' | 'reportPageRecipeRun' | 'reportPageRecipeApp' | 'reportPageRecipeLacks' | 'reportPageFigure' | 'reportPageTable' | 'reportPageCsv' | 'reportPageDefinitions' | 'reportPageMade'>;
+    | 'reportPageEnds' | 'reportPageExcluded' | 'reportPageFiles' | 'reportPageRecipe' | 'reportPageRecipeRun' | 'reportPageRecipeApp' | 'reportPageRecipeLacks' | 'reportPageFigure' | 'reportPageTable' | 'reportPageCsv' | 'reportPageDefinitions' | 'reportPageManifest' | 'reportPageMade'>;
 
 /** What Compare says of the picture on show, in its own words, taken at the click. */
 export interface ReportResult {
@@ -31,6 +33,12 @@ export interface ReportLevels {
     sides: readonly Level[];
     /** The other compare slots' recordings: rows of the report, and not of the Δ. */
     slotted: readonly Level[];
+}
+
+/** What the report asks of the comparison on show. */
+export interface ReportSources extends ReportLevels {
+    /** Its recordings, each with its analysis' answer as it is when asked. */
+    lines(): ReadLine[];
 }
 
 /**
@@ -77,6 +85,7 @@ function fileWords(name: string, { files, runSuffix, offsets, excluded }: Report
         return [...(channel ? [`${channel}:`] : []), which, ...(offsets || excluded ? [fillTemplate(strings.reportPageRecipeLacks, { file: `${strings.reportDefinitions}.json` })] : [])].join(' ');
     }
     if (name.endsWith('.png')) return strings.reportPageFigure;
+    if (name === COMPARE_MANIFEST_NAME) return strings.reportPageManifest;
     if (name.endsWith('.json')) return strings.reportPageDefinitions;
     return name.startsWith(strings.reportCsv) ? strings.reportPageCsv : strings.reportPageTable;
 }
