@@ -154,4 +154,13 @@ test('a chip is held from its press to its release, also when the press takes th
     }
     await new Promise(done => { window.setTimeout(done, 5); });
     assert.equal(released, 3, 'what waited is drawn after each release');
+    // A button of the bar too, with the pointer and with Space (#1327).
+    const button = element.appendChild(document.createElement('button'));
+    const space = (type: string): void => { button.dispatchEvent(new window.KeyboardEvent(type, { key: ' ', bubbles: true })); };
+    for (const [press, end] of [[() => send('pointerdown', button), () => send('pointerup', button)], [() => space('keydown'), () => space('keyup')]]) {
+        press();
+        assert.equal(gripped(), true, `${why} (a button)`);
+        end();
+        assert.equal(gripped(), false, `${why} (a button let go)`);
+    }
 });
