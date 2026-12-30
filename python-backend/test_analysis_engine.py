@@ -327,14 +327,19 @@ def test_the_overview_of_a_long_recording_does_not_hold_it_again(monkeypatch: py
     monkeypatch.setattr(analysis_engine, "OVERVIEW_PART_SAMPLES", 1 << 17)
     frame = wd.from_numpy(np.zeros((2, 6_000_000), dtype=np.float32), sampling_rate=48_000).cache()
     compute_spectrogram(frame[:, :600_000], 256, 8_500, "hann")  # what wandas and SciPy keep from a first use
-    tracemalloc.start()
-    try:
-        compute_spectrogram(frame, 256, 8_500, "hann")
-        for _first, _samples in analysis_engine.sample_parts(frame):
-            pass
-        peak = tracemalloc.get_traced_memory()[1]
-    finally:
-        tracemalloc.stop()
+    peaks = []
+    # Twice, the lower one held: Python's own table of names (it doubles, 5 or 10 MB at once, when the names of all
+    # the tests loaded fill it) may grow during one of them, never during both.
+    for _again in range(2):
+        tracemalloc.start()
+        try:
+            compute_spectrogram(frame, 256, 8_500, "hann")
+            for _first, _samples in analysis_engine.sample_parts(frame):
+                pass
+            peaks.append(tracemalloc.get_traced_memory()[1])
+        finally:
+            tracemalloc.stop()
+    peak = min(peaks)
     assert peak < 24_000_000, (
         f"{peak / 1e6:.0f} MB for a 48 MB recording. Rule: the overview's memory follows the windows it reads, not the"
         " recording's length (issue #1219). Fix: _overview, sample_parts (services/analysis_engine.py)"

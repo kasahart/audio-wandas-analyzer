@@ -105,10 +105,24 @@ def test_the_drawn_spread_holds_every_recordings_extremes_and_is_thinned() -> No
     line = {"id": "c", "of": {"mean": keys}, "role": "compare1", "spread": True}
     picture = _draw(_figure(rows), _spec([[line]], keys))
     spread = picture["lanes"][0]["lines"][0]["spread"]
-    assert len(spread["xs"]) == len(spread["low"]) == len(spread["high"]) <= 402
+    assert len(spread["xs"]) == len(spread["low"]) == len(spread["high"]) <= 804
     assert max(spread["high"]) == 91.0 and min(spread["low"]) == min(rows[key].min() for key in keys)
     assert spread["xs"] == sorted(spread["xs"]) and spread["xs"][-1] == XS[-1]
     assert picture["lanes"][0]["range"]["y"][1] >= 91.0, "the axis takes the spread in"
+
+
+@pytest.mark.parametrize("log", [False, True])
+def test_every_point_lies_inside_the_band_as_drawn_at_its_own_place(log: bool) -> None:
+    low, high = np.sort(RNG.normal(0, 5, (2, XS.size)), axis=0)
+    high[[1001, 3001]] = 60.0
+    for width in (3, 200, 900):
+        (xs, lows), (_, highs) = (
+            edge.wire_points() for edge in drawn_spread(XS, low, high, (20.0, 20000.0), width, log)
+        )
+        across = np.log if log else np.asarray
+        at, drawn_at = across(XS), across(np.asarray(xs))
+        assert (np.interp(at, drawn_at, np.asarray(highs, float)) >= high - 1e-9).all()
+        assert (np.interp(at, drawn_at, np.asarray(lows, float)) <= low + 1e-9).all()
 
 
 @pytest.mark.parametrize("log", [False, True])

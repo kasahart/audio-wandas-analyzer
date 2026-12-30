@@ -1075,7 +1075,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // (A recording too large to keep has no event line: its notice stays in place of the counts.)
             // (The counts are the trigger step's own answer's: its events by number, as the scan describes them.)
             if (eventLines && !tooLarge) headline(strings.stageEventCounts.replace('{base}', allowed.length === 1 && coarse(allowed[0])?.events ? String(coarse(allowed[0])?.events?.length) : '—').replace('{compare}', comparePath && coarse(comparePath)?.events ? String(coarse(comparePath)?.events?.length) : '—'));
-            paintFigure({ signals: !imagesOnFigure && !eventLines && (picture ? isSignal(picture) : frameShown === INPUT_FRAME), images: imagesOnFigure, apart: apartOnFigure, settling: settles(steps.find(step => step.id === (heldStep?.id === id ? undefined : id))?.operation), ...(eventLines ? { events: { of: (path: string) => coarse(path)?.events?.map(event => ({ id: event.id, time: event.time })) ?? [], out: excluded } } : {}), tracks, comparePath, referencePath, allowed, unreadable, baseChannel: comparePath ? channelFor(comparePath) : null, channelOf: channelFor, gated, count: allBase.length, playable, aggregate, specFor, unplaced, levelOf, step: !held_ && linesOnFigure ? steps[shownIndex] : undefined, want,
+            paintFigure({ signals: !imagesOnFigure && !eventLines && (picture ? isSignal(picture) : frameShown === INPUT_FRAME), images: imagesOnFigure, apart: apartOnFigure, settling: settles(steps.find(step => step.id === (heldStep?.id === id ? undefined : id))?.operation), ...(eventLines ? { events: { of: (path: string) => coarse(path)?.events?.map(event => ({ id: event.id, time: event.time })) ?? [], out: excluded } } : {}), tracks, comparePath, referencePath, allowed, unreadable, baseChannel: comparePath ? channelFor(comparePath) : null, channelOf: channelFor, gated, count: allBase.length, playable, aggregate, spread, specFor, unplaced, levelOf, step: !held_ && linesOnFigure ? steps[shownIndex] : undefined, want,
                 left: files.filter(path => comesIn(path)).length, of: files.length });
         } else {
             // Nothing the Figure draws yet: the files on their way (how many are in), or why there is no picture (a
@@ -1124,7 +1124,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
      * one's key with the state and version the answer store gives it (answers/figureKeys.ts), its name and colour as the
      * legend has them, and the legend written from what the figure service counted (計算ア), never counted here.
      */
-    function paintFigure(at: { signals: boolean; images: boolean; apart: boolean; settling: boolean; events?: { of(path: string): ReadonlyArray<{ id: number; time: number }>; out(path: string): readonly number[] }; tracks: readonly StageTrack[]; comparePath: string | null; referencePath: string | null; allowed: readonly string[]; unreadable: readonly string[]; baseChannel: number | null; channelOf: (path: string) => number | null; gated: boolean; count: number; playable: (path: string) => Pick<LegendItem, 'path' | 'playing'>; aggregate: string; specFor: (path: string) => StageSpec; unplaced: (path: string) => StageSpec; levelOf: (path: string) => LevelInput | undefined; step?: RecipeStep | undefined; want(wanted: StageSpec, paths: readonly string[]): boolean;
+    function paintFigure(at: { signals: boolean; images: boolean; apart: boolean; settling: boolean; events?: { of(path: string): ReadonlyArray<{ id: number; time: number }>; out(path: string): readonly number[] }; tracks: readonly StageTrack[]; comparePath: string | null; referencePath: string | null; allowed: readonly string[]; unreadable: readonly string[]; baseChannel: number | null; channelOf: (path: string) => number | null; gated: boolean; count: number; spread: ReturnType<typeof spreadOfGroup>; playable: (path: string) => Pick<LegendItem, 'path' | 'playing'>; aggregate: string; specFor: (path: string) => StageSpec; unplaced: (path: string) => StageSpec; levelOf: (path: string) => LevelInput | undefined; step?: RecipeStep | undefined; want(wanted: StageSpec, paths: readonly string[]): boolean;
         /** How many recordings' answers are not in yet, of how many asked for. */ left: number; of: number }): void {
         const screen = overlayScreen;
         const { tracks, comparePath, allowed } = at;
@@ -1146,7 +1146,6 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             slotted: comparison.slots().slice(1).filter((path): path is string => !!path && path !== comparePath && !allowed.includes(path)).map(at.levelOf),
         };
         const trackOf = (path: string): StageTrack | undefined => tracks.find(track => track.key === path);
-        const spread = spreadOfGroup(state.spread, at.count, at.count + at.unreadable.length);
         const recordings: OverlayRecordings = {
             others: others.filter(track => role(track.key) === undefined).map(track => track.key),
             // Every recording of the base group (the table's left-out ones too: asked for above, or not askable), judged by the service.
@@ -1156,7 +1155,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             compare: [...(comparePath ? [comparePath] : []), ...slotted.map(track => track.key)],
             delta: withDiff,
             deltaSaid: said,
-            ...(!at.signals && !at.images && !at.apart && !at.events && spread ? { spread: spread.shown } : {}),
+            ...(at.spread ? { spread: at.spread.shown } : {}),
             // The Δ is of the compared recording, which is not always slot 1's (a tapped or held key, an empty slot 1).
             ...(comparePath && role(comparePath) ? { comparedSlot: role(comparePath) } : {}),
             ...(at.signals ? { signals: true } : {}),
