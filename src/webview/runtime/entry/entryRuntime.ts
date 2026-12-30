@@ -1276,8 +1276,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         focus.key = next;
         offerUndo([...gone], back, compared);
         rebuild();
-        // (It is not one passed by: a number given to the next brings back none taken out.)
-        if (compared) { picking.press(next, inTiles); picking.pin(); }
+        if (compared) picking.handOver(compared, next, inTiles);
     }
     /**
      * What was just taken out, over the foot of the table with 「元に戻す」: a press on 除外 meant for the row is taken
@@ -1619,7 +1618,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             closeUndo();
             if (!excluded.size) chosen.mode = 'all';
             rebuild();
-            picking.press(compared); picking.pin();
+            picking.takeBack(compared);
             focusList();
         },
         // Under a tile the button is the tile's: every row of the recording comes back (as every row of it went).
@@ -1921,8 +1920,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         tracksChanged: () => { if (chosen.tracksOnly) rebuild(); else renderIfOpen(); },
         trackRemoved: filePath => redraw.batch(() => {
             tracks.tried = null;
-            const [slot] = slotsOfFile(slots(), filePath);
-            if (slot !== undefined) setSlot(slot, null, false); else renderIfOpen();
+            // (Every slot its channels hold: with one left, it would still be compared, with no track.)
+            if (slotsOfFile(slots(), filePath).length) setSlots(withoutFile(slots(), filePath)); else renderIfOpen();
             // With 「比較中のみ」 on, the row leaves with its lane.
             if (chosen.tracksOnly) rebuild();
         }),

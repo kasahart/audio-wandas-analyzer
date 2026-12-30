@@ -160,6 +160,19 @@ test('the compared recording excluded: the next one is compared in its place, an
     await expect.poll(() => slots(page), { message: 'Rule: a recording taken out is not compared again by a number given to another. Fix: entryRuntime.ts excludeFocused()' }).toEqual([null, null, next, null]);
 });
 
+test('the compared recording excluded beside one compared already: its place is left empty, and both are back when that is undone', async ({ page }) => {
+    await openEntry(page, scanned!);
+    const [first, next] = [await keyOf(page, 0), await keyOf(page, 1)];
+    await name(page, first).click();
+    await row(page, next).locator('[data-action="entry-row-track"]').click();
+    await expect.poll(() => slots(page)).toEqual([null, first, next, null]);
+    await name(page, first).click();
+    await page.keyboard.press('Delete');
+    await expect.poll(() => slots(page), { message: 'Rule: nothing taken out of the list stays compared. Fix: src/webview/runtime/entry/entryCompared.ts handOver()' }).toEqual([null, null, next, null]);
+    await page.locator('[data-action="entry-undo-exclude"]').click();
+    await expect.poll(() => slots(page)).toEqual([null, first, next, null]);
+});
+
 for (const width of [1400, 900, 390]) {
     test(`at ${width} px one press changes what is compared in the table and among the tiles`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
@@ -173,3 +186,21 @@ for (const width of [1400, 900, 390]) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'nothing is wider than the page').toBeLessThanOrEqual(0);
     });
 }
+
+test('a recording taken off the tracks leaves every place its channels were compared in, and ＋ over the list adds it again', async ({ page }) => {
+    await openEntry(page, scanned!);
+    // Two rows of one recording: its two channels.
+    const [one, two] = [await keyOf(page, 0), await keyOf(page, 1)], file = one.replace(/#ch\d+$/u, '');
+    for (const key of [one, two]) await row(page, key).locator('[data-action="entry-row-track"]').click();
+    await expect.poll(() => slots(page)).toEqual([null, one, two, null]);
+    await page.evaluate(filePath => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: [{
+        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
+        channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
+    }] } })), file);
+    await page.locator('[data-action="remove-track"]').first().dispatchEvent('click');
+    await expect.poll(() => slots(page), { message: 'Rule: a recording taken off the tracks is compared in no place. Fix: entryRuntime.ts trackRemoved()' }).toEqual([null, null, null, null]);
+    // (So many recordings are asked about first.)
+    await page.locator('[data-action="entry-tracks-all"]').click();
+    await page.locator('[data-action="entry-tracks-all-go"]').click();
+    await expect.poll(async () => (await slots(page)).filter(key => key?.startsWith(file)).length, { message: `Rule: ＋ over the list adds every recording listed. ${FIX} addAll()` }).toBe(1);
+});

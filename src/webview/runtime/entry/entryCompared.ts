@@ -27,6 +27,8 @@ export function createEntryCompared(deps: EntryComparedDeps) {
     const { comparison } = deps, { slots } = comparison;
     let settling: { timer: ReturnType<typeof setTimeout>; run(): void } | null = null;
     /** Going through recordings, each takes the place of the one before: the place, the one there at the start, the last, and whether the keys only came to rest on that. */
+    /** What was compared before the one compared was taken out of the list and after it, to be taken back. */
+    let handed: { before: Slots; compared: number; after: string } | null = null;
     let passing: { slot: number; from: string | null; last: string; byKeys: boolean } | null = null;
     /**
      * New slots, kept for the next session; with `follow`, the tracks follow them: a slotted file is shown, a file
@@ -80,8 +82,31 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         if (settling) clearTimeout(settling.timer);
         settling = null;
     }
+    /** What was compared before a change taken back, and which of it was the one compared now. */
+    function restore(before: Slots, compared: number): void {
+        if (before.join('\n') !== slots().join('\n')) { set(before, true, compared); return; }
+        comparison.setCompared(compared);
+        deps.changed();
+    }
     return {
-        set, put, press, pin, cancel,
+        set, put, press, pin, cancel, restore,
+        /**
+         * The one compared, taken out of the list: `next` is compared in its place, or, with that one compared already
+         * (or the base), the place is left empty. It is not one passed by: a number given to the next brings back none taken out.
+         */
+        handOver(out: string, next: string | null, any: boolean): void {
+            const before = [...slots()], compared = comparison.compared();
+            press(next, any);
+            pin();
+            if (slots().includes(out)) set(withSlot(slots(), -1, out), true);
+            handed = { before, compared, after: slots().join('\n') };
+        },
+        /** It is back in the list: compared as it was, or, with others chosen since, in the place of the one compared now. */
+        takeBack(key: string | null): void {
+            if (key && handed?.after === slots().join('\n')) restore(handed.before, handed.compared); else press(key);
+            pin();
+            handed = null;
+        },
         /** ＋ or ×: the row is one more of what is compared, or no longer one. */
         toggle(key: string): void {
             const row = deps.rowOf(key);
@@ -104,12 +129,6 @@ export function createEntryCompared(deps: EntryComparedDeps) {
             // (Chosen by name: it is the base from now on, not the group B switched to.)
             comparison.setGroupBase(false);
             set(slots().map((own, slot) => (slot === 0 ? key : own === key ? before : own)), true);
-        },
-        /** What was compared before a change taken back, and which of it was the one compared now. */
-        restore(before: Slots, compared: number): void {
-            if (before.join('\n') !== slots().join('\n')) { set(before, true, compared); return; }
-            comparison.setCompared(compared);
-            deps.changed();
         },
         /** `run` (which compares the row the keys are on) once the keys have stopped. */
         settle(run: () => void): void {
