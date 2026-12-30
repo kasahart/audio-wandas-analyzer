@@ -20,14 +20,17 @@ import { createDeltaHeadline } from './deltaHeadline';
 import { createPictureFrame, type PictureGestures } from './pictureFrame';
 import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureTable, type FigureView, type FigureWords, type HeadlinePeak } from '../figure/index';
 
+/** A condition compared: its line, and its recordings by path (the ones no picture can be had of too). */
+export interface ComparedSet { readonly line: string; readonly members: readonly string[] }
+
 /** The recordings of one paint, by path, in the order the chart declares them. */
 export interface OverlayRecordings {
     /** The recordings on screen with no role, in display order. */
     others: readonly string[];
     /** The base's recordings (one recording, or a group, the table's order). */
     base: readonly string[];
-    /** The compared recording, then the other slots' recordings in slot order. */
-    compare: readonly string[];
+    /** The compared recording, then the other slots' recordings in slot order; a condition as its recordings (drawn each where nothing is overlaid, and of sounds and events). */
+    compare: ReadonlyArray<string | ComparedSet>;
     delta: boolean;
     /** Whether the largest Δ is said in words (a Δ is possible here), drawn or not. */
     deltaSaid?: boolean;
@@ -79,6 +82,8 @@ export interface OverlayPaint {
     failed?(path: string): string;
     /** The base's heading: its counts as the service made them (null while no picture of what is shown is in). */
     baseName(counts: OverlayCounts | null): string;
+    /** What is said after a condition's name: its counts as the service made them (null while no picture of what is shown is in). */
+    setWords?(counts: OverlayCounts | null): string;
     /** A line's colour and width (the recording it is of; null for the base's median and the Δ). */
     style(path: string | null, line: OverlayLineKind): { colour: string; width: number };
     /** Writes the legend: the base's heading and each recording's calibration word as the picture says them; how many memos it holds. */
@@ -188,6 +193,15 @@ const NAMED_MOST = 6;
 const sameRecordings = (a: OverlayRecordings, b: OverlayRecordings): boolean =>
     JSON.stringify([a.others, a.base, a.compare, a.comparedSlot]) === JSON.stringify([b.others, b.base, b.compare, b.comparedSlot]);
 
+/** A compared line by what the comparison names it: the recording, or the condition. */
+const lineName = (item: string | ComparedSet): string => (typeof item === 'string' ? item : item.line);
+
+/** The compared recordings where each is drawn as it is: a condition's one after another, each once and none that is of the base already. */
+const comparedEach = (of: OverlayRecordings): string[] => [...new Set(of.compare.flatMap(item => (typeof item === 'string' ? item : item.members.filter(path => !of.base.includes(path)))))];
+
+/** Whether a line id is one recording's of a compared condition, and the condition's line. */
+const setLineOf = (id: string): string | undefined => /^(compare\d+)\.\d+$/u.exec(id)?.[1];
+
 /** The Δ lane's share of the plots' height, as the old Δ pane under the overlay had it. */
 const DELTA_SHARE = 0.35;
 
@@ -240,12 +254,15 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         return seen && (!seen.waiting || seen.mapped) ? counted : null;
     };
     /** Whether a line is one recording of a base group, drawn beside the group's own line. */
-    const isMember = (line: string): boolean => !!recordings.spread && line !== OVERLAY_LINE.base && isBaseLine(line);
-    /** The base's counts by recording (its line's, as the service made them). */
-    const baseCounts = (members: FigureMembers | null): OverlayCounts | null => {
-        const lines = withoutBaseMembers(members?.lines ?? [], item => item.line).filter(item => isBaseLine(item.line));
+    const isMember = (line: string): boolean => !!recordings.spread && ((line !== OVERLAY_LINE.base && isBaseLine(line)) || setLineOf(line) !== undefined);
+    /** The counts of a line by recording, as the service made them. */
+    const countsOf = (lines: FigureMembers['lines']): OverlayCounts | null => {
         return lines.length ? { used: lines.flatMap(line => line.used).map(key => pathFor(key) ?? key), excluded: lines.flatMap(line => line.excluded).map(item => ({ path: pathFor(item.key) ?? item.key, reason: item.reason })) } : null;
     };
+    const baseCounts = (members: FigureMembers | null): OverlayCounts | null => countsOf(withoutBaseMembers(members?.lines ?? [], item => item.line).filter(item => isBaseLine(item.line)));
+    /** What is said after the name of a line that is a condition's: how many recordings its mean is of. */
+    const setWords = (members: FigureMembers | null, line: string | undefined): string =>
+        (line !== undefined && recordings.compare.some(item => typeof item !== 'string' && item.line === pathOfLine.get(line)) ? paint?.setWords?.(countsOf((members?.lines ?? []).filter(item => item.line === line))) ?? '' : '');
     /** A line's calibration word, as the picture says it (計算ア): an uncalibrated line on an axis named calibrated. */
     const wordOf = (members: FigureMembers | null, line: string): string =>
         (members?.calibration === 'calibrated' && members.lines.find(item => item.line === line)?.calibration === 'uncalibrated' ? deps.words.axisUncalibrated : '');
@@ -269,12 +286,12 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             // Sounds drawn a recording at a time say each their own calibration: no word of the group's.
             baseTitle: baseName(members) + (recordings.signals ? '' : wordOf(members, OVERLAY_LINE.base)),
             // A recording left out for its unit or reference, or failed, has no line: its name says so (the base's heading counts its own).
-            word: path => { const line = lineOfPath(path); return (line ? wordOf(members, line) : '') + leftOut(members, path); },
+            word: path => { const line = lineOfPath(path); return setWords(members, line) + (line ? wordOf(members, line) : '') + leftOut(members, path); },
         });
         deps.legendElement.dataset.memos = String(memos);
         const seen = figure.inspect();
         // How many recordings are drawn: the overlay's lines, or the images (a lane each).
-        deps.drawnAttribute.dataset.drawn = String(recordings.images ? seen.lanes.filter(lane => lane.image).length : recordings.apart ? seen.lanes.filter(lane => lane.lines.length).length : withoutBaseMembers(seen.lanes.find(lane => lane.id === OVERLAY_LANE)?.lines ?? [], line => line.id).length);
+        deps.drawnAttribute.dataset.drawn = String(recordings.images ? seen.lanes.filter(lane => lane.image).length : recordings.apart ? seen.lanes.filter(lane => lane.lines.length).length : withoutBaseMembers(seen.lanes.find(lane => lane.id === OVERLAY_LANE)?.lines ?? [], line => line.id).filter(line => setLineOf(line.id) === undefined).length);
         const first = recordings.images || recordings.apart ? seen.lanes[0]?.id ?? OVERLAY_LANE : OVERLAY_LANE;
         const part = (lane: string, axis: 'x' | 'y'): string => {
             const of = seen.lanes.find(item => item.id === lane)?.part?.[axis];
@@ -295,7 +312,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         // An event: its recording, its number (from 1) and where in the recording it was cut (the plot's time is from the trigger).
         const event = eventOfLine.get(line.id);
         if (event) return `${paint.name(event.path)} #${event.id + 1}${Number.isFinite(event.time) ? ` @ ${secondsText(event.time)}` : ''}`;
-        return path ? paint.name(path) + noteOf(path) : line.id;
+        return path ? paint.name(path) + setWords(counted, line.id) + noteOf(path) : line.id;
     };
     /** What stands beside a line in the plot: whose it is; nothing for the Δ (its headline names it) and for a trigger's events. */
     const besideLine = (line: FigureLineName): string | undefined => {
@@ -320,7 +337,9 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         }
         if (isMember(line.id)) {
             // (Fainter than the group's own line, read or not: the two are of one colour.)
-            const own = paint.style(path, 'member');
+            // (Of a compared condition: thin, in the condition's colour.)
+            const set = setLineOf(line.id);
+            const own = set === undefined ? paint.style(path, 'member') : { ...paint.style(pathOfLine.get(set) ?? path, 'compare'), width: 1 };
             return { ...own, colour: faded(own.colour, 0.55), ink: own.colour };
         }
         if (isBaseLine(line.id)) return paint.style(path, 'base');
@@ -415,6 +434,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 pathOfKey.set(entry.key, path);
                 return entry.key;
             };
+            // (Laid over one another as lines, a condition is one of them; anything else is drawn a recording at a time.)
+            const each = next.signals || next.images || next.apart || next.events ? comparedEach(next) : null;
             eventOfLine = new Map();
             const events = next.events;
             if (events) {
@@ -440,7 +461,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                     const lineOf = new Map<string, [string, string | undefined]>([
                         ...next.others.map((path, at): [string, [string, string | undefined]] => [path, [OVERLAY_LINE.other(at + 1), undefined]]),
                         ...next.base.map((path, at): [string, [string, string | undefined]] => [path, [OVERLAY_LINE.baseEach(at + 1), 'base']]),
-                        ...next.compare.map((path, at): [string, [string, string | undefined]] => [path, [OVERLAY_LINE.compare(at + 1), `compare${at + 1}`]]),
+                        ...(each ?? []).map((path, at): [string, [string, string | undefined]] => [path, [OVERLAY_LINE.compare(at + 1), `compare${at + 1}`]]),
                     ]);
                     for (const path of apart) { const of = lineOf.get(path); if (of) eventsOf(path, of[0], of[1]); }
                 } else {
@@ -451,7 +472,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                         const means = next.base.map(path => { const entry = nextPaint.keyOf(path); const key = entry.state === 'usable' ? eventKey(entry.key, 'mean') : entry.key; keys.set(key, { ...entry, key }); pathOfKey.set(key, path); return key; });
                         lines.push({ id: OVERLAY_LINE.base, of: { median: means }, role: 'base' });
                     }
-                    next.compare.forEach((path, at) => eventsOf(path, OVERLAY_LINE.compare(at + 1), `compare${at + 1}`));
+                    each?.forEach((path, at) => eventsOf(path, OVERLAY_LINE.compare(at + 1), `compare${at + 1}`));
                 }
                 deps.host.hidden = false;
                 figure ??= make();
@@ -470,7 +491,11 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             const base = next.base.map(keyFor);
             if (next.signals || next.images || next.apart || (next.spread && next.base.length > 1)) next.base.forEach((path, at) => pathOfLine.set(OVERLAY_LINE.baseEach(at + 1), path));
             else if (next.base.length === 1) pathOfLine.set(OVERLAY_LINE.base, next.base[0]);
-            const compare = next.compare.map((path, at) => { pathOfLine.set(OVERLAY_LINE.compare(at + 1), path); return keyFor(path); });
+            const compare = (each ?? next.compare).map((item, at): string | string[] => {
+                pathOfLine.set(OVERLAY_LINE.compare(at + 1), lineName(item));
+                if (typeof item === 'string') return keyFor(item);
+                return item.members.map((path, m) => { pathOfLine.set(OVERLAY_LINE.compareEach(at + 1, m + 1), path); return keyFor(path); });
+            });
             const inputs: CompareOverlayInputs = {
                 others,
                 base,
@@ -495,7 +520,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             sameLines = linesBefore === JSON.stringify([...pathOfLine]);
             figure.show(lastSpec, viewFor(lastSpec));
             if (next.deltaSaid && base.length && compare.length) {
-                const named = new Set([...base, compare[0]]);
+                const named = new Set([...base, ...compare.slice(0, 1).flat()]);
                 headline.show(compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.spread ? { spread: next.spread } : {}), ...(next.bandOf ? { bandOf: next.bandOf } : {}), ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) }), viewNow());
             } else headline.hide();
             written();

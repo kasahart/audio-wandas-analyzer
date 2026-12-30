@@ -14,6 +14,7 @@ export interface PeakTrack {
     sourceVersion: string | undefined;
     calibrationSignature: string | undefined;
 }
+// (A condition's recording need be no track: it names no version, and is kept under what the host has said of its file.)
 
 /** One track's channels (none: every channel) and the stretch of its file a region's peak is taken over. */
 export interface PeakOf {

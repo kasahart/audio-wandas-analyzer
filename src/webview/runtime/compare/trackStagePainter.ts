@@ -25,6 +25,8 @@ export interface StageTrack {
     filePath: string;
     color: string;
     input?: LevelInput;
+    /** The line is a condition (`key`): its recordings, and whether each could be read. */
+    members?: ReadonlyArray<{ key: string; read: boolean }>;
 }
 
 /** The mode's own elements: its root (controls, legend, the Figure's hosts) and the step bar in it. */
@@ -72,13 +74,13 @@ export function paintStageControls(dom: StageDom, view: { overlaid: boolean; ima
 }
 
 /** A base group too large to scan unasked: its button says how many recordings and about how long. */
-export function paintBaseGate(dom: StageDom, strings: Pick<UiStrings, 'entryMinutes' | 'entrySeconds' | 'stageBaseScan'>, gate: { gated: boolean; count: number; ms: number }): void {
+export function paintBaseGate(dom: StageDom, strings: Pick<UiStrings, 'entryMinutes' | 'entrySeconds' | 'stageBaseScan' | 'stageConditionsScan'>, gate: { gated: boolean; count: number; /** Conditions compared are among them. */ conditions?: boolean; ms: number }): void {
     dom.query<HTMLElement>('[data-stage-base-gate]').hidden = !gate.gated;
     dom.root.dataset.baseGate = gate.gated ? String(gate.count) : '';
     if (!gate.gated) return;
     const seconds = Math.ceil(gate.ms / 1000);
     const time = seconds >= 60 ? strings.entryMinutes.replace('{n}', String(Math.ceil(seconds / 60))) : strings.entrySeconds.replace('{n}', String(seconds));
-    dom.query<HTMLElement>('[data-action="stage-base-scan"]').textContent = strings.stageBaseScan.replace('{n}', String(gate.count)).replace('{time}', time);
+    dom.query<HTMLElement>('[data-action="stage-base-scan"]').textContent = (gate.conditions ? strings.stageConditionsScan : strings.stageBaseScan).replace('{n}', String(gate.count)).replace('{time}', time);
 }
 
 /** How a recording is named in the legend and the readout. */

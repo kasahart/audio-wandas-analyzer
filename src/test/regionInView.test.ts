@@ -5,16 +5,17 @@ import { LaneViewState } from '../webview/runtime/tracks/laneViewState';
 import { createRegionInView } from '../webview/runtime/tracks/regionInView';
 import { createPictureTouch } from '../webview/runtime/tracks/pictureTouch';
 import { getStrings } from '../shared/i18n/strings';
+import { conditionKey } from '../shared/dataset/conditions';
 import type { TrackId } from '../webview/runtime/common/types';
 
 /** Two recordings of 4 s, the second at `offset`; the tracks' time span is `span`, as the page would work it out. */
-function mount(offset = 0) {
+function mount(offset = 0, members: Array<{ key: string; read: boolean; seconds?: number }> = []) {
     const span = { startSec: 0, endSec: 8, spanSec: 8 };
     const none = (): void => undefined;
     const view = new LaneViewState({ scheduleRender: none, scheduleCursorRender: none, showTime: none, loopChanged: none });
     const comparison = createComparisonState();
     const records = new Map(['/a.wav', '/b.wav'].map((path, index) => [path, { id: path as unknown as TrackId, result: { durationSeconds: 4 }, runtime: { hidden: false, offsetSeconds: index ? offset : 0 } }]));
-    const region = createRegionInView({ view, comparison, tracks: { globalSpan: () => ({ ...span }), activeIds: () => [...records.values()].map(record => record.id), require: id => records.get(id)! }, recordOf: path => records.get(path), shown: none });
+    const region = createRegionInView({ view, comparison, tracks: { globalSpan: () => ({ ...span }), activeIds: () => [...records.values()].map(record => record.id), require: id => records.get(id)! }, recordOf: path => records.get(path), membersOf: () => members, shown: none });
     return { view, comparison, region, records, span };
 }
 
@@ -54,6 +55,18 @@ test('the comparison is computed over the part of the region the recording compa
     assert.deepEqual(region.reached({ start: 5, end: 6 }, '/a.wav'), { start: 5, end: 6 });
     records.get('/b.wav')!.runtime.hidden = true;
     assert.deepEqual(region.reached({ start: 2, end: 6 }, '/b.wav'), { start: 2, end: 4 });
+});
+
+test('a condition compared has the region as far as its longest recording that could be read, whatever else is compared', () => {
+    const rule = 'Rule: the region is computed as far as what is being compared has it (docs/display-rules/R06.md, 区間は一つ). Fix: reached in src/webview/runtime/tracks/regionInView.ts';
+    const condition = conditionKey('csv:plan', 'A'), wide = { start: 0, end: 20 };
+    const { region, comparison } = mount(0, [{ key: '/c1.wav', read: true, seconds: 6 }, { key: '/c2.wav', read: true, seconds: 10 }, { key: '/c3.wav', read: false, seconds: 15 }]);
+    comparison.setSlots([null, '/a.wav', condition, null]);
+    assert.deepEqual(region.reached({ start: 1, end: 8 }, condition), { start: 1, end: 8 }, rule);
+    assert.deepEqual(region.reached(wide, condition), { start: 0, end: 10 }, rule);
+    assert.deepEqual(region.reached(wide, '/a.wav'), { start: 0, end: 4 }, rule);
+    assert.deepEqual(region.reached({ start: 5, end: 8 }, '/a.wav'), { start: 5, end: 8 }, 'the recording does not reach it: the condition does');
+    assert.deepEqual(mount(0, [{ key: '/c1.wav', read: true }]).region.reached(wide, condition), wide, 'a length not known cuts nothing');
 });
 
 function touchable(touchPlays: boolean) {

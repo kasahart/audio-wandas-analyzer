@@ -37,12 +37,14 @@ export const reportFigure = (png: { dataId: string; dataUrl: string }, table: { 
 });
 
 export type ReportStrings = Pick<UiStrings,
-    | 'entryColFile' | 'entryColCondition' | 'entryBase' | 'entryBaseGroup' | 'reportCsv' | 'reportGroupFiles' | 'reportRegionStart' | 'reportRegionEnd' | 'reportOffset'
+    | 'reportCondition' | 'entryColFile' | 'entryColCondition' | 'entryBase' | 'entryBaseGroup' | 'reportCsv' | 'reportGroupFiles' | 'reportRegionStart' | 'reportRegionEnd' | 'reportOffset'
     | 'reportDefinitions' | 'reportMemo' | 'reportShownValue' | 'dsCh' | 'reportBaseDefinition' | 'reportFigure'> & ReportPageStrings;
 
 export interface ReportInput {
     /** The slots' rows (a channel row's key, a file of one channel its path, #1027): 0 the base (or null for a group), the rest the compared. */
     slots: readonly (string | null)[];
+    /** The conditions among the slots, by their key: each one's name and its recordings' rows. */
+    conditions?: ReadonlyMap<string, { name: string; members: readonly string[] }>;
     region: EntryRegion | null;
     recipe: RecipeDocument | null;
     recipeName: string;
@@ -77,6 +79,7 @@ export interface ReportInput {
 
 /** A base as one line: the slot-0 recording, or the group, its channel and the filters it was taken within. */
 export function baseDefinitionText(definition: BaseDefinition, strings: Pick<UiStrings, 'entryBase' | 'entryBaseGroup'>): string {
+    if (definition.kind === 'none') return '';
     const what = definition.kind === 'file' ? `${strings.entryBase} ${definition.file ?? ''}` : `${strings.entryBaseGroup} ${[definition.group?.column, definition.group?.name].filter(Boolean).join(' ')}`.trim();
     return [what, ...(definition.channel ? [`ch${definition.channel}`] : []), ...definition.filters].join(' · ');
 }
@@ -112,7 +115,12 @@ export function reportRecipe(recipe: RecipeDocument, region: EntryRegion | null,
 const laterBy = (input: Pick<ReportInput, 'offsets' | 'region'>): number => (input.offsets?.length && input.region && input.region.start < 0 ? -input.region.start : 0);
 const FROM_0 = '.from0';
 
-const compared = (input: Pick<ReportInput, 'slots'>): Array<{ slot: number; path: string }> => input.slots.flatMap((path, slot) => (path && slot ? [{ slot, path }] : []));
+/** The recordings compared: a slot's own, or, of a condition, each of its recordings under the condition's name. */
+export const comparedRows = (input: Pick<ReportInput, 'slots' | 'conditions'>): Array<{ slot: number; path: string; condition?: string }> => input.slots.flatMap((path, slot) => {
+    if (!path || !slot) return [];
+    const of = input.conditions?.get(path);
+    return of ? of.members.map(member => ({ slot, path: member, condition: of.name })) : [{ slot, path }];
+});
 
 /**
  * 報告.csv: one row for each recording compared. Text only (no analysis value): the recording, its conditions, the region compared,
@@ -120,14 +128,14 @@ const compared = (input: Pick<ReportInput, 'slots'>): Array<{ slot: number; path
  */
 export function reportCsv(input: ReportInput, strings: ReportStrings): string {
     const header = [
-        strings.entryColFile, ...input.columns.map((column, index) => column || strings.entryColCondition.replace('{n}', String(index + 1))),
+        ...(input.conditions?.size ? [strings.reportCondition] : []), strings.entryColFile, ...input.columns.map((column, index) => column || strings.entryColCondition.replace('{n}', String(index + 1))),
         strings.reportRegionStart, strings.reportRegionEnd, ...(input.offsets?.length ? [strings.reportOffset] : []), strings.reportGroupFiles,
         strings.dsCh, ...(input.selection ? [strings.reportShownValue.replace('{value}', () => input.selection?.value ?? '')] : []), strings.reportMemo, strings.reportBaseDefinition,
     ];
-    const lines = compared(input).map(({ path }) => {
+    const lines = comparedRows(input).map(({ path, condition }) => {
         const row = input.row(path);
         return [
-            row.label || baseName(fileOfKey(path)), ...input.columns.map((_, index) => row.cells[index] ?? ''), ...regionCells(input.region), ...(input.offsets?.length ? [String(offsetIn(input, path))] : []),
+            ...(input.conditions?.size ? [condition ?? ''] : []), row.label || baseName(fileOfKey(path)), ...input.columns.map((_, index) => row.cells[index] ?? ''), ...regionCells(input.region), ...(input.offsets?.length ? [String(offsetIn(input, path))] : []),
             row.base.files.join(';'), row.channel ? String(row.channel) : '', ...(input.selection ? [row.value] : []), row.memo, baseDefinitionText(row.base, strings),
         ];
     });
@@ -159,8 +167,8 @@ const calibrationNote = (input: ReportInput): string => (calibrationsIn(input).s
  * folder writes them: the ones entered in the app. A channel not named is uncalibrated; of a .wdf it has the calibration
  * the file holds, if it holds one, which whoever loads it gets with it (`inFile`). null: not known yet.
  */
-function calibrationsIn(input: Pick<ReportInput, 'slots' | 'row'>): Array<{ file: string; path: string; inFile?: true; channels: Array<Record<string, unknown>> | null }> {
-    return [...calibrationsByFile(compared(input).map(({ path }) => input.row(path)))].map(([path, channels]) => ({
+function calibrationsIn(input: Pick<ReportInput, 'slots' | 'conditions' | 'row'>): Array<{ file: string; path: string; inFile?: true; channels: Array<Record<string, unknown>> | null }> {
+    return [...calibrationsByFile(comparedRows(input).map(({ path }) => input.row(path)))].map(([path, channels]) => ({
         file: baseName(path), path, ...(path.toLowerCase().endsWith('.wdf') ? { inFile: true as const } : {}),
         channels: channels && channels.filter(item => item.source !== 'embedded').map(({ channelIndex, factor, unit, referenceValue }) => ({ channel: channelIndex + 1, factor, unit, reference: referenceValue })),
     }));
@@ -184,7 +192,7 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
         ...(input.excluded?.length ? { excludedEvents: input.excluded.map(item => ({ step: item.trigger, file: baseName(item.path), path: item.path, channel: item.channel, eventIds: [...item.ids] })) } : {}),
         calibrationsSay: "each file's calibration as entered in the app: factor, unit and level reference (0 dB) of a channel; a channel not named is uncalibrated, or of a file with inFile has what the file itself holds; channels null: not known when this was written",
         calibrations: calibrationsIn(input),
-        comparisons: compared(input).map(({ slot, path }) => { const row = input.row(path); return { slot, file: row.label, channel: row.channel, base: row.base }; }),
+        comparisons: comparedRows(input).map(({ slot, path, condition }) => { const row = input.row(path); return { slot, ...(condition === undefined ? {} : { condition }), file: row.label, channel: row.channel, base: row.base }; }),
     };
 }
 
@@ -194,22 +202,22 @@ function reportPage(input: ReportInput, result: ReportResult, files: readonly st
         result, files, columns: input.columns.map((column, index) => column || strings.entryColCondition.replace('{n}', String(index + 1))),
         runSuffix: `${FROM_0}.recipe.json`, now: input.now, png: input.figure?.png ?? null, region: input.region ? regionCells(input.region) : null, offsets: !!input.offsets?.length,
         excluded: (input.excluded ?? []).reduce((sum, item) => sum + item.ids.length, 0),
-        recordings: compared(input).map(({ slot, path }) => {
+        recordings: comparedRows(input).map(({ slot, path, condition }) => {
             const row = input.row(path);
             return {
-                slot, name: row.label || baseName(fileOfKey(path)), base: baseDefinitionText(row.base, strings), offsetS: offsetIn(input, path), memo: row.memo, cells: row.cells,
+                slot, ...(condition === undefined ? {} : { condition }), name: row.label || baseName(fileOfKey(path)), base: baseDefinitionText(row.base, strings), offsetS: offsetIn(input, path), memo: row.memo, cells: row.cells,
             };
         }),
     }, strings);
 }
 
 /** The chain compared as Recipe files: one, or one a channel where the slots compare different channels; each again for wandas where the region starts before 0. */
-export function reportRecipes(input: Pick<ReportInput, 'recipe' | 'recipeName' | 'slots' | 'row' | 'region' | 'offsets' | 'slotReference'>): Array<{ name: string; text: string }> {
+export function reportRecipes(input: Pick<ReportInput, 'recipe' | 'recipeName' | 'slots' | 'conditions' | 'row' | 'region' | 'offsets' | 'slotReference'>): Array<{ name: string; text: string }> {
     const files: Array<{ name: string; text: string }> = [];
     if (input.recipe) {
         // A compared channel row is that channel in wandas too: a channel step at the Recipe's head; slots of
         // different channels get one Recipe each (".ch2"), the channels together none.
-        const channels = [...new Set(compared(input).map(({ path }) => input.row(path).channel))];
+        const channels = [...new Set(comparedRows(input).map(({ path }) => input.row(path).channel))];
         // A chain that compares two channels names its own (withChannel leaves it as it is): one Recipe. One that
         // measures against the base slot takes a channel of each recording, the slots' rows'.
         const slotted = input.slotReference ?? [];

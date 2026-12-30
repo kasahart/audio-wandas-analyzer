@@ -98,6 +98,8 @@ export interface DatasetRow {
     folders: string[];
     /** What the file's header says of it, and whether the row's channel is calibrated (as the host says): read, never computed. */
     info?: FileInfo;
+    /** The line is a condition's, not a recording's (conditions.ts): how many recordings it has, whether they are listed under it, and the span of their values on show. */
+    condition?: { count: number; open: boolean; span: { low: number; high: number } | null };
 }
 
 /**
@@ -142,8 +144,8 @@ export function datasetRows(filePaths: readonly string[], rootPath: string, attr
 
 /** A value column: a numeric CSV column, or none (no CSV, or none of its columns is of numbers). The entry computes no value. */
 export type ValueId = `csv:${string}` | 'none';
-/** A grouping: a CSV column, a subfolder level, the channel, or none. */
-export type GroupId = `csv:${string}` | `folder:${number}` | 'ch' | 'none';
+/** A grouping: a CSV column, a subfolder level, the beginning of the file's name (before its first "_"), the channel, or none. */
+export type GroupId = `csv:${string}` | `folder:${number}` | 'prefix' | 'ch' | 'none';
 
 /** A row's number in a column of numbers: a CSV column's cell, or a file's information (its length, its sample rate). */
 export function valueOf(row: DatasetRow, value: ValueId | InfoId): number | null {
@@ -154,6 +156,7 @@ export function valueOf(row: DatasetRow, value: ValueId | InfoId): number | null
 export function groupOf(row: DatasetRow, group: GroupId): string {
     if (group === 'none') return '';
     if (group === 'ch') return String(row.ch);
+    if (group === 'prefix') return row.name.includes('_') ? row.name.slice(0, row.name.indexOf('_')) : '';
     if (group.startsWith('folder:')) return row.folders[Number(group.slice(7)) - 1] ?? '';
     return row.attributes?.[group.slice(4)]?.trim() ?? '';
 }
@@ -207,7 +210,7 @@ export interface DatasetView {
 }
 
 /** Text in natural order ("run9" before "run10"); one collator, as a sort compares 100,000 rows many times. */
-const natural = new Intl.Collator(undefined, { numeric: true }).compare;
+export const natural = new Intl.Collator(undefined, { numeric: true }).compare;
 
 /** The rows not excluded and through every filter, in their own order. */
 export function filteredRows(view: Pick<DatasetView, 'rows' | 'filters' | 'excluded'>): DatasetRow[] {

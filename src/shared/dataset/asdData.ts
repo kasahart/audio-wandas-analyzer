@@ -136,8 +136,14 @@ export function parseCSV(input: string, name = 'data.csv'): Dataset {
     if (field.length || record.length || closed) addRow(text.length);
     if (!rows.length) throw new CsvFaultError('csvFaultNoRows');
     const result = { name, columns, rows };
-    if (!profileColumns(result).some(profile => profile.numeric)) throw new CsvFaultError('csvFaultNoNumbers');
+    if (!profileColumns(result).some(profile => profile.numeric) && !namesConditions(result)) throw new CsvFaultError('csvFaultNoNumbers');
     return result;
+}
+
+/** Without a column of numbers a table can still say which condition each recording is of: a column of files and one of words. Values such as "1,5" are numbers written another way, not words. */
+function namesConditions({ columns, rows }: Dataset): boolean {
+    const files = columns.filter(column => AUDIO_COLUMN.test(column));
+    return files.length > 0 && columns.some(column => !files.includes(column) && rows.some(row => /[^\d\s.,+-]/.test(row[column] ?? '')));
 }
 
 /** Each column's values: numeric when at least one of them is a strict number. */

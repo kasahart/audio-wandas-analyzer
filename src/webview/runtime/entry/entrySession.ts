@@ -21,6 +21,10 @@ export interface StoredSession {
     filters?: DatasetFilter[];
     sort?: DatasetScreenView['sort'];
     baseGroup: string | null;
+    /** Compare 1's own group was chosen as the base. */
+    baseOwn?: boolean;
+    /** The user chose the grouping: its conditions are listed closed. */
+    groupPicked?: boolean;
     /** The table's small pictures were turned off. */
     pictures?: boolean;
     /** The distribution stands beside the tiles. */
@@ -57,6 +61,8 @@ export function readStoredSession(session: Record<string, unknown> | undefined, 
         excluded: items(session['excluded']).filter((key): key is string => typeof key === 'string'),
     };
     const stored: StoredSession = { baseGroup: typeof session['baseGroup'] === 'string' ? session['baseGroup'] : null, notes };
+    if (session['baseOwn'] === true) stored.baseOwn = true;
+    if (session['groupPicked'] === true) stored.groupPicked = true;
     if (typeof session['value'] === 'string') stored.value = session['value'] as ValueId;
     if (typeof session['group'] === 'string') stored.group = session['group'] as GroupId;
     if (Array.isArray(session['filters'])) stored.filters = (session['filters'] as unknown[]).map(readFilter).filter((filter): filter is DatasetFilter => filter !== null);

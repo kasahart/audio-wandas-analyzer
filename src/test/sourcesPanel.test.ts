@@ -19,7 +19,7 @@ function mount(options: { files?: string[]; chosen?: string[]; beside?: boolean;
     const panel = createSourcesPanel({
         window, document, strings, layout, selection,
         python: { pythonCommand: '/usr/bin/python3', status: 'normal', tooltip: 'Click' },
-        records: 'saves', samples: 'all', emptyMessage: undefined, ready: () => true,
+        records: 'saves', samples: 'all', emptyMessage: undefined, slots: () => [], ready: () => true,
         toolbarAction: action => { done.push(action); },
         openSamples: set => { done.push(`samples ${set}`); },
         pickCsv: () => { done.push('csv'); }, record: () => { done.push('record'); }, maximize: () => { done.push('maximized'); },

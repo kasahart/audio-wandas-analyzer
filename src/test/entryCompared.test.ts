@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createEntryCompared } from '../webview/runtime/entry/entryCompared';
 import { createComparisonState } from '../webview/state/comparison';
+import { conditionKey } from '../shared/dataset/conditions';
 import { fileOfKey, type DatasetRow } from '../shared/dataset/datasetTable';
 
 const RULE = 'Rule: nothing taken out of the list stays compared. Fix: src/webview/runtime/entry/entryCompared.ts handOver()';
@@ -10,7 +11,7 @@ const row = (key: string): DatasetRow => ({ key, filePath: fileOfKey(key), name:
 function setUp() {
     const comparison = createComparisonState(), tracks = new Set<string>();
     const picking = createEntryCompared({
-        comparison, rowOf: key => (key ? row(key) : null), changed: () => undefined, saveSlots: () => undefined, shownFiles: () => tracks,
+        comparison, rowOf: key => (key ? row(key) : null), changed: () => undefined, listed: () => null, saveSlots: () => undefined, shownFiles: () => tracks,
         setShown: (files, on) => { for (const file of files) if (on) tracks.add(file); else tracks.delete(file); },
     });
     return { comparison, tracks, picking };
@@ -39,4 +40,56 @@ test('a number given at the figure or the bar to the recording pressed last brin
     picking.put(2, '/b.wav', false);
     assert.deepEqual([...comparison.slots()], [null, '/a.wav', '/b.wav', null], 'Rule: 1, another, 2 is two recordings compared. Fix: src/webview/runtime/entry/entryCompared.ts put()');
     assert.deepEqual([...tracks].sort(), ['/a.wav', '/b.wav'], 'Rule: what is compared is shown. Fix: src/webview/runtime/entry/entryCompared.ts put()');
+});
+
+test('a number pressed before the keys came to rest on the row gives the first recording its place back, not the row they rested on before', () => {
+    const { comparison, tracks, picking } = setUp(), rule = 'Rule: 1, ↓, 2 is two recordings compared, however long ↓ took (#1422). Fix: src/webview/runtime/entry/entryCompared.ts put()';
+    picking.put(1, '/a.wav', true);
+    picking.press('/b.wav', false, true);
+    picking.settle('/c.wav', () => assert.fail('taken back by the number'));
+    picking.put(2, '/c.wav', true);
+    assert.deepEqual([...comparison.slots()], [null, '/a.wav', '/c.wav', null], rule);
+    assert.deepEqual([...tracks].sort(), ['/a.wav', '/c.wav'], rule);
+    // One pressed was meant: it stays compared.
+    picking.press('/d.wav');
+    picking.settle('/e.wav', () => undefined);
+    picking.put(3, '/e.wav', true);
+    assert.deepEqual([...comparison.slots()], [null, '/a.wav', '/d.wav', '/e.wav']);
+});
+
+test('conditions are compared as recordings are: one button takes in all but the base, and a condition made the base changes places with it', () => {
+    const [a, b, c] = ['a', 'b', 'c'].map(name => conditionKey('prefix', name)), comparison = createComparisonState();
+    const picking = createEntryCompared({ comparison, rowOf: key => (key ? row(key) : null), changed: () => undefined, listed: () => 'prefix', saveSlots: () => undefined, shownFiles: () => new Set(), setShown: () => undefined });
+    const slots = (): unknown[] => [comparison.baseGroup(), ...comparison.slots().slice(1)], fix = 'Fix: src/webview/runtime/entry/entryCompared.ts';
+    picking.press(b);
+    assert.deepEqual(slots(), [null, b, null, null], `Rule: no base is taken unasked. ${fix}`);
+    picking.makeBase(a);
+    picking.press(a);
+    assert.deepEqual(slots(), ['a', b, null, null], `Rule: the base is not compared with itself. ${fix} press()`);
+    picking.toggleConditions([a, b, c]);
+    assert.deepEqual(slots(), ['a', b, c, null], `Rule: all the listed ones but the base. ${fix} toggleConditions()`);
+    picking.makeBase(c);
+    assert.deepEqual(slots(), ['c', b, a, null], `Rule: the base there was is compared in its place. ${fix} makeBase()`);
+    picking.toggleConditions([a, b, c]);
+    assert.deepEqual(slots(), ['c', null, null, null]);
+    picking.makeBase(conditionKey('csv:other', 'a'));
+    assert.deepEqual(slots(), ['c', null, null, null], 'a condition of another grouping is no group of this one');
+    picking.put(1, c, true);
+    assert.deepEqual(slots(), [null, c, null, null], `Rule: the base given a number is compared, and the base is chosen again. ${fix} put()`);
+});
+
+test('a condition is never compared with itself: the base recording that took its place taken away, the base is chosen again', () => {
+    const a = conditionKey('prefix', 'a'), rule = 'Rule: what is compared is not its own base. Fix: src/webview/runtime/entry/entryCompared.ts set()';
+    for (const how of ['the field', 'the key 0'] as const) {
+        const comparison = createComparisonState();
+        const picking = createEntryCompared({ comparison, rowOf: key => (key ? row(key) : null), changed: () => undefined, listed: () => 'prefix', saveSlots: () => undefined, shownFiles: () => new Set(), setShown: () => undefined });
+        picking.makeBase(a);
+        picking.press('/b_1.wav');
+        if (how === 'the field') picking.makeBase('/b_1.wav');
+        else { picking.put(0, '/b_1.wav', true); picking.press(a); }
+        // (Compare's switch to a group's base reads the name while the recording is still the base.)
+        assert.deepEqual([comparison.baseGroup(), ...comparison.slots()], [null, '/b_1.wav', a, null, null], `${rule} (${how})`);
+        picking.put(0, null, true);
+        assert.deepEqual([comparison.baseGroup(), ...comparison.slots()], [null, null, a, null, null], `${rule} (${how})`);
+    }
 });
