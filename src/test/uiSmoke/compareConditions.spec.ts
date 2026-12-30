@@ -346,6 +346,24 @@ test('a recording listed under a set and under its condition: ↓ and ↑ go thr
     // (A recording's name is written whole beside its two halves.)
     const takes = ['planB_1.wav', 'planB_2.wav', 'planB_3.wav'].map(name => name + name);
     expect(gone, 'Rule: ↓ goes on from the line it is on, not from the first of that recording. Fix: moveFocus() in src/webview/runtime/entry/entryRuntime.ts').toEqual([...takes, 'orig', 'planA', 'planB', ...takes]);
+    // ＋ by the keyboard on the line under the set: the focus stays on that line.
+    const under = page.locator('[data-entry-rows] tr[data-in-set]').first();
+    await under.locator('.entry-nm').click();
+    await expect(under).toHaveClass(/is-focused/);
+    await under.locator('[data-action="entry-row-track"]').focus();
+    await page.keyboard.press('Space');
+    await expect.poll(async () => (await slots(page)).filter(key => key?.includes('planB_1'))).toHaveLength(0);
+    await expect(under, 'Rule: the focus is on the line operated on, by the pointer or the keyboard. Fix: withKey() in src/webview/runtime/entry/entryRuntime.ts').toHaveClass(/is-focused/);
+    await expect(page.locator('[data-entry-rows] tr.is-focused')).toHaveCount(1);
+    // Delete on a recording's own line goes on to the line after it there, not after it under the set; undone, the focus is back on it.
+    const rule = 'Rule: after Delete the focus is on the line beside. Fix: excludeFocused() in src/webview/runtime/entry/entryRuntime.ts', now = page.locator('[data-entry-rows] tr.is-focused');
+    const last = page.locator('[data-entry-rows] tr.entry-row:not([data-in-set])', { hasText: 'planB_3.wav' });
+    await last.locator('.entry-nm').click();
+    await page.keyboard.press('Delete');
+    await expect(now, rule).toContainText('planB_2.wav');
+    await expect(now, rule).not.toHaveAttribute('data-in-set', /./);
+    await page.locator('[data-action="entry-undo-exclude"]').click();
+    await expect(last, 'Rule: a recording taken back has the focus on its line again. Fix: entry-undo-exclude in src/webview/runtime/entry/entryRuntime.ts').toHaveClass(/is-focused/);
 });
 
 test('recordings ticked in the base field are the base together; one alone is the base by itself, and the base stays until some are', async ({ page }) => {
@@ -355,6 +373,12 @@ test('recordings ticked in the base field are the base together; one alone is th
     await base.selectOption('group:orig');
     await conditions(page).nth(1).locator('.entry-nm').click();
     await base.selectOption('pick');
+    // Another popover takes its place.
+    await page.locator('[data-action="entry-fadd"]').click();
+    await expect(page.locator('[data-entry-fsearch]'), 'Rule: one popover is open at a time, the last asked for. Fix: shutAll() in src/webview/runtime/entry/entryRuntime.ts').toBeVisible();
+    await expect(page.locator('[data-entry-bpick]')).toHaveCount(0);
+    await base.selectOption('pick');
+    await expect(page.locator('[data-entry-fsearch]')).toHaveCount(0);
     await expect(base, rule).toHaveValue('group:orig');
     await expect(go, 'the recordings of the base now are ticked').toHaveText(STR.dsBasePickGo.replace('{n}', '5'));
     for (const take of [3, 4, 5]) await box(`orig_${take}.wav`).uncheck();

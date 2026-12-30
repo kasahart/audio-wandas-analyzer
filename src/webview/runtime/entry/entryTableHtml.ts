@@ -81,9 +81,18 @@ export function rowWindow(scrollTop: number, clientHeight: number, lines: number
 /** The table's lines: its rows, or the conditions they make. */
 export const tableLines = (view: Pick<DatasetScreenView, 'rows' | 'lines'>): readonly DatasetRow[] => view.lines ?? view.rows;
 /** The one line the focus is on, a recording listed under a set being a line of its own too: that one, or, not listed there now, its first; -1: none. */
-export function focusedLine(lines: readonly DatasetRow[], key: string | null, inSet?: string): number {
+export function focusedLine(lines: ReadonlyArray<Pick<DatasetRow, 'key' | 'inSet'>>, key: string | null, inSet?: string): number {
     const at = lines.findIndex(line => line.key === key && line.inSet === inSet);
     return at < 0 ? lines.findIndex(line => line.key === key) : at;
+}
+/**
+ * What is picked after the entry at `at` goes: the next listed one that stays, at the end the one before. `listed` is
+ * what the view shows (tiles, or the table's lines), so the pick moves to what is beside on screen.
+ */
+export function neighbourOf<T extends { key: string }>(listed: readonly T[], at: number, gone: ReadonlySet<string>): T | null {
+    if (at < 0) return null;
+    const stays = (entry: T): boolean => !gone.has(entry.key);
+    return listed.slice(at + 1).find(stays) ?? listed.slice(0, at).reverse().find(stays) ?? null;
 }
 const conditionsOf = (view: Pick<DatasetScreenView, 'lines'>): DatasetRow[] => (view.lines ?? []).filter(line => line.condition);
 

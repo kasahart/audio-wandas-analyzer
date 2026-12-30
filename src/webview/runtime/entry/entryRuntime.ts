@@ -53,11 +53,11 @@ import { createEntryCompared } from './entryCompared';
 import { createEntryLines } from './entryLines';
 import { createEntrySets, createSetActions } from './entrySets';
 import { createBasePicker } from './entryBasePicker';
-import { createEntryUndo } from './entryUndo';
+import { createEntryUndo, type TakenOut } from './entryUndo';
 import { createEntryPools } from './entryPools';
 import { createEntryBaseField } from './entryBaseField';
 import { isCondition, setOf } from '../../../shared/dataset/conditions';
-import { closesEntryDialog, rowTaken, filterChipText, focusedLine, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
+import { closesEntryDialog, rowTaken, filterChipText, focusedLine, neighbourOf, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
 import { ENTRY_ROW_HEIGHT } from '../common/listSizes';
 import { writeKeptRows } from './keptRows';
 
@@ -119,16 +119,6 @@ export function tilesByGroup<T extends { group: string }>(tiles: readonly T[]): 
     }
     const order = [...gathered.keys()];
     return order.map((name, index) => ({ name, index })).sort((a, b) => compareGroupNames(a.name, b.name) || a.index - b.index).flatMap(entry => gathered.get(entry.name) ?? []);
-}
-
-/**
- * What is picked after the entry at `at` goes: the next listed one that stays, at the end the one before. `listed` is
- * what the view shows (tiles, or the table's rows), so the pick moves to what is beside on screen.
- */
-export function neighbourOf(listed: readonly { key: string }[], at: number, gone: ReadonlySet<string>): string | null {
-    if (at < 0) return null;
-    const stays = (entry: { key: string }): boolean => !gone.has(entry.key);
-    return (listed.slice(at + 1).find(stays) ?? listed.slice(0, at).reverse().find(stays))?.key ?? null;
 }
 
 /**
@@ -1032,7 +1022,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         return choice === 'filtered' ? visibleRows({ rows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, excluded }) : rows.filter(row => !excluded.has(row.key));
     }
     function openBatch(): void {
-        filterPop.close(); popovers.slotMenu = null; popovers.memoKey = null;
+        shutAll();
         popovers.batch = chosen.filters.length ? 'filtered' : 'all';
         renderPopovers();
     }
@@ -1090,7 +1080,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     });
     const baseField = createEntryBaseField({
         select: baseSelect, strings, comparison, base: entryBase, group: () => chosen.group, groupLabel, listsConditions: () => entryLines.grouping() !== null, pool: distributionPool, listed: () => shownRows, rowName: key => rowName(key),
-        sets: () => entrySets.keys(), makeBase: key => picking.makeBase(key), noRecording: () => setSlot(0, null), pick: () => basePicker.open(), changed: () => rebuild(), announce: message => deps.announce(message),
+        sets: () => entrySets.keys(), makeBase: key => picking.makeBase(key), noRecording: () => setSlot(0, null), pick: () => { shutAll(); basePicker.open(); }, changed: () => rebuild(), announce: message => deps.announce(message),
     });
     /** A line's row in the table's words: a channel row's key names that row (#1027), a path its slot's or first row. */
     function rowInfo(line: string): { label: string; value: string; memo: string } {
@@ -1279,18 +1269,18 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const gone = new Set(going.map(row => row.key));
         // The neighbour is the next of what is shown: a tile in the tile view (a recording's other channel may be
         // listed far from its tile when the rows are sorted by a value), a row in the table.
-        const listed: readonly { key: string; filePath: string }[] = inTiles ? tileRows().tiles : listedRows();
-        const next = neighbourOf(listed, listed.findIndex(item => (inTiles ? item.filePath === file : item.key === focus.key)), gone);
+        const listed: readonly { key: string; filePath: string; inSet?: string }[] = inTiles ? tileRows().tiles : listedRows();
+        const beside = neighbourOf(listed, inTiles ? listed.findIndex(item => item.filePath === file) : focusedLine(listed, focus.key, focus.inSet), gone), next = beside?.key ?? null;
         // The one compared gone, what comes after it is compared in its place, as with ↓, but it is not one passed by (undone, it is back there).
-        const back = focus.key, now = slots()[comparison.compared()] ?? '', compared = gone.has(now) ? now : null;
+        const back = { key: focus.key, inSet: focus.inSet }, now = slots()[comparison.compared()] ?? '', compared = gone.has(now) ? now : null;
         for (const key of gone) excluded.add(key);
-        focus.key = next;
+        Object.assign(focus, { key: next, inSet: beside?.inSet });
         offerUndo([...gone], back, compared);
         rebuild();
         picking.handOver(gone, next, inTiles);
     }
     const undoBar = createEntryUndo(query<HTMLElement>('[data-entry-undo]'), strings);
-    function offerUndo(keys: string[], focusBack: string | null, compared: string | null = null): void {
+    function offerUndo(keys: string[], focusBack: TakenOut['focus'], compared: string | null = null): void {
         // One channel's row of a file is named with its channel: the file's other rows are still there.
         undoBar.offer({ keys, focus: focusBack, compared }, keys.length === 1 ? rowName(keys[0]) : keys.length ? fileTitle(fileOfKey(keys[0])) : '');
     }
@@ -1484,8 +1474,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         screen, text, rows: () => rows.filter(row => !excluded.has(row.key)), renderPopovers, chosen: (of, name) => setActions.makeBase(name, of),
         now: () => { const base = slots()[0] ?? picking.baseCondition(); return !base ? [] : isCondition(base) ? entryLines.members(base).map(row => row.key) : [base]; },
     });
+    /** One popover is open at a time: whatever is, before another opens (a memo's text kept). */
+    const shutAll = (): void => { saveMemo(); filterPop.close(); basePicker.close(); popovers.slotMenu = popovers.memoKey = popovers.batch = null; };
     function openFilter(column: ColumnId, anchored: boolean): void {
-        popovers.slotMenu = null; popovers.memoKey = null;
+        shutAll();
         filterPop.open(column, anchored);
         renderPopovers();
     }
@@ -1547,16 +1539,17 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (note) memo.set(popovers.memoKey, note); else memo.delete(popovers.memoKey);
     }
     function openMemo(key: string): void {
-        filterPop.close(); popovers.slotMenu = null;
-        popovers.memoKey = key;
-        focus.key = key; focus.picked = true;
+        shutAll();
+        popovers.memoKey = focus.key = key; focus.picked = true;
         renderPopovers();
     }
 
     /** A row's button: its action on the row's key. */
     const withKey = (act: (key: string, target: HTMLElement) => void) => (target: HTMLElement): void => {
-        const key = target.getAttribute('data-key');
+        const key = target.getAttribute('data-key'), line = target.closest<HTMLElement>('tr[data-key]'), inSet = line?.dataset.inSet;
         if (key) act(key, target);
+        // (The focus is on the line pressed, that under a set or the recording's own.)
+        if (line && focus.key === key && focus.inSet !== inSet) { focus.inSet = inSet; render(); }
     };
     const actions: Record<string, (target: HTMLElement) => void> = {
         'entry-filters-clear': () => { choose({ mode: 'all', filters: [], tracksOnly: false }, true); query<HTMLElement>('[data-entry-table]').focus({ preventScroll: true }); },
@@ -1590,7 +1583,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-tracks-all-go': () => { askTracks(null); const listed = listedFiles(); const files = notShown(listed); if (files.length) showAll(listed, files); },
         'entry-tracks-all-cancel': () => askTracks(null),
         'entry-tracks-only': () => choose({ tracksOnly: !chosen.tracksOnly }, true),
-        'entry-row-slotmenu': withKey(key => { filterPop.close(); popovers.memoKey = null; popovers.slotMenu = popovers.slotMenu === key ? null : key; focusOn(key); redraw.after(renderPopovers); }),
+        'entry-row-slotmenu': withKey(key => { const other = popovers.slotMenu !== key; shutAll(); popovers.slotMenu = other ? key : null; focusOn(key); redraw.after(renderPopovers); }),
         'entry-row-slot': withKey((key, target) => { popovers.slotMenu = null; renderPopovers(); setSlot(Number(target.getAttribute('data-slot')), key); }),
         // A file's two channels side by side (#1027): its ch1 is the base, its ch2 Compare 1, each a line of its own.
         'entry-row-slot-pair': withKey(key => {
@@ -1611,17 +1604,17 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-memo-close': closeMemo,
         // Under a tile the button is the tile's, as Delete is: the recording goes (every row of it) and the tile
         // beside is picked. In the table it takes its own row and leaves the picked row alone.
-        'entry-row-exclude': withKey(key => {
+        'entry-row-exclude': withKey((key, target) => {
             if (popovers.slotMenu) { popovers.slotMenu = null; renderPopovers(); }
             // (The picked row's own: the pick goes on to its neighbour, as with Delete, and ▶ plays no recording taken out.)
-            if (deps.tileColumns?.() != null || (chosen.mode === 'all' && ((focus.picked && key === focus.key) || key === slots()[comparison.compared()]))) { focus.key = key; excludeFocused(); return; }
-            excluded.add(key); offerUndo([key], focus.key); rebuild(); picking.handOver(new Set([key]), null, false);
+            if (deps.tileColumns?.() != null || (chosen.mode === 'all' && ((focus.picked && key === focus.key) || key === slots()[comparison.compared()]))) { Object.assign(focus, { key, inSet: target.closest('tr')?.dataset.inSet }); excludeFocused(); return; }
+            excluded.add(key); offerUndo([key], { key: focus.key, inSet: focus.inSet }); rebuild(); picking.handOver(new Set([key]), null, false);
         }),
         'entry-undo-exclude': () => {
             const undoable = undoBar.now(); if (!undoable) return;
             const { keys, compared, focus: back } = undoable;
             for (const key of keys) excluded.delete(key);
-            focus.key = back;
+            Object.assign(focus, back);
             undoBar.close();
             if (!excluded.size) chosen.mode = 'all';
             rebuild();
@@ -1653,8 +1646,6 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const act = actions[name];
         if (action && action.tagName !== 'SELECT' && action.tagName !== 'INPUT' && act) {
             if (!(repeated && name === 'entry-row-track')) act(action);
-            const line = action.closest<HTMLElement>('tr[data-key]');
-            if (line && focus.key === action.dataset.key) focus.inSet = line.dataset.inSet;
             return;
         }
         if (target.closest('[data-entry-pop]')) return;

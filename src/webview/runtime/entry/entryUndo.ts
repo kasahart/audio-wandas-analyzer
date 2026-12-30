@@ -5,8 +5,8 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 
-/** The rows taken out, the row the keys were on, and the one compared among them. */
-export interface TakenOut { keys: string[]; focus: string | null; compared: string | null }
+/** The rows taken out, the line the keys were on (`inSet`: as listed under that set), and the one compared among them. */
+export interface TakenOut { keys: string[]; focus: { key: string | null; inSet?: string }; compared: string | null }
 
 /** How long it is offered. */
 const UNDO_SHOWN_MS = 10_000;
