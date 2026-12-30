@@ -93,6 +93,13 @@ test('a finding opens its comparison with its place marked and its number beside
         await page.mouse.up();
         await expect(strip(page).locator('.finding-value')).toHaveText(/✓ Same$/, { timeout: 60_000 });
 
+        // A track moved in time: the range is of the tracks' time, so another part of that recording is measured.
+        const moved = (offsetSeconds: number): Promise<void> => page.evaluate(seconds => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: 'offset', actions: [{ action: 'set-track-offset', trackIndex: 1, payload: { offsetSeconds: seconds } }] } })); }, offsetSeconds);
+        await moved(0.5);
+        await expect(strip(page).locator('.finding-value'), 'at a time offset it is not judged').toHaveText(/This screen −1[12]\.\d dB $/, { timeout: 30_000 });
+        await moved(0);
+        await expect(strip(page).locator('.finding-value')).toHaveText(/✓ Same$/, { timeout: 60_000 });
+
         await strip(page).locator('[data-verdict="unsure"]').click();
         await strip(page).locator('[data-finding-reason-text]').fill('too faint');
         await press(page, 'finding-reason-save');
