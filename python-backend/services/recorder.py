@@ -19,6 +19,7 @@ Windows.
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import json
 import math
@@ -119,8 +120,8 @@ def _hold(note: BinaryIO) -> bool:
 
 def _remove(path: Path) -> None:
     """Removes a take's file, trying again for a moment: Windows refuses while another program has it open (its ended
-    process, a virus scan). One held for longer stays, and the take is saved or dropped all the same:
-    ``remove_stale_raw_files`` removes it at a later Record."""
+    process, a virus scan). One held for longer stays, and the take is saved or dropped all the same: what is left in
+    the temporary folder goes at a later Record (``remove_stale_raw_files``)."""
     until = time.monotonic() + _LET_GO_SECONDS
     while True:
         try:
@@ -226,6 +227,9 @@ class _Note:
 
     def remove(self) -> None:
         try:
+            # Emptied first: a note that cannot be removed yet must not offer the take again.
+            with contextlib.suppress(OSError):
+                self.file.truncate(0)
             self.file.close()
         finally:
             _remove(self.path(self.raw))

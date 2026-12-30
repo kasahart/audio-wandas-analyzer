@@ -651,23 +651,28 @@ def test_a_dropped_take_goes_though_another_program_holds_its_file_a_moment_long
 
 
 @pytest.mark.parametrize("whose", ["own", "left"])
-def test_a_take_is_saved_though_its_raw_file_stays_held_and_is_not_offered_again(
-    whose: str, temporary: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("stay", [["f32"], ["f32", "json"]])
+def test_a_take_is_saved_though_its_files_stay_held_and_is_not_offered_again(
+    whose: str, stay: list[str], temporary: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(recorder_module, "_LET_GO_SECONDS", 0.1)
     recorder, take_id = _waiting_take(whose, temporary)
     [raw] = temporary.glob("*.f32")
-    held = _HeldFile(raw, monkeypatch)
+    held = [_HeldFile(raw.with_suffix(f".{suffix}"), monkeypatch) for suffix in stay]
     target = tmp_path / "rec.wav"
     try:
         assert recorder.stop(take_id, str(target), 10**9) == {"frames": RATE // 2, "overflows": 0}, (
             "Rule: a take that was saved is not told as failed. Fix: recorder.py _remove leaves a file held for long"
         )
+        assert recorder.left() == [], "Fix: recorder.py _Note.remove empties the note, which may stay as well"
+        assert all(file.refused for file in held), "the files could be removed at once: this test showed nothing"
     finally:
-        held.let_go()
+        for file in held:
+            file.let_go()
     assert sf.info(target).frames == RATE // 2
     assert recorder.left() == [], "Fix: recorder.py discard_raw removes the note though the raw file stays"
-    os.utime(raw, (0, 0))
+    for path in temporary.iterdir():
+        os.utime(path, (0, 0))
     assert recorder_module.remove_stale_raw_files() == 1, "the next Record removes what stayed"
     assert list(temporary.iterdir()) == []
 
