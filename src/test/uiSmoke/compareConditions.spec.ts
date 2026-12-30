@@ -5,7 +5,7 @@ import { conditionKey, setKey } from '../../shared/dataset/conditions';
 import { getStrings } from '../../shared/i18n/strings';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { answerProbe, backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
-import { bridgeComparison, RealBackend } from './realBackend';
+import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { setCondition, showView } from './viewSwitch';
 
 /**
@@ -342,6 +342,36 @@ test('the recordings a filter would leave are made one set: listed and compared 
     await conditions(page).first().locator('[data-action="entry-set-dissolve"]').click();
     await expect(names).toHaveText(['orig', 'planA', 'planB']);
     await expect(base.locator('option:checked'), 'Rule: with the set that was the base dissolved, the base is asked for.').toHaveText(STR.dsBaseAsk);
+});
+
+test('a recording listed under a set and under its own condition has its small picture on both lines, asked for once', async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page);
+    const stop = await bridgeComparison(page, backend!, recipe);
+    const tiles = bridgeTiles(page, backend!, { files: files!.map(file => file.filePath), notListed: STR.fileNotInSession });
+    const rule = 'Rule: every line of a recording has its picture (docs/display-rules/R04.md). Fix: src/webview/runtime/entry/entryRuntime.ts placeThumbs() and src/webview/runtime/common/rowThumbs.ts';
+    await page.locator('[data-action="entry-fadd"]').click();
+    await page.locator('[data-action="entry-fcol"]').selectOption('csv:plan');
+    for (const other of ['orig', 'planA']) await page.locator(`[data-entry-fvalue="${other}"]`).uncheck();
+    await page.locator('[data-action="entry-fset"]').click();
+    for (const at of [0, 3]) await conditions(page).nth(at).locator('[data-action="entry-condition-open"]').click();
+    await expect(recordings(page).locator('.entry-nm')).toContainText(['planB_1.wav', 'planB_2.wav', 'planB_3.wav', 'planB_1.wav', 'planB_2.wav', 'planB_3.wav']);
+    // Each line's file, and the files of the drawn pictures that stand on it.
+    const drawn = (): Promise<string[][]> => page.evaluate(() => {
+        const pictures = [...document.querySelectorAll<HTMLElement>('.entry-thumb.is-drawn')].map(host => ({ key: host.dataset.key!, box: host.getBoundingClientRect() }));
+        return [...document.querySelectorAll<HTMLElement>('[data-entry-rows] tr.entry-row:not(.is-condition)')].map(line => {
+            const { top, bottom } = line.getBoundingClientRect();
+            return [line.dataset.key!, ...pictures.filter(({ box }) => (box.top + box.bottom) / 2 > top && (box.top + box.bottom) / 2 < bottom).map(({ key }) => key)];
+        });
+    });
+    await expect.poll(async () => (await drawn()).map(([line, ...on]) => on.length === 1 && on[0] === line), { message: rule, timeout: 60_000 }).toEqual(Array(6).fill(true));
+    expect(new Set(tiles.asked).size, 'Rule: a recording on two lines is read once. Fix: src/webview/runtime/common/rowThumbs.ts show()').toBe(tiles.asked.length);
+    // The set closed: its lines' pictures go, the others stay.
+    await conditions(page).first().locator('[data-action="entry-condition-open"]').click();
+    await expect(page.locator('.entry-thumb')).toHaveCount(3);
+    await expect.poll(async () => (await drawn()).map(([line, ...on]) => on.length === 1 && on[0] === line), { message: rule }).toEqual(Array(3).fill(true));
+    await tiles.stop();
+    expect(await stop(), 'the backend refused no request').toEqual([]);
 });
 
 test('a recording listed only under a set is taken out by Delete; a set dissolved while a recording stands over it as the base does not come back as it', async ({ page }) => {

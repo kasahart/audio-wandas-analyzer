@@ -950,7 +950,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         picturesFit = fit;
         render();
     }
-    /** The elements the rows' pictures are drawn in, by row: laid over the pictures' column, so a row drawn again keeps its picture. */
+    /** The elements the rows' pictures are drawn in, by line of the table: laid over the pictures' column, so a row drawn again keeps its picture. */
     const thumbHosts = new Map<string, HTMLElement>();
     let thumbsRest: number | undefined;
     /**
@@ -971,20 +971,22 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const row = lines[index];
             // (A condition's own line is no recording: no picture is its.)
             if (row.condition) continue;
-            keep.add(row.key);
-            let host = thumbHosts.get(row.key);
+            // A recording under a set the user made has a line there and one of its own: a place on each.
+            const line = row.inSet === undefined ? row.key : `${row.inSet}\u0000${row.key}`;
+            keep.add(line);
+            let host = thumbHosts.get(line);
             if (!host) {
                 host = document.createElement('div');
                 host.className = 'entry-thumb';
                 host.dataset.key = row.key;
                 host.dataset.filePath = row.filePath;
-                thumbHosts.set(row.key, host);
+                thumbHosts.set(line, host);
                 thumbsLayer.append(host);
             }
             const top = `${headHeight + index * ROW_HEIGHT + Math.floor((ROW_HEIGHT - THUMB.height) / 2)}px`, left = `${headCell?.offsetLeft ?? 0}px`;
             if (host.style.top !== top) host.style.top = top;
             if (host.style.left !== left) host.style.left = left;
-            items.push({ row: { key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), seconds: headers.info.get(row.filePath)?.durationS }, host });
+            items.push({ row: { key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), seconds: headers.info.get(row.filePath)?.durationS }, line, host });
         }
         for (const [key, host] of [...thumbHosts]) if (!keep.has(key)) { host.remove(); thumbHosts.delete(key); }
         // The distribution on its own: its pictures are what was gone to, so all it shows are asked for (as the tiles are).
