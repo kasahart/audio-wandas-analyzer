@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
 import pytest
 import soundfile as sf
+import wandas as wd
 
 from services.analysis_engine import AnalysisEngine
 from services.analysis_service import AnalysisService
@@ -38,9 +40,20 @@ def test_the_first_preset_is_the_entry_recipe_and_every_preset_slices_before_it_
         recipe = item["recipe"]
         operations = [node["operation"] for node in recipe["nodes"]]
         assert [i["name"] for i in recipe["inputs"]] == ["signal"]
+        # The region is the sound's, as recorded: nothing comes before the slice.
+        assert operations.index("wandas.frame.time_slice") == 0, item["id"]
         assert operations.count("wandas.frame.time_slice") == 1, item["id"]
-        # The region is the sound's: only filters come before the slice.
-        assert all(op.endswith("_filter") for op in operations[: operations.index("wandas.frame.time_slice")])
+
+
+def test_no_preset_takes_a_part_of_the_recording_away() -> None:
+    filters = {
+        item["id"]: [node["operation"] for node in item["recipe"]["nodes"] if node["operation"].endswith("_filter")]
+        for item in presets()
+    }
+    assert filters == dict.fromkeys(EXPECTED, []), (
+        "Rule: a preset shows what was recorded, at every frequency; a filter is the user's to add"
+        " (see docs/design-spec.md D04). Fix: python-backend/services/recipe_presets.py (--write)"
+    )
 
 
 def _scan(service: AnalysisService, path: str, recipe: dict, **payload: object) -> dict:
@@ -50,6 +63,32 @@ def _scan(service: AnalysisService, path: str, recipe: dict, **payload: object) 
     result = dispatch(request, service)
     assert first_violation(DEFINITIONS["ScanResult"], result) is None
     return result
+
+
+#: The chain Compare started with up to version 0.5.0, as people have it saved: never regenerated.
+SAVED_WITH_FILTER = Path(__file__).parents[1] / "src" / "test" / "fixtures" / "filteredSpectrum.recipe.json"
+
+
+def test_a_sound_below_20_hz_keeps_its_level_and_a_saved_recipe_with_the_filter_its_values(tmp_path: Path) -> None:
+    rate, amplitude = 1024, 0.08
+    # 6 Hz is on a bin of the 1024-point FFT at this rate, so its level is the sine's amplitude.
+    sway = amplitude * np.sin(2 * np.pi * 6 * np.arange(rate * 10) / rate)
+    path = str(tmp_path / "sway.wav")
+    sf.write(path, sway, rate, subtype="DOUBLE")
+    service = AnalysisService(AnalysisEngine())
+
+    def values(recipe: dict) -> tuple[np.ndarray, np.ndarray]:
+        kept = STORE.get(_scan(service, path, recipe, region={"start": 1.0, "end": 9.0})["stage"]["data"])
+        assert kept is not None
+        return np.asarray(kept.xs), np.ravel(kept.values)
+
+    hz, shown = values(PRESETS["spectrum"]())
+    assert shown[hz == 6.0] == pytest.approx(20 * np.log10(amplitude), abs=0.01)
+
+    _, filtered = values(json.loads(SAVED_WITH_FILTER.read_text()))
+    by_wandas = wd.read(path).high_pass_filter(20.0).trim(start=1.0, end=9.0).welch(n_fft=1024)
+    np.testing.assert_allclose(filtered, np.ravel(by_wandas.dB), atol=1e-6)
+    assert filtered[hz == 6.0] < -80
 
 
 @pytest.mark.parametrize("rate", [16000, 48000])

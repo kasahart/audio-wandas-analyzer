@@ -183,20 +183,12 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         // Each step's chip names its wandas operation in its hint, in every language (its label is the page's own words).
         const chips = () => bar.locator('.step-chip:not([data-step-input]) .step-body').evaluateAll(bodies => bodies.map(body => body.getAttribute('data-hint') ?? ''));
         let before, spectrum;
-        await step('add a step in the step bar', 'added lowpass_filter after the first step from its …, moved it Earlier, then pressed the chain\'s last chip',
+        await step('add a step in the step bar', 'added lowpass_filter from ＋, which puts it before the average spectrum, then pressed the chain\'s last chip',
             'the step bar, src/webview/runtime/steps/stepBar.ts and stepMenu.ts, and the comparison\'s scan of the chain (compare-scan)', async () => {
                 before = await chips();
-                // What is done to a step is in its …: a step after it, and Earlier.
-                const tool = async (chip, action) => {
-                    const button = page.locator(`[data-step-form="${await chip.getAttribute('data-step-id')}"] [data-action="${action}"]`);
-                    if (!await button.count()) await chip.locator('[data-action="step-settings"]').click();
-                    await button.click();
-                };
-                await tool(bar.locator('.step-chip:not([data-step-input])').first(), 'step-insert');
+                // After a spectrum, ＋ lists what takes a sound under the earlier place it goes in.
+                await bar.locator('[data-action="step-add"]').click();
                 await bar.locator('[data-action="step-add-op"][data-op="wandas.audio.lowpass_filter"]').click();
-                const added = bar.locator('.step-chip.is-current').filter({ has: page.locator('.step-body[data-hint*="lowpass_filter"]') });
-                await added.waitFor();
-                await tool(added, 'step-earlier');
                 await bar.locator('.step-chip:not([data-step-input])').first().locator('.step-body[data-hint*="lowpass_filter"]').waitFor();
                 const after = await chips();
                 assert.equal(after.length, before.length + 1, 'one step more on the bar');

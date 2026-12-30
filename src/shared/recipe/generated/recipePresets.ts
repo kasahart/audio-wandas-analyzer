@@ -23,27 +23,10 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
             "nodes": [
                 {
                     "id": "node-0",
-                    "operation": "wandas.audio.highpass_filter",
-                    "version": 2,
-                    "inputs": [
-                        "input-0"
-                    ],
-                    "params": {
-                        "$type": "map",
-                        "entries": [
-                            [
-                                "cutoff",
-                                20.0
-                            ]
-                        ]
-                    }
-                },
-                {
-                    "id": "node-1",
                     "operation": "wandas.frame.time_slice",
                     "version": 2,
                     "inputs": [
-                        "node-0"
+                        "input-0"
                     ],
                     "params": {
                         "$type": "map",
@@ -60,11 +43,11 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
                     }
                 },
                 {
-                    "id": "node-2",
+                    "id": "node-1",
                     "operation": "wandas.audio.welch",
                     "version": 3,
                     "inputs": [
-                        "node-1"
+                        "node-0"
                     ],
                     "params": {
                         "$type": "map",
@@ -77,7 +60,7 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
                     }
                 }
             ],
-            "output": "node-2"
+            "output": "node-1"
         }
     },
     {
@@ -95,27 +78,10 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
             "nodes": [
                 {
                     "id": "node-0",
-                    "operation": "wandas.audio.highpass_filter",
-                    "version": 2,
-                    "inputs": [
-                        "input-0"
-                    ],
-                    "params": {
-                        "$type": "map",
-                        "entries": [
-                            [
-                                "cutoff",
-                                20.0
-                            ]
-                        ]
-                    }
-                },
-                {
-                    "id": "node-1",
                     "operation": "wandas.frame.time_slice",
                     "version": 2,
                     "inputs": [
-                        "node-0"
+                        "input-0"
                     ],
                     "params": {
                         "$type": "map",
@@ -132,11 +98,11 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
                     }
                 },
                 {
-                    "id": "node-2",
+                    "id": "node-1",
                     "operation": "wandas.audio.a_weighting",
                     "version": 2,
                     "inputs": [
-                        "node-1"
+                        "node-0"
                     ],
                     "params": {
                         "$type": "map",
@@ -144,11 +110,11 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
                     }
                 },
                 {
-                    "id": "node-3",
+                    "id": "node-2",
                     "operation": "wandas.audio.noct_spectrum",
                     "version": 1,
                     "inputs": [
-                        "node-2"
+                        "node-1"
                     ],
                     "params": {
                         "$type": "map",
@@ -169,7 +135,7 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
                     }
                 }
             ],
-            "output": "node-3"
+            "output": "node-2"
         }
     },
     {
@@ -187,27 +153,10 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
             "nodes": [
                 {
                     "id": "node-0",
-                    "operation": "wandas.audio.highpass_filter",
-                    "version": 2,
-                    "inputs": [
-                        "input-0"
-                    ],
-                    "params": {
-                        "$type": "map",
-                        "entries": [
-                            [
-                                "cutoff",
-                                20.0
-                            ]
-                        ]
-                    }
-                },
-                {
-                    "id": "node-1",
                     "operation": "wandas.frame.time_slice",
                     "version": 2,
                     "inputs": [
-                        "node-0"
+                        "input-0"
                     ],
                     "params": {
                         "$type": "map",
@@ -224,11 +173,11 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
                     }
                 },
                 {
-                    "id": "node-2",
+                    "id": "node-1",
                     "operation": "wandas.audio.stft",
                     "version": 2,
                     "inputs": [
-                        "node-1"
+                        "node-0"
                     ],
                     "params": {
                         "$type": "map",
@@ -236,7 +185,7 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
                     }
                 }
             ],
-            "output": "node-2"
+            "output": "node-1"
         }
     },
     {
@@ -254,27 +203,10 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
             "nodes": [
                 {
                     "id": "node-0",
-                    "operation": "wandas.audio.highpass_filter",
-                    "version": 2,
-                    "inputs": [
-                        "input-0"
-                    ],
-                    "params": {
-                        "$type": "map",
-                        "entries": [
-                            [
-                                "cutoff",
-                                20.0
-                            ]
-                        ]
-                    }
-                },
-                {
-                    "id": "node-1",
                     "operation": "wandas.frame.time_slice",
                     "version": 2,
                     "inputs": [
-                        "node-0"
+                        "input-0"
                     ],
                     "params": {
                         "$type": "map",
@@ -291,11 +223,11 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
                     }
                 },
                 {
-                    "id": "node-2",
+                    "id": "node-1",
                     "operation": "wandas.audio.a_weighting",
                     "version": 2,
                     "inputs": [
-                        "node-1"
+                        "node-0"
                     ],
                     "params": {
                         "$type": "map",
@@ -303,11 +235,11 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
                     }
                 },
                 {
-                    "id": "node-3",
+                    "id": "node-2",
                     "operation": "wandas.audio.rms_trend",
                     "version": 3,
                     "inputs": [
-                        "node-2"
+                        "node-1"
                     ],
                     "params": {
                         "$type": "map",
@@ -320,7 +252,7 @@ export const RECIPE_PRESETS: readonly RecipePreset[] = [
                     }
                 }
             ],
-            "output": "node-3"
+            "output": "node-2"
         }
     },
     {

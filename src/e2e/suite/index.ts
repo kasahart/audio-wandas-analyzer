@@ -538,18 +538,17 @@ export async function run(): Promise<void> {
                     assert.equal(shown.renderedUi?.comparison?.stage, id, `step ${id} is not on show: ${JSON.stringify(shown.renderedUi?.comparison)}`);
                     return shown.renderedUi?.comparison;
                 };
-                // 「この後に手順を足す」 in the … of the step before the region adds each HPSS step there (node-3, then node-4 between the region and it).
+                // ＋ after the average spectrum offers what takes a sound in an earlier place: each HPSS step goes in before the spectrum (node-2, then node-3).
                 for (const operation of ['wandas.audio.hpss_harmonic', 'wandas.audio.hpss_percussive']) {
                     await postActionsAndWait(`hpss-add-${operation}-${Date.now()}`, [
-                        click('.track-stage-bar [data-action="step-settings"][data-step="node-0"]'),
-                        click('.track-stage-bar [data-action="step-insert"][data-after="node-1"]'),
+                        click('.track-stage-bar [data-action="step-add"]'),
                         click(`.track-stage-bar .step-menu-item[data-op="${operation}"]`),
                     ]);
                 }
                 // The whole recording, before any step (a region over all of it has no chip).
                 const whole = await showStep('node-input');
-                const harmonic = await showStep('node-3');
-                const percussive = await showStep('node-4');
+                const harmonic = await showStep('node-2');
+                const percussive = await showStep('node-3');
                 for (const [name, comparison] of [['harmonic', harmonic], ['percussive', percussive]] as const) {
                     assert.equal(comparison?.invalidSteps, 0, `${name}: a step failed: ${JSON.stringify(comparison)}`);
                     assert.equal(comparison?.frame, 'ChannelFrame');
@@ -589,7 +588,7 @@ export async function run(): Promise<void> {
                     click(`.track-stage-bar .step-menu-item[data-op="${operation}"]`),
                 ]);
                 // The chain ends at the region (a time signal) without the average spectrum; a cepstrum follows it.
-                await remove('node-2');
+                await remove('node-1');
                 await add('wandas.audio.cepstrum');
                 const cepstrum = await drawn('CepstralFrame');
                 assert.equal(cepstrum?.invalidSteps, 0, `a step failed: ${JSON.stringify(cepstrum)}`);

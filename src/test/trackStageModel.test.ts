@@ -10,7 +10,7 @@ import { pictureSummary } from '../webview/runtime/common/pictureSummary';
 import type { FigureInspection } from '../webview/figure/index';
 import { channelRecipe, chosenStage, comparedPath, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel } from '../webview/runtime/compare/trackStageModel';
 
-const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 const limits = { sampleRate: 16000 };
 const [hpf, slice, welch] = recipeSteps(entry, 16000);
 

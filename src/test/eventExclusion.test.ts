@@ -7,7 +7,7 @@ import { catalogOperation } from '../shared/recipe/recipeCatalog';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { dropNode, EXCLUDED_KEY, eventCondition, eventsInRegion, eventsKey, eventsPart, excludedList, excludedOf, exclusionsLapse, leftOutElsewhere, pairedStretch, SKIPPED_ENDS_S, withDroppedEvents, withEventExcluded } from '../shared/recipe/eventExclusion';
 
-const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 // highpass → time_slice → trigger → average: the chain the step bar builds with ＋.
 const triggered = withStep(withoutSteps(entry, ['node-2']), 'node-1', catalogOperation(TRIGGER)!);
 const chain = withStep(triggered.recipe, triggered.id, catalogOperation('wandas.segments.average')!).recipe;

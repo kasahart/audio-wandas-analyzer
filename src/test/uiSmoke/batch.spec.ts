@@ -17,7 +17,7 @@ const folders = (page: Page): Promise<Folder[]> => page.evaluate(() => (window a
 test('the bundle is for the filtered rows, said as recordings and channels, or for all; ch 2 alone gives the channel\'s Recipe', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('ja');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { language: 'ja', recipe });
     await pickCsv(page, 'motor.csv', entry100Metadata());
     // Narrowed to L2 and ch 2.
@@ -82,7 +82,7 @@ test('the bundle is for the filtered rows, said as recordings and channels, or f
 
 test('one recording of a low rate, listed first, does not keep a folder from being handed over with a filter the others can run', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const standard = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+    const standard = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
     const filter = recipeSteps(standard).find(step => step.name === 'highpass_filter')!;
     const recipe = withParam(standard, filter.id, filter.editable.find(param => param.name === 'cutoff')!, 5000);
     const headers = Object.fromEntries(scanned!.map((file, index) => [file.filePath, { channels: 1, durationS: 2, sampleRate: index ? 48000 : 8000, calibrated: [] }]));
@@ -96,7 +96,7 @@ test('one recording of a low rate, listed first, does not keep a folder from bei
 
 test('one mono recording does not keep a folder of stereo ones from being handed over with a Recipe that takes the second channel', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const standard = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+    const standard = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
     const { recipe: picked, id } = withStep(standard, null, catalogOperation('wandas.frame.get_channel')!);
     const recipe = withParam(picked, id, STEP_PARAMS['wandas.frame.get_channel'][0], 1);
     const headers = Object.fromEntries(scanned!.map((file, index) => [file.filePath, { channels: index ? 2 : 1, durationS: 2, sampleRate: 48000, calibrated: index === 1 ? [calibratedAt(1, 10)] : [] }]));

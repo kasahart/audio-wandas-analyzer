@@ -256,7 +256,7 @@ test('static page: the inspection set opens sorted by score, its top fan compare
     await expect(page.locator('.track-stage'), `the comparison opens. ${fix}`).toBeVisible();
     const bar = page.locator('.track-stage-bar');
     await expect(bar.locator('.step-chip.is-current'), `it opens on one step of the chain. ${fix}`).toHaveCount(1);
-    await expect(bar.locator('.step-chip.is-current [data-step-hold="node-2"]'), `it opens on the averaged spectrum (welch), not the input. ${fix}`).toHaveCount(1);
+    await expect(bar.locator('.step-chip.is-current [data-step-hold="node-1"]'), `it opens on the averaged spectrum (welch), not the input. ${fix}`).toHaveCount(1);
     // fan-01 is the base (slot 0) and fan-09 compare 1, nothing else compared.
     const slotOf = (name: string) => page.locator(`#entry-dock tr.entry-row[data-file-path$="${name}"] [data-action="entry-row-slotmenu"]`);
     await expect(slotOf('fan-01.wav')).toHaveText('0');

@@ -579,14 +579,14 @@ test('a folder of 1000 recordings draws only the rows on screen, but its head an
 test('the step bar (in 重ねる) shows every step of the scan Recipe; an invalid value keeps Apply off and a valid one is applied; the folder is not scanned', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     // The table carries no step bar: the chain is edited where the analysis is decided, the track view's 重ねる.
     await expect(page.locator('#entry-screen [data-step-bar]')).toHaveCount(0);
     await openStepsView(page, scanned!, SPECTRUM_VIEW);
     const bar = page.locator('.track-stage-bar');
-    // The recipe button (the preset the chain is), the input, then every step of the Recipe as a round chip joined by →: no chip of the app's own.
-    await expect(bar.locator('.step-preset')).toHaveText(STR.stepPresetButton.replace('{name}', STR.presetSpectrumName));
+    // The recipe button (the chain kept from version 0.5.0 is no preset any more: Custom), the input, then every step of the Recipe as a round chip joined by →: no chip of the app's own.
+    await expect(bar.locator('.step-preset')).toHaveText(STR.stepPresetButton.replace('{name}', STR.stepPresetCustom));
     // The whole file is no region: no region chip.
     await expect(bar.locator('.step-chip:not([data-step-input])')).toHaveText(['HPF 20 Hz', `${STR.stepAverage} 1024`]);
     await expect(bar.locator('.step-arrow')).toHaveCount(3);
@@ -647,7 +647,7 @@ test('the step bar (in 重ねる) shows every step of the scan Recipe; an invali
 
 test('Esc shrinks the maximized table into the side panel, which Table on the switch widens again', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     const screen = page.locator('#entry-screen');
     await expect(screen).toHaveClass(/is-max/);
@@ -721,7 +721,7 @@ test('? and F1 show the keys and symbols; the footer hints follow the next step 
 test('a step\'s ⚙ offers every value wandas describes: sound_level\'s weighting and dB, welch\'s average under "more", written into the Recipe', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     await openStepsView(page, scanned!, SPECTRUM_VIEW);
     const bar = page.locator('.track-stage-bar');
@@ -767,15 +767,15 @@ test('a step\'s ⚙ offers every value wandas describes: sound_level\'s weightin
     await expect(form.locator('[data-step-param="average"]')).toHaveValue('mean');
 });
 
-test('the step bar names the steps in Japanese', async ({ page }) => {
+test('the step bar names the steps in Japanese; the chain Compare starts with has no filter (#1410)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { language: 'ja', recipe });
     await openStepsView(page, scanned!, SPECTRUM_VIEW);
     const bar = page.locator('.track-stage-bar');
-    await expect(bar.locator('.step-preset')).toHaveText('レシピ: 平均スペクトル（20 Hz 以上）');
+    await expect(bar.locator('.step-preset')).toHaveText('レシピ: 平均スペクトル');
     await expect(bar.locator('[data-step-input]')).toHaveText('入力');
-    await expect(bar.locator('.step-chip:not([data-step-input])')).toHaveText(['ハイパス 20 Hz', '平均スペクトル（FFT 1024 点）']);
+    await expect(bar.locator('.step-chip:not([data-step-input])')).toHaveText(['平均スペクトル（FFT 1024 点）']);
 });
 
 /** Whether a header's words stay whole ("A特性" on one line) and its text stays inside the cell. */
@@ -1074,12 +1074,12 @@ test('the recipe button starts the chain from a preset: its last step is asked f
     })).toBe(true);
     await bar.locator('[data-action="step-undo"]').click();
     await expect(button).toHaveText(STR.stepPresetButton.replace('{name}', STR.presetSpectrumName));
-    await expect(bar.locator('.step-chip:not([data-step-input])')).toHaveText(['HPF 20 Hz', `${STR.stepAverage} 1024`]);
+    await expect(bar.locator('.step-chip:not([data-step-input])')).toHaveText([`${STR.stepAverage} 1024`]);
 });
 
 test('typing in ＋\'s filter with an IME redraws only the list: the composition survives and its confirming Enter adds nothing', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     await openStepsView(page, scanned!, SPECTRUM_VIEW);
     const bar = page.locator('.track-stage-bar');

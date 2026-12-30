@@ -5,7 +5,7 @@ import path from 'node:path';
 import { channelOfRecipe, withBaseInput, withChannel, BASE_INPUT, CHANNEL_NODE, GET_CHANNEL } from '../shared/recipe/channelSelection';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 
-const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 
 test('a channel is a get_channel step at the head of the chain, as wandas writes it; choosing again replaces it', () => {
     const ch2 = withChannel(recipe, 2) as unknown as { nodes: Array<{ id: string; operation: string; inputs: string[]; params: unknown }> };

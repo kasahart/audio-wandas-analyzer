@@ -1,5 +1,5 @@
 /**
- * The comparison's steps as one line of words among its controls (「手順：ハイパス 20 Hz → 平均スペクトル」), which opens the
+ * The comparison's steps as one line of words among its controls (「手順：平均スペクトル」), which opens the
  * bar of steps and closes it again (#1118). Folded until opened; what was chosen is kept. The bar is there whatever was
  * chosen while something of it is needed: one of its forms or menus is open, the step on screen cannot be shown, or a step cannot run (its ⚠ is on the bar).
  */

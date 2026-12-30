@@ -18,7 +18,7 @@ import { testPython } from './helpers/python';
 import { withChannel } from '../shared/recipe/channelSelection';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
-const entry = JSON.parse(readFileSync(path.join(repoRoot, 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+const entry = JSON.parse(readFileSync(path.join(repoRoot, 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 
 test('the report folder is named after the Recipe and the moment it was written', () => {
     assert.equal(reportFolderName('entry-scan', new Date(2026, 9, 22, 7, 5, 9)), 'entry-scan_20261022-070509');
