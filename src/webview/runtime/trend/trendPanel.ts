@@ -364,8 +364,9 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
     const lost = (error?: unknown): void => {
         updating = false;
         showButtons();
-        if (error !== undefined) fail(error);
-        reread(error !== undefined);
+        if (error === undefined) say(strings.trendLost);
+        else fail(error);
+        reread(true);
     };
 
     const follow = (build: SummaryStatusResult, mine = ++following): void => {

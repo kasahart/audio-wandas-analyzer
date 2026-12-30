@@ -203,7 +203,7 @@ test('an update whose Python ended gives the Update button back, keeps the reaso
         assert.equal(p.trend.inspect().updating, false, `${how}: ${LOST}`);
         assert.deepEqual([p.update.hidden, p.stop.hidden], [false, true], `${how}: ${LOST}`);
         assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 2, new: 4 }, trend: { ...NO_TREND, rows: 2 } }), ['plan', 'trend'], `${how}: what was written is read`);
-        assert.equal(p.state(), how === 'a new Python knows of no update' ? '4 recordings to read (4 new, 0 changed)' : 'Python ended', how);
+        assert.equal(p.state(), how === 'a new Python knows of no update' ? 'Python ended during the update. What was read is kept: "Update summary" goes on from there.' : 'Python ended', how);
         p.click('trend-update');
         assert.deepEqual(await p.answer({ start: RUNNING }), ['start'], `${how}: it can be started again`);
         p.trend.dispose();

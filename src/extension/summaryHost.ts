@@ -4,6 +4,7 @@ import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import type { CalibrationProfile } from '../shared/analysis/analysisTypes';
 import { AUDIO_HEAD_BYTES, channelsFromHeader } from '../shared/analysis/audioHeader';
 import { isMetadataCandidate } from '../shared/analysis/entryMetadata';
+import { backendErrorCode } from '../shared/protocol/backendProtocol';
 import type { SummaryRequestMessage, SummaryValues } from '../shared/protocol/summaryMessages';
 
 /**
@@ -64,8 +65,8 @@ export class SummaryHost {
                 this.buildId = started.buildId;
                 return started;
             }
-            case 'status': return this.buildId ? { build: await backend.summary('summary-status', { buildId: this.buildId }) } : {};
-            case 'stop': return this.buildId ? { build: await backend.summary('summary-stop', { buildId: this.buildId }) } : {};
+            case 'status': return this.ofUpdate('summary-status');
+            case 'stop': return this.ofUpdate('summary-stop');
             case 'trend': {
                 // The folder as it is listed now: a recording that left it stays in the table, but is not drawn (and
                 // so never drawn without its calibration, which is only looked up for a listed recording).
@@ -86,6 +87,19 @@ export class SummaryHost {
                 });
                 return backend.summary('summary-trend', { indexPath, files, ...(channels.length ? { channels } : {}), calibrations });
             }
+        }
+    }
+
+    /** How the update is; nothing when a new Python, started after the update's own ended, knows of none (#1383). */
+    private async ofUpdate(command: 'summary-status' | 'summary-stop'): Promise<SummaryValues['status']> {
+        const buildId = this.buildId;
+        if (!buildId) return {};
+        try {
+            return { build: await this.deps.backend.summary(command, { buildId }) };
+        } catch (error) {
+            if (backendErrorCode(error) !== 'input-error') throw error;
+            if (this.buildId === buildId) this.buildId = undefined;
+            return {};
         }
     }
 

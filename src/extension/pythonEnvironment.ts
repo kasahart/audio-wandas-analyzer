@@ -275,7 +275,8 @@ class SetupError extends Error {
 
 interface PythonQuickPickItem extends PickItem {
     pythonCommand?: string;
-    action?: 'browse' | 'create-venv' | 'shared' | 'install';
+    /** 'install' and 'current': the interpreter in use is checked again, and no setting changes. */
+    action?: 'browse' | 'create-venv' | 'shared' | 'install' | 'current';
 }
 
 /** A candidate given as a string (a setting value: path, folder or command) or as a command with arguments. */
@@ -440,6 +441,8 @@ export class PythonEnvironment implements vscode.Disposable {
     private waitingForShared = false;
     /** The interpreter in use runs, and lacks packages (or has them too old): the last check said so and none was installed since. */
     private packagesMissing = false;
+    /** That interpreter is the operating system's own: nothing can be installed into it. */
+    private externallyManaged = false;
     private readonly installingEmitter = new vscode.EventEmitter<Promise<void>>();
     /**
      * Fires when packages are about to be installed into the interpreter in use, with a promise that resolves when the
@@ -604,6 +607,8 @@ export class PythonEnvironment implements vscode.Disposable {
         const text = strings();
         const root = getWorkspaceRoot();
         const current = this.interpreterLabel();
+        // One environment has several names (`.venv`, its absolute path, its interpreter's): where they lead is compared.
+        const inUse = resolvePythonCommand(current, process.platform, root);
         const found: PythonQuickPickItem[] = [];
         const seen = new Set<string>();
         const add = (pythonCommand: string | undefined, description: string): void => {
@@ -613,30 +618,32 @@ export class PythonEnvironment implements vscode.Disposable {
             seen.add(resolved);
             found.push({
                 label: pythonCommand,
-                description: pythonCommand === current ? `${text.pyPickCurrent} · ${description}` : description,
+                description: resolved === inUse ? `${text.pyPickCurrent} · ${description}` : description,
                 pythonCommand,
             });
         };
         if (this.sharedExists()) {
+            const resolved = resolvePythonCommand(this.sharedPath);
             found.push({
                 label: text.pySharedName,
-                description: this.sharedPath === current ? `${text.pyPickCurrent} · ${text.pyPickSharedDescription}` : text.pyPickSharedDescription,
+                description: resolved === inUse ? `${text.pyPickCurrent} · ${text.pyPickSharedDescription}` : text.pyPickSharedDescription,
                 action: 'shared',
             });
-            seen.add(resolvePythonCommand(this.sharedPath));
+            seen.add(resolved);
         }
         add(await this.pythonExtensionInterpreter(), text.pyPickFromPythonExtension);
         add(virtualEnvInterpreter(), text.pyPickFromVirtualEnv);
         for (const name of vscode.workspace.isTrusted && root ? workspaceVenvCommands(root) : []) {
             add(name, text.pyPickWorkspaceVenv);
         }
-        // One chosen by hand is none of those looked for: it is the one in use all the same.
-        if (hasExplicitPythonCommand(vscode.workspace.getConfiguration('audioWandasAnalyzer')) && !seen.has(resolvePythonCommand(current, process.platform, root))) {
-            found.unshift({ label: current, description: text.pyPickCurrent, pythonCommand: current });
+        // One chosen by hand, or the system's own that was found running, is none of those looked for: it is the one in use all the same.
+        const isUsed = hasExplicitPythonCommand(vscode.workspace.getConfiguration('audioWandasAnalyzer')) || this.found?.candidate === this.interpreterInUse();
+        if (isUsed && !seen.has(inUse)) {
+            found.unshift({ label: current, description: text.pyPickCurrent, action: 'current' });
         }
         return [
             // The page and the status bar say that the packages are installed from here (#1384).
-            ...(this.packagesMissing ? [{ icon: 'cloud-download', label: text.pyPickInstall, description: this.shownName(current), action: 'install' as const }] : []),
+            ...(this.packagesMissing && !this.externallyManaged ? [{ icon: 'cloud-download', label: text.pyPickInstall, description: this.shownName(current), action: 'install' as const }] : []),
             ...found,
             { label: text.pyPickOther, kind: vscode.QuickPickItemKind.Separator },
             ...(this.sharedExists() ? [] : [{ icon: 'add', label: text.pyBtnCreateShared, detail: text.pyPickCreateSharedDetail, action: 'shared' as const }]),
@@ -657,8 +664,8 @@ export class PythonEnvironment implements vscode.Disposable {
         if (!selectedItem) {
             return;
         }
-        if (selectedItem.action === 'install') {
-            // Checked again: its notification says what is missing, and has the Install button.
+        if (selectedItem.action === 'install' || selectedItem.action === 'current') {
+            // Checked again: with packages missing its notification says so, and has the Install button.
             this.reselectedEmitter.fire(this.interpreterLabel());
             return;
         }
@@ -781,6 +788,7 @@ export class PythonEnvironment implements vscode.Disposable {
             }
             this.logProbeFailures(failures);
             this.packagesMissing = !!found && found.result.missingPackages.length > 0;
+            this.externallyManaged = !!found && found.result.externallyManaged;
             if (!found) {
                 this.found = undefined;
                 const wholeSystem = fallbackPythonCommands(this.platform).every(fallback => tried.some(candidate => invocationText(candidate) === invocationText(fallback)));
