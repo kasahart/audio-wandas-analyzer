@@ -24,8 +24,8 @@ export interface FindingsPanelDeps {
     fileAt(path: string): string | null;
     /** The two recordings compared now, one against one, while the comparison is on screen; null: none is. */
     compared(): { base: string; recording: string } | null;
-    /** Opens the comparison of a recording with its base, with these steps where the finding brings some. */
-    compare(base: string, recording: string, recipe: Finding['recipe'], name: string): void;
+    /** Opens the comparison of a recording with its base, with these steps where the finding brings some; whether it is on the finding's own steps. */
+    compare(base: string, recording: string, recipe: Finding['recipe'], name: string): boolean;
     /** Whether the strip is out of sight, under the table over the whole window. */
     covered(): boolean;
     /** Puts that table back beside the strip. */
@@ -55,13 +55,13 @@ export interface FindingsPanel {
     marked: { place(): MarkedPlace | null; said(peak: HeadlinePeak | null | undefined): void };
 }
 
-/** The finding's difference beside the page's own, in words, and whether the two are the same; no words where the finding names none. */
-export function valueWords(strings: Pick<UiStrings, 'findingValue' | 'findingHere' | 'findingSame' | 'findingOther' | 'findingNoValue' | 'findingWaiting'>, stated: number | null, here: HeadlinePeak | null | undefined): { text: string; mark: string; same: boolean | null } {
+/** The finding's difference beside the page's own, in words; whether the two are the same only where both are of the same steps (`alike`), as other settings alone make other numbers. */
+export function valueWords(strings: Pick<UiStrings, 'findingValue' | 'findingHere' | 'findingSame' | 'findingOther' | 'findingNoValue' | 'findingWaiting'>, stated: number | null, here: HeadlinePeak | null | undefined, alike: boolean): { text: string; mark: string; same: boolean | null } {
     const said = stated === null ? '' : fillTemplate(strings.findingValue, { value: signedText(stated) });
     if (here === undefined) return { text: [said, strings.findingWaiting].filter(Boolean).join(' · '), mark: '', same: null };
     if (here === null) return { text: [said, strings.findingNoValue].filter(Boolean).join(' · '), mark: '', same: null };
     const text = [said, fillTemplate(strings.findingHere, { value: signedText(here.value) })].filter(Boolean).join(' · ');
-    if (stated === null) return { text, mark: '', same: null };
+    if (stated === null || !alike) return { text, mark: '', same: null };
     // (A hair over the limit is the limit: 25.7 beside 25.8 is a tenth apart, whatever a double makes of it.)
     const apart = here.value - stated, same = Math.abs(apart) <= SAME_WITHIN_DB + 1e-9;
     return { text, mark: same ? `✓ ${strings.findingSame}` : fillTemplate(strings.findingOther, { value: signedText(apart) }), same };
@@ -74,6 +74,8 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
     let at = 0, shown = false, listed = false, rejectedToo = false;
     /** What the comparison last said of the place marked (HeadlinePeak; null: none; undefined: on its way). */
     let here: HeadlinePeak | null | undefined;
+    /** The comparison opened is on the finding's own steps. */
+    let alike = false;
     let asked = 0, written = '';
     /** The verdicts on their way to the host, by request: until each is answered the strip shows it as given. */
     const given = new Map<string, FindingVerdict>();
@@ -149,8 +151,8 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         write(part('[data-finding-count]'), fillTemplate(strings.findingCount, { n: at + 1, all: findings.length }));
         write(part('[data-finding-text]'), finding.text);
         const said = !files ? { text: fillTemplate(strings.findingNoFile, { files: [finding.recording, finding.base].filter(name => deps.fileAt(pathOf(name)) === null).join(', ') }), mark: '', same: null }
-            : changed(finding) ? { ...valueWords(strings, finding.differenceDb, open && finding.band ? here : null), mark: strings.findingChanged, same: false }
-                : open && finding.band ? valueWords(strings, finding.differenceDb, here)
+            : changed(finding) ? { ...valueWords(strings, finding.differenceDb, open && finding.band ? here : null, alike), mark: strings.findingChanged, same: false }
+                : open && finding.band ? valueWords(strings, finding.differenceDb, here, alike)
                     : { text: finding.differenceDb === null ? '' : fillTemplate(strings.findingValue, { value: signedText(finding.differenceDb) }), mark: '', same: null };
         write(part('[data-finding-value]'), said.text);
         write(part('[data-finding-mark]'), said.mark);
@@ -177,7 +179,7 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         shown = true;
         here = undefined;
         const files = filesOf(finding);
-        if (files) deps.compare(files.base, files.recording, finding.recipe, fillTemplate(strings.findingName, { n: index + 1 }));
+        if (files) alike = deps.compare(files.base, files.recording, finding.recipe, fillTemplate(strings.findingName, { n: index + 1 }));
         // (Nothing to compare, and the strip says which recording is missing: it is to be seen.)
         else if (deps.covered()) deps.uncover();
         paint();

@@ -48,21 +48,22 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
     let waiting: { base: string; recording: string; take(this: void): void } | null = null;
     const secondsOf = (filePath: string): number | undefined => deps.tracks.ofFile(filePath)?.result.durationSeconds ?? deps.entryScreen().recordingAt(filePath.replaceAll('\\', '/'))?.seconds;
     const compares = (base: string, recording: string): boolean => { const [now, other] = slotFiles(deps.comparison.slots()); return now === base && other === recording; };
-    /** Puts the finding's steps on the comparison just opened, with the range they cut out as the app's one region (none: a region set is taken off). */
-    function takeSteps(base: string, recording: string, recipe: unknown, name: string): void {
+    /** Puts the finding's steps on the comparison just opened, with the range they cut out as the app's one region (none: a region set is taken off); whether they are ones it can be opened with. */
+    function takeSteps(base: string, recording: string, recipe: unknown, name: string): boolean {
         const read = openedRecipe(recipe);
         const start = 'reason' in read ? 0 : read.range?.start ?? 0, end = 'reason' in read || !read.range ? null : read.range.end ?? secondsOf(recording);
-        if (end === undefined) { waiting = { base, recording, take: () => takeSteps(base, recording, recipe, name) }; return; }
+        if (end === undefined) { waiting = { base, recording, take: () => { takeSteps(base, recording, recipe, name); } }; return true; }
         if ('reason' in read || (end !== null && !(end > start))) {
             // (Not on the steps of the finding before.)
             const standard = deps.steps.standard();
             if (standard && recipe !== standard) takeSteps(base, recording, standard, name);
             deps.status(`${name}: ${strings.findingSteps}`, 'failed');
-            return;
+            return false;
         }
         const region = end === null ? null : { start, end }, now = deps.comparison.region();
         // (The steps and the region in use already: nothing changes, and nothing is there to undo.)
         if (JSON.stringify(read.recipe) !== JSON.stringify(deps.steps.current()) || now?.start !== region?.start || now?.end !== region?.end) deps.stageMode()?.openRecipe(read.recipe, name, region);
+        return true;
     }
     function lengthSaid(): void {
         if (!waiting) return;
@@ -87,7 +88,7 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
             waiting = null;
             // (A finding that names no steps: the app's own, on the whole recording, and never those the finding before it brought.)
             const steps = recipe ?? deps.steps.standard();
-            if (steps) takeSteps(base, recording, steps, name);
+            return steps ? takeSteps(base, recording, steps, name) && !!recipe : false;
         },
         covered: () => deps.entryScreen().isOpen(),
         uncover: () => deps.entryScreen().setMaximized(false),

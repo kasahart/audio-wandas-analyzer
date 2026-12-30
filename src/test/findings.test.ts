@@ -109,14 +109,15 @@ test('only whole messages cross', () => {
     assert.ok(!isHostInboundMessage({ type: 'findings', file: 3, folder: '/r', verdictsGo: 'kept' }) && !isHostInboundMessage({ type: 'findings', file: null, verdictsGo: 'kept' }) && !isHostInboundMessage({ type: 'finding-verdict-result', requestId: '1' }));
 });
 
-test('the finding\'s number stands beside the page\'s own, the same within a tenth of a decibel', () => {
+test('the finding\'s number stands beside the page\'s own, the same within a tenth of a decibel where both are of the same steps', () => {
     const strings = getStrings('en'), here = (value: number) => ({ at: '', amount: '', above: value > 0, value, range: '', calibrated: false });
-    assert.deepEqual(valueWords(strings, 25.8, here(25.7)), { text: 'Finding says +25.8 dB · This screen +25.7 dB', mark: '✓ Same', same: true });
-    assert.deepEqual(valueWords(strings, 12, here(29.1)), { text: 'Finding says +12.0 dB · This screen +29.1 dB', mark: 'Differs by +17.1 dB', same: false });
-    assert.equal(valueWords(strings, 12, here(-12)).text, 'Finding says +12.0 dB · This screen −12.0 dB');
-    assert.equal(valueWords(strings, null, here(3)).mark, '');
-    assert.equal(valueWords(strings, 12, undefined).text, 'Finding says +12.0 dB · …');
-    assert.equal(valueWords(strings, 12, null).text, 'Finding says +12.0 dB · No value on this screen');
+    assert.deepEqual(valueWords(strings, 25.8, here(25.7), true), { text: 'Finding says +25.8 dB · This screen +25.7 dB', mark: '✓ Same', same: true });
+    assert.deepEqual(valueWords(strings, 12, here(29.1), true), { text: 'Finding says +12.0 dB · This screen +29.1 dB', mark: 'Differs by +17.1 dB', same: false });
+    assert.deepEqual(valueWords(strings, 12, here(29.1), false), { text: 'Finding says +12.0 dB · This screen +29.1 dB', mark: '', same: null }, 'worked out with other steps, two numbers are not held against each other');
+    assert.equal(valueWords(strings, 12, here(-12), true).text, 'Finding says +12.0 dB · This screen −12.0 dB');
+    assert.equal(valueWords(strings, null, here(3), true).mark, '');
+    assert.equal(valueWords(strings, 12, undefined, true).text, 'Finding says +12.0 dB · …');
+    assert.equal(valueWords(strings, 12, null, true).text, 'Finding says +12.0 dB · No value on this screen');
 });
 
 test('a place out of the range shown is not marked, one partly in it is cut at the plot\'s edge', () => {

@@ -70,7 +70,7 @@ test('a finding opens its comparison with its place marked and its number beside
         await press(page, 'finding-next');
         await expect(strip(page).locator('.finding-count')).toHaveText('Finding 2 / 4');
         await expect(page.locator('#loop-time-display'), 'a finding without steps is not shown on the range of the one before').not.toHaveText(/0:01\.00/u);
-        await expect(strip(page).locator('[data-finding-mark]')).toHaveText(/^Differs by −1[45]\.\d dB$/, { timeout: 60_000 });
+        await expect(strip(page).locator('.finding-value'), 'without steps of its own its number is not judged').toHaveText(/^Finding says \+3\.0 dB · This screen −1[12]\.\d dB $/, { timeout: 60_000 });
         await press(page, 'finding-next');
         await expect(strip(page).locator('.finding-count'), 'a rejected finding is passed over').toHaveText('Finding 4 / 4');
         await expect(strip(page).locator('[data-finding-value]'), 'a step that has no level says so').toHaveText('Finding says +3.0 dB · No value on this screen', { timeout: 60_000 });

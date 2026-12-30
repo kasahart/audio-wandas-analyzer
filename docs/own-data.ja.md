@@ -45,7 +45,7 @@
 ```
 
 - 必ず要るのは `id`（指摘ごとに別の値）、`text`、`recording`、`base`。`frequencyHz` は、その周波数を中心とする 1/3 オクターブの範囲に印を付ける。`bandHz: [下, 上]` なら、その範囲に付ける。`differenceDb` は、印の範囲で WaveGaze が求めた最大の差と並べて出る。
-- `recipe`（「重ねる」で保存できる wandas のレシピ）があれば、その手順で比較を開く。なければ、WaveGaze の最初の手順で録音の全体を比べる。`recordingContentId` と `baseContentId`（`sha256:` とファイルの SHA-256）があれば、指摘のときと録音の中身が違うことを知らせる。
+- `recipe`（「重ねる」で保存できる wandas のレシピ）があれば、その手順で比較を開く。なければ、WaveGaze の最初の手順で録音の全体を比べる。差の数値は手順や FFT の点数で変わるので、「同じ」か「差がある」かは `recipe` のある指摘だけに出る。`recordingContentId` と `baseContentId`（`sha256:` とファイルの SHA-256）があれば、指摘のときと録音の中身が違うことを知らせる。
 - WaveGaze は、指摘に `verdict`（`accepted`、`rejected`、`unsure`、`null`）、`reason`、`judgedAt` を書き足し、ファイルのほかの中身はそのまま残す。ブラウザーはフォルダに書き込めないので、ブラウザー版では **一覧** → **判断を書き出す** でファイルを保存する。
 
 ## 2. 回転が変わるあいだの音（サンプル：開発）
