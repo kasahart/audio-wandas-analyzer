@@ -31,11 +31,12 @@ test('a recording taken out of the list with two channels compared is compared i
     assert.deepEqual([...tracks], ['/a.wav']);
 });
 
-test('a number given at the figure to the recording pressed last does not bring back the one it took the place of, whose track is gone', () => {
+test('a number given at the figure or the bar to the recording pressed last brings back the one it took the place of, with its track', () => {
     const { comparison, tracks, picking } = setUp();
     picking.press('/a.wav');
     picking.press('/b.wav');
-    picking.put(2, '/b.wav', false);
-    assert.deepEqual(comparison.slots().filter(Boolean), ['/b.wav'], 'Rule: what is compared is shown. Fix: src/webview/runtime/entry/entryCompared.ts put()');
     assert.deepEqual([...tracks], ['/b.wav']);
+    picking.put(2, '/b.wav', false);
+    assert.deepEqual([...comparison.slots()], [null, '/a.wav', '/b.wav', null], 'Rule: 1, another, 2 is two recordings compared. Fix: src/webview/runtime/entry/entryCompared.ts put()');
+    assert.deepEqual([...tracks].sort(), ['/a.wav', '/b.wav'], 'Rule: what is compared is shown. Fix: src/webview/runtime/entry/entryCompared.ts put()');
 });

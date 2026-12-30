@@ -72,10 +72,12 @@ export function createEntryCompared(deps: EntryComparedDeps) {
      */
     function put(slot: number, key: string | null, follow: boolean): void {
         const next = [...withSlot(slots(), slot, key)], from = passing;
-        // (A role given at the figure (`follow` false) moves that recording alone: its tracks are left as they are.)
-        if (follow && key && slot >= 0 && from?.from && from.last === key && from.slot !== slot && slots()[from.slot] === key && !next.includes(from.from)) next[from.slot] = from.from;
+        const back = key && slot >= 0 && from?.from && from.last === key && from.slot !== slot && slots()[from.slot] === key && !next.includes(from.from) ? from.from : null;
+        if (back && from) next[from.slot] = back;
         passing = null;
         set(next, follow, follow && next[slot] ? slot : 0);
+        // (Its track went as the other took its place: compared again, it is shown again, also where the role is given at the figure or the bar.)
+        if (back && !follow && !deps.shownFiles().has(fileOfKey(back))) deps.setShown([fileOfKey(back)], true);
     }
     /** Its number pressed on one that has it already: it was not only passed by. */
     function pin(): void { passing = null; cancel(); }
