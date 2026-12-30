@@ -132,12 +132,14 @@ function firstRow(rows: readonly string[][], run: number): number {
 /** Where the numbers begin where files are joined into one: below the first names, not the last (_joined of csv_source.py). */
 function joinedRow(rows: readonly string[][], start: number): number {
     const isLine = (at: number): boolean => rows[at].length === rows[start].length && isTime(rows[at][0]);
+    // What the first column is called above the row `at`, whose units may lie between.
+    const nameOf = (at: number): string => rows.slice(Math.max(at - 2, 0), at).map(row => row[0])
+        .find(cell => !isTime(cell) && namesATime(cell)) ?? rows[at - 1][0];
     for (let at = 1; at < start && start < rows.length; at++) {
         if (!isLine(at)) continue;
         const names = rows[at - 1], last = rows[start - 1];
         if (names.length === last.length && names.every((cell, column) => cell === last[column])) return at;
-        const above = at > 1 && isMark(names[0]) ? rows[at - 2][0] : names[0];
-        if ((names[0] === last[0] || (namesATime(above) && !isTime(above))) && isLine(at + 1) && isRow(rows[at]) && isRow(rows[at + 1])) return at;
+        if (nameOf(at) === nameOf(start) && isLine(at + 1) && isRow(rows[at]) && isRow(rows[at + 1])) return at;
     }
     return start;
 }

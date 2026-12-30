@@ -149,22 +149,24 @@ def _layout(text: str) -> tuple[str, int, list[tuple[int, list[str]]]]:
 
 def _joined(rows: list[list[str]], start: int) -> int:
     """Where the numbers begin where files are joined into one: below the first names, not the last. Numbers further up
-    are a recording too, not a table, below the same names, or if there are two rows of them below a name of the time
-    or the name the last ones have in its place."""
+    are a recording too, not a table, below the same names, or if there are two rows of them and their first column has
+    the name that the time has in the last ones."""
 
     def is_line(at: int) -> bool:
         return len(rows[at]) == len(rows[start]) and _is_time(rows[at][0])
+
+    def name(at: int) -> str:
+        """What the first column is called above the row ``at``, whose units may lie between."""
+        cells = [row[0] for row in rows[max(at - 2, 0) : at] if not _is_time(row[0])]
+        return next((cell for cell in cells if _names_a_time(cell)), rows[at - 1][0])
 
     for at in range(1, start) if start < len(rows) else ():
         if not is_line(at):
             continue
         if rows[at - 1] == rows[start - 1]:
             return at
-        name = rows[at - 1][0]
-        above = rows[at - 2][0] if at > 1 and _is_blank(name) else name
         samples = rows[at][1:] + rows[at + 1][1:]
-        is_time = _names_a_time(above) and not _is_time(above)
-        if (is_time or name == rows[start - 1][0]) and is_line(at + 1) and all(map(_is_sample, samples)):
+        if name(at) == name(start) and is_line(at + 1) and all(map(_is_sample, samples)):
             return at
     return start
 
