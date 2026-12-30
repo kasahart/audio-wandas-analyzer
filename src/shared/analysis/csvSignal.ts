@@ -68,6 +68,8 @@ function unitsPerSecond(name: string): number {
 const isBlank = (cell: string): boolean => NO_VALUE.test(cell) || NOT_FINITE.test(cell);
 /** A unit of numbers that wandas would read as seconds: opening the file says so (_OTHER_TIME_UNIT of csv_source.py). */
 const OTHER_TIME_UNIT = /(?:^|[\s[(/_【])(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)[\s\]).】]*$/i;
+/** Units in the place of the time's name (_TIME_UNIT of csv_source.py). */
+const TIME_UNIT = /^[[(【]?\s*(?:units?|単位|ss?|(?:[muμ]|milli|micro)?sec(?:ond)?s?|[muμ]s|millis|micros|(?:ミリ|マイクロ)?秒|(?:[ymd]+[-/.][ymd]+[-/.][ymd]+\s*)?h+:m+(?::s+(?:[.,][\p{L}\p{N}_]+)?)?)\s*[\])】]?$/iu;
 const NAMES_A_TIME = /time|sec|date|elapsed|zeit|temps|tiempo|経過|[時秒日]|^(?:t|[mμu]?s)(?![\p{L}\p{N}_])|[[(【]\s*[mμu]?s\s*[\])】]/iu;
 const namesATime = (cell: string): boolean => NAMES_A_TIME.test(cell.normalize('NFKC'));
 /** Whether opening the file says that the time's unit is another one, or in a row above one that names no time (_refuse_unit). */
@@ -132,9 +134,11 @@ function firstRow(rows: readonly string[][], run: number): number {
 /** Where the numbers begin where files are joined into one: below the first names, not the last (_joined of csv_source.py). */
 function joinedRow(rows: readonly string[][], start: number): number {
     const isLine = (at: number): boolean => rows[at].length === rows[start].length && isTime(rows[at][0]);
-    // What the first column is called above the row `at`, whose units may lie between.
-    const nameOf = (at: number): string => rows.slice(Math.max(at - 2, 0), at).map(row => row[0])
-        .find(cell => !isTime(cell) && namesATime(cell)) ?? rows[at - 1][0];
+    // What the first column is called right above the row `at`, or above the units there.
+    const nameOf = (at: number): string => {
+        const [cell] = rows[at - 1], isUnit = isMark(cell) || TIME_UNIT.test(cell.normalize('NFKC'));
+        return (isUnit && at > 1 && !isTime(rows[at - 2][0]) ? rows[at - 2][0] : cell).normalize('NFKC').toLowerCase();
+    };
     for (let at = 1; at < start && start < rows.length; at++) {
         if (!isLine(at)) continue;
         const names = rows[at - 1], last = rows[start - 1];

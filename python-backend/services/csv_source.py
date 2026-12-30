@@ -156,9 +156,12 @@ def _joined(rows: list[list[str]], start: int) -> int:
         return len(rows[at]) == len(rows[start]) and _is_time(rows[at][0])
 
     def name(at: int) -> str:
-        """What the first column is called above the row ``at``, whose units may lie between."""
-        cells = [row[0] for row in rows[max(at - 2, 0) : at] if not _is_time(row[0])]
-        return next((cell for cell in cells if _names_a_time(cell)), rows[at - 1][0])
+        """What the first column is called right above the row ``at``, or above the units there."""
+        cell = unicodedata.normalize("NFKC", rows[at - 1][0])
+        is_unit = _is_blank(cell) or _TIME_UNIT.fullmatch(cell)
+        if is_unit and at > 1 and not _is_time(rows[at - 2][0]):
+            cell = unicodedata.normalize("NFKC", rows[at - 2][0])
+        return cell.casefold()
 
     for at in range(1, start) if start < len(rows) else ():
         if not is_line(at):
