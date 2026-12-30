@@ -4,7 +4,8 @@ import { createSharedScale, SCALE_MOST } from '../webview/runtime/common/sharedS
 import type { TileRow } from '../webview/runtime/tiles/tilePanel';
 import { filledEnds, inOrder, longestOf, tileAcross } from '../webview/runtime/tiles/tileRanges';
 import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tilePlace, tileWindow } from '../webview/runtime/common/tileLayout';
-import { neighbourOf, tilesByGroup } from '../webview/runtime/entry/entryRuntime';
+import { tilesByGroup } from '../webview/runtime/entry/entryRuntime';
+import { neighbourOf } from '../webview/runtime/entry/entryTableHtml';
 import { tileSpec, tileView } from '../webview/screens/tileFigure';
 
 const FIX = 'Fix: src/webview/runtime/tiles/tilePanel.ts';
@@ -156,10 +157,10 @@ test('every tile is shown over the screen\'s one frequency range, so a row\'s on
 test('Delete in the tile view picks the tile beside, not a row of another channel listed later', () => {
     // Rows sorted by a value: [A#1, B#1, C#1, B#2, D#1] → tiles [A#1, B#1, C#1, D#1].
     const tiles = ['A#1', 'B#1', 'C#1', 'D#1'].map(key => ({ key }));
-    const hint = 'Rule: after Delete the pick moves to the next tile shown, at the end to the one before. Fix: entryRuntime.ts neighbourOf() / excludeFocused()';
-    assert.equal(neighbourOf(tiles, 2, new Set(['C#1'])), 'D#1', hint);
-    assert.equal(neighbourOf(tiles, 3, new Set(['D#1'])), 'C#1', hint);
-    assert.equal(neighbourOf(tiles, 1, new Set(['B#1', 'B#2'])), 'C#1', hint);
+    const hint = 'Rule: after Delete the pick moves to the next tile shown, at the end to the one before. Fix: entryTableHtml.ts neighbourOf() / entryRuntime.ts excludeFocused()';
+    assert.equal(neighbourOf(tiles, 2, new Set(['C#1']))?.key, 'D#1', hint);
+    assert.equal(neighbourOf(tiles, 3, new Set(['D#1']))?.key, 'C#1', hint);
+    assert.equal(neighbourOf(tiles, 1, new Set(['B#1', 'B#2']))?.key, 'C#1', hint);
     assert.equal(neighbourOf([{ key: 'A#1' }], 0, new Set(['A#1'])), null, hint);
 });
 

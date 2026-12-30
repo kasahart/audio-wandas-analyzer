@@ -1,10 +1,11 @@
 /**
  * The entry table's column filter, like a spreadsheet's ▾: sort, clear, and a search with a check list (a column
- * of text) or a range (a column of numbers), then OK / Cancel. It keeps the draft while it is open; the screen
+ * of text) or a range (a column of numbers), then OK / Cancel; or, in place of OK, a set of the recordings it would leave,
+ * the table's own filters as they were. It keeps the draft while it is open, over the columns gone through in it; the screen
  * owns the one popover box it is drawn in, and what the user chose (the filters and the order).
  */
 import { columnValues, isInfo, valueOf, type ColumnId, type DatasetCsv, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type ValueId } from '../../../shared/dataset/datasetTable';
-import { checkListHtml, filterPopHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
+import { checkListHtml, filterPopHtml, filterSetHtml, filterSetName, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
 
 type SortColumn = DatasetScreenView['sort']['column'];
 
@@ -15,6 +16,10 @@ export interface FilterDraft {
     search: string;
     /** The values ticked in the check list; null until the list is first drawn (then every value is). */
     checked: Set<string> | null;
+    /** The filters this one is among: the table's, and those set in here on another column before this one. */
+    filters: readonly DatasetFilter[];
+    /** The words searched for, by the column whose filter is all they find: what a set made of it is called by. */
+    words: ReadonlyMap<ColumnId, string>;
 }
 
 export interface FilterPopoverDeps {
@@ -47,6 +52,9 @@ export interface FilterPopoverDeps {
     announce(text: string): void;
     /** How many rows the table shows now. */
     shownCount(): number;
+    /** The rows other filters than the table's would leave, and what makes one set of them, by that name. */
+    through(filters: readonly DatasetFilter[]): readonly DatasetRow[];
+    makeSet(name: string, rows: readonly DatasetRow[]): void;
 }
 
 export interface FilterPopover {
@@ -63,6 +71,8 @@ export interface FilterPopover {
     anchor(): HTMLElement | null;
     /** OK: the draft becomes the column's filter (none when it keeps every value). */
     apply(): void;
+    /** The recordings the draft would leave become one set, compared; the filters stay as they were. */
+    makeSet(): void;
     /** ⊘ or a chip's ×: the column's filter goes. */
     clear(column: ColumnId): void;
     setSort(column: SortColumn, descending: boolean): void;
@@ -87,12 +97,48 @@ export function createFilterPopover(deps: FilterPopoverDeps): FilterPopover {
         const folders = deps.groupOptions().filter(option => option.id.startsWith('folder:')).map(option => ({ id: option.id, label: option.label, numeric: false }));
         return [{ id: 'name', label: text.entryColFile, numeric: false }, { id: 'ch', label: text.dsCh, numeric: false }, ...own, ...folders, ...deps.infoColumns()];
     }
-    function open(column: ColumnId, anchored: boolean): void {
-        const existing = deps.filters().find(filter => filter.column === column);
-        draft = { column, anchored, search: '', checked: existing?.kind === 'values' ? new Set(existing.values) : null };
+    function open(column: ColumnId, anchored: boolean, filters = deps.filters(), words: FilterDraft['words'] = new Map()): void {
+        const existing = filters.find(filter => filter.column === column);
+        draft = { column, anchored, search: '', checked: existing?.kind === 'values' ? new Set(existing.values) : null, filters, words };
+    }
+    /** The draft as its column's filter: null when it keeps every value, undefined with nothing ticked. */
+    function drafted({ column, search, checked }: FilterDraft): DatasetFilter | null | undefined {
+        if (deps.numericColumn(column)) {
+            const low = parseFloat(screen.querySelector<HTMLInputElement>('[data-entry-flow]')?.value ?? ''), high = parseFloat(screen.querySelector<HTMLInputElement>('[data-entry-fhigh]')?.value ?? '');
+            if (Number.isNaN(low) && Number.isNaN(high)) return null;
+            const next: DatasetFilter = { column, kind: 'range', low: Number.isNaN(low) ? -Infinity : low, high: Number.isNaN(high) ? Infinity : high };
+            if (next.low > next.high) [next.low, next.high] = [next.high, next.low];
+            // A range typed up to the column's largest value takes it, as one picked up to the top of the
+            // distribution's axis does (datasetTable.ts inValueRange).
+            const numbers = pool().map(row => valueOf(row, column as ValueId | InfoId)).filter((item): item is number => item !== null);
+            return numbers.length && next.high >= numbers.reduce((most, item) => Math.max(most, item)) ? { ...next, closed: true } : next;
+        }
+        const all = valuesOf(column).map(([item]) => item), needle = needleOf(search);
+        const keep = all.filter(item => (!needle || item.toLowerCase().includes(needle)) && (!checked || checked.has(item)));
+        return !keep.length ? undefined : keep.length < all.length ? { column, kind: 'values', values: keep } : null;
+    }
+    /** Every filter as the draft has them. */
+    const staged = (of: FilterDraft, own: DatasetFilter | null): DatasetFilter[] => [...of.filters.filter(filter => filter.column !== of.column), ...(own ? [own] : [])];
+    /** The words searched for, this column's among them while all they find is ticked. */
+    function wordsOf({ column, search, checked, words }: FilterDraft): Map<ColumnId, string> {
+        const next = new Map(words), needle = needleOf(search);
+        if (needle && valuesOf(column).every(([item]) => !item.toLowerCase().includes(needle) || !checked || checked.has(item))) next.set(column, search.trim());
+        else next.delete(column);
+        return next;
+    }
+    /** What a set made now would be of; null with no filter, or nothing ticked. */
+    function setNow(): { name: string; rows: readonly DatasetRow[] } | null {
+        const own = draft && drafted(draft), filters = draft && own !== undefined ? staged(draft, own) : [];
+        return draft && filters.length ? { name: filterSetName(filters, wordsOf(draft), column => deps.columnLabel(column), (column, number) => deps.formatColumn(column, number), text), rows: deps.through(filters) } : null;
+    }
+    const setHtml = (rows = setNow()?.rows): string => filterSetHtml(rows ? new Set(rows.map(row => row.filePath)).size : null, text);
+    function redrawSet(): void {
+        const box = screen.querySelector('[data-entry-fset]');
+        if (box) box.innerHTML = setHtml();
     }
     function redrawCheckList(): void {
         if (!draft?.checked) return;
+        redrawSet();
         const list = screen.querySelector('[data-entry-flist]');
         if (list) list.innerHTML = checkListHtml(valuesOf(draft.column), draft.checked, draft.search, text);
         const all = screen.querySelector<HTMLInputElement>('[data-entry-fall]');
@@ -107,28 +153,29 @@ export function createFilterPopover(deps: FilterPopoverDeps): FilterPopover {
             if (said) deps.announce(said());
         });
     }
+    /** (Of the table's own: what was set in here on other columns waits for OK, as ever.) */
     const without = (column: ColumnId): DatasetFilter[] => deps.filters().filter(filter => filter.column !== column);
 
     return {
         draft: () => draft,
-        open,
+        open: (column, anchored) => open(column, anchored),
         close() { draft = null; },
         nextColumn: () => columns().find(column => !deps.filters().some(filter => filter.column === column.id) && column.id !== 'name')?.id ?? 'name',
         html(): string {
             if (!draft) return '';
             const { column: id } = draft;
             const column = columns().find(item => item.id === id) ?? { id, label: deps.columnLabel(id), numeric: deps.numericColumn(id) };
-            const existing = deps.filters().find(item => item.column === id);
+            const existing = draft.filters.find(item => item.column === id);
             const common = { column, anchored: draft.anchored, columns: columns(), sortKey: sortKeyOf(id), sort: deps.sort(), filter: existing };
             if (column.numeric) {
                 const numbers = pool().map(row => valueOf(row, id as ValueId | InfoId)).filter((item): item is number => item !== null);
                 const min = numbers.length ? deps.formatColumn(id, numbers.reduce((least, item) => Math.min(least, item))) : '', max = numbers.length ? deps.formatColumn(id, numbers.reduce((most, item) => Math.max(most, item))) : '';
-                return filterPopHtml({ ...common, search: '',
+                return filterPopHtml({ ...common, search: '', setHtml: setHtml(draft.filters.length ? deps.through(draft.filters) : []),
                     range: { low: existing?.kind === 'range' ? deps.formatColumn(id, existing.low) : '', high: existing?.kind === 'range' ? deps.formatColumn(id, existing.high) : '', min, max } }, text);
             }
             const values = valuesOf(id);
             draft.checked ??= new Set(values.map(([item]) => item));
-            return filterPopHtml({ ...common, search: draft.search, values, checked: draft.checked }, text);
+            return filterPopHtml({ ...common, search: draft.search, values, checked: draft.checked, setHtml: setHtml() }, text);
         },
         anchor(): HTMLElement | null {
             if (!draft) return null;
@@ -136,29 +183,17 @@ export function createFilterPopover(deps: FilterPopoverDeps): FilterPopover {
         },
         apply(): void {
             if (!draft) return;
-            const column = draft.column;
-            let next: DatasetFilter | null = null;
-            if (deps.numericColumn(column)) {
-                const low = parseFloat(screen.querySelector<HTMLInputElement>('[data-entry-flow]')?.value ?? ''), high = parseFloat(screen.querySelector<HTMLInputElement>('[data-entry-fhigh]')?.value ?? '');
-                if (!(Number.isNaN(low) && Number.isNaN(high))) {
-                    next = { column, kind: 'range', low: Number.isNaN(low) ? -Infinity : low, high: Number.isNaN(high) ? Infinity : high };
-                    if (next.low > next.high) next = { ...next, low: next.high, high: next.low };
-                    // A range typed up to the column's largest value takes it, as one picked up to the top of the
-                    // distribution's axis does (datasetTable.ts inValueRange).
-                    const numbers = pool().map(row => valueOf(row, column as ValueId | InfoId)).filter((item): item is number => item !== null);
-                    if (numbers.length && next.high >= numbers.reduce((most, item) => Math.max(most, item))) next = { ...next, closed: true };
-                }
-            } else {
-                const all = valuesOf(column).map(([item]) => item);
-                const needle = needleOf(draft.search);
-                const checked = draft.checked;
-                const keep = all.filter(item => (!needle || item.toLowerCase().includes(needle)) && checked?.has(item));
-                if (!keep.length) { deps.announce(text.dsFilterPickOne); return; }
-                if (keep.length < all.length) next = { column, kind: 'values', values: keep };
-            }
-            const applied = next;
-            settle({ filters: [...without(column), ...(applied ? [applied] : [])], mode: 'all' }, true,
+            const { column } = draft, applied = drafted(draft);
+            if (applied === undefined) { deps.announce(text.dsFilterPickOne); return; }
+            settle({ filters: staged(draft, applied), mode: 'all' }, true,
                 () => (applied ? text.dsFilterApplied.replace('{n}', String(deps.shownCount())) : text.dsFilterRemoved.replace('{col}', deps.columnLabel(column))));
+        },
+        makeSet(): void {
+            const now = setNow();
+            if (!now) return;
+            draft = null;
+            deps.renderPopovers();
+            deps.makeSet(now.name, now.rows);
         },
         clear(column: ColumnId): void {
             settle({ filters: without(column) }, false, () => text.dsFilterRemoved.replace('{col}', deps.columnLabel(column)));
@@ -168,7 +203,9 @@ export function createFilterPopover(deps: FilterPopoverDeps): FilterPopover {
         },
         change(target: HTMLElement): boolean {
             if (target.matches('[data-action="entry-fcol"]') && draft) {
-                open((target as HTMLSelectElement).value as ColumnId, false);
+                // (What was set on the column left is kept, to be applied with this one.)
+                const own = drafted(draft);
+                open((target as HTMLSelectElement).value as ColumnId, false, own === undefined ? draft.filters : staged(draft, own), wordsOf(draft));
                 deps.renderPopovers();
                 return true;
             }
@@ -192,6 +229,7 @@ export function createFilterPopover(deps: FilterPopoverDeps): FilterPopover {
         },
         // The search narrows the check list to what it finds, all of it checked, as a spreadsheet's does.
         input(target: HTMLInputElement): boolean {
+            if (target.matches('[data-entry-flow], [data-entry-fhigh]') && draft) { redrawSet(); return true; }
             if (!target.matches('[data-entry-fsearch]') || !draft) return false;
             draft.search = target.value;
             const needle = needleOf(draft.search);

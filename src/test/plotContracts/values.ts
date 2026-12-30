@@ -32,6 +32,8 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/common/cutBadge.ts:text': 'the two lengths in the hint of the mark of a file that ends early: said beside the table\'s own length, no chart\'s value',
     'src/webview/runtime/entry/entryTableHtml.ts:baseOptionsHtml': 'how many listed recordings the base field does not offer: a count, no measured value',
     'src/webview/runtime/entry/entryTableHtml.ts:conditionRowHtml': 'how many recordings a condition has, and the smallest and the largest of their values exactly as the table writes them on their rows: no chart\'s value',
+    'src/webview/runtime/entry/entryTableHtml.ts:basePickListHtml': 'how many recordings are ticked for the base, and how many more there are to list: counts of the table\'s rows, no chart\'s',
+    'src/webview/runtime/entry/entryTableHtml.ts:filterSetHtml': 'how many recordings the filter would leave: a count of the table\'s rows, no chart\'s',
     'src/webview/runtime/entry/entryTableHtml.ts:conditionsHeadHtml': 'how many conditions are listed: a count, no measured value',
     'src/webview/runtime/entry/entryRuntime.ts:writeDistNote': 'how many recordings the distribution has in view, when too many to show as pictures: a count, no measured value',
     'src/webview/runtime/arrange/arrangeTravel.ts:words': 'the number of a recording\'s role (0–3) on its sheet while it goes from one arrangement to another, beside its name and its value exactly as the table wrote them (EntryTile.value); it computes and formats no value',

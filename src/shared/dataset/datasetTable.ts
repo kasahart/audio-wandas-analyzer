@@ -100,6 +100,8 @@ export interface DatasetRow {
     info?: FileInfo;
     /** The line is a condition's, not a recording's (conditions.ts): how many recordings it has, whether they are listed under it, and the span of their values on show. */
     condition?: { count: number; open: boolean; span: { low: number; high: number } | null };
+    /** The line is a recording listed under a set the user made, by the set's key: the same recording is a line of its own too. */
+    inSet?: string;
 }
 
 /**

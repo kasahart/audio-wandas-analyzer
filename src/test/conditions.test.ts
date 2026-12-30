@@ -12,11 +12,13 @@ const PLAN = new Map(PATHS.map((path, at) => [path, { plan: path[3], load: Strin
 const rows = datasetRows(PATHS, '/d', PLAN, new Map(PATHS.map(path => [path, path.endsWith('b_1.wav') ? 2 : 1])));
 const [A, B, C] = ['a', 'b', 'c'].map(name => conditionKey('csv:plan', name));
 
+const NO_SETS = { sets: { keys: () => [], has: () => false, members: () => [] }, baseCondition: () => null };
+
 function linesOf(group: GroupId, options: { own?: boolean; filters?: DatasetFilter[]; slots?: string[]; sort?: string; unread?: readonly DatasetRow[] } = {}) {
     const filtered = filteredRows({ rows, filters: options.filters ?? [], excluded: new Set() });
     const lines = createEntryLines({
-        chosen: () => ({ group, value: 'csv:load', sort: { column: options.sort ?? 'name', descending: false }, mode: 'all' }),
-        all: () => rows.filter(row => !options.unread?.includes(row)), unread: () => options.unread ?? [], filtered: () => filtered, pool: () => filtered, shown: () => filtered, slots: () => options.slots ?? [], blank: 'blank',
+        chosen: () => ({ group, value: 'csv:load', sort: { column: options.sort ?? 'name', descending: false }, mode: 'all', tracksOnly: false }),
+        all: () => rows.filter(row => !options.unread?.includes(row)), unread: () => options.unread ?? [], filtered: () => filtered, pool: () => filtered, shown: () => filtered, slots: () => options.slots ?? [], blank: 'blank', ...NO_SETS,
     } as Parameters<typeof createEntryLines>[0]);
     lines.pick(group, options.own ?? true);
     return lines;
@@ -66,8 +68,8 @@ test('a filter narrows every condition, one left with no recording is not listed
 test('sorted by a value the conditions come as their first recording does', () => {
     const sorted = [...rows].sort((a, b) => Number(a.attributes?.load) - Number(b.attributes?.load));
     const lines = createEntryLines({
-        chosen: () => ({ group: 'csv:plan', value: 'csv:load', sort: { column: 'value', descending: false }, mode: 'all' }),
-        all: () => rows, unread: () => [], filtered: () => sorted, pool: () => sorted, shown: () => sorted, slots: () => [], blank: 'blank',
+        chosen: () => ({ group: 'csv:plan', value: 'csv:load', sort: { column: 'value', descending: false }, mode: 'all', tracksOnly: false }),
+        all: () => rows, unread: () => [], filtered: () => sorted, pool: () => sorted, shown: () => sorted, slots: () => [], blank: 'blank', ...NO_SETS,
     });
     lines.pick('csv:plan');
     assert.deepEqual(said(lines.lines()), ['c 1', 'a 3', 'b 2']);

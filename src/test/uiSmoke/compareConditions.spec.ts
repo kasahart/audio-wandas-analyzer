@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { conditionKey } from '../../shared/dataset/conditions';
+import { conditionKey, setKey } from '../../shared/dataset/conditions';
 import { getStrings } from '../../shared/i18n/strings';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { answerProbe, backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
@@ -291,4 +291,155 @@ test('"Compared only" with a condition compared: the distribution counts its rec
     const follows = 'Rule: "Compared only" follows what is compared, a condition too. Fix: src/webview/runtime/entry/entryRuntime.ts changed of createEntryCompared()';
     await expect(conditions(page).locator('.entry-nm'), follows).toHaveText(['orig']);
     await expect.poll(() => counted(page), { timeout: 15_000, message: follows }).toEqual([['orig', 5]]);
+});
+
+test('the recordings a filter would leave are made one set: listed and compared beside the others, the filter as it was; it can be the base, comes back on reopening, and is dissolved', async ({ page }) => {
+    await open(page);
+    const rule = 'Rule: a set is made of a filter and leaves everything else as it was (docs/design-spec.md D11). Fix: src/webview/runtime/entry/entrySets.ts, entryRuntime.ts makeSet()';
+    const [orig, a] = [plan('orig'), plan('planA')], base = page.locator('[data-action="entry-base"]');
+    // Listed: the "high" recordings of each plan.
+    await page.locator('[data-action="entry-fadd"]').click();
+    await page.locator('[data-action="entry-fcol"]').selectOption('csv:load');
+    await page.locator('[data-entry-fvalue="low"]').uncheck();
+    await page.locator('[data-action="entry-fok"]').click();
+    await base.selectOption('group:orig');
+    await conditions(page).nth(1).locator('.entry-nm').click();
+    await expect.poll(() => slots(page)).toEqual([null, a, null, null]);
+    // Plan A's "low" ones, over two columns.
+    await page.locator('[data-action="entry-fchip"]').click();
+    await page.locator('[data-entry-fvalue="low"]').check();
+    await page.locator('[data-entry-fvalue="high"]').uncheck();
+    await page.locator('[data-action="entry-fcol"]').selectOption('csv:plan');
+    for (const other of ['orig', 'planB']) await page.locator(`[data-entry-fvalue="${other}"]`).uncheck();
+    const make = page.locator('[data-action="entry-fset"]');
+    await expect(make).toHaveText(STR.dsFilterSet.replace('{n}', '3'));
+    await make.click();
+    const set = setKey('low · planA'), names = conditions(page).locator('.entry-nm');
+    await expect(names, rule).toHaveText(['low · planA', 'orig', 'planA', 'planB']);
+    await expect(conditions(page).locator('.entry-condition-n'), rule).toHaveText([3, 3, 2, 2].map(n => STR.conditionCount.replace('{n}', String(n))));
+    await expect.poll(() => slots(page), { message: rule }).toEqual([null, a, set, null]);
+    await expect(base, rule).toHaveValue('group:orig');
+    // ▸ lists its recordings, though the filter leaves them out; ↓ goes through them and on.
+    await conditions(page).first().locator('[data-action="entry-condition-open"]').click();
+    await expect(recordings(page).locator('.entry-nm')).toContainText(['planA_1.wav', 'planA_3.wav', 'planA_5.wav']);
+    await conditions(page).first().locator('[data-action="entry-condition-open"]').click();
+    // It is a base as any condition is, whatever the table is grouped by.
+    await base.selectOption(`group:${set}`);
+    await expect.poll(() => slots(page), { message: rule }).toEqual([null, a, orig, null]);
+    await setCondition(page, 'entry-group', 'none');
+    await expect(base, 'Rule: a set stays the base when the table is grouped another way. Fix: src/webview/runtime/entry/entryRuntime.ts').toHaveValue(`group:${set}`);
+    await expect(names).toHaveText(['low · planA']);
+    await setCondition(page, 'entry-group', 'csv:plan');
+    await expect.poll(async () => { const kept = (await posted<{ session?: { group?: string; baseGroup?: string; sets?: unknown[] } }>(page, 'entry-save-session')).at(-1)?.session; return [kept?.sets?.length, kept?.baseGroup, kept?.group]; }, { timeout: 5000 }).toEqual([1, set, 'csv:plan']);
+    const { session } = (await posted<{ session: Record<string, unknown> }>(page, 'entry-save-session')).at(-1)!;
+    await page.goto('about:blank');
+    await openEntry(page, files!, { recipe, session, csv: csv() });
+    await expect(names, 'Rule: a set comes back with its folder. Fix: src/webview/runtime/entry/entrySession.ts').toHaveText(['low · planA', 'orig', 'planA', 'planB']);
+    await expect(base).toHaveValue(`group:${set}`);
+    await conditions(page).first().hover();
+    await conditions(page).first().locator('[data-action="entry-set-dissolve"]').click();
+    await expect(names).toHaveText(['orig', 'planA', 'planB']);
+    await expect(base.locator('option:checked'), 'Rule: with the set that was the base dissolved, the base is asked for.').toHaveText(STR.dsBaseAsk);
+});
+
+test('a recording listed only under a set is taken out by Delete; a set dissolved while a recording stands over it as the base does not come back as it', async ({ page }) => {
+    await open(page);
+    const base = page.locator('[data-action="entry-base"]'), count = conditions(page).first().locator('.entry-condition-n');
+    // A set of plan B, and the table filtered to plan A: the set's recordings are listed under it alone.
+    await page.locator('[data-action="entry-fadd"]').click();
+    await page.locator('[data-action="entry-fcol"]').selectOption('csv:plan');
+    for (const other of ['orig', 'planA']) await page.locator(`[data-entry-fvalue="${other}"]`).uncheck();
+    await page.locator('[data-action="entry-fset"]').click();
+    const set = (await slots(page)).find(key => key !== null)!;
+    await page.locator('[data-action="entry-fadd"]').click();
+    await page.locator('[data-action="entry-fcol"]').selectOption('csv:plan');
+    for (const other of ['orig', 'planB']) await page.locator(`[data-entry-fvalue="${other}"]`).uncheck();
+    await page.locator('[data-action="entry-fok"]').click();
+    await conditions(page).first().locator('[data-action="entry-condition-open"]').click();
+    await expect(count).toHaveText(STR.conditionCount.replace('{n}', '3'));
+    await recordings(page).first().locator('.entry-nm').click();
+    await page.keyboard.press('Delete');
+    await expect(count, 'Rule: Delete takes out the recording the focus is on, wherever it is listed. Fix: excludeFocused() in src/webview/runtime/entry/entryRuntime.ts').toHaveText(STR.conditionCount.replace('{n}', '2'));
+    await expect(page.locator('[data-action="entry-view-excluded"]')).toHaveText(STR.dsExcluded.replace('{n}', '1'));
+    // The set is the base, then a recording is; the set is dissolved, and the recording is the base no more.
+    await base.selectOption(`group:${set}`);
+    await base.selectOption({ label: 'planA_1.wav' });
+    const stored = async (): Promise<unknown> => { const session = (await posted<{ session?: { baseGroup?: string | null; sets?: unknown[] } }>(page, 'entry-save-session')).at(-1)?.session; return [session?.sets?.length ?? 0, session?.baseGroup]; };
+    await expect.poll(stored).toEqual([1, set]);
+    await conditions(page).first().hover();
+    await conditions(page).first().locator('[data-action="entry-set-dissolve"]').click();
+    await expect(conditions(page)).toHaveCount(1);
+    await expect.poll(stored, { message: 'Rule: a set dissolved is the base no more, also under a recording that is. Fix: dropGone() in src/webview/runtime/entry/entryRuntime.ts' }).toEqual([0, null]);
+});
+
+test('a recording listed under a set and under its condition: ↓ and ↑ go through every line once', async ({ page }) => {
+    await open(page);
+    await page.locator('[data-action="entry-fadd"]').click();
+    await page.locator('[data-action="entry-fcol"]').selectOption('csv:plan');
+    for (const other of ['orig', 'planA']) await page.locator(`[data-entry-fvalue="${other}"]`).uncheck();
+    await page.locator('[data-action="entry-fset"]').click();
+    await conditions(page).first().locator('[data-action="entry-condition-open"]').click();
+    await conditions(page).nth(3).locator('[data-action="entry-condition-open"]').click();
+    await expect(recordings(page)).toHaveCount(6);
+    await conditions(page).first().locator('.entry-nm').click();
+    await page.locator('[data-entry-table]').focus();
+    const focused = page.locator('[data-entry-rows] tr.is-focused .entry-nm');
+    const gone: string[] = [];
+    for (let step = 0; step < 9; step++) { await page.keyboard.press('ArrowDown'); await expect(focused).toHaveCount(1); gone.push((await focused.textContent())!); }
+    // (A recording's name is written whole beside its two halves.)
+    const takes = ['planB_1.wav', 'planB_2.wav', 'planB_3.wav'].map(name => name + name);
+    expect(gone, 'Rule: ↓ goes on from the line it is on, not from the first of that recording. Fix: moveFocus() in src/webview/runtime/entry/entryRuntime.ts').toEqual([...takes, 'orig', 'planA', 'planB', ...takes]);
+    // ＋ by the keyboard on the line under the set: the focus stays on that line.
+    const under = page.locator('[data-entry-rows] tr[data-in-set]').first();
+    await under.locator('.entry-nm').click();
+    await expect(under).toHaveClass(/is-focused/);
+    await under.locator('[data-action="entry-row-track"]').focus();
+    await page.keyboard.press('Space');
+    await expect.poll(async () => (await slots(page)).filter(key => key?.includes('planB_1'))).toHaveLength(0);
+    await expect(under, 'Rule: the focus is on the line operated on, by the pointer or the keyboard. Fix: withKey() in src/webview/runtime/entry/entryRuntime.ts').toHaveClass(/is-focused/);
+    await expect(page.locator('[data-entry-rows] tr.is-focused')).toHaveCount(1);
+    // Delete on a recording's own line goes on to the line after it there, not after it under the set; undone, the focus is back on it.
+    const rule = 'Rule: after Delete the focus is on the line beside. Fix: excludeFocused() in src/webview/runtime/entry/entryRuntime.ts', now = page.locator('[data-entry-rows] tr.is-focused');
+    const last = page.locator('[data-entry-rows] tr.entry-row:not([data-in-set])', { hasText: 'planB_3.wav' });
+    await last.locator('.entry-nm').click();
+    await page.keyboard.press('Delete');
+    await expect(now, rule).toContainText('planB_2.wav');
+    await expect(now, rule).not.toHaveAttribute('data-in-set', /./);
+    await page.locator('[data-action="entry-undo-exclude"]').click();
+    await expect(last, 'Rule: a recording taken back has the focus on its line again. Fix: entry-undo-exclude in src/webview/runtime/entry/entryRuntime.ts').toHaveClass(/is-focused/);
+});
+
+test('recordings ticked in the base field are the base together; one alone is the base by itself, and the base stays until some are', async ({ page }) => {
+    await open(page);
+    const rule = 'Rule: the base is a recording, a condition or any recordings ticked (docs/design-spec.md D11). Fix: src/webview/runtime/entry/entryBasePicker.ts';
+    const base = page.locator('[data-action="entry-base"]'), go = page.locator('[data-action="entry-base-pick"]'), box = (name: string) => page.locator('[data-entry-bpick] label', { hasText: name }).locator('input');
+    await base.selectOption('group:orig');
+    await conditions(page).nth(1).locator('.entry-nm').click();
+    await base.selectOption('pick');
+    // Another popover takes its place.
+    await page.locator('[data-action="entry-fadd"]').click();
+    await expect(page.locator('[data-entry-fsearch]'), 'Rule: one popover is open at a time, the last asked for. Fix: shutAll() in src/webview/runtime/entry/entryRuntime.ts').toBeVisible();
+    await expect(page.locator('[data-entry-bpick]')).toHaveCount(0);
+    await base.selectOption('pick');
+    await expect(page.locator('[data-entry-fsearch]')).toHaveCount(0);
+    await expect(base, rule).toHaveValue('group:orig');
+    await expect(go, 'the recordings of the base now are ticked').toHaveText(STR.dsBasePickGo.replace('{n}', '5'));
+    for (const take of [3, 4, 5]) await box(`orig_${take}.wav`).uncheck();
+    await page.locator('[data-entry-bsearch]').fill('planB_1');
+    await box('planB_1.wav').check();
+    await expect(go, 'what is ticked stays so, found by the search or not').toHaveText(STR.dsBasePickGo.replace('{n}', '3'));
+    await go.click();
+    await expect(conditions(page).first().locator('.entry-nm'), rule).toContainText('orig_1.wav');
+    await expect(conditions(page).first().locator('.entry-slot-0'), rule).toHaveCount(1);
+    await expect(conditions(page)).toHaveCount(4);
+    await expect.poll(() => slots(page)).toEqual([null, plan('planA'), null, null]);
+    await base.selectOption('pick');
+    for (const file of ['orig_1.wav', 'planB_1.wav']) await box(file).uncheck();
+    await go.click();
+    await expect.poll(async () => (await slots(page))[0], { message: rule }).toMatch(/orig_2\.wav$/);
+    // Esc leaves the base as it is.
+    await base.selectOption('pick');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-entry-bpick]')).toHaveCount(0);
+    await expect(base).toHaveValue('row');
 });

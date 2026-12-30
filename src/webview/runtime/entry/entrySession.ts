@@ -5,6 +5,7 @@
  * typed or marked on a file not there this time (a drive not mounted, a file being replaced) is set aside, not dropped.
  */
 import { INFO_COLUMNS, type DatasetFilter, type GroupId, type ValueId } from '../../../shared/dataset/datasetTable';
+import { readStoredSets, type StoredSet } from './entrySets';
 import type { StoredNotes } from './rowNotes';
 import { isRecipeChain } from '../../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
@@ -30,6 +31,8 @@ export interface StoredSession {
     /** The distribution stands beside the tiles. */
     distBeside?: boolean;
     slots?: Slots;
+    /** The sets of recordings the user made. */
+    sets?: StoredSet[];
     /** Every memo and row left out, those of files not listed now among them (rowNotes.ts sets these aside). */
     notes: StoredNotes;
     recipe?: RecipeDocument;
@@ -61,6 +64,8 @@ export function readStoredSession(session: Record<string, unknown> | undefined, 
         excluded: items(session['excluded']).filter((key): key is string => typeof key === 'string'),
     };
     const stored: StoredSession = { baseGroup: typeof session['baseGroup'] === 'string' ? session['baseGroup'] : null, notes };
+    const sets = readStoredSets(session['sets']);
+    if (sets.length) stored.sets = sets;
     if (session['baseOwn'] === true) stored.baseOwn = true;
     if (session['groupPicked'] === true) stored.groupPicked = true;
     if (typeof session['value'] === 'string') stored.value = session['value'] as ValueId;

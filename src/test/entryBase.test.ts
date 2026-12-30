@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
-import { conditionKey } from '../shared/dataset/conditions';
+import { conditionKey, conditionRows, onePerFile, setKey, setOf } from '../shared/dataset/conditions';
 import { datasetRows, fileOfKey, type DatasetRow, type GroupId } from '../shared/dataset/datasetTable';
 import { channelOfRow, createEntryBase, type EntryBase } from '../webview/runtime/entry/entryBase';
 import { regionCells } from '../webview/runtime/common/reportRow';
@@ -10,15 +10,17 @@ import { countedSet } from '../webview/runtime/common/figureModel';
 const strings = getStrings('en');
 
 /** Six recordings of two lines (a CSV column); run6 is of two channels, the others of one. */
-function table(options: { slots: (string | null)[]; group?: GroupId; baseGroup?: string | null; baseOwn?: boolean; conditions?: boolean; pool?: (row: DatasetRow) => boolean; narrowedBy?: string[] }): { base: EntryBase; rows: DatasetRow[]; key(name: string, ch?: number): string } {
+function table(options: { slots: (string | null)[]; group?: GroupId; baseGroup?: string | null; baseOwn?: boolean; conditions?: boolean; pool?: (row: DatasetRow) => boolean; sets?: Record<string, string[]>; narrowedBy?: string[] }): { base: EntryBase; rows: DatasetRow[]; key(name: string, ch?: number): string } {
     const paths = [1, 2, 3, 4, 5, 6].map(n => `/d/run${n}.wav`);
     const attributes = new Map(paths.map((path, index) => [path, { line: index < 3 ? 'L1' : 'L2' }]));
     const rows = datasetRows(paths, '/d', attributes, new Map(paths.map(path => [path, path.endsWith('run6.wav') ? 2 : 1])));
     const key = (name: string, ch = 1): string => rows.find(row => row.name === `${name}.wav` && row.ch === ch)!.key;
     const slots = options.slots.map(slot => { if (!slot) return null; const [name, ch] = slot.split('#'); return key(name, ch ? Number(ch) : 1); });
     const rowOf = (found: string | null): DatasetRow | undefined => rows.find(row => row.key === found);
+    const setRows = (found: string): DatasetRow[] => (options.sets?.[setOf(found) ?? ''] ?? []).flatMap(name => rows.filter(row => row.name === `${name}.wav`));
     const base = createEntryBase({
-        strings, slots: () => slots, rows: () => rows, rowOf, pool: () => rows.filter(options.pool ?? (() => true)),
+        setRows,
+        strings, slots: () => slots, rows: () => rows, rowOf, members: found => (setOf(found) === null ? conditionRows(found, rows) : onePerFile(setRows(found))), pool: () => rows.filter(options.pool ?? (() => true)),
         group: () => options.group ?? 'none', baseGroup: () => options.baseGroup ?? null, baseOwn: () => !!options.baseOwn, listsConditions: () => !!options.conditions, narrowedBy: () => options.narrowedBy ?? [],
         groupLabel: id => id.replace(/^csv:/, ''), rowName: found => { const row = rowOf(found)!; return (row.channels ?? 1) > 1 ? `${row.name} ch${row.ch}` : row.name; },
         fileName: path => path.slice(path.lastIndexOf('/') + 1),
@@ -124,4 +126,16 @@ test('listed by condition the base is asked for and none is taken unasked; not l
     const against = (slot: string | null): string[] => of({ slots: [null, slot, null, null], baseGroup: 'L1' }).resolve(conditionKey('csv:line', 'L2')).members;
     assert.deepEqual(against(null), ['/d/run1.wav', '/d/run2.wav', '/d/run3.wav']);
     assert.deepEqual(against('run1'), ['/d/run2.wav', '/d/run3.wav']);
+});
+
+test('a set the user made is the base as it was made: no filter and no grouping of the table is in it', () => {
+    const { base } = table({ slots: [null, 'run2', null, null], group: 'csv:line', conditions: true, baseGroup: setKey('three'), sets: { three: ['run1', 'run2', 'run5'] }, narrowedBy: ['line = L1'], pool: row => row.name === 'run2.wav' });
+    const of = base.resolve('/d/run2.wav');
+    assert.deepEqual(of.members, ['/d/run1.wav', '/d/run5.wav'], 'Rule: a set is what it was made of. Fix: resolve() in src/webview/runtime/entry/entryBase.ts');
+    assert.equal(of.name, 'Base group three');
+    assert.deepEqual(of.definition, { kind: 'group', group: { column: '', name: 'three' }, channel: null, filters: [], files: ['run1.wav', 'run5.wav'] });
+    assert.ok(!base.asked());
+    assert.equal(base.groupName(), null, 'it is no group of the table');
+    const besideSet = table({ slots: [null, null, null, null], baseGroup: setKey('three'), sets: { three: ['run1', 'run2', 'run5'], two: ['run2', 'run3'] } });
+    assert.deepEqual(besideSet.base.resolve(setKey('two')).members, ['/d/run1.wav', '/d/run2.wav', '/d/run5.wav'], 'beside another set, all of it');
 });
