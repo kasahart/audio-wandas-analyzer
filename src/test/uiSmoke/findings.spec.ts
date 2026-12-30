@@ -26,7 +26,7 @@ test('a finding opens its comparison with its place marked and its number beside
         const written = runFixture(path.join('src', 'test', 'fixtures', 'stackPair', 'generate.py'), [folder]);
         if (!written.out && backendRequired()) throw new Error(`the Python backend is required here but the stackPair fixture could not be written: ${written.error}`);
         test.skip(!written.out, `no Python backend: ${written.error}`);
-        const recipe = JSON.parse(readFileSync(path.join(repoRoot, 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as Record<string, unknown>;
+        const recipe = JSON.parse(readFileSync(path.join(repoRoot, 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as Record<string, unknown>;
         backend = new RealBackend();
         const files: ScannedFile[] = [];
         for (const filePath of written.out!.trim().split('\n')) files.push({ filePath, result: await backend.request({ cmd: 'scan', filePath, recipe, stage: String(recipe.output) }) });
@@ -73,13 +73,8 @@ test('a finding opens its comparison with its place marked and its number beside
 
         // A step changed once it is open: its number is of other steps than the finding's, and is not judged; undone, it is.
         const bar = page.locator('.track-stage-bar');
-        const cutoff = bar.locator('[data-step-param="cutoff"]');
-        // (The page still draws the pair it has just gone back to: pressed again where that took the form away.)
-        await expect(async () => {
-            if (!await cutoff.count()) await bar.locator('.step-chip', { hasText: 'HPF 20 Hz' }).locator('[data-action="step-settings"]').click({ timeout: 5_000 });
-            expect(await cutoff.count(), await bar.evaluate(element => element.innerText)).toBe(1);
-        }).toPass({ timeout: 60_000 });
-        await cutoff.fill('30');
+        await bar.locator('[data-action="step-settings"]').first().click();
+        await bar.locator('[data-step-param="cutoff"]').fill('30');
         await bar.locator('[data-action="step-apply"]').click();
         await expect(bar).toContainText('HPF 30 Hz');
         await expect(strip(page).locator('.finding-value'), 'on other steps the two numbers are not held against each other').toHaveText(/^Finding says −12\.0 dB · This screen −1[12]\.\d dB $/, { timeout: 60_000 });
