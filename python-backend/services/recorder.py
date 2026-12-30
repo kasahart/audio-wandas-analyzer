@@ -19,6 +19,7 @@ Windows.
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import json
 import math
@@ -88,7 +89,7 @@ _RAW_PREFIX = "awa-recording-"
 # A take's raw file is written every block (a fraction of a second); one left untouched this long belongs to no
 # running take. Without a note nothing says how to read it, so it is removed.
 _STALE_RAW_SECONDS = 600
-# Windows lets go of an ended process's locks a moment after it ended.
+# Windows lets go of an ended process's locks and files a moment after it ended.
 _LET_GO_SECONDS = 2.0
 # Past any note's text: Windows refuses to read a byte another process holds.
 _HELD_BYTE = 1 << 20
@@ -115,6 +116,22 @@ def _hold(note: BinaryIO) -> bool:
     except OSError:
         return False
     return True
+
+
+def _remove(path: Path) -> None:
+    """Removes a take's file, trying again for a moment: Windows refuses while another program has it open (its ended
+    process, a virus scan). One held for longer stays, and the take is saved or dropped all the same: what is left in
+    the temporary folder goes at a later Record (``remove_stale_raw_files``)."""
+    until = time.monotonic() + _LET_GO_SECONDS
+    while True:
+        try:
+            path.unlink(missing_ok=True)
+            return
+        except PermissionError as error:
+            if time.monotonic() > until:
+                print(f"[recorder] a temporary file stays for now: {error}", file=sys.stderr)
+                return
+        time.sleep(0.05)
 
 
 def _own_file(path: Path) -> bool:
@@ -210,9 +227,12 @@ class _Note:
 
     def remove(self) -> None:
         try:
+            # Emptied first: a note that cannot be removed yet must not offer the take again.
+            with contextlib.suppress(OSError):
+                self.file.truncate(0)
             self.file.close()
         finally:
-            self.path(self.raw).unlink(missing_ok=True)
+            _remove(self.path(self.raw))
             _OWN.discard(self.raw)
 
 
@@ -275,7 +295,7 @@ class _Take:
             self.note = _Note.write(Path(self.raw.name), self.take_id, rate, channels)
         except OSError:
             self.raw.close()
-            Path(self.raw.name).unlink(missing_ok=True)
+            _remove(Path(self.raw.name))
             raise
         self.writer = threading.Thread(target=self._write, name="awa-recording", daemon=True)
         self.writer.start()
@@ -327,7 +347,7 @@ class _Take:
         try:
             self.raw.close()  # may fail on a full disk, flushing what was buffered: the file still goes
         finally:
-            Path(self.raw.name).unlink(missing_ok=True)
+            _remove(Path(self.raw.name))
             self.note.remove()
 
 
@@ -350,7 +370,7 @@ class _LeftTake:
 
     def discard_raw(self) -> None:
         self.raw.close()
-        self.note.raw.unlink(missing_ok=True)
+        _remove(self.note.raw)
         self.note.remove()
 
 
@@ -548,7 +568,7 @@ class Recorder:
                 os.replace(written, target)
         except BaseException:
             if created:
-                written.unlink(missing_ok=True)
+                _remove(written)
             raise
 
     def cancel(self, take_id: str | None = None) -> dict[str, object]:
