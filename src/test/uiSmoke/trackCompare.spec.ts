@@ -442,8 +442,8 @@ test('narrowed to ch 2, the base is the group\'s ch-2 recordings within the filt
     await page.keyboard.press('Enter');
     await showTracks(page, [filePath]);
     const legend = page.locator('[data-stage-legend] .compare-legend-item');
-    // The base: rpm's group of the compared row, its ch-2 recordings, within the filter.
-    await expect(legend.first()).toContainText(`${STR.entryBaseGroup} rpm `);
+    // The base: the compared row's own condition, by its name as the list has it, its ch-2 recordings, within the filter.
+    await expect(legend.first()).toContainText(new RegExp(`${STR.entryBaseGroup} \\d+ · `, 'u'));
     await expect(legend.first()).toContainText(` · ${STR.dsCh}2`);
     await expect(legend.first()).toContainText(STR.dsBaseNarrowed.replace('{filters}', `${STR.dsCh} = 2`));
     // The compared row: its name with the channel, its value on show (the CSV's column of numbers), ✎ with its memo.
