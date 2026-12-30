@@ -483,7 +483,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         onActiveChange: active => document.body.classList.toggle('is-height-resizing', active),
     });
     const regionInView = createRegionInView({
-        view: viewState, comparison, tracks: trackStore, recordOf: tracks.ofFile,
+        view: viewState, comparison, tracks: trackStore, recordOf: tracks.ofFile, membersOf: condition => entryScreen.members(condition),
         shown() { tilePanel?.frameChanged(); bottom.controls?.sync(); },
     });
     const pictureTouch = createPictureTouch({

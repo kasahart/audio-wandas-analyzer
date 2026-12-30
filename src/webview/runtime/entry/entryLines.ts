@@ -52,7 +52,15 @@ export function createEntryLines(deps: EntryLinesDeps) {
         return listed;
     }
     const nameOf = (name: string): string => name || deps.blank;
-    const members = (key: string): DatasetRow[] => conditionRows(key, deps.pool());
+    /** A condition's recordings, sorted out once of a pool: every picture of a comparison asks for them (its region's part). */
+    let sorted: { pool: readonly DatasetRow[]; of: Map<string, DatasetRow[]> } | null = null;
+    function members(key: string): readonly DatasetRow[] {
+        const pool = deps.pool();
+        if (sorted?.pool !== pool) sorted = { pool, of: new Map() };
+        const known = sorted.of.get(key) ?? conditionRows(key, pool);
+        sorted.of.set(key, known);
+        return known;
+    }
     return {
         reset, grouping, members,
         /** The user groups by this, now or as the folder's session has it. */

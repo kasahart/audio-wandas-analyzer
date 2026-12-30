@@ -286,7 +286,7 @@ export interface EntryScreen extends ReportRows {
      */
     setTrackRole(filePath: string, slot: number | null): void;
     /** The recordings of a condition compared, as lines (their rows' keys): those of its filters, one that could not be read among them. */
-    members(condition: string): Array<{ key: string; read: boolean; channels?: number; rate?: number }>;
+    members(condition: string): Array<{ key: string; read: boolean; channels?: number; rate?: number; seconds?: number }>;
     /** What a compared file is measured against: the slot-0 file, or the other files of its group. */
     basePaths(comparePath: string, group?: boolean): string[];
     /** The base's heading over a figure's set of its members (the figure service's counts); none yet: its name alone. */
@@ -2019,7 +2019,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // The file the slot held before keeps its track: only the roles change.
             setSlot(slot, key, false);
         },
-        members: condition => entryLines.members(condition).map(row => ({ key: row.key, read: readable(row.filePath), channels: row.channels, rate: headers.info.get(row.filePath)?.sampleRate })),
+        members: condition => entryLines.members(condition).map(row => ({ key: row.key, read: readable(row.filePath), channels: row.channels, rate: headers.info.get(row.filePath)?.sampleRate, seconds: headers.info.get(row.filePath)?.durationS })),
         // A member whose file could not be read is not asked for at a step (no picture of it can be had): baseLeft says it failed.
         basePaths: (comparePath, byGroup = false) => entryBase.resolve(comparePath, byGroup).members.filter(line => readable(fileOfKey(line))),
         channelCount: line => { const path = fileOfKey(line); const own = rows.filter(row => row.filePath === path); return own.length ? Math.max(...own.map(row => row.channels ?? 1)) : undefined; },

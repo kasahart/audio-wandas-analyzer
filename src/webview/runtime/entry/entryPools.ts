@@ -40,12 +40,19 @@ export function createEntryPools(deps: EntryPoolsDeps) {
         const failed = filteredRows({ rows: unread, filters: filters.filter(filter => answers(filter.column)), excluded: deps.excluded });
         return failed.length ? [...read, ...failed] : read;
     }
+    /** The conditions' pool, the same array while neither the rows nor the unreadable recordings are others: their members are kept by it (entryLines.ts). */
+    let conditions: { read: DatasetRow[]; unread: string; rows: DatasetRow[] } | null = null;
+    function conditionPool(): DatasetRow[] {
+        const read = filteredPool(), unread = deps.unread().join('\n');
+        if (conditions?.read !== read || conditions.unread !== unread) conditions = { read, unread, rows: withUnread(read, deps.filters()) };
+        return conditions.rows;
+    }
     return {
         reset(): void { distribution = filtered = null; },
         distributionPool, filteredPool, baseFilters,
         /** A base group's pool, and the conditions': with the unreadable recordings of its filters. */
         basePool: (): DatasetRow[] => withUnread(deps.listsConditions() ? filteredPool() : distributionPool(), baseFilters()),
         unreadRows,
-        conditionPool: (): DatasetRow[] => withUnread(filteredPool(), deps.filters()),
+        conditionPool,
     };
 }
