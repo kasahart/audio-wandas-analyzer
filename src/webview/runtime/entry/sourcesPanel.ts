@@ -113,6 +113,12 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
         // (A second press begun in time ends in the list too, not on the figure under it.)
         const list = document.getElementById('selection-sidebar');
         list?.addEventListener('pointerdown', () => { if (folding !== undefined) foldSoon(); });
+        // (Another thing done in the list, as ＋ on a second row, keeps it open. Heard first: a row pressed asks for the fold again.)
+        list?.addEventListener('click', event => {
+            if (event.detail > 1) return;
+            clearTimeout(folding);
+            folding = undefined;
+        }, true);
         selectionLayout.addEventListener('click', function (event) {
             const target = eventTarget(event)?.closest?.('[data-action]');
             const action = target?.getAttribute('data-action');

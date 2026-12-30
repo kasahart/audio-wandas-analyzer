@@ -502,6 +502,13 @@ for (const width of [900, 390]) test(`on a page ${width} px wide the list folds 
     await page.waitForTimeout(800);
     await expect(list).toBeVisible();
     await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
+    // Also pressed right after a line, before the list folds for that one.
+    await conditions(page).nth(1).locator('.entry-nm').click();
+    await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
+    await expect.poll(async () => (await slots(page))[2]).toBe(plan('planB'));
+    await page.waitForTimeout(800);
+    await expect(list, 'Rule: the list stays while recordings are added with ＋ (docs/design-spec.md D02). Fix: src/webview/runtime/entry/sourcesPanel.ts attach()').toBeVisible();
+    await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
     // A double click compares it and opens Compare, also a slow one: its second click is the list's, not the figure's under it.
     const name = (await conditions(page).nth(1).locator('.entry-nm').boundingBox())!;
     await page.mouse.move(name.x + 10, name.y + name.height / 2);
