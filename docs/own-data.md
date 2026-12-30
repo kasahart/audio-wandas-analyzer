@@ -9,29 +9,29 @@ What to prepare so that what the samples show works on your recordings too. Each
 - **Formats:** WAV, FLAC, OGG, Opus, MP3, AIFF, CAF, W64, RF64 and more (not .m4a). When the values themselves are compared, as in calibration or transfer functions, use WAV or FLAC rather than a compressed format such as MP3 that changes the sound.
 - **CSV time signals:** the first row names the columns, the first column is the time (seconds, evenly spaced), and each further column is one channel. A CSV of any other kind in the folder is no row of the table: **Not listed** above the table (beside the tracks: in the list's **…**) names it, with why.
 
-## 1. Line up similar recordings and find the odd one (sample set: Inspection)
+## 1. Line up recordings and compare them (sample set: Inspection)
 
-- **Record:** machines of one kind, one at a time, under the same conditions: the same microphone position and distance, the same recorder input gain (the recording level knob), recording length and sample rate (samples per second, such as 48 kHz). If the conditions differ, a difference between machines cannot be told from a difference in how they were recorded. Roughly the same length is enough.
+- **Record:** what you want to compare (products, design variants, rooms, places…), under the same conditions: the same microphone position and distance, the same recorder input gain (the recording level knob), recording length and sample rate (samples per second, such as 48 kHz). If the conditions differ, a difference between the things compared cannot be told from a difference in how they were recorded. Record one of them two or three times too: it shows how much a repeat alone differs. Roughly the same length is enough.
 - **Place:** in one folder; sub-folders inside it are fine.
 - **Open:** open the folder; every recording is listed in the table. Tick ☐ to show one as a track.
 
 ### Add scores or conditions to the table (sample: `scores.csv` in Inspection)
 
 - Make a CSV whose first row names the columns, saved as UTF-8 (in Excel: "CSV UTF-8"). Name the column that points at the recording `filename` (`audio_file`, `audio_path`, `wav_path`, `file_path`, `audio` and `path` also work). Its value is the file name (`fan-04.wav`). When two sub-folders hold files of the same name, use the path below the opened folder (`line-B/fan-04.wav`).
-- The other columns are yours. Number columns (anomaly score, speed, temperature…) sort the table and fill **Distribution** in the row of buttons at the top; text columns (line, model…) group.
+- The other columns are yours. Number columns (speed, temperature, score…) sort the table and fill **Distribution** in the row of buttons at the top; text columns (design, line, model…) group. With designs A, B and C recorded three times each, put A, B or C in a column `design`: grouped by it, a recording of B or C can be compared with the median of A as the base.
 - Read it with **＋ Add** → **A CSV of values** at the top. The same line of the menu then shows how many recordings matched, such as `12/12`, and how many rows did not. The CSV may sit in the same folder as the recordings.
 - Put the scores an anomaly detector gives into this CSV, and you can listen from the highest score down to check them.
 
 ## 2. Sound while the speed changes (sample set: Development)
 
 - **Record:** the machine speeding up from standstill (or slowing down). Sounds whose frequency follows the speed (gear mesh, blade pass…) draw slanting lines in the spectrogram. No tachometer signal is needed.
-- **Open:** show the recording as a track and click the spectrogram at the time you want to look at (it also plays from there; turn **Touch plays** off in the bar at the bottom to keep it silent). In *Power spectrum at cursor* below, click a peak: lines are drawn at its multiples (1× to 10×), so you can check whether sounds come from the same rotation.
+- **Open:** show the recording as a track and click the spectrogram at the time you want to look at (it also plays from there; turn **Touch plays** off in the bar at the bottom to keep it silent). In *Power spectrum at cursor* below, click a peak: lines are drawn at its multiples (1× to 10×), so you can see which other peaks fall on its multiples.
 
 ## 3. Input and response (sample set: Vibration test)
 
 - **Record:** what you put in (a force or a signal) and the response to it, **at the same time, on one multichannel recorder**. Recordings from separate recorders, or started together by hand, are not aligned to the sample and cannot be used.
 - **Place:** keep the multichannel file as one file, or put the files exported from that recording (starting at the same time) in the same folder.
-- **Open:** show the input and the response as tracks. A multichannel file shows its channels inside one track. Press **◎ Set reference** on the input's channel: the transfer function (how much of the input gets through, per frequency) and the coherence (how much of the response the input explains; near 1 is reliable) to the other channels and tracks appear.
+- **Open:** show the input and the response as tracks. A multichannel file shows its channels inside one track. Press **◎ Set reference** on the input's channel: the transfer function (how much of the input gets through, per frequency) and the coherence (the share of the response linearly related to the input, 0 to 1; it reads high with few averages) to the other channels and tracks appear.
 
 ## 4. Levels in dB SPL and other units (sample: `calibrator-1kHz-94dB.wav` in Maintenance, VS Code)
 
@@ -46,9 +46,9 @@ What to prepare so that what the samples show works on your recordings too. Each
 
 ## 5. Change over a long time (sample set: Maintenance, VS Code)
 
-- **Record:** the same machine, at the same place and under the same conditions, at regular times (every morning at 9, for example).
+- **Record:** the same thing (a machine, a room, a spot outdoors…), at the same place and under the same conditions, at regular times (every morning at 9, for example).
 - **Name:** put the date and time of recording in the file name, such as `fan-A_20260803_0900.wav`, `mic1_20260305_143000.wav` or `2026-03-05 14.30.00.wav`. A date alone (`20260803.wav`) also works. The files' timestamps (created or modified) are not used, because a copy or a sync rewrites them.
-- **Place:** one folder per machine. Files with no date or time in the name (such as the calibrator recording) are left out of the trend and only counted as "N with no time in the name".
+- **Place:** one folder for each. Files with no date or time in the name (such as the calibrator recording) are left out of the trend and only counted as "N with no time in the name".
 - **Calibrate** as in 4, since the levels are compared. If the microphone, recorder or input gain changes during the period, narrow the table to the recordings after the change with ▾ on the file column, then press **…** → **Calibrate all**: the earlier recordings keep their calibration.
 - **Open:** open the folder and press **Trend** in the row of buttons at the top. **Update summary** computes each recording's levels; press it again when recordings are added: it finds those put into the folder since you opened it. The first time it computes all of them, later only new recordings and recordings whose content changed. A changed calibration needs no recomputing: the trend uses the current calibration each time it is shown.
-- **Read:** each recording is a point at the time its name says. The upper lanes are LAeq and LZeq of the whole recording, a line per channel in the channel's own colour (named in a legend when there are several); a recording far from its neighbours is marked with a dot. Where two recordings are more than 1.5 times the usual interval (the median of the intervals) apart, such as a missed day, the line is broken; a start a few seconds late does not break it. Below, a heatmap lane per channel shows the 1/3-octave band levels, a column a recording, about as wide as the usual interval; nothing is painted where there is no recording, and where columns are squeezed together the loudest value is shown. Calibrated and uncalibrated recordings are drawn in lanes of their own. The table's filters and exclusions narrow the recordings drawn.
+- **Read:** each recording is a point at the time its name says. The upper lanes are LAeq and LZeq of the whole recording, a line per channel in the channel's own colour (named in a legend when there are several); a recording far in time from its neighbours is marked with a dot, whatever its level. Where two recordings are more than 1.5 times the usual interval (the median of the intervals) apart, such as a missed day, the line is broken; a start a few seconds late does not break it. Below, a heatmap lane per channel shows the 1/3-octave band levels, a column a recording, about as wide as the usual interval; nothing is painted where there is no recording, and where columns are squeezed together the highest value is shown. Calibrated and uncalibrated recordings are drawn in lanes of their own. The table's filters and exclusions narrow the recordings drawn.

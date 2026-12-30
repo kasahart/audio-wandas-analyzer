@@ -114,7 +114,7 @@ test('pressed: both recordings in one lane, and the row says who is under and ov
     assert.equal(stack.section.dataset.stack, 'waiting');
     draw.answer(picture(payload, 'drawn'));
     assert.equal(stack.section.dataset.stack, 'drawn');
-    assert.equal(note(), 'fan-01.wav under, fan-09.wav over · |Δ| ≤ 3 dB: faint grey · ≥ 9 dB: full strength, in the louder one\'s colour · Faint is not silent: a brief difference can hide there');
+    assert.equal(note(), 'fan-01.wav under, fan-09.wav over · |Δ| ≤ 3 dB: faint grey · ≥ 9 dB: full strength, in the colour of the higher one · Faint is not silent: a brief difference can hide there');
     assert.equal(stack.section.querySelector<HTMLElement>('[data-action="stage-stack-png"]')?.hidden, false);
     assert.equal(stack.button.getAttribute('aria-pressed'), 'true');
     // Painted again with the same recordings: the same picture, nothing asked again.
