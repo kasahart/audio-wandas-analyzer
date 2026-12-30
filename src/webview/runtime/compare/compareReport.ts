@@ -1,6 +1,6 @@
 /**
  * 「報告に」: the comparison written as a folder. What the comparison is of, in words: which recordings are compared
- * (slots 1–3), against which base (as the entry table defines it), over which region, with which chain, with their
+ * (slots from 1 on), against which base (as the entry table defines it), over which region, with which chain, with their
  * conditions and memos. And the comparison's figure as it is on show: its PNG and the table of its lines, both made
  * by the figure service from the answers the screen's picture is of (one data id, written in 定義.json). This module
  * makes no number: it puts what it is handed into files.
@@ -41,7 +41,7 @@ export type ReportStrings = Pick<UiStrings,
     | 'reportDefinitions' | 'reportMemo' | 'reportShownValue' | 'dsCh' | 'reportBaseDefinition' | 'reportFigure'> & ReportPageStrings;
 
 export interface ReportInput {
-    /** The slots' rows (a channel row's key, a file of one channel its path, #1027): 0 the base (or null for a group), 1–3 the compared. */
+    /** The slots' rows (a channel row's key, a file of one channel its path, #1027): 0 the base (or null for a group), the rest the compared. */
     slots: readonly (string | null)[];
     region: EntryRegion | null;
     recipe: RecipeDocument | null;
@@ -112,10 +112,10 @@ export function reportRecipe(recipe: RecipeDocument, region: EntryRegion | null,
 const laterBy = (input: Pick<ReportInput, 'offsets' | 'region'>): number => (input.offsets?.length && input.region && input.region.start < 0 ? -input.region.start : 0);
 const FROM_0 = '.from0';
 
-const compared = (input: Pick<ReportInput, 'slots'>): Array<{ slot: number; path: string }> => [1, 2, 3].flatMap(slot => { const path = input.slots[slot]; return path ? [{ slot, path }] : []; });
+const compared = (input: Pick<ReportInput, 'slots'>): Array<{ slot: number; path: string }> => input.slots.flatMap((path, slot) => (path && slot ? [{ slot, path }] : []));
 
 /**
- * 報告.csv: one row per slot 1–3. Text only (no analysis value): the recording, its conditions, the region compared,
+ * 報告.csv: one row for each recording compared. Text only (no analysis value): the recording, its conditions, the region compared,
  * its base's recordings, its channel, the table's value on show, its memo and its base in words. UTF-8 with a BOM.
  */
 export function reportCsv(input: ReportInput, strings: ReportStrings): string {

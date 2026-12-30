@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    comparedKeys, settledKey, firstFreeCompareSlot, recordingColor, restoredSlots, roleKey, roleSlot, slotFiles, slotsOfFile, trackChanges, withoutFile, withSlot,
+    comparedKeys, settledKey, addedSlot, recordingColor, restoredSlots, roleKey, roleSlot, slotFiles, slotsOfFile, trackChanges, withoutFile, withSlot,
 } from '../webview/runtime/common/entrySlots';
 import { emptySlots } from '../webview/state/comparison';
 import { ownColor, ROLE_COLORS } from '../shared/gui/roleColors';
@@ -28,13 +28,17 @@ test('a file\'s role is its compared slot before the base, as the row it holds t
     assert.deepEqual(slotsOfFile(slots, '/a.wav'), [0, 2]);
     assert.deepEqual(withoutFile(slots, '/a.wav'), [null, '/b.wav', null, null]);
     assert.deepEqual(comparedKeys(slots), ['/b.wav', '/a.wav#ch2']);
-    assert.equal(firstFreeCompareSlot(slots), 3);
-    assert.equal(firstFreeCompareSlot(['/x', '/a', '/b', '/c']), 1);
+    assert.equal(addedSlot(slots), 3);
+    assert.equal(addedSlot(['/x', '/a', '/b', '/c']), 4, 'the numbered ones taken: one more, without a number');
+    assert.equal(addedSlot(['/x', '/a', '/b', '/c', '/d']), 5);
+    assert.equal(roleSlot(['/x', '/a', '/b', '/c', '/d'], '/d'), undefined, 'the fourth compared has no role');
 });
 
 test('slots kept from before drop files no longer listed', () => {
     const listed = new Set(['/a.wav', '/b.wav']);
-    assert.deepEqual(restoredSlots(['/a.wav#ch2', '/gone.wav', 7, '/b.wav', '/a.wav'], path => listed.has(path)), ['/a.wav#ch2', null, null, '/b.wav']);
+    assert.deepEqual(restoredSlots(['/a.wav#ch2', '/gone.wav', 7, '/b.wav', '/gone.wav', '/a.wav'], path => listed.has(path)), ['/a.wav#ch2', null, null, '/b.wav', '/a.wav']);
+    const many = Array.from({ length: 40 }, (_, index) => `/${index}.wav`);
+    assert.deepEqual(restoredSlots(many, () => true), many.slice(0, 4), 'more than are read unasked: the numbered ones');
     assert.deepEqual(restoredSlots([], path => listed.has(path)), [null, null, null, null]);
 });
 

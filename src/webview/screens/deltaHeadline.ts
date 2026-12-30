@@ -18,7 +18,7 @@ export interface DeltaHeadlineDeps {
     answers: FigureAnswers;
     words: FigureWords;
     /** Which compare slot the Δ is of. */
-    deltaSlot: () => number | undefined;
+    deltaSlot: () => number | null | undefined;
     /** The words, or the band, are others now. */
     changed(): void;
 }

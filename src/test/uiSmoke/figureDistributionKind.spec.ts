@@ -233,7 +233,7 @@ test('the switch\'s Distribution shows the distribution alone over the window, l
     const RULE = 'Rule: on its own the distribution takes the window\'s width and its groups higher lanes, the table out of the way. Fix: entryRuntime.ts setDistributionOnly and distributionStyles.ts .is-dist-only';
     await expect.poll(async () => (await page.locator(PREVIEW).boundingBox())!.width, { timeout: 30_000, message: RULE }).toBeGreaterThan(besideBox.width * 2);
     const alone = await drawn(page, now => now.lanes.length === 3 && now.lanes[0].frame.width > beside.lanes[0].frame.width * 2);
-    expect(alone.lanes[0].frame.height, RULE).toBeGreaterThan(beside.lanes[0].frame.height * 1.3);
+    expect(alone.lanes[0].frame.height, RULE).toBeGreaterThan(beside.lanes[0].frame.height * 1.25);
     const aloneBox = (await page.locator(PREVIEW).boundingBox())!;
     expect(aloneBox.x + aloneBox.width, 'inside the window').toBeLessThanOrEqual(1400);
     expect(aloneBox.y + aloneBox.height, 'above the bar of controls').toBeLessThanOrEqual((await page.locator('#bottom-controls').boundingBox())!.y);

@@ -6,6 +6,7 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { inkOnRole, ROLE_COLORS } from '../../../shared/gui/roleColors';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { hasNumber, roleName } from '../../../shared/gui/roleNames';
 import { hintAttr } from '../common/hintFooter';
 
 export type RoleChipStrings = Pick<UiStrings, 'roleChipHint' | 'roleNone' | 'roleChoose' | 'entryBase' | 'dsSlotCompare'>;
@@ -17,19 +18,19 @@ export function roleChipText(role: RoleChipRole | undefined): string {
     return role ? `${role.slot}${role.ch ? ` ch${role.ch}` : ''}` : '＋';
 }
 
-const roleLabel = (slot: number, strings: RoleChipStrings): string => (slot === 0 ? strings.entryBase : strings.dsSlotCompare.replace('{n}', String(slot)));
-
 /**
  * The chip; `fallback` colours a chip without a role (the track's own colour). Its menu is made when it opens.
  * `named` (the comparison's legend) spells the role out with a ▾ (「基準 ▾」) and, without one, offers to choose it with
  * a neutral outlined 「役割 ▾」: there the colour is the role's alone, and a first-time user sees what the chip is for.
  */
 export function roleChipHtml(filePath: string, role: RoleChipRole | undefined, fallback: string, strings: RoleChipStrings, named = false): string {
-    const text = !named ? roleChipText(role) : (role ? `${roleLabel(role.slot, strings)}${role.ch ? ` ch${role.ch}` : ''}` : strings.roleChoose) + ' ▾';
-    const style = role ? 'background:' + ROLE_COLORS[role.slot] + ';color:' + inkOnRole(role.slot) : named ? '' : '--role-fallback:' + fallback;
+    const text = !named ? roleChipText(role) : (role ? `${roleName(role.slot, strings)}${role.ch ? ` ch${role.ch}` : ''}` : strings.roleChoose) + ' ▾';
+    // (Compared without a number: it has no colour of the roles', its line's own is beside the chip.)
+    const coloured = role && hasNumber(role.slot);
+    const style = coloured ? 'background:' + ROLE_COLORS[role.slot] + ';color:' + inkOnRole(role.slot) : named ? '' : '--role-fallback:' + fallback;
     return '<details class="role-chip' + (named ? ' is-named' : '') + '" data-file-path="' + escapeHtml(filePath) + '">'
-        + '<summary class="role-chip-face' + (role ? '' : ' is-none') + '"' + (style ? ' style="' + style + '"' : '') + ' data-role="' + (role ? role.slot : '') + '"'
-        + hintAttr(strings.roleChipHint) + ' aria-label="' + escapeHtml((named ? text.replace(/ ▾$/, '') : role ? roleLabel(role.slot, strings) : strings.roleNone) + ' — ' + strings.roleChipHint) + '">' + escapeHtml(text) + '</summary>'
+        + '<summary class="role-chip-face' + (coloured ? '' : ' is-none') + '"' + (style ? ' style="' + style + '"' : '') + ' data-role="' + (role ? role.slot : '') + '"'
+        + hintAttr(strings.roleChipHint) + ' aria-label="' + escapeHtml((named ? text.replace(/ ▾$/, '') : role ? roleName(role.slot, strings) : strings.roleNone) + ' — ' + strings.roleChipHint) + '">' + escapeHtml(text) + '</summary>'
         + '<div class="role-chip-menu"></div>'
         + '</details>';
 }
@@ -39,7 +40,7 @@ export function roleChipMenuHtml(current: number | null, strings: RoleChipString
     const item = (slot: number | null, text: string): string => '<button type="button" class="role-chip-item' + (current === slot ? ' is-current' : '') + '" data-action="track-role-set" data-slot="' + (slot ?? '') + '">'
         + '<span class="role-chip-mark' + (slot === null ? ' is-none' : '') + '"' + (slot === null ? '' : ' style="background:' + ROLE_COLORS[slot] + ';color:' + inkOnRole(slot) + '"') + '>' + (slot === null ? '·' : slot) + '</span>' + escapeHtml(text)
         + (slot === null ? '' : '<kbd>' + slot + '</kbd>') + '</button>';
-    return [0, 1, 2, 3].map(slot => item(slot, roleLabel(slot, strings))).join('') + item(null, strings.roleNone);
+    return [0, 1, 2, 3].map(slot => item(slot, roleName(slot, strings))).join('') + item(null, strings.roleNone);
 }
 
 export interface RoleChipHost {

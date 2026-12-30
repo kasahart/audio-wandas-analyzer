@@ -292,8 +292,7 @@ test('a row slotted before its channels are known follows its file to ch 1 once 
     const key = (await row.getAttribute('data-key'))!;
     expect(key).not.toContain('#ch');
     await row.hover();
-    await row.locator('[data-action="entry-row-slotmenu"]').click();
-    await page.locator('[data-action="entry-row-slot"][data-slot="1"]').click();
+    await row.locator('[data-action="entry-row-track"]').click();
     await answerProbe(page, Object.fromEntries(scanned!.map(file => [file.filePath, 2])));
     await expect.poll(async () => (await snapshot(page))?.slots).toEqual([null, `${key}#ch1`, null, null]);
 });
@@ -389,6 +388,8 @@ test('beside the tracks the table shows the score picked, a press on its name so
     expect(shown.width, 'Rule: the name of the row under the mouse can still be read beside its tools. Fix: entryTableStyles.ts .entry-rowtools').toBeGreaterThan(50);
     await expect(row.locator('[data-action="entry-row-exclude"]')).toBeHidden();
     const key = (await row.getAttribute('data-key'))!;
+    // Compared, the row has its role's badge, whose menu has the rest.
+    await row.locator('[data-action="entry-row-track"]').click();
     await row.locator('[data-action="entry-row-slotmenu"]').click();
     await page.locator('[data-entry-slotmenu] [data-action="entry-row-memo"]').click();
     await page.locator('[data-entry-memo-text]').fill('x');
@@ -408,11 +409,10 @@ test('a row\'s tools: its slot, a memo kept on Esc, and taken out then put back 
     const row = rows(page).nth(1);
     const key = (await row.getAttribute('data-key'))!;
     await row.hover();
-    await row.locator('[data-action="entry-row-slotmenu"]').click();
-    await page.locator('[data-action="entry-row-slot"][data-slot="1"]').click();
+    await row.locator('[data-action="entry-row-track"]').click();
     await expect(row.locator('.entry-badge.entry-slot-1')).toHaveCount(1);
     expect((await snapshot(page))?.slots).toEqual([null, key, null, null]);
-    // A key puts the selected row in; the row's menu takes it out again (the panel has no slot chips of its own).
+    // A key puts the selected row in, the one before it staying; the row's menu takes it out again (the panel has no slot chips of its own).
     await expect(page.locator('[data-action="entry-slot"]')).toHaveCount(0);
     await rows(page).nth(4).click();
     const other = (await rows(page).nth(4).getAttribute('data-key'))!;
@@ -477,10 +477,14 @@ test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys 
     await page.keyboard.press('ArrowDown');
     const second = (await snapshot(page))?.focused as string;
     expect(second).not.toBe(first);
+    // The keys at rest on it, it is compared (and so a track); Space only plays (R1): its sound comes with its picture.
+    await expect.poll(async () => (await snapshot(page))?.slots).toEqual([null, second, null, null]);
+    const asked = async (): Promise<number> => (await posted(page)).filter(message => message.type === 'analyze-selected-files').length;
+    const tiles = async (): Promise<Array<string | undefined>> => (await posted(page) as unknown as Array<{ type: string; file?: string }>).filter(message => message.type === 'tile').map(message => message.file);
+    const before = await asked(), drawn = (await tiles()).length;
     await page.keyboard.press(' ');
-    // It is heard without becoming a track (▶ only plays: R1): its sound comes with its picture.
-    await expect.poll(async () => (await posted(page) as unknown as Array<{ type: string; file?: string }>).filter(message => message.type === 'tile').at(-1)?.file).toBe(second.replace(/#ch\d+$/, ''));
-    expect((await posted(page)).filter(message => message.type === 'analyze-selected-files')).toEqual([]);
+    await expect.poll(async () => (await tiles()).slice(drawn)).toContain(second.replace(/#ch\d+$/, ''));
+    expect(await asked()).toBe(before);
     await page.keyboard.press('1');
     expect((await snapshot(page))?.slots).toEqual([null, second, null, null]);
     // Enter on a header's ▾ opens its menu only, not the comparison.
@@ -554,7 +558,7 @@ test('the entry table speaks Japanese with few words: value and group, the CSV, 
     await openEntry(page, scanned!, { language: 'ja' });
     await expect(page.locator('.entry-pick:not([hidden])')).toHaveText([new RegExp(`^${STR.dsValue}`), new RegExp(`^${STR.condSort}`), new RegExp(`^${STR.dsGroup}`)]);
     await expect(page.locator('[data-action="entry-value"] option:checked')).toHaveText(STR.dsValueNone);
-    // ☑ (on a track), the row's small picture, the file, ch, its length, sample rate and calibration, and the spare end, plus a group column when grouped.
+    // ＋ or ×, the row's small picture, the file, ch, its length, sample rate and calibration, and the spare end, plus a group column when grouped.
     await expect(page.locator('[data-entry-head] th')).toHaveCount(8 + (await page.locator('th.entry-col-group, th[data-column^="folder"], th[data-column^="csv"]').count()) );
     await expect(page.locator('[data-entry-head] th.entry-col-info .entry-th-label')).toHaveText([STR.entryColDuration, STR.entryColRate, STR.entryColCalibration]);
     await expect(page.locator('[data-entry-head] th').nth(1)).toHaveAttribute('aria-label', STR.thumbHead);
@@ -702,8 +706,7 @@ test('? and F1 show the keys and symbols; the footer hints follow the next step 
     // A row's slot menu slots it like the key; the bar's button (or Enter) opens the comparison.
     const row = page.locator('[data-entry-rows] tr.entry-row').nth(1);
     await row.hover();
-    await row.locator('[data-action="entry-row-slotmenu"]').click();
-    await page.locator('[data-action="entry-row-slot"][data-slot="1"]').click();
+    await row.locator('[data-action="entry-row-track"]').click();
     await expect(row.locator('.entry-badge.entry-slot-1')).toHaveCount(1);
     await page.locator('#help-open-btn').click();
     await expect(help).toBeVisible();
@@ -854,7 +857,7 @@ test('a CSV value with a long name with no spaces still stays inside its column 
     }
 });
 
-test('「☑ のみ」 lists only the files on a track', async ({ page }) => {
+test('「比較中のみ」 lists only the files on a track', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { language: 'ja', docked: true });
     const first = rows(page).first();
@@ -867,7 +870,7 @@ test('「☑ のみ」 lists only the files on a track', async ({ page }) => {
     expect(await entryScans(page)).toEqual([]);
 });
 
-/** Space on a focused ☑: off, then on again with no new focus — the redrawn mark keeps the focus. */
+/** Space on a focused ×: off, then on again with no new focus — the redrawn mark keeps the focus. */
 async function pressMarkTwice(page: Page, mark: Locator): Promise<void> {
     const checked = await mark.getAttribute('aria-checked');
     const other = checked === 'true' ? 'false' : 'true';
@@ -879,7 +882,7 @@ async function pressMarkTwice(page: Page, mark: Locator): Promise<void> {
     await expect(mark).toBeFocused();
 }
 
-test('the ☐ / ☑ of a row takes T, Enter and Space; widened, the table keeps Tab and clicks from the track view under it', async ({ page }) => {
+test('the ＋ / × of a row takes T, Enter and Space; widened, the table keeps Tab and clicks from the track view under it', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
     await openEntry(page, scanned!);
@@ -891,14 +894,13 @@ test('the ☐ / ☑ of a row takes T, Enter and Space; widened, the table keeps 
         expect(await page.evaluate(() => !!document.activeElement?.closest('#selection-results-pane'))).toBe(false);
     }
     await page.locator('[data-entry-table]').focus();
-    await page.keyboard.press('ArrowDown');
     const row = page.locator('[data-entry-rows] tr.entry-row.is-focused');
     const mark = row.locator('[data-action="entry-row-track"]');
     // The focused row's mark is the one Tab reaches; it is a checkbox, not the ● of a step's output.
     await expect(mark).toHaveAttribute('role', 'checkbox');
     await expect(mark).toHaveAttribute('tabindex', '0');
     await expect(page.locator('[data-entry-rows] tr.entry-row:not(.is-focused) [data-action="entry-row-track"]').first()).toHaveAttribute('tabindex', '-1');
-    await expect(mark).toHaveText('☐');
+    await expect(mark).toHaveText('＋');
     const filePath = (await row.getAttribute('data-file-path'))!;
     const shown = async (): Promise<string[] | undefined> => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths;
     await page.keyboard.press('t');
@@ -907,14 +909,14 @@ test('the ☐ / ☑ of a row takes T, Enter and Space; widened, the table keeps 
         filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5], max: [0.5], minT: [0.1], maxT: [0.4], absolutePeak: 0.5 } }],
     }] } })), filePath);
-    await expect(mark).toHaveText('☑');
+    await expect(mark).toHaveText('×');
     await expect(mark).toHaveAttribute('aria-checked', 'true');
     // Space (or Enter) on the mark itself takes the track off again, and the focus stays on the redrawn mark.
     await mark.focus();
     await pressMarkTwice(page, mark);
     await page.keyboard.press('Enter');
     await expect(mark).toHaveAttribute('aria-checked', 'false');
-    await expect(mark).toHaveText('☐');
+    await expect(mark).toHaveText('＋');
     await expect(mark).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(mark).toHaveAttribute('aria-checked', 'true');
@@ -924,7 +926,7 @@ test('the ☐ / ☑ of a row takes T, Enter and Space; widened, the table keeps 
     const help = page.locator('[data-screen-help]');
     await expect(help.locator('[data-help-section]').first()).toHaveAttribute('data-help-section', 'entry');
     await expect(help.locator('[data-help-section="entry"]')).toContainText(STR.helpEntryTrack);
-    await expect(help.locator('[data-screen-help-symbols]')).toContainText('☐ / ☑');
+    await expect(help.locator('[data-screen-help-symbols]')).toContainText('＋ / ×');
     await page.keyboard.press('Escape');
     await expect(help).toBeHidden();
     // Shrunk into the side panel, the track view takes Tab again.
@@ -944,7 +946,7 @@ test('docked, the selected row looks like the others: its name stays readable, i
         expect((await row.locator(`[data-action="${action}"]`).boundingBox())?.width ?? 0, action).toBeLessThanOrEqual(1);
     }
     // Its role and ▶ stand before the name on every row, the pointer there or not (R1).
-    for (const action of ['entry-row-slotmenu', 'entry-row-play']) await expect(page.locator(`[data-entry-rows] tr.entry-row [data-action="${action}"]`).first(), 'Rule: ☑, role, ▶, name, in this order and always in sight. Fix: entryTableHtml.ts leadHtml()').toBeVisible();
+    for (const action of ['entry-row-slotmenu', 'entry-row-play']) await expect(page.locator(`[data-entry-rows] tr.entry-row [data-action="${action}"]`).first(), 'Rule: ×, role, ▶, name, in this order and always in sight on a row compared, ▶ on every row. Fix: entryTableHtml.ts leadHtml()').toBeVisible();
     // (Tab stops on the focused row's alone: a list of 100 files is no 300 stops.)
     expect(await page.locator('[data-entry-rows] tr.entry-row:not(.is-focused) .entry-lead button:not([tabindex="-1"])').count(), 'Fix: entryTableHtml.ts leadHtml(at)').toBe(0);
     const name = (await row.locator('.entry-nm').boundingBox())!;
@@ -954,7 +956,7 @@ test('docked, the selected row looks like the others: its name stays readable, i
     const cell = (await row.locator('td.entry-name').boundingBox())!;
     expect(cell.width).toBeGreaterThan(table.width * 0.6);
     expect((await page.locator('th[data-column="name"]').boundingBox())!.width).toBeCloseTo(cell.width, 0);
-    // The memo and taking it out are in its role's menu here. The keyboard alone reaches it: Tab from the row's ☐ / ☑.
+    // The memo and taking it out are in its role's menu here. The keyboard alone reaches it: Tab from the row's ＋ / ×.
     await row.locator('[data-action="entry-row-track"]').focus();
     const menu = row.locator('[data-action="entry-row-slotmenu"]');
     for (let step = 0; step < 6 && !(await menu.evaluate(element => element === document.activeElement)); step++) await page.keyboard.press('Tab');
@@ -966,23 +968,22 @@ test('docked, the selected row looks like the others: its name stays readable, i
     await expect(page.locator(`[data-entry-rows] tr.entry-row[data-key="${excludedKey}"]`)).toHaveCount(0);
 });
 
-test('docked, Space on a row\'s ☐ / ☑ toggles it each time and never reaches the lanes\' playback', async ({ page }) => {
+test('docked, Space on a row\'s ＋ / × toggles it each time and never reaches the lanes\' playback', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { docked: true });
     await page.locator('[data-entry-table]').focus();
-    await page.keyboard.press('ArrowDown');
     const mark = page.locator('[data-entry-rows] tr.entry-row.is-focused [data-action="entry-row-track"]');
     await mark.focus();
-    await expect(mark).toHaveText('☐');
+    await expect(mark).toHaveText('＋');
     await pressMarkTwice(page, mark);
-    await expect(mark).toHaveText('☐');
+    await expect(mark).toHaveText('＋');
     await page.keyboard.press('Enter');
     await expect(mark).toHaveAttribute('aria-checked', 'true');
     await expect(mark).toBeFocused();
     await expect(page.locator('[data-action="toggle-playback"].is-playing')).toHaveCount(0);
 });
 
-test('↓ on a row\'s ☐ / ☑ takes the focus to the next row\'s mark, so Space toggles the row that is lit', async ({ page }) => {
+test('↓ on a row\'s ＋ / × takes the focus to the next row\'s mark, whose recording is the one compared once the keys rest; Space takes it off', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { docked: true });
     await page.locator('[data-entry-table]').focus();
@@ -994,8 +995,9 @@ test('↓ on a row\'s ☐ / ☑ takes the focus to the next row\'s mark, so Spac
     const litMark = page.locator('[data-entry-rows] tr.entry-row.is-focused [data-action="entry-row-track"]');
     await expect(litMark).not.toHaveAttribute('data-key', firstKey ?? '');
     await expect(litMark).toBeFocused();
+    await expect(litMark, 'Rule: ↓ compares the row the keys stop on. Fix: entryCompared.ts settle()').toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Space');
-    await expect(litMark).toHaveAttribute('aria-checked', 'true');
+    await expect(litMark).toHaveAttribute('aria-checked', 'false');
     await expect(page.locator(`[data-entry-rows] [data-action="entry-row-track"][data-key="${firstKey}"]`)).toHaveAttribute('aria-checked', 'false');
 });
 
@@ -1157,7 +1159,7 @@ test('Open Compare looks unavailable while slots 1–3 are empty and says why; a
     const STR = getStrings('en');
     await openEntry(page, scanned!, 'en');
     const open = page.locator('[data-action="entry-open"]');
-    const why = STR.compareRefuseSlot.replace('{n}', '1');
+    const why = STR.compareRefuseSlot;
     await expect(open).toHaveAttribute('aria-disabled', 'true');
     await expect(open).toHaveCSS('cursor', 'not-allowed');
     await expect(open).toHaveAttribute('data-hint', why);
@@ -1169,9 +1171,8 @@ test('Open Compare looks unavailable while slots 1–3 are empty and says why; a
     await page.keyboard.press('1');
     await expect(open).toHaveAttribute('aria-disabled', 'false');
     await expect(open).not.toHaveCSS('cursor', 'not-allowed');
-    // Pressed too soon, then given its role by the key, the pointer resting: the reason no longer holds.
-    await rows(page).first().click();
-    await page.keyboard.press('1');
+    // Taken off again, pressed too soon, then given its role by the key: the reason no longer holds.
+    await page.keyboard.press('t');
     await expect(open).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('Enter');
     await expect(page.locator('#hint-footer')).toHaveText(why);

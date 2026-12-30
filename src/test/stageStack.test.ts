@@ -37,8 +37,8 @@ function picture(draw: FigureDrawPayload, status: string): FigureDrawResult {
 function made(language = 'en', on = false) {
     const page: FigurePage = figurePage();
     const mouse = pictureGestures();
-    const told = { kept: on, rerenders: 0, hints: [] as string[], over: [] as Array<[string, number | undefined]> };
-    const stack = createStageStack({ document: page.document, strings: getStrings(language), figures: page.answers, hint: text => { told.hints.push(text); }, kept: { on: () => told.kept, set: next => { told.kept = next; } }, rerender: () => { told.rerenders += 1; }, gestures: mouse.gestures, pictureHint: () => 'the mouse on a spectrogram', layOver: (path, slot) => { told.over.push([path, slot]); }, conditions: () => 'Input → HPF 200 Hz · Region All' });
+    const told = { kept: on, rerenders: 0, hints: [] as string[], over: [] as string[] };
+    const stack = createStageStack({ document: page.document, strings: getStrings(language), figures: page.answers, hint: text => { told.hints.push(text); }, kept: { on: () => told.kept, set: next => { told.kept = next; } }, rerender: () => { told.rerenders += 1; }, gestures: mouse.gestures, pictureHint: () => 'the mouse on a spectrogram', layOver: path => { told.over.push(path); }, conditions: () => 'Input → HPF 200 Hz · Region All' });
     page.host.append(stack.button, stack.section);
     const note = (): string => stack.section.querySelector('[data-stage-stack-note]')?.textContent ?? '';
     /** The draws asked since the last look, each answered as `status`; their lanes' ids. */
@@ -239,32 +239,24 @@ test('the recordings with a line that are not in the picture are named above it,
     const row = stack.section.querySelector<HTMLElement>('[data-stage-stack-missing]')!;
     const buttons = (): HTMLElement[] => [...row.querySelectorAll<HTMLElement>('[data-action="stage-stack-with"]')];
     const press = (button: HTMLElement): void => { stack.act('stage-stack-with', button); };
-    const at = (names: string[], full: string[] = []): StageStackAt => ({ ...of(), missing: { recordings: names.map(name => ({ path: `/in/${name}`, name, slotted: name.startsWith('2 ') })), full: full.map((name, index) => ({ slot: index + 1, name })) } });
+    const at = (names: string[]): StageStackAt => ({ ...of(), missing: { recordings: names.map(name => ({ path: `/in/${name}`, name, slotted: name.startsWith('2 ') })) } });
     stack.act('stage-stack');
     stack.paint(at([]));
     drawn();
     assert.equal(row.hidden, true, 'nothing is missing: no row');
-    // One, a compare slot free: a press lays it over the base.
+    // One: a press lays it over the base.
     stack.paint(at(['fan-04.wav']));
     assert.deepEqual([row.hidden, row.textContent], [false, 'スペクトログラムにない録音: fan-04.wavこの録音と重ねる']);
     press(buttons()[0]);
-    assert.deepEqual(told.over, [['/in/fan-04.wav', undefined]]);
-    // None free: whose place it takes is chosen; a recording that has a slot of its own needs none.
-    stack.paint(at(['fan-04.wav'], ['a.wav', 'b.wav', 'c.wav']));
-    assert.deepEqual(buttons().map(item => item.textContent), ['比較 1 の a.wav と替える', '比較 2 の b.wav と替える', '比較 3 の c.wav と替える']);
-    press(buttons()[1]);
-    assert.deepEqual(told.over.at(-1), ['/in/fan-04.wav', 2]);
+    assert.deepEqual(told.over, ['/in/fan-04.wav']);
     // Many: two are named, the rest counted, and every one is in the menu.
-    stack.paint(at(['2 b.wav', 'fan-04.wav', 'fan-05.wav', 'fan-06.wav'], ['a.wav', 'b.wav', 'c.wav']));
+    stack.paint(at(['2 b.wav', 'fan-04.wav', 'fan-05.wav', 'fan-06.wav']));
     assert.equal(row.querySelector('.stack-missing-words')?.textContent, 'スペクトログラムにない録音: 2 b.wav、fan-04.wav ほか 2 本');
     assert.equal(buttons().length, 4);
     press(buttons()[0]);
-    assert.deepEqual(told.over.at(-1), ['/in/2 b.wav', undefined], 'it is compared from its own slot');
-    const count = told.over.length;
+    assert.deepEqual(told.over.at(-1), '/in/2 b.wav', 'it is compared from its own slot');
     press(buttons()[1]);
-    assert.equal(told.over.length, count, 'a press with no slot free asks whose place first');
-    press(buttons()[2]);
-    assert.deepEqual(told.over.at(-1), ['/in/fan-04.wav', 3]);
+    assert.deepEqual(told.over.at(-1), '/in/fan-04.wav', 'one more is compared, whatever there is already (as ＋ in the list)');
     assert.equal(page.draws().length, 0, 'the words alone ask for no picture');
 });
 

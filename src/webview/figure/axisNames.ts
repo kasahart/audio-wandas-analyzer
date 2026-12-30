@@ -145,8 +145,9 @@ export function lineAxisNames(words: LineAxisWords, axis: LineAxis): { x: string
  * tracks (trackStageModel.ts comparedPath), so its slot number ({n}) is the screen's to say. `{pair}` in the dB axis's
  * name and the headline is that pair.
  */
-export function withDeltaPair<W extends Pick<LineAxisWords, 'deltaPair' | 'axisDelta'> & { stageMaxDelta?: string }>(words: W, slot: number): W {
-    const pair = words.deltaPair.replace('{n}', String(slot));
+export function withDeltaPair<W extends Pick<LineAxisWords, 'deltaPair' | 'axisDelta'> & { stageMaxDelta?: string }>(words: W, slot: number | null): W {
+    // (null: a compared recording without a number.)
+    const pair = slot === null ? words.deltaPair.replace(' {n}', '') : words.deltaPair.replace('{n}', String(slot));
     return { ...words, deltaPair: pair, axisDelta: words.axisDelta.replace('{pair}', pair), ...(words.stageMaxDelta !== undefined ? { stageMaxDelta: words.stageMaxDelta.replace('{pair}', pair) } : {}) };
 }
 

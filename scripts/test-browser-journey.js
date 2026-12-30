@@ -156,14 +156,13 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 await row('b-compare.wav').waitFor();
             });
 
-        await step('put the recordings in slots', 'hovered each row and chose 0 (base) and 1 (compare 1) in its 0–3 menu',
-            'the row\'s slot menu in src/webview/runtime/entry/entryRuntime.ts (entry-row-slotmenu, entry-row-slot)', async () => {
-                for (const [name, slot] of [['a-base.wav', 0], ['b-compare.wav', 1]]) {
-                    await row(name).hover();
-                    await row(name).locator('[data-action="entry-row-slotmenu"]').click();
-                    await page.locator(`[data-action="entry-row-slot"][data-slot="${slot}"]`).click();
-                    await row(name).locator(`.entry-badge.entry-slot-${slot}`).waitFor();
-                }
+        await step('put the recordings in slots', 'chose the base in the field over the list and pressed the row to compare',
+            'press() and makeBase() in src/webview/runtime/entry/entryCompared.ts', async () => {
+                await row('b-compare.wav').locator('.entry-nm').click();
+                await row('b-compare.wav').locator('.entry-badge.entry-slot-1').waitFor();
+                const key = await row('a-base.wav').getAttribute('data-key');
+                await page.locator('[data-action="entry-base"]').selectOption(`row:${key}`);
+                await row('a-base.wav').locator('.entry-badge.entry-slot-0').waitFor();
             });
 
         let input;

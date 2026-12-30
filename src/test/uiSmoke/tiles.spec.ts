@@ -138,11 +138,11 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         await page.keyboard.press('ArrowUp');
         expect(await pickedNow()).toBe(order[2]);
 
-        // The picked tile has the table's row tools under it, ☑ first; 0 puts it in the base slot, and its caption says so
+        // The picked tile has the table's row tools under it, × first; 0 puts it in the base slot, and its caption says so
         // without the picture being drawn anew.
         await expect(third.locator('[data-tile-tools] button')).toHaveCount(5);
-        // (Every tile has ☑, its role and ▶; the memo and taking it out are the picked one's.)
-        for (const action of ['entry-row-track', 'entry-row-slotmenu', 'entry-row-play']) await expect(page.locator(`.entry-tile:not(.is-picked) [data-tile-tools] [data-action="${action}"]`).first()).toBeVisible();
+        // (Every tile has ＋ or × and ▶, one with a role its badge; the memo and taking it out are the picked one's.)
+        for (const action of ['entry-row-track', 'entry-row-play']) await expect(page.locator(`.entry-tile:not(.is-picked) [data-tile-tools] [data-action="${action}"]`).first()).toBeVisible();
         await expect(page.locator('.entry-tile:not(.is-picked) [data-tile-tools] button:visible:is([data-action="entry-row-memo"], [data-action="entry-row-exclude"])')).toHaveCount(0);
         // Tab goes from the tiles' list to the picked tile's tools: no picture is a stop on the way, and a press on a
         // picture leaves the keyboard with the list (not with that picture's canvas, from where Tab would pass by the

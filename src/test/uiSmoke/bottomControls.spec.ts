@@ -456,8 +456,8 @@ test('a recording given a role from the bar in Tracks, its row not ticked, is a 
     const rows = page.locator('[data-entry-rows] tr.entry-row');
     // Rows are channels, two to a recording: the third is the next recording's.
     for (const [slot, row] of [[0, 0], [1, 2]]) {
-        await rows.nth(row).locator('.entry-nm').click();
         await page.evaluate(() => { (window as unknown as { __uiSmokePostedMessages: unknown[] }).__uiSmokePostedMessages.length = 0; });
+        await rows.nth(row).locator('.entry-nm').click();
         await role(page, slot).click();
         const line = (await rendered(page)).entry.slots[slot];
         expect(line, `${RULE} ${FIX}`).not.toBeNull();
