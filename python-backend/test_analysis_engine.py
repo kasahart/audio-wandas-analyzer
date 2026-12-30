@@ -335,7 +335,8 @@ def test_the_overview_of_a_long_recording_does_not_hold_it_again(monkeypatch: py
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
-    assert peak < 24_000_000, (
+    # 16 MB here, and up to 22 MB where Python collects its garbage late (#1381); one held again adds 34 MB or more.
+    assert peak < 36_000_000, (
         f"{peak / 1e6:.0f} MB for a 48 MB recording. Rule: the overview's memory follows the windows it reads, not the"
         " recording's length (issue #1219). Fix: _overview, sample_parts (services/analysis_engine.py)"
     )
