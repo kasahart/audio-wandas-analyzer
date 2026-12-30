@@ -1036,5 +1036,37 @@
       "line": 4,
       "value": "Time"
     }
+  },
+  {
+    "name": "the row of units also above the names",
+    "text": "Info,x\n,V\n\nTime,CH1\n,V\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1 [V]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "the names also above them, without numbers",
+    "text": "Time,CH1\nLogger,GL\n\nTime,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
   }
 ]

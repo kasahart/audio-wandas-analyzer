@@ -144,10 +144,11 @@ def _layout(text: str) -> tuple[str, int, list[tuple[int, list[str]]]]:
             at += count
         found.append((whole, size, mark, _first_row([cells for _, cells in rows], start) if size else 1, rows))
     _, _, mark, start, rows = max(found, key=lambda one: one[:2])
-    # The same names twice, as in files joined into one: the recording begins below the first.
-    names = rows[start - 1][1] if 0 < start <= len(rows) else []
-    if any(map(str.isalnum, "".join(names))):
-        start = [cells for _, cells in rows].index(names) + 1
+    # The same names twice, each above numbers, as in files joined into one: the recording begins below the first.
+    for at in range(1, start if start < len(rows) else 0):
+        time = rows[at][1][0]
+        if rows[at - 1][1] == rows[start - 1][1] and len(rows[at][1]) == len(rows[start][1]) and _is_time(time):
+            return mark, at, rows
     return mark, start, rows
 
 

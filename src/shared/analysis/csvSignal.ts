@@ -143,9 +143,11 @@ function numbersOf(rows: readonly string[][]): { first: number; whole: number } 
         at = end;
     }
     if (size) first = firstRow(rows, first);
-    // The same names twice, as in files joined into one: the recording begins below the first.
-    const names = first > 0 ? rows[first - 1] : [], isNames = (row: readonly string[]): boolean => row.length === names.length && row.every((cell, at) => cell === names[at]);
-    return { first: names.some(cell => /[\p{L}\p{N}]/u.test(cell)) ? rows.findIndex(isNames) + 1 : first, whole };
+    // The same names twice, each above numbers, as in files joined into one: the recording begins below the first.
+    const isNames = (row: readonly string[]): boolean => row.length === rows[first - 1].length && row.every((cell, at) => cell === rows[first - 1][at]);
+    const isJoined = (row: readonly string[], at: number): boolean => at > 0 && at < first && row.length === rows[first].length && isTime(row[0]) && isNames(rows[at - 1]);
+    const joined = rows.findIndex(isJoined);
+    return { first: joined < 0 ? first : joined, whole };
 }
 
 /** `whole`: these bytes are all of the file; else its last line may be cut and is left out. */
