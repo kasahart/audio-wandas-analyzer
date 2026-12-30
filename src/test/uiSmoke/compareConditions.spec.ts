@@ -13,7 +13,8 @@ import { setCondition, showView } from './viewSwitch';
  * chosen, compared and measured as one (docs/design-spec.md D11). Three designs through the REAL backend: the original,
  * plan A at half its amplitude in every recording, and plan B at a quarter: the means are 6.02 and 12.04 dB lower.
  */
-const RATE = 8000, SECONDS = 1.5, STR = getStrings('en');
+// (1/3 octave bands up to 6.3 kHz need this rate.)
+const RATE = 16000, SECONDS = 1.5, STR = getStrings('en');
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 const DESIGNS = { orig: { gain: 1, count: 5 }, planA: { gain: 0.5, count: 5 }, planB: { gain: 0.25, count: 3 } } as const;
 let backend: RealBackend | undefined;
@@ -185,6 +186,48 @@ test('two conditions are drawn as their means: half the amplitude in every recor
         // In Tracks a condition has no lane: the page says where it is compared.
         await showView(page, 'tracks');
         await expect(page.locator('#empty-state p')).toHaveText(STR.emptyConditions);
+    } finally {
+        await stop();
+    }
+});
+
+test('of bands, the table under the figure has the mean level of the base and of each condition, and marks the bands whose difference has 0 outside its interval', async ({ page }) => {
+    test.setTimeout(180_000);
+    await open(page);
+    const stop = await bridgeComparison(page, backend!, recipe);
+    const FIX_TABLE = 'Fix: src/webview/screens/conditionTable.ts, compareOverlay.ts writeTable(), runtime/compare/stageTable.ts';
+    try {
+        await setCondition(page, 'entry-base', 'group:orig');
+        await conditions(page).nth(1).locator('.entry-nm').click();
+        await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
+        await showView(page, 'compare');
+        await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'true', { timeout: 60_000 });
+        await compared(page);
+        const table = page.locator('.stage-table');
+        await expect(table, `Rule: the table is of bands: a spectrum of lines has none. ${FIX_TABLE}`).toBeHidden();
+        await page.locator('[data-action="step-preset-open"]').click();
+        await page.locator('[data-preset="octave"]').click();
+        await expect(table.locator('tbody tr'), `Rule: with three rows the table is open. ${FIX_TABLE}`).toHaveCount(3, { timeout: 60_000 });
+        await compared(page);
+        const row = (at: number): Promise<number[]> => table.locator('tbody tr').nth(at).locator('td').evaluateAll(cells => cells.map(cell => Number(/−?[\d.]+/u.exec([...cell.childNodes].filter(node => node.nodeType === 3).map(node => node.textContent).join(''))![0].replace('−', '-'))));
+        const [base, planA] = [await row(0), await row(1)];
+        expect(base.length).toBeGreaterThan(10);
+        // (Each written to a tenth: two of them are off by a tenth at most.)
+        for (const [at, value] of base.entries()) expect(Math.abs(value - planA[at] - 6.02), 'plan A is half of the original in every band').toBeLessThan(0.13);
+        // (The takes differ by their own noise: in the lowest bands, of few hertz, the interval may reach 0.)
+        const marks = await table.locator('tbody tr').nth(1).locator('td').evaluateAll(cells => cells.map(cell => [cell.classList.contains('is-apart'), (cell as HTMLElement).title] as const));
+        for (const [apart, title] of marks) {
+            const ends = /difference −6\.0 dB \(95 % interval ([+−][\d.]+) dB to ([+−][\d.]+) dB\)$/u.exec(title);
+            expect(ends, title).not.toBeNull();
+            expect(apart, `Rule: marked where the interval leaves 0 out. ${FIX_TABLE} (${title})`).toBe(ends![1][0] === ends![2][0]);
+        }
+        expect(marks.filter(([apart]) => apart).length).toBeGreaterThan(20);
+        const button = table.locator('[data-action="stage-table"]');
+        await button.click();
+        await expect(button).toHaveAttribute('aria-expanded', 'false');
+        await expect(table.locator('table')).toHaveCount(0);
+        await button.click();
+        await expect(table.locator('tbody tr')).toHaveCount(3);
     } finally {
         await stop();
     }
