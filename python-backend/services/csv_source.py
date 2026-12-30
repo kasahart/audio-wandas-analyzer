@@ -169,10 +169,11 @@ def _first_row(rows: list[list[str]], start: int) -> int:
             start = at
     # Whatever the damaged rows between: right below the last names, if they name the time, numbers are the recording's.
     for at in range(start, 0, -1):
-        names, (time, *samples) = rows[at - 1], rows[at]
-        if len(names) == size and not any(_is_time(cell) or _is_blank(cell) for cell in names):
+        (name, *others), (time, *samples) = rows[at - 1], rows[at]
+        if not _is_time(name) and not _is_blank(name):
+            named = _names_a_time(name) and len(others) == size - 1 and not any(map(_is_time, others))
             whole = len(samples) == size - 1 and _is_time(time) and all(map(_is_number, samples))
-            return at if whole and _names_a_time(names[0]) else start
+            return at if named and whole else start
     return start
 
 

@@ -108,9 +108,10 @@ function firstRow(rows: readonly string[][], run: number): number {
     }
     // Whatever the damaged rows between: right below the last names, if they name the time, numbers are the recording's.
     for (let at = start; at > 0; at--) {
-        const names = rows[at - 1], [time, ...samples] = rows[at];
-        if (names.length !== size || names.some(cell => isTime(cell) || isMark(cell))) continue;
-        return namesATime(names[0]) && samples.length === size - 1 && isTime(time) && samples.every(isNumber) ? at : start;
+        const [name, ...others] = rows[at - 1], [time, ...samples] = rows[at];
+        if (isTime(name) || isMark(name)) continue;
+        const named = namesATime(name) && others.length === size - 1 && !others.some(isTime);
+        return named && samples.length === size - 1 && isTime(time) && samples.every(isNumber) ? at : start;
     }
     return start;
 }

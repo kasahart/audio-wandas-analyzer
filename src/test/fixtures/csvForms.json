@@ -833,5 +833,21 @@
       "count": 2,
       "column": "1"
     }
+  },
+  {
+    "name": "the same above names with a delimiter at their end",
+    "text": "Trigger time,Pre\n0,100\n\nTime,CH1,\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
   }
 ]
