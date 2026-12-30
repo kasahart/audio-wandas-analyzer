@@ -175,6 +175,17 @@ export interface UiStrings {
     errorBackendKilledOn: string;
     errorInvalidInput: string;
     errorAnalysisFailed: string;
+    csvRecordingEncoding: string;
+    csvRecordingColumns: string;
+    csvRecordingTimeText: string;
+    csvRecordingTimeOrder: string;
+    csvRecordingTimeUneven: string;
+    csvRecordingTimeUnit: string;
+    csvRecordingTimeNotSeconds: string;
+    csvRecordingDecimalComma: string;
+    csvRecordingTextCell: string;
+    csvRecordingEmptyCells: string;
+    csvRecordingTooShort: string;
     settingsApplyHint: string;
     reanalyzingStft: string;
     /** A lane whose file changed on disk after it was analysed: nothing more is asked of it until it is analysed again. */
@@ -1592,6 +1603,17 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         errorBackendKilledOn: 'The computer probably ran out of memory while working on {files}, so the system stopped Python. Open fewer long recordings at once, or cut the recording into shorter files.',
         errorInvalidInput: 'This request could not be processed.',
         errorAnalysisFailed: 'The analysis failed unexpectedly. Try again; if it keeps failing, report the details.',
+        csvRecordingEncoding: "This CSV's characters could not be read. Save it again as CSV UTF-8.",
+        csvRecordingColumns: "Line {line} of this CSV has {found} values, but the row of names has {expected}. Give every column a name, or remove the extra values.",
+        csvRecordingTimeText: "The first column of this CSV must be the time, but line {line} has \"{value}\". Write seconds, a date with a four-digit year, or a clock time with seconds.",
+        csvRecordingTimeOrder: "The time in this CSV does not go up in line {line} (\"{value}\"). Excel drops the seconds of a date when it saves a CSV: show them in the cell's format, then save again.",
+        csvRecordingTimeUneven: "The times in this CSV are not evenly spaced. Look for missing rows, and write dates as year-month-day.",
+        csvRecordingTimeUnit: "This CSV has the unit of its time in line {line}, with another row of text below it. Write the unit in the lower row, or remove that row.",
+        csvRecordingTimeNotSeconds: "The time in this CSV is not in a unit that can be read (line {line}: \"{value}\"). Write it in seconds, milliseconds or microseconds.",
+        csvRecordingDecimalComma: "Line {line} of this CSV has a comma within a number (\"{value}\"). Write decimals with a point, and no commas between thousands.",
+        csvRecordingTextCell: "Column \"{column}\" of this CSV has text in line {line} (\"{value}\"). Leave only numbers in the columns after the time.",
+        csvRecordingEmptyCells: "This CSV has cells without a number ({count}), the first in line {line}, column \"{column}\". Fill them in, or remove those rows at the start or the end.",
+        csvRecordingTooShort: "This CSV has fewer than two rows of numbers, so there is no sample rate.",
         settingsApplyHint: 'These recompute when you press Apply; the display below changes as you type.',
         reanalyzingStft: 'Recomputing STFT…',
         sourceChangedLane: 'The file changed after it was analysed',
@@ -2868,6 +2890,17 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         errorBackendKilledOn: '{files} の処理中にパソコンのメモリが足りなくなったようで、OS が Python を止めました。一度に開く長い録音を減らすか、録音を短く切ったファイルにしてください。',
         errorInvalidInput: 'この要求を処理できませんでした。',
         errorAnalysisFailed: '解析が予期せず失敗しました。もう一度試し、繰り返す場合は詳細を添えて報告してください。',
+        csvRecordingEncoding: 'この CSV の文字を読めません。「CSV UTF-8」で保存し直してください。',
+        csvRecordingColumns: 'この CSV の {line} 行目は値が {found} 個ですが、名前の行は {expected} 個です。どの列にも名前を付けるか、余分な値を消してください。',
+        csvRecordingTimeText: 'この CSV の 1 列目は時刻にしてください。{line} 行目が「{value}」です。秒数、年が 4 桁の日付、秒まである時刻のどれかで書きます。',
+        csvRecordingTimeOrder: 'この CSV は {line} 行目で時刻が進んでいません（{value}）。Excel で CSV に保存すると日時の秒が消えます。セルの表示形式で秒まで出してから、保存し直してください。',
+        csvRecordingTimeUneven: 'この CSV は時刻の間隔がそろっていません。抜けた行がないか確かめ、日付は年-月-日の順で書いてください。',
+        csvRecordingTimeUnit: 'この CSV は時刻の単位が {line} 行目にあり、その下にも文字の行があります。単位を下の行に書くか、下の行を消してください。',
+        csvRecordingTimeNotSeconds: 'この CSV の時刻は、読めない単位で書かれています（{line} 行目の「{value}」）。秒、ミリ秒、マイクロ秒のどれかに直してください。',
+        csvRecordingDecimalComma: 'この CSV の {line} 行目に、コンマの入った数値があります（{value}）。小数点はピリオドにし、3 桁ごとのコンマは消してください。',
+        csvRecordingTextCell: 'この CSV の「{column}」列は、{line} 行目が文字です（{value}）。時刻より右の列は数値だけにしてください。',
+        csvRecordingEmptyCells: 'この CSV に数値のないセルが {count} 個あります。最初は {line} 行目の「{column}」列です。値を入れるか、先頭や末尾ならその行を消してください。',
+        csvRecordingTooShort: 'この CSV は数値の行が 2 行より少ないため、サンプリング周波数が分かりません。',
         settingsApplyHint: 'ここは「適用」で再計算します。下の表示は入力するとすぐ変わります',
         reanalyzingStft: 'STFT を再計算中…',
         sourceChangedLane: 'ファイルが解析の後に変わりました',

@@ -79,9 +79,14 @@ def _output_name(relative: str, channel: str) -> str:
 
 
 def _read(path: Path):  # noqa: ANN202 - a wandas Frame; wandas is imported only where it is used.
-    """The recording as the Analyzer reads it: a .wdf is a Frame wandas saved whole (``wandas.read`` refuses it)."""
+    """The recording as the Analyzer reads it: a .wdf is a Frame wandas saved whole (``wandas.read`` refuses it), and
+    ``csv_source.py`` beside this script tells how a CSV is laid out."""
     import wandas
 
+    if path.suffix.lower() == ".csv":
+        from csv_source import read_csv  # pyright: ignore[reportMissingImports] - beside the script in the bundle
+
+        return read_csv(path)
     return wandas.load(path) if path.suffix.lower() == ".wdf" else wandas.read(path)
 
 

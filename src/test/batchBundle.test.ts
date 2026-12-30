@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { batchBundle, batchCount, batchTargets, scriptExtras, scriptWandasRange } from '../shared/batch/batchBundle';
-import { RUN_RECIPE_PY } from '../shared/batch/runRecipeScript';
+import { CSV_SOURCE_PY, RUN_RECIPE_PY } from '../shared/batch/runRecipeScript';
 import { SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
 import { datasetRows } from '../shared/dataset/datasetTable';
 import type { AppliedCalibration } from '../shared/analysis/calibrationModel';
@@ -16,6 +16,7 @@ const recipe = JSON.parse(readFileSync(path.join(repoRoot, 'python-backend', 're
 test('the bundle\'s run_recipe.py is python-backend/batch/run_recipe.py (node scripts/generate-run-recipe-script.mjs copies it)', () => {
     const source = readFileSync(path.join(repoRoot, 'python-backend', 'batch', 'run_recipe.py'), 'utf8');
     assert.equal(RUN_RECIPE_PY, source);
+    assert.equal(CSV_SOURCE_PY, readFileSync(path.join(repoRoot, 'python-backend', 'services', 'csv_source.py'), 'utf8'));
 });
 
 test('a recording whose channels are all targets runs whole; one with only some runs per channel, with that channel\'s Recipe', () => {
@@ -31,10 +32,10 @@ test('a recording whose channels are all targets runs whole; one with only some 
     ]);
     const { folder, files } = batchBundle({ recipe, recipeName: 'Standard', rows, allRows: all, rootPath: '/d', idColumn: 'sample_id', now: new Date(2026, 9, 26, 1, 2, 3), calibrations: () => [] });
     assert.equal(folder, 'Standard_batch_20261026-010203');
-    assert.deepEqual(files.map(file => file.name), ['Standard.recipe.json', 'Standard.ch2.recipe.json', 'targets.csv', 'run_recipe.py', 'README.txt']);
+    assert.deepEqual(files.map(file => file.name), ['Standard.recipe.json', 'Standard.ch2.recipe.json', 'targets.csv', 'run_recipe.py', 'csv_source.py', 'README.txt']);
     assert.equal(JSON.parse(files[1].text).nodes[0].operation, 'wandas.frame.get_channel');
     assert.equal(files[2].text, '\uFEFFpath,channel,recipe,factor,unit,reference,content_id,sample_id\r\nL1/a.wav,,Standard.recipe.json,,,,,S1\r\nL2/b.wav,2,Standard.ch2.recipe.json,,,,,S2\r\nm.wav,,Standard.recipe.json,,,,,S3\r\n');
-    const readme = files[4].text;
+    const readme = files[5].text;
     assert.ok(readme.indexOf('実行') < readme.indexOf('Run (wandas'), 'Japanese first, English under it');
     assert.match(readme, /--root "\/d"/);
 });
@@ -69,7 +70,7 @@ test('a Recipe that compares two channels of a recording runs on whole recording
     // a.wav's ch 2 and both of b.wav's channels.
     const rows = all.filter(row => row.filePath !== '/d/a.wav' || row.ch === 2);
     const { files } = batchBundle({ recipe: cross, recipeName: 'Pair', rows, allRows: all, rootPath: '/d', idColumn: '', now: new Date(2026, 9, 26), calibrations: () => [] });
-    assert.deepEqual(files.map(file => file.name), ['Pair.recipe.json', 'targets.csv', 'run_recipe.py', 'README.txt']);
+    assert.deepEqual(files.map(file => file.name), ['Pair.recipe.json', 'targets.csv', 'run_recipe.py', 'csv_source.py', 'README.txt']);
     assert.equal(files[1].text, '\uFEFFpath,channel,recipe,factor,unit,reference,content_id\r\na.wav,,Pair.recipe.json,,,,\r\nb.wav,,Pair.recipe.json,,,,\r\n');
 });
 

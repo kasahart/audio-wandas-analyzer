@@ -3363,6 +3363,49 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "message": {
                     "type": "string"
+                },
+                "csv": {
+                    "type": "object",
+                    "required": [
+                        "fault"
+                    ],
+                    "properties": {
+                        "fault": {
+                            "type": "string",
+                            "enum": [
+                                "encoding",
+                                "columns",
+                                "time-text",
+                                "time-order",
+                                "time-uneven",
+                                "time-unit",
+                                "time-not-seconds",
+                                "decimal-comma",
+                                "text-cell",
+                                "empty-cells",
+                                "too-short"
+                            ]
+                        },
+                        "line": {
+                            "type": "integer"
+                        },
+                        "count": {
+                            "type": "integer"
+                        },
+                        "found": {
+                            "type": "integer"
+                        },
+                        "expected": {
+                            "type": "integer"
+                        },
+                        "column": {
+                            "type": "string"
+                        },
+                        "value": {
+                            "type": "string"
+                        }
+                    },
+                    "additionalProperties": false
                 }
             },
             "additionalProperties": false
@@ -5472,6 +5515,15 @@ export interface BackendErrorPayload {
     code: "input-error" | "stale-calibration" | "stale-source" | "internal-error";
     kind: "analysis-settings" | "unreadable-file" | "out-of-memory" | "invalid-input" | "analysis-failed";
     message: string;
+    csv?: {
+    fault: "encoding" | "columns" | "time-text" | "time-order" | "time-uneven" | "time-unit" | "time-not-seconds" | "decimal-comma" | "text-cell" | "empty-cells" | "too-short";
+    line?: number;
+    count?: number;
+    found?: number;
+    expected?: number;
+    column?: string;
+    value?: string;
+};
 }
 
 export interface BackendReadyNotification {

@@ -8,6 +8,10 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 - The folder Compare exports holds one more file, `wavegaze-compare.json`, with the conditions of the comparison for a script or an AI agent to read: the recordings with a hash of their content, their calibration and time offsets, the base, the region, the steps, what is left out, and the versions of the app and wandas. Its name and keys are the same in every language (#1396).
 
+**Fixed**
+
+- **CSV files from Japanese loggers and Excel open**: Shift_JIS, semicolons or tabs, lines above the column names, a row of units, and dates with a time. A CSV that still cannot be read says which line to change and how, in English or Japanese, instead of "Invalid sampling_rate" or "could not be processed". CSV files that opened before are read the same, except two kinds that are refused now: more values than column names (the columns were taken one off), and a time in minutes or hours (it was read as seconds). The exported Recipe bundle reads a CSV the same way (#1239).
+
 ## 0.5.0
 
 **New**
