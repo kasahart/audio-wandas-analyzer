@@ -39,7 +39,7 @@ export function entryScreenStyles(): string {
         .entry-screen:not(.is-max) .entry-bar { padding-right: 40px; }
         /* A recording compared: × in the first column and a bold name, the one compared now marked by its role's badge; a row and its lane light up together under the mouse. */
         .entry-row.is-shown .entry-name { font-weight: 600; }
-        .entry-row.is-compared .entry-badge, .entry-tile .is-compared .entry-badge { outline: 2px solid var(--text); outline-offset: 1px; }
+        .entry-rbtn-slot.is-compared .entry-badge { outline: 2px solid var(--text); outline-offset: 1px; }
         .entry-table col.entry-col-mark-w { width: 28px; }
         .entry-table td.entry-mark, .entry-table th.entry-mark { padding: 0; text-align: center; color: var(--muted); cursor: pointer; }
         .entry-row.is-shown td.entry-mark, .entry-table td.entry-mark:hover { color: var(--text); }

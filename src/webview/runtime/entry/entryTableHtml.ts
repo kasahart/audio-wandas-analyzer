@@ -320,7 +320,7 @@ export function nameHtml(name: string, title: string, shared = 0): string {
  * role once it is compared, and ▶. Always in sight: which recordings are drawn, which are compared and what plays is read down the rows.
  * `at`: whether Tab stops on them (the picked recording's alone, so a long list is one stop and not three a row).
  */
-export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' | 'playing' | 'slots' | 'colour'>, at: boolean, strings: EntryStrings): string {
+export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' | 'playing' | 'slots' | 'current' | 'colour'>, at: boolean, strings: EntryStrings): string {
     if (view.mode === 'excluded') return '';
     const key = escapeHtml(row.key);
     const playing = view.playing === row.filePath;
@@ -329,7 +329,7 @@ export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' |
     // (One without a number has its line's colour alone.)
     const colour = slot >= 0 && !hasNumber(slot) ? view.colour?.(row.filePath) : undefined;
     const badge = `<span class="entry-badge entry-slot-${hasNumber(slot) ? slot : 'more'}"${colour ? ` style="background:${escapeHtml(colour)}"` : ''}>${hasNumber(slot) ? slot : ''}</span>`;
-    return `<span class="entry-lead">${slot < 0 ? '<span class="entry-role-room"></span>' : `<button type="button" class="entry-rbtn entry-rbtn-slot is-on slot-${slot}" data-action="entry-row-slotmenu" data-key="${key}"${tab} aria-haspopup="menu" aria-label="${escapeHtml(`${roleName(slot, strings)} · ${strings.dsRowSlot}`)}"${hintAttr(strings.dsRowSlot)}>${badge}</button>`}`
+    return `<span class="entry-lead">${slot < 0 ? '<span class="entry-role-room"></span>' : `<button type="button" class="entry-rbtn entry-rbtn-slot is-on slot-${slot}${row.key === view.current ? ' is-compared' : ''}" data-action="entry-row-slotmenu" data-key="${key}"${tab} aria-haspopup="menu" aria-label="${escapeHtml(`${roleName(slot, strings)} · ${strings.dsRowSlot}`)}"${hintAttr(strings.dsRowSlot)}>${badge}</button>`}`
         + `<button type="button" class="entry-rbtn entry-rbtn-play${playing ? ' is-on' : ''}" data-action="entry-row-play" data-key="${key}"${tab} aria-pressed="${playing}" aria-label="${escapeHtml(`${playHint}: ${rowTitle(row)}`)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button></span>`;
 }
 

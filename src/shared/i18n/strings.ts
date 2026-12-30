@@ -776,7 +776,6 @@ export interface UiStrings {
     stageStackAnd: string;
     stageStackWith: string;
     stageStackChoose: string;
-    stageStackReplace: string;
     stageStackWaiting: string;
     stageStackApart: string;
     stageStackNone: string;
@@ -2173,7 +2172,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackAnd: ', ',
         stageStackWith: 'Overlay this recording',
         stageStackChoose: 'Choose one to overlay',
-        stageStackReplace: 'In place of compare {n}: {name}',
         stageStackWaiting: 'Computing the two spectrograms…',
         stageStackApart: 'Not laid over one another: {why}. Shown one above the other, as they are.',
         stageStackNone: 'Nothing to lay over one another: {why}.',
@@ -3492,7 +3490,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackAnd: '、',
         stageStackWith: 'この録音と重ねる',
         stageStackChoose: '重ねる録音を選ぶ',
-        stageStackReplace: '比較 {n} の {name} と替える',
         stageStackWaiting: '2 つのスペクトログラムを計算中…',
         stageStackApart: '重ねていません：{why}。そのまま上下に並べています。',
         stageStackNone: '重ねるものがありません：{why}。',

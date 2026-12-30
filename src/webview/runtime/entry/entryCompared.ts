@@ -9,7 +9,7 @@ import { addedSlot, slotFiles, slotsOfFile, trackChanges, withSlot } from '../co
 import { rowTaken } from './entryTableHtml';
 
 export interface EntryComparedDeps {
-    comparison: Pick<ComparisonState, 'slots' | 'setSlots' | 'compared' | 'setCompared'>;
+    comparison: Pick<ComparisonState, 'slots' | 'setSlots' | 'compared' | 'setCompared' | 'setGroupBase'>;
     saveSlots(slots: Slots): void;
     /** The files shown as tracks now, and what shows or takes off some. */
     shownFiles(): ReadonlySet<string>;
@@ -26,15 +26,18 @@ const KEY_SETTLE_MS = 150;
 export function createEntryCompared(deps: EntryComparedDeps) {
     const { comparison } = deps, { slots } = comparison;
     let settling: { timer: ReturnType<typeof setTimeout>; run(): void } | null = null;
-    /** Going through recordings, each takes the place of the one before: the place, the one there at the start, the last. */
-    let passing: { slot: number; from: string | null; last: string } | null = null;
+    /** Going through recordings, each takes the place of the one before: the place, the one there at the start, the last, and whether the keys only came to rest on that. */
+    let passing: { slot: number; from: string | null; last: string; byKeys: boolean } | null = null;
     /**
      * New slots, kept for the next session; with `follow`, the tracks follow them: a slotted file is shown, a file
-     * that leaves every slot leaves the tracks. The comparison open follows, and stays open.
+     * that leaves every slot leaves the tracks; `now`: the slot compared now, else as it was. The comparison open follows, and stays open.
      */
-    function set(next: Slots, follow = false): void {
+    function set(next: Slots, follow = false, now = 0): void {
+        // (What the keys were going through is as it was before this: they compare nothing over it.)
+        cancel();
         const before = slotFiles(slots());
         comparison.setSlots(next);
+        if (now > 0) comparison.setCompared(now);
         deps.saveSlots([...slots()]);
         if (follow) {
             const { show, hide } = trackChanges(before, slotFiles(slots()));
@@ -56,8 +59,9 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         if (at > 0) { comparison.setCompared(at); deps.changed(); return; }
         if (same(slots()[0])) return;
         const slot = slots()[comparison.compared()] ? comparison.compared() : addedSlot(slots()), before = slots()[slot] ?? null;
-        const from = passing?.slot === slot && passing.last === before ? passing.from ?? (byKeys ? null : before) : before;
-        passing = { slot, from, last: row.key };
+        // (One pressed was meant: only what the keys rested on is passed by.)
+        const from = passing?.slot === slot && passing.last === before && passing.byKeys ? passing.from : before;
+        passing = { slot, from, last: row.key, byKeys };
         set(withSlot(slots(), slot, row.key), true);
     }
     /**
@@ -68,10 +72,10 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         const next = [...withSlot(slots(), slot, key)], from = passing;
         if (key && slot >= 0 && from?.from && from.last === key && from.slot !== slot && slots()[from.slot] === key && !next.includes(from.from)) next[from.slot] = from.from;
         passing = null;
-        set(next, follow);
+        set(next, follow, follow && next[slot] ? slot : 0);
     }
     /** Its number pressed on one that has it already: it was not only passed by. */
-    function pin(): void { passing = null; }
+    function pin(): void { passing = null; cancel(); }
     function cancel(): void {
         if (settling) clearTimeout(settling.timer);
         settling = null;
@@ -82,6 +86,7 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         toggle(key: string): void {
             const row = deps.rowOf(key);
             if (!row) return;
+            cancel();
             if (!rowTaken(row, slots(), deps.shownFiles().has(row.filePath))) set(withSlot(slots(), addedSlot(slots()), key), true);
             // (The last slot a recording leaves takes its track off; a track in no slot is only taken off.)
             else if (slots().includes(key)) set(withSlot(slots(), -1, key), true);
@@ -96,7 +101,15 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         /** A recording becomes the base; one compared changes places with the base recording there was. */
         makeBase(key: string): void {
             const [before] = slots();
+            // (Chosen by name: it is the base from now on, not the group B switched to.)
+            comparison.setGroupBase(false);
             set(slots().map((own, slot) => (slot === 0 ? key : own === key ? before : own)), true);
+        },
+        /** What was compared before a change taken back, and which of it was the one compared now. */
+        restore(before: Slots, compared: number): void {
+            if (before.join('\n') !== slots().join('\n')) { set(before, true, compared); return; }
+            comparison.setCompared(compared);
+            deps.changed();
         },
         /** `run` (which compares the row the keys are on) once the keys have stopped. */
         settle(run: () => void): void {

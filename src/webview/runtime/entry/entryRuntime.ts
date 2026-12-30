@@ -617,13 +617,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const before = { chosen: { ...chosen, filters: [...chosen.filters], sort: { ...chosen.sort } }, focus: { ...focus }, scrollTop: tableWrap.scrollTop, slots: [...slots()], compared: comparison.compared() };
         return () => {
             Object.assign(focus, before.focus);
-            if (before.slots.join('\n') !== slots().join('\n')) setSlots(before.slots, true);
-            comparison.setCompared(before.compared);
+            picking.restore(before.slots, before.compared);
             // The choices are built again only when the click changed them (a bin's range chip): a row gone to is the focus alone.
             if (JSON.stringify(before.chosen) !== JSON.stringify(chosen)) choose(before.chosen); else render();
             tableWrap.scrollTop = before.scrollTop;
         };
     }
+    /** The row a tile (every row of its recording) is compared by: the one compared now, else the first in a slot, else the tile's own. */
+    const tileLine = (key: string): string => [slots()[comparison.compared()], ...slots().slice(1), slots()[0]].find(own => own && fileOfKey(own) === fileOfKey(key)) ?? key;
     /** The row the keys and the bar act on, only while it is listed: one a filter hides plays nothing and takes no role. */
     const listedFocus = (): string | null => (focus.key && shownRows.some(row => row.key === focus.key) ? focus.key : null);
     /** A row the user picked takes the focus. */
@@ -840,7 +841,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const group = grouping === null ? '' : datasetGroupOf(row, chosen.group);
             // The recording's length as its header says it: the tiles' common time range runs to the longest.
             const seconds = headers.info.get(row.filePath)?.durationS;
-            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, line, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots().indexOf(row.key), memo: memo.get(row.key) ?? '', group, ...(seconds !== undefined ? { seconds } : {}) }];
+            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, line, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots().indexOf(tileLine(row.key)), memo: memo.get(row.key) ?? '', group, ...(seconds !== undefined ? { seconds } : {}) }];
         });
         // Rows of their own for each group: group after group (in the distribution's order of groups), the table's
         // order kept inside a group. The groups' names are shown as the distribution shows them.
@@ -1270,7 +1271,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const listed: { key: string; filePath: string }[] = inTiles ? tileRows().tiles : shownRows;
         const next = neighbourOf(listed, inTiles ? listed.findIndex(tile => tile.filePath === file) : index, gone);
         // The one compared gone, what comes after it is compared in its place, as with ↓ (undone, it is back there).
-        const back = focus.key, compared = gone.has(slots()[comparison.compared()] ?? '');
+        const back = focus.key, now = slots()[comparison.compared()] ?? '', compared = gone.has(now) ? now : null;
         for (const key of gone) excluded.add(key);
         focus.key = next;
         offerUndo([...gone], back, compared);
@@ -1282,9 +1283,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      * back where it happened. It lies over the table, so no row moves under the pointer; 「除外 n」 stays the way back later.
      */
     const undoBar = query<HTMLElement>('[data-entry-undo]');
-    let undoable: { keys: string[]; focus: string | null; compared: boolean } | null = null;
+    let undoable: { keys: string[]; focus: string | null; compared: string | null } | null = null;
     let undoTimer: ReturnType<typeof setTimeout> | undefined;
-    function offerUndo(keys: string[], focusBack: string | null, compared = false): void {
+    function offerUndo(keys: string[], focusBack: string | null, compared: string | null = null): void {
         clearTimeout(undoTimer);
         undoable = { keys, focus: focusBack, compared };
         // One channel's row of a file is named with its channel: the file's other rows are still there.
@@ -1606,7 +1607,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-row-exclude': withKey(key => {
             if (popovers.slotMenu) { popovers.slotMenu = null; renderPopovers(); }
             // (The picked row's own: the pick goes on to its neighbour, as with Delete, and ▶ plays no recording taken out.)
-            if (deps.tileColumns?.() != null || (chosen.mode === 'all' && focus.picked && key === focus.key)) { focus.key = key; excludeFocused(); return; }
+            if (deps.tileColumns?.() != null || (chosen.mode === 'all' && ((focus.picked && key === focus.key) || key === slots()[comparison.compared()]))) { focus.key = key; excludeFocused(); return; }
             excluded.add(key); offerUndo([key], focus.key); rebuild();
         }),
         'entry-undo-exclude': () => {
@@ -1617,7 +1618,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             closeUndo();
             if (!excluded.size) chosen.mode = 'all';
             rebuild();
-            if (compared) picking.press(back, deps.tileColumns?.() != null);
+            picking.press(compared);
             focusList();
         },
         // Under a tile the button is the tile's: every row of the recording comes back (as every row of it went).
@@ -1799,7 +1800,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             else if (action === 'open') { picking.settleNow(); openSlotted(); }
             else if (action === 'play') { const key = listedFocus(); if (key) deps.play?.(fileOfKey(key)); }
             else if (action === 'memo') { const key = listedFocus(); if (key) openMemo(key); }
-            else if (action === 'track') { const key = listedFocus(); if (key && chosen.mode === 'all') { toggleTrack(key); render(); } }
+            else if (action === 'track') { const key = listedFocus(); if (key && chosen.mode === 'all') { toggleTrack(columns === null ? key : tileLine(key)); render(); } }
             else if (action === 'exclude') { if (!event.repeat) excludeFocused(); }
             else if (action === 'tile-left' || action === 'tile-right') { moveTile(action === 'tile-right' ? 1 : -1); compareSettled(true); }
             else if ((action === 'row-up' || action === 'row-down') && columns !== null) {
@@ -2057,18 +2058,16 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         tileRows,
         valueColumn: () => chosen.value,
         tileTools(key) {
-            const row = byKey.get(key);
-            if (!row) return '';
-            const view = { mode: chosen.mode, playing: deps.playing?.() ?? null, slots: slots(), memo, colour: (path: string) => deps.recordingColor?.(path) };
-            return (chosen.mode === 'excluded' ? '' : markHtml(row, rowTaken(row, slots(), !!deps.shownTracks?.().has(row.filePath)), text) + leadHtml(row, view, true, text)) + toolsHtml(row, view, text);
+            const row = byKey.get(tileLine(key));
+            const view = { mode: chosen.mode, playing: deps.playing?.() ?? null, slots: slots(), current: slots()[comparison.compared()] ?? null, memo, colour: (path: string) => deps.recordingColor?.(path) };
+            return !row ? '' : (chosen.mode === 'excluded' ? '' : markHtml(row, rowTaken(row, slots(), !!deps.shownTracks?.().has(row.filePath)), text) + leadHtml(row, view, true, text)) + toolsHtml(row, view, text);
         },
         pickRow: key => { if (byKey.has(key)) focusOn(key); },
         revealRow: key => { if (byKey.has(key)) focusRow(key, true); },
         baseChoices: () => (screen.hidden ? null : { html: baseSelect.innerHTML, value: baseSelect.value }),
         chooseBase(value) {
             if (screen.hidden || ![...baseSelect.options].some(option => option.value === value)) return;
-            baseSelect.value = value;
-            baseSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            baseSelect.value = value; baseSelect.dispatchEvent(new Event('change', { bubbles: true }));
         },
         showCompared() {
             const compared = comparedKeys(slots());

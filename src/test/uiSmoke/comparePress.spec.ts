@@ -68,6 +68,66 @@ test('↓ compares the row it stops on; 1, ↓, 2 is two recordings compared, ho
     await expect.poll(() => slots(page), { message: `Rule: a row only passed by leaves its place to the one that was there. ${FIX} put()` }).toEqual([null, a, c, null]);
 });
 
+test('a recording pressed is meant, one the keys rest on may be passed by: press, ↓, 2 keeps both', async ({ page }) => {
+    await openEntry(page, scanned!);
+    const [a, b] = [await keyOf(page, 0), await keyOf(page, 1)];
+    await name(page, a).click();
+    await page.locator('[data-entry-table]').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => slots(page)).toEqual([null, b, null, null]);
+    await page.keyboard.press('2');
+    await expect.poll(() => slots(page), { message: `Rule: a recording pressed is not lost to ↓ and a number. ${FIX} press()` }).toEqual([null, a, b, null]);
+});
+
+test('a number, × and Undo act on what is seen, whatever ↓ had just begun', async ({ page }) => {
+    await openEntry(page, scanned!);
+    const [a, b, c] = [await keyOf(page, 0), await keyOf(page, 1), await keyOf(page, 2)];
+    await page.locator('[data-entry-table]').focus();
+    // Faster than the keys settle: 1, ↓, 2, ↓ compares the third in the second's place.
+    await page.evaluate(() => {
+        const table = document.querySelector('[data-entry-table]')!;
+        for (const key of ['1', 'ArrowDown', '2', 'ArrowDown']) table.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    });
+    await expect.poll(() => slots(page), { message: `Rule: the row given a number is the compared one. ${FIX} put()` }).toEqual([null, a, c, null]);
+    // ↓ onto a compared row and T at once: it is off, and stays off.
+    await mark(page, b).click();
+    await expect.poll(() => slots(page)).toEqual([null, a, c, b]);
+    await name(page, a).click();
+    await page.evaluate(() => {
+        const table = document.querySelector('[data-entry-table]')!;
+        for (const key of ['ArrowDown', 't']) table.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    });
+    await expect.poll(() => slots(page)).toEqual([null, a, c, null]);
+    await page.waitForTimeout(300);
+    expect(await slots(page), `Rule: a row just taken off is not compared again by a key pressed before. ${FIX} set()`).toEqual([null, a, c, null]);
+});
+
+test('the compared recording excluded from another row: Undo compares it again', async ({ page }) => {
+    await openEntry(page, scanned!);
+    const [a, b] = await keysOf(page, 2);
+    await page.locator('[data-action="entry-base"]').selectOption(`row:${b}`);
+    await name(page, a).click();
+    await name(page, b).click();
+    await row(page, a).hover();
+    await row(page, a).locator('[data-action="entry-row-exclude"]').click();
+    await expect.poll(async () => (await slots(page)).includes(a)).toBe(false);
+    await page.locator('[data-action="entry-undo-exclude"]').click();
+    await expect.poll(() => slots(page), { message: 'Rule: Undo brings back the one that was compared. Fix: entryRuntime.ts entry-undo-exclude' }).toEqual([b, a, null, null]);
+});
+
+test('a tile stands for every channel of its recording: its × takes off the one compared', async ({ page }) => {
+    await openEntry(page, scanned!);
+    const second = await keyOf(page, 1), first = await keyOf(page, 0);
+    expect(second).toMatch(/#ch2$/);
+    await name(page, second).click();
+    await showView(page, 'tiles');
+    const tools = page.locator(`.entry-tile[data-key="${first}"] [data-tile-tools]`);
+    await expect(tools.locator('.entry-rbtn-mark'), 'Fix: entryRuntime.ts tileLine()').toHaveText('×');
+    await expect(tools.locator('.entry-badge')).toHaveText('1');
+    await tools.locator('.entry-rbtn-mark').click();
+    await expect.poll(() => slots(page)).toEqual([null, null, null, null]);
+});
+
 test('the base is changed in the field over the list; one compared made the base changes places with it', async ({ page }) => {
     await openEntry(page, scanned!);
     const [a, b] = await keysOf(page, 2);

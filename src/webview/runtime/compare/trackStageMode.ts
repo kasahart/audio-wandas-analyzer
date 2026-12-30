@@ -15,7 +15,7 @@
  */
 import type { ExportedFile } from '../common/hostMessaging';
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
-import { roleOfLine, roleSlot, slotOfLine, slotShowing } from '../common/entrySlots';
+import { addedSlot, roleOfLine, roleSlot, slotOfLine, slotShowing } from '../common/entrySlots';
 import type { ComparisonState } from '../../state/comparison';
 import { LARGE_BASE, LARGE_BASE_S } from '../common/unaskedLimit';
 import { offsetText, secondsSpanText } from '../../../shared/utils/numberText';
@@ -685,11 +685,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     /** A line's slot (#1027: a file of one channel's row is its path), and its role: 0 the base, 1–3 as numbered. */
     const slotOf = (line: string): number | undefined => slotOfLine(comparison.slots(), line);
     function role(line: string): number | undefined { return roleOfLine(comparison.slots(), line); }
-    /** 「この録音と重ねる」: the recording is compared, from its own slot, `slot`'s, or the first free one. */
-    function layOver(path: string, slot?: number): void {
-        const own = slotOf(path);
-        const at = own ?? slot ?? [1, 2, 3].find(item => !comparison.slots()[item]);
-        if (!at) return;
+    /** 「この録音と重ねる」: the recording is compared, from its own slot, or as one more (as the table's ＋ adds it). */
+    function layOver(path: string): void {
+        const own = slotOf(path), at = own ?? addedSlot(comparison.slots());
         if (own === undefined) deps.setRole?.(path, at);
         state.held = null;
         comparison.setCompared(at);
@@ -1275,7 +1273,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             for (const { wanted, paths } of asked.values()) at.want(wanted, paths);
         }
         const recording = (path: string, colour: string): StackRecording => ({ path, image: paint.keyOf(path, pictured), name: named(path, role(path)).label + offsetNote(path), short: paint.beside(path), colour });
-        const slots = comparison.slots(), outside = [...recordings.compare.slice(1), ...recordings.others];
+        const outside = [...recordings.compare.slice(1), ...recordings.others];
         stack.paint({ of: {
             base: recording(one, ROLE_COLORS[0]),
             compare: recording(comparePath, colorOf(role, comparePath, trackOf(comparePath)?.color ?? ROLE_COLORS[1])),
@@ -1283,7 +1281,6 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             waiting: before => waitingText(strings, before, [one, comparePath].filter(path => source.result(pictured(path), path) === undefined).length, 2),
         }, unlike, missing: {
             recordings: outside.map(path => ({ path, name: paint.beside(path), slotted: slotOf(path) !== undefined })),
-            full: [1, 2, 3].every(slot => slots[slot]) ? [1, 2, 3].map(slot => ({ slot, name: deps.rowInfo?.(slots[slot] ?? '')?.label ?? baseName(fileOfKey(slots[slot] ?? '')) })) : [],
         } });
     }
     return {
