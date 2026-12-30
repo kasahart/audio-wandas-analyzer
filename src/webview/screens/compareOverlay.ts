@@ -83,7 +83,8 @@ export interface OverlayPaint {
     /** What is said after the name of a recording the service drew no line of because no picture of it can be had (failed): why. */
     failed?(path: string): string;
     /** The base's heading: its counts as the service made them (null while no picture of what is shown is in). */
-    baseName(counts: OverlayCounts | null): string;
+    /** `mean`: of the base's mean, whatever line the figure has of it. */
+    baseName(counts: OverlayCounts | null, mean?: boolean): string;
     /** What is said after a condition's name: its counts as the service made them (null while no picture of what is shown is in). */
     setWords?(counts: OverlayCounts | null): string;
     /** A line's colour and width (the recording it is of; null for the base's median and the Δ). */
@@ -376,7 +377,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         if (!tabled || !paint || figure?.axes(OVERLAY_LANE)?.x !== 'band') { table?.hide(); return; }
         // (Each row with its calibration word, as the legend: the caption is the one axis's.)
         const said = paint, members = countsNow();
-        table?.show(tabled.spec, { base: said.baseName(baseCounts(members)) + wordOf(members, OVERLAY_LINE.base), compare: tabled.compare.map((line, at) => { const id = OVERLAY_LINE.compare(at + 1); return said.beside(line) + setWords(members, id) + wordOf(members, id); }) });
+        table?.show(tabled.spec, { base: said.baseName(baseCounts(members), true) + wordOf(members, OVERLAY_LINE.base), compare: tabled.compare.map((line, at) => { const id = OVERLAY_LINE.compare(at + 1); return said.beside(line) + setWords(members, id) + wordOf(members, id); }) });
     };
     /** Why the start of the lines is left out, written once: in the first lane. */
     const spanLabel = (lane: string): string | undefined => (lane === lastSpec?.lanes[0]?.id ? recordings.settling?.words : undefined);

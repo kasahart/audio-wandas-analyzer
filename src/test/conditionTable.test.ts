@@ -40,7 +40,7 @@ test('a cell is marked only where its whole interval is on one side of 0; one wi
     assert.ok(!html.includes('<b>A'), 'a name is written as text');
 });
 
-test('a row of an uncalibrated condition says so under a calibrated caption, as the legend does', async () => {
+test('a row of an uncalibrated condition says so under a calibrated caption, as the legend does; a row renamed is written again with no new picture', async () => {
     const page = figurePage(), doc = page.document;
     const el = (): HTMLElement => doc.body.appendChild(doc.createElement('div'));
     const written: TableNames[] = [];
@@ -49,7 +49,8 @@ test('a row of an uncalibrated condition says so under a calibrated caption, as 
         zoom: () => ({}), freshZoom: () => ({}), rerender: () => undefined,
         tableView: { offer: rows => rows !== null, busy: () => undefined, write: (columns, names) => { if (columns) written.push(names); }, onToggle: () => undefined },
     });
-    const paint: OverlayPaint = { keyOf: path => ({ key: path, state: 'usable', version: '1' }), beside: line => line, name: line => line, baseName: () => 'the base', style: () => ({ colour: '#000000', width: 1 }), legend: () => 0 };
+    let baseName = 'the base';
+    const paint: OverlayPaint = { keyOf: path => ({ key: path, state: 'usable', version: '1' }), beside: line => line, name: line => line, baseName: (_counts, mean) => (mean ? baseName : 'the median'), style: () => ({ colour: '#000000', width: 1 }), legend: () => 0 };
     const picture = (payload: FigureDrawPayload): FigureDrawResult => ({
         status: 'picture', figureId: payload.figureId, generation: payload.generation, requestNumber: payload.requestNumber, pictureId: `p${payload.figureId}`, dataId: 'd',
         lanes: payload.spec.lanes.map(lane => ({
@@ -63,8 +64,18 @@ test('a row of an uncalibrated condition says so under a calibrated caption, as 
     screen.show({ others: [], base: ['/a1', '/a2'], compare: [{ line: 'B', members: ['/b1', '/b2'] }, { line: 'C', members: ['/c1', '/c2'] }], delta: false }, paint);
     // The figure's picture, then the table's own.
     for (let round = 0; round < 2; round += 1) for (const draw of page.draws()) draw.answer(picture(draw.message.payload as FigureDrawPayload));
-    for (const asked of page.take(message => message.command === 'figure-export')) asked.answer({ status: 'rows', dataId: 'd', axes: [], columns: [] });
-    await new Promise(resolve => { setImmediate(resolve); });
+    const exported = async (): Promise<number> => {
+        const taken = page.take(message => message.command === 'figure-export');
+        for (const asked of taken) asked.answer({ status: 'rows', dataId: 'd', axes: [], columns: [] });
+        await new Promise(resolve => { setImmediate(resolve); });
+        return taken.length;
+    };
+    await exported();
     assert.deepEqual(written, [{ base: 'the base', compare: [`B${WORDS.axisUncalibrated}`, 'C'] }], 'Rule: levels of an uncalibrated recording say so (docs/display-rules/R04.md). Fix: src/webview/screens/compareOverlay.ts writeTable()');
+    // Only a name changes: no new picture comes of the same spec, and the rows are written under it all the same.
+    baseName = 'renamed';
+    screen.show({ others: [], base: ['/a1', '/a2'], compare: [{ line: 'B', members: ['/b1', '/b2'] }, { line: 'C', members: ['/c1', '/c2'] }], delta: false }, paint);
+    await exported();
+    assert.equal(written.at(-1)?.base, 'renamed', 'Rule: a table shown is never left waiting for a picture that does not come. Fix: src/webview/screens/conditionTable.ts paint()');
     screen.hide();
 });

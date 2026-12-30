@@ -43,14 +43,16 @@ export interface ConditionTable {
 export function createConditionTable({ document, place, answers, words, view }: ConditionTableDeps): ConditionTable {
     let figure: Figure | null = null;
     let asked: { spec: FigureSpec; names: TableNames } | null = null;
-    let shown = '';
+    /** The spec asked for, and the names last written or on their way. */
+    let shown = '', named = '';
+    /** Reads the picture's numbers and writes them under the names of now (superseded or let go: a newer one does). */
+    const read = (made: Figure): void => {
+        const key = shown;
+        void made.exportTable().then(table => { if (key === shown && asked) view.write(table.status === 'rows' ? table.columns : null, asked.names); }, () => undefined);
+    };
     const make = (): Figure => {
         const made = createFigure({ document, host: document.createElement('div'), requests: answers.figure(place), words, label: '', size: SIZE, keepWhileWaiting: false });
-        made.on('picture', () => {
-            const key = shown, names = asked?.names;
-            // (Superseded or let go: a newer one writes it.)
-            void made.exportTable().then(table => { if (key === shown && names) view.write(table.status === 'rows' ? table.columns : null, names); }, () => undefined);
-        });
+        made.on('picture', () => read(made));
         return made;
     };
     const paint = (): void => {
@@ -58,12 +60,17 @@ export function createConditionTable({ document, place, answers, words, view }: 
         if (!asked || !open) {
             figure?.dispose();
             figure = null;
-            shown = '';
+            shown = named = '';
             view.write(null, { base: '', compare: [] });
             return;
         }
-        const key = JSON.stringify([asked.spec, asked.names]);
-        if (key === shown) return;
+        const key = JSON.stringify(asked.spec), names = JSON.stringify(asked.names), renamed = names !== named;
+        named = names;
+        if (key === shown) {
+            // (The same numbers under other names: no new picture comes of them, so they are read again; one on its way is written under these.)
+            if (renamed && figure && !figure.inspect().waiting) read(figure);
+            return;
+        }
         shown = key;
         view.busy();
         figure ??= make();

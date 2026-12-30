@@ -1216,7 +1216,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // Sounds of a base group, and its spectrograms or one lane each, are drawn each as it is: its heading counts its
             // files, and names no median.
             // Of a recording's own pair, the base is that pair too: its channel word says so ("ch2/ch1", #1027).
-            baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, comparison.groupBase(), counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, (at.signals || at.images || at.apart) && at.count > 1 ? 'each' : ofSet || at.spread?.bandOf === 'interval' ? 'mean' : undefined)) : ''),
+            baseName: (counts, mean) => (comparePath ? pairWords(deps.baseHeading(comparePath, comparison.groupBase(), counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, (at.signals || at.images || at.apart) && at.count > 1 ? 'each' : mean || ofSet || at.spread?.bandOf === 'interval' ? 'mean' : undefined)) : ''),
             setWords: counts => (counts ? ` · ${setCountText(countedSet(counts.used, counts.excluded), strings, strings.entryBaseMean)}` : ''),
             style(path, line) {
                 if (line === 'delta') return { colour: DIFF_COLOR, width: 1.5 };
