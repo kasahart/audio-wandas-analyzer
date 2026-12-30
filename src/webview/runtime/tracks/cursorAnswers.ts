@@ -325,7 +325,9 @@ export function createCursorAnswers(deps: CursorAnswersDeps) {
 
     return {
         cursor: () => shownCursor,
-        schedule, repaint, invalidate, localNorm, heldAt, onTheWay, ask, holding, windowBand, handle,
+        /** Whether two places in the track's own length are one time to the spectra. */
+        sameTime: (record: TrackRecord, one: number, other: number): boolean => Math.abs(one - other) < tolerance(record.result),
+        settingsSignature, schedule, repaint, invalidate, localNorm, heldAt, onTheWay, ask, holding, windowBand, handle,
         /** Asks for every shown track's answers, whether or not its lane is on screen: at the spectra's cursor, or at `now`, which becomes theirs. */
         askEvery(now?: number): void {
             if (now !== undefined) shownCursor = now;

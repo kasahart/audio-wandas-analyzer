@@ -79,7 +79,7 @@ test('a recording chosen anywhere is picked in the table, marked on its track an
     let picked: string | null = null;
     const chosen = createChosenRecording({
         document: window.document, table: { pickedFile: () => picked, pickFile: (path, line) => { picked = path; calls.push(`table ${path}${line ?? ''}`); } },
-        showCompared: path => { calls.push(`compare ${path}`); }, pickedInTable: path => { calls.push(`trend ${path}`); },
+        showCompared: path => { calls.push(`compare ${path}`); }, pickedInTable: path => { calls.push(`trend ${path}`); }, marked: () => undefined,
     });
     const marked = (): Array<string | undefined> => Array.from(window.document.querySelectorAll<HTMLElement>('.track-row.is-chosen[aria-current="true"]')).map(row => row.dataset.filePath);
     chosen.choose('/a.wav', 'tracks');

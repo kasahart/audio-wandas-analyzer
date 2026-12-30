@@ -1001,6 +1001,23 @@ export interface UiStrings {
     hintHarmonicsFrom: string;
     btnHarmonicsClear: string;
     hintHarmonicsClear: string;
+    /** The button that holds the chosen recording's ({name}) spectrum line at the time shown, and once a line is held. */
+    btnHold: string;
+    btnHoldAgain: string;
+    hintHold: string;
+    /** Why it cannot be pressed: the line held is of this time already, or the recording has no spectrum here. */
+    hintHoldSame: string;
+    hintHoldNone: string;
+    hintHoldClear: string;
+    /** The held line in the spectrum's header, in a readout or a CSV beside the cursor's lines, and its tag on the row. */
+    heldLine: string;
+    heldLineName: string;
+    /** What a readout adds of the other of the two lines at the same frequency: the held one's level, or the cursor's. */
+    heldBeside: string;
+    cursorBeside: string;
+    heldTag: string;
+    heldSaid: string;
+    heldOff: string;
     listenBandFailed: string;
     /** A frequency axis's range popover: its scale, the shared setting or one of this figure's own (#882). */
     rangeScaleTitle: string;
@@ -2405,6 +2422,19 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintHarmonicsFrom: 'These lines were taken from {frequency} on the spectrum at {time} and stay there as the cursor moves. Click a ▼ to take them from a peak of the spectrum shown now',
         btnHarmonicsClear: '✕ Remove',
         hintHarmonicsClear: 'Remove the harmonic lines (or click their first line)',
+        btnHold: 'Hold {name} at this time',
+        btnHoldAgain: 'Hold {name} at this time instead',
+        hintHold: 'Keep this recording\'s spectrum line as it is at the time shown, and compare it with other times as the cursor moves',
+        hintHoldSame: 'The line held is of this time. Move the cursor to hold another',
+        hintHoldNone: 'This recording has no spectrum at the time shown',
+        hintHoldClear: 'Take the held line off',
+        heldLine: 'Held: {name} {time}',
+        heldLineName: '{name} (held {time})',
+        heldBeside: ' (held {time}: {value})',
+        cursorBeside: ' ({time}: {value})',
+        heldTag: 'Held {time}',
+        heldSaid: 'Held the line of {name} at {time}. Move the cursor, and the lines of the two times are drawn over each other',
+        heldOff: 'The held line is off',
         listenBandFailed: 'Could not make the sound of {band}: {why}',
         rangeScaleTitle: 'Scale',
         rangeScaleShared: 'Shared',
@@ -3755,6 +3785,19 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintHarmonicsFrom: '{time} のスペクトルの {frequency} から引いた線です。カーソルを動かしても、線は動きません。▼ をクリックすると、いまのスペクトルのピークから引き直します',
         btnHarmonicsClear: '✕ 消す',
         hintHarmonicsClear: '高調波の線を消す（1 本目の線をクリックしても消える）',
+        btnHold: '{name} のこの時刻を留める',
+        btnHoldAgain: '{name} のこの時刻を留め直す',
+        hintHold: 'この録音の、いまの時刻のスペクトルの線を残し、カーソルを動かした先の時刻の線と比べる',
+        hintHoldSame: '留めた線は、この時刻のものです。別の時刻を留めるには、カーソルを動かしてください',
+        hintHoldNone: 'この録音には、いまの時刻のスペクトルがありません',
+        hintHoldClear: '留めた線を外す',
+        heldLine: '留めた線：{name} {time}',
+        heldLineName: '{name}（留めた {time}）',
+        heldBeside: '（留めた {time} は {value}）',
+        cursorBeside: '（{time} は {value}）',
+        heldTag: '留 {time}',
+        heldSaid: '{name} の {time} の線を留めました。カーソルを動かすと、2 つの時刻の線が重なります',
+        heldOff: '留めた線を外しました',
         listenBandFailed: '{band} の音を作れません: {why}',
         rangeScaleTitle: '目盛り',
         rangeScaleShared: '共通',

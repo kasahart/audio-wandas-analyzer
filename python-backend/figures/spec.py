@@ -15,7 +15,8 @@ A ``mean`` or ``median`` line may say ``"spread": true``: its recordings' lowest
 with it. A ``mean`` line may say ``"interval": true`` instead: the 95 % interval of the mean goes with it (none of one
 recording). A ``key`` line may say ``"quiet": true``: it is drawn only while it is the line read, and read
 where no drawn line is pointed at (pick.py; a condition's recordings behind the band of their spread: which recording is
-where can still be asked).
+where can still be asked). It may say ``"beside": id`` too, another ``key`` line of its lane: a read of either says the
+other's value at the same place (one recording at two times).
 
 ``keys`` lists every key the spec names, each once, with the state answers/ decided for it and the version of the
 answer it was decided of. ``level`` is the key's level identity when answers/ knows it before the answer is usable
@@ -111,6 +112,8 @@ class LineSpec:
     of_mean: bool = False
     #: A ``key`` line's: drawn only while it is the line read.
     quiet: bool = False
+    #: A ``key`` line's: the line of its lane read with it (and it with that one), at the same place across.
+    beside: str | None = None
 
 
 @dataclass(frozen=True)
@@ -347,13 +350,23 @@ def _line(raw: object, where: str, band: bool = False) -> LineSpec:
         raise SpecError(f"{where}.interval: true or false, and only of a lines lane's mean that has no spread")
     if not isinstance(quiet, bool) or (quiet and (kind != "key" or band)):
         raise SpecError(f"{where}.quiet: true or false, and only of a lines lane's line of one recording (a key)")
+    beside = line.get("beside")
+    if beside is not None and (kind != "key" or band):
+        raise SpecError(f"{where}.beside: only of a lines lane's line of one recording (a key)")
     if role == "base" and kind not in ("median", "mean") and not band:
         # The base is declared as its set of recordings: whether its line is one recording or their median is 計算ア's
         # (members.py), never the screen's. (A band lane draws each base recording's own signal, an image lane one
         # recording's image: no median is taken of time signals or of images.)
         raise SpecError(f"{where}.of: the base is declared as its recordings' set (median), not {kind!r}")
     if kind == "key":
-        return LineSpec(line_id, "key", role, key=_text(what, f"{where}.of.key"), quiet=quiet)
+        return LineSpec(
+            line_id,
+            "key",
+            role,
+            key=_text(what, f"{where}.of.key"),
+            quiet=quiet,
+            beside=None if beside is None else _text(beside, f"{where}.beside"),
+        )
     if kind in ("median", "mean"):
         keys = _keys(what, f"{where}.of.{kind}")
         return LineSpec(line_id, cast(LineOf, kind), role, base=keys, spread=spread, interval=interval)
@@ -412,6 +425,12 @@ def parse_spec(raw: object) -> FigureSpec:
             if line.id in line_ids:
                 raise SpecError(f"{where}: line id {line.id!r} is declared twice")
             line_ids.add(line.id)
+            if line.beside is not None and not any(
+                other.id == line.beside and other.of == "key" and other is not line for other in lines
+            ):
+                raise SpecError(
+                    f"{where}: line {line.id!r} is read beside {line.beside!r}, no other key line of its lane"
+                )
         fade = None
         if lane.get("fade") is not None:
             if kind != "image":

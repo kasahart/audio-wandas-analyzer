@@ -298,3 +298,34 @@ export function paintFrameOutline(ctx: CanvasRenderingContext2D, box: { left: nu
     }
     ctx.restore();
 }
+
+/** The held span's frame is at least this far from its middle to each side (CSS px), so what it is of is seen inside it. */
+const HELD_REACH_PX = 6;
+
+/**
+ * The time a spectrum line is held at, over a lane: a frame around it, never a line over the sound it is of. It is wider
+ * than the samples where they are few. `first`, `last`: the lane is the row's first or last, where the frame is closed.
+ * `words`: the tag beside it, on the side with more room.
+ */
+export function paintHeldSpan(
+    ctx: CanvasRenderingContext2D, W: number, H: number, span: { from: number; to: number; first: boolean; last: boolean }, ratio: number, words: string | null,
+): void {
+    const middle = (span.from + span.to) / 2, reach = Math.max(HELD_REACH_PX * ratio, (span.to - span.from) / 2);
+    const left = middle - reach, right = middle + reach;
+    if (right < 0 || left > W) return;
+    paintFrameOutline(ctx, { left, right, top: span.first ? ratio : -H, bottom: span.last ? H - ratio : 2 * H }, ratio);
+    if (!words) return;
+    const plate = (PLOT_TEXT_PX + 4) * ratio, pad = 4 * ratio, gap = 3 * ratio;
+    const { plate: ground, plateText } = levelInk();
+    ctx.save();
+    ctx.font = `${PLOT_TEXT_PX * ratio}px sans-serif`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    const wide = ctx.measureText(words).width + 2 * pad;
+    const x = Math.max(0, Math.min(W - wide, middle < W / 2 ? right + gap : left - gap - wide));
+    ctx.fillStyle = ground;
+    ctx.fillRect(x, 0, wide, plate);
+    ctx.fillStyle = plateText;
+    ctx.fillText(words, x + pad, plate / 2);
+    ctx.restore();
+}

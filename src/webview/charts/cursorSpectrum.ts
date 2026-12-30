@@ -28,6 +28,9 @@
  * levels' across the recording for 1/N-octave bands, as each cursor answer names it), and the figure service takes
  * them into its automatic range with the lines' own values. Which of them are of the lane's unit and reference is the figure service's to decide.
  *
+ * A line held (runtime/tracks/heldSpectrum.ts: one recording at a time of its own) is of the same kind of answer. It is
+ * declared before the others of its lane, so it is drawn behind them, and it never changes which lane comes first.
+ *
  * The user may turn the peak marks off (the ▼ button on the spectrum's own bar): each lane then says `"peaks": false` and no
  * harmonic lines are asked for (the screen takes no click as a start of them).
  */
@@ -138,6 +141,11 @@ export const cursorLineOf = (id: string): { track: string; channel: number } | n
     return Number.isInteger(channel) && channel >= 0 ? { track: id.slice(0, at), channel } : null;
 };
 
+/** The id of a line held, of the same track and channel as a cursor line. */
+export const heldLineId = (track: string, channel: number): string => `held:${cursorLineId(track, channel)}`;
+/** The track and channel a held line's id names; null for any other id. */
+export const heldLineOf = (id: string): { track: string; channel: number } | null => (id.startsWith('held:') ? cursorLineOf(id.slice('held:'.length)) : null);
+
 /** The lane of the first unit and reference declared; the others are named after their place (cursorLane). */
 export const CURSOR_LANE = 'spectrum';
 export const cursorLane = (at: number): string => (at === 0 ? CURSOR_LANE : `${CURSOR_LANE}-${at + 1}`);
@@ -151,22 +159,29 @@ const extentsOf = (group: readonly CursorSpectrumLine[]): { scaleWith: string[] 
     return extents.length ? { scaleWith: extents } : {};
 };
 
+/** A held line is read with the cursor's line of its own channel: a read of either says the level of both. */
+const besideOf = (line: CursorSpectrumLine, group: readonly CursorSpectrumLine[]): { beside: string } | Record<string, never> => {
+    const of = heldLineOf(line.id), now = of && cursorLineId(of.track, of.channel);
+    return now !== null && group.some(other => other.id === now) ? { beside: now } : {};
+};
+
 /**
  * The spec of these lines; null with no line (a lane of no line is not a figure: the screen says there is no data). `listen`: the band every ▶ plays through (shaded on every lane, a guide
- * line at each edge).
+ * line at each edge). `held`: the lines held, behind the others of their unit and reference.
  */
-export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: CursorHarmonics | null = null, peaks = true, listen: { low: number; high: number } | null = null): FigureSpec | null => {
-    if (!lines.length) return null;
+export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: CursorHarmonics | null = null, peaks = true, listen: { low: number; high: number } | null = null, held: readonly CursorSpectrumLine[] = []): FigureSpec | null => {
+    const all = [...lines, ...held];
+    if (!all.length) return null;
     const groups = new Map<string, CursorSpectrumLine[]>();
-    for (const line of lines) {
+    for (const line of all) {
         const name = levelName(line.level);
         groups.set(name, [...(groups.get(name) ?? []), line]);
     }
     const own = groups.size > 1;
-    const lanes: FigureLane[] = [...groups.values()].map((group, at) => ({
+    const lanes: FigureLane[] = [...groups.values()].map(group => [...group.filter(line => held.includes(line)), ...group.filter(line => !held.includes(line))]).map((group, at) => ({
         id: cursorLane(at),
         kind: 'lines' as const,
-        lines: group.map(line => ({ id: line.id, of: { key: line.key } })),
+        lines: group.map(line => ({ id: line.id, of: { key: line.key }, ...besideOf(line, group) })),
         ...(own ? { axis: 'own' as const } : {}),
         ...(peaks ? {} : { peaks: false }),
         ...(peaks && harmonics && group.some(line => line.id === harmonics.line) ? { harmonics: { line: harmonics.line, at: harmonics.at } } : {}),
@@ -175,11 +190,11 @@ export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: 
     }));
     // Each key once: two tracks of one file at one place name the same kept answer.
     const keys = new Map<string, FigureKey>();
-    for (const line of lines) {
+    for (const line of all) {
         if (!keys.has(line.key)) keys.set(line.key, { key: line.key, state: 'usable', version: line.key, level: { ...line.level }, calibrated: line.calibrated });
     }
     // The extents are named for the scale only: no line, no member (a key's version is the key itself).
-    for (const line of lines) {
+    for (const line of all) {
         if (line.extent !== undefined && !keys.has(line.extent)) keys.set(line.extent, { key: line.extent, state: 'usable', version: line.extent });
     }
     return { lanes, keys: [...keys.values()] };

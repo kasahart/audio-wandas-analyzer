@@ -309,6 +309,8 @@ export interface FigureOptions {
      * `laneTitle` says whose it is already.
      */
     lineName?: (line: FigureLineName, lane: string) => string | undefined;
+    /** What the readout says of the line read with the one read (FigureLine `beside`): its value at the same place, as text. */
+    besideText?: (line: string, value: string) => string;
     /** What the readout calls a bins lane (its group's name); its id by default. */
     laneLabel?: (lane: string) => string;
     /**
@@ -1364,7 +1366,7 @@ export function createFigure(options: FigureOptions): Figure {
             const rowText = (y: number): string => (rows === 'quefrency' ? quefrencyText(y, mark.point.yStep) : rows === 'bark' ? amountText(y, 'Bark') : frequencyText(y, mark.point.yStep));
             const where = mark.point.y !== undefined ? [when(), rowText(mark.point.y)] : band ? [when()] : [acrossText(lane, mark.point.x, mark.point.xStep)];
             // As every plot's readout row writes it: the line's name (of the recording the point was read of), then where and what (R7).
-            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value + (lane?.kind === 'lines' ? spreadText(words, lane.axis.quantity === 'delta', mark.point, end => lineValueText(lane, end)) : '') + (mark.point.xSpan === undefined ? '' : words.plotLargestIn.replace('{span}', secondsText(mark.point.xSpan, spacingDecimals(mark.point.xSpan / 10, 1))))].filter(Boolean).join(' / ');
+            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value + (lane?.kind === 'lines' ? spreadText(words, lane.axis.quantity === 'delta', mark.point, end => lineValueText(lane, end)) : '') + (mark.point.beside && lane?.kind === 'lines' ? options.besideText?.(mark.point.beside.line, lineValueText(lane, mark.point.beside.value)) ?? '' : '') + (mark.point.xSpan === undefined ? '' : words.plotLargestIn.replace('{span}', secondsText(mark.point.xSpan, spacingDecimals(mark.point.xSpan / 10, 1))))].filter(Boolean).join(' / ');
         }
         if (selected) return '';
         if (said === 'no-value') return words.plotNoValue;

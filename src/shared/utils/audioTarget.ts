@@ -156,6 +156,8 @@ export interface SpectrumSliceRequest {
      * frequency axis is drawn, which the kept line is of.
      */
     answers: 'log' | 'linear';
+    /** Of the line held of the track, not of its cursor: neither request ends the other. */
+    held?: true;
 }
 
 export type SpectrumBandsPerOctave = 1 | 3;
@@ -174,6 +176,7 @@ export function isRequestSpectrumSliceMessage(message: unknown): message is Spec
         typeof m['filePath'] === 'string' && m['filePath'].length > 0 &&
         typeof m['cursorNorm'] === 'number' &&
         (m['bandsPerOctave'] === undefined || m['bandsPerOctave'] === 1 || m['bandsPerOctave'] === 3) &&
+        (m['held'] === undefined || m['held'] === true) &&
         (m['sourceVersion'] === undefined || typeof m['sourceVersion'] === 'string') &&
         (m['answers'] === 'log' || m['answers'] === 'linear')
     );

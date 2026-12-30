@@ -1519,6 +1519,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "quiet": {
                     "type": "boolean"
+                },
+                "beside": {
+                    "type": "string"
                 }
             },
             "additionalProperties": false
@@ -2899,6 +2902,22 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "interval": {
                     "type": "boolean"
+                },
+                "beside": {
+                    "type": "object",
+                    "required": [
+                        "line",
+                        "value"
+                    ],
+                    "properties": {
+                        "line": {
+                            "type": "string"
+                        },
+                        "value": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false
                 }
             },
             "additionalProperties": false
@@ -5263,6 +5282,7 @@ export interface FigureLine {
     spread?: boolean;
     interval?: boolean;
     quiet?: boolean;
+    beside?: string;
 }
 
 export interface FigureLane {
@@ -5546,6 +5566,10 @@ export interface FigurePoint {
     low?: number;
     high?: number;
     interval?: boolean;
+    beside?: {
+    line: string;
+    value: number;
+};
 }
 
 export interface FigureReadResult {

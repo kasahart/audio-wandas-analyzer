@@ -21,6 +21,8 @@ export function createChosenRecording(deps: {
     showCompared(filePath: string, line?: string): void;
     /** The table's row was picked by hand there: the trend's lists show its recording as picked. */
     pickedInTable(filePath: string): void;
+    /** Another recording may be the chosen one: what names it is written again. */
+    marked(): void;
 }): ChosenRecording {
     let file: string | null = null, tablePick: string | null = null;
     function mark(): void {
@@ -30,6 +32,7 @@ export function createChosenRecording(deps: {
             row.classList.toggle('is-chosen', on);
             if (on) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current');
         });
+        deps.marked();
     }
     function choose(filePath: string, from: 'entry' | 'tracks' | 'compare' | 'bar', line?: string): void {
         // (Another channel of the recording already chosen: its role's chip names the row.)
