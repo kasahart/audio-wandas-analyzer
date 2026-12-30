@@ -898,7 +898,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const cost = deps.cost?.(asked) ?? { seconds: 0, ms: asked.length * 150 };
         const gated = (asked.length > LARGE_BASE || cost.seconds > LARGE_BASE_S) && !(gateKey !== null && state.baseAllowed.has(gateKey));
         const allowed = gated ? [] : allBase;
-        if (gated) tracks = tracks.filter(track => !sets.added.has(track.key));
+        tracks = gated ? tracks.filter(track => !sets.added.has(track.key)) : sets.withBase(tracks, allowed);
         const files = [...new Set([...tracks.map(track => track.key), ...allowed])];
         const byChannel = new Map<string, { spec: StageSpec; ch: number | null; paths: string[] }>();
         for (const path of files) {

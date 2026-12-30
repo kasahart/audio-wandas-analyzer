@@ -87,7 +87,7 @@ async function open(page: Page): Promise<void> {
     await expect(conditions(page)).toHaveCount(3);
 }
 
-interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ frame: { left: number; top: number; width: number; height: number }; range: { x: [number, number]; y: [number, number] } | null; lines: Array<{ id: string; points: Array<[number, number] | null> }> }> }
+interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: string; frame: { left: number; top: number; width: number; height: number }; range: { x: [number, number]; y: [number, number] } | null; lines: Array<{ id: string; points: Array<[number, number] | null> }> }> }
 const seen = (page: Page): Promise<Seen> => page.locator('[data-stage-figure] canvas[data-figure]').evaluate(element => (element as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 /** A line's mean level over the middle of the axis, in the axis's unit. */
 async function level(page: Page, line: string): Promise<number> {
@@ -185,6 +185,29 @@ test('two conditions are drawn as their means: half the amplitude in every recor
         // In Tracks a condition has no lane: the page says where it is compared.
         await showView(page, 'tracks');
         await expect(page.locator('#empty-state p')).toHaveText(STR.emptyConditions);
+    } finally {
+        await stop();
+    }
+});
+
+test('a lane a recording, of spectra and of spectrograms: the base condition\'s recordings are there beside the compared one\'s', async ({ page }) => {
+    test.setTimeout(180_000);
+    await open(page);
+    const stop = await bridgeComparison(page, backend!, recipe);
+    try {
+        await setCondition(page, 'entry-base', 'group:orig');
+        await conditions(page).nth(2).locator('.entry-nm').click();
+        await showView(page, 'compare');
+        await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'true', { timeout: 60_000 });
+        await compared(page);
+        const lanes = (kind: string): string[] => [...[1, 2, 3, 4, 5].map(n => `${kind}-base${n}`), ...[1, 2, 3].map(n => `${kind}-compare${n}`)];
+        const drawn = async (): Promise<string[]> => { const now = await seen(page); return now.waiting ? [] : now.lanes.map(lane => lane.id); };
+        const rule = 'Rule: where nothing is laid over, a condition and its base are drawn a recording at a time (docs/display-rules/R06.md). Fix: src/webview/runtime/compare/comparedSets.ts withBase()';
+        await page.locator('[data-action="stage-layout"]').click();
+        await expect.poll(drawn, { timeout: 60_000, message: rule }).toEqual(lanes('own'));
+        await page.locator('[data-action="step-preset-open"]').click();
+        await page.locator('[data-preset="spectrogram"]').click();
+        await expect.poll(drawn, { timeout: 60_000, message: rule }).toEqual(lanes('image'));
     } finally {
         await stop();
     }

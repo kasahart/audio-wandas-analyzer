@@ -4,6 +4,7 @@
  * nothing is laid over (images, a lane each, sounds, a trigger's events) a condition is its recordings, in its colour.
  */
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
+import { ROLE_COLORS } from '../../../shared/gui/roleColors';
 import type { StageTrack } from './trackStagePainter';
 
 export interface ComparedSets {
@@ -18,6 +19,12 @@ export interface ComparedSets {
     unread: ReadonlySet<string>;
     /** The recordings that are here for a condition alone. */
     added: ReadonlySet<string>;
+    /**
+     * The recordings drawn a lane each where nothing is laid over, in the lanes' order: those on screen and, with a condition
+     * compared, those of its base first, in the base's colour (docs/display-rules/R06.md). A lone recording's base group is
+     * drawn as its median alone: it adds none.
+     */
+    withBase(onScreen: readonly StageTrack[], base: readonly string[]): StageTrack[];
     /** Of the condition with the most recordings, how many can be asked for and how many it is declared with. */
     most: { count: number; declared: number };
 }
@@ -39,6 +46,9 @@ export function comparedSets(lines: readonly StageTrack[]): ComparedSets {
         of: line => readOf(line) ?? [line],
         declared: line => byLine.get(line)?.map(member => member.key) ?? [line],
         unread: new Set(sets.flatMap(members => members.filter(member => !member.read).map(member => member.key))),
+        withBase: (onScreen, base) => [
+            ...(sets.length ? base.filter(key => !onScreen.some(track => track.key === key)).map(key => ({ key, filePath: fileOfKey(key), color: ROLE_COLORS[0] })) : []), ...onScreen,
+        ],
         most: { count: Math.max(0, ...sets.map(members => members.filter(member => member.read).length)), declared: Math.max(0, ...sets.map(members => members.length)) },
     };
 }

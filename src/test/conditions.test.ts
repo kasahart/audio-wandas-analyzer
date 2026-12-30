@@ -95,4 +95,8 @@ test('a condition is asked for a recording at a time: one compared beside its co
     assert.deepEqual([[...sets.added], [...sets.unread]], [['/d/a_2.wav'], ['/d/a_3.wav']]);
     assert.deepEqual([sets.of(A), sets.declared(A).length, sets.of('/d/a_1.wav')], [['/d/a_1.wav', '/d/a_2.wav'], 3, ['/d/a_1.wav']]);
     assert.deepEqual([sets.isSet(A), sets.isSet('/d/a_1.wav'), sets.isSet(null), sets.most], [true, false, false, { count: 2, declared: 3 }]);
+    const lanes = 'Rule: with a condition compared, its base is drawn a recording at a time too (docs/display-rules/R06.md). Fix: src/webview/runtime/compare/comparedSets.ts withBase()';
+    assert.deepEqual(sets.withBase(sets.recordings, ['/d/b_1.wav', '/d/a_1.wav']).map(track => track.key), ['/d/b_1.wav', '/d/a_1.wav', '/d/a_2.wav'], lanes);
+    const alone = comparedSets([{ key: '/d/a_1.wav', filePath: '/d/a_1.wav', color: 'red' }]);
+    assert.deepEqual(alone.withBase(alone.recordings, ['/d/b_1.wav']).map(track => track.key), ['/d/a_1.wav'], 'a lone recording is measured from its base group\'s median, no lane of it');
 });
