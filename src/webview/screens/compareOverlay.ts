@@ -549,7 +549,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             return true;
         },
         inspect: () => figure?.inspect() ?? null,
-        headline: () => headline.said(),
+        // (0 is no difference to head the comparison with.)
+        headline: () => { const said = headline.said(); return said?.peak?.value === 0 ? { ...said, peak: null } : said; },
         baseDrawn: () => (lastSpec ? baseDrawn(lastSpec) : null),
         leftOut: () => (countsNow()?.shown.excluded ?? []).flatMap(item => { const path = pathFor(item.key); return path ? [{ path, reason: item.reason }] : []; }),
         exportCsv: () => (figure ? figure.exportTable() : Promise.resolve({ status: 'none' as const })),

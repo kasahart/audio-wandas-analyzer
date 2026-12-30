@@ -193,7 +193,7 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         const verdictGiven = { id: finding.id, text: finding.text, verdict, reason: why }, requestId = `finding-${asked += 1}`;
         given.set(requestId, verdictGiven);
         overlay();
-        deps.post({ type: 'finding-verdict', requestId, rootPath, given: verdictGiven });
+        deps.post({ type: 'finding-verdict', requestId, rootPath, folder, given: verdictGiven });
         paint();
         deps.markedChanged();
     }
