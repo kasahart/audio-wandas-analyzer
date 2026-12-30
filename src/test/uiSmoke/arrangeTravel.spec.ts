@@ -95,7 +95,7 @@ async function openTiles(page: Page, recipe: Record<string, unknown> = {}): Prom
     return { files: files.map(file => file.filePath), done: async () => { await tiles.stop(); expect(await stopFigures(), 'the backend refused no request').toEqual([]); } };
 }
 
-test('the recordings go with the switch\'s plate through all six arrangements, stand half-way while the hand stands, ask for nothing on the way, and settle on the stop it is let go at', async ({ page }) => {
+test('the recordings go with the switch\'s plate through the arrangements, stand half-way while the hand stands, ask for nothing on the way, and settle on the stop it is let go at', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(120_000);
     page.setDefaultTimeout(20_000);
@@ -107,15 +107,15 @@ test('the recordings go with the switch\'s plate through all six arrangements, s
     await page.keyboard.press('1');
     const at = await scale(page), before = await tilePictures(page);
     // (On the switch before the count: a tile the pointer crosses reads its value under it.)
-    await moveTo(page, at(3));
+    await moveTo(page, at(1));
     // (The roles given above draw the distribution beside the tiles anew and are saved: once that is asked, nothing more is.)
     let quiet = -1;
     await expect.poll(async () => { const count = (await asked(page)).length, same = count === quiet; quiet = count; return same; }, { intervals: [1500] }).toBe(true);
 
     await page.mouse.down();
     // A little off the stop: every recording a little off its tile, none gone, the arrangement still the tiles.
-    await moveTo(page, at(2.9));
-    await expect.poll(async () => (await state(page))?.position ?? 0).toBeCloseTo(2.9, 1);
+    await moveTo(page, at(0.9));
+    await expect.poll(async () => (await state(page))?.position ?? 0).toBeCloseTo(0.9, 1);
     let now = (await state(page))!;
     expect(now.sheets.map(sheet => sheet.file).sort(), `${RULE} Every recording is drawn. ${FIX} draw`).toEqual([...files].sort());
     for (const sheet of now.sheets) {
@@ -124,9 +124,9 @@ test('the recordings go with the switch\'s plate through all six arrangements, s
         expect(Math.hypot(sheet.box.left - own.left, sheet.box.top - own.top), `${RULE} A tenth of a stop off, a recording is near its tile (${path.basename(sheet.file)})`).toBeLessThan(120);
         expect(sheet.box.width).toBeLessThan(own.width);
     }
-    // Through all six, both ways: at each position the sheets stand where the pointer is, and at no time are there none.
+    // Through them, both ways: at each position the sheets stand where the pointer is, and at no time are there none. (Not onto Trend: these names say no time, and it has a place for none.)
     const seen: Array<{ at: number; boxes: Record<string, { left: number; top: number }> }> = [];
-    for (const position of [2.5, 2, 1.5, 1, 2, 2.5, 3, 3.5, 4, 4.5, 5, 4, 3.5]) {
+    for (const position of [0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 4, 1.5]) {
         await moveTo(page, at(position));
         await expect.poll(async () => Math.abs(((await state(page))?.position ?? 9) - position), { message: `${RULE} The position follows the pointer (${position}). ${FIX} drag` }).toBeLessThan(0.02);
         now = (await state(page))!;
@@ -135,17 +135,17 @@ test('the recordings go with the switch\'s plate through all six arrangements, s
         seen.push({ at: position, boxes: Object.fromEntries(now.sheets.map(sheet => [sheet.file, sheet.box])) });
     }
     // The same position is the same picture, whichever way it was come to.
-    for (const position of [2, 2.5, 3.5]) {
+    for (const position of [0.5, 1.5, 4]) {
         const [first, second] = seen.filter(item => item.at === position);
         for (const [file, box] of Object.entries(first.boxes)) expect(Math.hypot(box.left - second.boxes[file].left, box.top - second.boxes[file].top), `the way back is the way there (${position})`).toBeLessThan(1);
     }
     // Half-way is half-way: the middle of the ways between the table and the tiles.
     const boxes = (position: number) => seen.find(item => item.at === position)!.boxes;
-    for (const file of files) expect(Math.abs(boxes(2.5)[file].left - (boxes(2)[file].left + boxes(3)[file].left) / 2), `${RULE} (${path.basename(file)})`).toBeLessThan(1);
+    for (const file of files) expect(Math.abs(boxes(0.5)[file].left - (boxes(0)[file].left + boxes(1)[file].left) / 2), `${RULE} (${path.basename(file)})`).toBeLessThan(1);
 
     // Held: the picture stands.
-    await moveTo(page, at(2.5));
-    await expect.poll(async () => (await state(page))?.position ?? 0).toBeCloseTo(2.5, 1);
+    await moveTo(page, at(0.5));
+    await expect.poll(async () => (await state(page))?.position ?? 0).toBeCloseTo(0.5, 1);
     const held = (await state(page))!;
     await page.waitForTimeout(400);
     const later = (await state(page))!;
@@ -155,13 +155,13 @@ test('the recordings go with the switch\'s plate through all six arrangements, s
     await expect(page.locator('#arrange-switch [data-stop="tiles"]')).toHaveAttribute('aria-checked', 'true');
 
     // Let go nearest the table: it settles there, and only now the table is opened.
-    await moveTo(page, at(2.2));
+    await moveTo(page, at(0.2));
     await page.mouse.up();
     await onStop(page, 'table');
     await gaveWay(page);
     await expect(page.locator('#entry-screen')).toHaveAttribute('data-stop', 'table');
     const plate = await page.evaluate(() => { const box = document.querySelector('[data-arrange-plate]')!.getBoundingClientRect(); return box.left + box.width / 2; });
-    expect(Math.abs(plate - at(2).x), 'the plate lies on its stop').toBeLessThanOrEqual(1.5);
+    expect(Math.abs(plate - at(0).x), 'the plate lies on its stop').toBeLessThanOrEqual(1.5);
     await done();
 });
 
@@ -191,21 +191,27 @@ test('from the press on a stop to its own figures there is no frame without the 
         requestAnimationFrame(look);
     });
     await stopOf(page, 'tiles').click();
-    await expect.poll(async () => (await state(page))?.position ?? 0, { message: `${RULE} A stop pressed is travelled to. ${FIX} go`, intervals: [10] }).toBeGreaterThan(2);
+    await expect.poll(async () => (await state(page))?.position ?? 0, { message: `${RULE} A stop pressed is travelled to. ${FIX} go`, intervals: [10] }).toBeGreaterThan(0);
     await onStop(page, 'tiles');
     await expect.poll(async () => Object.keys(await tilePictures(page)).length, { timeout: 60_000 }).toBe(COUNT);
     await gaveWay(page);
     const frames = await page.evaluate(() => (window as unknown as { __frames: Array<{ moving: boolean; sheets: number; position: number | null; bare: number; steps: number }> }).__frames);
     const moving = frames.filter(frame => frame.moving);
     expect(moving.length, 'the way was seen in more than a few frames').toBeGreaterThan(8);
-    expect(moving.filter(frame => (frame.position ?? 3) < 2.999 && frame.sheets < COUNT), `${RULE} No frame on the way without every recording. ${FIX} draw`).toEqual([]);
+    expect(moving.filter(frame => (frame.position ?? 1) < 0.999 && frame.sheets < COUNT), `${RULE} No frame on the way without every recording. ${FIX} draw`).toEqual([]);
     expect(frames.filter(frame => frame.bare > 0), `Rule: a tile whose own picture is not drawn yet is never seen without the recording's sheet over it: nothing goes blank. ${FIX} giveWay, ownDrawn`).toEqual([]);
-    const positions = moving.map(frame => frame.position ?? 3);
+    const positions = moving.map(frame => frame.position ?? 1);
     expect(positions.every((position, index) => !index || position >= positions[index - 1] - 1e-6), 'one way, without a turn back').toBe(true);
 
     // A far stop is gone to through the ones between, and a second press on the way turns the motion.
+    await stopOf(page, 'table').click();
+    await onStop(page, 'table');
+    await gaveWay(page);
     await stopOf(page, 'distribution').click();
-    await expect.poll(async () => (await state(page))?.position ?? 9, { intervals: [5] }).toBeLessThan(2.6);
+    await expect.poll(async () => (await state(page))?.position ?? 0, { intervals: [5] }).toBeGreaterThan(0.4);
+    await stopOf(page, 'table').click();
+    await onStop(page, 'table');
+    await gaveWay(page);
     await stopOf(page, 'tiles').click();
     await onStop(page, 'tiles');
     await gaveWay(page);
@@ -261,12 +267,12 @@ test('Enter into Compare and Esc back travel as a press on the switch does; the 
     await page.keyboard.press('1');
     const chosen = await page.locator('tr.entry-row.is-focused').getAttribute('data-file-path');
     await page.keyboard.press('Enter');
-    await expect.poll(async () => { const now = await state(page); return now ? now.position : 0; }, { message: `Rule: Enter travels to Compare as the switch does. ${FIX} remember, noticed`, intervals: [5] }).toBeGreaterThan(2.05);
+    await expect.poll(async () => { const now = await state(page); return now ? now.position : 0; }, { message: `Rule: Enter travels to Compare as the switch does. ${FIX} remember, noticed`, intervals: [5] }).toBeGreaterThan(0.05);
     await onStop(page, 'compare');
     await expect.poll(async () => (await state(page))?.sheets.length ?? 2, { intervals: [10] }).toBeLessThanOrEqual(2);
     await expect(layer(page)).toHaveCount(0, { timeout: 60_000 });
     await page.keyboard.press('Escape');
-    await expect.poll(async () => { const now = await state(page); return now ? now.position : 9; }, { message: `Rule: Esc travels back. ${FIX} noticed`, intervals: [5] }).toBeLessThan(4.9);
+    await expect.poll(async () => { const now = await state(page); return now ? now.position : 9; }, { message: `Rule: Esc travels back. ${FIX} noticed`, intervals: [5] }).toBeLessThan(3.9);
     await onStop(page, 'table');
     await gaveWay(page);
     await expect(page.locator('tr.entry-row.is-focused')).toHaveAttribute('data-file-path', chosen!);
@@ -277,14 +283,14 @@ test('Enter into Compare and Esc back travel as a press on the switch does; the 
     const scrolled = await box.evaluate(element => { element.scrollTop = 60; return element.scrollTop; });
     await settled(page);
     const at = await scale(page);
-    await moveTo(page, at(3));
+    await moveTo(page, at(1));
     await page.mouse.down();
-    await moveTo(page, at(1.4));
-    await expect.poll(async () => (await state(page))?.position ?? 9).toBeLessThan(1.45);
+    await moveTo(page, at(1.8));
+    await expect.poll(async () => (await state(page))?.position ?? 0).toBeGreaterThan(1.75);
     const now = (await state(page))!;
     expect(now.sheets.at(-1)?.file, `Rule: the recording chosen lies on top. ${FIX} draw`).toBe(chosen);
     expect(files).toContain(now.sheets[0].file);
-    await moveTo(page, at(3.1));
+    await moveTo(page, at(1.1));
     await page.mouse.up();
     await onStop(page, 'tiles');
     await gaveWay(page);
@@ -317,7 +323,7 @@ test('beside the tracks what is no track goes to its place in the docked list, n
     await expect(layer(page)).toHaveCount(0, { timeout: 60_000 });
 
     const at = await scale(page), roles = [files[0], files[5]];
-    await moveTo(page, at(3));
+    await moveTo(page, at(1));
     let quiet = -1;
     await expect.poll(async () => { const count = (await asked(page)).length, same = count === quiet; quiet = count; return same; }, { intervals: [1500] }).toBe(true);
     await page.mouse.down();
@@ -327,16 +333,16 @@ test('beside the tracks what is no track goes to its place in the docked list, n
         return (await state(page))!;
     };
     const why = `Rule: the list docked beside the tracks is part of the arrangement: what is listed there travels to its row or tile in it (docs/display-rules.md R10). ${FIX}, arrangeGeometry.ts dock`;
-    for (const position of [3.25, 3.5, 3.75, 4]) {
+    for (const position of [2.25, 2.5, 2.75, 3]) {
         const now = await go(position), listed = now.sheets.filter(sheet => !roles.includes(sheet.file) && !sheet.file.includes('\u0000'));
         // (Its tiles stand one under another there: the last ones are out of its view, and go out over its foot.)
         expect(listed.length, `${why} (${position})`).toBeGreaterThanOrEqual(2);
         expect(listed.every(sheet => sheet.alpha > 0.9), `${why} None fades on the way (${position}).`).toBe(true);
     }
-    const there = (await go(4)).sheets.filter(sheet => !roles.includes(sheet.file));
+    const there = (await go(3)).sheets.filter(sheet => !roles.includes(sheet.file));
     expect(there.every(sheet => sheet.box.left + sheet.box.width < 1280 * 0.6), `${why} They stand in the list at the left.`).toBe(true);
     // On the way to Compare the two come together, and end as the one picture of both, on its own place.
-    const last = await go(5), pair = last.sheets.filter(sheet => sheet.alpha > 0.02 && sheet.box.width > 300);
+    const last = await go(4), pair = last.sheets.filter(sheet => sheet.alpha > 0.02 && sheet.box.width > 300);
     expect(pair.length, `Rule: the two compared end as the picture of both (docs/display-rules.md R10). ${FIX} turnedInto`).toBeGreaterThan(0);
     for (const sheet of pair) {
         expect(Math.abs(sheet.box.top - both.y)).toBeLessThan(60);
@@ -346,13 +352,13 @@ test('beside the tracks what is no track goes to its place in the docked list, n
     // The folder's row of conditions is the nearer arrangement's from half-way on, at the height it had.
     const row = page.locator('[data-entry-conds]'), high = (await row.boundingBox())!.height;
     const words = (): Promise<string[]> => page.locator('[data-entry-cond-items] > [data-cond]').evaluateAll(items => items.filter(item => item.getClientRects().length > 0).map(item => (item as HTMLElement).dataset.cond ?? ''));
-    await go(2.6);
+    await go(0.6);
     await expect.poll(words).toContain('tile-size');
-    await go(2.4);
+    await go(0.4);
     await expect.poll(words, { message: 'Rule: the conditions are the nearer arrangement\'s (docs/display-rules.md R10). Fix: conditionRow.ts preview' }).not.toContain('tile-size');
     expect((await row.boundingBox())!.height, 'nothing under the row moves').toBe(high);
     await expect(page.locator('#entry-screen'), 'the arrangement itself is not opened').toHaveAttribute('data-stop', 'tiles');
-    await go(2.95);
+    await go(0.95);
     await expect.poll(words).toContain('tile-size');
     await page.mouse.up();
     await onStop(page, 'tiles');
@@ -376,9 +382,9 @@ test('with the page at rest the recordings have their pictures before they are s
     expect(tiles.asked.slice(0, 3).map(file => path.basename(file)), 'from the top of the table').toEqual(NAMES.slice(0, 3));
     await settled(page);
     const at = await scale(page);
-    await moveTo(page, at(4));
+    await moveTo(page, at(3));
     await page.mouse.down();
-    await moveTo(page, at(3.4));
+    await moveTo(page, at(2.4));
     await expect.poll(async () => (await state(page))?.sheets.length ?? 0).toBeGreaterThanOrEqual(COUNT);
     await expect.poll(async () => (await state(page))?.sheets.filter(sheet => !sheet.pictured).map(sheet => path.basename(sheet.file)), { message: rule }).toEqual([]);
     await page.mouse.up();
@@ -406,9 +412,9 @@ test('sorted anew among the tiles, the recordings go to the rows the table has n
     await onStop(page, 'tiles');
     await gaveWay(page);
     await setCondition(page, 'entry-sort', 'name:down');
-    await moveTo(page, (await scale(page))(3));
+    await moveTo(page, (await scale(page))(1));
     await page.mouse.down();
-    const held = await heldAt(page, 2);
+    const held = await heldAt(page, 0);
     await page.mouse.up();
     await onStop(page, 'table');
     await gaveWay(page);
@@ -432,9 +438,9 @@ test('with another column of values the recordings go to their places on that co
     await onStop(page, 'tiles');
     await gaveWay(page);
     await setCondition(page, 'entry-value', 'csv:close');
-    await moveTo(page, (await scale(page))(3));
+    await moveTo(page, (await scale(page))(1));
     await page.mouse.down();
-    const held = await heldAt(page, 1);
+    const held = await heldAt(page, 2);
     const middles = files.map(file => { const box = held.get(file)!.box; return box.left + box.width / 2; });
     expect(Math.max(...middles) - Math.min(...middles), `${RULE} On the axis of the column on show the recordings are spread out. Fix: arrangeGeometry.ts expected`).toBeGreaterThan(600);
     await page.mouse.up();
@@ -459,10 +465,10 @@ test('a recording listed as its second channel never travels as its first one\'s
     await page.locator('[data-entry-fvalue="1"]').uncheck();
     await page.locator('[data-action="entry-fok"]').click();
     await expect(page.locator('tr.entry-row')).toHaveCount(2);
-    await moveTo(page, (await scale(page))(2));
+    await moveTo(page, (await scale(page))(0));
     await expect(page.locator('.entry-thumb.is-drawn'), 'channel 2 has no picture yet').toHaveCount(0);
     await page.mouse.down();
-    const held = await heldAt(page, 2.9);
+    const held = await heldAt(page, 0.9);
     expect([...held.keys()].sort()).toEqual([...sounds].sort());
     expect([...held.values()].map(sheet => sheet.pictured), `Rule: a sheet is a copy of its own row's picture, blank until that is drawn (docs/display-rules.md R10). ${FIX} keptOf`).toEqual([false, false]);
     await page.mouse.up();
@@ -491,11 +497,11 @@ test('with reduced motion asked of the system nothing travels: the plate goes wi
         new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) if (node instanceof HTMLElement && node.classList.contains('arrange-travel')) (window as unknown as { __layers: number }).__layers += 1; }).observe(document.body, { childList: true });
     });
     const at = await scale(page);
-    await moveTo(page, at(3));
+    await moveTo(page, at(1));
     await page.mouse.down();
-    await moveTo(page, at(2.4));
+    await moveTo(page, at(0.4));
     const plate = await page.evaluate(() => { const box = document.querySelector('[data-arrange-plate]')!.getBoundingClientRect(); return box.left + box.width / 2; });
-    expect(Math.abs(plate - at(2.4).x), 'the switch still works: its plate is where the hand is').toBeLessThanOrEqual(2);
+    expect(Math.abs(plate - at(0.4).x), 'the switch still works: its plate is where the hand is').toBeLessThanOrEqual(2);
     await page.mouse.up();
     await onStop(page, 'table');
     await expect(page.locator('#entry-screen')).toHaveAttribute('data-stop', 'table');

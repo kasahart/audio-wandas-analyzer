@@ -22,7 +22,7 @@ function mount(options: { files?: string[]; chosen?: string[]; beside?: boolean;
         records: 'saves', samples: 'all', emptyMessage: undefined, slots: () => [], ready: () => true,
         toolbarAction: action => { done.push(action); },
         openSamples: set => { done.push(`samples ${set}`); },
-        pickCsv: () => { done.push('csv'); }, record: () => { done.push('record'); }, maximize: () => { done.push('maximized'); },
+        pickCsv: () => { done.push('csv'); }, record: () => { done.push('record'); }, maximize: () => { done.push('maximized'); }, asksBase: () => false,
         ...deps,
     });
     document.getElementById('app')!.innerHTML = panel.layoutHtml('<div id="empty-state"><p></p></div>');
@@ -64,6 +64,28 @@ test('on a narrow page the list opens by itself while no track is shown, and fol
     layout.setSidebarCollapsed(false);
     panel.shown();
     assert.equal(layout.sidebarCollapsed, false);
+});
+
+test('one pressed folds a list over the figures once a double click is over, one beside them never; the list comes back where it has something to ask', async () => {
+    const rule = 'Rule: on a narrow page the list closes once one is pressed (docs/design-spec.md D11). Fix: src/webview/runtime/entry/sourcesPanel.ts fold()';
+    const over = mount({ beside: false }), beside = mount();
+    over.panel.fold(true);
+    beside.panel.fold(true);
+    assert.equal(over.layout.sidebarCollapsed, false, 'not under a second click');
+    await new Promise(resolve => setTimeout(resolve, 350));
+    assert.deepEqual([over.layout.sidebarCollapsed, beside.layout.sidebarCollapsed], [true, false], rule);
+    over.panel.fold(false);
+    assert.equal(over.layout.sidebarCollapsed, false, rule);
+    // Asked for within the time, it stays.
+    over.panel.fold(true);
+    over.panel.fold(false);
+    await new Promise(resolve => setTimeout(resolve, 350));
+    assert.equal(over.layout.sidebarCollapsed, false, rule);
+    // Its question is not folded away as the first track comes.
+    const asking = mount({ beside: false, folded: true, asksBase: () => true });
+    asking.panel.offer();
+    asking.panel.shown();
+    assert.equal(asking.layout.sidebarCollapsed, false, rule);
 });
 
 test('the list is not offered beside the figures, with nothing listed, or with a track shown', () => {

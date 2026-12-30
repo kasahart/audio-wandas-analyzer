@@ -30,6 +30,7 @@ export const VALUE_HELPERS: readonly string[] = [
 export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/shared/analysis/audioHeader.ts:wavLength': 'the reason a file whose header was never finished cannot be used, with about how long it is: words, no chart\'s value',
     'src/webview/runtime/common/cutBadge.ts:text': 'the two lengths in the hint of the mark of a file that ends early: said beside the table\'s own length, no chart\'s value',
+    'src/webview/runtime/entry/entryAtFigure.ts:othersFor': 'how many of the list\'s lines the select at the figure does not offer: a count, no measured value',
     'src/webview/runtime/entry/entryTableHtml.ts:baseOptionsHtml': 'how many listed recordings the base field does not offer: a count, no measured value',
     'src/webview/runtime/entry/entryTableHtml.ts:conditionRowHtml': 'how many recordings a condition has, and the smallest and the largest of their values exactly as the table writes them on their rows: no chart\'s value',
     'src/webview/runtime/entry/entryTableHtml.ts:basePickListHtml': 'how many recordings are ticked for the base, and how many more there are to list: counts of the table\'s rows, no chart\'s',

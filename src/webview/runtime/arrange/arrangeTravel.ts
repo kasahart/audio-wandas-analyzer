@@ -31,6 +31,8 @@ const DRIFT_MS = 60;
 const WAIT_MS = 15_000, WAIT_ROW_MS = 2500;
 /** How near a stop a sheet turns into what the arrangement itself shows of the recording (a dot, a curve). */
 const TURN = 0.2;
+/** The arrangements that stand the recordings along an axis of values. */
+const VALUE_AXES: readonly ArrangeStop[] = ['distribution', 'trend'];
 /** What a person did just before the arrangement changed (Enter, Esc, a button) started the change if it is this fresh (ms). */
 const FRESH_MS = 1500;
 /** The pictures copied off the screen when a motion starts: at most so many, and so many pixels together. */
@@ -489,6 +491,8 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
     const holdersOfAll = (stopNow: ArrangeStop): HTMLElement[] => (stopNow === 'table' ? [...document.querySelectorAll<HTMLElement>('.entry-screen.is-max .entry-thumb')] : stopNow === 'distribution' ? [...document.querySelectorAll<HTMLElement>('.entry-screen.is-max .entry-dist-picture')] : holdersOf(stopNow));
 
     // ---- the drawing
+    /** How far a sheet is on its way into Compare, from the arrangement on either side of it (1 = there). */
+    const inCompare = (sheet: Sheet): number => clamp(1 - Math.abs(sheet.at - stopIndex('compare')), 0, 1);
     /** How much of the arrangement on screen shows through under the sheets. */
     const weightNow = (at: number): number => {
         const near = stopWeight(position, stopIndex(on));
@@ -571,7 +575,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
             const dot = here?.stop === 'distribution' ? here.dots.get(sheet.row.key) ?? here.dots.get(sheet.row.file) : undefined;
             if (dot && !pictured(on) && near < 1) box = boxBetween({ left: dot.x - 3, top: dot.y - 3, width: 6, height: 6 }, box, near);
             if (alpha <= 0.004 || box.top > room.bottom || box.top + box.height + WORDS_HEIGHT < room.top || box.left > width || box.left + box.width < 0) continue;
-            const over = clamp(sheet.at - 4, 0, 1);
+            const over = inCompare(sheet);
             items.push({ sheet, place, box, alpha, order: (sheet.row.file === chosen ? 2 : 0) + (sheet.row.slot >= 0 ? 1 : 0) + (over > 0 && sheet.row.file === pair.over ? 4 * over : 0) });
         }
         // The arrangement's own picture under a sheet on its way is not shown twice.
@@ -583,11 +587,11 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         }
         // The two compared turn into the picture of them laid over one another, where it was drawn before.
         const laidOver = overlay && deps.overlaid() && overlay.of === pairName(pair) ? overlay.image : null;
-        const turnedInto = (sheet: Sheet): number => (laidOver && (sheet.row.file === pair.base || sheet.row.file === pair.over) ? smooth(clamp(sheet.at - 4, 0, 1)) : 0);
+        const turnedInto = (sheet: Sheet): number => (laidOver && (sheet.row.file === pair.base || sheet.row.file === pair.over) ? smooth(inCompare(sheet)) : 0);
         items.sort((a, b) => a.order - b.order);
         laid = items.map(item => item.sheet);
         for (const { sheet, place, box, alpha } of items) {
-            const over = sheet.row.file === pair.over ? clamp(sheet.at - 4, 0, 1) * 0.5 : 0;
+            const over = sheet.row.file === pair.over ? inCompare(sheet) * 0.5 : 0;
             // (Into the docked list a sheet goes under its edge, as the list's own rows do.)
             const cut = place.docked > 0.02 ? dockCut(place.docked, room, width) : null;
             if (cut) { context.save(); context.beginPath(); context.rect(cut.left, cut.top, cut.width, cut.height); context.clip(); }
@@ -630,7 +634,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         context.strokeStyle = colours.line;
         context.strokeRect(box.left - 0.5, box.top - 0.5, box.width + 1, box.height + 1);
         // On its way (and among others on the value axis) a role's sheet, and the one chosen, are told by their edge.
-        const marked = Math.max(smooth(Math.abs(sheet.at - Math.round(sheet.at)) / 0.15), Math.round(sheet.at) < 2 ? 1 : 0);
+        const marked = Math.max(smooth(Math.abs(sheet.at - Math.round(sheet.at)) / 0.15), VALUE_AXES.includes(ARRANGE_STOPS[Math.round(sheet.at)]) ? 1 : 0);
         const role = sheet.row.slot >= 0 ? ROLE_COLORS[sheet.row.slot] : undefined;
         if (marked <= 0 || (!role && sheet.row.file !== chosen)) return;
         context.globalAlpha = alpha * marked;
@@ -662,7 +666,7 @@ export function createArrangeTravel(deps: ArrangeTravelDeps): ArrangeTravel {
         context.fillText(name, left, y);
         if (!withValue) return;
         context.fillStyle = colours.muted;
-        const together = place.docked < 0.5 && stops.get(5)?.has(sheet.row.file) ? clamp(sheet.at - 4, 0, 1) : 0;
+        const together = place.docked < 0.5 && stops.get(stopIndex('compare'))?.has(sheet.row.file) ? inCompare(sheet) : 0;
         context.fillText(value, lerp(right - 2 - valueWide + 6, left + context.measureText(name).width + 8, together), y);
     };
     /** What an arrangement passed over is known by: its rows' rules with their names and values, its frames. No axis and no number of its own. */

@@ -443,3 +443,58 @@ test('recordings ticked in the base field are the base together; one alone is th
     await expect(page.locator('[data-entry-bpick]')).toHaveCount(0);
     await expect(base).toHaveValue('row');
 });
+
+for (const width of [900, 390]) test(`on a page ${width} px wide the list folds once one is pressed, stays while it asks for the base, and the base and what is compared are changed at the figure`, async ({ page }) => {
+    const rule = 'Rule: on a narrow page the list closes once one is pressed (docs/design-spec.md D11). Fix: src/webview/runtime/entry/sourcesPanel.ts fold()';
+    const atFigure = 'Rule: the base and what is compared can be changed at the figure (docs/design-spec.md D11). Fix: src/webview/runtime/entry/entryAtFigure.ts, roleChip.ts';
+    const list = page.locator('#selection-sidebar'), base = page.locator('[data-action="entry-base"]');
+    await page.setViewportSize({ width, height: 844 });
+    await openEntry(page, files!, { recipe, docked: true, csv: csv() });
+    if (!await list.isVisible()) await page.locator('#selection-list-button').click();
+    await setCondition(page, 'entry-group', 'none');
+    await setCondition(page, 'entry-group', 'csv:plan');
+    await expect(conditions(page)).toHaveCount(3);
+    await conditions(page).nth(1).locator('.entry-nm').click();
+    await expect.poll(async () => (await slots(page))[1]).toBe(plan('planA'));
+    // (Longer than a press takes to fold it.)
+    await page.waitForTimeout(600);
+    await expect(list, 'Rule: the list is not folded over its question which the base is. Fix: src/webview/runtime/entry/entryRuntime.ts').toBeVisible();
+    await base.selectOption('group:orig');
+    await conditions(page).nth(1).locator('.entry-nm').click();
+    await expect(list, rule).toBeHidden();
+    await expect(page.locator('#selection-list-button')).toBeFocused();
+    // ＋ takes in one more, and the list stays for the next.
+    await page.locator('#selection-list-button').click();
+    await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
+    await expect.poll(async () => (await slots(page))[2]).toBe(plan('planB'));
+    await page.waitForTimeout(600);
+    await expect(list).toBeVisible();
+    await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
+    // A double click compares it and opens Compare.
+    await conditions(page).nth(1).locator('.entry-nm').dblclick();
+    await showView(page, 'compare');
+    await expect(list).toBeHidden();
+
+    const chip = (slot: number) => page.locator(`[data-stage-legend] .role-chip-face[data-role="${slot}"]`), other = page.locator('[data-stage-legend] [data-role-other]');
+    await chip(1).click();
+    await expect(other.locator('option'), atFigure).toHaveText(['planA', 'planB']);
+    const box = (await other.boundingBox())!;
+    expect(box.x, 'the menu is on the page').toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    await other.selectOption(plan('planB'));
+    await expect.poll(() => slots(page), { message: atFigure }).toEqual([null, plan('planB'), null, null]);
+    await expect(page.locator('[data-stage-legend]')).toContainText('planB');
+    await expect(chip(1), 'the role’s chip keeps the focus').toBeFocused();
+    // The base, from the ▾ of a condition; a recording that is the base has its chip.
+    await page.locator('[data-action="stage-base-info"]').click();
+    await page.locator('[data-stage-base-choice]').selectOption({ label: 'orig_2.wav' });
+    await expect.poll(async () => (await slots(page))[0], { message: atFigure }).toMatch(/orig_2\.wav/);
+    await chip(0).click();
+    await other.selectOption({ label: 'orig_3.wav' });
+    await expect.poll(async () => (await slots(page))[0], { message: atFigure }).toMatch(/orig_3\.wav/);
+    // Ticking several is done in the list, which comes for it.
+    await chip(0).click();
+    await other.selectOption('pick');
+    await expect(list, 'Rule: the list opens where it has something to ask. Fix: src/webview/runtime/entry/sourcesPanel.ts fold()').toBeVisible();
+    await expect(page.locator('[data-entry-bpick]')).toBeVisible();
+});

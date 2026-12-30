@@ -4,7 +4,8 @@ export function arrangeStyles(): string {
         /* The switch at the top (arrangeSwitch.ts): the arrangements as named segments at the right end of the file buttons' row, where nothing beside it moves it. */
         .arrange-switch { position: relative; flex: none; margin-left: auto; user-select: none; -webkit-user-select: none; }
         .arrange-stops { position: relative; display: flex; align-items: center; height: 32px; padding: 2px; box-sizing: border-box; border-radius: 8px; overflow-x: clip; touch-action: none; }
-        /* The line between looking at the recordings and setting them against one another. */
+        /* What the stops after it are for, and the line between two of these. */
+        .arrange-head { flex: none; margin-right: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
         .arrange-line { flex: none; width: 1px; height: 18px; margin: 0 7px; background: var(--line); }
         /* The plate under the chosen name: a ground with a line under it (colours are the roles'). */
         .arrange-plate { position: absolute; top: 2px; bottom: 2px; box-sizing: border-box; border: 1px solid var(--ctl-line); border-radius: 6px; background: var(--ctl-hover); box-shadow: var(--on-line); pointer-events: none; }
@@ -18,9 +19,10 @@ export function arrangeStyles(): string {
         .arrange-stops svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; }
         .arrange-note { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: max-content; max-width: min(420px, calc(100vw - 8px)); padding: 4px 10px; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); font-size: 12px; white-space: normal; }
         .arrange-note[hidden] { display: none; }
-        @media (width < 1200px) { .arrange-stops > button { min-width: 56px; padding: 0 8px; } .arrange-stops svg { display: none; } .arrange-line { margin: 0 4px; } }
+        @media (width < 1200px) { .arrange-stops > button { min-width: 56px; padding: 0 8px; } .arrange-stops svg { display: none; } .arrange-line { margin: 0 4px; } .arrange-head { margin-right: 2px; } }
         /* No room beside the file buttons: a row of its own over them; over the maximized table too. */
         @media (width < 840px) {
+            .arrange-head { display: none; }
             .arrange-switch { order: -1; flex: 1 0 100%; margin: 0; }
             .arrange-stops > button { flex: 1 1 auto; min-width: 36px; padding: 0 2px; font-size: 12px; }
             .arrange-line { margin: 0 3px; }

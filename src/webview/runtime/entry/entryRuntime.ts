@@ -57,6 +57,7 @@ import { createBasePicker } from './entryBasePicker';
 import { createEntryUndo, type TakenOut } from './entryUndo';
 import { createEntryPools } from './entryPools';
 import { createEntryBaseField } from './entryBaseField';
+import { createEntryAtFigure, type EntryAtFigure } from './entryAtFigure';
 import { isCondition, setOf } from '../../../shared/dataset/conditions';
 import { closesEntryDialog, rowTaken, filterChipText, focusedLine, neighbourOf, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
 import { ENTRY_ROW_HEIGHT } from '../common/listSizes';
@@ -184,6 +185,8 @@ export interface EntryScreenDeps {
     dock?: HTMLElement | null;
     /** The table was widened to the whole window, or shrunk back into the side panel. */
     maximizedChanged?(maximized: boolean): void;
+    /** Beside the figures on a narrow page: the list is done with (one was pressed), or has something to ask. */
+    foldList?(folded: boolean): void;
     /** A step failed on a file: the step bar that shows the chain marks it. */
     stepsChanged?(): void;
     /** The files shown as tracks in the track view, each with whether it is hidden there (👁). */
@@ -325,10 +328,10 @@ export interface EntryScreen extends ReportRows {
     revealRow(key: string): void;
     /** Turns the "Compared" filter on: the compared files and their base. */
     showCompared(): void;
-    /** The base select's choices (its options' markup and the one chosen), or null while no folder is listed. */
-    baseChoices(): { html: string; value: string } | null;
-    /** Chooses on the base select, as a change there does (the comparison's legend offers the same choices, #1050). */
-    chooseBase(value: string): void;
+    /** The base and what is compared, changed at the figure. */
+    atFigure: EntryAtFigure;
+    /** No base is chosen yet, and the base field asks for one. */
+    asksBase(): boolean;
     /** The chain (the edited one, else the host's), the one that runs, and the steps that failed on a file (with why); `compared`: the recordings they run on, when not the table's. */
     recipes(compared?: ComparedLimits): { recipe: RecipeDocument; runRecipe?: RecipeDocument; failed?: Readonly<Record<string, string>> } | null;
     /** Whether the table has settled on the folder last opened: its stored session came back (what is set before is overwritten by it). */
@@ -1084,7 +1087,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     });
     const baseField = createEntryBaseField({
         select: baseSelect, strings, comparison, base: entryBase, group: () => chosen.group, groupLabel, listsConditions: () => entryLines.grouping() !== null, pool: distributionPool, listed: () => shownRows, rowName: key => rowName(key),
-        sets: () => entrySets.keys(), makeBase: key => picking.makeBase(key), noRecording: () => setSlot(0, null), pick: () => { shutAll(); basePicker.open(); }, toTick: () => rows.some(row => !excluded.has(row.key)), changed: () => rebuild(), announce: message => deps.announce(message),
+        sets: () => entrySets.keys(), makeBase: key => picking.makeBase(key), noRecording: () => setSlot(0, null), pick: () => { deps.foldList?.(false); shutAll(); basePicker.open(); }, toTick: () => rows.some(row => !excluded.has(row.key)), changed: () => rebuild(), announce: message => deps.announce(message),
     });
     /** A line's row in the table's words: a channel row's key names that row (#1027), a path its slot's or first row. */
     function rowInfo(line: string): { label: string; value: string; memo: string } {
@@ -1658,6 +1661,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (!row || !key || repeated) return;
         focusOn(key, row.dataset.inSet);
         if (event.ctrlKey || event.metaKey) toggleTrack(key); else picking.press(key, row.tagName !== 'TR');
+        if (!maximized && !event.ctrlKey && !event.metaKey && slots().slice(1).includes(key) && !entryBase.asked()) deps.foldList?.(true);
     }));
     /** The "…" menu at the end of the conditions: closed by a press outside it and by Esc, like the toolbar's menus. */
     const moreMenu = query<HTMLDetailsElement>('#entry-more');
@@ -2055,11 +2059,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         },
         pickRow: key => { if (byKey.has(key)) focusOn(key); },
         revealRow: key => { if (byKey.has(key)) focusRow(key, true); },
-        baseChoices: () => (screen.hidden ? null : { html: baseSelect.innerHTML, value: baseSelect.value }),
-        chooseBase(value) {
-            if (screen.hidden || ![...baseSelect.options].some(option => option.value === value)) return;
-            baseSelect.value = value; baseSelect.dispatchEvent(new Event('change', { bubbles: true }));
-        },
+        atFigure: createEntryAtFigure({ strings, baseSelect, listed: () => !screen.hidden, slots, baseCondition: picking.baseCondition, lines: () => (entryLines.lines() ?? shownRows).map(row => row.key), nameOf: rowName, replace: (slot, key) => picking.replace(slot, key) }),
+        asksBase: () => entryBase.asked(),
         showCompared() {
             const compared = comparedKeys(slots());
             if (!compared.length) return;

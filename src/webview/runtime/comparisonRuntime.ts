@@ -232,7 +232,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         openSamples(set) { if (vscode.openSamples) vscode.openSamples(set); else messaging.post({ type: 'open-samples', set }); },
         pickCsv: () => entryScreen.pickCsv(),
         record: () => recording?.start(),
-        maximize: () => entryScreen.setMaximized(true),
+        maximize: () => entryScreen.setMaximized(true), asksBase: () => entryScreen.asksBase(),
     });
     // (The page as wide as it is now, before the list is offered by it.)
     layout.setPageWidth(window.innerWidth);
@@ -686,6 +686,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         steps,
         strings: STR,
         dock: document.getElementById('entry-dock'),
+        foldList: folded => sources.fold(folded),
         maximizedChanged(maximized) {
             // Beside the figures the folder is the list of names, whichever of its arrangements was left; back over the window it is that one again.
             if (maximized) { if (tilesLeft) tilePanel?.setOpen(true); tilesLeft = false; }
@@ -879,8 +880,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         cost: lines => entryScreen.cost([...new Set(lines.map(fileOfKey))]),
         showCompared: () => entryScreen.showCompared(),
         setRole: (path, slot) => entryScreen.setTrackRole(path, slot),
-        baseChoices: () => entryScreen.baseChoices(),
-        chooseBase: value => entryScreen.chooseBase(value),
+        baseChoices: () => entryScreen.atFigure.baseChoices(),
+        chooseBase: value => entryScreen.atFigure.chooseBase(value),
         openRecipe: () => recipeFiles.open(),
         batch: () => entryScreen.openBatch(),
         showLanes(visible) {
@@ -927,10 +928,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     trackRole = filePath => entryScreen.trackRole(filePath);
     // A role chip (a track's header, the comparison's legend) sets the entry table's slots; the track stays.
     attachRoleChips(document, {
-        setRole(filePath, slot) {
-            entryScreen.setTrackRole(filePath, slot);
-            scheduleRender();
-        },
+        setRole(filePath, slot) { entryScreen.setTrackRole(filePath, slot); scheduleRender(); },
+        others: slot => entryScreen.atFigure.othersFor(slot),
+        choose(slot, value) { entryScreen.atFigure.chooseFor(slot, value); scheduleRender(); },
     }, STR);
     // Defer first render so the browser has time to calculate flex layout
     requestAnimationFrame(function () {

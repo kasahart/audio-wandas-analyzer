@@ -4,21 +4,21 @@ import { isTextEntryTarget, type KeyRouter } from '../../shell/keyRouter';
 import { setHint } from '../common/hintFooter';
 
 /**
- * The switch at the top: the ways the same recordings are arranged, as a row of named segments (stops), left (many
- * recordings at once) to right (one comparison), the one shown lying on a raised plate. It shows where the screen is and
+ * The switch at the top: the ways the same recordings are arranged, as a row of named segments (stops) under what each is
+ * for (find a recording, examine it, follow it over time), the one shown lying on a raised plate. It shows where the screen is and
  * goes to another stop, by a press or by the plate dragged sideways; it holds no state of its own and draws no data: the
  * screens keep what they keep (zoom, cursor, loop, filters) and nothing is read again.
  */
-export const ARRANGE_STOPS = ['trend', 'distribution', 'table', 'tiles', 'tracks', 'compare'] as const;
+export const ARRANGE_STOPS = ['table', 'tiles', 'distribution', 'tracks', 'compare', 'trend'] as const;
 export type ArrangeStop = typeof ARRANGE_STOPS[number];
 /** The class of the canvas the recordings are drawn on while they go from one arrangement to another (arrangeTravel.ts; listed among the canvases that are no plots: src/test/uiSmoke/plotRegistry.ts). */
 export const TRAVEL_LAYER_CLASS = 'arrange-travel';
 
-type ArrangeStrings = Pick<UiStrings, 'arrangeLabel' | 'trendOpen' | 'arrangeDistribution' | 'tilesViewTable' | 'tilesViewTiles' | 'arrangeTracks' | 'arrangeCompare'
+type ArrangeStrings = Pick<UiStrings, 'arrangeLabel' | 'arrangeFind' | 'arrangeExamine' | 'arrangeFollow' | 'trendOpen' | 'arrangeDistribution' | 'tilesViewTable' | 'tilesViewTiles' | 'arrangeTracks' | 'arrangeCompare'
     | 'hintArrangeTrend' | 'hintArrangeDistribution' | 'hintArrangeTable' | 'hintArrangeTiles' | 'hintArrangeTracks' | 'hintArrangeCompare'>;
 
-/** The stop the ones that set recordings against one another start at; a line stands before it. */
-const COMPARING_FROM: ArrangeStop = 'tracks';
+/** What the stops from this one on are for, said before it; a line stands between two of them. */
+const HEADS: Partial<Record<ArrangeStop, 'arrangeFind' | 'arrangeExamine' | 'arrangeFollow'>> = { table: 'arrangeFind', tracks: 'arrangeExamine', trend: 'arrangeFollow' };
 
 /** Each stop's picture (a 16 × 16 view box, drawn in the text's colour); left out where the window has no room (arrangeStyles.ts). */
 const ICONS: Readonly<Record<ArrangeStop, string>> = {
@@ -48,7 +48,9 @@ export function neighbourStop(from: ArrangeStop, direction: -1 | 1, usable: (sto
 }
 
 export function arrangeSwitchHtml(strings: ArrangeStrings): string {
-    const stops = ARRANGE_STOPS.map(stop => (stop === COMPARING_FROM ? '<span class="arrange-line" aria-hidden="true"></span>' : '')
+    // (The heads are for the eye: a screen reader hears each stop's own hint, which says what it shows.)
+    const headOf = (stop: ArrangeStop, at: number): string => { const head = HEADS[stop]; return head ? `${at ? '<span class="arrange-line" aria-hidden="true"></span>' : ''}<span class="arrange-head" aria-hidden="true">${escapeHtml(strings[head])}</span>` : ''; };
+    const stops = ARRANGE_STOPS.map((stop, at) => headOf(stop, at)
         + `<button type="button" role="radio" aria-checked="false" tabindex="-1" data-action="arrange-stop" data-stop="${stop}">`
         + `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${ICONS[stop]}"/></svg><span>${escapeHtml(arrangeStopName(stop, strings))}</span></button>`).join('');
     return `<div class="arrange-stops" role="radiogroup" aria-label="${escapeHtml(strings.arrangeLabel)}"><span class="arrange-plate" data-arrange-plate aria-hidden="true"></span>${stops}</div>`
