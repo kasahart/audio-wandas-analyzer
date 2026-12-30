@@ -42,9 +42,9 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         cancel();
         const before = slotFiles(slots());
         comparison.setSlots(next);
-        // (A recording that was the base is taken away, and the condition that was before it is compared by now: which is the base is chosen again.)
-        const base = baseCondition();
-        if (base && slots().includes(base)) comparison.setBaseGroup(null);
+        // (A recording took the base's place and the condition that was it is compared by now: with that recording gone, or Compare set to a group's base, the base is chosen again.)
+        const group = deps.listed(), name = comparison.baseGroup();
+        if (group && name !== null && slots().includes(conditionKey(group, name))) comparison.setBaseGroup(null);
         if (now > 0) comparison.setCompared(now);
         deps.saveSlots([...slots()]);
         if (follow) {

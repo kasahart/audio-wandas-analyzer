@@ -87,7 +87,8 @@ test('a condition is never compared with itself: the base recording that took it
         picking.press('/b_1.wav');
         if (how === 'the field') picking.makeBase('/b_1.wav');
         else { picking.put(0, '/b_1.wav', true); picking.press(a); }
-        assert.deepEqual([...comparison.slots()], ['/b_1.wav', a, null, null], how);
+        // (Compare's switch to a group's base reads the name while the recording is still the base.)
+        assert.deepEqual([comparison.baseGroup(), ...comparison.slots()], [null, '/b_1.wav', a, null, null], `${rule} (${how})`);
         picking.put(0, null, true);
         assert.deepEqual([comparison.baseGroup(), ...comparison.slots()], [null, null, a, null, null], `${rule} (${how})`);
     }
