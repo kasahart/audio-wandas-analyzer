@@ -13,6 +13,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **Changed**
 
 - **Compare starts without a filter: sound and vibration below 20 Hz are shown** (#1410). The recipes *Average spectrum*, *Band levels*, *Time and frequency* and *Level over time* began with a 20 Hz high-pass filter; they no longer do, and *Average spectrum* loses "(above 20 Hz)" from its name. A 6 Hz sine at −25 dBFS was drawn at −108 dBFS and is now drawn at −25 dBFS. **The numbers near 20 Hz change**: with white noise at 16 kHz and an FFT of 8192 points, the average spectrum is 6.1 dB higher at 20 Hz, 1.4 dB at 25 Hz, 0.24 dB at 31.5 Hz, 0.04 dB at 40 Hz, and 0.01 dB or less from 50 Hz up. The largest difference and the range of the level axis can now come from below 20 Hz. The filter is still in **＋** (**HPF**). Recipes you saved, and a comparison whose steps were kept, still have it and give the same values. The recipe button calls such steps *Custom*.
+- Trend: recordings calibrated in a unit other than Pa (vibration in m/s², a voltage) are drawn as LZeq only. Their A-weighted level is no longer shown, as A-weighting follows the ear's sensitivity to sound. Recordings calibrated in Pa, and those without a calibration, have LAeq and LZeq as before; no level is computed differently (#1411).
 
 **Fixed**
 
