@@ -3,7 +3,7 @@
  * takes it off, and one of them is the base (docs/design-spec.md D11). The slots themselves are held in
  * state/comparison.ts; the tracks follow them here.
  */
-import { conditionKey, conditionOf } from '../../../shared/dataset/conditions';
+import { conditionKey, conditionOf, setOf } from '../../../shared/dataset/conditions';
 import { fileOfKey, type DatasetRow, type GroupId } from '../../../shared/dataset/datasetTable';
 import type { ComparisonState, Slots } from '../../state/comparison';
 import { addedSlot, slotFiles, slotsOfFile, trackChanges, withSlot } from '../common/entrySlots';
@@ -43,8 +43,8 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         const before = slotFiles(slots());
         comparison.setSlots(next);
         // (A recording took the base's place and the condition that was it is compared by now: with that recording gone, or Compare set to a group's base, the base is chosen again.)
-        const group = deps.listed(), name = comparison.baseGroup();
-        if (group && name !== null && slots().includes(conditionKey(group, name))) comparison.setBaseGroup(null);
+        const base = groupBase();
+        if (base !== null && slots().includes(base)) comparison.setBaseGroup(null);
         if (now > 0) comparison.setCompared(now);
         deps.saveSlots([...slots()]);
         if (follow) {
@@ -54,18 +54,23 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         }
         deps.changed();
     }
-    /** The condition that is the base, by its key. */
-    const baseCondition = (): string | null => { const group = deps.listed(), name = comparison.baseGroup(); return group && name !== null && !slots()[0] ? conditionKey(group, name) : null; };
+    /** The condition or the set that is the base of what is measured against a group, by its key; and that is the base now. */
+    function groupBase(): string | null {
+        const group = deps.listed(), name = comparison.baseGroup();
+        if (name === null || setOf(name) !== null) return name;
+        return group && conditionKey(group, name);
+    }
+    const baseCondition = (): string | null => (slots()[0] ? null : groupBase());
     /**
      * A recording or a condition becomes the base; one compared changes places with the base there was.
      */
     function makeBase(key: string): void {
         const before = slots()[0] ?? baseCondition(), group = conditionOf(key);
         // (A condition of another grouping is no group of the table's now: it stays compared.)
-        if (group && group.group !== deps.listed()) return;
+        if (group && group.group !== 'set' && group.group !== deps.listed()) return;
         // (Chosen by name: it is the base from now on, not the group B switched to.)
         comparison.setGroupBase(false);
-        if (group) comparison.setBaseGroup(group.name);
+        if (group) comparison.setBaseGroup(group.group === 'set' ? key : group.name);
         set(slots().map((own, slot) => (slot === 0 ? (group ? null : key) : own === key ? before : own)), true);
     }
     /**
@@ -148,6 +153,12 @@ export function createEntryCompared(deps: EntryComparedDeps) {
             // (The last slot a recording leaves takes its track off; a track in no slot is only taken off.)
             else if (slots().includes(key)) set(withSlot(slots(), -1, key), true);
             else deps.setShown([row.filePath], false);
+        },
+        /** One more, and the one compared now; one compared already is that. */
+        add(key: string): void {
+            const at = slots().indexOf(key), slot = addedSlot(slots());
+            if (at > 0) { comparison.setCompared(at); deps.changed(); }
+            else if (key !== baseCondition()) set(withSlot(slots(), slot, key), true, slot);
         },
         /** One more of each of these files, by the first of its rows. */
         addAll(filePaths: readonly string[], rows: readonly DatasetRow[]): void {

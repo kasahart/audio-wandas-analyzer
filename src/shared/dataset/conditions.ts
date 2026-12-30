@@ -1,20 +1,27 @@
 /**
  * Conditions: a set of recordings compared as one (a name and its recordings, #1399). A condition is a group of the
- * table's grouping, so its recordings are those the table lists of it: a filter narrows every condition alike. Its key
+ * table's grouping, so its recordings are those the table lists of it: a filter narrows every condition alike; or a set the
+ * user made, which is what it was made of (runtime/entry/entrySets.ts). Its key
  * stands where a row's key does, among the compared slots and the table's lines. Pure, so it is unit-tested.
  */
 import { compareGroupNames } from './distribution';
 import { groupOf, natural, valueOf, type DatasetRow, type GroupId, type ValueId } from './datasetTable';
 
 const MARK = 'condition:';
+/** Stands for a grouping in the key of a set the user made: it is no group of the table. */
+const SET = 'set';
 
 /** A condition's key. (It ends in "]", so it is never read as a channel of a file.) */
-export const conditionKey = (group: GroupId, name: string): string => `${MARK}${JSON.stringify([group, name])}`;
+export const conditionKey = (group: GroupId | typeof SET, name: string): string => `${MARK}${JSON.stringify([group, name])}`;
+
+/** The key of a set the user made, and the name such a key has; null for any other. */
+export const setKey = (name: string): string => conditionKey(SET, name);
+export const setOf = (key: string): string | null => { const of = conditionOf(key); return of?.group === SET ? of.name : null; };
 
 export const isCondition = (key: string): boolean => key.startsWith(MARK);
 
-/** The grouping and the group a condition's key names; null for a recording's key. */
-export function conditionOf(key: string): { group: GroupId; name: string } | null {
+/** The grouping and the group a condition's key names (a set the user made: 'set' and its name); null for a recording's key. */
+export function conditionOf(key: string): { group: GroupId | typeof SET; name: string } | null {
     if (!isCondition(key)) return null;
     try {
         const read: unknown = JSON.parse(key.slice(MARK.length));
@@ -28,10 +35,15 @@ export function onePerFile(rows: readonly DatasetRow[]): DatasetRow[] {
     return rows.filter(row => !seen.has(row.filePath) && !!seen.add(row.filePath));
 }
 
-/** A condition's recordings among `rows`, by name: the same whatever the table is sorted by. */
+/** Recordings in the order of a condition's: by name, the same whatever the table is sorted by. */
+export const byName = (rows: DatasetRow[]): DatasetRow[] => rows.sort((a, b) => natural(a.name, b.name));
+
+/** The recordings of a group's condition among `rows`. */
 export const conditionRows = (key: string, rows: readonly DatasetRow[]): DatasetRow[] => {
     const of = conditionOf(key);
-    return of ? onePerFile(rows.filter(row => groupOf(row, of.group) === of.name)).sort((a, b) => natural(a.name, b.name)) : [];
+    if (!of || of.group === SET) return [];
+    const { group, name } = of;
+    return byName(onePerFile(rows.filter(row => groupOf(row, group) === name)));
 };
 
 /** Whether the grouping makes conditions of the recordings: two groups at least (with one, the list is its recordings), and not of channels, which a recording has several of. */
@@ -56,12 +68,12 @@ export function conditionLine(key: string, rows: readonly DatasetRow[], value: V
  */
 export function conditionLines(rows: readonly DatasetRow[], whole: readonly DatasetRow[], group: GroupId, value: ValueId, options: { open: ReadonlySet<string>; byRows: boolean; descending: boolean; nameOf(name: string): string }): DatasetRow[] {
     const gathered = (of: readonly DatasetRow[]): Map<string, DatasetRow[]> => {
-        const byName = new Map<string, DatasetRow[]>();
+        const named = new Map<string, DatasetRow[]>();
         for (const row of of) {
-            const name = groupOf(row, group), own = byName.get(name);
-            if (own) own.push(row); else byName.set(name, [row]);
+            const name = groupOf(row, group), own = named.get(name);
+            if (own) own.push(row); else named.set(name, [row]);
         }
-        return byName;
+        return named;
     };
     const listed = gathered(rows), all = gathered(whole), names = [...listed.keys()];
     if (!options.byRows) names.sort((a, b) => (options.descending ? -1 : 1) * compareGroupNames(a, b));

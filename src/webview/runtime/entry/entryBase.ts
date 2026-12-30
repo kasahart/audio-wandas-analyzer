@@ -6,7 +6,7 @@
  * (docs/design-spec.md D11). The entry only says which recordings a base is: it holds no answer of them. What is counted, drawn and left
  * out of a base is the figure service's (its picture's set), which a heading is written with.
  */
-import { conditionRows, isCondition } from '../../../shared/dataset/conditions';
+import { isCondition, setOf } from '../../../shared/dataset/conditions';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { baseGroupMembers, fileOfKey, groupOf, type DatasetRow, type GroupId } from '../../../shared/dataset/datasetTable';
 import { comparedKeys, roleKey } from '../common/entrySlots';
@@ -40,7 +40,10 @@ export interface EntryBaseDeps {
     rowOf(key: string | null): DatasetRow | undefined;
     /** The rows a group is taken from: not excluded, through every filter but the one on the value. */
     pool(): readonly DatasetRow[];
-    /** The table's grouping, and the group chosen on the base select (null: the compared row's). */
+    /** A condition's recordings, or a set's; and every row of a set's. */
+    members(key: string): readonly DatasetRow[];
+    setRows(key: string): readonly DatasetRow[];
+    /** The table's grouping, and the group chosen on the base select (null: the compared row's; a set by its key). */
     group(): GroupId;
     baseGroup(): string | null;
     /** The compared row's own group was chosen as the base (`baseGroup` null). */
@@ -80,7 +83,7 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
      * The row a line of the comparison is (#1027): a channel row's key is that row, so two channels of one file are two
      * lines; a file's path is its slot's row, else the table's first of that file (a focused, unslotted one).
      */
-    const compareRowOf = (line: string): DatasetRow | undefined => (isCondition(line) ? conditionRows(line, deps.pool())[0] : undefined) ?? (line !== fileOfKey(line) ? deps.rowOf(line) : undefined) ?? slotRowOf(fileOfKey(line)) ?? deps.rows().find(row => row.filePath === line);
+    const compareRowOf = (line: string): DatasetRow | undefined => (isCondition(line) ? deps.members(line)[0] : undefined) ?? (line !== fileOfKey(line) ? deps.rowOf(line) : undefined) ?? slotRowOf(fileOfKey(line)) ?? deps.rows().find(row => row.filePath === line);
     /** The recording the comparison is of: slot 1, else the first of slots 2–3 compared (the anchor of a group base). */
     const anchorSlot = (): string | null => deps.slots().slice(1).find((key): key is string => !!key) ?? null;
     /** With `compared` measured against a group, whether which one is still to be chosen (a condition is not measured against itself). */
@@ -89,13 +92,16 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
         if (compared !== null && isCondition(compared)) return deps.group() !== 'none' || !deps.baseOwn();
         return deps.listsConditions() && !deps.baseOwn() && !byGroup;
     };
+    /** The set the user made that is the base, by its key. */
+    const baseSet = (): string | null => { const chosen = deps.baseGroup(); return chosen !== null && setOf(chosen) !== null ? chosen : null; };
     function resolve(compared: string, byGroup = false): EntryBaseOf {
         const slots = deps.slots();
         const comparePath = fileOfKey(compared);
-        const group = deps.group();
+        // (A set the user made is what it was made of: no grouping and no filter of the table is in it.)
+        const setBase = deps.slots()[0] && !byGroup ? null : baseSet(), group = setBase === null ? deps.group() : 'none';
         const compareRow = compareRowOf(compared);
         const channel = channelOfRow(compareRow);
-        const narrowedBy = deps.narrowedBy();
+        const pool = setBase === null ? deps.pool() : deps.setRows(setBase), narrowedBy = setBase === null ? deps.narrowedBy() : [];
         const within = narrowedBy.length ? strings.dsBaseNarrowed.replace('{filters}', narrowedBy.join('・')) : '';
         const single = slots[0];
         if (single && !byGroup) {
@@ -116,18 +122,18 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
         // recording and the other compared slots (1–3).
         // (A condition compared is not taken out of the base: it is a set beside it.)
         const comparedFiles = new Set(comparedKeys(slots).filter(key => !isCondition(key)).map(fileOfKey));
-        const members = baseGroupMembers(deps.pool().filter(row => row.filePath === comparePath || !comparedFiles.has(row.filePath)), comparePath, group, name, channel);
+        const members = baseGroupMembers(pool.filter(row => row.filePath === comparePath || !comparedFiles.has(row.filePath)), comparePath, group, name, channel);
         // The group's own compared recordings are not in its median: the heading says how many, so "median of 5" of a
         // group of 6 is not read as one lost.
         if (!isCondition(comparePath)) comparedFiles.add(comparePath);
-        const comparedInGroup = new Set(deps.pool().filter(row => comparedFiles.has(row.filePath) && (group === 'none' || groupOf(row, group) === name)).map(row => row.filePath)).size;
-        const where = group === 'none' ? strings.dsDistAll : named(group, name);
+        const comparedInGroup = new Set(pool.filter(row => comparedFiles.has(row.filePath) && (group === 'none' || groupOf(row, group) === name)).map(row => row.filePath)).size;
+        const setName = setBase === null ? null : setOf(setBase), where = setName ?? (group === 'none' ? strings.dsDistAll : named(group, name));
         const comparedOut = comparedInGroup ? strings.dsBaseCompared.replace('{n}', String(comparedInGroup)) : '';
         const tail = `${channel ? ` · ${strings.dsCh}${channel}` : ''}${within}`;
         return {
             members: members.paths, fewer: members.fewerPaths, name: `${strings.entryBaseGroup} ${where}${tail}`, channel,
             heading: (of, count) => `${strings.entryBaseGroup} ${where} · ${setCountText(of, strings, count, channel)}${comparedOut}${tail}`,
-            definition: { kind: 'group', group: { column: group === 'none' ? '' : deps.groupLabel(group), name }, channel, filters: narrowedBy, files: members.paths.map(path => deps.fileName(path)) },
+            definition: { kind: 'group', group: { column: group === 'none' ? '' : deps.groupLabel(group), name: setName ?? name }, channel, filters: narrowedBy, files: members.paths.map(path => deps.fileName(path)) },
         };
     }
     /** A group by name; listed as conditions they are known by it alone, as the compared ones are. */
@@ -137,7 +143,7 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
     function groupName(): string | null {
         const slots = deps.slots();
         const group = deps.group();
-        if (slots[0] || group === 'none') return null;
+        if (slots[0] || group === 'none' || baseSet() !== null) return null;
         const chosen = deps.baseGroup();
         if (chosen !== null) return chosen;
         const line = anchorSlot();
@@ -164,7 +170,8 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
             if (slots[0]) return deps.rowName(slots[0]);
             if (undecided(anchorSlot())) return '';
             if (slots[1]) return resolve(fileOfKey(slots[1])).name;
-            const name = groupName();
+            const set = baseSet(), name = groupName();
+            if (set !== null) return setOf(set) ?? '';
             return name === null ? strings.entryBaseGroup : named(deps.group(), name);
         },
         groupName,

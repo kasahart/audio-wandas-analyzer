@@ -12,6 +12,7 @@ import { uiNumber } from '../../../shared/utils/format';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hoverHintAttr, titledHintAttr as hintAttr } from '../common/hintFooter';
 import { hasNumber, roleName } from '../../../shared/gui/roleNames';
+import { setOf } from '../../../shared/dataset/conditions';
 import { slotsOfFile } from '../common/entrySlots';
 import { cutBadgeHtml } from '../common/cutBadge';
 import { withMinus } from '../../../shared/utils/numberText';
@@ -33,10 +34,12 @@ export interface DatasetColumn { id: ColumnId; label: string; numeric: boolean; 
 export interface DatasetScreenView {
     /** The recordings on screen (filtered, sorted). */
     rows: readonly DatasetRow[];
-    /** The table's lines while it lists conditions: each, and the recordings of those opened (conditions.ts). */
+    /** The table's lines while it lists conditions or sets: each, and the recordings of those opened (conditions.ts). */
     lines?: readonly DatasetRow[];
     /** The user grouped them: the head counts and compares the conditions, else the recordings under them. */
     byCondition?: boolean;
+    /** The recordings listed are each under their condition. */
+    conditions?: boolean;
     group: GroupId;
     value: ValueId;
     /** `info`: the file's own information (length, sample rate, calibration); `value`: the CSV column on show, when there is one. */
@@ -211,13 +214,24 @@ export function groupOptionsHtml(options: ReadonlyArray<{ id: GroupId; label: st
 
 /** A filter as its chip says it: "ch = 2", "score 0.30 – 0.90", "score ≥ 0.30" (an open end), "line = L1 +2 more". */
 export function filterChipText(filter: DatasetFilter, label: (column: ColumnId) => string, format: (column: ColumnId, value: number) => string, strings: EntryStrings): string {
-    const short = (text: string): string => middleEllipsis(text || strings.dsFilterBlank, 18);
     const name = label(filter.column);
     if (filter.kind === 'range' && filter.high === Infinity) return `${name} ≥ ${format(filter.column, filter.low)}`;
     if (filter.kind === 'range' && filter.low === -Infinity) return `${name} ≤ ${format(filter.column, filter.high)}`;
     return filter.kind === 'range'
         ? `${name} ${format(filter.column, filter.low)} ${strings.dsFilterRangeSeparator} ${format(filter.column, filter.high)}`
-        : `${name} = ${filter.values.length > 2 ? strings.dsFilterMoreValues.replace('{first}', () => short(filter.values[0])).replace('{count}', String(filter.values.length - 1)) : filter.values.map(short).join(', ')}`;
+        : `${name} = ${filterValuesText(filter.values, strings)}`;
+}
+
+/** The values a filter keeps: two of them at most, then how many more. */
+export function filterValuesText(values: readonly string[], strings: EntryStrings): string {
+    const short = (text: string): string => middleEllipsis(text || strings.dsFilterBlank, 18);
+    return values.length > 2 ? strings.dsFilterMoreValues.replace('{first}', () => short(values[0])).replace('{count}', String(values.length - 1)) : values.map(short).join(', ');
+}
+
+/** What a set made of the recordings these filters leave is called: what they keep ("Plan A · rpm 1500"), or the words that found it (`words`). */
+export function filterSetName(filters: readonly DatasetFilter[], words: ReadonlyMap<ColumnId, string>, label: (column: ColumnId) => string, format: (column: ColumnId, value: number) => string, strings: EntryStrings): string {
+    return filters.map(filter => (filter.kind === 'values' ? words.get(filter.column) ?? filterValuesText(filter.values, strings)
+        : filter.low === filter.high ? `${label(filter.column)} ${format(filter.column, filter.low)}` : filterChipText(filter, label, format, strings))).join(' · ');
 }
 
 /** The filters as chips (× takes one off), then ＋ to filter by a column that is not on screen. */
@@ -376,12 +390,12 @@ export function toolsHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' 
 
 /** A condition's line: ＋ or ×, its role, ▸ to its recordings, its name and how many they are, and the span of their values on show. */
 function conditionRowHtml(row: DatasetRow, view: DatasetScreenView, strings: EntryStrings): string {
-    const { count = 0, span = null } = row.condition ?? {}, key = escapeHtml(row.key), slot = view.slots.indexOf(row.key), focused = row.key === view.focused, current = row.key === view.current, name = rowTitle(row);
+    const { count = 0, span = null } = row.condition ?? {}, key = escapeHtml(row.key), tools = setOf(row.key) === null ? '' : `<span class="entry-rowtools"><button type="button" class="entry-rbtn is-hover" data-action="entry-set-dissolve" data-key="${key}"${hintAttr(strings.hintSetDissolve)}>${escapeHtml(strings.dsSetDissolve)}</button></span>`, slot = view.slots.indexOf(row.key), focused = row.key === view.focused, current = row.key === view.current, name = rowTitle(row);
     const taken = slot > 0, several = strings.conditionCount.replace('{n}', uiNumber(count, strings.uiLocale));
     const mark = slot === 0 ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${key}" role="checkbox" tabindex="${focused ? 0 : -1}" aria-checked="${taken}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${name}`)}">${taken ? '×' : '＋'}</td>`;
     const value = !view.columns.value ? '' : `<td class="entry-num entry-col-value"><bdi dir="ltr">${!span || span.low === span.high ? formatValue(span?.low ?? null) : `${formatValue(span.low)}–${formatValue(span.high)}`}</bdi></td>`;
     return `<tr class="entry-row is-condition${focused ? ' is-focused' : ''}${taken ? ' is-shown' : ''}${current ? ' is-compared' : ''}" data-key="${key}" aria-selected="${focused}"${current ? ' aria-current="true"' : ''}>${mark}${view.pictures ? '<td class="entry-thumb-cell"></td>' : ''}`
-        + `<td class="entry-name" aria-label="${escapeHtml(`${name} · ${several}`)}"><span class="entry-ncell">${leadHtml(row, view, focused, strings)}${nameHtml(name, name)}<span class="entry-condition-n">${escapeHtml(several)}</span></span></td>`
+        + `<td class="entry-name" aria-label="${escapeHtml(`${name} · ${several}`)}"><span class="entry-ncell">${leadHtml(row, view, focused, strings)}${nameHtml(name, name)}<span class="entry-condition-n">${escapeHtml(several)}</span>${tools}</span></td>`
         + `<td class="entry-num entry-col-ch"></td>${view.columns.info.map(() => '<td class="entry-col-info"></td>').join('')}${view.columns.group ? '<td class="entry-col-group"></td>' : ''}${value}<td></td></tr>`;
 }
 
@@ -394,7 +408,7 @@ export function datasetRowsHtml(view: DatasetScreenView, first: number, last: nu
         const row = line;
         if (row.condition) return conditionRowHtml(row, view, strings);
         const classes = ['entry-row'];
-        if (view.lines) classes.push('is-within');
+        if (row.inSet || view.conditions) classes.push('is-within');
         if (row.key === view.focused) classes.push('is-focused');
         const taken = rowTaken(row, view.slots, !!view.shown?.has(row.filePath)), current = row.key === view.current;
         if (taken) classes.push('is-shown');
@@ -402,7 +416,7 @@ export function datasetRowsHtml(view: DatasetScreenView, first: number, last: nu
         if (view.mode === 'excluded') classes.push('is-excluded');
         const info = view.columns.info.map(column => `<td class="${column.numeric ? 'entry-num ' : ''}entry-col-info">${escapeHtml(infoCell(row, column.id))}</td>`).join('');
         const group = view.columns.group ? `<td class="entry-col-group" title="${escapeHtml(groupOf(row, view.group))}">${escapeHtml(middleEllipsis(groupOf(row, view.group), 16) || '—')}</td>` : '';
-        return `<tr class="${classes.join(' ')}" data-key="${escapeHtml(row.key)}" data-file-path="${escapeHtml(row.filePath)}" aria-selected="${row.key === view.focused}"${current ? ' aria-current="true"' : ''}>`
+        return `<tr class="${classes.join(' ')}" data-key="${escapeHtml(row.key)}"${row.inSet ? ` data-in-set="${escapeHtml(row.inSet)}"` : ''} data-file-path="${escapeHtml(row.filePath)}" aria-selected="${row.key === view.focused}"${current ? ' aria-current="true"' : ''}>`
             // ＋ adds the row to what is compared, × takes it off: a click, T, or Enter / Space on it.
             // The focused row's is the one Tab reaches.
             + (view.mode === 'excluded' ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" tabindex="${row.key === view.focused ? 0 : -1}" aria-checked="${taken}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}">${taken ? '×' : '＋'}</td>`)
@@ -431,7 +445,7 @@ export function notListedRowsHtml({ unmatched, unreadable, tables }: NotListed, 
 /** The column's ▾: sort, clear, then a search and check list with each value's row count (a range for numbers); OK / Cancel. */
 export function filterPopHtml(options: {
     column: DatasetColumn; anchored: boolean; columns: readonly DatasetColumn[]; sortKey?: DatasetScreenView['sort']['column']; sort: DatasetScreenView['sort'];
-    filter?: DatasetFilter; search: string; values?: ReadonlyArray<[string, number]>; checked?: ReadonlySet<string>; range?: { low: string; high: string; min: string; max: string };
+    filter?: DatasetFilter; search: string; values?: ReadonlyArray<[string, number]>; checked?: ReadonlySet<string>; range?: { low: string; high: string; min: string; max: string }; setHtml: string;
 }, strings: EntryStrings): string {
     const { column } = options;
     const title = options.anchored ? `<b>${escapeHtml(column.label)}</b>`
@@ -442,7 +456,13 @@ export function filterPopHtml(options: {
         ? `<div class="entry-fpop-label">${escapeHtml(strings.dsFilterRange)}</div><div class="entry-frange"><input type="number" step="any" data-entry-flow aria-label="${escapeHtml(strings.dsFilterLow)}" placeholder="${escapeHtml(options.range.min)}" value="${escapeHtml(options.range.low)}"> ${escapeHtml(strings.dsFilterRangeSeparator)} <input type="number" step="any" data-entry-fhigh aria-label="${escapeHtml(strings.dsFilterHigh)}" placeholder="${escapeHtml(options.range.max)}" value="${escapeHtml(options.range.high)}"></div>`
         : `<input type="search" data-entry-fsearch aria-label="${escapeHtml(strings.dsFilterSearch)}" placeholder="${escapeHtml(strings.dsFilterSearch)}" value="${escapeHtml(options.search)}"><div class="entry-flist" data-entry-flist role="group" aria-label="${escapeHtml(column.label)}">${checkListHtml(options.values ?? [], options.checked ?? new Set(), options.search, strings)}</div>`;
     return `<div class="entry-fpop" role="dialog" aria-label="${escapeHtml(column.label)}" data-entry-fpop>${title}${sort}${clear}${body}`
-        + `<div class="entry-fpop-bar"><button type="button" class="entry-primary" data-action="entry-fok">OK</button><button type="button" data-action="entry-fcancel">${escapeHtml(strings.dsCancel)}</button></div></div>`;
+        + `<div class="entry-fpop-set" data-entry-fset>${options.setHtml}</div><div class="entry-fpop-bar"><button type="button" class="entry-primary" data-action="entry-fok">OK</button><button type="button" data-action="entry-fcancel">${escapeHtml(strings.dsCancel)}</button></div></div>`;
+}
+
+/** The filter's 「この N 本を 1 つの組にする」: a set of what it would leave (null: it leaves everything, or nothing is ticked). */
+export function filterSetHtml(count: number | null, strings: EntryStrings): string {
+    const able = count !== null && count > 1;
+    return `<button type="button" data-action="entry-fset"${able ? '' : ' disabled'}${hintAttr(strings.hintFilterSet)}>${escapeHtml(able ? strings.dsFilterSet.replace('{n}', uiNumber(count, strings.uiLocale)) : strings.dsFilterSetNone)}</button>`;
 }
 
 const LIST_MAX = 200;
@@ -463,7 +483,7 @@ export function checkListHtml(values: ReadonlyArray<[string, number]>, checked: 
  * A row's menu: its slot, its memo and taking it out (beside the tracks a row has no buttons of its own for those two: the
  * name keeps the room). A row of a file of several channels (`channels`) also puts its ch1 and ch2 side by side (#1027).
  */
-export function slotMenuHtml(key: string, slots: readonly (string | null)[], strings: EntryStrings, channels = 1, condition = false): string {
+export function slotMenuHtml(key: string, slots: readonly (string | null)[], strings: EntryStrings, channels = 1, condition = false, set = false): string {
     const at = slots.indexOf(key);
     return `<div class="entry-slotmenu" role="menu" aria-label="${escapeHtml(strings.dsRowSlot)}" data-entry-slotmenu>`
         + [0, 1, 2, 3].map(slot => `<button type="button" role="menuitemradio" aria-checked="${at === slot}" class="entry-mi" data-action="entry-row-slot" data-slot="${slot}" data-key="${escapeHtml(key)}"><span class="entry-badge entry-slot-${slot}">${slot}</span> ${escapeHtml(roleName(slot, strings))}<kbd>${slot}</kbd></button>`).join('')
@@ -472,6 +492,7 @@ export function slotMenuHtml(key: string, slots: readonly (string | null)[], str
         // (A condition is no recording: it has no memo, and is not left out.)
         + (condition ? '' : `<button type="button" role="menuitem" class="entry-mi entry-mi-apart" data-action="entry-row-memo" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsRowMemo)}</button>`
         + `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-exclude" data-key="${escapeHtml(key)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeMenu)}</button>`)
+        + (set ? `<button type="button" role="menuitem" class="entry-mi entry-mi-apart" data-action="entry-set-dissolve" data-key="${escapeHtml(key)}"${hintAttr(strings.hintSetDissolve)}>${escapeHtml(strings.dsSetDissolve)}</button>` : '')
         + '</div>';
 }
 
@@ -497,8 +518,22 @@ export function baseOptionsHtml(groups: ReadonlyArray<{ name: string; label: str
         + (ask ? `<option value="ask" selected disabled hidden>${escapeHtml(strings.dsBaseAsk)}</option>` : '')
         + (auto === null ? '' : option('auto', auto, slotRow === null && chosen === null && !ask))
         + groups.map(group => option(`group:${group.name}`, group.label, slotRow === null && chosen === group.name)).join('')
-        + (recordings.keys.length ? `<optgroup label="${escapeHtml(strings.dsBaseRecordings)}">${recordings.keys.slice(0, LIST_MAX).map(key => option(`row:${key}`, recordings.name(key), false)).join('')}`
+        + (recordings.keys.length ? `<option value="pick">${escapeHtml(strings.dsBasePickOption)}</option><optgroup label="${escapeHtml(strings.dsBaseRecordings)}">${recordings.keys.slice(0, LIST_MAX).map(key => option(`row:${key}`, recordings.name(key), false)).join('')}`
             + `${recordings.keys.length > LIST_MAX ? `<option disabled>${escapeHtml(strings.dsBaseMore.replace('{n}', uiNumber(recordings.keys.length - LIST_MAX, strings.uiLocale)))}</option>` : ''}</optgroup>` : '');
+}
+
+/** The base field's check list of recordings: a search, then what basePickListHtml writes of those it finds. */
+export function basePickHtml(list: string, strings: EntryStrings): string {
+    return `<div class="entry-fpop" role="dialog" aria-label="${escapeHtml(strings.dsBasePick)}" data-entry-fpop><b>${escapeHtml(strings.dsBasePick)}</b>`
+        + `<input type="search" data-entry-bsearch aria-label="${escapeHtml(strings.dsFilterSearch)}" placeholder="${escapeHtml(strings.dsFilterSearch)}"><div data-entry-bpick>${list}</div></div>`;
+}
+
+/** Those found, as [file, name] (at most 200 drawn), the ticked ones checked, and what makes them the base: `count` of them, found now or not. */
+export function basePickListHtml(files: ReadonlyArray<[string, string]>, ticked: ReadonlySet<string>, count: number, strings: EntryStrings): string {
+    const more = files.length > LIST_MAX ? `<div class="entry-ck-more">${escapeHtml(strings.dsFilterMore.replace('{n}', uiNumber(files.length - LIST_MAX, strings.uiLocale)))}</div>` : '';
+    return `<div class="entry-flist" role="group" aria-label="${escapeHtml(strings.dsBasePick)}">${files.slice(0, LIST_MAX).map(([file, name]) => `<label class="entry-ck" title="${escapeHtml(name)}"><input type="checkbox" data-entry-bfile="${escapeHtml(file)}"${ticked.has(file) ? ' checked' : ''}><span class="entry-ck-v">${escapeHtml(middleEllipsis(name, 28))}</span></label>`).join('')}`
+        + `${more}${files.length ? '' : `<div class="entry-ck-more">${escapeHtml(strings.dsFilterNone)}</div>`}</div>`
+        + `<div class="entry-fpop-bar"><button type="button" class="entry-primary" data-action="entry-base-pick" data-entry-bgo${count ? '' : ' disabled'}>${escapeHtml(strings.dsBasePickGo.replace('{n}', uiNumber(count, strings.uiLocale)))}</button><button type="button" data-action="entry-fcancel">${escapeHtml(strings.dsCancel)}</button></div>`;
 }
 
 export function memoPopHtml(name: string, text: string, strings: EntryStrings): string {

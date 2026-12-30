@@ -531,6 +531,13 @@ export interface UiStrings {
     dsFilterColumn: string;
     dsFilterPickOne: string;
     dsFilterApplied: string;
+    dsFilterSet: string;
+    dsFilterSetNone: string;
+    hintFilterSet: string;
+    dsSetMade: string;
+    dsSetDissolve: string;
+    hintSetDissolve: string;
+    dsSetDissolved: string;
     dsFilterRemoved: string;
     dsFilterHead: string;
     dsFilterOn: string;
@@ -643,6 +650,9 @@ export interface UiStrings {
     dsBaseGroupMedian: string;
     dsBaseRecordings: string;
     dsBaseMore: string;
+    dsBasePickOption: string;
+    dsBasePick: string;
+    dsBasePickGo: string;
     dsBaseSetRow: string;
     hintBasePick: string;
     dsBaseSet: string;
@@ -1996,6 +2006,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsFilterColumn: 'Column',
         dsFilterPickOne: 'Pick at least one value',
         dsFilterApplied: 'Narrowed to {n} rows',
+        dsFilterSet: 'Make these {n} one group',
+        dsFilterSetNone: 'Make these one group',
+        hintFilterSet: 'Compares the recordings this filter leaves as one; the list stays filtered as it was',
+        dsSetMade: 'Group of {n} recordings, compared: {name}',
+        dsSetDissolve: 'Ungroup',
+        hintSetDissolve: 'The group goes; its recordings stay in the list',
+        dsSetDissolved: 'Ungrouped: {name}',
         dsFilterRemoved: 'Cleared the filter on {col}',
         dsFilterHead: 'Sort or filter by this column',
         dsFilterOn: 'Filtered: press to change',
@@ -2086,6 +2103,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsBaseGroupMedian: 'Median of {group}',
         dsBaseRecordings: 'A recording',
         dsBaseMore: '{n} more: narrow the list with a filter',
+        dsBasePickOption: 'Tick recordings…',
+        dsBasePick: 'Recordings to be the base',
+        dsBasePickGo: 'Compare with these {n}',
         dsBaseSetRow: 'The base is now {name}',
         hintBasePick: 'What the others are compared with; press a recording in the list to compare it',
         dsBaseSet: 'The base is now the median of {group}',
@@ -3338,6 +3358,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsFilterColumn: '列',
         dsFilterPickOne: '値を 1 つ以上選んでください',
         dsFilterApplied: '{n} 行に絞りました',
+        dsFilterSet: 'この {n} 本を 1 つの組にする',
+        dsFilterSetNone: '1 つの組にする',
+        hintFilterSet: 'この絞り込みに合う録音を 1 つの組として比べます。一覧の絞り込みは元のままです',
+        dsSetMade: '{n} 本の組「{name}」を作り、比較に足しました',
+        dsSetDissolve: '組を解く',
+        hintSetDissolve: '組をなくします。録音は一覧に残ります',
+        dsSetDissolved: '組「{name}」を解きました',
         dsFilterRemoved: '{col} の絞り込みを解除しました',
         dsFilterHead: 'この列で並べ替え・絞り込み',
         dsFilterOn: '絞り込み中。押すと直せます',
@@ -3428,6 +3455,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsBaseGroupMedian: '{group} の中央値',
         dsBaseRecordings: '録音を 1 本',
         dsBaseMore: 'ほか {n} 本。絞り込むと出ます',
+        dsBasePickOption: '録音を何本か選ぶ…',
+        dsBasePick: '基準にする録音',
+        dsBasePickGo: 'この {n} 本を基準にする',
         dsBaseSetRow: '基準を {name} にしました',
         hintBasePick: '比べる元。一覧の録音を押すと、その録音が比較相手になる',
         dsBaseSet: '基準を {group} の中央値にしました',

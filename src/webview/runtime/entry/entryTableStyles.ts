@@ -180,6 +180,7 @@ export function entryTableStyles(): string {
         .entry-ck-v { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
         .entry-ck-n { margin-left: auto; color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
         .entry-ck-more { color: var(--muted); font-size: 12px; padding: 4px 2px; }
+        .entry-fpop-set > button { width: 100%; background: var(--ctl); }
         .entry-fpop-bar { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
 `;
 }

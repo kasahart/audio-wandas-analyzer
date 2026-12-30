@@ -5,7 +5,7 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { compareGroupNames, groupLabels } from '../../../shared/dataset/distribution';
 import { groupOf, type DatasetRow, type GroupId } from '../../../shared/dataset/datasetTable';
-import { conditionKey, isCondition } from '../../../shared/dataset/conditions';
+import { conditionKey, isCondition, setOf } from '../../../shared/dataset/conditions';
 import type { ComparisonState } from '../../state/comparison';
 import { comparedKeys } from '../common/entrySlots';
 import type { EntryBase } from './entryBase';
@@ -22,11 +22,15 @@ export interface EntryBaseFieldDeps {
     listsConditions(): boolean;
     /** The recordings a base group is taken of, and those listed. */
     pool(): readonly DatasetRow[];
+    /** The sets the user made, by key. */
+    sets(): readonly string[];
     listed(): readonly DatasetRow[];
     rowName(key: string): string;
     /** A recording, or a condition, becomes the base; and no recording is the base any more. */
     makeBase(key: string): void;
     noRecording(): void;
+    /** Several recordings are to be ticked (entryBasePicker.ts). */
+    pick(): void;
     /** The base is another: the table and the comparison follow. */
     changed(): void;
     announce(text: string): void;
@@ -48,14 +52,15 @@ export function createEntryBaseField(deps: EntryBaseFieldDeps) {
             // The chosen group stays offered (and shown) when filters or exclusions leave none of its rows.
             const pool = new Set(grouped ? deps.pool().map(row => groupOf(row, group)) : []);
             const chosen = comparison.baseGroup(), [base] = comparison.slots(), asked = deps.base.asked();
-            if (chosen !== null) pool.add(chosen);
+            if (chosen !== null && setOf(chosen) === null) pool.add(chosen);
             const names = [...pool].sort(compareGroupNames), labels = groupLabels(names), grouping = deps.groupLabel(group);
             const named = (name: string): string => labels.get(name) || strings.dsFilterBlank;
             // (With no group to take a median of, it is of every recording. A condition compared has no group of its own beside it.)
             const auto = !grouped ? strings.dsBaseGroupMedian.replace('{group}', strings.dsDistAll) : isCondition(comparedKeys(comparison.slots())[0] ?? '') ? null : strings.dsBaseAuto;
             // (A condition is offered by its name: its line is a mean or a median by what it is compared with, as the figure says.)
             const options = names.map(name => ({ name, label: conditions ? named(name) : strings.dsBaseGroupMedian.replace('{group}', `${grouping} ${named(name)}`) }));
-            const html = baseOptionsHtml(options, chosen, base ? deps.rowName(base) : null, auto, asked, { keys: deps.listed().flatMap(row => (row.key === base ? [] : [row.key])), name: key => deps.rowName(key) }, strings);
+            const sets = deps.sets().map(key => ({ name: key, label: setOf(key) ?? '' }));
+            const html = baseOptionsHtml([...sets, ...options], chosen, base ? deps.rowName(base) : null, auto, asked, { keys: deps.listed().flatMap(row => (row.key === base ? [] : [row.key])), name: key => deps.rowName(key) }, strings);
             if (written !== html) { select.innerHTML = html; written = html; }
             select.value = base ? 'row' : asked ? 'ask' : chosen === null ? 'auto' : `group:${chosen}`;
         },
@@ -63,16 +68,19 @@ export function createEntryBaseField(deps: EntryBaseFieldDeps) {
         chosen(): void {
             const { value } = select;
             if (value === 'row' || value === 'ask') return;
+            // (The base is as it was until some are ticked.)
+            if (value === 'pick') { this.paint(); deps.pick(); return; }
             if (value.startsWith('row:')) { const key = value.slice('row:'.length); deps.makeBase(key); deps.announce(strings.dsBaseSetRow.replace('{name}', () => deps.rowName(key))); return; }
             const name = value === 'auto' ? null : value.slice('group:'.length);
             // (A condition compared changes places with the base there was, as a recording does.)
-            if (name !== null && deps.listsConditions()) deps.makeBase(conditionKey(deps.group(), name));
+            const set = name === null ? null : setOf(name);
+            if (name !== null && (set !== null || deps.listsConditions())) deps.makeBase(set === null ? conditionKey(deps.group(), name) : name);
             else {
                 if (comparison.slots()[0]) deps.noRecording();
                 comparison.setBaseGroup(name, true);
                 deps.changed();
             }
-            deps.announce(name === null ? strings.dsBaseSetAuto : deps.listsConditions() ? strings.dsBaseSetRow.replace('{name}', () => name || strings.dsFilterBlank)
+            deps.announce(name === null ? strings.dsBaseSetAuto : set !== null || deps.listsConditions() ? strings.dsBaseSetRow.replace('{name}', () => (set ?? name) || strings.dsFilterBlank)
                 : strings.dsBaseSet.replace('{group}', () => `${deps.groupLabel(deps.group())} ${name || strings.dsFilterBlank}`));
         },
     };

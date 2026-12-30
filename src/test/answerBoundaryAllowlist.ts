@@ -77,6 +77,8 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/entry/entryLines.ts#open': notAnswer('which conditions of the table are opened to their recordings'),
     'src/webview/runtime/entry/entryLines.ts#seen': notAnswer('which conditions the table has listed before: one new to it is opened'),
     'src/webview/runtime/entry/entryLines.ts#kept': notAnswer('a condition as a line of the table, by its key, made again when the rows or the filters are'),
+    'src/webview/runtime/entry/entrySets.ts#sets': notAnswer('the sets of recordings the user made: a name and the keys of its rows'),
+    'src/webview/runtime/entry/entryBasePicker.ts#ticked': notAnswer('the recordings ticked for the base, by their files'),
     'src/webview/runtime/entry/entryLines.ts#of': notAnswer('the recordings of each condition of the pool as it is, made again when that is another'),
     'src/webview/runtime/entry/entryRuntime.ts#excluded': notAnswer('no row: the list of the rows taken off leaves none of them out'),
     'src/webview/runtime/entry/rowNotes.ts#memo': notAnswer('the user\'s memo per row'),

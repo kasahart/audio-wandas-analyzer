@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { datasetRows, type DatasetCsv, type DatasetFilter, type DatasetRow } from '../shared/dataset/datasetTable';
+import { datasetRows, filteredRows, type DatasetCsv, type DatasetFilter, type DatasetRow } from '../shared/dataset/datasetTable';
 import { createFilterPopover, type FilterPopoverDeps } from '../webview/runtime/entry/entryFilterPopover';
 import { entryScreenHtml, type DatasetScreenView } from '../webview/runtime/entry/entryTableHtml';
 
@@ -46,6 +46,8 @@ function setup(filters: DatasetFilter[] = []) {
         renderPopovers: () => calls.push(['render', null]),
         announce: text => calls.push(['announce', text]),
         shownCount: () => 2,
+        through: of => filteredRows({ rows, filters: [...of], excluded: deps.excluded }),
+        makeSet: (name, of) => calls.push(['set', [name, of.map(row => row.name)]]),
     };
     const pop = createFilterPopover(deps);
     /** Draws the popover as the screen does, so its fields can be used. */
@@ -162,7 +164,7 @@ test('clear, sort, the column picker, ＋\'s next column and the anchor', () => 
     assert.deepEqual([...picker.options].map(option => option.value), ['name', 'ch', 'csv:rpm', 'csv:score', 'duration', 'calibration'], 'the CSV\'s columns, then the file\'s own information: no value computed from the sound');
     picker.value = 'ch';
     assert.equal(pop.change(picker), true);
-    assert.deepEqual(pop.draft(), { column: 'ch', anchored: false, search: '', checked: new Set(['1']) });
+    assert.deepEqual(pop.draft(), { column: 'ch', anchored: false, search: '', checked: new Set(['1']), filters: state.filters, words: new Map() });
     assert.deepEqual(calls.at(-1), ['render', null]);
     assert.equal(pop.anchor(), screen.querySelector('[data-action="entry-fadd"]'));
     pop.clear('ch');
@@ -180,4 +182,57 @@ test('clear, sort, the column picker, ＋\'s next column and the anchor', () => 
     assert.equal(pop.change(screen), false, 'anything else is not the filter\'s');
     pop.close();
     assert.equal(pop.anchor(), null);
+});
+
+test('the recordings a filter would leave are made one set, over the columns gone through, and the table\'s filters stay', () => {
+    const { pop, calls, draw, state } = setup([{ column: 'csv:rpm', kind: 'values', values: ['1500'] }]);
+    const fix = 'Fix: setNow() in src/webview/runtime/entry/entryFilterPopover.ts';
+    pop.open('csv:rpm', false);
+    let box = draw();
+    const button = (): HTMLButtonElement => box.querySelector<HTMLButtonElement>('[data-action="entry-fset"]')!;
+    assert.ok(button().disabled, `Rule: one recording is no set. ${fix}`);
+    const tick = (value: string, on: boolean): void => { const input = box.querySelector<HTMLInputElement>(`[data-entry-fvalue="${value}"]`)!; input.checked = on; pop.change(input); };
+    tick('900', true);
+    assert.ok(button().disabled, `Rule: every recording is no filter. ${fix}`);
+    tick('1500', false);
+    assert.equal(button().textContent, 'Make these 2 one group');
+    // On to another column: what was set on this one is kept.
+    const column = box.querySelector<HTMLSelectElement>('[data-action="entry-fcol"]')!;
+    column.value = 'csv:score';
+    pop.change(column);
+    box = draw();
+    assert.equal(button().textContent, 'Make these 2 one group');
+    const low = box.querySelector<HTMLInputElement>('[data-entry-flow]')!;
+    low.value = '0.1';
+    pop.input(low);
+    calls.length = 0;
+    pop.makeSet();
+    assert.deepEqual(calls, [['render', null], ['set', ['900 · csv:score ≥ 0.1', ['a.wav', 'b.wav']]]]);
+    assert.deepEqual(state.filters, [{ column: 'csv:rpm', kind: 'values', values: ['1500'] }], `Rule: the filters go back to what they were. ${fix}`);
+    assert.equal(pop.draft(), null);
+});
+
+test('OK applies what was set on every column gone through', () => {
+    const { pop, draw, state } = setup();
+    pop.open('csv:rpm', false);
+    const box = draw();
+    const input = box.querySelector<HTMLInputElement>('[data-entry-fvalue="1500"]')!;
+    input.checked = false;
+    pop.change(input);
+    const column = box.querySelector<HTMLSelectElement>('[data-action="entry-fcol"]')!;
+    column.value = 'csv:score';
+    pop.change(column);
+    draw().querySelector<HTMLInputElement>('[data-entry-flow]')!.value = '0.3';
+    pop.apply();
+    assert.deepEqual(state.filters.map(filter => filter.column), ['csv:rpm', 'csv:score']);
+});
+
+test('a set of all a search found is called by the words searched for', () => {
+    const { pop, calls, draw } = setup();
+    pop.open('csv:rpm', false);
+    const box = draw(), search = box.querySelector<HTMLInputElement>('[data-entry-fsearch]')!;
+    search.value = '90';
+    pop.input(search);
+    pop.makeSet();
+    assert.deepEqual(calls.at(-1), ['set', ['90', ['a.wav', 'b.wav']]]);
 });

@@ -34,7 +34,7 @@ export interface ComparisonState {
     readonly slots: () => readonly (string | null)[];
     /** The one compared now stays it through the change, while it is still compared. */
     setSlots(next: readonly (string | null)[]): void;
-    /** The group whose median is the base while slot 0 is empty; null: slot 1's group, or none chosen yet (`baseOwn`). */
+    /** The group (by its name, or a set the user made by its key) whose median is the base while slot 0 is empty; null: slot 1's group, or none chosen yet (`baseOwn`). */
     readonly baseGroup: () => string | null;
     /** Whether slot 1's own group was chosen as the base (`baseGroup` null): while conditions are listed none is taken unasked. */
     readonly baseOwn: () => boolean;

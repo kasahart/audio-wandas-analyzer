@@ -286,7 +286,7 @@ test('the base select offers slot 1\'s group median, each group\'s median, and s
     assert.deepEqual([values(asked), selected(asked)], [['ask', 'group:900', 'group:1500'], 'ask']);
     // The recordings listed can each be the base; those past the first are said, not offered.
     const listed = baseOptionsHtml([], null, null, 'Median of all', false, { keys: Array.from({ length: 207 }, (_, index) => `/${index}.wav`), name: none.name }, strings);
-    assert.deepEqual([values(listed).length, ...values(listed).slice(0, 2)], [201, 'auto', 'row:/0.wav']);
+    assert.deepEqual([values(listed).length, ...values(listed).slice(0, 3)], [202, 'auto', 'pick', 'row:/0.wav']);
     assert.match(listed, />0\.wav</);
     assert.match(listed, /<option disabled>7 more/);
 });

@@ -52,6 +52,8 @@ export function createEntryPools(deps: EntryPoolsDeps) {
         distributionPool, filteredPool, baseFilters,
         /** A base group's pool, and the conditions': with the unreadable recordings of its filters. */
         basePool: (): DatasetRow[] => withUnread(deps.listsConditions() ? filteredPool() : distributionPool(), baseFilters()),
+        /** What other filters than the table's would leave. */
+        through: (filters: readonly DatasetFilter[]): DatasetRow[] => withUnread(left(filters), filters),
         unreadRows,
         conditionPool,
     };
