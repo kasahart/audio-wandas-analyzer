@@ -126,8 +126,9 @@ def drawn_spread(
 ) -> tuple[Drawn, Drawn]:
     """The two edges of a band between ``low`` and ``high`` (a condition's spread, a Δ's interval) to draw across
     ``x_range`` (計算ウ): the same places for both, one per bucket (``LINE_BUCKETS_PER_PX``), each bucket's lowest
-    ``low`` and highest ``high``, so that no recording's peak is outside its band as drawn. A bucket with no value is a
-    gap. The nearest point outside each end of the range is kept, as a line's is."""
+    ``low`` and highest ``high``, so that no recording's peak is outside its band as drawn. A stretch with no value is a
+    gap, however short: it is never put in one bucket with the values beside it, as a line breaks there too. The
+    nearest point outside each end of the range is kept, as a line's is."""
     xs, low, high = (np.asarray(part, dtype=np.float64) for part in (xs, low, high))
     placed = np.flatnonzero(xs > 0) if log else np.arange(xs.size)
     ends = float(min(x_range)), float(max(x_range))
@@ -142,7 +143,7 @@ def drawn_spread(
             bucket = _log_buckets(xs, buckets, ends)
         else:
             bucket = np.searchsorted(_bucket_edges(xs.size, buckets), np.arange(xs.size), side="right") - 1
-        starts = np.flatnonzero(np.r_[True, bucket[1:] != bucket[:-1]])
+        starts = np.flatnonzero(np.r_[True, (bucket[1:] != bucket[:-1]) | (empty[1:] != empty[:-1])])
         low = np.minimum.reduceat(np.where(empty, np.inf, low), starts)
         high = np.maximum.reduceat(np.where(empty, -np.inf, high), starts)
         empty = ~np.isfinite(low)

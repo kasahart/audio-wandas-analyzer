@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { compareOverlay, MEMBER_LINES_MOST, OVERLAY_LINE } from '../webview/charts/compareOverlay';
+import { compareOverlay, MEMBER_LINES_MOST, OVERLAY_LINE, withoutBaseMembers } from '../webview/charts/compareOverlay';
 import { createFigureAnswers } from '../webview/answers/figureRequests';
 import { watchLongComputations } from '../webview/answers/longComputations';
 import { axisScale } from '../webview/figure/axisScale';
@@ -75,6 +75,12 @@ test('a base group\'s spread: a line a recording under the median, the band with
     assert.deepEqual(lines('both', ['b1']), [{ id: 'base', of: { median: ['b1'] }, role: 'base' }, compared]);
     const many = Array.from({ length: MEMBER_LINES_MOST + 1 }, (_, at) => `b${at}`);
     assert.deepEqual(lines('band', many), [{ id: 'base', of: { median: many }, role: 'base', spread: true }, compared]);
+});
+
+test('a base group\'s recordings are counted once: by the group\'s own line where it is drawn, else by their own lines, whatever the next picture will be', () => {
+    const left = (ids: string[]): string[] => withoutBaseMembers(ids, id => id);
+    assert.deepEqual(left(['base1', 'base2', 'base', 'compare1']), ['base', 'compare1']);
+    assert.deepEqual(left(['base1', 'base2', 'compare1']), ['base1', 'base2', 'compare1']);
 });
 
 test('a condition compared (a set of recordings): its line and the base\'s are means, and the Δ lane is the difference of the two; a lone recording beside it stays its own line', () => {

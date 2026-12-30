@@ -36,9 +36,9 @@
 import { isDense, isThinnedAsDrawn, paintDenseLines, pixelOf, type DenseLine } from './denseLine';
 import type { ExportDropReason, FigureRequests, FrequencyScaleChoice } from '../answers/figureRequests';
 import { keysChange, unusableKeys } from '../answers/figureKeys';
-import type { FigureDrawResult, FigureExportResult, FigureMembers, FigurePoint, FigureReadPayload, FigureReadResult, FigureSpec, FigureView } from '../answers/protocol';
+import type { FigureDrawResult, FigureMembers, FigurePoint, FigureReadPayload, FigureReadResult, FigureSpec, FigureView } from '../answers/protocol';
 import { isTextEntryTarget, keyRouterFor } from '../shell/keyRouter';
-import { amountText, exactFieldText, frequencyText, lagText, levelText, quefrencyText, secondsSpanText, secondsText, signedText, spacingDecimals, tableValueText } from '../../shared/utils/numberText';
+import { amountText, frequencyText, lagText, levelText, quefrencyText, secondsSpanText, secondsText, signedText, spacingDecimals, tableValueText } from '../../shared/utils/numberText';
 import { zoomKeyAction } from '../shell/zoomKeys';
 import { installRangePopover, openAxisPart, type RangePopover, type RangePopoverStrings } from '../shell/rangePopover';
 import { axisScale, valueScale, windowedScale, type AxisPart, type AxisScale, type ValueScale } from './axisScale';
@@ -50,6 +50,7 @@ import { fitted } from './pngLegend';
 import { axisInk, levelColorsAreLight, levelInk, onLevelColors } from '../shell/levelColours';
 import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf, noValueColour, paintColourBar, paintStackBars, paintStackRows, stackPixelsOf, stackTintsOf, upScale, type ImagePalette, type ImagePixels, type StackTints } from './imageLane';
 import { waitingClick } from './pendingClick';
+import { tableOf, type ExportNames, type FigureTable } from './exportTable';
 import { bandBars, paintSpreads, spreadOutlines, spreadText, type SpreadOutlines, type SpreadWords } from './spread';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
@@ -584,33 +585,12 @@ export interface FigureInspection {
     followed: { x: number; px: number } | null;
 }
 
-/**
- * What an export of the Figure gives: its table of every answer (間引かない), named as its axes and lines are, with the
- * data id it is of; or why there is none: the answers changed since the picture (its data id is not the service's now),
- * none is drawn yet, or the service could not.
- */
-export type FigureTable =
-    | { status: 'rows'; dataId: string; header: string[]; rows: string[][] }
-    | { status: 'changed' | 'none' | 'too-large' | 'failed' };
-
 /** An export that will never be answered (a newer one took its place, or the Figure was disposed): its promise's rejection. */
 export class FigureExportDropped extends Error {
     constructor(readonly reason: ExportDropReason) {
         super(`the export was ${reason} before its answer came`);
         this.name = 'FigureExportDropped';
     }
-}
-
-/**
- * What an export writes beside its answers, taken when it is asked: each line's name and
- * the recording it is of, and each lane's value axis name, as the picture on screen then had them. A reply is written
- * only with these and its own columns, never with what the screen shows when it comes.
- */
-interface ExportNames {
-    lines: ReadonlyMap<string, { name: string; key?: string }>;
-    axes: ReadonlyMap<string, string>;
-    /** Per lane: its axis across's name (a column of places is headed by it). */
-    across: ReadonlyMap<string, string>;
 }
 
 export interface Figure {
@@ -1484,25 +1464,6 @@ export function createFigure(options: FigureOptions): Figure {
         axes: new Map(picture.lanes.map(lane => [lane.id, sharedAxisNames(lane).y] as const)),
         across: new Map(picture.lanes.map(lane => [lane.id, sharedAxisNames(lane).x] as const)),
     });
-    /** The export's table: per line its places and its answers, two columns each, named as they were when asked. */
-    const tableOf = (reply: FigureExportResult | null, asked: string, names: ExportNames): FigureTable => {
-        if (!reply) return { status: 'failed' };
-        if (reply.status === 'no-picture' || (reply.dataId !== undefined && reply.dataId !== asked)) return { status: 'changed' };
-        if (reply.status === 'too-large') return { status: 'too-large' };
-        const columns = reply.columns ?? [];
-        // A column of a line the picture asked of did not have, or of another recording: not the data asked for.
-        if (columns.some(column => !names.lines.has(column.line) || names.lines.get(column.line)?.key !== column.key)) return { status: 'changed' };
-        const header = columns.flatMap(column => {
-            const name = names.lines.get(column.line)?.name ?? column.line;
-            return [`${name} ${names.across.get(column.lane) ?? words.axisFrequency}`, `${name} ${names.axes.get(column.lane) ?? ''}`.trimEnd()];
-        });
-        const length = Math.max(0, ...columns.map(column => column.xs.length));
-        const rows = Array.from({ length }, (_, at) => columns.flatMap(column => {
-            const x = column.xs[at], value = column.values[at];
-            return [x === undefined ? '' : exactFieldText(x), value === undefined || value === null ? '' : exactFieldText(value)];
-        }));
-        return { status: 'rows', dataId: asked, header, rows };
-    };
     /**
      * The readout row's text: into a page's readout element's name and values, as every plot's row writes them. A
      * page's readout may be several Figures' (the Tracks rows share one): the one with something to say writes it, and
@@ -2921,7 +2882,7 @@ export function createFigure(options: FigureOptions): Figure {
             // Taken now (class 4): the declaration, the range, the data id and the names; the reply is written with these only.
             const asked = picture.dataId, names = exportNames(picture), viewAsked = view;
             return new Promise<FigureTable>((resolve, reject) => {
-                requests.export({ spec: declared, view: viewAsked, ...selectionSent(), dataId: asked }, reply => resolve(tableOf(reply, asked, names)), reason => reject(new FigureExportDropped(reason)));
+                requests.export({ spec: declared, view: viewAsked, ...selectionSent(), dataId: asked }, reply => resolve(tableOf(reply, asked, names, words)), reason => reject(new FigureExportDropped(reason)));
             });
         },
         resize(width, height) {

@@ -11,7 +11,7 @@
  * The Figure lives while the overlay is shown: hidden, it is disposed (its holdings released, 第 6 節); shown again,
  * a new one is made.
  */
-import { compareOverlay, DELTA_LANE, eventKey, eventLine, imageLaneLine, isBaseLine, OVERLAY_LANE, OVERLAY_LINE, OWN_LANE, type CompareOverlayInputs, type SpreadDrawn } from '../charts/compareOverlay';
+import { compareOverlay, DELTA_LANE, eventKey, eventLine, imageLaneLine, isBaseLine, OVERLAY_LANE, OVERLAY_LINE, OWN_LANE, withoutBaseMembers, type CompareOverlayInputs, type SpreadDrawn } from '../charts/compareOverlay';
 import { secondsText } from '../../shared/utils/numberText';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
@@ -239,7 +239,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     const isMember = (line: string): boolean => !!recordings.spread && line !== OVERLAY_LINE.base && isBaseLine(line);
     /** The base's counts by recording (its line's, as the service made them). */
     const baseCounts = (members: FigureMembers | null): OverlayCounts | null => {
-        const lines = members?.lines.filter(item => isBaseLine(item.line) && !isMember(item.line)) ?? [];
+        const lines = withoutBaseMembers(members?.lines ?? [], item => item.line).filter(item => isBaseLine(item.line));
         return lines.length ? { used: lines.flatMap(line => line.used).map(key => pathFor(key) ?? key), excluded: lines.flatMap(line => line.excluded).map(item => ({ path: pathFor(item.key) ?? item.key, reason: item.reason })) } : null;
     };
     /** A line's calibration word, as the picture says it (計算ア): an uncalibrated line on an axis named calibrated. */
@@ -270,7 +270,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         deps.legendElement.dataset.memos = String(memos);
         const seen = figure.inspect();
         // How many recordings are drawn: the overlay's lines, or the images (a lane each).
-        deps.drawnAttribute.dataset.drawn = String(recordings.images ? seen.lanes.filter(lane => lane.image).length : recordings.apart ? seen.lanes.filter(lane => lane.lines.length).length : seen.lanes.find(lane => lane.id === OVERLAY_LANE)?.lines.filter(line => !isMember(line.id)).length ?? 0);
+        deps.drawnAttribute.dataset.drawn = String(recordings.images ? seen.lanes.filter(lane => lane.image).length : recordings.apart ? seen.lanes.filter(lane => lane.lines.length).length : withoutBaseMembers(seen.lanes.find(lane => lane.id === OVERLAY_LANE)?.lines ?? [], line => line.id).length);
         const first = recordings.images || recordings.apart ? seen.lanes[0]?.id ?? OVERLAY_LANE : OVERLAY_LANE;
         const part = (lane: string, axis: 'x' | 'y'): string => {
             const of = seen.lanes.find(item => item.id === lane)?.part?.[axis];

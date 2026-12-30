@@ -13,6 +13,7 @@ import pytest
 
 from figures.answers import Answer, LevelIdentity
 from figures.service import FigureRequestError, FigureService
+from figures.thinning import drawn_spread
 from services import combine_ops
 from tests.figure_stand_in import CombineOps
 
@@ -110,6 +111,17 @@ def test_the_drawn_spread_holds_every_recordings_extremes_and_is_thinned() -> No
     assert picture["lanes"][0]["range"]["y"][1] >= 91.0, "the axis takes the spread in"
 
 
+@pytest.mark.parametrize("log", [False, True])
+def test_a_place_without_a_value_is_a_gap_in_the_drawn_spread_however_dense_its_neighbours(log: bool) -> None:
+    low, high = np.full(XS.size, 10.0), np.full(XS.size, 20.0)
+    low[2001] = high[2001] = np.nan
+    edges = [edge.wire_points() for edge in drawn_spread(XS, low, high, (20.0, 20000.0), 200, log)]
+    for xs, values in edges:
+        gaps = [at for at, value in enumerate(values) if value is None]
+        assert [xs[at] for at in gaps] == [XS[2001]]
+        assert xs[gaps[0] + 1] == XS[2002], "the band goes on right after it"
+
+
 def test_bands_have_a_pair_a_bar() -> None:
     xs = np.array([100.0, 125.0, 160.0, 200.0])
     rows = _conditions(xs)
@@ -182,6 +194,19 @@ def test_a_quiet_recording_is_read_and_says_it_is_not_drawn() -> None:
         }
     )
     assert got["line"] == "b3" and got["point"]["key"] == "b3"
+
+
+def test_of_two_quiet_recordings_near_the_pointer_the_nearer_is_read() -> None:
+    keys = ["a0", "a1", "a2"]
+    rows = {key: np.full(XS.size, level) for key, level in zip(keys, (51.0, 50.0, 70.0), strict=True)}
+    lines: list[dict[str, Any]] = [{"id": key, "of": {"key": key}, "quiet": True} for key in keys]
+    lines.append({"id": "base", "of": {"mean": keys}, "role": "base", "spread": True})
+    service = _figure(rows)
+    picture = _draw(service, _spec([lines], keys))
+    # 5 px a dB: a0 is 5 px away and first in the list, a1 is under the pointer.
+    pointer = {"lane": "lane0", "x": float(XS[900]), "y": 50.0, "scale": [58.0, 5.0]}
+    got = service.read({"figureId": "f", "pictureId": picture["pictureId"], "requestNumber": 1, "pointer": pointer})
+    assert got["line"] == "a1"
 
 
 @pytest.mark.parametrize("quiet", [True, False])

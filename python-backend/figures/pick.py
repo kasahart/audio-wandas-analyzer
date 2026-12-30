@@ -155,9 +155,10 @@ def _near(
     place = float(_measure(ask.x, log))
     best: tuple[int, int] | None = None
     distance = math.inf
+    drawn_near = False
     # The drawn lines first: one of them this near is read, whatever quiet line is nearer.
     for at, line in sorted(enumerate(lines), key=lambda item: item[1].quiet):
-        if line.quiet and distance <= DRAWN_PX:
+        if line.quiet and drawn_near:
             break
         xs = np.asarray(line.xs, dtype=np.float64)
         values = np.asarray(line.values, dtype=np.float64)
@@ -172,6 +173,7 @@ def _near(
         index = int(np.argmin(np.where(on, away, np.inf)))
         if float(away[index]) < distance:
             best, distance = (at, index), float(away[index])
+        drawn_near |= not line.quiet and distance <= DRAWN_PX
     return best
 
 

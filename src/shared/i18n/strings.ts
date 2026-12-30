@@ -684,6 +684,10 @@ export interface UiStrings {
     /** After a line's value in a readout: its recordings' lowest and highest there; a difference of means' 95 % interval. */
     plotSpread: string;
     plotInterval: string;
+    plotSpreadLow: string;
+    plotSpreadHigh: string;
+    plotIntervalLow: string;
+    plotIntervalHigh: string;
     /** After a value read on the spectrogram of a long recording: it is the largest of a stretch ({span}) of it. */
     plotLargestIn: string;
     stageTooLarge: string;
@@ -2061,6 +2065,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         plotNoValue: '— (no value here)',
         plotSpread: ' (min–max {low} to {high})',
         plotInterval: ' (95 % interval {low} to {high})',
+        plotSpreadLow: ' (min)',
+        plotSpreadHigh: ' (max)',
+        plotIntervalLow: ' (95 % interval, lower end)',
+        plotIntervalHigh: ' (95 % interval, upper end)',
         plotLargestIn: ' (highest in {span})',
         stageTooLarge: '— (too much data to take the median and Δ at full resolution)',
         stageBusy: '— (busy with other figures: change the view to try again)',
@@ -3349,6 +3357,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         plotNoValue: '— ここに値はありません',
         plotSpread: '（最小〜最大 {low}〜{high}）',
         plotInterval: '（95 % 区間 {low}〜{high}）',
+        plotSpreadLow: '（最小）',
+        plotSpreadHigh: '（最大）',
+        plotIntervalLow: '（95 % 区間の下端）',
+        plotIntervalHigh: '（95 % 区間の上端）',
         plotLargestIn: '（{span} の間の最大）',
         stageTooLarge: '— データが多すぎて、元の分解能で中央値と差を出せません',
         stageBusy: '— ほかの図の計算で混んでいます。表示を変えるとやり直します',

@@ -54,6 +54,24 @@ test('class 4 (F): the CSV is named as the picture was when it was asked, never 
     figure.dispose();
 });
 
+test('a line with a spread has its two ends in the CSV after its values, named and empty where there is none', async () => {
+    const page = figurePage();
+    const figure = drawnFigure(page, { median: 'base of 5', compare: 'recording A' });
+    const table = figure.exportTable();
+    const [asked] = page.take(message => message.command === 'figure-export');
+    const reply = exportReply(asked.message.payload as FigureExportPayload, { compare: 'cmp' }) as { columns: Array<Record<string, unknown>> };
+    Object.assign(reply.columns[0], { low: [-42.5, null], high: [-37.25, null] });
+    asked.answer(reply);
+    const got = await table;
+    assert.equal(got.status, 'rows');
+    if (got.status !== 'rows') return;
+    const value = 'base of 5 Level (uncalibrated) [dBFS]';
+    assert.deepEqual(got.header.slice(1, 5), [value, `${value} (min)`, `${value} (max)`, 'recording A Frequency [Hz]'], 'only the line with a spread has the two columns');
+    assert.deepEqual(got.rows.map(row => row.slice(1, 4)), [['-40', '-42.5', '-37.25'], ['-30', '', '']]);
+    assert.ok(got.rows.every(row => row.length === got.header.length));
+    figure.dispose();
+});
+
 test('class 4 (F): a CSV reply whose line is of another recording than the picture asked of is refused as changed', async () => {
     const page = figurePage();
     const figure = drawnFigure(page, {});

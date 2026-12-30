@@ -8,6 +8,11 @@ export interface SpreadWords {
     /** What goes with a line's value in the readout: its recordings' lowest and highest there; a Δ of means' 95 % interval. */
     plotSpread: string;
     plotInterval: string;
+    /** What an exported table's columns of the two ends add to the value's column's name. */
+    plotSpreadLow: string;
+    plotSpreadHigh: string;
+    plotIntervalLow: string;
+    plotIntervalHigh: string;
 }
 
 /** Closed outlines (px), one a stretch without a gap. */

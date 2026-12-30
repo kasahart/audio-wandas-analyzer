@@ -104,6 +104,16 @@ export const DELTA_LANE = 'delta';
 /** Whether a line id is the base's (its one line, or one of its recordings' own). */
 export const isBaseLine = (id: string): boolean => id === OVERLAY_LINE.base || /^base\d+$/u.test(id);
 
+/**
+ * A picture's lines with a base group's recordings left out where the group's own line is among them (its spread): each
+ * recording is counted once. Read off the lines themselves, so a picture still shown while the next is on its way is
+ * counted as it was drawn.
+ */
+export const withoutBaseMembers = <T>(lines: readonly T[], idOf: (line: T) => string): T[] => {
+    const grouped = lines.some(line => idOf(line) === OVERLAY_LINE.base);
+    return lines.filter(line => !grouped || idOf(line) === OVERLAY_LINE.base || !isBaseLine(idOf(line)));
+};
+
 /** The compared recordings, where each is drawn as it is (a sound, an image, a lane of its own): a condition's, one after another. */
 const comparedKeys = (s: CompareOverlayInputs): string[] => s.compare.flatMap(item => item);
 
