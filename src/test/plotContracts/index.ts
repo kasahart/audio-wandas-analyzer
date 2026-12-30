@@ -11,6 +11,7 @@
  */
 import { trackHeader } from './charts/track-header';
 import { trackPng } from './charts/track-png';
+import { stageTable } from './charts/stage-table';
 import { timeRuler } from './charts/time-ruler';
 import { pairView } from './charts/pair-view';
 import { entryTable } from './charts/entry-table';
@@ -20,7 +21,7 @@ import { trendFar } from './charts/trend-far';
 import type { Chart, ChartContract, ContractRow, Severity } from './model';
 
 /** Every chart's file, in the order the doc lists them. A file in charts/ not listed here fails the test. */
-export const CONTRACTS: readonly ChartContract[] = [trackHeader, timeRuler, trackPng, pairView, entryTable, trendFar, reportFiles, analysisReport];
+export const CONTRACTS: readonly ChartContract[] = [trackHeader, timeRuler, trackPng, pairView, entryTable, trendFar, stageTable, reportFiles, analysisReport];
 
 export const CHARTS: readonly Chart[] = CONTRACTS.map(contract => contract.chart);
 export const ROWS: readonly ContractRow[] = CONTRACTS.flatMap(contract => contract.rows.map(row => ({ ...row, chart: contract.chart.id })));

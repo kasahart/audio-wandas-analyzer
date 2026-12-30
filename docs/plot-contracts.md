@@ -25,6 +25,7 @@
 | ペアの図の見出し (`pair-view`) | `webview/runtime/compare/pairSpectrumPanel.ts:writeHeader` | 1 | 0 |
 | 入口の表（CSV の列、ファイルの情報の列、見出しの数） (`entry-table`) | `webview/runtime/entry/entryTableHtml.ts:datasetRowsHtml` | 2 | 0 |
 | 推移の「中央値から遠い順」の一覧と、中央値の説明 (`trend-far`) | `webview/runtime/trend/trendPanel.ts:farTable`<br>`webview/runtime/trend/trendPanel.ts:showSpread` | 4 | 0 |
+| 比較台の、条件ごとのレベルの表（帯域の図の下） (`stage-table`) | `webview/runtime/compare/stageTable.ts:stageTableHtml` | 1 | 0 |
 | レポートのフォルダ（報告.csv・定義.json は言葉だけ。図は比較台の図の書き出し） (`report-files`) | `webview/runtime/compare/compareReport.ts:reportCsv` | 4 | 0 |
 | 解析レポート（Markdown） (`analysis-report`) | `shared/report/analysisReport.ts:buildMarkdownReport` | 1 | 0 |
 
@@ -73,6 +74,12 @@
 | 重ねる順 | 一覧の並び（遠い順、上位 20 件） | `services/summary_trend.py:_spread` | 描く点が全部（間引かない）：すべての録音の遠さで並べ、上から 20 件を返す。画面は並べ替えない。 | `test_summary_trend.py` › test_each_recording_is_measured_from_the_usual_band_levels_and_the_farthest_are_named<br>`uiSmoke/trend.spec.ts` › the trend view counts before it reads, reads on Update, and draws the levels over the time in each name |  |
 | 数 | 中央値が何件の録音のものか（中央値の説明と一覧の見出し） | `webview/runtime/trend/trendPanel.ts:usualText`<br>`webview/runtime/trend/trendPanel.ts:farTable`<br>`services/summary_trend.py:_spread` | 描く点が全部（間引かない）：熱図の録音（表で絞り込んだ録音）の数。帯ごとの中央値はその帯の値がある録音だけから取る。 | `trendPanel.test.ts` › the band pictures switch to each recording's difference from the usual: the usual is said in words beside them, and the farthest recordings are listed, farthest first (#954)<br>`uiSmoke/trend.spec.ts` › the trend view counts before it reads, reads on Update, and draws the levels over the time in each name |  |
 | クリックが選ぶもの | 一覧で押した録音の列の縦線と、その録音の帯ごとの差の図 [dB]（0 = 中央値） | `webview/runtime/trend/trendPanel.ts:showPicked`<br>`webview/screens/trendFigure.ts:trendDiffSpec`<br>`services/summary_trend.py:_spread`<br>`services/combine_ops.py:level_delta` | 描く点が全部（間引かない）：縦線は、処理部が返した録音の列の位置に引く。図は、残してあるその録音の帯域レベルと中央値の差（熱図のその列と同じ数）を、図のサービスが帯ごとに間引かずに描く。 | `test_summary_trend.py` › test_a_far_recording_is_drawn_band_by_band_as_its_levels_minus_the_usual_at_its_column<br>`trendPanel.test.ts` › pressing a recording of the list marks its column on the trend and draws its difference from usual band by band, 0 being the usual (#954)<br>`uiSmoke/trend.spec.ts` › the trend view counts before it reads, reads on Update, and draws the levels over the time in each name |  |
+
+## 比較台の、条件ごとのレベルの表（帯域の図の下）
+
+| 値 | 何の数か | 計算する場所 | 出どころ | テスト | 穴 |
+| --- | --- | --- | --- | --- | --- |
+| 要約の値 | 基準と条件ごとの、帯の平均のレベル [dB] と、指したときの基準の平均との差とその 95 % 区間。▲▼ は区間が 0 をまたがない帯 | `webview/runtime/compare/stageTable.ts:stageTableHtml`<br>`services/combine_ops.py:mean`<br>`services/combine_ops.py:level_delta`<br>`services/combine_ops.py:mean_difference_interval` | 描く点が全部（間引かない）：図のサービスの書き出しの列（重ね図の線と Δ の段と同じ計算、間引かない）を、0.1 dB に丸めて書くだけ。区間の端の符号だけを見て印を付ける。 | `conditionTable.test.ts` › a cell is marked only where its whole interval is on one side of 0; one with no interval never is<br>`test_combine_ops.py` › test_the_interval_of_a_difference_of_means_is_welchs<br>`uiSmoke/compareConditions.spec.ts` › of bands, the table under the figure has the mean level of the base and of each condition, and marks the bands whose difference has 0 outside its interval |  |
 
 ## レポートのフォルダ（報告.csv・定義.json は言葉だけ。図は比較台の図の書き出し）
 
