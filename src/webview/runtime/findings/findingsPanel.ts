@@ -24,8 +24,10 @@ export interface FindingsPanelDeps {
     fileAt(path: string): string | null;
     /** The two recordings compared now, one against one, while the comparison is on screen; null: none is. */
     compared(): { base: string; recording: string } | null;
-    /** Opens the comparison of a recording with its base, with these steps where the finding brings some; whether it is on the finding's own steps. */
-    compare(base: string, recording: string, recipe: Finding['recipe'], name: string): boolean;
+    /** Opens the comparison of a recording with its base, with these steps where the finding brings some. */
+    compare(base: string, recording: string, recipe: Finding['recipe'], name: string): void;
+    /** Whether the comparison on screen is, now, of the steps and the range the finding brought. */
+    onOwnSteps(): boolean;
     /** Whether the strip is out of sight, under the table over the whole window. */
     covered(): boolean;
     /** Puts that table back beside the strip. */
@@ -74,8 +76,6 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
     let at = 0, shown = false, listed = false, rejectedToo = false;
     /** What the comparison last said of the place marked (HeadlinePeak; null: none; undefined: on its way). */
     let here: HeadlinePeak | null | undefined;
-    /** The comparison opened is on the finding's own steps. */
-    let alike = false;
     let asked = 0, written = '';
     /** The verdicts on their way to the host, by request: until each is answered the strip shows it as given. */
     const given = new Map<string, FindingVerdict>();
@@ -147,7 +147,7 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         strip.dataset.fault = String(!!fault);
         if (fault) { write(part('[data-finding-text]'), faultWords(fault)); return; }
         if (!finding || !shown) return;
-        const open = onScreen(), files = filesOf(finding);
+        const open = onScreen(), files = filesOf(finding), alike = open && deps.onOwnSteps();
         write(part('[data-finding-count]'), fillTemplate(strings.findingCount, { n: at + 1, all: findings.length }));
         write(part('[data-finding-text]'), finding.text);
         const said = !files ? { text: fillTemplate(strings.findingNoFile, { files: [finding.recording, finding.base].filter(name => deps.fileAt(pathOf(name)) === null).join(', ') }), mark: '', same: null }
@@ -179,7 +179,7 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         shown = true;
         here = undefined;
         const files = filesOf(finding);
-        if (files) alike = deps.compare(files.base, files.recording, finding.recipe, fillTemplate(strings.findingName, { n: index + 1 }));
+        if (files) deps.compare(files.base, files.recording, finding.recipe, fillTemplate(strings.findingName, { n: index + 1 }));
         // (Nothing to compare, and the strip says which recording is missing: it is to be seen.)
         else if (deps.covered()) deps.uncover();
         paint();

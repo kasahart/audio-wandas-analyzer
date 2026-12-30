@@ -71,6 +71,16 @@ test('a finding opens its comparison with its place marked and its number beside
         await page.keyboard.press('1');
         await expect(strip(page).locator('.finding-value')).toHaveText(/✓ Same$/, { timeout: 60_000 });
 
+        // A step changed once it is open: its number is of other steps than the finding's, and is not judged; undone, it is.
+        const bar = page.locator('.track-stage-bar');
+        await bar.locator('[data-action="step-settings"]').first().click();
+        await bar.locator('[data-step-param="cutoff"]').fill('30');
+        await bar.locator('[data-action="step-apply"]').click();
+        await expect(bar).toContainText('HPF 30 Hz');
+        await expect(strip(page).locator('.finding-value'), 'on other steps the two numbers are not held against each other').toHaveText(/^Finding says −12\.0 dB · This screen −1[12]\.\d dB $/, { timeout: 60_000 });
+        await bar.locator('[data-action="step-undo"]').click();
+        await expect(strip(page).locator('.finding-value')).toHaveText(/✓ Same$/, { timeout: 60_000 });
+
         await strip(page).locator('[data-verdict="unsure"]').click();
         await strip(page).locator('[data-finding-reason-text]').fill('too faint');
         await press(page, 'finding-reason-save');
