@@ -109,7 +109,9 @@ function firstRow(rows: readonly string[][], run: number): number {
     // Whatever the damaged rows between: right below the last names, if they name the time, numbers are the recording's.
     for (let at = start; at > 0; at--) {
         const [name, ...others] = rows[at - 1], [time, ...samples] = rows[at];
-        if (isTime(name) || isMark(name)) continue;
+        // Words after an empty cell, or a #, are names or units; after a mark for none, or beside a number, a damaged row.
+        const isText = ['', '#'].includes(name) && others.some(cell => cell !== '') && !others.some(isTime);
+        if (!isText && (isTime(name) || isMark(name))) continue;
         const named = namesATime(name) && others.length === size - 1 && !others.some(isTime);
         return named && samples.length === size - 1 && isTime(time) && samples.every(isNumber) ? at : start;
     }

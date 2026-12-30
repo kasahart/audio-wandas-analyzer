@@ -849,5 +849,85 @@
       ],
       "samples": 5
     }
+  },
+  {
+    "name": "names with none for the time below 'Trigger time,Pre\\n0,100\\n'",
+    "text": "Trigger time,Pre\n0,100\n\n,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "names with none for the time below 'Trigger,Pre\\n0,100\\n'",
+    "text": "Trigger,Pre\n0,100\n\n,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "names with none for the time below 'Gain,2\\n'",
+    "text": "Gain,2\n\n,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "channels named by numbers, and their units",
+    "text": "Time,1\ns,V\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "1 [V]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "the same with a # for the time",
+    "text": "Trigger time,Pre\n0,100\n#,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
   }
 ]

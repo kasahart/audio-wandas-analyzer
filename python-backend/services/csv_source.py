@@ -170,7 +170,9 @@ def _first_row(rows: list[list[str]], start: int) -> int:
     # Whatever the damaged rows between: right below the last names, if they name the time, numbers are the recording's.
     for at in range(start, 0, -1):
         (name, *others), (time, *samples) = rows[at - 1], rows[at]
-        if not _is_time(name) and not _is_blank(name):
+        # (Words after an empty cell, or a #, are names or units; other marks, or a number, a damaged row.)
+        is_text = name in ("", "#") and any(others) and not any(_is_time(cell) for cell in others)
+        if is_text or (not _is_time(name) and not _is_blank(name)):
             named = _names_a_time(name) and len(others) == size - 1 and not any(map(_is_time, others))
             whole = len(samples) == size - 1 and _is_time(time) and all(map(_is_number, samples))
             return at if named and whole else start
@@ -212,7 +214,9 @@ def csv_options(source: Path | bytes) -> dict[str, Any]:
     above = rows[first - 2][1] if first > 1 else []
     # (A line with a date or a clock time in it is of the measurement, though it may begin with the word.)
     is_wide = _width(above) <= len(names) and len(above) >= max(_width(names), _width(numbers))
-    has_names = bool(above) and is_wide and not any(map(_STAMP.fullmatch, above))
+    # (Nor are numbers names, but for channels' below the name of the time.)
+    is_numeric = any(above[1:]) and all(map(_is_sample, above[1:])) and not _names_a_time(above[0])
+    has_names = bool(above) and is_wide and not is_numeric and not any(map(_STAMP.fullmatch, above))
     labels = _labels(names, (above + [""] * len(names))[: len(names)]) if has_names else None
     # (A named column stays, though it is empty: its missing values are told. A line of the logger's own names none.)
     named = labels if labels is not None and _names_a_time(above[0]) else names
