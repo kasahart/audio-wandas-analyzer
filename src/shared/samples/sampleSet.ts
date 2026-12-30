@@ -302,7 +302,7 @@ export interface SampleSet {
 
 export const SAMPLE_SETS: readonly SampleSet[] = [
     // The cursor spectrum shows the whine's line on one fan only (it is there for the whole recording).
-    { id: 'start', browser: true, firstTracks: ['fan-normal.wav', 'fan-whine.wav'], opening: { spectrum: true, cursorSeconds: FAN_SECONDS / 2 }, files: () => [{ path: 'fan-normal.wav', bytes: fanRecording(0) }, { path: 'fan-whine.wav', bytes: fanRecording(3) }] },
+    { id: 'start', browser: true, firstTracks: ['fan-plain.wav', 'fan-whine.wav'], opening: { spectrum: true, cursorSeconds: FAN_SECONDS / 2 }, files: () => [{ path: 'fan-plain.wav', bytes: fanRecording(0) }, { path: 'fan-whine.wav', bytes: fanRecording(3) }] },
     // The first view already compares a sound fan with two faulty ones.
     // Sorted by score, the fan the inspection flagged most (fan-09, ticks) heads the table; its averaged spectrum
     // against fan-01 shows what the score heard. There is no group of only sound fans (both lines have a faulty

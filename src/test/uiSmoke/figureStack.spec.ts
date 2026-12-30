@@ -420,7 +420,7 @@ test('the two figures keep their room at every width: both in the first screen, 
         }
         // The first line's numbers are never cut: only the recordings' names give way.
         const line = page.locator('[data-stage-conclusion]');
-        await expect(line).toHaveText(/^differs(\.wav)? は base(\.wav)? より、.* で .* dB [高低]い$/u);
+        await expect(line).toHaveText(/^最大の差 .* k?Hz：differs(\.wav)? が base(\.wav)? より .* dB [高低]い$/u);
         expect(await line.evaluate(element => element.scrollWidth - element.clientWidth), 'Rule: the conclusion is one line with its numbers whole at any width (D03). Fix: .stage-conclusion-say in compareStyles.ts').toBeLessThanOrEqual(0);
         const row = await page.locator('.track-stage-bar .step-row').evaluate(element => ({ height: element.clientHeight, over: element.scrollWidth - element.clientWidth }));
         expect(row, 'Rule: the steps are one row at any width (D04). Fix: stepBar.ts fit').toEqual({ height: 32, over: 0 });
