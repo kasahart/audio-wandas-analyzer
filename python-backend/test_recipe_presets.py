@@ -52,7 +52,7 @@ def test_no_preset_takes_a_part_of_the_recording_away() -> None:
     }
     assert filters == dict.fromkeys(EXPECTED, []), (
         "Rule: a preset shows what was recorded, at every frequency; a filter is the user's to add"
-        " (see docs/display-rules.md R1). Fix: python-backend/services/recipe_presets.py (--write)"
+        " (see docs/design-spec.md D04). Fix: python-backend/services/recipe_presets.py (--write)"
     )
 
 
