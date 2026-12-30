@@ -55,7 +55,7 @@ jobs:
       - name: Install Python dependencies (runtime + dev tools required by `npm run verify`)
         run: |
           ./.venv/bin/pip install --upgrade pip
-          ./.venv/bin/pip install -e ".[dev]"
+          ./.venv/bin/pip install -c python-backend/constraints.txt -e ".[dev]"
 
       - name: Expose workspace virtualenv
         run: |

@@ -42,7 +42,7 @@ IEC 61672-1 に基づく A 重み付けフィルタ。ChannelFrame にのみ適�
 ) -> ChannelFrame
 ```
 - `norm=float("inf")`: ピーク正規化（デフォルト）
-- `norm=2`: L2 ノルム（RMS 正規化相当）
+- `norm=2`: L2 ノルムを 1 にする。長さによって大きさが変わるので、RMS 正規化ではない
 
 ### remove_dc
 ```python

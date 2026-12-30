@@ -93,6 +93,8 @@ print(f"Lmax: {np.max(spl.data):.1f} dB(A)")
 import wandas as wd
 
 sig = wd.read_wav("audio.wav")  # 44.1kHz 以上推奨
+# 心理音響指標は音圧 [Pa] を入力とする。factor は録音の値 1 が何 Pa かで、校正音の録音から求める（20.0 は例）
+sig = sig.with_calibration([wd.ChannelCalibration(factor=20.0, unit="Pa")] * sig.n_channels)
 
 # 時変指標（フレームとして返る）
 loudness = sig.loudness_zwtv(field_type="free")    # sone
@@ -140,6 +142,7 @@ harmonic.describe()
 | カットオフをナイキスト以上に設定 | `cutoff < sampling_rate / 2` を確認 |
 | `loudness_zwst().plot()` を呼ぶ | `loudness_zwst` は NDArrayReal を返す。フレームではない |
 | `sound_level(dB=True)` の値がおかしい | `ch_units=['Pa']` 未設定時は参照値 1.0 で計算される |
+| 校正していない WAV からラウドネスなどを求める | sone・asper・acum の値に意味がない（wandas は警告を出す）。先に `with_calibration()` で単位を Pa にする。係数が分からなければ、値を出さずにそう書く |
 
 ## Documentation Map
 

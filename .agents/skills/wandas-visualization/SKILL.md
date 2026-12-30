@@ -91,6 +91,8 @@ noct.plot(title="1/3 Octave Band", Aw=True)
 ### RoughnessFrame ヒートマップ
 
 ```python
+# ラフネスは音圧 [Pa] を入力とする。factor は録音の値 1 が何 Pa か（校正音の録音から求める。20.0 は例）
+signal = signal.with_calibration([wd.ChannelCalibration(factor=20.0, unit="Pa")] * signal.n_channels)
 roughness_spec = signal.roughness_dw_spec(overlap=0.5)
 roughness_spec.plot(cmap="viridis", title="Roughness [asper/Bark]")
 ```
@@ -108,7 +110,7 @@ coh.plot_matrix()
 | 間違い | 正解 |
 |--------|------|
 | `plt.show()` を省略（Jupyter 外）| `.plot()` は Axes を返すだけ。スクリプトでは `plt.show()` が必要 |
-| 別フレームの比較で `overlay=True` | 別フレームの比較は `ax=` を渡す |
+| 別フレームの比較で `overlay=True` だけを渡す | `overlay` は 1 つのフレームの中のチャンネルを重ねる。別フレームは最初の Axes を `ax=` で渡す |
 | `describe()` を subplot 内で使う | `describe()` は3パネルを独立生成する。subplot グリッドには入らない |
 | `RoughnessFrame.plot(cmap="jet")` | デフォルトは `"viridis"`。意図的に変える場合のみ指定 |
 | `SpectralFrame` で `Aw=True` を知らない | `.plot(Aw=True)` で A 重み付きスペクトルを表示できる |

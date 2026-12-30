@@ -55,7 +55,7 @@ SUPERPROJECT=$(git rev-parse --show-superproject-working-tree 2>/dev/null) || SU
 # 注意: ブランチが main かどうかは関係なく、primary checkout そのものを検出している
 if [[ "$GIT_DIR_ABS" == "$GIT_COMMON_ABS" ]]; then
   printf '%s\n' \
-    '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"primary checkout（worktree 外）でのリポジトリファイル編集はできません。修正前に EnterWorktree ツールで worktree を作成してください。"}}'
+    '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"primary checkout（worktree 外）でのリポジトリファイル編集はできません。bash scripts/worktree-new.sh <feature-slug> で worktree を作り、.worktrees/<feature-slug>/ で編集してください。"}}'
 fi
 
 exit 0

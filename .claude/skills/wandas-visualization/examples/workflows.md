@@ -94,6 +94,8 @@ coh.plot_matrix()
 import wandas as wd
 
 signal = wd.read_wav("product_sound.wav")
+# ラフネスは音圧 [Pa] を入力とする。factor は録音の値 1 が何 Pa か（校正音の録音から求める。20.0 は例）
+signal = signal.with_calibration([wd.ChannelCalibration(factor=20.0, unit="Pa")] * signal.n_channels)
 roughness_spec = signal.roughness_dw_spec(overlap=0.5)
 
 roughness_spec.plot(

@@ -17,20 +17,20 @@
 ```python
 .welch(
     n_fft: int = 2048,
-    hop_length: int | None = None,   # None → n_fft // 4
+    hop_length: int | None = None,   # None → win_length // 4
     win_length: int | None = None,   # None → n_fft
     window: str = "hann",
     average: str = "mean"            # "mean" または "median"
 ) -> SpectralFrame
 ```
-Welch 法による時間平均 PSD 推定。
+Welch 法で時間平均した片側ピーク振幅スペクトル。1 Hz あたりの値（PSD）ではない。
 
 ## stft
 
 ```python
 .stft(
     n_fft: int = 2048,
-    hop_length: int | None = None,   # None → n_fft // 4
+    hop_length: int | None = None,   # None → win_length // 4
     win_length: int | None = None,   # None → n_fft
     window: str = "hann"
 ) -> SpectrogramFrame
@@ -44,7 +44,7 @@ Welch 法による時間平均 PSD 推定。
 ```python
 .noct_spectrum(
     fmin: float = 25,      # 最低周波数 (Hz)
-    fmax: float = 20000,   # 最高周波数 (Hz)（sr 非依存）
+    fmax: float | None = None,   # 最高周波数 (Hz)。None → 20 kHz か、sr で測れる最高の帯域
     n: int = 3,            # 分割数（3 = 1/3 オクターブ）
     G: int = 10,           # 基準（10 進法）
     fr: int = 1000         # 基準周波数 (Hz)
@@ -60,7 +60,7 @@ Welch 法による時間平均 PSD 推定。
     win_length: int | None = None,
     window: str = "hann",
     detrend: str = "constant"
-) -> SpectralFrame
+) -> CoherenceFrame
 ```
 **2チャンネル以上必要。** 全チャンネルペアのコヒーレンスを計算。
 
@@ -75,7 +75,7 @@ Welch 法による時間平均 PSD 推定。
     detrend: str = "constant",
     scaling: str = "spectrum",   # "spectrum" または "density"
     average: str = "mean"
-) -> SpectralFrame
+) -> CrossSpectralFrame
 ```
 クロスパワースペクトル密度。**2チャンネル以上必要。**
 
@@ -90,7 +90,7 @@ Welch 法による時間平均 PSD 推定。
     detrend: str = "constant",
     scaling: str = "spectrum",
     average: str = "mean"
-) -> SpectralFrame
+) -> TransferFunctionFrame
 ```
 周波数応答関数 H(f) = CSD(out, in) / PSD(in)。**2チャンネル以上必要。**
 

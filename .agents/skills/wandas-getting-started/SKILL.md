@@ -29,7 +29,8 @@ wandas は音声・振動信号解析のための Python ライブラリ。panda
 | フレーム | ドメイン | 生成元 |
 |---------|---------|--------|
 | `ChannelFrame` | 時間 | I/O, `from_numpy` |
-| `SpectralFrame` | 周波数 | `.fft()`, `.welch()`, `.coherence()`, `.csd()`, `.transfer_function()` |
+| `SpectralFrame` | 周波数 | `.fft()`, `.welch()` |
+| `CoherenceFrame` / `CrossSpectralFrame` / `TransferFunctionFrame` | 周波数（チャンネルの組） | `.coherence()` / `.csd()` / `.transfer_function()` |
 | `SpectrogramFrame` | 時間-周波数 | `.stft()` |
 | `NOctFrame` | オクターブ帯域 | `.noct_spectrum()` |
 | `RoughnessFrame` | 心理音響 | `.roughness_dw_spec()` |
@@ -75,8 +76,8 @@ import numpy as np
 import wandas as wd
 
 # 音圧信号（Pa 単位）— ch_units='Pa' で参照値 2e-5 が自動設定される
-amplitude = 2e-5 * 10**(80/20)  # 80 dB SPL の振幅
-signal_pa = amplitude * np.sin(2 * np.pi * 440 * np.linspace(0, 1, 16000))
+amplitude = 2e-5 * 10**(80/20) * np.sqrt(2)  # 80 dB SPL の正弦波（80 dB は実効値のレベル）
+signal_pa = amplitude * np.sin(2 * np.pi * 1000 * np.arange(16000) / 16000)
 
 frame = wd.from_numpy(
     data=signal_pa[np.newaxis, :],  # shape: (1, n_samples)
