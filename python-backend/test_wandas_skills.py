@@ -144,11 +144,12 @@ def test_the_report_kit_fills_values_from_the_files(tmp_path: Path, monkeypatch:
     monkeypatch.chdir(tmp_path)
     Path("results").mkdir()
     values = {"level": {"value": 69.55, "unit": "dB"}, "small": {"value": 0.041, "unit": ""}}
-    values["count"] = {"value": 71, "unit": "回"}
+    values |= {"count": {"value": 71, "unit": "回"}, "band": {"value": "125 Hz", "unit": ""}}
     Path("results/round_1.json").write_text(json.dumps(values), encoding="utf-8")
     fill = kit["fill"]
     assert fill("{round_1.level:0} {round_1.level:2} {round_1.small} {round_1.count}") == "70 dB 69.55 dB 0.041 71 回"
-    for wrong in ("{round_1.levle}", "{round_2.level}", "{round_1.level:.1f}"):
+    assert fill("{round_1.band}") == "125 Hz"
+    for wrong in ("{round_1.levle}", "{round_1.band:1}", "{round_2.level}", "{round_1.level:.1f}"):
         with pytest.raises((KeyError, FileNotFoundError, ValueError)):
             fill(wrong)
     kit["write"]([kit["text"]("# {round_1.count}"), kit["code"]("1 + 1")])

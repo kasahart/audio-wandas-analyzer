@@ -15,17 +15,23 @@ from pathlib import Path
 from uuid import uuid4
 
 RESULTS = Path("results")
+NOTEBOOK = Path("analysis_report.ipynb")
 PLACE = re.compile(r"\{(\w+)\.(\w+)(?::(\d+))?\}")
 
 
 def fill(text: str) -> str:
     """Puts values into the text: {round_1.lmax_a} is lmax_a of results/round_1.json, {round_1.lmax_a:2} with two
-    decimals. A name that no file holds stops here with a KeyError or FileNotFoundError."""
+    decimals. A value is a number, or a text put in as it is ("125 Hz"). A name that no file holds stops here with a
+    KeyError or FileNotFoundError."""
 
     def value(match: re.Match[str]) -> str:
         entry = json.loads((RESULTS / f"{match[1]}.json").read_text(encoding="utf-8"))[match[2]]
         number = entry["value"]
-        if match[3] is not None:
+        if isinstance(number, str) and match[3] is None:
+            shown = number
+        elif not isinstance(number, (int, float)):
+            raise ValueError(f"{match[0]} cannot be shown as a number: {number!r}")
+        elif match[3] is not None:
             shown = f"{number:.{int(match[3])}f}"
         elif isinstance(number, int):
             shown = str(number)
@@ -56,13 +62,13 @@ def code(source: str) -> dict:
     }
 
 
-def write(cells: list[dict], path: str = "analysis_report.ipynb") -> None:
+def write(cells: list[dict]) -> None:
     kernel = {"display_name": "Python 3", "language": "python", "name": "python3"}
     notebook = {"nbformat": 4, "nbformat_minor": 5, "metadata": {"kernelspec": kernel}, "cells": cells}
-    Path(path).write_text(json.dumps(notebook, ensure_ascii=False, indent=2), encoding="utf-8")
+    NOTEBOOK.write_text(json.dumps(notebook, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def run(path: str = "analysis_report.ipynb") -> None:
+def run() -> None:
     """Runs the notebook from its first cell without results/, then compares what it wrote with what the text shows.
     When it stops, results/ is as it was before: correct the cells or the text and build again."""
     shown = Path("results_in_text")
@@ -71,13 +77,16 @@ def run(path: str = "analysis_report.ipynb") -> None:
     RESULTS.rename(shown)
     try:
         subprocess.run(
-            [sys.executable, "-m", "nbconvert", "--to", "notebook", "--execute", "--inplace", path], check=True
+            [sys.executable, "-m", "nbconvert", "--to", "notebook", "--execute", "--inplace", str(NOTEBOOK)],
+            check=True,
         )
         for file in sorted(shown.glob("*.json")):
             again = RESULTS / file.name
             if not again.exists():
                 raise ValueError(f"no cell of the notebook writes {again}")
-            if json.loads(again.read_text(encoding="utf-8")) != json.loads(file.read_text(encoding="utf-8")):
+            # As text: a nan equals itself there.
+            made, was = (json.dumps(json.loads(one.read_text(encoding="utf-8"))) for one in (again, file))
+            if made != was:
                 raise ValueError(f"the notebook gives other values than the text shows: {again}")
     finally:
         shutil.rmtree(RESULTS, ignore_errors=True)
