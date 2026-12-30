@@ -24,7 +24,7 @@ test('beside the button that warns of the Python environment the words are said 
 test('what became of an opened file or an export is read clear of every button, with a hint shown too', async ({ page }) => {
     await openEntry(page, entry100Results()!);
     await expect(page.locator('body')).toHaveClass(/has-bottom-controls/u);
-    for (const width of [900, 1200, 1360, 1400, 2000]) {
+    for (const width of [900, 1200, 1360, 1400, 1479, 1480, 2000]) {
         await page.setViewportSize({ width, height: 900 });
         // (The host's line is the browser version's, staticFooter.ts; one bar only, as below it has a row of its own.)
         for (const [hint, host] of [['', false], ['Drag: zoom into the box', false], ...(width >= 1360 ? [['', true], ['Drag: zoom into the box', true]] as const : [])] as const) {

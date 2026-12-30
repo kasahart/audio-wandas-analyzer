@@ -1,3 +1,5 @@
+import { PICTURED_FROM_PX } from '../common/bottomStyles';
+
 /** The switch at the top. (A part of the page's one style sheet: panels/comparisonDocument.ts puts them in order.) */
 export function arrangeStyles(): string {
     return `
@@ -19,7 +21,7 @@ export function arrangeStyles(): string {
         .arrange-stops svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; }
         .arrange-note { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: max-content; max-width: min(420px, calc(100vw - 8px)); padding: 4px 10px; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); color: var(--text); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); font-size: 12px; white-space: normal; }
         .arrange-note[hidden] { display: none; }
-        @media (width < 1200px) { .arrange-stops > button { min-width: 56px; padding: 0 8px; } .arrange-stops svg { display: none; } .arrange-line { margin: 0 4px; } .arrange-head { margin-right: 2px; } }
+        @media (width < ${PICTURED_FROM_PX}px) { .arrange-stops > button { min-width: 56px; padding: 0 8px; } .arrange-stops svg { display: none; } .arrange-line { margin: 0 4px; } .arrange-head { margin-right: 2px; } }
         /* No room beside the file buttons: a row of its own over them; over the maximized table too. */
         @media (width < 840px) {
             .arrange-head { display: none; }

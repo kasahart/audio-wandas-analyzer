@@ -1,16 +1,19 @@
 import { BOTTOM_CONTROLS_HEIGHT_PX } from './bottomControls';
 
+/** From this width of page an arrangement's name has its picture; narrower, the words beside the switch need the room (arrangeStyles.ts). */
+export const PICTURED_FROM_PX = 1480;
+
 /**
  * On a wide page the bar of controls and the footer are one bar. (Not while the button that warns of the Python
  * environment is there: it takes the middle of the top row, where the words go.) The `:where` adds no weight.
  */
 const PAGE = 'body.has-bottom-controls:where(:not(:has(#selection-python-environment.is-warning)))';
 const ONE_BAR = `@media (width >= 1360px) {
-            ${PAGE} { --bottom-controls-height: 44px; --foot-height: 0px; --foot-room: 200px; }
+            ${PAGE} { --bottom-controls-height: 44px; --foot-height: 0px; --foot-room: 200px; --switch-room: 664px; }
             ${PAGE}:has(#app-footer [data-browser-about]) { --foot-room: 320px; }
             ${PAGE} .bottom-controls { padding-right: var(--foot-room); }
             ${PAGE} #app-footer { position: fixed; right: 0; bottom: 0; z-index: 62; width: calc(var(--foot-room) - 8px); height: 43px; overflow: visible; justify-content: flex-end; border-top: 0; background: transparent; }
-            ${PAGE} :is(#hint-footer, #task-status, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: 272px; right: 664px; height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: clip; overflow-clip-margin: content-box; pointer-events: none; }
+            ${PAGE} :is(#hint-footer, #task-status, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: 272px; right: var(--switch-room); height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: clip; overflow-clip-margin: content-box; pointer-events: none; }
             /* (With the list closed, its button leads the row.) */
             ${PAGE}:has(#directory-selection-layout.sidebar-collapsed):not(:has(.entry-screen.is-max:not([hidden]))) :is(#hint-footer, #task-status, #app-footer [data-browser-about-bar] > [role="status"]) { left: 348px; }
             /* "All is ready" is seen on the page: said to a screen reader alone. */
@@ -21,7 +24,9 @@ const ONE_BAR = `@media (width >= 1360px) {
             /* One of them and a hint at once: a line each, neither hides the other. */
             ${PAGE} #hint-footer:not(:empty):has(~ #task-status:not([hidden]), ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-tone="quiet"])) { height: 22px; padding: 5px 0 1px; white-space: nowrap; text-overflow: ellipsis; }
             ${PAGE} #hint-footer:not(:empty) ~ #task-status, ${PAGE} #hint-footer:not(:empty) ~ [data-browser-about-bar] > [role="status"]:not(:empty, [data-tone="quiet"]) { top: calc(var(--recording-bar-height) + 22px); height: 22px; padding: 1px 0 5px; white-space: nowrap; text-overflow: ellipsis; }
-        }`;
+        }
+        /* (From here the arrangements have their pictures too, and take more of the row.) */
+        @media (width >= ${PICTURED_FROM_PX}px) { ${PAGE} { --switch-room: 784px; } }`;
 
 /** The bar of controls and the footer. (A part of the page's one style sheet: panels/comparisonDocument.ts puts them in order.) */
 export function bottomStyles(): string {
