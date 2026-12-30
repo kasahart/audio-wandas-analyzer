@@ -16,6 +16,7 @@ from frames import analysis_spec as spec
 from services.analysis_engine import AnalysisEngine, file_content_id, file_version
 from services.analysis_service import AnalysisService
 from services.backend_errors import InputError, MemoryBudgetError, lasting_failure
+from services.cut_region import surroundings
 from services.recipe_builder import RecipeSource, spectrum_recipe
 from services.scan_service import scan_plans, welch_params
 from services.stage_combine import STORE, StageData
@@ -1362,10 +1363,18 @@ def test_a_pair_with_the_base_is_refused_before_either_recording_is_computed_whe
         service = AnalysisService(AnalysisEngine())
         return _scan(service, path, recipe=_with_channel(recipe, 1), stage="node-c", reference=reference)
 
-    refused = asked(3 * one - 1 if before else 2 * one - 1)
+    # Before the slice the pair takes both whole recordings: this one (`one`) and its base (`2 * one`). After it, the
+    # base is read from its start (the filter answers for longer than the guard there) to as far past the region, which
+    # ends a guard before this recording does, as its filter answers.
+    around = surroundings([("wandas.audio.highpass_filter", 2, {"cutoff": 20.0})], RATE)
+    assert around is not None
+    ends = 2 * RATE - round(spec.EDGE_GUARD_S * RATE)
+    needed = 3 * one if before else (ends + around) * scan_service.STEP_BYTES_PER_SAMPLE
+    assert one < needed, "the base's need is what refuses it, not this recording's"
+    refused = asked(needed - 1)
     assert (refused["ok"], refused.get("misfit"), len(computed)) == (False, "no-memory", 0 if before else 1), rule
     assert "failedStep" not in refused, rule
-    enough = asked(3 * one if before else 2 * one)
+    enough = asked(needed)
     assert enough["ok"], enough
 
 

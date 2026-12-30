@@ -4,9 +4,10 @@ import path from 'node:path';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { recipeSteps, TIME_SLICE } from '../shared/recipe/recipeSteps';
+import { placeOfNew, recipeSteps, TIME_SLICE, withoutSteps, withStep } from '../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
-import { INPUT_FRAME } from '../shared/recipe/recipeCatalog';
+import { catalogOperation, INPUT_FRAME } from '../shared/recipe/recipeCatalog';
+import { stepLabel } from '../webview/runtime/steps/stepLabels';
 import { stepMenuAt, stepMenuHtml, stepMenuKey, stepMenuListHtml, type StepMenuContext } from '../webview/runtime/steps/stepMenu';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
@@ -104,4 +105,20 @@ test('an earlier place is judged at its own sampling rate: noct_synthesis is not
     // The spectrum before it is at 16 kHz: noct_synthesis is greyed there with why, not offered as "goes in before".
     assert.deepEqual(ops(root, '[data-group="earlier"] [data-op="wandas.spectral.noct_synthesis"]'), []);
     assert.deepEqual(ops(root, '[data-group="off"] [data-op="wandas.spectral.noct_synthesis"]'), ['wandas.spectral.noct_synthesis']);
+});
+
+test('the menu says that a filter goes in before the region on screen; with a step between that it cannot pass, before that step (#1418)', () => {
+    const start = withoutSteps(entry, [recipeSteps(entry)[0].id]), [slice, welch] = recipeSteps(start);
+    const says = (recipe: RecipeDocument, after: string, chosen = false): string | null | undefined => {
+        const state = { recipe, sampleRate: 16000, regionRange: { start: 0.5, end: 1.5 } };
+        return parse(stepMenuListHtml(stepMenuAt(recipe, state, after, chosen), context({ recipe, state }))).querySelector('[data-op="wandas.audio.highpass_filter"] .step-menu-hint')?.textContent;
+    };
+    const region = strings.stepGoesBefore.replace('{step}', stepLabel(slice, strings, { regionRange: { start: 0.5, end: 1.5 } }));
+    assert.equal(says(start, welch.id), region);
+    assert.equal(says(start, slice.id), region);
+    assert.notEqual(says(start, slice.id, true), region, 'a place chosen after the region');
+    assert.equal(says(start, welch.id, true), region, 'the spectrum takes no filter after it: the menu moves it, before the region');
+    const { recipe, id } = withStep(start, slice.id, catalogOperation('wandas.audio.normalize')!);
+    assert.equal(placeOfNew(recipe, 'wandas.audio.highpass_filter', id), id);
+    assert.notEqual(says(recipe, id), region);
 });

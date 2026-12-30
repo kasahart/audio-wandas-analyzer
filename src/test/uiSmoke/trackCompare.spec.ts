@@ -635,7 +635,7 @@ test('the comparison\'s step bar grows the chain with ＋, offers only what take
     await bar.locator('[data-step-menu-filter]').press('Escape');
     // The whole file is no region: no region chip.
     await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', STR.stepAWeighting, 'fft']);
-    await expect.poll(lastRecipe).toEqual(['get_channel', 'highpass_filter', 'time_slice', 'a_weighting', 'fft']);
+    await expect.poll(lastRecipe).toEqual(['get_channel', 'highpass_filter', 'a_weighting', 'time_slice', 'fft']);
     await answer(page);
     // The base group (98 recordings, ungrouped) is scanned once asked.
     await page.locator('[data-action="stage-base-scan"]').click();
@@ -1670,7 +1670,7 @@ test('a recording of the folder that is not compared, too short or at another ra
     await pressStepTool(bar.locator('[data-step-id="node-0"]'), 'step-insert');
     await bar.locator('.step-menu-item[data-op="wandas.audio.lowpass_filter"]').click();
     await bar.locator('[data-step-hold="node-2"]').click();
-    await expect.poll(ran).toEqual(['get_channel', 'highpass_filter', 'time_slice', 'lowpass_filter', 'welch']);
+    await expect.poll(ran).toEqual(['get_channel', 'highpass_filter', 'lowpass_filter', 'time_slice', 'welch']);
     await expect(bar.locator('.step-chip.is-invalid')).toHaveCount(0);
 });
 
