@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
+import { conditionKey } from '../shared/dataset/conditions';
 import { datasetRows, fileOfKey, type DatasetRow, type GroupId } from '../shared/dataset/datasetTable';
 import { channelOfRow, createEntryBase, type EntryBase } from '../webview/runtime/entry/entryBase';
 import { regionCells } from '../webview/runtime/common/reportRow';
@@ -9,7 +10,7 @@ import { countedSet } from '../webview/runtime/common/figureModel';
 const strings = getStrings('en');
 
 /** Six recordings of two lines (a CSV column); run6 is of two channels, the others of one. */
-function table(options: { slots: (string | null)[]; group?: GroupId; baseGroup?: string | null; pool?: (row: DatasetRow) => boolean; narrowedBy?: string[] }): { base: EntryBase; rows: DatasetRow[]; key(name: string, ch?: number): string } {
+function table(options: { slots: (string | null)[]; group?: GroupId; baseGroup?: string | null; baseOwn?: boolean; conditions?: boolean; pool?: (row: DatasetRow) => boolean; narrowedBy?: string[] }): { base: EntryBase; rows: DatasetRow[]; key(name: string, ch?: number): string } {
     const paths = [1, 2, 3, 4, 5, 6].map(n => `/d/run${n}.wav`);
     const attributes = new Map(paths.map((path, index) => [path, { line: index < 3 ? 'L1' : 'L2' }]));
     const rows = datasetRows(paths, '/d', attributes, new Map(paths.map(path => [path, path.endsWith('run6.wav') ? 2 : 1])));
@@ -18,7 +19,7 @@ function table(options: { slots: (string | null)[]; group?: GroupId; baseGroup?:
     const rowOf = (found: string | null): DatasetRow | undefined => rows.find(row => row.key === found);
     const base = createEntryBase({
         strings, slots: () => slots, rows: () => rows, rowOf, pool: () => rows.filter(options.pool ?? (() => true)),
-        group: () => options.group ?? 'none', baseGroup: () => options.baseGroup ?? null, narrowedBy: () => options.narrowedBy ?? [],
+        group: () => options.group ?? 'none', baseGroup: () => options.baseGroup ?? null, baseOwn: () => !!options.baseOwn, listsConditions: () => !!options.conditions, narrowedBy: () => options.narrowedBy ?? [],
         groupLabel: id => id.replace(/^csv:/, ''), rowName: found => { const row = rowOf(found)!; return (row.channels ?? 1) > 1 ? `${row.name} ch${row.ch}` : row.name; },
         fileName: path => path.slice(path.lastIndexOf('/') + 1),
     });
@@ -107,4 +108,20 @@ test('only the entry base builds a base group: no screen, file or report makes i
             assert.ok(!text.includes(call) || places.includes(name), `${name} calls ${call}: a base is resolved only in entryBase.ts`);
         }
     }
+});
+
+test('listed by condition the base is asked for and none is taken unasked; not listed so, it is as before', () => {
+    const rule = 'Rule: a base nobody chose is not drawn while conditions are listed (docs/design-spec.md D11). Fix: undecided() in src/webview/runtime/entry/entryBase.ts';
+    const of = (over: Partial<Parameters<typeof table>[0]>) => table({ slots: [null, 'run4', null, null], group: 'csv:line', conditions: true, ...over }).base;
+    const asked = of({});
+    assert.deepEqual([asked.asked(), asked.groupName(), asked.text(), asked.resolve('/d/run4.wav').members, asked.resolve('/d/run4.wav').definition.kind], [true, null, '', [], 'none'], rule);
+    // Its own condition's median is one of the answers; so is a condition by name, and a recording.
+    assert.deepEqual([of({ baseOwn: true }).asked(), of({ baseOwn: true }).groupName()], [false, 'L2']);
+    assert.deepEqual([of({ baseGroup: 'L1' }).asked(), of({ baseGroup: 'L1' }).text()], [false, 'Base group L1']);
+    assert.equal(of({ slots: ['run1', 'run4', null, null] }).asked(), false);
+    assert.equal(of({ conditions: false }).asked(), false);
+    // A condition against a condition: the base is all of its recordings but one compared by itself, as for a recording, so that every compared line has one base.
+    const against = (slot: string | null): string[] => of({ slots: [null, slot, null, null], baseGroup: 'L1' }).resolve(conditionKey('csv:line', 'L2')).members;
+    assert.deepEqual(against(null), ['/d/run1.wav', '/d/run2.wav', '/d/run3.wav']);
+    assert.deepEqual(against('run1'), ['/d/run2.wav', '/d/run3.wav']);
 });

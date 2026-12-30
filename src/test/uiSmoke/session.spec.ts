@@ -1,7 +1,7 @@
 import { expect, settled, test, type Page } from './canvasAudit';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { getStrings } from '../../shared/i18n/strings';
-import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { entry100Metadata, entry100Results, openConditions, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 
 /**
  * The entry table's session survives a reload: what the user chose is saved to the host a moment after each
@@ -55,14 +55,14 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
     await page.locator('[data-entry-fvalue="1"]').uncheck();
     await page.locator('[data-action="entry-fok"]').click();
     await page.locator('[data-action="entry-base"]').selectOption('group:1500');
-    const rows = page.locator('[data-entry-rows] tr.entry-row');
+    await openConditions(page);
+    const rows = page.locator('[data-entry-rows] tr.entry-row:not(.is-condition)');
     const [first, second] = [await rows.nth(0).getAttribute('data-key'), await rows.nth(1).getAttribute('data-key')];
+    await rows.first().locator('.entry-nm').click();
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('m');
     await page.locator('[data-entry-memo-text]').fill('ベアリングかも');
     await page.keyboard.press('Escape');
-    await page.locator('[data-entry-table]').focus();
-    await page.keyboard.press('1');
     await rows.nth(1).hover();
     await rows.nth(1).locator('[data-action="entry-row-exclude"]').click();
     // A region set meanwhile is not the folder's: it is not saved, and the folder opens again on the whole recordings (D20).

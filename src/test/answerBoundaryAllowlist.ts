@@ -73,6 +73,12 @@ export const NOT_ANSWERS: Record<string, Listed> = {
 
     // ── The user's choices and the files open ──
     'src/webview/runtime/entry/rowNotes.ts#excluded': notAnswer('rows the user took off'),
+    'src/webview/runtime/compare/comparedSets.ts#byLine': notAnswer('the recordings of each condition compared, by its line, made for one paint'),
+    'src/webview/runtime/compare/comparedSets.ts#unread': notAnswer('the conditions\' recordings whose file could not be read, made for one paint'),
+    'src/webview/runtime/entry/entryLines.ts#open': notAnswer('which conditions of the table are opened to their recordings'),
+    'src/webview/runtime/entry/entryLines.ts#seen': notAnswer('which conditions the table has listed before: one new to it is opened'),
+    'src/webview/runtime/entry/entryLines.ts#kept': notAnswer('a condition as a line of the table, by its key, made again when the rows or the filters are'),
+    'src/webview/runtime/entry/entryLines.ts#of': notAnswer('the recordings of each condition of the pool as it is, made again when that is another'),
     'src/webview/runtime/entry/entryRuntime.ts#excluded': notAnswer('no row: the list of the rows taken off leaves none of them out'),
     'src/webview/runtime/entry/rowNotes.ts#memo': notAnswer('the user\'s memo per row'),
     'src/webview/runtime/entry/entryRuntime.ts#byKey': notAnswer('the table\'s rows by key, made again when the rows are'),
@@ -164,6 +170,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/shared/recipe/recipeSteps.ts#NEEDS_TWO_CHANNELS': notAnswer('a constant: steps that need two channels'),
     'src/shared/recipe/recipeSteps.ts#PAIRED_ON_ADD': notAnswer('a constant: steps paired when added'),
     'src/shared/recipe/recipeSteps.ts#SLOT_REFERABLE': notAnswer('a constant: steps a slot may refer to'),
+    'src/shared/recipe/recipeSteps.ts#FILTERS_BEFORE_REGION': notAnswer('a constant: the filters put before the region\'s cut'),
     'src/shared/recipe/recipeSteps.ts#ONE_CHANNEL': notAnswer('a constant: one-channel steps'),
     'src/shared/recipe/recipeSteps.ts#PAIRWISE_FRAMES': notAnswer('a constant: pairwise Frame kinds'),
     'src/shared/recipe/recipeSteps.ts#MENU_HIDDEN': notAnswer('a constant: steps not offered in the menu'),

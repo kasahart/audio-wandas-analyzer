@@ -3,9 +3,9 @@
  * region by state/comparison.ts), and are drawn and played by as places on the time span the tracks have now: the view's
  * loop is the region as far as that span has it, or for a while a trigger's event listened to.
  */
+import { isCondition } from '../../../shared/dataset/conditions';
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import type { ComparisonState } from '../../state/comparison';
-import { slotFiles } from '../common/entrySlots';
 import type { LoopRegion, TimelineSpan, TrackId } from '../common/types';
 import type { LaneViewState } from './laneViewState';
 
@@ -16,6 +16,8 @@ export interface RegionInViewDeps {
     comparison: Pick<ComparisonState, 'region' | 'setRegion' | 'onRegionSet' | 'slots'>;
     tracks: { globalSpan(): TimelineSpan; activeIds(): readonly TrackId[]; require(id: TrackId): RegionTrack };
     recordOf(filePath: string): RegionTrack | null | undefined;
+    /** A condition's recordings, with their lengths as their headers say (none: not known); they need not be tracks. */
+    membersOf(condition: string): ReadonlyArray<{ key: string; read: boolean; seconds?: number }>;
     /** The view's loop was set from the region. */
     shown(): void;
 }
@@ -79,22 +81,25 @@ export function createRegionInView(deps: RegionInViewDeps) {
         show();
     }
     /**
-     * The part of the region the comparison is computed over: as far as the recording compared now has it, else
-     * the first compared that does;
+     * The part of the region the comparison is computed over: as far as the recording compared now has it (a condition:
+     * as far as any of its recordings has), else the first compared that does;
      * a recording it does not reach gives way to the next it does. None reached: the region itself, which the scan refuses
      * with its reason.
      */
     function reached(region: LoopRegion, compared: string | null): LoopRegion {
-        const slotted = slotFiles(comparison.slots());
         const visible = (record: RegionTrack | null | undefined) => (record && !record.runtime.hidden && !record.result.error ? record : null);
-        const shown = (path: string | null | undefined) => (path ? visible(deps.recordOf(path)) : null);
-        const part = (record: RegionTrack | null): LoopRegion | null => {
-            const own = record && { start: Math.max(region.start, record.runtime.offsetSeconds), end: Math.min(region.end, record.runtime.offsetSeconds + record.result.durationSeconds) };
-            return own && own.end > own.start ? own : null;
+        const has = (record: RegionTrack | null): LoopRegion[] => (record ? [{ start: record.runtime.offsetSeconds, end: record.runtime.offsetSeconds + record.result.durationSeconds }] : []);
+        const lineHas = (line: string): LoopRegion[] => (!isCondition(line) ? has(visible(deps.recordOf(fileOfKey(line)))) : deps.membersOf(line).filter(member => member.read).map(member => {
+            const start = deps.recordOf(fileOfKey(member.key))?.runtime.offsetSeconds ?? 0;
+            return { start, end: start + (member.seconds ?? Infinity) };
+        }));
+        const part = (spans: readonly LoopRegion[]): LoopRegion | null => {
+            const own = { start: Math.max(region.start, Math.min(...spans.map(span => span.start))), end: Math.min(region.end, Math.max(...spans.map(span => span.end))) };
+            return own.end > own.start ? own : null;
         };
         // (The first that has it ends the search: this is asked for every picture.)
-        for (const path of [compared && fileOfKey(compared), ...slotted.slice(1)]) { const own = part(shown(path)); if (own) return own; }
-        for (const id of tracks.activeIds()) { const own = part(visible(tracks.require(id))); if (own) return own; }
+        for (const line of [compared, ...comparison.slots().slice(1)]) { const own = line ? part(lineHas(line)) : null; if (own) return own; }
+        for (const id of tracks.activeIds()) { const own = part(has(visible(tracks.require(id)))); if (own) return own; }
         return region;
     }
 

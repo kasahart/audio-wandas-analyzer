@@ -2,6 +2,7 @@
  * The comparison written as a report folder: what it is of (the recordings, their bases, the region, the chain, the
  * memos) is taken at the click, the figure's files as their exports come. The folder itself is compareReport.ts's.
  */
+import { isCondition } from '../../../shared/dataset/conditions';
 import { eventsKey, excludedList } from '../../../shared/recipe/eventExclusion';
 import { openedRecipe } from '../../../shared/recipe/recipeOpen';
 import { activeSlotReferenced, endsInEvents, recipeNodes, recipeSteps } from '../../../shared/recipe/recipeSteps';
@@ -18,6 +19,8 @@ export interface ComparisonReportDeps {
     comparison: Pick<ComparisonState, 'slots'>;
     /** The table's words of the recordings, and its Recipe. */
     entry: ReportRows & {
+        /** A condition's recordings, by their rows' keys. */
+        members(condition: string): ReadonlyArray<{ key: string }>;
         compareData(): { recipe?: RecipeDocument | null };
         selection(): ReportInput['selection'];
     };
@@ -41,9 +44,10 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
         // The slots as their rows (#1027): two channels of one file are two compared rows, as they are two lines.
         const slots = [...deps.comparison.slots()];
         // (Words of the table, a few: the recording's name, memo, channel and base.)
-        const rows = slots.filter((path): path is string => !!path).map(path => ({ path, row: deps.entry.reportRow(path, shown.groupBase, shown.compared) }));
+        const conditions = new Map(slots.flatMap(key => (key && isCondition(key) ? [[key, { name: deps.entry.reportRow(key).label, members: deps.entry.members(key).map(member => member.key) }] as const] : [])));
+        const rows = slots.flatMap(key => (key ? conditions.get(key)?.members ?? [key] : [])).map(path => ({ path, row: deps.entry.reportRow(path, shown.groupBase, shown.compared) }));
         return {
-            slots, region, recipe: runs ?? deps.runRecipe() ?? data.recipe ?? null, recipeName: strings.stepRecipeName, now: new Date(),
+            slots, conditions, region, recipe: runs ?? deps.runRecipe() ?? data.recipe ?? null, recipeName: strings.stepRecipeName, now: new Date(),
             columns: [...deps.entry.conditionColumns()], row: (path: string) => rows.find(item => item.path === path)?.row ?? deps.entry.reportRow(path, shown.groupBase, shown.compared), selection: deps.entry.selection(),
             slotReference: activeSlotReferenced(data.recipe), stage: shown.stage, excluded: excludedList(data.recipe).filter(item => shown.eventsOut.has(eventsKey(item.trigger, item.path, item.channel, item.part))),
             offsets: deps.offsets(slots, shown.groupBase),

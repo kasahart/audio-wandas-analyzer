@@ -8,7 +8,8 @@ import { spacingDecimals } from '../../../shared/utils/numberText';
 
 /** What a base is, in the table's words (the report's 基準の定義 and 定義.json). */
 export interface BaseDefinition {
-    kind: 'file' | 'group';
+    /** `none`: no base was chosen. */
+    kind: 'file' | 'group' | 'none';
     /** The slot-0 recording ("name ch2"), for a file base. */
     file?: string;
     /** The grouping column and the group's value, for a group base ('' when not grouped). */

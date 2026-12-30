@@ -8,6 +8,8 @@ export function emptyStyles(narrow: number): string {
             flex-direction: column; gap: 12px; color: var(--muted); font-size: 14px;
         }
         #empty-state.is-visible { display: flex; }
+        /* (Conditions compared have no tracks: the figure is what there is.) */
+        body.is-stage-view #empty-state { display: none; }
         /* The samples are the way to start for a visitor with no audio: a button of the prompt's size, not a toolbar one. */
         #empty-state .sample-sets { width: min(820px, 92%); margin: 6px auto 4px; }
         #empty-state #sample-sets-heading { margin: 0 0 8px; }

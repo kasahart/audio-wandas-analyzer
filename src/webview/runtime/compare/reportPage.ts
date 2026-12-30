@@ -60,7 +60,7 @@ export interface ReportPageInput {
     /** The conditions' headings: two may be of one name, so a recording's cells go by place. */
     columns: readonly string[];
     /** The compared recordings by slot, each with its base in words. */
-    recordings: ReadonlyArray<{ slot: number; name: string; cells: readonly string[]; base: string; offsetS: number; memo: string }>;
+    recordings: ReadonlyArray<{ slot: number; /** The condition it is compared as one of. */ condition?: string; name: string; cells: readonly string[]; base: string; offsetS: number; memo: string }>;
     /** Whether any recording stands at a time offset. */
     offsets: boolean;
     /** The region's start and end (s), as the report's CSV writes them; null: the whole recordings. */
@@ -107,7 +107,7 @@ export function reportPageHtml(input: ReportPageInput, strings: ReportPageString
     const heading = result.said.map(piece => (piece.color ? `<b style="border-color:${text(piece.color)}">${text(piece.text)}</b>` : text(piece.text))).join('') || text(said);
     const row = (cells: readonly string[], tag = 'td'): string => `<tr>${cells.map(cell => `<${tag}>${text(cell)}</${tag}>`).join('')}</tr>`;
     const recordings = row(['', strings.entryColFile, ...input.columns, strings.entryBase, ...(input.offsets ? [strings.reportOffset] : []), strings.reportMemo], 'th')
-        + input.recordings.map(item => row([roleName(item.slot, strings), item.name, ...input.columns.map((_, index) => item.cells[index] ?? ''), item.base, ...(input.offsets ? [String(item.offsetS)] : []), item.memo])).join('');
+        + input.recordings.map(item => row([`${roleName(item.slot, strings)}${item.condition === undefined ? '' : ` · ${item.condition}`}`, item.name, ...input.columns.map((_, index) => item.cells[index] ?? ''), item.base, ...(input.offsets ? [String(item.offsetS)] : []), item.memo])).join('');
     const calibration = result.calibrated === null ? '' : result.calibrated ? strings.reportPageCalibrated : strings.stageConclusionUncalibrated;
     const facts: Array<[string, string]> = [
         [strings.stepRegion, `${input.region ? `${input.region[0]}–${input.region[1]} s` : strings.stepAll} · ${fillTemplate(strings.reportPageEnds, { ends: SKIPPED_ENDS_S })}`],

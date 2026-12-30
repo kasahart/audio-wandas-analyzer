@@ -7,7 +7,7 @@ import { expect, test, type Page } from './canvasAudit';
 import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 import { openStaticPage, tinyWav } from './staticPage';
-import { ADD_MENU, pressInMenu, showView } from './viewSwitch';
+import { ADD_MENU, pressInMenu, setCondition, showView } from './viewSwitch';
 
 /**
  * The findings of a folder (#1412, src/webview/runtime/findings/): shown one at a time with their place marked on the
@@ -148,7 +148,7 @@ test('a finding whose steps pick the second channel is compared on that channel'
         test.skip(!written.out, `no Python backend: ${written.error}`);
         // The first channels are the same sound; the second ones differ by 12 dB at 1200 Hz.
         const [base, differs] = ['base.wav', 'differs.wav'].map(name => path.join(folder, name));
-        const pair = [['two-base.wav', base], ['two-differs.wav', differs]].map(([name, second]) => { const file = path.join(folder, name); writeFileSync(file, twoChannels(base, second)); return file; });
+        const pair = [['one_base.wav', base], ['two_differs.wav', differs]].map(([name, second]) => { const file = path.join(folder, name); writeFileSync(file, twoChannels(base, second)); return file; });
         const recipe = JSON.parse(readFileSync(path.join(repoRoot, 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
         backend = new RealBackend();
         const files: ScannedFile[] = [];
@@ -156,7 +156,7 @@ test('a finding whose steps pick the second channel is compared on that channel'
         await page.setViewportSize({ width: 1400, height: 900 });
         await openEntry(page, files, { language: 'en', recipe });
         const stop = await bridgeComparison(page, backend, recipe);
-        const about = { recording: 'two-differs.wav', base: 'two-base.wav', frequencyHz: 1200, differenceDb: -12 };
+        const about = { recording: 'two_differs.wav', base: 'one_base.wav', frequencyHz: 1200, differenceDb: -12 };
         const file = fileOf([{ ...about, id: 'second', text: 'on the second channel', recipe: withChannel(recipe, 2) }, { ...about, id: 'none', text: 'on no channel named', recipe }]);
         await page.evaluate(data => { window.postMessage(data, '*'); }, { type: 'findings', file, folder, verdictsGo: 'file' });
         await page.locator('.findings-button').click();
@@ -165,6 +165,19 @@ test('a finding whose steps pick the second channel is compared on that channel'
         // Steps that take every channel are not what one channel's figures show: the two numbers are not held against each other.
         await press(page, 'finding-next');
         await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen [+−]?0\.0 dB $/, { timeout: 60_000 });
+        // A condition compared beside them (its recordings' mean) is no one recording: the figures' Δ is not the finding's.
+        await expect(page.locator('.finding-band').first()).toBeVisible();
+        await setCondition(page, 'entry-group', 'prefix');
+        await page.locator('[data-entry-rows] tr.is-condition').nth(1).locator('[data-action="entry-row-track"]').click();
+        await page.locator('.track-stage').click({ position: { x: 3, y: 3 } });
+        await page.keyboard.press('2');
+        await expect(page.locator('.track-stage')).toHaveAttribute('data-compared', '2');
+        // (Its own figure first: while it is drawn there is no mark in either case.)
+        await expect.poll(() => page.locator('[data-stage-figure] canvas[data-figure]').evaluate(element => { const seen = (element as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean; lanes: Array<{ lines: unknown[] }> } }).__figureInspect(); return !seen.waiting && seen.lanes[0]?.lines.length; }), { timeout: 60_000 }).toBe(3);
+        await expect(page.locator('.finding-band'), 'the finding is not of a condition').toHaveCount(0, { timeout: 30_000 });
+        await expect(strip(page).locator('[data-finding-mark]')).toHaveText('');
+        await page.keyboard.press('1');
+        await expect(page.locator('.finding-band').first()).toBeVisible({ timeout: 30_000 });
         await stop();
     } finally { backend?.close(); rmSync(folder, { recursive: true, force: true }); }
 });

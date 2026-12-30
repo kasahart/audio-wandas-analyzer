@@ -345,7 +345,7 @@ test('a column not on screen filters through ＋, a name search keeps 1500rpm, �
     await filterBy(page, 'name');
     await page.locator('[data-entry-fsearch]').fill('1500rpm');
     await page.locator('[data-action="entry-fok"]').click();
-    const names = await page.locator('[data-entry-rows] .entry-nm').allTextContents();
+    const names = await page.locator('[data-entry-rows] tr:not(.is-condition) .entry-nm').allTextContents();
     expect(names.length).toBeGreaterThan(0);
     expect(names.every(name => name.includes('1500rpm'))).toBe(true);
     await page.locator('[data-action="entry-fchip-clear"]').click();
@@ -469,6 +469,14 @@ test('a row\'s tools: its slot, a memo kept on Esc, and taken out then put back 
     expect(await order(), 'Rule: Sort orders the rows it stands over. Fix: rebuild in src/webview/runtime/entry/entryRuntime.ts').toEqual([...up].reverse());
 });
 
+/** Twenty seconds of silence (8 kHz, 8 bits): still playing when a test looks. */
+const SILENCE = ((): string => {
+    const head = Buffer.alloc(44), size = 20 * 8000;
+    head.write('RIFF', 0); head.writeUInt32LE(36 + size, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
+    head.writeUInt32LE(8000, 24); head.writeUInt32LE(8000, 28); head.writeUInt16LE(1, 32); head.writeUInt16LE(8, 34); head.write('data', 36); head.writeUInt32LE(size, 40);
+    return `data:audio/wav;base64,${Buffer.concat([head, Buffer.alloc(size, 128)]).toString('base64')}`;
+})();
+
 test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys on a button stay that button\'s (I8)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!);
@@ -477,13 +485,16 @@ test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys 
     await page.keyboard.press('ArrowDown');
     const second = (await snapshot(page))?.focused as string;
     expect(second).not.toBe(first);
-    // The keys at rest on it, it is compared (and so a track); Space only plays (R1): its sound comes with its picture.
+    // The keys at rest on it, it is compared (and so a track); Space only plays (R1).
     await expect.poll(async () => (await snapshot(page))?.slots).toEqual([null, second, null, null]);
     const asked = async (): Promise<number> => (await posted(page)).filter(message => message.type === 'analyze-selected-files').length;
-    const tiles = async (): Promise<Array<string | undefined>> => (await posted(page) as unknown as Array<{ type: string; file?: string }>).filter(message => message.type === 'tile').map(message => message.file);
-    const before = await asked(), drawn = (await tiles()).length;
+    const before = await asked(), sound = page.locator('audio[data-tiles-sound]'), file = second.replace(/#ch\d+$/, '');
     await page.keyboard.press(' ');
-    await expect.poll(async () => (await tiles()).slice(drawn)).toContain(second.replace(/#ch\d+$/, ''));
+    // Its sound's address comes with the answer to its picture, asked for by Space or before it, as it was compared (#1421): given only now, it is played.
+    const picture = async (): Promise<string | undefined> => (await posted(page) as unknown as Array<{ type: string; file?: string; requestId: string }>).filter(message => message.type === 'tile' && message.file === file).at(-1)?.requestId;
+    await expect.poll(picture).toBeTruthy();
+    await page.evaluate(reply => window.postMessage(reply, '*'), { type: 'tile-result', requestId: await picture(), error: 'no picture', audio: `${SILENCE}#second` });
+    await expect(sound, 'Rule: Space plays the row the keys are on. Fix: tracks/pressedPlay.ts listed()').toHaveAttribute('src', /#second$/);
     expect(await asked()).toBe(before);
     await page.keyboard.press('1');
     expect((await snapshot(page))?.slots).toEqual([null, second, null, null]);

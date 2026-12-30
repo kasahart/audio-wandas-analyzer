@@ -5,6 +5,7 @@ import { channelOfRecipe } from '../../../shared/recipe/channelSelection';
 import { openedRecipe } from '../../../shared/recipe/recipeOpen';
 import type { ComparisonState } from '../../state/comparison';
 import type { StepsState } from '../../state/steps';
+import { isCondition } from '../../../shared/dataset/conditions';
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import { eventTarget } from '../common/domAdapter';
 import { slotFiles } from '../common/entrySlots';
@@ -86,7 +87,9 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
         fileAt: path => deps.entryScreen().recordingAt(path)?.filePath ?? null,
         compared() {
             // (The recording compared now, whose Δ the figures say: another slot's may be tapped or held.)
-            const [base, first] = slotFiles(deps.comparison.slots()), now = deps.stageMode()?.playTarget(), recording = now ? fileOfKey(now) : first;
+            const slots = deps.comparison.slots(), [base, first] = slotFiles(slots), now = deps.stageMode()?.playTarget();
+            // (None to play: not drawn yet, or a condition is compared, which is no one recording.)
+            const recording = now ? fileOfKey(now) : slots.some(key => key && isCondition(key)) ? null : first;
             return deps.compareShown() && base && recording && !deps.comparison.groupBase() ? { base, recording } : null;
         },
         compare(base, recording, recipe, name) {

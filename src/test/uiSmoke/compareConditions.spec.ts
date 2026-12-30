@@ -1,0 +1,251 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { conditionKey } from '../../shared/dataset/conditions';
+import { getStrings } from '../../shared/i18n/strings';
+import { expect, settled, test, type Page } from './canvasAudit';
+import { answerProbe, backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { bridgeComparison, RealBackend } from './realBackend';
+import { setCondition, showView } from './viewSwitch';
+
+/**
+ * A condition (several recordings of one folder, one value of a table's column, one beginning of the file name) is
+ * chosen, compared and measured as one (docs/design-spec.md D11). Three designs through the REAL backend: the original,
+ * plan A at half its amplitude in every recording, and plan B at a quarter: the means are 6.02 and 12.04 dB lower.
+ */
+const RATE = 8000, SECONDS = 1.5, STR = getStrings('en');
+const repoRoot = path.resolve(__dirname, '..', '..', '..');
+const DESIGNS = { orig: { gain: 1, count: 5 }, planA: { gain: 0.5, count: 5 }, planB: { gain: 0.25, count: 3 } } as const;
+let backend: RealBackend | undefined;
+let folder = '';
+let files: ScannedFile[] | undefined;
+let recipe: Record<string, unknown> = {};
+let fixtureError = '';
+
+/** Mono 32-bit float: a recording at half the amplitude is exactly that. */
+function wav(samples: Float32Array): Buffer {
+    const data = Buffer.from(samples.buffer), head = Buffer.alloc(44);
+    head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8); head.writeUInt32LE(16, 16);
+    head.writeUInt16LE(3, 20); head.writeUInt16LE(1, 22); head.writeUInt32LE(RATE, 24); head.writeUInt32LE(RATE * 4, 28); head.writeUInt16LE(4, 32); head.writeUInt16LE(32, 34);
+    head.write('data', 36); head.writeUInt32LE(data.length, 40);
+    return Buffer.concat([head, data]);
+}
+
+test.beforeAll(async () => {
+    folder = mkdtempSync(path.join(tmpdir(), 'compare-conditions-ui-'));
+    recipe = JSON.parse(readFileSync(path.join(repoRoot, 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as Record<string, unknown>;
+    try {
+        backend = new RealBackend();
+        const scanned: ScannedFile[] = [];
+        for (const [design, { gain, count }] of Object.entries(DESIGNS)) for (let take = 1; take <= count; take++) {
+            let seed = 1000 + take;
+            const random = (): number => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648 - 0.5; };
+            mkdirSync(path.join(folder, design), { recursive: true });
+            const filePath = path.join(folder, design, `${design}_${take}.wav`);
+            writeFileSync(filePath, wav(Float32Array.from({ length: RATE * SECONDS }, () => gain * (1 + take / 20) * 0.5 * random())));
+            scanned.push({ filePath, result: await backend.request({ cmd: 'scan', filePath, recipe, stage: String(recipe.output) }) });
+        }
+        files = scanned;
+    } catch (error) {
+        fixtureError = error instanceof Error ? error.message : String(error);
+    }
+});
+test.afterAll(() => {
+    backend?.close();
+    if (folder) rmSync(folder, { recursive: true, force: true });
+});
+test.beforeEach(() => {
+    if (!files && backendRequired()) throw new Error(`the Python backend is required here (AWA_REQUIRE_BACKEND, or the repo's .venv) but the recordings could not be analysed: ${fixtureError}`);
+    test.skip(!files, `no Python backend with wandas for the recordings: ${fixtureError}`);
+});
+
+const FIX = 'Fix: src/webview/runtime/entry/entryLines.ts, entryCompared.ts';
+const RULE = `Rule: a condition is chosen as a recording is (docs/design-spec.md D11). ${FIX}`;
+const csv = (): { name: string; text: string } => ({ name: 'plans.csv', text: ['audio_file,plan,load', ...files!.map(({ filePath }, at) => `${path.basename(filePath)},${path.basename(path.dirname(filePath))},${at % 2 ? 'low' : 'high'}`)].join('\n') });
+const plan = (name: string): string => conditionKey('csv:plan', name);
+const conditions = (page: Page) => page.locator('[data-entry-rows] tr.is-condition');
+const recordings = (page: Page) => page.locator('[data-entry-rows] tr.entry-row:not(.is-condition)');
+const posted = <T>(page: Page, type: string): Promise<T[]> => page.evaluate(wanted => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages.filter(message => message.type === wanted), type) as Promise<T[]>;
+const slots = (page: Page): Promise<Array<string | null>> => page.evaluate(() => {
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: 'entry-snapshot', actions: [] } }));
+    const messages = (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; renderedUi: { entry: { slots: Array<string | null> } } }> }).__uiSmokePostedMessages;
+    return messages.filter(message => message.type === 'comparison-panel-test-snapshot').at(-1)!.renderedUi.entry.slots;
+});
+/** The distribution's groups, as its Figure drew them: each with how many recordings. */
+const counted = (page: Page): Promise<Array<[string, number]>> => page.evaluate(() => {
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: 'entry-snapshot', actions: [] } }));
+    const messages = (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; renderedUi: { entry: { dist: { groups: Array<{ name: string; n: number }> } | null } } }> }).__uiSmokePostedMessages;
+    return (messages.filter(message => message.type === 'comparison-panel-test-snapshot').at(-1)!.renderedUi.entry.dist?.groups ?? []).map(group => [group.name, group.n]);
+});
+/** Grouped by plan, by hand: its conditions are listed closed. */
+async function open(page: Page): Promise<void> {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openEntry(page, files!, { recipe });
+    await pickCsv(page, csv().name, csv().text);
+    await setCondition(page, 'entry-group', 'none');
+    await setCondition(page, 'entry-group', 'csv:plan');
+    await expect(conditions(page)).toHaveCount(3);
+}
+
+interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: string; frame: { left: number; top: number; width: number; height: number }; range: { x: [number, number]; y: [number, number] } | null; lines: Array<{ id: string; points: Array<[number, number] | null> }> }> }
+const seen = (page: Page): Promise<Seen> => page.locator('[data-stage-figure] canvas[data-figure]').evaluate(element => (element as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
+/** A line's mean level over the middle of the axis, in the axis's unit. */
+async function level(page: Page, line: string): Promise<number> {
+    const [lane] = (await seen(page)).lanes, [low, high] = lane.range!.y, { left, top, width, height } = lane.frame;
+    const points = (lane.lines.find(item => item.id === line)?.points ?? []).filter((point): point is [number, number] => !!point && point[0] > left + width * 0.2 && point[0] < left + width * 0.8);
+    return points.reduce((sum, [, y]) => sum + high - (y - top) / height * (high - low), 0) / points.length;
+}
+const compared = async (page: Page): Promise<void> => {
+    await settled(page);
+    await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.failure === null && (now.lanes[0]?.lines.length ?? 0) > 0; }, { timeout: 60_000, message: 'the comparison is drawn' }).toBe(true);
+};
+
+test('a folder opens with its recordings listed under their conditions; grouped by hand the conditions are listed, ▸ opens one, and a filter narrows them all', async ({ page }) => {
+    await openEntry(page, files!, { recipe });
+    await pickCsv(page, csv().name, csv().text);
+    // Grouped by the table's first column of words, which the page chose itself: every recording is there.
+    await expect(conditions(page)).toHaveCount(3);
+    await expect(recordings(page), `Rule: a folder opens on its recordings. ${FIX}`).toHaveCount(13);
+    await setCondition(page, 'entry-group', 'prefix');
+    await expect(conditions(page)).toHaveCount(3);
+    await expect(recordings(page)).toHaveCount(0);
+    await expect(conditions(page).locator('.entry-nm')).toHaveText(['orig', 'planA', 'planB']);
+    await expect(conditions(page).locator('.entry-condition-n')).toHaveText([5, 5, 3].map(n => STR.conditionCount.replace('{n}', String(n))));
+    await conditions(page).nth(2).locator('[data-action="entry-condition-open"]').click();
+    await expect(recordings(page).locator('.entry-nm')).toContainText(['planB_1.wav', 'planB_2.wav', 'planB_3.wav']);
+    await conditions(page).nth(2).locator('[data-action="entry-condition-open"]').click();
+    await expect(recordings(page)).toHaveCount(0);
+    await page.locator('[data-action="entry-fadd"]').click();
+    await page.locator('[data-action="entry-fcol"]').selectOption('csv:load');
+    await page.locator('[data-entry-fvalue="low"]').uncheck();
+    await page.locator('[data-action="entry-fok"]').click();
+    await expect(conditions(page).locator('.entry-condition-n'), `Rule: a filter applies to every condition. ${FIX}`).toHaveText([3, 2, 2].map(n => STR.conditionCount.replace('{n}', String(n))));
+});
+
+test('a condition pressed is the compared one in place of the last, ＋ adds, × takes off, one button adds all; no base is taken unasked, and a base changes places with the one compared', async ({ page }) => {
+    await open(page);
+    const [orig, a, b] = [plan('orig'), plan('planA'), plan('planB')];
+    const base = page.locator('[data-action="entry-base"]');
+    await conditions(page).nth(1).locator('.entry-nm').click();
+    await expect.poll(() => slots(page), { message: RULE }).toEqual([null, a, null, null]);
+    await conditions(page).nth(2).locator('.entry-nm').click();
+    await expect.poll(() => slots(page), { message: RULE }).toEqual([null, b, null, null]);
+    const asks = 'Rule: listed by condition, the base is asked for and never taken unasked (docs/design-spec.md D11). Fix: src/webview/runtime/entry/entryBase.ts undecided()';
+    await expect(base.locator('option:checked'), asks).toHaveText(STR.dsBaseAsk);
+    await expect(page.locator('[data-entry-rows] .entry-slot-0'), asks).toHaveCount(0);
+    await base.selectOption('group:orig');
+    await conditions(page).nth(1).locator('[data-action="entry-row-track"]').click();
+    await expect.poll(() => slots(page), { message: RULE }).toEqual([null, b, a, null]);
+    // The one compared made the base: the base there was is compared in its place.
+    await base.selectOption('group:planB');
+    await expect.poll(() => slots(page), { message: `${RULE} makeBase()` }).toEqual([null, orig, a, null]);
+    await base.selectOption('group:orig');
+    await expect.poll(() => slots(page)).toEqual([null, b, a, null]);
+    await page.locator('[data-action="entry-tracks-all"]').click();
+    await expect.poll(() => slots(page), { message: 'Rule: all but the base are compared: × takes them all off.' }).toEqual([null, null, null, null]);
+    await page.locator('[data-action="entry-tracks-all"]').click();
+    await expect.poll(() => slots(page), { message: RULE }).toEqual([null, a, b, null]);
+    // A recording beside them, of a condition compared too.
+    await conditions(page).nth(1).locator('[data-action="entry-condition-open"]').click();
+    await recordings(page).first().locator('[data-action="entry-row-track"]').click();
+    await expect.poll(async () => (await slots(page))[3], { message: 'Rule: recordings and conditions are compared side by side.' }).toMatch(/planA_1\.wav$/);
+});
+
+test('two conditions are drawn as their means: half the amplitude in every recording is 6.02 dB lower, a quarter 12.04; the report names each recording under its condition', async ({ page }) => {
+    test.setTimeout(180_000);
+    await open(page);
+    const stop = await bridgeComparison(page, backend!, recipe);
+    try {
+        await setCondition(page, 'entry-base', 'group:orig');
+        await conditions(page).nth(1).locator('.entry-nm').click();
+        await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
+        await showView(page, 'compare');
+        await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'true', { timeout: 60_000 });
+        await compared(page);
+        const legend = page.locator('[data-stage-legend] .compare-legend-item');
+        await expect(legend).toHaveCount(3);
+        await expect(legend.nth(1), 'Rule: a condition is said with how many recordings its mean is of. Fix: src/webview/screens/compareOverlay.ts setWords()').toContainText('planA');
+        await expect(legend.nth(1)).toContainText('5');
+        await expect(legend.nth(2)).toContainText('planB');
+        await expect(legend.nth(2)).toContainText('3');
+        const base = await level(page, 'base');
+        expect(base - await level(page, 'compare1'), 'plan A is half of the original').toBeCloseTo(6.02, 0);
+        // (Plan B's three are the first three of the original's five: louder by the takes' own steps, 0.7 dB at most.)
+        expect(Math.abs(base - await level(page, 'compare2') - 12.04)).toBeLessThan(0.8);
+        await page.locator('#export-menu > summary').click();
+        await page.locator('[data-action="stage-report"]').click();
+        await expect.poll(async () => (await posted(page, 'save-report-folder')).length, { timeout: 30_000 }).toBe(1);
+        const [saved] = await posted<{ files: Array<{ name: string; text?: string }> }>(page, 'save-report-folder');
+        const { comparisons } = JSON.parse(saved.files.find(file => file.name === 'definitions.json')!.text!) as { comparisons: Array<{ slot: number; condition?: string; file: string; base: { group: { name: string }; files: string[] } }> };
+        const rule = 'Rule: a report names the recordings the figure is of (docs/design-spec.md D11). Fix: src/webview/runtime/compare/compareReport.ts comparedRows()';
+        expect(comparisons.map(item => [item.slot, item.condition, item.file]), rule).toEqual([
+            ...[1, 2, 3, 4, 5].map(take => [1, 'planA', `planA_${take}.wav`]), ...[1, 2, 3].map(take => [2, 'planB', `planB_${take}.wav`]),
+        ]);
+        expect(comparisons[0].base.files, rule).toEqual([1, 2, 3, 4, 5].map(take => `orig_${take}.wav`));
+        // In Tracks a condition has no lane: the page says where it is compared.
+        await showView(page, 'tracks');
+        await expect(page.locator('#empty-state p')).toHaveText(STR.emptyConditions);
+    } finally {
+        await stop();
+    }
+});
+
+test('a lane a recording, of spectra and of spectrograms: the base condition\'s recordings are there beside the compared one\'s', async ({ page }) => {
+    test.setTimeout(180_000);
+    await open(page);
+    const stop = await bridgeComparison(page, backend!, recipe);
+    try {
+        await setCondition(page, 'entry-base', 'group:orig');
+        await conditions(page).nth(2).locator('.entry-nm').click();
+        await showView(page, 'compare');
+        await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'true', { timeout: 60_000 });
+        await compared(page);
+        const lanes = (kind: string): string[] => [...[1, 2, 3, 4, 5].map(n => `${kind}-base${n}`), ...[1, 2, 3].map(n => `${kind}-compare${n}`)];
+        const drawn = async (): Promise<string[]> => { const now = await seen(page); return now.waiting ? [] : now.lanes.map(lane => lane.id); };
+        const rule = 'Rule: where nothing is laid over, a condition and its base are drawn a recording at a time (docs/display-rules/R06.md). Fix: src/webview/runtime/compare/comparedSets.ts withBase()';
+        await page.locator('[data-action="stage-layout"]').click();
+        await expect.poll(drawn, { timeout: 60_000, message: rule }).toEqual(lanes('own'));
+        await page.locator('[data-action="step-preset-open"]').click();
+        await page.locator('[data-preset="spectrogram"]').click();
+        await expect.poll(drawn, { timeout: 60_000, message: rule }).toEqual(lanes('image'));
+    } finally {
+        await stop();
+    }
+});
+
+test('conditions compared, their base and the grouping come back when the folder opens again; with none of its recordings there, one does not', async ({ page }) => {
+    await open(page);
+    await setCondition(page, 'entry-base', 'group:orig');
+    await conditions(page).nth(1).locator('.entry-nm').click();
+    await expect.poll(async () => (await posted<{ session?: { slots?: unknown[]; baseGroup?: string } }>(page, 'entry-save-session')).at(-1)?.session?.slots?.[1] ?? null, { timeout: 5000 }).toBe(plan('planA'));
+    const { session } = (await posted<{ session: Record<string, unknown> }>(page, 'entry-save-session')).at(-1)!;
+    await openEntry(page, files!, { recipe, session, csv: csv() });
+    await expect.poll(() => slots(page)).toEqual([null, plan('planA'), null, null]);
+    await expect(page.locator('[data-action="entry-base"]')).toHaveValue('group:orig');
+    await expect(recordings(page), 'Rule: a grouping the user chose lists its conditions closed, also on reopening. Fix: src/webview/runtime/entry/entrySession.ts groupPicked').toHaveCount(0);
+    // (Another window: the page before would go on drawing its own recordings.)
+    await page.goto('about:blank');
+    await openEntry(page, files!.slice(0, 3), { recipe, session, csv: csv() });
+    await expect.poll(() => slots(page), { message: 'Rule: a condition none of whose recordings the folder has is not compared. Fix: src/webview/runtime/entry/entryLines.ts gone()' }).toEqual([null, null, null, null]);
+    // Its recordings are there and none can be read: it stays compared, for the figure to say so.
+    await page.goto('about:blank');
+    await openEntry(page, files!, { recipe, session, csv: csv(), headers: null });
+    await answerProbe(page, Object.fromEntries(files!.map(({ filePath }) => [filePath, filePath.includes('planA_') ? 'no fmt chunk' : 1])));
+    await expect(conditions(page).locator('.entry-nm')).toHaveText(['orig', 'planB']);
+    expect(await slots(page), 'Rule: recordings that could not be read are left out of no comparison unsaid (docs/display-rules/R06.md). Fix: src/webview/runtime/entry/entryLines.ts gone()').toEqual([null, plan('planA'), null, null]);
+});
+
+test('"Compared only" with a condition compared: the distribution counts its recordings, as the table lists them', async ({ page }) => {
+    await open(page);
+    await pickCsv(page, 'scores.csv', ['audio_file,plan,score', ...files!.map(({ filePath }, at) => `${path.basename(filePath)},${path.basename(path.dirname(filePath))},${at / 10}`)].join('\n'));
+    await setCondition(page, 'entry-value', 'csv:score');
+    await setCondition(page, 'entry-base', 'group:orig');
+    await conditions(page).nth(2).locator('.entry-nm').click();
+    await page.locator('[data-action="entry-tracks-only"]').click();
+    await expect(conditions(page)).toHaveCount(2);
+    await expect.poll(() => counted(page), { timeout: 15_000, message: 'Rule: the distribution draws the recordings the table lists (docs/display-rules/R06.md). Fix: src/webview/runtime/entry/entryRuntime.ts distributionRows()' }).toEqual([['orig', 5], ['planB', 3]]);
+    await conditions(page).nth(1).locator('[data-action="entry-row-track"]').click();
+    const follows = 'Rule: "Compared only" follows what is compared, a condition too. Fix: src/webview/runtime/entry/entryRuntime.ts changed of createEntryCompared()';
+    await expect(conditions(page).locator('.entry-nm'), follows).toHaveText(['orig']);
+    await expect.poll(() => counted(page), { timeout: 15_000, message: follows }).toEqual([['orig', 5]]);
+});

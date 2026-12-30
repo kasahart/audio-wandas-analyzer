@@ -2,7 +2,7 @@ import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
 import { ROLE_COLORS } from '../../shared/gui/roleColors';
 import { getStrings } from '../../shared/i18n/strings';
-import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { entry100Metadata, entry100Results, openConditions, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { showView } from './viewSwitch';
 
 /**
@@ -37,6 +37,7 @@ test('a CSV value counts recordings once; slot 1 keeps its line when another val
     await pickCsv(page, 'motor.csv', entry100Metadata());
     await page.locator('[data-action="entry-value"]').selectOption('csv:temp_c');
     await page.locator('[data-action="entry-group"]').selectOption('csv:line');
+    await openConditions(page);
     // 98 recordings with a row, each once though it has two channels: each group's n is the figure service's count,
     // written at its lane (the heading sums nothing).
     await expect.poll(async () => (await dist(page))?.groups.map(group => group.n), { timeout: 15_000 }).toEqual([55, 22, 21]);
@@ -44,8 +45,7 @@ test('a CSV value counts recordings once; slot 1 keeps its line when another val
     expect((await figureLanes(page)).map(lane => lane.tag)).toEqual([55, 22, 21].map((n, index) => `L${index + 1} · ${n} ${STR.dsUnitRecording}`));
     // The CSV header gives no unit: the axis says it is not known (R4).
     expect((await figureLanes(page))[0].axisNames.x).toBe(STR.dsDistCsvAxis.replace('{col}', 'temp_c').replace('{unit}', STR.axisUnitUnknown));
-    await page.locator('[data-entry-table]').focus();
-    await page.keyboard.press('1');
+    await page.locator('[data-entry-rows] tr.entry-row:not(.is-condition) .entry-nm').first().click();
     await expect.poll(() => figureMarks(page), { timeout: 15_000 }).toEqual(['compare1']);
     // The slot's line is in the slot's colour, as its badge and the comparison's legend (R5): not a colour of the Figure's own.
     const markColours = (await figureLanes(page)).flatMap(lane => (lane.bins?.marks ?? []).map(mark => mark.colour));
@@ -85,8 +85,8 @@ test('beside the tracks the distribution\'s head is one line right under the row
     await pickCsv(page, 'motor.csv', entry100Metadata());
     await page.locator('[data-action="entry-value"]').selectOption('csv:temp_c');
     await page.locator('[data-action="entry-group"]').selectOption('csv:line');
-    await page.locator('[data-entry-table]').focus();
-    await page.keyboard.press('1');
+    await openConditions(page);
+    await page.locator('[data-entry-rows] tr.entry-row:not(.is-condition) .entry-nm').first().click();
     await expect.poll(() => figureMarks(page), { timeout: 15_000 }).toEqual(['compare1']);
     // Beside the tracks it is there for one who asked for it (off and on: a choice, no longer the wide table's own).
     await page.locator('[data-action="entry-dist-beside"]').uncheck();

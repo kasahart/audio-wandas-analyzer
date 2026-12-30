@@ -4,7 +4,7 @@
  * the content their analysis read; seconds are a recording's own, but for a region of recordings with time offsets;
  * channels are from 1; what is not known is null. This module makes no number: each is one the report is handed.
  */
-import type { ReportInput } from './compareReport';
+import { comparedRows, type ReportInput } from './compareReport';
 import { calibrationsByFile } from '../common/reportRow';
 import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
 import { recipeSteps } from '../../../shared/recipe/recipeSteps';
@@ -73,22 +73,26 @@ export function localIsoTime(at: Date): string {
 }
 
 /** The base's recordings, then the compare slots' in their order. */
-function linesOf({ slots }: ReportInput, { lines }: ManifestInput, group: boolean): Array<ReadLine & { slot: number | null }> {
+type ManifestLine = ReadLine & { slot: number | null; condition?: string };
+function linesOf(input: ReportInput, { lines }: ManifestInput, group: boolean): ManifestLine[] {
+    const { slots } = input;
     const [first] = slots, bases = lines.filter(item => item.base).map(item => ({ ...item, slot: !group && item.line === first ? 0 : null }));
     // (Slot 0 is no part of a comparison against a group, but as one of its recordings.)
     if (first && !group && !bases.some(item => item.slot === 0)) bases.unshift({ line: first, base: true, answer: undefined, slot: 0 });
-    const compared = slots.flatMap((line, slot) => (line && slot ? [{ ...(lines.find(item => !item.base && item.line === line) ?? { line, base: false, answer: undefined }), slot }] : []));
+    const compared = comparedRows(input).map(({ slot, path, condition }) => ({ ...(lines.find(item => !item.base && item.line === path) ?? { line: path, base: false, answer: undefined }), slot, ...(condition === undefined ? {} : { condition }) }));
     return [...bases, ...compared];
 }
 
-function recording(item: ReadLine & { slot: number | null }, input: ReportInput, manifest: ManifestInput, baseChannel: number | null): Record<string, unknown> {
+function recording(item: ManifestLine, input: ReportInput, manifest: ManifestInput, baseChannel: number | null): Record<string, unknown> {
     const filePath = fileOfKey(item.line), read = item.answer?.ok ? item.answer.input : undefined;
     const channel = item.base ? baseChannel : input.row(item.line).channel;
-    const entered = calibrationsByFile(input.slots.slice(1).flatMap(line => (line ? [input.row(line)] : []))).get(filePath);
+    const entered = calibrationsByFile(comparedRows(input).map(({ path }) => input.row(path))).get(filePath);
     const statuses = read?.channelCalibration;
     return {
         role: item.base ? 'base' : 'compared',
         slot: item.slot,
+        // The condition it is one recording of: the figure's line of that slot is the mean of them.
+        ...(item.condition === undefined ? {} : { condition: item.condition }),
         path: manifest.nameOf(filePath),
         contentId: read?.sourceContentId ?? null,
         // The channel compared; null: all of its channels.
@@ -120,12 +124,12 @@ function recipeFile(name: string, { recipes, runSuffix }: ManifestFiles): Record
 
 /** wavegaze-compare.json's object, its keys in one order: one comparison writes the same but for `createdAt`. `chain`: the steps as the folder's Recipe has them. */
 export function compareManifest(input: ReportInput, manifest: ManifestInput, chain: RecipeDocument | null, files: ManifestFiles): Record<string, unknown> {
-    const first = input.slots.slice(1).find((line): line is string => !!line);
-    const base = first ? input.row(first).base : null, lines = linesOf(input, manifest, base?.kind === 'group');
+    const [first] = comparedRows(input), chosen = first ? input.row(first.path).base : null;
+    const base = chosen?.kind === 'none' ? null : chosen, lines = linesOf(input, manifest, base?.kind === 'group');
     const versions = [...new Set(lines.flatMap(item => item.answer?.wandasVersion ?? []))];
     return {
         format: 'wavegaze.compare',
-        version: '1.0',
+        version: '1.1',
         createdAt: localIsoTime(input.now),
         appVersion: manifest.appVersion,
         wandasVersion: versions.length === 1 ? versions[0] : null,

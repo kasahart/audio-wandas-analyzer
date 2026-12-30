@@ -31,8 +31,12 @@ export const LIST_WIDTHS = [{ px: 240, word: 'entryListNarrow' }, { px: 288, wor
 export interface DatasetColumn { id: ColumnId; label: string; numeric: boolean; title?: string }
 
 export interface DatasetScreenView {
-    /** The rows on screen (filtered, sorted) and how many rows there are in all. */
+    /** The recordings on screen (filtered, sorted). */
     rows: readonly DatasetRow[];
+    /** The table's lines while it lists conditions: each, and the recordings of those opened (conditions.ts). */
+    lines?: readonly DatasetRow[];
+    /** The user grouped them: the head counts and compares the conditions, else the recordings under them. */
+    byCondition?: boolean;
     group: GroupId;
     value: ValueId;
     /** `info`: the file's own information (length, sample rate, calibration); `value`: the CSV column on show, when there is one. */
@@ -71,8 +75,9 @@ export function rowWindow(scrollTop: number, clientHeight: number, lines: number
     return { first, last: Math.min(lines, first + Math.ceil((clientHeight || 600) / rowHeight) + 20) };
 }
 
-/** The table's lines: its rows. */
-export const tableLines = (view: Pick<DatasetScreenView, 'rows'>): readonly DatasetRow[] => view.rows;
+/** The table's lines: its rows, or the conditions they make. */
+export const tableLines = (view: Pick<DatasetScreenView, 'rows' | 'lines'>): readonly DatasetRow[] => view.lines ?? view.rows;
+const conditionsOf = (view: Pick<DatasetScreenView, 'lines'>): DatasetRow[] => (view.lines ?? []).filter(line => line.condition);
 
 export function entryScreenHtml(strings: EntryStrings): string {
     return `<section id="entry-screen" class="entry-screen" data-entry-screen hidden aria-label="${escapeHtml(strings.entryColFile)}">
@@ -90,7 +95,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
             </span>
             <label class="entry-cond entry-pick" data-cond="value" data-for="table tiles distribution" data-keep="80"><span class="entry-cond-name">${escapeHtml(strings.dsValue)}</span> <select data-action="entry-value" aria-label="${escapeHtml(strings.dsValue)}"></select></label>
             <label class="entry-cond entry-pick" data-cond="sort" data-for="table tiles" data-keep="70"><span class="entry-cond-name">${escapeHtml(strings.condSort)}</span> <select data-action="entry-sort" aria-label="${escapeHtml(strings.condSort)}"></select></label>
-            <label class="entry-cond entry-pick" data-cond="group" data-for="table tiles distribution" data-keep="60"><span class="entry-cond-name">${escapeHtml(strings.dsGroup)}</span> <select data-action="entry-group" aria-label="${escapeHtml(strings.dsGroup)}"></select></label>
+            <label class="entry-cond entry-pick" data-cond="group" data-for="table tiles distribution" data-keep="82"><span class="entry-cond-name">${escapeHtml(strings.dsGroup)}</span> <select data-action="entry-group" aria-label="${escapeHtml(strings.dsGroup)}"></select></label>
             <span class="entry-cond" data-cond="tile-size" data-for="tiles" data-keep="55" data-tiles-sizes hidden><span class="entry-cond-name">${escapeHtml(strings.condTileSize)}</span> <span class="entry-view-switch entry-tiles-sizes" role="group" aria-label="${escapeHtml(strings.tilesSizes)}">${([['small', strings.tilesSizeSmall, strings.tilesSizeSmallName], ['medium', strings.tilesSizeMedium, strings.tilesSizeMediumName], ['large', strings.tilesSizeLarge, strings.tilesSizeLargeName]] as const).map(([size, mark, name]) => `<button type="button" data-action="entry-tiles-size" data-size="${size}" aria-pressed="${size === 'medium'}" aria-label="${escapeHtml(name)}"${hintAttr(name)}>${escapeHtml(mark)}</button>`).join('')}</span></span>
             <span class="entry-cond entry-tiles-ranges" data-cond="tile-ranges" data-for="tiles" data-keep="50" data-tiles-ranges hidden><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="x"></button><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="y"></button></span>
             <button type="button" class="entry-cond" data-cond="frequency" data-for="tiles" data-keep="49" data-action="frequency-scale" data-frequency-scale="linear"${hintAttr(strings.hintFrequencyScale)}>${escapeHtml(strings.btnFrequencyLinear)}</button>
@@ -268,14 +273,25 @@ export function datasetHeadHtml(view: DatasetScreenView, strings: EntryStrings):
             + name
             + `<button type="button" class="entry-fbtn${on ? ' is-on' : ''}" data-action="entry-fhead" data-column="${escapeHtml(column.id)}" data-sort="${sortKey}" aria-label="${escapeHtml(`${column.label} ${strings.dsFilterHead}`)}"${hintAttr(hint)}>${on ? '▼' : '▾'}</button></span></th>`;
     };
-    const count = ` <span class="entry-th-count" title="${escapeHtml(strings.dsRows.replace('{n}', uiNumber(view.rows.length, strings.uiLocale)))}">${uiNumber(view.rows.length, strings.uiLocale)}</span>`;
+    const conditions = view.byCondition ? conditionsOf(view).length : null, listed = uiNumber(conditions ?? view.rows.length, strings.uiLocale);
+    const count = ` <span class="entry-th-count" title="${escapeHtml((conditions === null ? strings.dsRows : strings.dsConditions).replace('{n}', listed))}">${listed}</span>`;
     // The pictures' column has no name to sort or filter by: its head only says what the pictures are.
     const pictures = view.pictures ? `<th class="entry-thumb-h" data-entry-thumb-head aria-label="${escapeHtml(strings.thumbHead)}"${hintAttr(strings.hintThumbHead)}></th>` : '';
     return `<tr>${trackHeadHtml(view, strings)}${pictures}${head('name', view.columns.name, count)}${head('ch', view.columns.ch)}${view.columns.info.map(column => head(column.id, column)).join('')}${view.columns.group ? head('group', view.columns.group) : ''}${view.columns.value ? head('value', view.columns.value) : ''}<th></th></tr>`;
 }
 
+/** The same over the conditions: ＋ while one listed is not compared (the base is not counted), × once all are. */
+function conditionsHeadHtml(view: DatasetScreenView, strings: EntryStrings): string {
+    const keys = conditionsOf(view).map(line => line.key).filter(key => key !== view.slots[0]);
+    if (!keys.length) return '<th class="entry-mark"></th>';
+    const missing = keys.filter(key => !view.slots.includes(key)).length, all = missing === 0;
+    const label = (all ? strings.dsConditionsNone : strings.dsConditionsAll).replace('{n}', uiNumber(all ? keys.length : missing, strings.uiLocale));
+    return `<th class="entry-mark is-${all ? 'all' : missing === keys.length ? 'none' : 'some'}"><button type="button" class="entry-mark-all" data-action="entry-tracks-all" aria-pressed="${all ? 'true' : missing === keys.length ? 'false' : 'mixed'}" aria-label="${escapeHtml(label)}"${hintAttr(label)}>${all ? '×' : '＋'}</button></th>`;
+}
+
 /** The ＋/× over the marks: ＋ while a listed file is not compared (a click adds them all), × once all are (it takes them all off). */
 function trackHeadHtml(view: DatasetScreenView, strings: EntryStrings): string {
+    if (view.byCondition) return conditionsHeadHtml(view, strings);
     const files = new Set(view.rows.map(row => row.filePath));
     if (view.mode !== 'all' || !files.size) return '<th class="entry-mark"></th>';
     const on = [...files].filter(filePath => view.shown?.has(filePath)).length;
@@ -327,12 +343,17 @@ export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' |
     const key = escapeHtml(row.key);
     const playing = view.playing === row.filePath;
     const slot = view.slots.indexOf(row.key);
-    const playHint = playing ? strings.hintRowStop : strings.hintRowPlay, tab = at ? '' : ' tabindex="-1"';
     // (One without a number has its line's colour alone.)
-    const colour = slot >= 0 && !hasNumber(slot) ? view.colour?.(row.filePath) : undefined;
+    const colour = slot >= 0 && !hasNumber(slot) ? view.colour?.(row.filePath) : undefined, tab = at ? '' : ' tabindex="-1"';
     const badge = `<span class="entry-badge entry-slot-${hasNumber(slot) ? slot : 'more'}"${colour ? ` style="background:${escapeHtml(colour)}"` : ''}>${hasNumber(slot) ? slot : ''}</span>`;
-    return `<span class="entry-lead">${slot < 0 ? '<span class="entry-role-room"></span>' : `<button type="button" class="entry-rbtn entry-rbtn-slot is-on slot-${slot}${row.key === view.current ? ' is-compared' : ''}" data-action="entry-row-slotmenu" data-key="${key}"${tab} aria-haspopup="menu" aria-label="${escapeHtml(`${roleName(slot, strings)} · ${strings.dsRowSlot}`)}"${hintAttr(strings.dsRowSlot)}>${badge}</button>`}`
-        + `<button type="button" class="entry-rbtn entry-rbtn-play${playing ? ' is-on' : ''}" data-action="entry-row-play" data-key="${key}"${tab} aria-pressed="${playing}" aria-label="${escapeHtml(`${playHint}: ${rowTitle(row)}`)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button></span>`;
+    const role = slot < 0 ? '<span class="entry-role-room"></span>' : `<button type="button" class="entry-rbtn entry-rbtn-slot is-on slot-${slot}${row.key === view.current ? ' is-compared' : ''}" data-action="entry-row-slotmenu" data-key="${key}"${tab} aria-haspopup="menu" aria-label="${escapeHtml(`${roleName(slot, strings)} · ${strings.dsRowSlot}`)}"${hintAttr(strings.dsRowSlot)}>${badge}</button>`;
+    // (A condition has in ▶'s place what lists its recordings: they are heard one at a time.)
+    if (row.condition) {
+        const { open } = row.condition, hint = open ? strings.hintConditionClose : strings.hintConditionOpen;
+        return `<span class="entry-lead">${role}<button type="button" class="entry-rbtn entry-rbtn-open" data-action="entry-condition-open" data-key="${key}"${tab} aria-expanded="${open}" aria-label="${escapeHtml(`${hint}: ${rowTitle(row)}`)}"${hintAttr(hint)}>${open ? '▾' : '▸'}</button></span>`;
+    }
+    const playHint = playing ? strings.hintRowStop : strings.hintRowPlay;
+    return `<span class="entry-lead">${role}<button type="button" class="entry-rbtn entry-rbtn-play${playing ? ' is-on' : ''}" data-action="entry-row-play" data-key="${key}"${tab} aria-pressed="${playing}" aria-label="${escapeHtml(`${playHint}: ${rowTitle(row)}`)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button></span>`;
 }
 
 /**
@@ -355,6 +376,17 @@ export function toolsHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' 
         + `<button type="button" class="entry-rbtn is-hover entry-rbtn-exclude" data-action="entry-row-exclude" data-key="${key}" aria-label="${escapeHtml(strings.dsRowExclude)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeShort)}</button>`;
 }
 
+/** A condition's line: ＋ or ×, its role, ▸ to its recordings, its name and how many they are, and the span of their values on show. */
+function conditionRowHtml(row: DatasetRow, view: DatasetScreenView, strings: EntryStrings): string {
+    const { count = 0, span = null } = row.condition ?? {}, key = escapeHtml(row.key), slot = view.slots.indexOf(row.key), focused = row.key === view.focused, current = row.key === view.current, name = rowTitle(row);
+    const taken = slot > 0, several = strings.conditionCount.replace('{n}', uiNumber(count, strings.uiLocale));
+    const mark = slot === 0 ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${key}" role="checkbox" tabindex="${focused ? 0 : -1}" aria-checked="${taken}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${name}`)}">${taken ? '×' : '＋'}</td>`;
+    const value = !view.columns.value ? '' : `<td class="entry-num entry-col-value"><bdi dir="ltr">${!span || span.low === span.high ? formatValue(span?.low ?? null) : `${formatValue(span.low)}–${formatValue(span.high)}`}</bdi></td>`;
+    return `<tr class="entry-row is-condition${focused ? ' is-focused' : ''}${taken ? ' is-shown' : ''}${current ? ' is-compared' : ''}" data-key="${key}" aria-selected="${focused}"${current ? ' aria-current="true"' : ''}>${mark}${view.pictures ? '<td class="entry-thumb-cell"></td>' : ''}`
+        + `<td class="entry-name" aria-label="${escapeHtml(`${name} · ${several}`)}"><span class="entry-ncell">${leadHtml(row, view, focused, strings)}${nameHtml(name, name)}<span class="entry-condition-n">${escapeHtml(several)}</span></span></td>`
+        + `<td class="entry-num entry-col-ch"></td>${view.columns.info.map(() => '<td class="entry-col-info"></td>').join('')}${view.columns.group ? '<td class="entry-col-group"></td>' : ''}${value}<td></td></tr>`;
+}
+
 /** The rows `first` to `last` of the view (the rest as spacers of `rowHeight`), so a table of 100,000 rows draws only what is on screen. */
 export function datasetRowsHtml(view: DatasetScreenView, first: number, last: number, rowHeight: number, strings: EntryStrings): string {
     const spacer = (rows: number): string => (rows > 0 ? `<tr class="entry-spacer-row" aria-hidden="true" style="height:${rows * rowHeight}px"></tr>` : '');
@@ -362,7 +394,9 @@ export function datasetRowsHtml(view: DatasetScreenView, first: number, last: nu
     const shared = sharedEndOf(view.rows);
     const rows = lines.slice(first, last).map(line => {
         const row = line;
+        if (row.condition) return conditionRowHtml(row, view, strings);
         const classes = ['entry-row'];
+        if (view.lines) classes.push('is-within');
         if (row.key === view.focused) classes.push('is-focused');
         const taken = rowTaken(row, view.slots, !!view.shown?.has(row.filePath)), current = row.key === view.current;
         if (taken) classes.push('is-shown');
@@ -431,14 +465,15 @@ export function checkListHtml(values: ReadonlyArray<[string, number]>, checked: 
  * A row's menu: its slot, its memo and taking it out (beside the tracks a row has no buttons of its own for those two: the
  * name keeps the room). A row of a file of several channels (`channels`) also puts its ch1 and ch2 side by side (#1027).
  */
-export function slotMenuHtml(key: string, slots: readonly (string | null)[], strings: EntryStrings, channels = 1): string {
+export function slotMenuHtml(key: string, slots: readonly (string | null)[], strings: EntryStrings, channels = 1, condition = false): string {
     const at = slots.indexOf(key);
     return `<div class="entry-slotmenu" role="menu" aria-label="${escapeHtml(strings.dsRowSlot)}" data-entry-slotmenu>`
         + [0, 1, 2, 3].map(slot => `<button type="button" role="menuitemradio" aria-checked="${at === slot}" class="entry-mi" data-action="entry-row-slot" data-slot="${slot}" data-key="${escapeHtml(key)}"><span class="entry-badge entry-slot-${slot}">${slot}</span> ${escapeHtml(roleName(slot, strings))}<kbd>${slot}</kbd></button>`).join('')
         + (at >= 0 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot" data-slot="-1" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotOut)}</button>` : '')
         + (channels > 1 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot-pair" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotPair)}</button>` : '')
-        + `<button type="button" role="menuitem" class="entry-mi entry-mi-apart" data-action="entry-row-memo" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsRowMemo)}</button>`
-        + `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-exclude" data-key="${escapeHtml(key)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeMenu)}</button>`
+        // (A condition is no recording: it has no memo, and is not left out.)
+        + (condition ? '' : `<button type="button" role="menuitem" class="entry-mi entry-mi-apart" data-action="entry-row-memo" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsRowMemo)}</button>`
+        + `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-exclude" data-key="${escapeHtml(key)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeMenu)}</button>`)
         + '</div>';
 }
 
@@ -453,15 +488,17 @@ export function batchPopHtml(filtered: { recordings: number; channels: number },
 }
 
 /**
- * The base select over the list: slot 1's group median (auto; `auto` names it), a chosen group's median, the recording
+ * The base select over the list: the question while no base is chosen and none is taken unasked (`ask`), slot 1's group
+ * median (auto; `auto` names it, null where it has none), a chosen group's median, the recording
  * in slot 0 when one is there, or another of the listed ones (the first LIST_MAX of them: a filter
  * brings the rest, or their row's 0–3 menu).
  */
-export function baseOptionsHtml(groups: ReadonlyArray<{ name: string; label: string }>, chosen: string | null, slotRow: string | null, auto: string, recordings: { keys: readonly string[]; name(key: string): string }, strings: EntryStrings): string {
+export function baseOptionsHtml(groups: ReadonlyArray<{ name: string; label: string }>, chosen: string | null, slotRow: string | null, auto: string | null, ask: boolean, recordings: { keys: readonly string[]; name(key: string): string }, strings: EntryStrings): string {
     const option = (value: string, label: string, selected: boolean): string => `<option value="${escapeHtml(value)}"${selected ? ' selected' : ''}>${escapeHtml(label)}</option>`;
     return (slotRow !== null ? option('row', `0 ${slotRow}`, true) : '')
-        + option('auto', auto, slotRow === null && chosen === null)
-        + groups.map(group => option(`group:${group.name}`, strings.dsBaseGroupMedian.replace('{group}', group.label), slotRow === null && chosen === group.name)).join('')
+        + (ask ? `<option value="ask" selected disabled hidden>${escapeHtml(strings.dsBaseAsk)}</option>` : '')
+        + (auto === null ? '' : option('auto', auto, slotRow === null && chosen === null && !ask))
+        + groups.map(group => option(`group:${group.name}`, group.label, slotRow === null && chosen === group.name)).join('')
         + (recordings.keys.length ? `<optgroup label="${escapeHtml(strings.dsBaseRecordings)}">${recordings.keys.slice(0, LIST_MAX).map(key => option(`row:${key}`, recordings.name(key), false)).join('')}`
             + `${recordings.keys.length > LIST_MAX ? `<option disabled>${escapeHtml(strings.dsBaseMore.replace('{n}', uiNumber(recordings.keys.length - LIST_MAX, strings.uiLocale)))}</option>` : ''}</optgroup>` : '');
 }

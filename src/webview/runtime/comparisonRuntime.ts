@@ -226,7 +226,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         python: hasPythonEnvironmentPicker ? shownPython : null,
         records: recording ? (vscode.recording ? 'downloads' : 'saves') : undefined,
         samples: samplesOffered,
-        emptyMessage: vscode.emptyMessage,
+        emptyMessage: vscode.emptyMessage, slots: comparison.slots,
         ready: filePath => tracks.isTrack(filePath),
         toolbarAction: action => handleToolbarAction(action),
         openSamples(set) { if (vscode.openSamples) vscode.openSamples(set); else messaging.post({ type: 'open-samples', set }); },
@@ -485,7 +485,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         onActiveChange: active => document.body.classList.toggle('is-height-resizing', active),
     });
     const regionInView = createRegionInView({
-        view: viewState, comparison, tracks: trackStore, recordOf: tracks.ofFile,
+        view: viewState, comparison, tracks: trackStore, recordOf: tracks.ofFile, membersOf: condition => entryScreen.members(condition),
         shown() { tilePanel?.frameChanged(); bottom.controls?.sync(); },
     });
     const pictureTouch = createPictureTouch({
@@ -845,7 +845,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     const compared = createComparedTracks({
         tracks: trackStore, comparison, entry: entryScreen, color: looks.colour, offsets: tracks.offsets, peakTrack: tracks.peakTrack,
-        askPeak: (of, most) => regionPeaks.peak(of, most),
+        askPeak: (of, most) => regionPeaks.peak(of, most), epochOf: path => entryScreen.compareData().fileEpoch?.(path) ?? '',
     });
     // The steps the comparison runs are bounded by the tracks it compares, as its step bar is, not by every file of the table.
     const comparedRecipes = () => entryScreen.recipes({ channels: compared.channels(), sampleRate: compared.rate(), fastestRate: compared.fastest() });

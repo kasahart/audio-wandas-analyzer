@@ -190,7 +190,7 @@ test('with no two recordings to lay over one another the row says what is missin
     stack.paint({ none: 'roles' });
     assert.equal(note(), 'Nothing to lay over one another: choose a base and a recording to compare.');
     stack.paint({ none: 'group' });
-    assert.equal(note(), 'Nothing to lay over one another: the base is a group of recordings, which has no one spectrogram.');
+    assert.equal(note(), 'Nothing to lay over one another: one of the two is a group of recordings, which has no one spectrogram.');
     assert.equal(stack.section.dataset.stack, 'none:group');
     assert.deepEqual(drawn(), []);
     assert.equal(stack.section.querySelector<HTMLElement>('[data-action="stage-stack-png"]')?.hidden, true);

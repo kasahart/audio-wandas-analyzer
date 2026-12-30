@@ -216,6 +216,21 @@ test('a recording of the base group that is compared too is in the file as both,
         ['base', null, 'b.wav', 1, null], ['base', null, 's.wav', 1, null], ['compared', 1, 't.wav', 2, 'failed'], ['compared', 2, 's.wav', 2, null],
     ], 'Rule: a recording is said in each role it has, with that role\'s channel. Fix: linesRead() and linesOf() in compareManifest.ts');
 });
+test('a condition compared is in the report as its recordings, each under the condition\'s name', () => {
+    const rule = 'Rule: a report names the recordings the figure is of. Fix: comparedRows() in src/webview/runtime/compare/compareReport.ts';
+    const row = (line: string): ReportRow => ({ label: line.slice(3), value: '', memo: '', channel: null, calibrations: [], cells: [], base: { kind: 'none', channel: null, filters: [], files: [] } });
+    const input = reportInput({
+        slots: [null, 'condition:["prefix","A"]', '/d/b1.wav', null], conditions: new Map([['condition:["prefix","A"]', { name: 'A', members: ['/d/a1.wav', '/d/a2.wav'] }]]), row, columns: [], selection: undefined,
+        manifest: { appVersion: null, nameOf: path => path.slice(3), lines: linesRead([], [null, '/d/a1.wav', '/d/a2.wav', '/d/b1.wav'], line => scanned(line)) },
+    });
+    const lines = reportCsv(input, strings).split('\r\n').map(line => line.split(',').slice(0, 2));
+    assert.deepEqual(lines.slice(1, 4), [['A', 'a1.wav'], ['A', 'a2.wav'], ['', 'b1.wav']], rule);
+    assert.equal(lines[0][0].slice(1), strings.reportCondition);
+    const said = manifestOf(input);
+    assert.deepEqual((said['recordings'] as Array<Record<string, unknown>>).map(item => [item['slot'], item['condition'], item['path']]), [[1, 'A', 'a1.wav'], [1, 'A', 'a2.wav'], [2, undefined, 'b1.wav']], rule);
+    assert.equal(said['base'], null, 'no base was chosen, and none is said');
+    assert.equal(said['version'], '1.1');
+});
 const manifestOf = (input: ReportInput, language: 'en' | 'ja' = 'en'): Record<string, unknown> =>
     JSON.parse((reportFiles(input, getStrings(language)).files.find(file => file.name === COMPARE_MANIFEST_NAME) as { text: string }).text) as Record<string, unknown>;
 
