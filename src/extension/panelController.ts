@@ -1,5 +1,6 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
+import { findingsFile } from './findingsFile';
 import { createFolderStore, isFolderKey } from './folderStore';
 import * as vscode from 'vscode';
 import {
@@ -680,6 +681,7 @@ export class PanelController implements vscode.Disposable {
                 this.host.showInformation(this.strings().reportSaved + target);
                 return path.basename(target);
             },
+            findings: findingsFile(() => session.directorySelection?.rootPath),
             entry: {
                 calibrated: (filePath) => calibrationApplies(this.calibration, filePath),
                 scan: async (filePath, stage, region, recipe, reference, offsetSeconds) => {

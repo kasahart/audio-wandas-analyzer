@@ -486,7 +486,7 @@ export function pointMarksOf(points: ReadonlyArray<readonly [number, number] | n
 }
 
 /** Where a Δ of levels is largest, in words: the frequency, the amount without its sign, and whether the compared line is the one above. */
-export interface HeadlinePeak { at: string; amount: string; above: boolean; /** The range across it was looked for in: the one shown. */ range: string; /** Every recording the Δ is taken of is calibrated (R4). */ calibrated: boolean }
+export interface HeadlinePeak { at: string; amount: string; above: boolean; /** The Δ itself (dB), signed. */ value: number; /** The range across it was looked for in: the one shown. */ range: string; /** Every recording the Δ is taken of is calibrated (R4). */ calibrated: boolean }
 
 /** What the Figure drew and reads now, for tests and the browser checks: places in canvas CSS px. */
 export interface FigureInspection {
@@ -507,7 +507,7 @@ export interface FigureInspection {
      * headline writes it; null while the headline names no point, and for a Δ not over frequency.
      */
     headlineBand: [number, number] | null;
-    /** The headline's point of a Δ of levels over frequency, in the headline's own words; null where it is none, or 0. */
+    /** The headline's point of a Δ of levels over frequency, in the headline's own words; null where it is none. */
     headlinePeak: HeadlinePeak | null;
     /** The whole axis across (its ends with nothing specified), as the range popover and the zoom steps take it. */
     whole: [number, number] | null;
@@ -641,6 +641,8 @@ export interface Figure {
     axes(lane: string): { x?: LineAxis['x']; y?: 'frequency' | 'bark' | 'quefrency'; image: boolean } | null;
     /** Where a value across is on a lane as drawn (canvas CSS px, beyond the plot too); null while it is not drawn. */
     acrossAt(lane: string, x: number): number | null;
+    /** Where a frequency is on a lane as drawn, on whichever of its axes is of frequencies (canvas CSS px, beyond the plot too); null: neither is, or it is not drawn. */
+    frequencyAt(lane: string, hz: number): { axis: 'x' | 'y'; px: number } | null;
     /**
      * A press on the screen's own handle for its frame on that lane (a control beside it): the drag from there moves the
      * whole frame, as one begun inside it does. A press let go where it was does nothing here (the click is the control's).
@@ -1270,9 +1272,9 @@ export function createFigure(options: FigureOptions): Figure {
     /** The headline's point as a sentence takes it: where, and by how much without its sign, which says which side is above. */
     const headlineWords = (): HeadlinePeak | null => {
         const found = headlinePeak();
-        if (!found || found.lane.kind !== 'lines' || found.lane.axis.x !== 'frequency' || !inDb(found.lane.axis) || !found.lane.range || !found.peak.value) return null;
+        if (!found || found.lane.kind !== 'lines' || found.lane.axis.x !== 'frequency' || !inDb(found.lane.axis) || !found.lane.range) return null;
         const calibrated = lineKeys(found.peak.line).every(key => spec?.keys.find(item => item.key === key)?.calibrated === true);
-        return { at: acrossText(found.lane, found.peak.x, found.peak.xStep), amount: lineValueText(found.lane, found.peak.value).replace(/^[+−]/u, ''), above: found.peak.value > 0, range: `${frequencyText(found.lane.range.x[0])}–${frequencyText(found.lane.range.x[1])}`, calibrated };
+        return { at: acrossText(found.lane, found.peak.x, found.peak.xStep), amount: lineValueText(found.lane, found.peak.value).replace(/^[+−]/u, ''), value: found.peak.value, above: found.peak.value > 0, range: `${frequencyText(found.lane.range.x[0])}–${frequencyText(found.lane.range.x[1])}`, calibrated };
     };
     /** The Δ lane's headline (第 5 節 オ): its point in the readout's form, or why there is none. Empty while waiting. */
     const headlineText = (): string => {
@@ -2916,6 +2918,12 @@ export function createFigure(options: FigureOptions): Figure {
         acrossAt(id, x) {
             const lane = laneViews().find(item => item.id === id);
             return lane ? xPx(lane, x) : null;
+        },
+        frequencyAt(id, hz) {
+            const lane = laneViews().find(item => item.id === id);
+            if (!lane) return null;
+            if (!lane.lane.image) return lane.lane.axis.x === 'frequency' ? { axis: 'x', px: xPx(lane, hz) } : null;
+            return (lane.lane.axis.y ?? 'frequency') === 'frequency' ? { axis: 'y', px: upPx(lane, hz) } : null;
         },
         grabFrame(id, event) {
             const lane = laneViews().find(item => item.id === id);

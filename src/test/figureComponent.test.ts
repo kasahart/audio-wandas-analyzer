@@ -1157,19 +1157,21 @@ test('the Δ headline writes the band its point stands in as the picture says it
     assert.match(figure.inspect().headline, /^Largest Δ \+16\.0 dB at .* · band 2\.344 kHz–2\.656 kHz$/u, fix);
     assert.deepEqual(figure.inspect().headlineBand, [2343.75, 2656.25], `the band's ends as they came, unrounded. ${fix}`);
     // Calibrated where every recording the Δ is taken of is: one the service left out of it has no say.
-    const calibrated = (marked: readonly string[]): boolean | undefined => {
+    const peakOf = (marked: readonly string[], value = 16) => {
         const spec = sceneSpec();
         figure.show({ ...spec, keys: spec.keys.map(key => ({ ...key, calibrated: marked.includes(key.key) })) }, null);
         for (const draw of page.draws()) {
-            const picture = scenePicture(SCENE, draw.message.payload as never, `calibrated-${marked.length}`);
+            const picture = scenePicture(SCENE, draw.message.payload as never, `calibrated-${marked.length}-${value}`);
             if (picture.status !== 'picture') throw new Error('a picture');
             picture.lanes = picture.lanes?.map(lane => ({ ...lane, kind: 'lines', axis: { ...lane.axis, x: 'frequency' } }));
             picture.members!.lines = picture.members!.lines.map(line => (line.line === 'delta' ? { ...line, used: ['cmp', 'b1'], excluded: [{ key: 'b2', reason: 'other-reference' }] } : line));
-            draw.answer({ ...picture, headlines: [headed()] });
+            draw.answer({ ...picture, headlines: [{ ...headed(), value }] });
         }
-        return figure.inspect().headlinePeak?.calibrated;
+        return figure.inspect().headlinePeak;
     };
+    const calibrated = (marked: readonly string[]): boolean | undefined => peakOf(marked)?.calibrated;
     assert.deepEqual([calibrated(['cmp', 'b1']), calibrated(['cmp', 'b2'])], [true, false], 'Rule: the conclusion says of the recordings actually compared whether they are calibrated (docs/display-rules.md R4). Fix: headlineWords in src/webview/figure/figure.ts');
+    assert.equal(peakOf([], 0)?.value, 0, 'two of the same level differ by 0 dB: a value, not the want of one');
     figure.show(sceneSpec(), null);
     for (const draw of page.draws()) draw.answer({ ...scenePicture(SCENE, draw.message.payload as never, 'banded-again'), headlines: [headed({ low: 2343.75, high: 2656.25 })] });
     // The compared recording's answer went stale: neither the headline nor its band is shown.

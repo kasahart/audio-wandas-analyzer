@@ -241,7 +241,7 @@ function csvRecordingFaultText(fault: CsvRecordingFault, strings: Pick<UiStrings
     return strings[CSV_FAULT[fault.fault]].replace(/\{(\w+)\}/g, (_whole, name: string) => String(values[name] ?? ''));
 }
 
-export type ErrorSummaryStrings = Pick<UiStrings, typeof ERROR_SUMMARY[BackendErrorKind] | typeof CSV_FAULT[CsvRecordingFault['fault']] | 'errorBackendKilled' | 'errorBackendKilledOn'>;
+export type ErrorSummaryStrings = Pick<UiStrings, typeof ERROR_SUMMARY[BackendErrorKind] | typeof CSV_FAULT[CsvRecordingFault['fault']] | 'errorBackendKilled' | 'errorBackendKilledOn' | 'findingGone'>;
 
 export type BackendNotification = BackendReadyNotification | BackendHeartbeatNotification | BackendStartedNotification | BackendDroppedNotification;
 
