@@ -93,3 +93,14 @@ test('a condition is never compared with itself: the base recording that took it
         assert.deepEqual([comparison.baseGroup(), ...comparison.slots()], [null, null, a, null, null], `${rule} (${how})`);
     }
 });
+
+test('another takes the place of what a role has, and is the one compared now; one compared already is not taken twice', () => {
+    const { comparison, tracks, picking } = setUp(), rule = 'Rule: what is compared can be changed at the figure (docs/design-spec.md D11). Fix: src/webview/runtime/entry/entryCompared.ts replace()';
+    for (const key of ['/a.wav', '/b.wav']) picking.toggle(key);
+    picking.replace(2, '/c.wav');
+    assert.deepEqual([...comparison.slots()], [null, '/a.wav', '/c.wav', null], rule);
+    assert.equal(comparison.compared(), 2, rule);
+    assert.deepEqual([...tracks].sort(), ['/a.wav', '/c.wav'], rule);
+    picking.replace(2, '/a.wav');
+    assert.deepEqual([...comparison.slots()], [null, '/a.wav', '/c.wav', null], rule);
+});

@@ -254,8 +254,10 @@ test('the switch\'s Distribution shows the distribution alone over the window, l
     const narrowed = await snapshot(page);
     expect(narrowed.visible).toBeLessThan(rows);
 
-    // ] goes on to the table: there again, narrowed the same, the distribution beside it at its old width.
-    await page.keyboard.press(']');
+    // [ goes back over the tiles to the table: there again, narrowed the same, the distribution beside it at its old width.
+    await page.keyboard.press('[');
+    await expect(switcher).toHaveAttribute('data-stop', 'tiles');
+    await page.keyboard.press('[');
     await expect(switcher).toHaveAttribute('data-stop', 'table');
     await expect(page.locator('[data-entry-table]')).toBeVisible();
     expect((await snapshot(page)).visible).toBe(narrowed.visible);

@@ -72,7 +72,10 @@ test('the switch goes between the folder\'s arrangements and the tracks by a pre
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-tiles/);
     // (No CSV is picked: Distribution has nothing to draw, is dimmed, and the key passes over it.)
     await expect(stop(page, 'distribution')).toHaveAttribute('aria-disabled', 'true');
-    await page.keyboard.press('[');
+    await page.keyboard.press(']');
+    await page.keyboard.press(']');
+    await onStop(page, 'tracks');
+    await stop(page, 'trend').click();
     await onStop(page, 'trend');
     await expect(page.locator('#entry-screen')).toHaveClass(/is-trend/);
     await expect(stop(page, 'trend')).toHaveAttribute('aria-checked', 'true');

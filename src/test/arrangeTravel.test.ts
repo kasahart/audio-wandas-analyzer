@@ -143,8 +143,8 @@ test('the switch is even between any two stops, however wide their names; the pl
     const centres = [100, 200, 260, 400, 500, 640], fix = 'Fix: src/webview/runtime/arrange/arrangeSwitch.ts positionAt, placeAlong';
     assert.deepEqual([0, 100, 150, 230, 640, 900].map(x => positionAt(x, centres)), [0, 0, 0.5, 1.5, 5, 5], fix);
     for (let at = 0; at <= 5; at += 0.125) assert.ok(Math.abs(positionAt(placeAlong(at, centres), centres) - at) < 1e-9, fix);
-    assert.equal(nearestUsable(1.2, () => true), 'distribution');
-    assert.equal(nearestUsable(0.2, stop => !['trend', 'distribution'].includes(stop)), 'table');
+    assert.equal(nearestUsable(1.2, () => true), 'tiles');
+    assert.equal(nearestUsable(0.2, stop => !['table', 'tiles'].includes(stop)), 'distribution');
     assert.equal(nearestUsable(4.9, stop => stop === 'tracks'), 'tracks');
     assert.equal(nearestUsable(3, () => false), null);
     assert.equal(ARRANGE_STOPS.length, centres.length);

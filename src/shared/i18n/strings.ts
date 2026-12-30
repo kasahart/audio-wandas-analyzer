@@ -134,6 +134,7 @@ export interface UiStrings {
     stageViewMenu: string;
     /** A role chip's hint, its menu's "none", and the comparison's headline while nothing is compared. */
     roleChipHint: string;
+    roleChipOther: string;
     roleNone: string;
     /** The comparison legend's chip of a recording without a role: it offers to choose one. */
     roleChoose: string;
@@ -223,6 +224,9 @@ export interface UiStrings {
     helpRowPlotZoom: string;
     helpRowArrange: string;
     arrangeLabel: string;
+    arrangeFind: string;
+    arrangeExamine: string;
+    arrangeFollow: string;
     arrangeDistribution: string;
     hintArrangeDistribution: string;
     arrangeTracks: string;
@@ -1676,6 +1680,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStepsShort: 'Steps',
         stageViewMenu: 'View',
         roleChipHint: 'Role: base 0 or compare 1–3 (0–3 while focused)',
+        roleChipOther: 'Another recording or condition in this role',
         roleNone: 'None',
         roleChoose: 'Role',
         stageChooseRoles: 'Choose recordings to compare: their chips in the legend',
@@ -1754,8 +1759,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowQuestion: 'toggle this help',
         helpRowPlotStep: 'step the readout of the plot under the pointer one point at a time (on the focused lane they move its cursor)',
         helpRowPlotZoom: 'zoom the horizontal axis of the plot under the pointer about its middle / show all of it',
-        helpRowArrange: 'go to the arrangement on the left / right in the row of buttons at the top (Trend … Compare); the chosen one can be dragged sideways, the recordings go with it',
+        helpRowArrange: 'go to the arrangement on the left / right in the row of buttons at the top (Table … Trend); the chosen one can be dragged sideways, the recordings go with it',
         arrangeLabel: 'Arrangement',
+        arrangeFind: 'Find',
+        arrangeExamine: 'Examine',
+        arrangeFollow: 'Follow',
         arrangeDistribution: 'Distribution',
         hintArrangeDistribution: 'Distribution: how a CSV column\'s values spread over the recordings, by group, on its own; Alt+drag across it to narrow the recordings ( [ and ] go to the next arrangement)',
         arrangeTracks: 'Tracks',
@@ -3066,6 +3074,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStepsShort: '手順',
         stageViewMenu: '表示',
         roleChipHint: '役割：基準 0・比較 1〜3（フォーカス中は 0〜3 キー）',
+        roleChipOther: 'この役割を、ほかの録音や条件に替えます',
         roleNone: 'なし',
         roleChoose: '役割',
         stageChooseRoles: '比べる録音を選ぶ：凡例のチップで',
@@ -3144,8 +3153,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowQuestion: 'このヘルプを開閉',
         helpRowPlotStep: 'マウスの下のグラフの読み値を 1 点ずつ動かす（フォーカスしたレーンではカーソルを動かす）',
         helpRowPlotZoom: 'マウスの下のグラフの横軸を真ん中を中心にズームする / 全体に戻す',
-        helpRowArrange: '上のボタンの列で左 / 右の並べ方へ移る（推移 … 重ねる）。選ばれているボタンを横に引くと、録音が指について並び直る',
+        helpRowArrange: '上のボタンの列で左 / 右の並べ方へ移る（表 … 推移）。選ばれているボタンを横に引くと、録音が指について並び直る',
         arrangeLabel: '並べ方',
+        arrangeFind: '探す',
+        arrangeExamine: '調べる',
+        arrangeFollow: '追う',
         arrangeDistribution: '分布',
         hintArrangeDistribution: '分布：CSV の列の値が録音にどう散らばるかを、群ごとに大きく見ます。Alt+ドラッグで囲むと録音を絞り込めます（[ と ] で隣の並べ方へ）',
         arrangeTracks: '並べる',

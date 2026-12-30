@@ -3,7 +3,7 @@
  * is between two of them: numbers only, no element and no canvas. arrangeGeometry.ts says where an arrangement's
  * parts stand (read from the screen, or worked out while it is not on screen); arrangeTravel.ts draws the sheets.
  *
- * The position is a number from 0 (Trend) to 5 (Compare): the switch at the top. Between two stops a sheet is on
+ * The position is a number from 0 (Table) to 5 (Trend): the switch at the top. Between two stops a sheet is on
  * the straight way from its place in the one to its place in the other.
  */
 import { ARRANGE_STOPS, type ArrangeStop } from './arrangeSwitch';

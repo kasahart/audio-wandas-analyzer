@@ -1,6 +1,6 @@
 /**
  * A recording's role chip (base 0, compare 1–3, or none): on each track's header and on the comparison's legend.
- * Its menu sets the same slots as the entry table's 0–3; with the chip focused, 0–3 set the role too (never by
+ * Its menu sets the same slots as the entry table's 0–3, and offers another recording or condition for the role it has; with the chip focused, 0–3 set the role too (never by
  * where the pointer is). Taking the role off keeps the track.
  */
 import type { UiStrings } from '../../../shared/i18n/strings';
@@ -9,7 +9,7 @@ import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hasNumber, roleName } from '../../../shared/gui/roleNames';
 import { hintAttr } from '../common/hintFooter';
 
-export type RoleChipStrings = Pick<UiStrings, 'roleChipHint' | 'roleNone' | 'roleChoose' | 'entryBase' | 'dsSlotCompare'>;
+export type RoleChipStrings = Pick<UiStrings, 'roleChipHint' | 'roleChipOther' | 'roleNone' | 'roleChoose' | 'entryBase' | 'dsSlotCompare'>;
 
 export interface RoleChipRole { slot: number; ch: number | null }
 
@@ -35,16 +35,20 @@ export function roleChipHtml(filePath: string, role: RoleChipRole | undefined, f
         + '</details>';
 }
 
-/** The chip's menu: base, compare 1–3 and none, the current one marked. */
-export function roleChipMenuHtml(current: number | null, strings: RoleChipStrings): string {
+/** The chip's menu: what has the role, to be changed for another (`others`: the options of a select); then base, compare 1–3 and none, the current one marked. */
+export function roleChipMenuHtml(current: number | null, strings: RoleChipStrings, others: string | null = null): string {
+    const other = others === null ? '' : `<select class="role-chip-other" data-role-other${hintAttr(strings.roleChipOther)} aria-label="${escapeHtml(strings.roleChipOther)}">${others}</select>`;
     const item = (slot: number | null, text: string): string => '<button type="button" class="role-chip-item' + (current === slot ? ' is-current' : '') + '" data-action="track-role-set" data-slot="' + (slot ?? '') + '">'
         + '<span class="role-chip-mark' + (slot === null ? ' is-none' : '') + '"' + (slot === null ? '' : ' style="background:' + ROLE_COLORS[slot] + ';color:' + inkOnRole(slot) + '"') + '>' + (slot === null ? '·' : slot) + '</span>' + escapeHtml(text)
         + (slot === null ? '' : '<kbd>' + slot + '</kbd>') + '</button>';
-    return [0, 1, 2, 3].map(slot => item(slot, roleName(slot, strings))).join('') + item(null, strings.roleNone);
+    return other + [0, 1, 2, 3].map(slot => item(slot, roleName(slot, strings))).join('') + item(null, strings.roleNone);
 }
 
 export interface RoleChipHost {
     setRole(filePath: string, slot: number | null): void;
+    /** What else can have the role of `slot`: a select's options and the one chosen; null: none is offered. And another chosen for it. */
+    others(slot: number): { html: string; value: string } | null;
+    choose(slot: number, value: string): void;
 }
 
 /** Handles every role chip under `root`: its menu, 0–3 on a focused chip, and a press elsewhere closing an open menu. */
@@ -53,10 +57,13 @@ export function attachRoleChips(root: Document, host: RoleChipHost, strings: Rol
     /** Sets the role and keeps the focus on that recording's chip, which a redraw may replace (the next 0–3 still lands there). */
     const setRole = (chip: HTMLDetailsElement, slot: number | null, focused: boolean): void => {
         const filePath = chip.dataset.filePath ?? '';
-        const scope = chip.closest('[data-stage-legend]') ? '[data-stage-legend]' : '.track-header';
+        const scope = scopeOf(chip);
         host.setRole(filePath, slot);
-        if (!focused) return;
-        const face = (): HTMLElement | null => root.querySelector<HTMLElement>(scope + ' details.role-chip[data-file-path="' + CSS.escape(filePath) + '"] > summary');
+        if (focused) keepFocus(scope + ' details.role-chip[data-file-path="' + CSS.escape(filePath) + '"] > summary');
+    };
+    const scopeOf = (chip: Element): string => (chip.closest('[data-stage-legend]') ? '[data-stage-legend]' : '.track-header');
+    const keepFocus = (selector: string): void => {
+        const face = (): HTMLElement | null => root.querySelector<HTMLElement>(selector);
         let held = face();
         held?.focus();
         let frames = 10;
@@ -81,11 +88,22 @@ export function attachRoleChips(root: Document, host: RoleChipHost, strings: Rol
         const slot = item.dataset.slot;
         setRole(chip, slot === '' || slot === undefined ? null : Number(slot), true);
     });
+    // Another for the role the chip has: the chip of that role, wherever it stands then, has the focus.
+    root.addEventListener('change', event => {
+        const select = (event.target as Element | null)?.closest?.<HTMLSelectElement>('[data-role-other]'), chip = chipOf(select ?? null);
+        const role = chip?.querySelector<HTMLElement>('.role-chip-face')?.dataset.role;
+        if (!select || !chip || !role) return;
+        const { value } = select, scope = scopeOf(chip);
+        chip.open = false;
+        host.choose(Number(role), value);
+        keepFocus(`${scope} .role-chip-face[data-role="${role}"]`);
+    });
     // The comparison's own keys (1–3 compare a slot) leave a focused chip alone: trackStageMode.ts keysLive.
     root.addEventListener('keydown', event => {
         const chip = chipOf(event.target);
         if (!chip || event.ctrlKey || event.metaKey || event.altKey) return;
-        if (/^[0-3]$/.test(event.key)) {
+        const inSelect = (event.target as Element | null)?.closest?.('select');
+        if (/^[0-3]$/.test(event.key) && !inSelect) {
             event.preventDefault();
             event.stopImmediatePropagation();
             chip.open = false;
@@ -105,7 +123,10 @@ export function attachRoleChips(root: Document, host: RoleChipHost, strings: Rol
         if (!menu) return;
         if (!chip.open) { menu.innerHTML = ''; return; }
         const role = chip.querySelector<HTMLElement>('.role-chip-face')?.dataset.role ?? '';
-        menu.innerHTML = roleChipMenuHtml(role === '' ? null : Number(role), strings);
+        const others = role === '' ? null : host.others(Number(role));
+        menu.innerHTML = roleChipMenuHtml(role === '' ? null : Number(role), strings, others?.html ?? null);
+        const select = menu.querySelector<HTMLSelectElement>('[data-role-other]');
+        if (select && others) select.value = others.value;
     }, true);
     root.addEventListener('pointerdown', event => {
         const inside = chipOf(event.target);

@@ -161,6 +161,7 @@ export function cursorSpectrumStyles(): string {
         .role-chip.is-named .role-chip-face.is-none { border: 1px solid var(--ctl-line); background: var(--ctl); color: var(--text); }
         .role-chip-face:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
         .role-chip-menu { position: absolute; z-index: 30; left: 0; top: calc(100% + 2px); display: flex; flex-direction: column; gap: 1px; min-width: 120px; padding: 3px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+        .role-chip-other { width: 100%; max-width: 200px; min-height: 28px; font: inherit; font-size: 12px; color: var(--text); background: var(--ctl); border: 1px solid var(--ctl-line); border-radius: 3px; }
         .role-chip-item { display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 1px 5px; border: 1px solid var(--ctl-line); border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; white-space: nowrap; }
         .role-chip-item:hover, .role-chip-item:focus-visible, .role-chip-item.is-current { background: var(--rest); }
         .role-chip-item kbd { margin-left: auto; font: 12px var(--font-mono); color: var(--muted); }

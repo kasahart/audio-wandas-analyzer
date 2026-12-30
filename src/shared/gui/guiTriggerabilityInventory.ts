@@ -429,7 +429,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'track-roles',
-        label: 'Set a recording\'s compare role (base 0, compare 1–3, none) from its track header\'s chip or the compare legend\'s chip, as the entry table\'s slots; 0–3 on a focused chip; the track stays when its role is taken off',
+        label: 'Set a recording\'s compare role (base 0, compare 1–3, none) from its track header\'s chip or the compare legend\'s chip, as the entry table\'s slots; 0–3 on a focused chip; the track stays when its role is taken off; its menu\'s select puts another recording or condition in the role it has',
         entryPoints: ['track-control', 'keyboard'],
         triggers: ['track-role-set'],
         regressionLayers: ['ui-smoke'],
@@ -450,7 +450,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'arrange-switch',
-        label: 'Go between the arrangements of the same recordings on the switch at the top (Trend, Distribution, Table, Tiles, Tracks, Compare; Distribution shows the folder table\'s distribution alone over the window, its range still narrowing the recordings): a press on a stop, the plate under the chosen one dragged sideways to a stop, [ and ] from anywhere, the arrow keys on a focused stop; the plate lies under the arrangement shown, and a stop that cannot be gone to is dimmed and says why when pressed. Nothing is read again and the zoom, cursor, loop, steps and filters stay, and the recording chosen stays chosen: the table\'s picked row is the picked tile, the marked track and the comparison shown, and a track pressed or a comparison shown by its number is the picked row',
+        label: 'Go between the arrangements of the same recordings on the switch at the top (Find: Table, Tiles, Distribution; Examine: Tracks, Compare; Follow: Trend; Distribution shows the folder table\'s distribution alone over the window, its range still narrowing the recordings): a press on a stop, the plate under the chosen one dragged sideways to a stop, [ and ] from anywhere, the arrow keys on a focused stop; the plate lies under the arrangement shown, and a stop that cannot be gone to is dimmed and says why when pressed. Nothing is read again and the zoom, cursor, loop, steps and filters stay, and the recording chosen stays chosen: the table\'s picked row is the picked tile, the marked track and the comparison shown, and a track pressed or a comparison shown by its number is the picked row',
         entryPoints: ['results-toolbar', 'keyboard'],
         triggers: ['arrange-stop', '[ / ]'],
         regressionLayers: ['node:test', 'ui-smoke'],

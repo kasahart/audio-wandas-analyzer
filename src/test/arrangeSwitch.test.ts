@@ -28,9 +28,9 @@ function page(start: ArrangeStop, refusals: Partial<Record<ArrangeStop, string>>
     return { window, state, switcher, stop, key, checked };
 }
 
-test('the switch\'s stops are named in the UI\'s words, in both languages, from many recordings at once to one comparison', () => {
-    assert.deepEqual(ARRANGE_STOPS.map(stop => arrangeStopName(stop, STR)), ['Trend', 'Distribution', 'Table', 'Tiles', 'Tracks', 'Compare']);
-    assert.deepEqual(ARRANGE_STOPS.map(stop => arrangeStopName(stop, getStrings('ja'))), ['推移', '分布', '表', '図一覧', '並べる', '重ねる']);
+test('the switch\'s stops are named in the UI\'s words, in both languages, in the order of what they are for: find, examine, follow', () => {
+    assert.deepEqual(ARRANGE_STOPS.map(stop => arrangeStopName(stop, STR)), ['Table', 'Tiles', 'Distribution', 'Tracks', 'Compare', 'Trend']);
+    assert.deepEqual(ARRANGE_STOPS.map(stop => arrangeStopName(stop, getStrings('ja'))), ['表', '図一覧', '分布', '並べる', '重ねる', '推移']);
 });
 
 test('the help heads its sections with the switch\'s names, and no Japanese word of the screen calls an arrangement by an old one', () => {
@@ -48,9 +48,9 @@ test('the help heads its sections with the switch\'s names, and no Japanese word
 test('the next stop is the nearest one that can be gone to', () => {
     const usable = (off: ArrangeStop[]) => (stop: ArrangeStop): boolean => !off.includes(stop);
     assert.equal(neighbourStop('table', 1, usable([])), 'tiles');
-    assert.equal(neighbourStop('table', -1, usable(['trend', 'distribution'])), null, `a stop that cannot be gone to is not gone to by a key. ${FIX} neighbourStop`);
-    assert.equal(neighbourStop('tiles', 1, usable(['tracks'])), 'compare', 'a stop that cannot be gone to is passed over');
-    assert.equal(neighbourStop('compare', 1, usable([])), null);
+    assert.equal(neighbourStop('compare', 1, usable(['trend'])), null, `a stop that cannot be gone to is not gone to by a key. ${FIX} neighbourStop`);
+    assert.equal(neighbourStop('distribution', 1, usable(['tracks'])), 'compare', 'a stop that cannot be gone to is passed over');
+    assert.equal(neighbourStop('trend', 1, usable([])), null);
 });
 
 test('the switch stands at the end of the file buttons\' row as a group of radio buttons: the stop shown is the checked one and the only tab stop', () => {
@@ -58,12 +58,12 @@ test('the switch stands at the end of the file buttons\' row as a group of radio
     const nav = p.window.document.getElementById('arrange-switch')!;
     assert.equal(nav.parentElement?.id, 'selection-toolbar', `Rule: the switch is always at the top, in the row of the file buttons. ${FIX} createArrangeSwitch`);
     assert.equal(nav.nextElementSibling, null, 'nothing to its right moves it');
-    assert.equal(nav.querySelector('.arrange-line')?.nextElementSibling, p.stop('tracks'), 'a line parts looking at the recordings from setting them against one another');
+    assert.deepEqual([...nav.querySelectorAll('.arrange-head')].map(head => [head.textContent, head.nextElementSibling, head.previousElementSibling?.className]), [['Find', p.stop('table'), 'arrange-plate'], ['Examine', p.stop('tracks'), 'arrange-line'], ['Follow', p.stop('trend'), 'arrange-line']], `each group is headed by what it is for. ${FIX} HEADS`);
     assert.ok(ARRANGE_STOPS.every(stop => p.stop(stop).querySelector('svg[aria-hidden="true"]')), 'each stop has a picture, which a screen reader does not say');
     assert.equal(nav.getAttribute('aria-label'), 'Arrangement');
     assert.equal(nav.querySelector('[role="radiogroup"]')?.getAttribute('aria-label'), 'Arrangement');
     assert.deepEqual(p.checked(), ['table']);
-    assert.deepEqual(ARRANGE_STOPS.map(stop => p.stop(stop).tabIndex), [-1, -1, 0, -1, -1, -1]);
+    assert.deepEqual(ARRANGE_STOPS.map(stop => p.stop(stop).tabIndex), [0, -1, -1, -1, -1, -1]);
     assert.equal(nav.dataset.stop, 'table');
     // The screen moved by another control (a toolbar button, Esc): the switch follows when told.
     p.state.current = 'compare';
@@ -147,34 +147,34 @@ test('a stop that cannot be gone to is dimmed, and pressed says why under the sw
 });
 
 test('[ and ] go to the stop on the left and on the right from anywhere but a text field, passing over a stop that cannot be gone to', () => {
-    const p = page('table', { tiles: 'no' });
+    const p = page('distribution', { tracks: 'no' });
     assert.equal(p.key(']'), true);
-    assert.deepEqual(p.state.gone, ['tracks'], 'the dimmed Tiles is passed over');
+    assert.deepEqual(p.state.gone, ['compare'], 'the dimmed Tracks is passed over');
     assert.equal(p.key('['), true);
     assert.equal(p.key('['), true);
     assert.equal(p.key('['), true);
-    assert.deepEqual(p.state.gone, ['tracks', 'table', 'distribution', 'trend']);
+    assert.deepEqual(p.state.gone, ['compare', 'distribution', 'tiles', 'table']);
     p.key('[');
-    assert.deepEqual(p.state.gone, ['tracks', 'table', 'distribution', 'trend'], 'nothing is left of the first stop');
+    assert.deepEqual(p.state.gone, ['compare', 'distribution', 'tiles', 'table'], 'nothing is left of the first stop');
     // A bracket typed into a field is a character; with Ctrl it is someone else's shortcut; under the help it is the help's.
     const field = p.window.document.getElementById('field')!;
     assert.equal(p.key(']', field), false);
     assert.equal(p.key(']', p.window.document.body, { ctrlKey: true }), false);
     p.state.covered = true;
     assert.equal(p.key(']'), false);
-    assert.deepEqual(p.state.gone, ['tracks', 'table', 'distribution', 'trend'], `Rule: [ and ] are keys of the switch only where no text is typed. ${FIX} its key context`);
+    assert.deepEqual(p.state.gone, ['compare', 'distribution', 'tiles', 'table'], `Rule: [ and ] are keys of the switch only where no text is typed. ${FIX} its key context`);
 });
 
 test('on a focused stop the arrow keys choose the neighbour and take the focus along; elsewhere they are not the switch\'s', () => {
-    const p = page('tiles');
-    p.stop('tiles').focus();
-    assert.equal(p.key('ArrowRight', p.stop('tiles')), true);
+    const p = page('distribution');
+    p.stop('distribution').focus();
+    assert.equal(p.key('ArrowRight', p.stop('distribution')), true);
     assert.deepEqual(p.state.gone, ['tracks']);
     assert.equal(p.window.document.activeElement, p.stop('tracks'));
     assert.equal(p.key('ArrowLeft', p.stop('tracks')), true);
-    assert.deepEqual(p.state.gone, ['tracks', 'tiles']);
+    assert.deepEqual(p.state.gone, ['tracks', 'distribution']);
     assert.equal(p.key('ArrowRight'), false, 'an arrow elsewhere (a plot, a lane) is not taken');
-    assert.deepEqual(p.state.gone, ['tracks', 'tiles']);
+    assert.deepEqual(p.state.gone, ['tracks', 'distribution']);
 });
 
 test('disposed, the switch leaves the page and takes no key', () => {

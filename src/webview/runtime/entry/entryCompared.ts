@@ -173,6 +173,11 @@ export function createEntryCompared(deps: EntryComparedDeps) {
             set(missing.length ? next : next.map(own => (own && keys.includes(own) ? null : own)), true);
         },
         makeBase, baseCondition, groupBase,
+        /** Another in the place of what is compared in `slot`, and the one compared now. */
+        replace(slot: number, key: string): void {
+            passing = null;
+            if (deps.rowOf(key) && key !== baseCondition() && !slots().includes(key)) set(withSlot(slots(), slot, key), true, slot);
+        },
         /** `run` (which compares `key`, the row the keys are on) once the keys have stopped. */
         settle(key: string | null, run: () => void): void {
             cancel();

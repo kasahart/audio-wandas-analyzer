@@ -38,13 +38,19 @@ export interface SourcesPanelDeps {
     record(): void;
     /** The table over the whole window, as an edge let go far out makes it. */
     maximize(): void;
+    /** The list asks which the base is: it is not folded over that. */
+    asksBase(): boolean;
 }
+
+/** A list over the figures folds this long after a press in it: as long as the second click of a double click may take to come (Windows: 500 ms). */
+const FOLD_MS = 500;
 
 export function createSourcesPanel(deps: SourcesPanelDeps) {
     const { document, window, strings, layout, selection } = deps;
     let python = deps.python;
     /** The list open over the figures opened by itself (offer), and was not folded since. */
     let offered = false;
+    let folding: ReturnType<typeof setTimeout> | undefined;
     // The list's width beside the figures (docs/design-spec.md, D02).
     const WIDTH_MIN = 240;
     const WIDTH_MAX = 400;
@@ -86,6 +92,15 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
             python: python ? pythonWords(python) : undefined,
         }, strings);
     }
+    function foldSoon(): void {
+        clearTimeout(folding);
+        folding = setTimeout(() => {
+            folding = undefined;
+            if (layout.listBeside || layout.sidebarCollapsed) return;
+            layout.setSidebarCollapsed(true);
+            document.getElementById('selection-list-button')?.focus();
+        }, FOLD_MS);
+    }
     function attach() {
         const selectionLayout = document.getElementById('directory-selection-layout');
         if (!selectionLayout) {
@@ -95,6 +110,9 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
         // Add ▾ and Export ▾ close like the other menus: a press outside, Esc, or one of their items used.
         attachExclusiveMenus(document.getElementById('selection-toolbar'));
         attachToolbarActions(document.getElementById('export-menu'), { onAction: deps.toolbarAction });
+        // (A second press begun in time ends in the list too, not on the figure under it.)
+        const list = document.getElementById('selection-sidebar');
+        list?.addEventListener('pointerdown', () => { if (folding !== undefined) foldSoon(); });
         selectionLayout.addEventListener('click', function (event) {
             const target = eventTarget(event)?.closest?.('[data-action]');
             const action = target?.getAttribute('data-action');
@@ -213,7 +231,18 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
         /** The list was folded, or opened by hand. */
         folded(): void { offered = false; },
         /** Tracks are there now: the list opened by itself would cover them. */
-        shown(): void { if (offered && !layout.listBeside) layout.setSidebarCollapsed(true); },
+        shown(): void { if (offered && !layout.listBeside && !deps.asksBase()) layout.setSidebarCollapsed(true); },
+        /**
+         * One was pressed: a list over the figures gives them their place back, once a double click on the row could have come
+         * (its second click is the row's too). Unfolded where the list has something to ask.
+         */
+        fold(folded: boolean): void {
+            clearTimeout(folding);
+            folding = undefined;
+            if (!folded) { if (layout.sidebarCollapsed) layout.setSidebarCollapsed(false); return; }
+            if (layout.listBeside || layout.sidebarCollapsed) return;
+            foldSoon();
+        },
         /** The edge from the keyboard: the width now and how far it goes. */
         width(): { now: number; min: number; max: number; step: number } | null {
             const sidebar = document.getElementById('selection-sidebar');
