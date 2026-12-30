@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import { conditionTable } from '../webview/charts/conditionTable';
+import type { FigureDrawPayload, FigureDrawResult } from '../shared/protocol/generated/backendProtocolSchema';
+import { createCompareOverlayScreen, type OverlayPaint } from '../webview/screens/compareOverlay';
+import type { TableNames } from '../webview/screens/conditionTable';
+import { figurePage, pictureGestures, WORDS } from './helpers/figureStandIn';
 import { stageTableHtml } from '../webview/runtime/compare/stageTable';
 
 const words = getStrings('en');
@@ -14,6 +18,8 @@ test('the table asks the mean of the base and of each condition, and each one\'s
     const spec = conditionTable({ base: ['a', 'b'], compare: [['c', 'd'], 'e'], keys: ['a', 'b', 'c', 'd', 'e', 'f'].map(key => ({ key, state: 'usable' as const, version: '1' })) });
     assert.deepEqual(spec.lanes[0].lines.map(line => line.of), [{ mean: ['a', 'b'] }, { mean: ['c', 'd'] }, { key: 'e' }]);
     assert.deepEqual(spec.lanes[1].lines.map(line => line.of), [{ meanDelta: { compare: ['c', 'd'], base: ['a', 'b'] } }, { delta: { compare: 'e', base: ['a', 'b'], of: 'mean' } }]);
+    const roles = 'Rule: the table is of the recordings the figure draws: the compared line\'s role says whose unit the others are matched against (docs/display-rules/R04.md). Fix: src/webview/charts/conditionTable.ts';
+    assert.deepEqual(spec.lanes.map(lane => lane.lines.map(line => line.role)), [['base', 'compare1', 'compare2'], ['compare1', 'compare2']], roles);
     assert.deepEqual(spec.keys.map(key => key.key), ['a', 'b', 'c', 'd', 'e']);
 });
 
@@ -32,4 +38,33 @@ test('a cell is marked only where its whole interval is on one side of 0; one wi
     assert.match(html, /title="2 kHz: difference −6\.0 dB \(95 % interval −8\.0 dB to −4\.0 dB\)"/u);
     assert.match(html, /title="500 Hz: difference \+20\.0 dB"/u);
     assert.ok(!html.includes('<b>A'), 'a name is written as text');
+});
+
+test('a row of an uncalibrated condition says so under a calibrated caption, as the legend does', async () => {
+    const page = figurePage(), doc = page.document;
+    const el = (): HTMLElement => doc.body.appendChild(doc.createElement('div'));
+    const written: TableNames[] = [];
+    const screen = createCompareOverlayScreen({
+        document: doc, host: el(), readout: el(), headlineHost: el(), headlineButton: { element: el(), listen: '', none: '' }, zoomAttributes: el(), drawnAttribute: el(), legendElement: el(), answers: page.answers, words: WORDS, label: 'overlay', gestures: pictureGestures().gestures,
+        zoom: () => ({}), freshZoom: () => ({}), rerender: () => undefined,
+        tableView: { offer: rows => rows !== null, busy: () => undefined, write: (columns, names) => { if (columns) written.push(names); }, onToggle: () => undefined },
+    });
+    const paint: OverlayPaint = { keyOf: path => ({ key: path, state: 'usable', version: '1' }), beside: line => line, name: line => line, baseName: () => 'the base', style: () => ({ colour: '#000000', width: 1 }), legend: () => 0 };
+    const picture = (payload: FigureDrawPayload): FigureDrawResult => ({
+        status: 'picture', figureId: payload.figureId, generation: payload.generation, requestNumber: payload.requestNumber, pictureId: `p${payload.figureId}`, dataId: 'd',
+        lanes: payload.spec.lanes.map(lane => ({
+            id: lane.id, kind: 'lines' as const, range: { x: [20, 8000], y: [-90, 0] },
+            axis: { quantity: 'level' as const, unit: 'Pa', reference: 2e-5, referenceLabel: 'dB SPL', calibration: 'calibrated' as const, xScale: 'log' as const, yScale: 'linear' as const, x: 'band' as const, of: 'level' as const },
+            lines: [],
+        })),
+        headlines: [],
+        members: { shown: { used: [], n: 0, excluded: [] }, combined: { used: [], n: 0, excluded: [] }, calibration: 'calibrated', lines: ([['base', 'calibrated'], ['compare1', 'uncalibrated'], ['compare2', 'calibrated']] as const).map(([line, calibration]) => ({ line, drawn: true, used: [], n: 1, excluded: [], calibration })) },
+    } as unknown as FigureDrawResult);
+    screen.show({ others: [], base: ['/a1', '/a2'], compare: [{ line: 'B', members: ['/b1', '/b2'] }, { line: 'C', members: ['/c1', '/c2'] }], delta: false }, paint);
+    // The figure's picture, then the table's own.
+    for (let round = 0; round < 2; round += 1) for (const draw of page.draws()) draw.answer(picture(draw.message.payload as FigureDrawPayload));
+    for (const asked of page.take(message => message.command === 'figure-export')) asked.answer({ status: 'rows', dataId: 'd', axes: [], columns: [] });
+    await new Promise(resolve => { setImmediate(resolve); });
+    assert.deepEqual(written, [{ base: 'the base', compare: [`B${WORDS.axisUncalibrated}`, 'C'] }], 'Rule: levels of an uncalibrated recording say so (docs/display-rules/R04.md). Fix: src/webview/screens/compareOverlay.ts writeTable()');
+    screen.hide();
 });

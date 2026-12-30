@@ -374,8 +374,9 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         const seen = figure?.inspect();
         if (seen?.waiting) return;
         if (!tabled || !paint || figure?.axes(OVERLAY_LANE)?.x !== 'band') { table?.hide(); return; }
-        const said = paint;
-        table?.show(tabled.spec, { base: said.baseName(baseCounts(countsNow())), compare: tabled.compare.map((line, at) => said.beside(line) + setWords(countsNow(), OVERLAY_LINE.compare(at + 1))) });
+        // (Each row with its calibration word, as the legend: the caption is the one axis's.)
+        const said = paint, members = countsNow();
+        table?.show(tabled.spec, { base: said.baseName(baseCounts(members)) + wordOf(members, OVERLAY_LINE.base), compare: tabled.compare.map((line, at) => { const id = OVERLAY_LINE.compare(at + 1); return said.beside(line) + setWords(members, id) + wordOf(members, id); }) });
     };
     /** Why the start of the lines is left out, written once: in the first lane. */
     const spanLabel = (lane: string): string | undefined => (lane === lastSpec?.lanes[0]?.id ? recordings.settling?.words : undefined);
