@@ -1024,5 +1024,17 @@
       ],
       "samples": 5
     }
+  },
+  {
+    "name": "two files joined into one, the longer one last",
+    "text": "Time,CH1\n0,0\n0.001,1\nTime,CH1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 4,
+      "value": "Time"
+    }
   }
 ]
