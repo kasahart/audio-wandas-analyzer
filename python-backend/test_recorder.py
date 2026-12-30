@@ -594,6 +594,84 @@ def test_a_take_whose_process_ended_can_be_dropped_and_a_new_start_leaves_it(
     assert list(temporary.iterdir()) == []
 
 
+class _HeldFile:
+    """A file another program has open. On Windows such a file cannot be removed, so it is really opened there;
+    elsewhere it could be, so the refusal Windows gives is raised instead."""
+
+    def __init__(self, path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.refused = 0
+        self._file = path.open("rb")
+        unlink = Path.unlink
+
+        def refused_while_held(target: Path, missing_ok: bool = False) -> None:
+            try:
+                if sys.platform != "win32" and target == path and not self._file.closed:
+                    raise PermissionError(13, "The process cannot access the file", str(target))
+                unlink(target, missing_ok=missing_ok)
+            except PermissionError:
+                self.refused += 1
+                raise
+
+        monkeypatch.setattr(Path, "unlink", refused_while_held)
+
+    def let_go(self) -> None:
+        self._file.close()
+
+
+def _waiting_take(whose: str, temporary: Path) -> tuple[Recorder, str]:
+    """A recorder and the id of a take to save or drop: its own, or one an ended process left."""
+    module, streams = _sounddevice()
+    recorder = Recorder(lambda: module)
+    if whose == "own":
+        take_id = str(recorder.start(None)["takeId"])
+        streams[0].feed(0.5, 0.25)
+        return recorder, take_id
+    (temporary / "awa-recording-a.f32").write_bytes(b"\0" * 4 * 2 * (RATE // 2))
+    note = {"takeId": "a", "rate": RATE, "channels": 2, "started": 0}
+    (temporary / "awa-recording-a.json").write_text(json.dumps(note))
+    return recorder, "a"
+
+
+@pytest.mark.parametrize("whose", ["own", "left"])
+@pytest.mark.parametrize("suffix", ["f32", "json"])
+def test_a_dropped_take_goes_though_another_program_holds_its_file_a_moment_longer(
+    whose: str, suffix: str, temporary: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recorder, take_id = _waiting_take(whose, temporary)
+    [path] = temporary.glob(f"*.{suffix}")
+    held = _HeldFile(path, monkeypatch)
+    letting_go = threading.Timer(0.3, held.let_go)
+    letting_go.start()
+    try:
+        assert recorder.cancel(take_id) == {"cancelled": True}
+    finally:
+        letting_go.join()
+    assert held.refused, "the file could be removed at once: this test showed nothing"
+    assert list(temporary.iterdir()) == [], "Fix: recorder.py _remove tries again while a program holds the file"
+
+
+@pytest.mark.parametrize("whose", ["own", "left"])
+def test_a_take_is_saved_though_its_raw_file_stays_held_and_is_not_offered_again(
+    whose: str, temporary: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recorder_module, "_LET_GO_SECONDS", 0.1)
+    recorder, take_id = _waiting_take(whose, temporary)
+    [raw] = temporary.glob("*.f32")
+    held = _HeldFile(raw, monkeypatch)
+    target = tmp_path / "rec.wav"
+    try:
+        assert recorder.stop(take_id, str(target), 10**9) == {"frames": RATE // 2, "overflows": 0}, (
+            "Rule: a take that was saved is not told as failed. Fix: recorder.py _remove leaves a file held for long"
+        )
+    finally:
+        held.let_go()
+    assert sf.info(target).frames == RATE // 2
+    assert recorder.left() == [], "Fix: recorder.py discard_raw removes the note though the raw file stays"
+    os.utime(raw, (0, 0))
+    assert recorder_module.remove_stale_raw_files() == 1, "the next Record removes what stayed"
+    assert list(temporary.iterdir()) == []
+
+
 def test_a_note_that_cannot_be_read_stops_nothing(temporary: Path) -> None:
     for name, text in (("a", "{"), ("b", "[]"), ("c", '{"takeId": "c", "rate": 0, "channels": 1, "started": 0}')):
         (temporary / f"awa-recording-{name}.f32").write_bytes(b"\0" * 8)
