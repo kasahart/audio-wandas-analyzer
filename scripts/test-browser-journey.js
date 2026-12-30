@@ -86,11 +86,11 @@ module.exports = async function auditJourney({ browser, origin, root }) {
         current++;
         try {
             await run();
-            console.log(`Journey ${current}/9 ${name}: passed.`);
+            console.log(`Journey ${current}/10 ${name}: passed.`);
         } catch (error) {
             await page.screenshot({ path: path.join(root, 'test-results/journey-failure.png') }).catch(() => undefined);
             throw new Error([
-                `Journey step ${current}/9 "${name}" broke.`,
+                `Journey step ${current}/10 "${name}" broke.`,
                 `What the user did: ${did}`,
                 `Where to look: ${look}`,
                 'Screenshot: test-results/journey-failure.png. Run it alone: npm run build:browser && node scripts/test-browser-journey.js',
@@ -121,12 +121,22 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                     'the table lists the two WAVs, one row each, and not the text file');
             });
 
+        await step('look at the table\'s pictures', 'pressed Table and waited for the small spectrogram of both rows',
+            'the table\'s pictures: thumbs in src/webview/runtime/comparisonRuntime.ts, placeThumbs() in src/webview/runtime/entry/entryRuntime.ts, and tileEntryFile in src/webview/runtime/web/staticHost.ts', async () => {
+                await showView(page, 'table');
+                await page.waitForFunction(() => document.querySelectorAll('.entry-thumb.is-drawn canvas[data-figure]').length === 2, null, { timeout: 120000 });
+                assert.equal(await page.locator('[data-action="entry-pictures"]').isChecked(), true, 'Pictures is there, and ticked');
+            });
+
         await step('look at the tiles', 'pressed Tiles above the table, waited for both tiles\' pictures, dragged a frame on one and clicked in it, then pressed Table',
             'src/webview/runtime/web/staticHost.ts (tileEntryFile: the Web version\'s tile pictures, #993) and src/webview/runtime/tiles/tilePanel.ts', async () => {
                 await showView(page, 'tiles');
                 await page.waitForFunction(() => {
                     const tiles = [...document.querySelectorAll('.entry-tile')];
                     return tiles.length === 2 && tiles.every(tile => {
+                        // A picture the table already had is there at once, stretched, and drawn again when the tiles' size rests
+                        // (stretch() in tilePanel.ts): a click across that redraw is dropped (figure/pendingClick.ts).
+                        if (tile.querySelector('[data-tile-figure]')?.style.transform) return false;
                         const seen = tile.querySelector('canvas[data-figure]')?.__figureInspect?.();
                         return seen && !seen.waiting && !seen.failure && seen.lanes.length === 1 && seen.lanes[0].image && !tile.querySelector('[data-tile-note]:not([hidden])');
                     });
@@ -305,7 +315,7 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 assert.equal(Number(run.stdout.trim()), LOW_HZ, 'wandas, running the exported Recipe on the base, finds the same peak');
             });
         assert.deepEqual(errors, [], `the page threw: ${errors.join('\n')}`);
-        console.log('Journey (open a folder → tiles → slots → compare → add a step → region → listen → export → run the Recipe in wandas) passed.');
+        console.log('Journey (open a folder → table → tiles → slots → compare → add a step → region → listen → export → run the Recipe in wandas) passed.');
     } finally {
         await page.close();
         fs.rmSync(folder, { recursive: true, force: true });

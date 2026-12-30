@@ -112,7 +112,9 @@ test('a folder opens with its recordings listed under their conditions; grouped 
     await expect(recordings(page)).toHaveCount(0);
     await expect(conditions(page).locator('.entry-nm')).toHaveText(['orig', 'planA', 'planB']);
     await expect(conditions(page).locator('.entry-condition-n')).toHaveText([5, 5, 3].map(n => STR.conditionCount.replace('{n}', String(n))));
+    await expect(page.locator('.entry-thumb'), 'Rule: a condition\'s line has no picture and no frame for one (docs/display-rules/R04.md). Fix: src/webview/runtime/entry/entryRuntime.ts placeThumbs()').toHaveCount(0);
     await conditions(page).nth(2).locator('[data-action="entry-condition-open"]').click();
+    await expect(page.locator('.entry-thumb')).toHaveCount(3);
     await expect(recordings(page).locator('.entry-nm')).toContainText(['planB_1.wav', 'planB_2.wav', 'planB_3.wav']);
     await conditions(page).nth(2).locator('[data-action="entry-condition-open"]').click();
     await expect(recordings(page)).toHaveCount(0);

@@ -168,6 +168,8 @@ export interface EntryScreenDeps {
      * pictures it keeps); `rest`: the table has come to rest, so the pictures not kept are asked for. None: no pictures.
      */
     thumbs?(items: readonly ThumbPlace[], rest: boolean, most?: number): void;
+    /** The distribution on its own draws dots and bars, never the pictures (the Web version). */
+    distributionDots?: boolean;
     /** A recording's picture on the distribution was pressed: it plays where a press on a picture does ("touch plays"); the answer takes it back. */
     pictureTouched?(row: ThumbRow): (() => void) | void;
     /** Whether the tile view lays the tiles in rows of their own for each group: the tiles are then given group after group. */
@@ -517,7 +519,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             groups: shown,
             groupLabel: name => (chosen.group === 'none' ? strings.dsDistAll : `${prefix}${labels.get(name) ?? name}` || strings.dsFilterBlank),
             roles: slots().flatMap((key, slot) => { const row = key ? standIn.get(key) : undefined; return row ? [{ row, role: slot === 0 ? 'base' : `compare${slot}` }] : []; }),
-            rowName, selection: range, axes: `${value}|${chosen.group}`, pictures: distributionOnly && pictures && !!deps.thumbs, chosen: standIn.get(focus.key ?? '') ?? null,
+            rowName, selection: range, axes: `${value}|${chosen.group}`, pictures: distributionOnly && pictures && picturesOffered(), chosen: standIn.get(focus.key ?? '') ?? null,
         }, Math.max(240, distHost.clientWidth || distBox.clientWidth || 400), lane);
         return true;
     };
@@ -821,7 +823,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // Recordings are listed, and the conditions leave none of them: said in every arrangement of the table, with the way back.
         query<HTMLElement>('[data-entry-none]').hidden = !folder || listed > 0 || chosen.mode === 'unmatched' || !session.loaded;
         // The pictures have room only while the table has the window.
-        picturesPick.hidden = !maximized || !deps.thumbs;
+        picturesPick.hidden = !maximized || !picturesOffered();
         picturesInput.checked = pictures;
         syncDistribution();
         // Asked for but with no room: the choice stays, greyed, and says why.
@@ -924,6 +926,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (shown) scheduleDistribution();
         else distFigure?.hide();
     }
+    /** Whether the arrangement on screen can show the pictures at all. */
+    const picturesOffered = (): boolean => !!deps.thumbs && !(distributionOnly && deps.distributionDots);
     /** Whether the table is wide enough for them: the file's name keeps THUMB_NAME_LEAST_PX beside the pictures' column. */
     let picturesFit = true;
     const picturesOn = (): boolean => pictures && picturesFit && maximized && !!deps.thumbs && chosen.mode !== 'unmatched';
@@ -965,6 +969,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const keep = new Set<string>();
         for (let index = first; index < last; index++) {
             const row = lines[index];
+            // (A condition's own line is no recording: no picture is its.)
+            if (row.condition) continue;
             keep.add(row.key);
             let host = thumbHosts.get(row.key);
             if (!host) {
