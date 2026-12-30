@@ -28,7 +28,7 @@ export interface DeltaHeadline {
     show(spec: FigureSpec, view: FigureView | null): void;
     hide(): void;
     /** The band the point stands in, and the words; null while there is no Δ. */
-    said(): { text: string; band: [number, number] | null; peak: HeadlinePeak | null } | null;
+    said(): { text: string; band: [number, number] | null; peak: HeadlinePeak | null; /** Its picture is on its way. */ waiting: boolean } | null;
 }
 
 export function createDeltaHeadline(deps: DeltaHeadlineDeps): DeltaHeadline {
@@ -62,7 +62,7 @@ export function createDeltaHeadline(deps: DeltaHeadlineDeps): DeltaHeadline {
         },
         said() {
             const seen = figure?.inspect();
-            return seen ? { text: seen.headline, band: seen.headlineBand, peak: seen.headlinePeak } : null;
+            return seen ? { text: seen.headline, band: seen.headlineBand, peak: seen.headlinePeak, waiting: seen.waiting } : null;
         },
     };
 }

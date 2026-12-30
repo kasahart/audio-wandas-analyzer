@@ -77,9 +77,9 @@ test('opened files get free top-level names, and an idle listed file picked agai
 test('an opened folder is listed under its name; the same folder again is kept, another one with that name is numbered', () => {
     const folder = new Map<string, File>();
     const files = [{ path: 'rec/a.wav', file: file('a.wav') }];
-    assert.equal(listOpenedFolder(folder, 'rec', files), true);
-    assert.equal(listOpenedFolder(folder, 'rec', files), false);
-    assert.equal(listOpenedFolder(folder, 'rec', [{ path: 'rec/a.wav', file: file('a.wav', 99) }]), true);
+    assert.deepEqual(listOpenedFolder(folder, 'rec', files), { root: '/sources/rec', added: true });
+    assert.deepEqual(listOpenedFolder(folder, 'rec', files), { root: '/sources/rec', added: false });
+    assert.deepEqual(listOpenedFolder(folder, 'rec', [{ path: 'rec/a.wav', file: file('a.wav', 99) }]), { root: '/sources/rec (2)', added: true });
     assert.deepEqual([...folder.keys()], ['/sources/rec/a.wav', '/sources/rec (2)/a.wav']);
 });
 

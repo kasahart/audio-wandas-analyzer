@@ -102,7 +102,7 @@ export function renderComparisonStyles(): string {
         bottomStyles(),
         trackStyles(TRACK_NARROW.width, trackHeaderBeside(Infinity)),
         cursorSpectrumStyles(),
-        emptyStyles(),
+        emptyStyles(TRACK_NARROW.width),
         selectionLayoutStyles(),
     ].join('');
 }

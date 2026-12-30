@@ -50,6 +50,7 @@ import {
 } from '../../../shared/dataset/datasetTable';
 import { recordingTitles } from '../../../shared/dataset/recordingTitles';
 import { createEntryCompared } from './entryCompared';
+import { fileNamed, recordingAt, rowKeyAt } from './entryNamed';
 import { createEntryLines } from './entryLines';
 import { createEntryPools } from './entryPools';
 import { createEntryBaseField } from './entryBaseField';
@@ -206,6 +207,8 @@ export interface EntryScreenDeps {
     play?(filePath: string): void;
     /** The file playing in the track view. */
     playing?(): string | null;
+    /** The numbers of a recording's findings, as the row's marks (html). */
+    findingsOf?(this: void, filePath: string): string;
     /** The colour a file's track is drawn in (its role's, else its own); undefined for a file not shown as a track. */
     recordingColor?(filePath: string): string | undefined;
 }
@@ -229,6 +232,8 @@ export interface EntryScreen extends ReportRows {
     pickFile(filePath: string, line?: string): void;
     /** The file of the recording Trend names by its path in the folder, or null when the table has none. */
     fileNamed(name: string): string | null;
+    /** The recording at that very path ('/' between its parts), with its length (s) as its header says it, once read. */
+    recordingAt(path: string): { filePath: string; seconds?: number } | null;
     /** Picks the row of the recording of that name in the folder, and of its channel (from 0) where it has a row. */
     pickNamed(name: string, channel: number): void;
     /** The picked row's line (its key: a recording, or one channel of it), or null while none is picked. */
@@ -340,10 +345,9 @@ export interface EntryScreen extends ReportRows {
     /** Sorts the table by a column (as its ▾ → ascending / descending). */
     setSort(column: DatasetScreenView['sort']['column'], descending: boolean): void;
     /**
-     * Puts `basePath` in slot 0 and `comparedPath` in slot 1, the other slots emptied, and opens the comparison on the
-     * chain's first step of `operation` (where the chain has none, on the step it opens on by itself).
-     */
-    compareOn(basePath: string, comparedPath: string, operation: string): void;
+     * Puts `basePath` in slot 0 and `comparedPath` in slot 1, the others emptied, and opens the comparison on the chain's first
+     * step of `operation` (none: on the step it opens on by itself). `channel` (from 1): of a recording with several, that one. */
+    compareOn(basePath: string, comparedPath: string, operation: string, channel?: number | null): void;
     /** What the table currently shows, for tests. */
     snapshot(): {
         open: boolean; docked: boolean; cols: number; rows: number; visible: number; slots: (string | null)[]; focused: string | null;
@@ -703,7 +707,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const formatColumn = (_column: ColumnId, number: number): string => formatValue(number);
     function datasetView(): DatasetScreenView {
         return {
-            rows: shownRows, ...(entryLines.lines() ? { lines: entryLines.lines() ?? [], byCondition: entryLines.picked() } : {}), group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, slots: [picking.baseCondition() ?? slots()[0], ...slots().slice(1)], current: slots()[comparison.compared()] ?? null, colour: path => deps.recordingColor?.(path), focused: focus.key, playing: deps.playing?.() ?? null, memo, mode: chosen.mode, shown: shownFiles(), tracksAllOff: tracks.tried !== null && tracks.tried === listedFiles().join('\n'),
+            rows: shownRows, ...(entryLines.lines() ? { lines: entryLines.lines() ?? [], byCondition: entryLines.picked() } : {}), group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, slots: [picking.baseCondition() ?? slots()[0], ...slots().slice(1)], current: slots()[comparison.compared()] ?? null, colour: path => deps.recordingColor?.(path), focused: focus.key, playing: deps.playing?.() ?? null, memo, mode: chosen.mode, shown: shownFiles(), findingsOf: deps.findingsOf, tracksAllOff: tracks.tried !== null && tracks.tried === listedFiles().join('\n'),
             unmatched: attached.match?.unmatched ?? [], filtered: new Set(chosen.filters.map(filter => filter.column)), pictures: picturesOn(),
             columns: {
                 name: { id: 'name', label: strings.entryColFile, numeric: false },
@@ -1866,11 +1870,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const key = listedRows().find(row => row.key === line)?.key ?? shownRows.find(row => row.key === line)?.key ?? shownRows.find(row => row.filePath === filePath)?.key;
             if (key) focusRow(key);
         },
-        fileNamed(name) {
-            // (Below one folder, the path of that very name is the shortest that ends with it: a subfolder may have another.)
-            const ends = rows.filter(row => row.filePath === name || row.filePath.replace(/\\/gu, '/').endsWith(`/${name}`));
-            return ends.reduce<string | null>((least, { filePath }) => (least === null || filePath.length < least.length ? filePath : least), null);
-        },
+        fileNamed: name => fileNamed(rows, name),
+        recordingAt: path => recordingAt(rows, path, filePath => headers.info.get(filePath)?.durationS),
         pickNamed(name, channel) {
             if (screen.hidden) return;
             const file = this.fileNamed(name);
@@ -1991,9 +1992,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         compareData: () => compareData(),
         loaded: () => session.loaded,
         setSort: (column, descending) => filterPop.setSort(column, descending),
-        compareOn(basePath, comparedPath, operation) {
-            const keyOf = (path: string): string => rows.find(row => row.filePath === path)?.key ?? path;
-            setSlots([keyOf(basePath), keyOf(comparedPath), null, null], false);
+        compareOn(basePath, comparedPath, operation, channel) {
+            setSlots([rowKeyAt(rows, basePath, channel), rowKeyAt(rows, comparedPath, channel), null, null], false);
             const recipe = steps.current();
             openSlotted(recipe ? recipeChain(recipe).find(node => node.operation === operation)?.id : undefined);
         },

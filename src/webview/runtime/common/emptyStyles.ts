@@ -1,5 +1,6 @@
+import { findingsStyles } from './findingsStyles';
 /** The page before anything is open, and the line about a sample set. (A part of the page's one style sheet: panels/comparisonDocument.ts puts them in order.) */
-export function emptyStyles(): string {
+export function emptyStyles(narrow: number): string {
     return `
         /* ── Empty state ── */
         #empty-state {
@@ -36,5 +37,5 @@ export function emptyStyles(): string {
         #sample-note .sample-note-close:hover, #sample-note .sample-note-close:focus-visible { color: var(--text); }
         #audio-host { display: none; }
 
-`;
+${findingsStyles(narrow)}`;
 }
