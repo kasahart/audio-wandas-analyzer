@@ -95,6 +95,13 @@ function lastDigitOf(cell: string): { decimals: number; exponent: boolean } {
     return { decimals: decimals.length - Number(exponent ?? 0), exponent: exponent !== undefined };
 }
 
+/** Whether the times from the row `run` go on from those above the row `at`: it is a damaged one among them, not of names. */
+function timesGoOn(rows: readonly string[][], at: number, run: number): boolean {
+    const lines = rows.slice(0, at).filter(row => row.length === rows[run].length && isRow(row));
+    if (!lines.length) return false;
+    const before = lines[lines.length - 1][0], after = rows[run][0];
+    return isNumber(before) && isNumber(after) ? Number(after) > Number(before) : !isNumber(before) && !isNumber(after);
+}
 /** Where the numbers begin, from the place of their longest run: the damaged rows above it are of them (_first_row of csv_source.py). */
 function firstRow(rows: readonly string[][], run: number): number {
     let start = run;
@@ -107,12 +114,14 @@ function firstRow(rows: readonly string[][], run: number): number {
         if (timed || (above.length === size && (isMark(time) || isUnits || namesATime(above[0])))) start = at;
     }
     // Whatever the damaged rows between: right below the last names, if they name the time, numbers are the recording's.
+    let goesOn = false;
     for (let at = start; at > 0; at--) {
         const [name, ...others] = rows[at - 1], [time, ...samples] = rows[at];
+        if (isTime(name)) continue;
+        if (!namesATime(name) && timesGoOn(rows, at - 1, run)) { goesOn = true; continue; }
         // Words after an empty cell, or a #, are names or units; after a mark for none, or beside a number, a damaged row.
-        const isText = ['', '#'].includes(name) && others.some(cell => cell !== '') && !others.some(isTime);
-        if (!isText && (isTime(name) || isMark(name))) continue;
-        const named = namesATime(name) && others.length === size - 1 && !others.some(isTime);
+        if (isMark(name) && !(['', '#'].includes(name) && others.some(cell => cell !== '') && !others.some(isTime))) continue;
+        const named = (goesOn || namesATime(name)) && others.length === size - 1 && !others.some(isTime);
         return named && samples.length === size - 1 && isTime(time) && samples.every(isNumber) ? at : start;
     }
     return start;

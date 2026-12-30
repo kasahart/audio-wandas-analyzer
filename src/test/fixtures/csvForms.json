@@ -929,5 +929,43 @@
       ],
       "samples": 5
     }
+  },
+  {
+    "name": "a word without its time among the numbers of time",
+    "text": "time,x\n0,0\n0.001,1\n,OL\n0.003,3\n0.004,4\n0.005,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "text-cell",
+      "line": 4,
+      "column": "x",
+      "value": "OL"
+    }
+  },
+  {
+    "name": "a word without its time among the numbers of Index",
+    "text": "Index,x\n0,0\n0.001,1\n,OL\n0.003,3\n0.004,4\n0.005,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "text-cell",
+      "line": 4,
+      "column": "x",
+      "value": "OL"
+    }
+  },
+  {
+    "name": "nothing but a word among the numbers",
+    "text": "Index,x\n0,0\n0.001,1\nOL,OL\n0.003,3\n0.004,4\n0.005,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 4,
+      "value": "OL"
+    }
   }
 ]

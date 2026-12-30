@@ -151,12 +151,26 @@ def _names_a_time(cell: str) -> bool:
     return _NAMES_A_TIME.search(unicodedata.normalize("NFKC", cell)) is not None
 
 
+def _goes_on(rows: list[list[str]], at: int, start: int) -> bool:
+    """Whether the times below the row ``at`` go on from those above it: it is a damaged one, not of names."""
+    size = len(rows[start])
+    lines = [
+        cells for cells in rows[:at] if len(cells) == size and _is_time(cells[0]) and all(map(_is_sample, cells[1:]))
+    ]
+    if not lines:
+        return False
+    before, after = lines[-1][0], rows[start][0]
+    if _is_number(before) and _is_number(after):
+        return float(after) > float(before)
+    return not _is_number(before) and not _is_number(after)
+
+
 def _first_row(rows: list[list[str]], start: int) -> int:
     """Where the numbers begin, from the place of their longest run: a row above it is one of them too, not one of
     names, if it begins with a time (a word or a missing cell follows), or if only its time is damaged: numbers follow,
     below another row of numbers, the name of the time or its units, or, where the time is missing, any names. (A row
     of nothing below the names is an empty row of units.)"""
-    size, at = len(rows[start]), start
+    size, at, run = len(rows[start]), start, start
     while at > 0:
         cells = rows[at - 1]
         timed = len(cells) > 1 and _is_time(cells[0])
@@ -168,12 +182,17 @@ def _first_row(rows: list[list[str]], start: int) -> int:
         if timed or (len(above) == size and (_is_blank(cells[0]) or is_units or _names_a_time(above[0]))):
             start = at
     # Whatever the damaged rows between: right below the last names, if they name the time, numbers are the recording's.
+    goes_on = False
     for at in range(start, 0, -1):
         (name, *others), (time, *samples) = rows[at - 1], rows[at]
+        if _is_time(name):
+            continue
+        if not _names_a_time(name) and _goes_on(rows, at - 1, run):
+            goes_on = True
+            continue
         # (Words after an empty cell, or a #, are names or units; other marks, or a number, a damaged row.)
-        is_text = name in ("", "#") and any(others) and not any(_is_time(cell) for cell in others)
-        if is_text or (not _is_time(name) and not _is_blank(name)):
-            named = _names_a_time(name) and len(others) == size - 1 and not any(map(_is_time, others))
+        if not _is_blank(name) or (name in ("", "#") and any(others) and not any(map(_is_time, others))):
+            named = (goes_on or _names_a_time(name)) and len(others) == size - 1 and not any(map(_is_time, others))
             whole = len(samples) == size - 1 and _is_time(time) and all(map(_is_number, samples))
             return at if named and whole else start
     return start
