@@ -63,6 +63,9 @@ test('a finding opens its comparison with its place marked and its number beside
         await analysed(files.slice(0, 3));
         await page.locator('.track-stage').click({ position: { x: 3, y: 3 } });
         await page.keyboard.press('2');
+        // (Its own figures first: while they are drawn there is no mark in either case.)
+        await expect(page.getByText(/Largest Δ at .*same\.wav/).first()).toBeVisible({ timeout: 60_000 });
+        await expect(page.locator('.stage-cell canvas, .track-stage canvas').first()).toBeVisible();
         await expect(page.locator('.finding-band'), 'the finding is not of the recording compared now').toHaveCount(0);
         await expect(strip(page).locator('[data-finding-mark]')).toHaveText('');
         await page.keyboard.press('1');
