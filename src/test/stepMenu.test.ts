@@ -117,6 +117,7 @@ test('the menu says that a filter goes in before the region on screen; with a st
     assert.equal(says(start, welch.id), region);
     assert.equal(says(start, slice.id), region);
     assert.notEqual(says(start, slice.id, true), region, 'a place chosen after the region');
+    assert.equal(says(start, welch.id, true), region, 'the spectrum takes no filter after it: the menu moves it, before the region');
     const { recipe, id } = withStep(start, slice.id, catalogOperation('wandas.audio.normalize')!);
     assert.equal(placeOfNew(recipe, 'wandas.audio.highpass_filter', id), id);
     assert.notEqual(says(recipe, id), region);

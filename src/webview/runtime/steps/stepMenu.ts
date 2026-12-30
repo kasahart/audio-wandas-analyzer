@@ -21,9 +21,9 @@ export interface StepMenuState {
     chosen?: true;
 }
 
-/** Where an operation of the menu goes when its place is `after`: a filter before the region (recipeSteps.placeOfNew), unless the place after the region was chosen. */
+/** Where an operation of the menu goes when its place is `after`: a filter before the region (recipeSteps.placeOfNew), unless this very place was chosen (one the menu moved to, for an operation that does not fit there, was not). */
 export function menuPlace(menu: StepMenuState, state: StepBarState, recipe: RecipeDocument, operation: string, after: string | null): string | null {
-    return menu.chosen && state.regionRange ? after : placeOfNew(recipe, operation, after);
+    return menu.chosen && state.regionRange && after === menu.after ? after : placeOfNew(recipe, operation, after);
 }
 
 export interface StepMenuContext {

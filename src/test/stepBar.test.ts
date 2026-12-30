@@ -274,12 +274,19 @@ test('a filter added from ＋ goes before the region\'s cut, with a region on sc
         assert.deepEqual(names(changes.at(-1)!), ['highpass_filter', 'a_weighting', 'time_slice', 'normalize', 'welch']);
         bar.dispose();
         if (!regionRange) continue;
-        const other = mountBar();
-        other.bar.set({ recipe: start, sampleRate: 16000, regionRange });
-        other.bar.element.querySelector<HTMLElement>(`[data-action="step-settings"][data-step="${slice.id}"]`)!.click();
-        other.bar.element.querySelector<HTMLElement>('[data-step-form] [data-action="step-insert"]')!.click();
-        other.bar.element.querySelector<HTMLElement>('[data-op="wandas.audio.lowpass_filter"]')!.click();
-        assert.deepEqual(names(other.changes.at(-1)!), ['time_slice', 'lowpass_filter', 'welch'], 'chosen: a step after the region');
-        other.bar.dispose();
+        const [, welch] = recipeSteps(start);
+        // "Add a step after this": after the region it stays there; after the spectrum, where no filter fits, that place is the menu's own.
+        for (const [chip, order, why] of [
+            [slice, ['time_slice', 'lowpass_filter', 'welch'], 'chosen: a step after the region'],
+            [welch, ['lowpass_filter', 'time_slice', 'welch'], `after the spectrum: as from ＋. ${rule}`],
+        ] as const) {
+            const other = mountBar();
+            other.bar.set({ recipe: start, sampleRate: 16000, regionRange });
+            other.bar.element.querySelector<HTMLElement>(`[data-action="step-settings"][data-step="${chip.id}"]`)!.click();
+            other.bar.element.querySelector<HTMLElement>('[data-step-form] [data-action="step-insert"]')!.click();
+            other.bar.element.querySelector<HTMLElement>('[data-op="wandas.audio.lowpass_filter"]')!.click();
+            assert.deepEqual(names(other.changes.at(-1)!), order, why);
+            other.bar.dispose();
+        }
     }
 });
