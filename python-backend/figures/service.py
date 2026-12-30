@@ -626,6 +626,7 @@ class FigureService:
                 and not (target.x_kind == "frequency" and target.x_scale == "linear")
             )
             lines: list[LinePlan] = []
+            reaches: dict[str, tuple[Values, Values]] = {}
             for line in lane.lines:
                 drawn = found.lines[line.id]
                 if not drawn.drawn:
@@ -647,6 +648,8 @@ class FigureService:
                     xs, rows = rows_of(drawn.used)
                     apart = self._ops.extremes(rows, silent) if line.spread else None
                     apart = self._ops.mean_interval(rows, silent) if line.interval else apart
+                    if line.interval and not in_db:
+                        reaches[line.id] = self._ops.extremes(rows, silent)
                     mean = self._ops.mean(rows, silent)
                     plan = LinePlan(line.id, line.role, None, xs, mean, in_db, apart, line.interval, of=drawn.used)
                     lines.append(plan)
@@ -681,8 +684,10 @@ class FigureService:
                 for plan in lines:
                     if plan.spread is not None:
                         ends = interval_ends(*plan.spread) if delta and in_db else plan.spread
-                        if plan.interval and in_db:
-                            ends = mean_interval_ends(*plan.spread, plan.values)
+                        if plan.interval:
+                            # (Of plain numbers, no further than the recordings themselves: two recordings' interval is
+                            # nine times as wide as they are apart, and goes under 0 where no value can.)
+                            ends = mean_interval_ends(*plan.spread, plan.values) if in_db else reaches[plan.id]
                         answered += [(plan.xs, end) for end in ends]
                 limits = target.x_limits
                 shown = [answers[plan.key] for plan in lines if plan.key is not None and plan.key in answers]

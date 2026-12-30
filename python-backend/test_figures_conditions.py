@@ -6,6 +6,7 @@ with its 95 % interval, and a condition's recordings read without being drawn (f
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
@@ -294,6 +295,18 @@ def test_two_recordings_far_apart_do_not_flatten_the_axis_by_their_interval() ->
     line = {"id": "base", "of": {"mean": ["a", "b"]}, "role": "base", "interval": True}
     low, high = _draw(_figure(rows), _spec([[line]], ["a", "b"]))["lanes"][0]["range"]["y"]
     assert -90 <= low < -45 < high <= 0, "the interval itself is ±190 dB"
+
+
+def test_an_interval_of_plain_numbers_takes_the_axis_no_further_than_the_recordings() -> None:
+    rows = {"a": np.full(XS.size, 0.1), "b": np.full(XS.size, 0.2)}
+    source = _Source(rows, XS, "time")
+    source.held = {key: replace(answer, quantity="value") for key, answer in source.held.items()}
+    service = FigureService(source, CombineOps())
+    ranges = []
+    for band in ("spread", "interval"):
+        line = {"id": "base", "of": {"mean": ["a", "b"]}, "role": "base", band: True}
+        ranges.append(_draw(service, _spec([[line]], ["a", "b"]))["lanes"][0]["range"]["y"])
+    assert ranges[0] == ranges[1] and ranges[1][0] >= 0, "the interval itself is -0.49 to 0.79"
 
 
 def test_the_export_writes_the_spread_and_the_interval_unthinned() -> None:
