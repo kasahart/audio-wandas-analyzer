@@ -183,8 +183,9 @@ export const compareOverlay = (s: CompareOverlayInputs): FigureSpec => {
 const setLines = (line: FigureLine, keys: readonly string[], each: (n: number) => string, spread: SpreadDrawn | undefined): FigureLine[] => {
     if (!keys.length) return [];
     if (!spread || keys.length < 2) return [line];
-    const own = keys.length <= MEMBER_LINES_MOST ? keys.map((key, at): FigureLine => ({ id: each(at + 1), of: { key }, ...(spread === 'band' ? { quiet: true } : {}) })) : [];
-    return [...own, spread === 'lines' ? line : { ...line, spread: true }];
+    const lined = keys.length <= MEMBER_LINES_MOST;
+    const own = lined ? keys.map((key, at): FigureLine => ({ id: each(at + 1), of: { key }, ...(spread === 'band' ? { quiet: true } : {}) })) : [];
+    return [...own, spread === 'lines' && lined ? line : { ...line, spread: true }];
 };
 
 const overlaySpec = (s: CompareOverlayInputs): FigureSpec => {

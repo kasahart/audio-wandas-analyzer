@@ -11,7 +11,7 @@ import { emptyStageText, leftFailedText, nothingComputedText, overlayLegendItems
  * The comparison's own markup around its Figure (trackStagePainter.ts): the controls, the headline's notes, the base
  * group's gate and the legend. What the plots draw, read and count is the Figure's and the figure service's, tested
  * there (figureComponent.test.ts, compareOverlayFigure.test.ts, python-backend/test_figures_*.py).
- */import { spreadShown } from '../webview/runtime/compare/trackStageModel';
+ */import { spreadOfGroup, spreadShown } from '../webview/runtime/compare/trackStageModel';
 
 const strings = getStrings('en');
 
@@ -53,6 +53,10 @@ test('the toggles: images cannot be overlaid, the difference needs an overlay, a
 test('a base group\'s spread: lines up to four recordings, the band from five, as chosen once chosen; with too many for a line each, the band alone and why', () => {
     assert.deepEqual([2, 4, 5, 60].map(count => spreadShown(null, count)), ['lines', 'lines', 'band', 'band']);
     assert.deepEqual([spreadShown('both', 2), spreadShown('lines', 60), spreadShown('lines', 61)], ['both', 'lines', 'band']);
+    // A recording that could not be read is declared too: it counts for the room of the lines, not for the band's default.
+    assert.deepEqual(spreadOfGroup('lines', 60, 61), { shown: 'band', count: 61 });
+    assert.deepEqual(spreadOfGroup(null, 4, 5), { shown: 'lines', count: 5 });
+    assert.equal(spreadOfGroup(null, 1, 1), null);
     const { dom_ } = page();
     const group = dom_.query<HTMLElement>('[data-stage-spread]'), buttons = [...group.querySelectorAll('button')];
     const paint = (spread: { shown: 'lines' | 'band' | 'both'; count: number } | null): void => paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false, spread }, strings);

@@ -243,6 +243,7 @@ export interface UiStrings {
     entryBaseMedianWaiting: string;
     entryBaseCount: string;
     stageBaseAggregate: string;
+    stageBaseAggregateBand: string;
     stageSpread: string;
     stageSpreadLines: string;
     stageSpreadBand: string;
@@ -1666,7 +1667,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         entryBaseMedian: 'median of {count}',
         entryBaseMedianWaiting: '{done} of {total} computed · the median once all are',
         entryBaseCount: '{count} files, each as is',
-        stageBaseAggregate: 'Line: the median at each point. Band: from the smallest to the largest at each point',
+        stageBaseAggregate: 'The line of the group: the median at each point',
+        stageBaseAggregateBand: 'The line of the group: the median at each point. Band: from the smallest to the largest at each point',
         stageSpread: 'Spread',
         stageSpreadLines: 'Lines',
         stageSpreadBand: 'Band',
@@ -2956,7 +2958,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         entryBaseMedian: '{count} 件の中央値',
         entryBaseMedianWaiting: '計算済み {done}/{total} 本 · 中央値はそろってから',
         entryBaseCount: '{count} 件そのまま',
-        stageBaseAggregate: '線：点ごとの中央値。帯：点ごとの最小〜最大',
+        stageBaseAggregate: '群の線：点ごとの中央値',
+        stageBaseAggregateBand: '群の線：点ごとの中央値。帯：点ごとの最小〜最大',
         stageSpread: 'ばらつき',
         stageSpreadLines: '線',
         stageSpreadBand: '帯',

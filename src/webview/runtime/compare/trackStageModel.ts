@@ -45,12 +45,12 @@ export interface TrackStageState {
 /** From this many recordings on, a group's spread is a band when nothing is chosen; under it, each is a line. */
 export const SPREAD_BAND_FROM = 5;
 
-/** How a base group of `count` recordings is drawn: as chosen, but for a group of too many to have a line each. */
-export const spreadShown = (chosen: SpreadDrawn | null, count: number): SpreadDrawn => (count > MEMBER_LINES_MOST ? 'band' : chosen ?? (count < SPREAD_BAND_FROM ? 'lines' : 'band'));
+/** How a base group of `count` recordings is drawn (`declared`: with those that could not be read): as chosen, but for a group of too many to have a line each. */
+export const spreadShown = (chosen: SpreadDrawn | null, count: number, declared = count): SpreadDrawn => (declared > MEMBER_LINES_MOST ? 'band' : chosen ?? (count < SPREAD_BAND_FROM ? 'lines' : 'band'));
 
-/** A base group's spread as its buttons show it (stageControls.ts); null for a base of one recording, which has none. */
-export const spreadOfGroup = (chosen: SpreadDrawn | null, base: readonly string[]): { shown: SpreadDrawn; count: number } | null =>
-    (base.length > 1 ? { shown: spreadShown(chosen, base.length), count: base.length } : null);
+/** A base group's spread, as drawn and as its buttons show it (stageControls.ts; `count`: every recording declared, a line each); null for a base of one recording, which has none. */
+export const spreadOfGroup = (chosen: SpreadDrawn | null, count: number, declared: number): { shown: SpreadDrawn; count: number } | null =>
+    (count > 1 ? { shown: spreadShown(chosen, count, declared), count: declared } : null);
 
 /** Every plot of the mode zoomed out to the whole of each axis. */
 export const WHOLE_ZOOM: Pick<TrackStageState, 'window' | 'diffY' | 'lanesWindow'> = { window: FULL_PLOT_WINDOW, diffY: FULL_PLOT_WINDOW.y, lanesWindow: FULL_PLOT_WINDOW };

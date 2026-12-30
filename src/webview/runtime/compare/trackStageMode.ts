@@ -34,7 +34,7 @@ import type { PictureGestures } from '../../screens/pictureFrame';
 import { createStepBar, invalidReason, runnableRecipe, stepChipLabel, stepLimits, INPUT_STAGE } from '../steps/stepBar';
 import { createStageSource, type StageSource, type StageSpec } from './stageSource';
 import { pictureSummary } from '../common/pictureSummary';
-import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, spreadOfGroup, spreadShown, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
+import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, spreadOfGroup, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
 import { reportCalibrated, type ReportResult, type ReportSources } from './reportPage';
 import { stageControlsHtml } from './stageControls';
@@ -1022,7 +1022,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             return pictureLevelOf(coarse(path), (scanned?.ok ? scanned.input : undefined) ?? allTracks.find(track => track.key === path)?.input, pairStage);
         });
         const levelOf = (path: string): LevelInput | undefined => { const at = levelPaths.indexOf(path); return at < 0 ? undefined : levels[at]; };
-        paintStageControls(dom, { overlaid: state.overlaid, images, showDiff: state.showDiff, overlay, measuredAgainstBase: !!referencePath, nothingCompared: !comparedPath(tracks), baseEach: each, events: !!picture?.events || /Segments$/.test(picture?.frame ?? '') || /Segments$/.test(frameShown ?? ''), spread: overlay && !referencePath && !gated && comparePath && !each && !images && !(picture?.events || /Segments$/.test(picture?.frame ?? frameShown ?? '')) ? spreadOfGroup(state.spread, allBase) : null }, strings);
+        const spread = overlay && !referencePath && !gated && comparePath && !each && !images && !(picture?.events || /Segments$/.test(picture?.frame ?? frameShown ?? '')) ? spreadOfGroup(state.spread, allBase.length, allBase.length + unreadable.length) : null;
+        paintStageControls(dom, { overlaid: state.overlaid, images, showDiff: state.showDiff, overlay, measuredAgainstBase: !!referencePath, nothingCompared: !comparedPath(tracks), baseEach: each, events: !!picture?.events || /Segments$/.test(picture?.frame ?? '') || /Segments$/.test(frameShown ?? ''), spread }, strings);
         for (const { spec: wanted, paths } of byChannel.values()) want(wanted, paths);
         // The tracks under a trigger: each file as the trigger takes it, once the events are in.
         // A whole file (no channel compared) is drawn as the trigger's channel, the one held against its level.
@@ -1062,7 +1063,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         headline(stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, named }, bypassed, region));
         root.dataset.compared = comparePath ? String(role(comparePath) ?? '') : '';
         root.dataset.base = comparison.groupBase() || !comparison.slots()[0] ? 'group' : 'file';
-        const aggregate = each ? strings.stageBaseEach : strings.stageBaseAggregate;
+        const aggregate = each ? strings.stageBaseEach : spread && spread.shown !== 'lines' ? strings.stageBaseAggregateBand : strings.stageBaseAggregate;
         query<HTMLElement>('[data-stage-base-aggregate]').textContent = aggregate;
         if (onFigure) {
             sayNothing();
@@ -1145,6 +1146,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             slotted: comparison.slots().slice(1).filter((path): path is string => !!path && path !== comparePath && !allowed.includes(path)).map(at.levelOf),
         };
         const trackOf = (path: string): StageTrack | undefined => tracks.find(track => track.key === path);
+        const spread = spreadOfGroup(state.spread, at.count, at.count + at.unreadable.length);
         const recordings: OverlayRecordings = {
             others: others.filter(track => role(track.key) === undefined).map(track => track.key),
             // Every recording of the base group (the table's left-out ones too: asked for above, or not askable), judged by the service.
@@ -1154,7 +1156,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             compare: [...(comparePath ? [comparePath] : []), ...slotted.map(track => track.key)],
             delta: withDiff,
             deltaSaid: said,
-            ...(!at.signals && !at.images && !at.apart && !at.events && at.count > 1 ? { spread: spreadShown(state.spread, at.count) } : {}),
+            ...(!at.signals && !at.images && !at.apart && !at.events && spread ? { spread: spread.shown } : {}),
             // The Δ is of the compared recording, which is not always slot 1's (a tapped or held key, an empty slot 1).
             ...(comparePath && role(comparePath) ? { comparedSlot: role(comparePath) } : {}),
             ...(at.signals ? { signals: true } : {}),

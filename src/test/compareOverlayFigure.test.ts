@@ -74,7 +74,7 @@ test('a base group\'s spread: a line a recording under the median, the band with
     assert.deepEqual(lines('both'), [{ id: 'base1', of: { key: 'b1' } }, { id: 'base2', of: { key: 'b2' } }, { ...median, spread: true }, compared]);
     assert.deepEqual(lines('both', ['b1']), [{ id: 'base', of: { median: ['b1'] }, role: 'base' }, compared]);
     const many = Array.from({ length: MEMBER_LINES_MOST + 1 }, (_, at) => `b${at}`);
-    assert.deepEqual(lines('band', many), [{ id: 'base', of: { median: many }, role: 'base', spread: true }, compared]);
+    for (const spread of ['lines', 'band', 'both'] as const) assert.deepEqual(lines(spread, many), [{ id: 'base', of: { median: many }, role: 'base', spread: true }, compared], `never a group with neither lines nor band (${spread})`);
 });
 
 test('a base group\'s recordings are counted once: by the group\'s own line where it is drawn, else by their own lines, whatever the next picture will be', () => {
