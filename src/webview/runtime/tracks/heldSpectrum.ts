@@ -91,12 +91,16 @@ export function createHeldSpectrum(deps: HeldSpectrumDeps) {
     }
     /** The place in the track's own length a place of the time cursor is; null where it has no spectrum (outside it, at its very end). */
     function placeOf(record: TrackRecord, cursorNorm: number): number | null {
-        const local = shown(record) ? answers.localNorm(record, cursorNorm) : null;
+        // A file written since is not computed again until it is analysed anew: only the line in hand can be held.
+        if (!shown(record) || (record.sourceChanged && !answers.heldAt(record, cursorNorm))) return null;
+        const local = answers.localNorm(record, cursorNorm);
         return local === null || local >= 1 ? null : local;
     }
     function line(): HeldLine | null {
         const record = heldRecord();
         if (!held || !record || !shown(record)) return null;
+        // (Nor is a line that cannot be computed now named, or its time marked, as if it were drawn.)
+        if (record.sourceChanged && !answerOf(record)) return null;
         return { record, seconds: record.runtime.offsetSeconds + held.at * (record.result.durationSeconds || 0), answer: answerOf(record) };
     }
 

@@ -262,7 +262,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         const line = held.line(), button = document.getElementById('spectrum-hold'), entry = document.getElementById('spectrum-held');
         const record = deps.chosen(), would = record ? held.would(record, shownNorm()) : 'none';
         if (button) {
-            const words = held.any() ? strings.btnHoldAgain : strings.btnHold;
+            const words = line ? strings.btnHoldAgain : strings.btnHold;
             const [before, after = ''] = words.split('{name}'), name = record ? deps.titleOf(record) : '';
             const key = JSON.stringify([words, name]);
             if (button.getAttribute('data-says') !== key) {
@@ -325,7 +325,6 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         }
         deps.fitHeight();
         held.ask();
-        writeHeld();
         const playing = deps.playing(), cursor = answers.cursor();
         const lines: CursorSpectrumLine[] = [];
         let pending = false;
@@ -346,6 +345,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         if (pending && figure.shown() && (playing || answers.holding())) {
             // The last picture stays: its header keeps that picture's time (ShownSpectrumCursor).
             shownCursor.keep();
+            writeHeld();
             return;
         }
         const heldLine = held.line(), behind = heldLine?.answer ? linesOf(heldLine.record, heldLine.answer, heldLineId) : [];
@@ -357,6 +357,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
             // on the harmonic lines and the legend stay that picture's until this one arrives (pictureArrived).
             shownCursor.keep();
             toShow = { norm: cursor, lines, all };
+            writeHeld();
             return;
         }
         toShow = null;

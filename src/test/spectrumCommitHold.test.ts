@@ -80,7 +80,7 @@ test('the cursor spectrum\'s header takes its time from the picture it heads', a
     const { readFileSync } = await import('node:fs');
     const path = await import('node:path');
     const source = readFileSync(path.resolve(__dirname, '..', '..', 'src', 'webview', 'runtime', 'tracks', 'cursorSpectrumPanel.ts'), 'utf8');
-    // Every early return that keeps the picture says so, and the header's time goes through the shown cursor.
-    assert.match(source, /shownCursor\.keep\(\);\s*return;/);
+    // Every early return that keeps the picture says so, and the header's time goes through the shown cursor. The hold button is then written for that picture.
+    assert.match(source, /shownCursor\.keep\(\);\s*writeHeld\(\);\s*return;/);
     assert.doesNotMatch(source, /'@ ' \+ formatClockTime\(gs\.startSec \+ answers\.cursor/);
 });

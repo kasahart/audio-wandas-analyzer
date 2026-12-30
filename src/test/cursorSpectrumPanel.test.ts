@@ -15,7 +15,7 @@ function mount() {
         <span id="spectrum-harmonics" hidden><span class="spectrum-harmonics-text"></span></span><button data-action="peak-marks"></button>
         <button id="spectrum-hold" data-action="spectrum-hold"></button><span id="spectrum-held" hidden><span class="spectrum-held-swatch"></span><span class="spectrum-held-text"></span><button></button></span>
         <div id="spectrum-axis-legend"></div><div id="spectrum-overlay-plot"></div><div id="spectrum-overlay-empty"></div></body>`).window;
-    const page = { cursor: 0.25, holding: false, asked: 0, hidden: false, kept: [] as boolean[], shown: [] as unknown[], mapped: false, deps: undefined as FigureDeps | undefined,
+    const page = { lineHidden: false, cursor: 0.25, holding: false, asked: 0, hidden: false, kept: [] as boolean[], shown: [] as unknown[], mapped: false, deps: undefined as FigureDeps | undefined,
         chosen: 0, said: [] as string[], heldAt: null as null | { record: TrackRecord; norm: number } };
     const records = ['a', 'b'].map((name, index) => ({
         id: name as unknown as TrackId, protocolIndex: index, runtime: { offsetSeconds: 0, hidden: false }, result: { fileName: `${name}.wav`, durationSeconds: 4, channels: [{}] },
@@ -32,7 +32,7 @@ function mount() {
             windowBand: () => ({ startNorm: 0.25, endNorm: 0.255, window: 'hann' }), forget: () => undefined },
         held: {
             ask: () => undefined, forget: () => undefined, any: () => page.heldAt !== null, clear: () => { page.heldAt = null; },
-            line: () => page.heldAt && { record: page.heldAt.record, seconds: page.heldAt.norm * 4, answer: held.get(page.heldAt.record) ?? null },
+            line: () => page.lineHidden ? null : page.heldAt && { record: page.heldAt.record, seconds: page.heldAt.norm * 4, answer: held.get(page.heldAt.record) ?? null },
             hold: (record, norm) => { page.heldAt = { record, norm }; return true; },
             would: (record, norm) => (page.heldAt?.record === record && page.heldAt.norm === norm ? 'held' : 'hold'),
         },
@@ -135,4 +135,28 @@ test('the held line\'s ✕ takes it off and gives the keyboard back to the hold 
     document.querySelector<HTMLElement>('#spectrum-held button')!.focus();
     panel.releaseLine();
     assert.deepEqual([page.heldAt, document.getElementById('spectrum-held')!.hidden, document.activeElement?.id, page.said.at(-1)], [null, true, 'spectrum-hold', strings.heldOff]);
+});
+
+test('the hold button is of the picture on show: while the next one is on its way it says what a press does now, and with no held line on show it holds one', () => {
+    const { document, panel, page, records, answer } = mount();
+    const button = document.getElementById('spectrum-hold')!, off = (): boolean => button.getAttribute('aria-disabled') === 'true';
+    records.forEach(answer);
+    panel.draw();
+    panel.holdLine();
+    assert.equal(off(), true);
+    // The cursor goes on; the picture held at stays until every line of the new time is in, then until it is drawn.
+    page.cursor = 0.5; page.holding = true;
+    panel.draw();
+    assert.equal(off(), true, 'Rule: the button is of the time on show, which a press holds. Fix: draw in cursorSpectrumPanel.ts writes it after shownCursor.keep()');
+    records.forEach(answer);
+    page.mapped = true;
+    panel.draw();
+    assert.equal(off(), true);
+    page.mapped = false;
+    page.deps!.drawn!();
+    assert.equal(off(), false);
+    // The held line's track is hidden: nothing on screen says that a line is held, nor does the button.
+    page.lineHidden = true;
+    panel.writeHeld();
+    assert.deepEqual([button.textContent, document.getElementById('spectrum-held')!.hidden], ['Hold a.wav at this time', true]);
 });

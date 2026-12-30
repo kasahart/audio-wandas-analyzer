@@ -84,6 +84,22 @@ test('a line that failed is not asked again at once; a hidden track shows none a
     assert.deepEqual([held.any(), held.line()], [false, null]);
 });
 
+test('of a file written since its analysis only the line in hand can be held; one that cannot be computed is not named as held', () => {
+    const { held, asked, page, records, answerAt, key } = mount();
+    const rule = 'Rule: what is named as held is drawn (docs/display-rules/R06.md). Fix: placeOf and line in src/webview/runtime/tracks/heldSpectrum.ts';
+    records[0].sourceChanged = true;
+    assert.deepEqual([held.would(records[0], 0.2), held.hold(records[0], 0.2)], ['none', false], rule);
+    records[0].cursorAnswers.set(answerAt(0.25, 'in hand'));
+    assert.deepEqual([held.would(records[0], 0.2), held.hold(records[0], 0.2), key()], ['hold', true, 'in hand']);
+    page.signature = 's2';
+    held.ask();
+    assert.deepEqual([held.line(), held.span(records[0].id), asked.length], [null, null, 0], rule);
+    // Analysed anew: the line is asked for, and shown again.
+    records[0].sourceChanged = false;
+    held.ask();
+    assert.deepEqual([held.line()?.seconds, asked.length], [1, 1]);
+});
+
 test('a place outside the recording holds nothing, and the mark is of the samples the line is of, on the timeline', () => {
     const { held, page, records, answerAt } = mount();
     assert.equal(held.hold(records[1], 0.1), false);
