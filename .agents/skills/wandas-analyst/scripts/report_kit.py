@@ -84,9 +84,7 @@ def run() -> None:
             again = RESULTS / file.name
             if not again.exists():
                 raise ValueError(f"no cell of the notebook writes {again}")
-            # As text: a nan equals itself there.
-            made, was = (json.dumps(json.loads(one.read_text(encoding="utf-8"))) for one in (again, file))
-            if made != was:
+            if json.loads(again.read_text(encoding="utf-8")) != json.loads(file.read_text(encoding="utf-8")):
                 raise ValueError(f"the notebook gives other values than the text shows: {again}")
     finally:
         shutil.rmtree(RESULTS, ignore_errors=True)
