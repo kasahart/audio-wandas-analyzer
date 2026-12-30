@@ -9,7 +9,7 @@ import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { INPUT_STAGE } from '../webview/runtime/steps/stepBarModel';
 import { stepChipsHtml, stepListHtml, type StepChipsContext } from '../webview/runtime/steps/stepChips';
 
-const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 const strings = getStrings('en');
 const [hpf, slice, welch] = recipeSteps(entry, 16000);
 const context = (extra: Partial<StepChipsContext> = {}): StepChipsContext => ({

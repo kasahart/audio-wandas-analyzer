@@ -7,8 +7,8 @@ from __future__ import annotations
 
 ANALYSIS_SPEC_VERSION = 7
 
-# wandas filters zero-phase (filtfilt), so a Recipe's filters ring at both ends of the file: left in, the
-# entry Recipe's 20 Hz high-pass raises a pure tone's crest factor from 1.41 to 2.08. A scan skips this
+# wandas filters zero-phase (filtfilt), so a Recipe's filters ring at both ends of the file: left in, a
+# 20 Hz high-pass raises a pure tone's crest factor from 1.41 to 2.08. A scan skips this
 # much of a region where it touches the file's start or end, which brings the tone back within 0.1 %.
 EDGE_GUARD_S = 0.15
 WELCH_N_FFT = 1024

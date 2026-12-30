@@ -45,7 +45,7 @@ async function answer(page: Page, files: ScannedFile[], view: Record<string, unk
 
 /** Slots two recordings as base and compare 1 and opens the comparison on the chain's end, its plots drawn. */
 async function openComparison(page: Page, files: ScannedFile[]): Promise<void> {
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, files, { language: 'en', recipe });
     const drawn = await page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.map(row => row.getAttribute('data-file-path')!));
     const rpm = (filePath: string): string => /_(\d+rpm)_/.exec(filePath)?.[1] ?? '';

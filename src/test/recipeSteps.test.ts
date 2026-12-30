@@ -9,7 +9,7 @@ import { WANDAS_OPERATIONS } from '../shared/recipe/generated/wandasOperations';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { recipeWithout, runnableRecipe, unpairedRecipe } from '../webview/runtime/steps/stepBar';
 
-const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 
 test('floats are written as wandas does: big-endian IEEE 754 bytes in hex', () => {
     assert.deepEqual(encodeNumber(25.5, 'float'), { $type: 'number', kind: 'python-float', data: '4039800000000000' });
@@ -299,7 +299,7 @@ test('a metric after a metric is refused: it would take sones or aspers for a so
 });
 
 test('a step moved by dragging keeps its parameters and the chain stays one chain', () => {
-    const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+    const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
     const { recipe, id } = withStep(entry, 'node-1', catalogOperation('wandas.audio.a_weighting')!);
     const names = (doc: RecipeDocument): string[] => recipeSteps(doc).map(step => step.name);
     assert.deepEqual(names(recipe), ['highpass_filter', 'time_slice', 'a_weighting', 'welch']);

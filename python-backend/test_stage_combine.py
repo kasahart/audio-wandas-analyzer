@@ -15,7 +15,9 @@ from services.stage_combine import STORE, _Store, stage_data
 from transport.command_dispatch import dispatch, validate_request
 
 RATE = 16000
-ENTRY_RECIPE = json.loads((Path(__file__).parent / "recipes" / "entry-scan.recipe.json").read_text())
+ENTRY_RECIPE = json.loads(
+    (Path(__file__).parents[1] / "src" / "test" / "fixtures" / "filteredSpectrum.recipe.json").read_text()
+)
 
 
 @pytest.fixture(scope="module")

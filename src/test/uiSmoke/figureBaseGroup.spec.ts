@@ -51,7 +51,7 @@ async function answerAll(page: Page, files: ScannedFile[], viewOf: (filePath: st
 async function open(page: Page, pictureOf: (filePath: string, other: string) => Record<string, unknown>, down = 0, most = Infinity): Promise<{ first: string; other: string; asked: () => Promise<string[]> }> {
     const files = [...scanned!].sort((a, b) => a.filePath.localeCompare(b.filePath, 'en', { numeric: true })).slice(0, most);
     const rpm = (filePath: string): string => /_(\d+rpm)_/.exec(filePath)?.[1] ?? '';
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     // The table's answer of one member of slot 1's condition: of twice the sample rate (another axis by the table).
     const firstPath = files[0].filePath;
     const otherPath = files.find(file => file.filePath !== firstPath && rpm(file.filePath) === rpm(firstPath))!.filePath;

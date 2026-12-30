@@ -22,7 +22,9 @@ from services.stage_combine import STORE, StageData
 from transport.command_dispatch import dispatch, validate_request
 from transport.protocol_schema import DEFINITIONS, first_violation
 
-ENTRY_RECIPE = json.loads((Path(__file__).parent / "recipes" / "entry-scan.recipe.json").read_text())
+ENTRY_RECIPE = json.loads(
+    (Path(__file__).parents[1] / "src" / "test" / "fixtures" / "filteredSpectrum.recipe.json").read_text()
+)
 ENTRY100 = Path(__file__).parents[1] / "src" / "test" / "fixtures" / "entry100" / "generate.py"
 RATE = 16000
 
@@ -205,7 +207,7 @@ def test_scan_takes_the_region_from_the_payload_not_the_recipe(tmp_path: Path) -
     service = AnalysisService(AnalysisEngine())
     # Loud for the first second, quiet after it.
     path = _write(tmp_path / "steps.wav", [np.concatenate([_sine(1000, 0.5, 1.0), _sine(1000, 0.05, 1.0)])])
-    late_slice = spectrum_recipe(RecipeSource(1, RATE), n_fft=1024, hpf_hz=20.0, trim=(1.0, None))
+    late_slice = spectrum_recipe(RecipeSource(1, RATE), n_fft=1024, trim=(1.0, None))
 
     loud = _scan(service, path, recipe=late_slice, region={"start": 0.0, "end": 1.0})
     quiet = _scan(service, path, recipe=late_slice, region={"start": 1.0, "end": 2.0})
@@ -232,7 +234,7 @@ def test_a_spectrum_step_has_the_recipes_own_settings(tmp_path: Path) -> None:
     service = AnalysisService(AnalysisEngine())
     path = _write(tmp_path / "tone.wav", [_sine(1010, 0.5)])
     assert welch_params(ENTRY_RECIPE) == {"n_fft": 1024, "window": "hann"}
-    finer = spectrum_recipe(RecipeSource(1, RATE), n_fft=8192, hpf_hz=20.0, trim=(0.0, None))
+    finer = spectrum_recipe(RecipeSource(1, RATE), n_fft=8192, trim=(0.0, None))
     assert welch_params(finer)["n_fft"] == 8192
 
     coarse_peak = _peak_hz(_scan(service, path))

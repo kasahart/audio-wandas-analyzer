@@ -31,7 +31,7 @@ async function answer(page: Page, view: Record<string, unknown>): Promise<Posted
 
 test('the track view\'s steps mode draws every track as the chosen step\'s Frame, and a zoom of the spectrum overlay draws the part on screen with no scan of it (the figure service holds every value)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     const first = await page.locator('[data-entry-rows] tr').first().getAttribute('data-file-path');
     await page.keyboard.press('1');
@@ -148,7 +148,7 @@ test('the track view\'s steps mode draws every track as the chosen step\'s Frame
 
 test('a two-channel recording is one lane in the steps view: its second channel is left out, not drawn empty', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     const first = await page.locator('[data-entry-rows] tr').first().getAttribute('data-file-path');
     await page.keyboard.press('1');
@@ -193,7 +193,7 @@ for (const [source, tableInput, stepInput, standalone, axis, badge, other] of [
     const fullScale = tableInput.fullScale;
     test(`a ${source} track names its level axis by wandas' reference for the channel drawn, and its badge by whether its source has a full scale`, async ({ page }) => {
         test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-        const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+        const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
         const view = { frame: 'SpectralFrame', kind: 'line', x: 'frequency', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50] };
         // The fixture's scans as the backend reports each source: the table's whole-file scans, and the drawn step's scans.
         const withInput = (reference: Record<string, unknown>) => scanned!.map(file => {
@@ -257,7 +257,7 @@ for (const [source, tableInput, stepInput, standalone, axis, badge, other] of [
 
 test('a step that cannot run on these recordings says why: ＋ greys a 48 kHz-only step out, and a step failing on a file is marked with wandas\' reason on the plot', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     // The plot's message is canvas text: every string drawn from here on is kept.
     await page.evaluate(() => {

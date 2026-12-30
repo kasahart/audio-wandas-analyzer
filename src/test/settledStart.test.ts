@@ -17,7 +17,7 @@ import { stageSpec } from '../webview/runtime/compare/trackStageModel';
 import { testPython } from './helpers/python';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
-const entry = JSON.parse(readFileSync(path.join(repoRoot, 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+const entry = JSON.parse(readFileSync(path.join(repoRoot, 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 const SHARPNESS = catalogOperation('wandas.audio.sharpness_din')!;
 /** The entry chain with a sharpness in the average spectrum's place, or (`after` null) before the time slice. */
 const sharpened = (after: string | null = 'node-1'): { recipe: RecipeDocument; id: string } => withStep(withoutSteps(entry, ['node-2']), after, SHARPNESS);
