@@ -151,6 +151,8 @@ const CANVAS_DRAWING_FILES = [
     'src/webview/figure/imageLane.ts',
     // The Figure's bins lane: a distribution's bars, dots and ticks, called by figure.ts only.
     'src/webview/figure/binsLane.ts',
+    // The spread of the Figure's lines (their recordings' smallest to largest, an interval), called by figure.ts only.
+    'src/webview/figure/spread.ts',
     // The Figure's dense lines: a band lane's lines thinned to several points a pixel, put as one image of the
     // pixels their strokes cover, called by figure.ts only.
     'src/webview/figure/denseLine.ts',
