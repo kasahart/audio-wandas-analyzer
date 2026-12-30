@@ -32,9 +32,9 @@ test('a chain is its preset whatever its region or node ids; an edit, a bypass o
     const sliced = JSON.parse(JSON.stringify(octave)) as RecipeDocument & { nodes: Array<{ operation: string; params: { entries: unknown[] } }> };
     sliced.nodes.find(node => node.operation === 'wandas.frame.time_slice')!.params.entries = [['start', 1], ['end', 2]];
     assert.equal(presetOf(sliced)?.id, 'octave');
-    const hpf = recipeSteps(octave)[0];
-    assert.equal(presetOf(withParam(octave, hpf.id, STEP_PARAMS[hpf.operation][0], 40)), undefined);
-    assert.equal(presetOf(withBypass(octave, hpf.id, true)), undefined);
+    const bands = recipeSteps(octave).at(-1)!;
+    assert.equal(presetOf(withParam(octave, bands.id, STEP_PARAMS[bands.operation][0], 40)), undefined);
+    assert.equal(presetOf(withBypass(octave, bands.id, true)), undefined);
     assert.equal(presetOf(withStep(octave, null, catalogOperation('wandas.audio.normalize')!).recipe), undefined);
     // presetRecipe hands out a copy: editing it leaves the preset as generated.
     assert.notEqual(octave, preset('octave').recipe);
@@ -65,10 +65,10 @@ function mountBar(language: 'en' | 'ja' = 'en') {
 test('the recipe button lists the presets by name and graph, and a choice replaces the chain as one edit ↶ takes back', () => {
     const { bar, strings, changes, shown, regions, button, choose, footer } = mountBar('ja');
     bar.set({ recipe: entry, sampleRate: 16000, channels: 1, regionRange: { start: 1, end: 2 } });
-    assert.equal(button().textContent, 'レシピ: 平均スペクトル（20 Hz 以上）');
+    assert.equal(button().textContent, 'レシピ: 平均スペクトル');
     button().click();
     const items = Array.from(bar.element.querySelectorAll('[data-step-preset-menu] [data-preset]'));
-    assert.deepEqual(items.map(item => item.querySelector('.step-preset-name')?.textContent), ['平均スペクトル（20 Hz 以上）', '帯域別レベル（A特性、25 Hz–6.3 kHz）', '時間と周波数', 'レベルの時間変化', '聞こえの大きさ', '音の粗さ']);
+    assert.deepEqual(items.map(item => item.querySelector('.step-preset-name')?.textContent), ['平均スペクトル', '帯域別レベル（A特性、25 Hz–6.3 kHz）', '時間と周波数', 'レベルの時間変化', '聞こえの大きさ', '音の粗さ']);
     assert.equal(items[0].getAttribute('aria-checked'), 'true');
     assert.equal(items[1].querySelector('.step-preset-graph')?.textContent, strings.presetOctaveGraph);
     // Esc closes the menu without a change.
@@ -89,7 +89,7 @@ test('the recipe button lists the presets by name and graph, and a choice replac
 
     bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')!.click();
     assert.equal(changes.at(-1), entry);
-    assert.equal(button().textContent, 'レシピ: 平均スペクトル（20 Hz 以上）');
+    assert.equal(button().textContent, 'レシピ: 平均スペクトル');
 });
 
 test('an edited preset reads "(edited)" after its name until it is that preset again', () => {

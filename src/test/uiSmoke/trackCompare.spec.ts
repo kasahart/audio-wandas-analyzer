@@ -52,7 +52,7 @@ async function answer(page: Page, view: Record<string, unknown> = spectrum): Pro
 
 /** Slots the table's two top rows and presses Enter: the track view compares them, as tracks, on the chain's end. */
 async function openComparison(page: Page, language = 'en', files: ScannedFile[] = scanned!, baseSlot = false, rates: readonly number[] = []): Promise<string[]> {
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, files, { language, recipe });
     // Rows are a recording's channels, in name order: the first row, and the first of another condition (rpm).
     const drawn = await page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.map(row => row.getAttribute('data-file-path')!));
@@ -402,7 +402,7 @@ test('報告に hands the host one folder at once: the compared files in words, 
 test('narrowed to ch 2, the base is the group\'s ch-2 recordings within the filter, and the compared row shows its channel, value and memo', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     await pickCsv(page, 'motor.csv', entry100Metadata());
     await setCondition(page, 'entry-group', 'csv:rpm');
@@ -436,7 +436,7 @@ test('narrowed to ch 2, the base is the group\'s ch-2 recordings within the filt
 
 test('a ch-2 slot is drawn as channel 2: its scans select it first, its base\'s too, and the picture is that channel\'s', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     await page.locator('[data-entry-table]').focus();
     // The second row is the first recording's ch 2.
@@ -514,7 +514,7 @@ test('a row\'s slot menu puts its file\'s ch1 in Base and ch2 in Compare 1 in on
 
 test('two channels of one file in Base and Compare 1 are two lines, each scanned as its own channel (#1027)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     await page.locator('[data-entry-table]').focus();
     // The first recording's ch 1 to the base, its ch 2 to Compare 1.
@@ -1234,7 +1234,7 @@ test('the report names the base the figure is measured against: the slot-0 recor
 
 test('slots of two conditions, grouped: every row of the report names the one base the figure has (the active comparison\'s group), not each its own', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     await pickCsv(page, 'motor.csv', entry100Metadata());
     await setCondition(page, 'entry-group', 'csv:rpm');
@@ -1283,7 +1283,7 @@ test('B switches the base between the slot-0 file and the group median; 0 does n
 test('the first opening shows the chain\'s end; on the input a base group draws each of its waveforms under the compared one; the next opening keeps the step shown last', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe });
     await pickCsv(page, 'motor.csv', entry100Metadata());
     // Grouped by rpm: the compared row's base is the recordings of its own condition.
@@ -1661,7 +1661,7 @@ test('a recording of the folder that is not compared, too short or at another ra
 test('while the recordings chosen are still being read, the comparison and the tracks say so, not that the step cannot be shown (#853)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { language: 'en', recipe });
     // Two recordings in slots 1 and 2 (rows are a recording's channels: the next recording's first row).
     const drawn = await page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.map(row => row.getAttribute('data-file-path')!));
@@ -1694,7 +1694,7 @@ test('while the recordings chosen are still being read, the comparison and the t
 test('a host that answers without the tracks (an analysis cancelled) leaves nothing said to be reading (#853)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const STR = getStrings('en');
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { language: 'en', recipe });
     const drawn = await page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.map(row => row.getAttribute('data-file-path')!));
     const other = drawn.findIndex(filePath => filePath !== drawn[0]);

@@ -8,6 +8,8 @@ import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { BYPASS_KEY, bypassedSteps, recipeChain, recipeNodes, slotReferenced, TIME_SLICE } from '../shared/recipe/recipeSteps';
 
 const bundled = (name: string) => JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', name), 'utf8')) as RecipeDocument;
+/** The chain Compare started with up to version 0.5.0 (a high-pass, the region, the average spectrum), as people have it saved. */
+const filtered = () => JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 const opened = (value: unknown): RecipeDocument => {
     const result = openedRecipe(value);
     assert.ok('recipe' in result, JSON.stringify(result));
@@ -51,34 +53,34 @@ test('a transfer function saved from the app (each channel resampled, its pair p
 
 test('a chain with a step on the base slot, saved from the step bar, opens as the chain it was', () => {
     const rule = 'Rule: a Recipe that Save this recipe… writes opens again as its chain (#1150). Fix: withoutBaseInput in src/shared/recipe/channelSelection.ts, with withBaseInput';
-    const entry = bundled('entry-scan.recipe.json');
-    for (const operation of ['wandas.audio.coherence', 'wandas.audio.transfer_function', 'wandas.audio.csd']) {
-        // highpass → region → the step, the step on the base slot.
-        const nodes = recipeNodes(entry).map(node => (node.id === 'node-2' ? { ...node, operation, version: 2, params: { $type: 'map' as const, entries: [] } }
+    for (const entry of [filtered(), bundled('entry-scan.recipe.json')]) for (const operation of ['wandas.audio.coherence', 'wandas.audio.transfer_function', 'wandas.audio.csd']) {
+        // (highpass →) region → the step, the step on the base slot.
+        const end = String(entry.output), first = recipeChain(entry)[0];
+        const nodes = recipeNodes(entry).map(node => (node.id === end ? { ...node, operation, version: 2, params: { $type: 'map' as const, entries: [] } }
             : node.operation === TIME_SLICE ? { ...node, params: { $type: 'map' as const, entries: [['end', 1.5], ['start', 0.5]] as Array<[string, unknown]> } } : node));
-        const chain: RecipeDocument = { ...entry, nodes, output: 'node-2' };
+        const chain: RecipeDocument = { ...entry, nodes, output: end };
         const ch2 = withChannel(chain, 2, true), ch1 = withChannel(chain, 1, true);
         for (const [of, base] of [[chain, null], [chain, 1], [ch1, 1], [ch1, null], [ch2, 2]] as Array<[RecipeDocument, number | null]>) {
-            const result = openedRecipe(JSON.parse(JSON.stringify(withBaseInput(of, 'node-2', { channel: base }))));
+            const result = openedRecipe(JSON.parse(JSON.stringify(withBaseInput(of, end, { channel: base }))));
             assert.ok('recipe' in result, `${JSON.stringify(result)} ${operation} base ch ${base}. ${rule}`);
             assert.deepEqual(result.range, { start: 0.5, end: 1.5 }, rule);
             assert.deepEqual(recipeChain(result.recipe).map(node => [node.id, node.operation]), recipeChain(of).map(node => [node.id, node.operation]), rule);
-            assert.deepEqual([slotReferenced(result.recipe), result.recipe.inputs, result.recipe.output], [['node-2'], of.inputs, 'node-2'], rule);
+            assert.deepEqual([slotReferenced(result.recipe), result.recipe.inputs, result.recipe.output], [[end], of.inputs, end], rule);
         }
         // Different channels on the two sides: one chain would take the same one of both, so it says that it cannot.
         for (const [of, base] of [[ch2, 1], [ch2, null], [chain, 2]] as Array<[RecipeDocument, number | null]>) {
-            assert.deepEqual(openedRecipe(withBaseInput(of, 'node-2', { channel: base })), { reason: 'pair' });
+            assert.deepEqual(openedRecipe(withBaseInput(of, end, { channel: base })), { reason: 'pair' });
         }
         // A side changed by hand is another analysis.
-        const file = withBaseInput(chain, 'node-2');
-        assert.deepEqual(openedRecipe({ ...file, nodes: recipeNodes(file).map(node => (node.id === 'node-0-base' ? { ...node, params: { $type: 'map', entries: [['cutoff', 99]] } } : node)) }), { reason: 'pair' });
-        assert.deepEqual(openedRecipe({ ...file, nodes: recipeNodes(file).map(node => (node.id === 'node-0-base' ? { ...node, version: 99 } : node)) }), { reason: 'pair' }, 'another version of an operation is another calculation');
+        const file = withBaseInput(chain, end);
+        assert.deepEqual(openedRecipe({ ...file, nodes: recipeNodes(file).map(node => (node.id === `${first.id}-base` ? { ...node, params: { $type: 'map', entries: first.operation === TIME_SLICE ? [['end', 1.4], ['start', 0.5]] : [['cutoff', 99]] } } : node)) }), { reason: 'pair' });
+        assert.deepEqual(openedRecipe({ ...file, nodes: recipeNodes(file).map(node => (node.id === `${first.id}-base` ? { ...node, version: 99 } : node)) }), { reason: 'pair' }, 'another version of an operation is another calculation');
     }
 });
 
 test('a chain that ends with a trigger\'s events, saved from the step bar, opens as the chain it was', () => {
     const entry = bundled('entry-scan.recipe.json');
-    const chain: RecipeDocument = { ...entry, nodes: recipeNodes(entry).map(node => (node.id === 'node-2' ? { ...node, operation: 'wandas.audio.trigger', params: { $type: 'map' as const, entries: [] } } : node)) };
+    const chain: RecipeDocument = { ...entry, nodes: recipeNodes(entry).map(node => (node.id === entry.output ? { ...node, operation: 'wandas.audio.trigger', params: { $type: 'map' as const, entries: [] } } : node)) };
     assert.deepEqual(openedRecipe(JSON.parse(JSON.stringify(chain))), { recipe: chain, range: null }, 'Rule: stepsSavedEvents says that such a file opens again (#1150). Fix: recipeOpen.ts');
 });
 

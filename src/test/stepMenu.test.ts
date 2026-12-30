@@ -9,7 +9,7 @@ import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { INPUT_FRAME } from '../shared/recipe/recipeCatalog';
 import { stepMenuAt, stepMenuHtml, stepMenuKey, stepMenuListHtml, type StepMenuContext } from '../webview/runtime/steps/stepMenu';
 
-const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 const strings = getStrings('en');
 const context = (extra: Partial<StepMenuContext> = {}): StepMenuContext => ({ recipe: entry, state: { recipe: entry, sampleRate: 16000 }, strings, lacks: new Set(), regionSettable: false, ...extra });
 const parse = (html: string): DocumentFragment => JSDOM.fragment(`<div>${html}</div>`);

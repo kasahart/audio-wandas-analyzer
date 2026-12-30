@@ -102,7 +102,7 @@ const KINDS: Kind[] = [
 ];
 
 test.beforeAll(async () => {
-    scanRecipe = JSON.parse(readFileSync(path.join(repoRoot, 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as Record<string, unknown>;
+    scanRecipe = JSON.parse(readFileSync(path.join(repoRoot, 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as Record<string, unknown>;
     try {
         backend = new RealBackend();
         // The table's rows are of the entry's own scan (its average spectrum); the comparison then runs the chain with

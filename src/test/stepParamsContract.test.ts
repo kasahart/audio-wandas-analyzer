@@ -17,7 +17,7 @@ import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import type { StepBarState } from '../webview/runtime/steps/stepBarModel';
 import { stepFormDraft, stepFormHtml, stepFormKey } from '../webview/runtime/steps/stepForm';
 
-const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 const strings = getStrings('en');
 /** Two channels of 2 s at 48 kHz: every operation ＋ offers on a recording is offered here. */
 const LIMITS: StepLimits = { sampleRate: 48000, channels: 2, shortestSamples: 96000 };
