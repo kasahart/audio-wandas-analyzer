@@ -307,6 +307,29 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         protected async request<K extends BackendCommand>(command: K, payload: BackendPayload<K>, requestId?: string, cancellation?: AnalysisCancellationSignal): Promise<BackendResult<K>> {
             return audioWorker.request({ ...payload, cmd: command }, undefined, requestId, cancellation);
         }
+        /**
+         * A condition's recordings need be no tracks: each of those is read for its own peak only, so that a condition of
+         * any size never holds more than one extra file in Pyodide (as a scan). The largest of the answers is the answer.
+         */
+        override async requestRegionPeak(...[given, contexts, requestId]: Parameters<AnalysisClient['requestRegionPeak']>): ReturnType<AnalysisClient['requestRegionPeak']> {
+            const tracks = given.filter(source => sources.get(source.filePath)), peaks: number[] = [];
+            if (tracks.length || !given.length) peaks.push((await super.requestRegionPeak(tracks, contexts, requestId)).peak);
+            for (const source of given.filter(one => !tracks.includes(one))) {
+                const listed = folder.get(source.filePath);
+                if (!listed) throw new Error(strings.entrySourceGone);
+                const tooLarge = inputTooLarge(listed.size, limit, strings);
+                if (tooLarge) throw new Error(tooLarge);
+                peaks.push(await exclusive(async () => {
+                    // (It may have become a track while this waited its turn.)
+                    if (sources.get(source.filePath)) return (await super.requestRegionPeak([source], contexts, requestId)).peak;
+                    if (folder.get(source.filePath) !== listed) throw new Error(strings.entrySourceGone);
+                    const loaded = await loadPassing(source.filePath, listed);
+                    try { return (await super.requestRegionPeak([{ ...source, filePath: loaded }], contexts, requestId)).peak; }
+                    finally { await letGo(loaded); }
+                }));
+            }
+            return { peak: Math.max(...peaks) };
+        }
         /** A tile is listened to through the frame's height without being a track (R13): its recording is read for the clip only. */
         override async requestBandAudio(...[request, requestId]: Parameters<AnalysisClient['requestBandAudio']>): ReturnType<AnalysisClient['requestBandAudio']> {
             const listed = sources.get(request.filePath) ? undefined : folder.get(request.filePath);

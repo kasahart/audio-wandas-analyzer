@@ -486,15 +486,21 @@ export class ComparisonSessionController {
         }
     }
 
-    /** One answer of the backend's for every source; a request naming a file no longer shown is dropped, as a pair's. */
+    /**
+     * One answer of the backend's for every source. One the folder lists is read without being a track (a condition's
+     * recording); a request naming a file neither shown nor listed is dropped, as a pair's.
+     */
     private async regionPeak(request: RegionPeakRequest, scope: SessionScope): Promise<void> {
         const contexts = new Map<string, CalibrationRequestContext>();
         for (const source of request.sources) {
-            const context = this.ports.lazyContext(source.filePath);
-            if (!context) return;
-            contexts.set(source.filePath, context);
+            const listed = this.ports.listed?.(source.filePath) ?? false;
+            let context: CalibrationRequestContext | undefined;
+            // (A host may throw for a recording that is no track, the browser version's: as in bandAudio.)
+            try { context = this.ports.lazyContext(source.filePath); } catch (error) { if (!listed) throw error; }
+            if (!context && !listed) return;
+            if (context) contexts.set(source.filePath, context);
         }
-        const current = (): boolean => request.sources.every(source => scope.canPublish(source.filePath, contexts.get(source.filePath)?.analysisRevision));
+        const current = (): boolean => scope.isCurrent() && request.sources.every(({ filePath }) => { const context = contexts.get(filePath); return !context || scope.canPublish(filePath, context.analysisRevision); });
         try {
             const { peak } = await this.ports.client.requestRegionPeak(request.sources, contexts, request.requestId);
             if (!current()) return;

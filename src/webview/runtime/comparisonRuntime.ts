@@ -841,7 +841,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     }
     const compared = createComparedTracks({
         tracks: trackStore, comparison, entry: entryScreen, color: looks.colour, offsets: tracks.offsets, peakTrack: tracks.peakTrack,
-        askPeak: (of, most) => regionPeaks.peak(of, most),
+        askPeak: (of, most) => regionPeaks.peak(of, most), epochOf: path => entryScreen.compareData().fileEpoch?.(path) ?? '',
     });
     // The steps the comparison runs are bounded by the tracks it compares, as its step bar is, not by every file of the table.
     const comparedRecipes = () => entryScreen.recipes({ channels: compared.channels(), sampleRate: compared.rate(), fastestRate: compared.fastest() });

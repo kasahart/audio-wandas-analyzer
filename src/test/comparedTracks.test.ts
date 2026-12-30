@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { conditionKey } from '../shared/dataset/conditions';
 import { createComparisonState } from '../webview/state/comparison';
 import type { PeakOf } from '../webview/runtime/common/regionPeak';
 import type { ComparisonTrackState, TrackId } from '../webview/runtime/common/types';
 import { createComparedTracks } from '../webview/runtime/compare/comparedTracks';
 
 /** Tracks of 10 s by name: their channels and rate, hidden or failed ones too. */
-function mount(files: Record<string, { channels?: number; rate?: number; hidden?: boolean; failed?: boolean }>, offsets: Record<string, number> = {}) {
+function mount(files: Record<string, { channels?: number; rate?: number; hidden?: boolean; failed?: boolean }>, offsets: Record<string, number> = {}, members: ReturnType<Parameters<typeof createComparedTracks>[0]['entry']['members']> = []) {
     const asked: Array<readonly PeakOf[]> = [];
     const comparison = createComparisonState();
     const records = Object.entries(files).map(([name, file], index) => ({
@@ -16,9 +17,10 @@ function mount(files: Record<string, { channels?: number; rate?: number; hidden?
     const compared = createComparedTracks({
         tracks: { displayOrder: records.map(record => record.id), require: id => records.find(record => record.id === id)! },
         comparison,
-        entry: { stageChannel: path => (path.includes('#ch') ? Number(path.split('#ch')[1]) : null), basePaths: () => ['/base.wav'], members: () => [] },
+        entry: { stageChannel: path => (path.includes('#ch') ? Number(path.split('#ch')[1]) : null), basePaths: () => ['/base.wav'], members: () => members },
         color: index => `colour ${index}`, offsets: () => new Map(Object.entries(offsets)),
         peakTrack: index => ({ filePath: records[index].result.filePath }) as ReturnType<Parameters<typeof createComparedTracks>[0]['peakTrack']>,
+        epochOf: path => `epoch of ${path}`,
         askPeak: of => { asked.push(of); return undefined; },
     });
     return { compared, comparison, asked };
@@ -45,6 +47,24 @@ test('a trigger\'s peak is of the compared channels, over the part of the region
     // Wholly before the second begins: it has no part of it.
     compared.peak({ start: 0, end: 1 });
     assert.deepEqual(asked[1].map(of => of.filePath), ['/a.wav']);
+});
+
+test('a trigger\'s peak is of a condition\'s recordings too, no tracks as they are; tracks beside it that are not compared are not in it', () => {
+    const rule = 'Rule: a new trigger starts at half the peak of what is compared (docs/display-rules/R01.md). Fix: src/webview/runtime/compare/comparedTracks.ts peak()';
+    const { compared, comparison, asked } = mount({ '/a.wav': {}, '/other.wav': {} }, {}, [{ key: '/c1.wav', read: true, seconds: 5 }, { key: '/c2.wav#ch2', read: true, seconds: 20 }, { key: '/c3.wav', read: false }, { key: '/a.wav', read: true, seconds: 10 }]);
+    comparison.setSlots([null, conditionKey('csv:plan', 'A'), null, null]);
+    compared.peak({ start: 1, end: 2 });
+    assert.deepEqual(asked[0].map(of => [of.filePath, of.channels, of.startNorm, of.endNorm, of.track?.calibrationSignature]), [
+        ['/c1.wav', [], 0.2, 0.4, 'epoch of /c1.wav'], ['/c2.wav', [1], 0.05, 0.1, 'epoch of /c2.wav'], ['/a.wav', [], 0.1, 0.2, 'epoch of /a.wav'],
+    ], rule);
+    comparison.setSlots([null, conditionKey('csv:plan', 'A'), '/a.wav', null]);
+    compared.peak(null);
+    assert.deepEqual(asked[1].map(of => of.filePath), ['/a.wav', '/c1.wav', '/c2.wav', '/a.wav'], rule);
+    // Of a length not known a region has no place in the file: said to be unread, never left out.
+    const unknown = mount({}, {}, [{ key: '/c1.wav', read: true }]);
+    unknown.comparison.setSlots([null, conditionKey('csv:plan', 'A'), null, null]);
+    unknown.compared.peak({ start: 1, end: 2 });
+    assert.equal(unknown.asked[0][0].track, null, rule);
 });
 
 test('the report names the recordings that stand at a time offset, a base among them, once each', () => {
