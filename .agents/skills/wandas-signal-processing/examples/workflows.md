@@ -86,7 +86,7 @@ import wandas as wd
 
 signal = wd.read_wav("machine_run.wav")
 
-# A 重み付きレベルの変化（校正していないので、値はフルスケール 1 を 0 dB とする。dB(A) として読むなら先に校正する）
+# A 重み付きレベルの変化（校正していないので、値は実効値 1 を 0 dB とする。振幅 1 の 1 kHz 正弦波は約 -3 dB。dB(A) として読むなら先に校正する）
 rms_aw = signal.rms_trend(
     frame_length=2048,
     hop_length=512,

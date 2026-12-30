@@ -76,8 +76,8 @@ import numpy as np
 import wandas as wd
 
 # 音圧信号（Pa 単位）— ch_units='Pa' で参照値 2e-5 が自動設定される
-amplitude = 2e-5 * 10**(80/20)  # 80 dB SPL の振幅
-signal_pa = amplitude * np.sin(2 * np.pi * 440 * np.linspace(0, 1, 16000))
+amplitude = 2e-5 * 10**(80/20) * np.sqrt(2)  # 80 dB SPL の正弦波（80 dB は実効値のレベル）
+signal_pa = amplitude * np.sin(2 * np.pi * 1000 * np.arange(16000) / 16000)
 
 frame = wd.from_numpy(
     data=signal_pa[np.newaxis, :],  # shape: (1, n_samples)

@@ -88,7 +88,7 @@ FILES: {file_paths}
 タスク:
 1. 各ファイルを `wd.read_wav()` または `wd.read_csv()` で読み込む
 2. `sampling_rate`, `n_channels`, `duration`, `labels` を確認
-3. クリッピング検出: `np.max(np.abs(frame.data))` が 1.0 の 99% 超（整数 PCM のフルスケールは 1.0。浮動小数点の WAV と、Pa などの物理量の CSV には決まった上限がないので、波形の頭が平らかで見る）
+3. クリッピング検出（校正の前、読み込んだままのデータで見る）: `np.max(np.abs(frame.data))` が 1.0 の 99% 超（整数 PCM のフルスケールは 1.0。浮動小数点の WAV と、Pa などの物理量の CSV には決まった上限がないので、波形の頭が平らかで見る）
 4. DC オフセット: `np.mean(frame.data)` が有意に 0 から離れているか
 5. RMS と crest_factor で信号強度を確認
 
