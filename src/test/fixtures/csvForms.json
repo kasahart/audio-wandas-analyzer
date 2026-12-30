@@ -804,5 +804,34 @@
       ],
       "samples": 5
     }
+  },
+  {
+    "name": "a row of units that says so",
+    "text": "時刻,加速度\n単位,m/s2\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "加速度 [m/s2]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "nothing but delimiters",
+    "text": ",,\n,,\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "empty-cells",
+      "line": 2,
+      "count": 2,
+      "column": "1"
+    }
   }
 ]

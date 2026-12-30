@@ -44,7 +44,7 @@ _CLEAR_STAMP = re.compile(
 )
 #: The time's cell in a row of units, below the row of names.
 _TIME_UNIT = re.compile(
-    r"[\[(【]?\s*(?:ss?|(?:[muμ]|milli|micro)?sec(?:ond)?s?|[muμ]s|millis|micros|(?:ミリ|マイクロ)?秒"
+    r"[\[(【]?\s*(?:units?|単位|ss?|(?:[muμ]|milli|micro)?sec(?:ond)?s?|[muμ]s|millis|micros|(?:ミリ|マイクロ)?秒"
     r"|(?:[ymd]+[-/.][ymd]+[-/.][ymd]+\s*)?h+:m+(?::s+(?:[.,]\w+)?)?)\s*[\])】]?",
     re.IGNORECASE,
 )
@@ -211,7 +211,7 @@ def csv_options(source: Path | bytes) -> dict[str, Any]:
     above = rows[first - 2][1] if first > 1 else []
     # (A line with a date or a clock time in it is of the measurement, though it may begin with the word.)
     is_wide = _width(above) <= len(names) and len(above) >= max(_width(names), _width(numbers))
-    has_names = is_wide and not any(map(_STAMP.fullmatch, above))
+    has_names = bool(above) and is_wide and not any(map(_STAMP.fullmatch, above))
     labels = _labels(names, (above + [""] * len(names))[: len(names)]) if has_names else None
     # (A named column stays, though it is empty: its missing values are told. A line of the logger's own names none.)
     named = labels if labels is not None and _names_a_time(above[0]) else names
