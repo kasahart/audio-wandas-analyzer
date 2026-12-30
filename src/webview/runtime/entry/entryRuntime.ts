@@ -57,7 +57,7 @@ import { createEntryUndo } from './entryUndo';
 import { createEntryPools } from './entryPools';
 import { createEntryBaseField } from './entryBaseField';
 import { isCondition, setOf } from '../../../shared/dataset/conditions';
-import { closesEntryDialog, rowTaken, filterChipText, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
+import { closesEntryDialog, rowTaken, filterChipText, focusedLine, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
 import { ENTRY_ROW_HEIGHT } from '../common/listSizes';
 import { writeKeptRows } from './keptRows';
 
@@ -704,7 +704,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const formatColumn = (_column: ColumnId, number: number): string => formatValue(number);
     function datasetView(): DatasetScreenView {
         return {
-            rows: shownRows, ...(entryLines.lines() ? { lines: entryLines.lines() ?? [], byCondition: entryLines.byCondition(), conditions: entryLines.grouping() !== null } : {}), group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, slots: [picking.baseCondition() ?? slots()[0], ...slots().slice(1)], current: slots()[comparison.compared()] ?? null, colour: path => deps.recordingColor?.(path), focused: focus.key, playing: deps.playing?.() ?? null, memo, mode: chosen.mode, shown: shownFiles(), tracksAllOff: tracks.tried !== null && tracks.tried === listedFiles().join('\n'),
+            rows: shownRows, ...(entryLines.lines() ? { lines: entryLines.lines() ?? [], byCondition: entryLines.byCondition(), conditions: entryLines.grouping() !== null } : {}), group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, slots: [picking.baseCondition() ?? slots()[0], ...slots().slice(1)], current: slots()[comparison.compared()] ?? null, colour: path => deps.recordingColor?.(path), focused: focus.key, focusedInSet: focus.inSet, playing: deps.playing?.() ?? null, memo, mode: chosen.mode, shown: shownFiles(), tracksAllOff: tracks.tried !== null && tracks.tried === listedFiles().join('\n'),
             unmatched: attached.match?.unmatched ?? [], filtered: new Set(chosen.filters.map(filter => filter.column)), pictures: picturesOn(),
             columns: {
                 name: { id: 'name', label: strings.entryColFile, numeric: false },
@@ -783,7 +783,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     function dropGone(groups: readonly GroupId[]): void {
         if (!rows.length) return;
         if (slots().some(key => key && entryLines.gone(key, groups))) setSlots(slots().map(key => (key && entryLines.gone(key, groups) ? null : key)));
-        const base = picking.baseCondition();
+        // (Also one a recording stands over as the base: that recording gone, it is not to come back.)
+        const base = picking.groupBase();
         if (base && entryLines.gone(base, groups)) comparison.setBaseGroup(null);
     }
     let narrowedTold = 'null';
@@ -1269,11 +1270,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     function excludeFocused(): void {
         if (chosen.mode !== 'all' || !focus.key) return;
         if (setOf(focus.key) !== null) { setActions.dissolve(focus.key); return; }
-        const index = shownRows.findIndex(row => row.key === focus.key);
-        if (index < 0) return;
-        const file = shownRows[index].filePath;
+        // (Under a set a recording is listed though the filters leave it out: it is taken out there as anywhere.)
+        const own = shownRows.find(row => row.key === focus.key) ?? listedRows().find(row => row.key === focus.key && byKey.has(row.key));
+        if (!own) return;
+        const file = own.filePath;
         const inTiles = deps.tileColumns?.() != null;
-        const going = inTiles ? shownRows.filter(row => row.filePath === file) : [shownRows[index]];
+        const going = inTiles ? shownRows.filter(row => row.filePath === file) : [own];
         const gone = new Set(going.map(row => row.key));
         // The neighbour is the next of what is shown: a tile in the tile view (a recording's other channel may be
         // listed far from its tile when the rows are sorted by a value), a row in the table.
@@ -1294,7 +1296,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     }
     function moveFocus(step: number): void {
         const listed = listedRows(); if (!listed.length) return;
-        const at = listed.findIndex(row => row.key === focus.key && row.inSet === focus.inSet), index = at < 0 ? listed.findIndex(row => row.key === focus.key) : at;
+        const index = focusedLine(listed, focus.key, focus.inSet);
         const to = listed[Math.min(listed.length - 1, Math.max(0, index + step))];
         focusRow(to.key, false, to.inSet);
     }
@@ -1651,8 +1653,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const act = actions[name];
         if (action && action.tagName !== 'SELECT' && action.tagName !== 'INPUT' && act) {
             if (!(repeated && name === 'entry-row-track')) act(action);
-            const inSet = action.closest<HTMLElement>('tr[data-in-set]')?.dataset.inSet;
-            if (inSet && focus.key === action.dataset.key) focus.inSet = inSet;
+            const line = action.closest<HTMLElement>('tr[data-key]');
+            if (line && focus.key === action.dataset.key) focus.inSet = line.dataset.inSet;
             return;
         }
         if (target.closest('[data-entry-pop]')) return;

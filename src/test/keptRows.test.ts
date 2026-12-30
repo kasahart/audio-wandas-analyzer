@@ -70,3 +70,19 @@ test('rows sorted anew keep their elements in the new order', () => {
     assert.ok(after.every(row => before.get(row.dataset.key!) === row));
     assert.equal(body.children.length, 3);
 });
+
+test('a recording listed under a set and by itself: only the line the focus is on is drawn as focused', () => {
+    const [a, b] = rows, lines = [{ ...a, inSet: 'x' }, a, b];
+    const focused = (extra: Partial<DatasetScreenView>): string[] => {
+        const body = tbody();
+        const drawn = view(new Map(), { lines, focused: a.key, ...extra });
+        write(body, drawn, 0, drawn.lines!.length);
+        const on = [...body.querySelectorAll('tr.is-focused')];
+        assert.deepEqual([on.length, body.querySelectorAll('[aria-selected="true"]').length, body.querySelectorAll('.entry-mark[tabindex="0"]').length], [1, 1, 1], 'Rule: one line is the focused one, for the eye, the screen reader and Tab. Fix: focusedLine() in src/webview/runtime/entry/entryTableHtml.ts');
+        return on.map(row => row.getAttribute('data-in-set') ?? 'itself');
+    };
+    assert.deepEqual(focused({ focusedInSet: 'x' }), ['x']);
+    assert.deepEqual(focused({}), ['itself']);
+    assert.deepEqual(focused({ focusedInSet: 'closed' }), ['x'], 'no longer listed there: its first line');
+    assert.deepEqual(focused({ lines: [lines[0], b] }), ['x'], 'its own line folded away: the one under the set');
+});

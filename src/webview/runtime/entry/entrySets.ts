@@ -32,11 +32,12 @@ export function createEntrySets(deps: EntrySetsDeps) {
             return row ? [row] : [];
         });
     }
+    const members = (key: string): DatasetRow[] => onePerFile(found(key).filter(row => !deps.excluded.has(row.key)));
     return {
-        /** The sets with a recording in this folder, by key. (A file not there this time is kept, for when it is back.) */
-        keys: (): string[] => [...sets.keys()].filter(key => found(key).length > 0),
-        has: (key: string): boolean => sets.has(key) && found(key).length > 0,
-        members: (key: string): DatasetRow[] => onePerFile(found(key).filter(row => !deps.excluded.has(row.key))),
+        /** The sets with a recording left in this folder, by key. (A set is kept for when its files are back, or are taken out no more.) */
+        keys: (): string[] => [...sets.keys()].filter(key => members(key).length > 0),
+        has: (key: string): boolean => members(key).length > 0,
+        members,
         /** Every row of its recordings, for a base: that is of the channel it is compared with. */
         channelRows(key: string): DatasetRow[] {
             const own = found(key).filter(row => !deps.excluded.has(row.key)), files = new Set(own.map(row => row.filePath));

@@ -52,6 +52,8 @@ export interface DatasetScreenView {
     /** The colour a compared recording without a number is drawn in. */
     colour?(filePath: string): string | undefined;
     focused: string | null;
+    /** The focused recording as it is listed under this set, not its own line. */
+    focusedInSet?: string;
     playing: string | null;
     memo: ReadonlyMap<string, string>;
     /** Files shown as tracks in the track view: × in the first column and a bold name. */
@@ -78,6 +80,11 @@ export function rowWindow(scrollTop: number, clientHeight: number, lines: number
 
 /** The table's lines: its rows, or the conditions they make. */
 export const tableLines = (view: Pick<DatasetScreenView, 'rows' | 'lines'>): readonly DatasetRow[] => view.lines ?? view.rows;
+/** The one line the focus is on, a recording listed under a set being a line of its own too: that one, or, not listed there now, its first; -1: none. */
+export function focusedLine(lines: readonly DatasetRow[], key: string | null, inSet?: string): number {
+    const at = lines.findIndex(line => line.key === key && line.inSet === inSet);
+    return at < 0 ? lines.findIndex(line => line.key === key) : at;
+}
 const conditionsOf = (view: Pick<DatasetScreenView, 'lines'>): DatasetRow[] => (view.lines ?? []).filter(line => line.condition);
 
 export function entryScreenHtml(strings: EntryStrings): string {
@@ -403,26 +410,26 @@ function conditionRowHtml(row: DatasetRow, view: DatasetScreenView, strings: Ent
 export function datasetRowsHtml(view: DatasetScreenView, first: number, last: number, rowHeight: number, strings: EntryStrings): string {
     const spacer = (rows: number): string => (rows > 0 ? `<tr class="entry-spacer-row" aria-hidden="true" style="height:${rows * rowHeight}px"></tr>` : '');
     const lines = tableLines(view);
-    const shared = sharedEndOf(view.rows);
-    const rows = lines.slice(first, last).map(line => {
-        const row = line;
+    const shared = sharedEndOf(view.rows), focusedAt = focusedLine(lines, view.focused, view.focusedInSet);
+    const rows = lines.slice(first, last).map((line, index) => {
+        const row = line, focused = first + index === focusedAt;
         if (row.condition) return conditionRowHtml(row, view, strings);
         const classes = ['entry-row'];
         if (row.inSet || view.conditions) classes.push('is-within');
-        if (row.key === view.focused) classes.push('is-focused');
+        if (focused) classes.push('is-focused');
         const taken = rowTaken(row, view.slots, !!view.shown?.has(row.filePath)), current = row.key === view.current;
         if (taken) classes.push('is-shown');
         if (current) classes.push('is-compared');
         if (view.mode === 'excluded') classes.push('is-excluded');
         const info = view.columns.info.map(column => `<td class="${column.numeric ? 'entry-num ' : ''}entry-col-info">${escapeHtml(infoCell(row, column.id))}</td>`).join('');
         const group = view.columns.group ? `<td class="entry-col-group" title="${escapeHtml(groupOf(row, view.group))}">${escapeHtml(middleEllipsis(groupOf(row, view.group), 16) || '—')}</td>` : '';
-        return `<tr class="${classes.join(' ')}" data-key="${escapeHtml(row.key)}"${row.inSet ? ` data-in-set="${escapeHtml(row.inSet)}"` : ''} data-file-path="${escapeHtml(row.filePath)}" aria-selected="${row.key === view.focused}"${current ? ' aria-current="true"' : ''}>`
+        return `<tr class="${classes.join(' ')}" data-key="${escapeHtml(row.key)}"${row.inSet ? ` data-in-set="${escapeHtml(row.inSet)}"` : ''} data-file-path="${escapeHtml(row.filePath)}" aria-selected="${focused}"${current ? ' aria-current="true"' : ''}>`
             // ＋ adds the row to what is compared, × takes it off: a click, T, or Enter / Space on it.
             // The focused row's is the one Tab reaches.
-            + (view.mode === 'excluded' ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" tabindex="${row.key === view.focused ? 0 : -1}" aria-checked="${taken}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}">${taken ? '×' : '＋'}</td>`)
+            + (view.mode === 'excluded' ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" tabindex="${focused ? 0 : -1}" aria-checked="${taken}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}">${taken ? '×' : '＋'}</td>`)
             + (view.pictures ? '<td class="entry-thumb-cell"></td>' : '')
             // (Named by the recording alone, not by the controls beside it.)
-            + `<td class="entry-name" aria-label="${escapeHtml(rowTitle(row))}"><span class="entry-ncell">${leadHtml(row, view, row.key === view.focused, strings)}${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}${cutBadgeHtml(row.info?.durationS, row.info?.declaredS, strings)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
+            + `<td class="entry-name" aria-label="${escapeHtml(rowTitle(row))}"><span class="entry-ncell">${leadHtml(row, view, focused, strings)}${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}${cutBadgeHtml(row.info?.durationS, row.info?.declaredS, strings)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
             + `<td class="entry-num entry-col-ch${(row.channels ?? 1) > 1 ? '' : ' is-single'}">${row.channels === undefined ? '—' : row.ch}</td>${info}${group}`
             + `${view.columns.value ? `<td class="entry-num entry-col-value">${formatValue(valueOf(row, view.value))}</td>` : ''}<td></td></tr>`;
     }).join('');

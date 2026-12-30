@@ -172,7 +172,7 @@ export function createEntryCompared(deps: EntryComparedDeps) {
             for (const key of missing) next[addedSlot(next)] = key;
             set(missing.length ? next : next.map(own => (own && keys.includes(own) ? null : own)), true);
         },
-        makeBase, baseCondition,
+        makeBase, baseCondition, groupBase,
         /** `run` (which compares `key`, the row the keys are on) once the keys have stopped. */
         settle(key: string | null, run: () => void): void {
             cancel();

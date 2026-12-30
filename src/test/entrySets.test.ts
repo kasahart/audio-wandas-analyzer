@@ -66,11 +66,15 @@ test('the same set again is that set; another of its name has a number', () => {
 });
 
 test('a recording taken out is in no set, one that cannot be read stays a member, two channels are one recording', () => {
-    const { sets, rows, excluded } = setup({ unread: ['/d/b_1.wav'], channels: new Map([['/d/a_10.wav', 2], ['/d/a_2.wav', 1], ['/d/c_1.wav', 1]]) });
+    const { sets, lines, rows, excluded } = setup({ unread: ['/d/b_1.wav'], channels: new Map([['/d/a_10.wav', 2], ['/d/a_2.wav', 1], ['/d/c_1.wav', 1]]) });
     const key = sets.make('x', [...rows(), ...datasetRows(['/d/b_1.wav'], '/d', PLAN, new Map())]);
     assert.deepEqual(sets.members(key).map(row => row.name).sort(), ['a_10.wav', 'a_2.wav', 'b_1.wav', 'c_1.wav']);
     excluded.add('/d/c_1.wav');
     assert.equal(sets.members(key).length, 3);
+    for (const row of sets.channelRows(key)) excluded.add(row.key);
+    assert.deepEqual([sets.keys(), lines.gone(key, [])], [[], true], `Rule: a set with no recording left is not listed, compared or the base, as a condition is not. ${FIX} keys(), has()`);
+    excluded.clear();
+    assert.deepEqual(sets.keys(), [key], 'taken out no more, they are its recordings again');
 });
 
 test('a set comes back with the folder\'s session: before the channels are known, and with a file not there kept for later', () => {

@@ -227,6 +227,20 @@ test('OK applies what was set on every column gone through', () => {
     assert.deepEqual(state.filters.map(filter => filter.column), ['csv:rpm', 'csv:score']);
 });
 
+test('⊘ takes off its own column\'s filter alone: what was set on another column without OK is not applied', () => {
+    const { screen, pop, state, draw } = setup([{ column: 'csv:score', kind: 'range', low: 0.3, high: Infinity }]);
+    pop.open('csv:rpm', false);
+    draw();
+    const tick = screen.querySelector<HTMLInputElement>('[data-entry-fvalue="1500"]')!;
+    tick.checked = false;
+    pop.change(tick);
+    const column = screen.querySelector<HTMLSelectElement>('[data-action="entry-fcol"]')!;
+    column.value = 'csv:score';
+    pop.change(column);
+    pop.clear('csv:score');
+    assert.deepEqual(state.filters, [], 'Rule: a draft is applied by OK only. Fix: without() in src/webview/runtime/entry/entryFilterPopover.ts');
+});
+
 test('a set of all a search found is called by the words searched for', () => {
     const { pop, calls, draw } = setup();
     pop.open('csv:rpm', false);

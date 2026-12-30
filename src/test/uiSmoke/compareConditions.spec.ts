@@ -287,7 +287,7 @@ test('the recordings a filter would leave are made one set: listed and compared 
     await expect(base, 'Rule: a set stays the base when the table is grouped another way. Fix: src/webview/runtime/entry/entryRuntime.ts').toHaveValue(`group:${set}`);
     await expect(names).toHaveText(['low · planA']);
     await setCondition(page, 'entry-group', 'csv:plan');
-    await expect.poll(async () => (await posted<{ session?: { baseGroup?: string; sets?: unknown[] } }>(page, 'entry-save-session')).at(-1)?.session?.sets?.length ?? 0, { timeout: 5000 }).toBe(1);
+    await expect.poll(async () => { const kept = (await posted<{ session?: { group?: string; baseGroup?: string; sets?: unknown[] } }>(page, 'entry-save-session')).at(-1)?.session; return [kept?.sets?.length, kept?.baseGroup, kept?.group]; }, { timeout: 5000 }).toEqual([1, set, 'csv:plan']);
     const { session } = (await posted<{ session: Record<string, unknown> }>(page, 'entry-save-session')).at(-1)!;
     await page.goto('about:blank');
     await openEntry(page, files!, { recipe, session, csv: csv() });
@@ -297,6 +297,36 @@ test('the recordings a filter would leave are made one set: listed and compared 
     await conditions(page).first().locator('[data-action="entry-set-dissolve"]').click();
     await expect(names).toHaveText(['orig', 'planA', 'planB']);
     await expect(base.locator('option:checked'), 'Rule: with the set that was the base dissolved, the base is asked for.').toHaveText(STR.dsBaseAsk);
+});
+
+test('a recording listed only under a set is taken out by Delete; a set dissolved while a recording stands over it as the base does not come back as it', async ({ page }) => {
+    await open(page);
+    const base = page.locator('[data-action="entry-base"]'), count = conditions(page).first().locator('.entry-condition-n');
+    // A set of plan B, and the table filtered to plan A: the set's recordings are listed under it alone.
+    await page.locator('[data-action="entry-fadd"]').click();
+    await page.locator('[data-action="entry-fcol"]').selectOption('csv:plan');
+    for (const other of ['orig', 'planA']) await page.locator(`[data-entry-fvalue="${other}"]`).uncheck();
+    await page.locator('[data-action="entry-fset"]').click();
+    const set = (await slots(page)).find(key => key !== null)!;
+    await page.locator('[data-action="entry-fadd"]').click();
+    await page.locator('[data-action="entry-fcol"]').selectOption('csv:plan');
+    for (const other of ['orig', 'planB']) await page.locator(`[data-entry-fvalue="${other}"]`).uncheck();
+    await page.locator('[data-action="entry-fok"]').click();
+    await conditions(page).first().locator('[data-action="entry-condition-open"]').click();
+    await expect(count).toHaveText(STR.conditionCount.replace('{n}', '3'));
+    await recordings(page).first().locator('.entry-nm').click();
+    await page.keyboard.press('Delete');
+    await expect(count, 'Rule: Delete takes out the recording the focus is on, wherever it is listed. Fix: excludeFocused() in src/webview/runtime/entry/entryRuntime.ts').toHaveText(STR.conditionCount.replace('{n}', '2'));
+    await expect(page.locator('[data-action="entry-view-excluded"]')).toHaveText(STR.dsExcluded.replace('{n}', '1'));
+    // The set is the base, then a recording is; the set is dissolved, and the recording is the base no more.
+    await base.selectOption(`group:${set}`);
+    await base.selectOption({ label: 'planA_1.wav' });
+    const stored = async (): Promise<unknown> => { const session = (await posted<{ session?: { baseGroup?: string | null; sets?: unknown[] } }>(page, 'entry-save-session')).at(-1)?.session; return [session?.sets?.length ?? 0, session?.baseGroup]; };
+    await expect.poll(stored).toEqual([1, set]);
+    await conditions(page).first().hover();
+    await conditions(page).first().locator('[data-action="entry-set-dissolve"]').click();
+    await expect(conditions(page)).toHaveCount(1);
+    await expect.poll(stored, { message: 'Rule: a set dissolved is the base no more, also under a recording that is. Fix: dropGone() in src/webview/runtime/entry/entryRuntime.ts' }).toEqual([0, null]);
 });
 
 test('a recording listed under a set and under its condition: ↓ and ↑ go through every line once', async ({ page }) => {
@@ -312,7 +342,7 @@ test('a recording listed under a set and under its condition: ↓ and ↑ go thr
     await page.locator('[data-entry-table]').focus();
     const focused = page.locator('[data-entry-rows] tr.is-focused .entry-nm');
     const gone: string[] = [];
-    for (let step = 0; step < 9; step++) { await page.keyboard.press('ArrowDown'); gone.push((await focused.first().textContent())!); }
+    for (let step = 0; step < 9; step++) { await page.keyboard.press('ArrowDown'); await expect(focused).toHaveCount(1); gone.push((await focused.textContent())!); }
     // (A recording's name is written whole beside its two halves.)
     const takes = ['planB_1.wav', 'planB_2.wav', 'planB_3.wav'].map(name => name + name);
     expect(gone, 'Rule: ↓ goes on from the line it is on, not from the first of that recording. Fix: moveFocus() in src/webview/runtime/entry/entryRuntime.ts').toEqual([...takes, 'orig', 'planA', 'planB', ...takes]);

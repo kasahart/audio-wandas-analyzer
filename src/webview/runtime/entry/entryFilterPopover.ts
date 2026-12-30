@@ -153,7 +153,8 @@ export function createFilterPopover(deps: FilterPopoverDeps): FilterPopover {
             if (said) deps.announce(said());
         });
     }
-    const without = (column: ColumnId): DatasetFilter[] => (draft?.filters ?? deps.filters()).filter(filter => filter.column !== column);
+    /** (Of the table's own: what was set in here on other columns waits for OK, as ever.) */
+    const without = (column: ColumnId): DatasetFilter[] => deps.filters().filter(filter => filter.column !== column);
 
     return {
         draft: () => draft,
