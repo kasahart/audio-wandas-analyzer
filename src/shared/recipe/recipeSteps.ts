@@ -602,6 +602,25 @@ export function withStep(recipe: RecipeDocument, after: string | null, operation
 }
 
 /**
+ * The filters whose answer dies away in time: over a short cut-out piece they answer its edges, so a new one is put
+ * before the region's cut (#1418). (The harmonic and percussive parts are no such filter: they are of the piece's STFT.)
+ */
+export const FILTERS_BEFORE_REGION: ReadonlySet<string> = new Set(['wandas.audio.highpass_filter', 'wandas.audio.lowpass_filter', 'wandas.audio.bandpass_filter', 'wandas.audio.a_weighting']);
+
+/**
+ * Where a new step asked for after `after` (null: first) goes: a filter goes just before the region's cut where only
+ * filters stand between the cut and that place, whose order changes nothing else; every other step stays there.
+ */
+export function placeOfNew(recipe: RecipeDocument, operation: string, after: string | null): string | null {
+    if (!FILTERS_BEFORE_REGION.has(operation)) return after;
+    const chain = recipeChain(recipe);
+    let at = chain.findIndex(node => node.id === after);
+    while (at >= 0 && FILTERS_BEFORE_REGION.has(chain[at].operation)) at--;
+    if (chain[at]?.operation !== TIME_SLICE) return after;
+    return at > 0 ? chain[at - 1].id : null;
+}
+
+/**
  * The Recipe with the step `stepId` moved to after the step `after` (null: first, after the input), its
  * parameters kept. The steps that read it read its input instead, and the steps that read `after` read it.
  */

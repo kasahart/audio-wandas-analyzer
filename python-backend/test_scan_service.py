@@ -1362,7 +1362,8 @@ def test_a_pair_with_the_base_is_refused_before_either_recording_is_computed_whe
         service = AnalysisService(AnalysisEngine())
         return _scan(service, path, recipe=_with_channel(recipe, 1), stage="node-c", reference=reference)
 
-    refused = asked(3 * one - 1 if before else 2 * one - 1)
+    # (After the slice the base is read as far past the region as its filter answers: more than the recording's length.)
+    refused = asked(3 * one - 1 if before else one)
     assert (refused["ok"], refused.get("misfit"), len(computed)) == (False, "no-memory", 0 if before else 1), rule
     assert "failedStep" not in refused, rule
     enough = asked(3 * one if before else 2 * one)

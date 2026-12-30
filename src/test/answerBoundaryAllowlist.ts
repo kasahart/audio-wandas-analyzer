@@ -162,6 +162,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/shared/recipe/recipeSteps.ts#NEEDS_TWO_CHANNELS': notAnswer('a constant: steps that need two channels'),
     'src/shared/recipe/recipeSteps.ts#PAIRED_ON_ADD': notAnswer('a constant: steps paired when added'),
     'src/shared/recipe/recipeSteps.ts#SLOT_REFERABLE': notAnswer('a constant: steps a slot may refer to'),
+    'src/shared/recipe/recipeSteps.ts#FILTERS_BEFORE_REGION': notAnswer('a constant: the filters put before the region\'s cut'),
     'src/shared/recipe/recipeSteps.ts#ONE_CHANNEL': notAnswer('a constant: one-channel steps'),
     'src/shared/recipe/recipeSteps.ts#PAIRWISE_FRAMES': notAnswer('a constant: pairwise Frame kinds'),
     'src/shared/recipe/recipeSteps.ts#MENU_HIDDEN': notAnswer('a constant: steps not offered in the menu'),

@@ -24,7 +24,7 @@ import { createStepHistory } from './stepHistory';
 import { stepChipsHtml, stepListHtml, stepListKey, type StepChipsContext } from './stepChips';
 import { attachStepDrag, attachStepGrip, attachStepHold } from './stepGestures';
 import { checkStepForm, regionFormDraft, regionLength, stepFormDraft, stepFormHtml, stepFormKey } from './stepForm';
-import { stepMenuAt, stepMenuHtml, stepMenuKey, stepMenuListHtml, type StepMenuContext, type StepMenuState } from './stepMenu';
+import { menuPlace, stepMenuAt, stepMenuHtml, stepMenuKey, stepMenuListHtml, type StepMenuContext, type StepMenuState } from './stepMenu';
 import { presetOf, presetRecipe, RECIPE_PRESETS, type RecipePreset } from '../../../shared/recipe/recipePresets';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { titledHintAttr as hintAttr } from '../common/hintFooter';
@@ -395,7 +395,7 @@ export function createStepBar(deps: {
     /** Adds an operation from ＋'s menu: at ＋, or at the earlier place the menu named (`after`). */
     function add(operationId: string, placeAfter?: string | null): void {
         if (!menu || !state.recipe) return;
-        const after = placeAfter === undefined ? menu.after : placeAfter;
+        const after = menuPlace(menu, state, state.recipe, operationId, placeAfter === undefined ? menu.after : placeAfter);
         if (operationId === TIME_SLICE) { if (deps.onRegionSet && !state.regionRange) addRegion(after); return; }
         const operation = catalogOperation(operationId);
         if (!operation) return;
@@ -426,9 +426,9 @@ export function createStepBar(deps: {
         const said = peak?.state === 'tooMany' ? strings.stepPeakTooMany.replace('{limit}', String(peak.limit)) : unread ? strings.stepPeakUnread : strings.stepAdded;
         footer(said.replace('{op}', stepNamed(entry.name, strings)));
     }
-    function openMenu(after: string | null): void {
+    function openMenu(after: string | null, chosen = false): void {
         if (!state.recipe) return;
-        menu = menu && menu.after === after ? null : stepMenuAt(state.recipe, state, after);
+        menu = menu && menu.after === after ? null : stepMenuAt(state.recipe, state, after, chosen);
         menuUnder = open;
         open = null;
         listed = false;
@@ -533,7 +533,7 @@ export function createStepBar(deps: {
         else if (action === 'step-apply') apply();
         else if (action === 'step-remove') remove(named('data-step'));
         else if (action === 'step-reference') setReference(named('data-step'), target.getAttribute('data-mode') === 'slot');
-        else if (action === 'step-add' || action === 'step-insert') openMenu(target.getAttribute('data-after') || null);
+        else if (action === 'step-add' || action === 'step-insert') openMenu(target.getAttribute('data-after') || null, action === 'step-insert');
         else if (action === 'step-add-op') add(named('data-op'), target.hasAttribute('data-after') ? target.getAttribute('data-after') || null : undefined);
         else if (action === 'step-earlier') shift(named('data-step'), -1);
         else if (action === 'step-later') shift(named('data-step'), 1);

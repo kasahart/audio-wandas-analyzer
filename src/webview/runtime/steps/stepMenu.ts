@@ -4,7 +4,7 @@
  * the list; only the list is drawn again as it is typed into (stepMenuListHtml), so the field keeps its IME.
  */
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
-import { addableOperations, measuresSound, recipeSteps, TIME_SLICE, wrongRate, type AddableOperation, type RecipeStep } from '../../../shared/recipe/recipeSteps';
+import { addableOperations, measuresSound, placeOfNew, recipeSteps, TIME_SLICE, wrongRate, type AddableOperation, type RecipeStep } from '../../../shared/recipe/recipeSteps';
 import { OPERATION_GROUPS, operationGroup, operationHint, type OperationGroup } from '../../../shared/recipe/operationGuide';
 import { INPUT_FRAME } from '../../../shared/recipe/recipeCatalog';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
@@ -13,7 +13,18 @@ import { earlierPlaces, frameAfter, stepLimits, type StepBarState, type StepBarS
 import { hzLabel, stepLabel, stepShortName } from './stepLabels';
 
 /** An open ＋ menu: after which step (null: before the first), the Frame there, and the typed filter. */
-export interface StepMenuState { after: string | null; frame: string; filter: string }
+export interface StepMenuState {
+    after: string | null;
+    frame: string;
+    filter: string;
+    /** Opened from a step's "add a step after this", not from ＋: a place after the region on screen is meant so. */
+    chosen?: true;
+}
+
+/** Where an operation of the menu goes when its place is `after`: a filter before the region (recipeSteps.placeOfNew), unless the place after the region was chosen. */
+export function menuPlace(menu: StepMenuState, state: StepBarState, recipe: RecipeDocument, operation: string, after: string | null): string | null {
+    return menu.chosen && state.regionRange ? after : placeOfNew(recipe, operation, after);
+}
 
 export interface StepMenuContext {
     recipe: RecipeDocument;
@@ -26,9 +37,9 @@ export interface StepMenuContext {
 }
 
 /** The menu ＋ after `after` opens: the Frame there, no filter yet. */
-export function stepMenuAt(recipe: RecipeDocument, state: StepBarState, after: string | null): StepMenuState {
+export function stepMenuAt(recipe: RecipeDocument, state: StepBarState, after: string | null, chosen = false): StepMenuState {
     const before = after ? recipeSteps(recipe, stepLimits(state)).find(step => step.id === after) : undefined;
-    return { after, frame: before ? frameAfter(before) : INPUT_FRAME, filter: '' };
+    return { after, frame: before ? frameAfter(before) : INPUT_FRAME, filter: '', ...(chosen ? { chosen } : {}) };
 }
 
 /**
@@ -63,6 +74,9 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
     };
     const places = earlierPlaces(recipe, state, menu.after);
     const measured = recipeSteps(recipe, limits).some(step => step.series !== undefined && !step.bypassed);
+    /** The region on screen, where the operation goes before it though its place is after it: the menu says so. */
+    const nextShown = (operation: string, after: string | null): RecipeStep | undefined => (state.regionRange && menuPlace(menu, state, recipe, operation, after) !== after
+        ? recipeSteps(recipe, limits).find(step => step.operation === TIME_SLICE) : undefined);
     const here: AddableOperation[] = [], earlier: Array<{ entry: AddableOperation; after: string | null; next?: RecipeStep }> = [], off: AddableOperation[] = [];
     for (const entry of at(menu.frame)) {
         if (!matches(entry.name, entry.operation.id, stepShortName(entry.name, strings))) continue;
@@ -70,7 +84,7 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
         // (Not a metric where the chain holds one: put before it, it would take the sound from that one.)
         const place = entry.off === 'frame' && !(measured && measuresSound(entry.operation.id)) ? places.find(item => !at(item.frame, item).find(other => other.operation.id === entry.operation.id)?.off) : undefined;
         const there = place ? at(place.frame, place).find(other => other.operation.id === entry.operation.id) : undefined;
-        if (place && there) earlier.push({ entry: there, after: place.after, next: place.next });
+        if (place && there) earlier.push({ entry: there, after: place.after, next: nextShown(entry.operation.id, place.after) ?? place.next });
         else off.push(entry);
     }
     // The chip's short name first (so the menu and the added chip say the same), the wandas name beside it.
@@ -79,6 +93,7 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
         return short ? `<span class="step-menu-name">${escapeHtml(short)}</span><span class="step-menu-id">${escapeHtml(entry.name)}</span>` : `<span class="step-menu-name">${escapeHtml(entry.name)}</span>`;
     };
     const item = (entry: AddableOperation, after?: { after: string | null; next?: RecipeStep }): string => {
+        const next = after?.next ?? (entry.off ? undefined : nextShown(entry.operation.id, menu.after));
         const output = entry.operation.output === '*' ? menu.frame : entry.operation.output;
         const why = entry.off === 'frame' ? strings.stepOffFrame.replace('{frame}', menu.frame)
             : entry.off === 'metric' ? strings.stepOffMetric
@@ -88,7 +103,7 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
             : entry.off === 'unavailable' ? strings.stepOffUnavailable.replace('{packages}', entry.why ?? '')
             : entry.off === 'required' ? strings.stepOffRequired.replace('{params}', entry.operation.params.filter(param => param.required).map(param => param.name).join(', ')) : '';
         const tag = !entry.off && !entry.settable ? `<span class="step-menu-tag">${escapeHtml(strings.stepDefaultsOnly)}</span>` : '';
-        const hint = after ? strings.stepGoesBefore.replace('{step}', after.next ? stepLabel(after.next, strings, state) : '') : entry.off ? why : operationHint(entry.operation.id, locale);
+        const hint = after || next ? strings.stepGoesBefore.replace('{step}', next ? stepLabel(next, strings, state) : '') : entry.off ? why : operationHint(entry.operation.id, locale);
         const place = after ? ` data-after="${escapeHtml(after.after ?? '')}"` : '';
         return `<button type="button" class="step-menu-item${entry.off ? ' is-off' : ''}${after ? ' is-earlier' : ''}" data-action="step-add-op" data-op="${escapeHtml(entry.operation.id)}"${place}${entry.off ? ` aria-disabled="true" ${hintAttr(why)}` : ` ${hintAttr(entry.operation.id)}`}>`
             + `<span class="step-menu-line"><span class="step-dot" data-kind="${escapeHtml(output)}" aria-hidden="true"></span>${nameHtml(entry)}${tag}</span>`

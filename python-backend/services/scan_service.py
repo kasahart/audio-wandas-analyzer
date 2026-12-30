@@ -61,6 +61,7 @@ from frames.stage_view import (
 from services.analyzer import has_full_scale
 from services.backend_errors import InputError, MemoryBudgetError, lasting_failure
 from services.calibration_profile import CalibrationStatus, resolve_calibration_profile
+from services.cut_region import region_from_surroundings
 from services.free_memory import free_memory_bytes
 from services.machine_turn import LARGE_COMPUTATION
 from services.stage_combine import STORE, stage_data
@@ -211,6 +212,20 @@ def _region_need(frame: wd.ChannelFrame, upstream: Collection[str], region: Any)
     if all(step == CHANNEL_NODE for step in upstream):
         return int(region.n_samples) * int(region.n_channels) * SLICE_BYTES_PER_SAMPLE
     return _whole_need(frame, upstream)
+
+
+def _cut_region(recipe: Mapping[str, object], plans: ScanPlans, frame: wd.ChannelFrame, region: Any) -> tuple[Any, int]:
+    """``region`` of ``frame`` to compute, and what that takes in bytes. After filters alone it is made of the sound
+    around it (services/cut_region.py), so that a short region of a long recording costs what the region does."""
+    whole = _region_need(frame, plans["upstream"], region)
+    filters = [step for step in plans["upstream"] if step != CHANNEL_NODE]
+    if not filters:
+        return region, whole
+    steps = {node.id: (node.operation, node.version, params) for node, params in _decoded_nodes(recipe)}
+    near = region_from_surroundings(
+        upstream_plan(recipe, filters[-1]), [steps[step] for step in plans["upstream"]], frame, region
+    )
+    return (region, whole) if near is None else (near[0], math.ceil(whole * near[1] / frame.n_samples))
 
 
 def _base_need(reference: tuple[CachedAnalysis, ScanReference]) -> int:
@@ -776,8 +791,9 @@ def scan_cached(
         if stage == plans["region"].output and _signal_too_large(result):
             return _stage_result(described, result, None, data_key)
         # Computed once: every later step and branch reads it, and a lazy frame would rerun the steps before.
-        with _room_for_steps(_region_need(picked, plans["upstream"], result)):
-            region_frame = _computed(result)
+        near, need = _cut_region(recipe, plans, picked, result)
+        with _room_for_steps(need):
+            region_frame = _computed(near)
     except (RecipeExecutionError, ValueError) as error:
         named = _named_node(error)
         if named in settled:
@@ -1114,8 +1130,9 @@ def _reference_region(
     begins = _slice_begins(reference[1]["recipe"], calibrated, placed)
     plans = scan_plans(reference[1]["recipe"], start, end, sampling_rate, begins)
     region = plans["region"].apply({plans["region"].inputs[0].name: calibrated})
-    with _room_for_steps(_region_need(calibrated, plans["upstream"], region)):
-        return _computed(region), dict(plans["steps"])
+    near, need = _cut_region(reference[1]["recipe"], plans, calibrated, region)
+    with _room_for_steps(need):
+        return _computed(near), dict(plans["steps"])
 
 
 def _reference_step(steps: Mapping[str, RecipePlan], step: str, frame: wd.ChannelFrame) -> wd.ChannelFrame:

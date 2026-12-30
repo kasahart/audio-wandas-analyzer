@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { recipeSteps, TIME_SLICE, withBypass, withStep } from '../shared/recipe/recipeSteps';
+import { recipeSteps, TIME_SLICE, withBypass, withoutSteps, withStep } from '../shared/recipe/recipeSteps';
 import { catalogOperation } from '../shared/recipe/recipeCatalog';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { createStepBar } from '../webview/runtime/steps/stepBar';
@@ -252,4 +252,34 @@ test('the list of a short row shows a step, or opens its …', () => {
     press('[data-action="step-list"]');
     assert.equal(bar.close(), true, 'Esc closes the list');
     assert.equal(bar.element.querySelector('[data-step-list-menu]'), null);
+});
+
+test('a filter added from ＋ goes before the region\'s cut, with a region on screen or none; a place chosen after the region stays (#1418)', () => {
+    const rule = 'Rule: a filter from ＋ is put before the region\'s cut (docs/display-rules/R06.md). Fix: placeOfNew in src/shared/recipe/recipeSteps.ts and menuPlace in src/webview/runtime/steps/stepMenu.ts';
+    const names = (recipe: RecipeDocument): string[] => recipeSteps(recipe).map(step => step.name);
+    // The chains the app starts with: the region first, then the spectrum.
+    const start = withoutSteps(entry, [recipeSteps(entry)[0].id]), [slice] = recipeSteps(start);
+    assert.deepEqual(names(start), ['time_slice', 'welch']);
+    for (const regionRange of [undefined, { start: 0.5, end: 1.5 }]) {
+        const { bar, changes } = mountBar();
+        const press = (selector: string): void => { const item = bar.element.querySelector<HTMLElement>(selector); assert.ok(item, selector); item.click(); };
+        bar.set({ recipe: start, sampleRate: 16000, ...(regionRange ? { regionRange } : {}) });
+        const add = (name: string): void => { press('[data-action="step-add"]'); press(`[data-op="wandas.audio.${name}"]`); };
+        add('highpass_filter');
+        assert.deepEqual(names(changes.at(-1)!), ['highpass_filter', 'time_slice', 'welch'], rule);
+        add('a_weighting');
+        assert.deepEqual(names(changes.at(-1)!), ['highpass_filter', 'a_weighting', 'time_slice', 'welch'], `the order they were added in. ${rule}`);
+        // Anything else stays where the menu says.
+        add('normalize');
+        assert.deepEqual(names(changes.at(-1)!), ['highpass_filter', 'a_weighting', 'time_slice', 'normalize', 'welch']);
+        bar.dispose();
+        if (!regionRange) continue;
+        const other = mountBar();
+        other.bar.set({ recipe: start, sampleRate: 16000, regionRange });
+        other.bar.element.querySelector<HTMLElement>(`[data-action="step-settings"][data-step="${slice.id}"]`)!.click();
+        other.bar.element.querySelector<HTMLElement>('[data-step-form] [data-action="step-insert"]')!.click();
+        other.bar.element.querySelector<HTMLElement>('[data-op="wandas.audio.lowpass_filter"]')!.click();
+        assert.deepEqual(names(other.changes.at(-1)!), ['time_slice', 'lowpass_filter', 'welch'], 'chosen: a step after the region');
+        other.bar.dispose();
+    }
 });
