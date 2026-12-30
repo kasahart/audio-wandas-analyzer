@@ -153,6 +153,11 @@ test('the compared recording excluded: the next one is compared in its place, an
     await expect.poll(() => slots(page), { message: 'Rule: nothing taken out of the list stays the compared one. Fix: entryRuntime.ts excludeFocused()' }).toEqual([null, next, null, null]);
     await page.locator('[data-action="entry-undo-exclude"]').click();
     await expect.poll(() => slots(page)).toEqual([null, first, null, null]);
+    // Taken out again: a number given to the next one does not bring it back.
+    await page.keyboard.press('Delete');
+    await expect.poll(() => slots(page)).toEqual([null, next, null, null]);
+    await page.keyboard.press('2');
+    await expect.poll(() => slots(page), { message: 'Rule: a recording taken out is not compared again by a number given to another. Fix: entryRuntime.ts excludeFocused()' }).toEqual([null, null, next, null]);
 });
 
 for (const width of [1400, 900, 390]) {

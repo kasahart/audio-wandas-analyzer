@@ -1144,7 +1144,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         };
         const trackOf = (path: string): StageTrack | undefined => tracks.find(track => track.key === path);
         const recordings: OverlayRecordings = {
-            others: others.filter(track => role(track.key) === undefined).map(track => track.key),
+            others: others.filter(track => slotOf(track.key) === undefined).map(track => track.key),
             // Every recording of the base group (the table's left-out ones too: asked for above, or not askable), judged by the service.
             // Images are of the recordings on screen only (a lane each): of the base, those that are tracks.
             // (A lane a recording likewise: of the recordings on screen.)

@@ -1276,7 +1276,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         focus.key = next;
         offerUndo([...gone], back, compared);
         rebuild();
-        if (compared) picking.press(next, inTiles);
+        // (It is not one passed by: a number given to the next brings back none taken out.)
+        if (compared) { picking.press(next, inTiles); picking.pin(); }
     }
     /**
      * What was just taken out, over the foot of the table with 「元に戻す」: a press on 除外 meant for the row is taken
@@ -1618,7 +1619,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             closeUndo();
             if (!excluded.size) chosen.mode = 'all';
             rebuild();
-            picking.press(compared);
+            picking.press(compared); picking.pin();
             focusList();
         },
         // Under a tile the button is the tile's: every row of the recording comes back (as every row of it went).
