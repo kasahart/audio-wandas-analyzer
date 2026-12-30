@@ -107,7 +107,7 @@ test('calibration badges summarize the channel calibration and raw clipping', ()
 test('the clipping badge says its worst channel: clipped, over 1 or possibly clipped, with the count of samples', () => {
     const at = (clipping: 'none' | 'possible' | 'clipped' | 'over' | null, clippingSampleCount: number) => ({ label: 'ch', clipping, clippingSampleCount }) as unknown as ChannelSummary;
     assert.equal(clipBadgeHtml([at('none', 0), at(null, 0), { label: 'ch', peakAbsolute: 1 } as unknown as ChannelSummary], STR), '', 'loud alone, a CSV and an answer without the field have none');
-    assert.match(clipBadgeHtml([at('possible', 2), at('clipped', 1398), at('clipped', 5), at('over', 9)], STR), /^<span class="clip-badge" [^>]*Clipped: 1,398 samples[^>]*>CLIP<\/span>$/);
+    assert.match(clipBadgeHtml([at('possible', 2), at('clipped', 1398), at('clipped', 5), at('over', 9)], STR), /^<span class="clip-badge" [^>]*At full scale: 1,398 samples[^>]*>CLIP<\/span>$/);
     assert.match(clipBadgeHtml([at('possible', 2), at('over', 9)], STR), /class="clip-badge is-unsure"[^>]*over 1 \(full scale\): 9 samples[^>]*>Over 1</);
     assert.match(clipBadgeHtml([at('possible', 2), at('none', 0)], getStrings('ja')), /上限に達した点が 1 チャンネルに 2 個 \(3 個以上で CLIP\)[^>]*>CLIP\?</);
 });
@@ -449,7 +449,7 @@ test('calibration inputs reject values that can overflow or underflow analysis',
     assert.match(validateCalibrationValueInput('1e-151', strings) ?? '', /1e-150/);
     assert.match(validateCalibrationValueInput('1e151', strings) ?? '', /1e150/);
     assert.equal(validateCalibrationFactorInput('1e24', 1e10, strings), undefined);
-    assert.match(validateCalibrationFactorInput('1.1e24', 1e10, strings) ?? '', /loudest sample/);
+    assert.match(validateCalibrationFactorInput('1.1e24', 1e10, strings) ?? '', /largest sample/);
 });
 
 test('calibration profile writes serialize read-modify-write updates', async () => {

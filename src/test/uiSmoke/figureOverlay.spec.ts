@@ -224,7 +224,7 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     const sentence = page.locator('[data-stage-conclusion]'), of = page.locator('[data-stage-conclusion-of]');
     await expect(of).toContainText('Average spectrum');
     const whole = [await sentence.textContent(), await of.textContent()];
-    expect(whole[0]).toMatch(/ louder than /u);
+    expect(whole[0]).toMatch(/ higher than /u);
     await page.locator('.track-stage-bar [data-step-hold="node-input"]').click();
     await expect(page.locator('.track-stage-bar')).toHaveAttribute('data-stage', 'node-input');
     expect([await sentence.textContent(), await of.textContent()], 'Rule: the sentence says what its own numbers are of, not what is still being computed (docs/display-rules.md R1). Fix: conclusion.of in paintFigure (compare/trackStageMode.ts), show in screens/compareOverlay.ts').toEqual(whole);
@@ -285,10 +285,10 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     expect([ask.filePath, ask.lowHz, ask.highHz], fix).toEqual([files![1].filePath, band.low, band.high]);
     // The line says the same difference as a sentence, and what it is of (R1).
     const line = page.locator('[data-stage-conclusion]');
-    await expect(line, 'Fix: src/webview/runtime/compare/conclusionLine.ts').toHaveText(/^compare\.wav is \d+\.\d dB louder than base\.wav at 1\.5\d* kHz$/u);
+    await expect(line, 'Fix: src/webview/runtime/compare/conclusionLine.ts').toHaveText(/^Largest Δ at 1\.5\d* kHz: compare\.wav is \d+\.\d dB higher than base\.wav$/u);
     const amount = /\+(\d+\.\d dB)/u.exec((await page.locator('[data-stage-figure-headline]').textContent())!)![1];
     await expect(line, 'the number is the headline\'s own').toContainText(` ${amount} `);
-    await expect(page.locator('[data-stage-conclusion-of]')).toHaveText(/^Not calibrated: no absolute levels\. Where the two differ most in: Average spectrum/u);
+    await expect(page.locator('[data-stage-conclusion-of]')).toHaveText(/^Not calibrated: a different recording gain shows as a difference too\. One point of: Average spectrum( \d+)?, within the 0 Hz–8 kHz shown\.$/u);
     // Exported from the button beside it, the folder's first page says the same (#1131).
     await page.locator('[data-action="stage-conclusion-report"]').click();
     const folder = (): Promise<Array<{ name: string; text?: string }> | undefined> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; files?: Array<{ name: string; text?: string }> }> }).__uiSmokePostedMessages.find(message => message.type === 'save-report-folder')?.files);

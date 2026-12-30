@@ -40,7 +40,7 @@ function pythonString(value: string): string {
     return JSON.stringify(value);
 }
 
-const CLIPPING_WORDS = { none: 'No', possible: 'Possible', clipped: 'Yes', over: 'Over 1' } as const;
+const CLIPPING_WORDS = { none: 'None', possible: '1 or 2', clipped: '3 or more', over: 'Peak above 1.0 FS' } as const;
 
 export function buildMarkdownReport(tracks: readonly ReportTrack[], loop: ReportLoopRegion | undefined, generatedAt: Date): string {
     const now = generatedAt.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
@@ -87,8 +87,8 @@ export function buildMarkdownReport(tracks: readonly ReportTrack[], loop: Report
             });
         });
         lines.push('', '## Measurements', '');
-        lines.push('| File | Channel | Peak | Peak Level | Raw Peak | Clipped |');
-        lines.push('|------|---------|------|------------|----------|---------|');
+        lines.push('| File | Channel | Peak | Peak Level | Raw Peak | Samples at full scale |');
+        lines.push('|------|---------|------|------------|----------|-----------------------|');
         measuredTracks.forEach(function (track) {
             const r = track.result;
             channelsForResult(r).forEach(function (channel, channelIndex) {

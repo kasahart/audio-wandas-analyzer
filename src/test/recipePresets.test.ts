@@ -65,10 +65,10 @@ function mountBar(language: 'en' | 'ja' = 'en') {
 test('the recipe button lists the presets by name and graph, and a choice replaces the chain as one edit ↶ takes back', () => {
     const { bar, strings, changes, shown, regions, button, choose, footer } = mountBar('ja');
     bar.set({ recipe: entry, sampleRate: 16000, channels: 1, regionRange: { start: 1, end: 2 } });
-    assert.equal(button().textContent, 'レシピ: 全体のスペクトル');
+    assert.equal(button().textContent, 'レシピ: 平均スペクトル（20 Hz 以上）');
     button().click();
     const items = Array.from(bar.element.querySelectorAll('[data-step-preset-menu] [data-preset]'));
-    assert.deepEqual(items.map(item => item.querySelector('.step-preset-name')?.textContent), ['全体のスペクトル', '帯域別レベル（A特性）', '時間と周波数', 'レベルの時間変化', '聞こえの大きさ', '音の粗さ']);
+    assert.deepEqual(items.map(item => item.querySelector('.step-preset-name')?.textContent), ['平均スペクトル（20 Hz 以上）', '帯域別レベル（A特性、25 Hz–6.3 kHz）', '時間と周波数', 'レベルの時間変化', '聞こえの大きさ', '音の粗さ']);
     assert.equal(items[0].getAttribute('aria-checked'), 'true');
     assert.equal(items[1].querySelector('.step-preset-graph')?.textContent, strings.presetOctaveGraph);
     // Esc closes the menu without a change.
@@ -89,7 +89,7 @@ test('the recipe button lists the presets by name and graph, and a choice replac
 
     bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')!.click();
     assert.equal(changes.at(-1), entry);
-    assert.equal(button().textContent, 'レシピ: 全体のスペクトル');
+    assert.equal(button().textContent, 'レシピ: 平均スペクトル（20 Hz 以上）');
 });
 
 test('an edited preset reads "(edited)" after its name until it is that preset again', () => {
@@ -98,9 +98,9 @@ test('an edited preset reads "(edited)" after its name until it is that preset a
     choose('octave');
     bar.element.querySelector<HTMLElement>('.step-chip:not([data-step-input]) [data-action="step-settings"]')!.click();
     bar.element.querySelector<HTMLElement>('[data-step-form] [data-action="step-bypass"]')!.click();
-    assert.equal(button().textContent, 'Recipe: Band levels (A-weighted) (edited)');
+    assert.equal(button().textContent, 'Recipe: Band levels (A-weighted, 25 Hz–6.3 kHz) (edited)');
     bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')!.click();
-    assert.equal(button().textContent, 'Recipe: Band levels (A-weighted)');
+    assert.equal(button().textContent, 'Recipe: Band levels (A-weighted, 25 Hz–6.3 kHz)');
     assert.equal(presetOf(changes.at(-1))?.id, 'octave');
 });
 
