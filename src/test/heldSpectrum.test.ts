@@ -100,6 +100,25 @@ test('of a file written since its analysis only the line in hand can be held; on
     assert.deepEqual([held.line()?.seconds, asked.length], [1, 1]);
 });
 
+test('the time held stays as the file grows or shrinks and is analysed anew; one that ends before it holds nothing', () => {
+    const rule = 'Rule: what is held is the recording and its time (docs/display-rules/R06.md). Fix: heldRecord in src/webview/runtime/tracks/heldSpectrum.ts';
+    const { held, asked, records, trackStore, answerAt } = mount();
+    const analysed = (over: object): void => { trackStore.applyAnalysisUpdate(trackStore.activeResults().map((result, index) => (index === 0 ? { ...result, error: undefined, ...over } : result))); };
+    records[0].cursorAnswers.set(answerAt(0.25, 'at 1 s'));
+    held.hold(records[0], 0.2);
+    analysed({ durationSeconds: 8 });
+    held.ask();
+    assert.deepEqual([held.line()?.seconds, asked.at(-1)?.cursorNorm], [1, 0.125], rule);
+    analysed({ durationSeconds: 0, error: 'cannot be read' });
+    assert.deepEqual([held.line(), held.any()], [null, true], 'not read for a moment, it is still held');
+    analysed({ durationSeconds: 2 });
+    held.ask();
+    assert.deepEqual([held.line()?.seconds, asked.at(-1)?.cursorNorm], [1, 0.5], rule);
+    analysed({ durationSeconds: 1 });
+    held.ask();
+    assert.deepEqual([held.line(), held.any(), asked.length], [null, false, 2], rule);
+});
+
 test('a place outside the recording holds nothing, and the mark is of the samples the line is of, on the timeline', () => {
     const { held, page, records, answerAt } = mount();
     assert.equal(held.hold(records[1], 0.1), false);
