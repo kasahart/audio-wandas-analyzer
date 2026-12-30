@@ -1080,7 +1080,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     });
     const baseField = createEntryBaseField({
         select: baseSelect, strings, comparison, base: entryBase, group: () => chosen.group, groupLabel, listsConditions: () => entryLines.grouping() !== null, pool: distributionPool, listed: () => shownRows, rowName: key => rowName(key),
-        sets: () => entrySets.keys(), makeBase: key => picking.makeBase(key), noRecording: () => setSlot(0, null), pick: () => { shutAll(); basePicker.open(); }, changed: () => rebuild(), announce: message => deps.announce(message),
+        sets: () => entrySets.keys(), makeBase: key => picking.makeBase(key), noRecording: () => setSlot(0, null), pick: () => { shutAll(); basePicker.open(); }, toTick: () => rows.some(row => !excluded.has(row.key)), changed: () => rebuild(), announce: message => deps.announce(message),
     });
     /** A line's row in the table's words: a channel row's key names that row (#1027), a path its slot's or first row. */
     function rowInfo(line: string): { label: string; value: string; memo: string } {
@@ -1475,7 +1475,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         now: () => { const base = slots()[0] ?? picking.baseCondition(); return !base ? [] : isCondition(base) ? entryLines.members(base).map(row => row.key) : [base]; },
     });
     /** One popover is open at a time: whatever is, before another opens (a memo's text kept). */
-    const shutAll = (): void => { saveMemo(); filterPop.close(); basePicker.close(); popovers.slotMenu = popovers.memoKey = popovers.batch = null; };
+    const shutAll = (): void => { if (popovers.memoKey) { saveMemo(); render(); } filterPop.close(); basePicker.close(); popovers.slotMenu = popovers.memoKey = popovers.batch = null; };
     function openFilter(column: ColumnId, anchored: boolean): void {
         shutAll();
         filterPop.open(column, anchored);

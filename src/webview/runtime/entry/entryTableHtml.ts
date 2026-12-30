@@ -526,15 +526,16 @@ export function batchPopHtml(filtered: { recordings: number; channels: number },
  * The base select over the list: the question while no base is chosen and none is taken unasked (`ask`), slot 1's group
  * median (auto; `auto` names it, null where it has none), a chosen group's median, the recording
  * in slot 0 when one is there, or another of the listed ones (the first LIST_MAX of them: a filter
- * brings the rest, or their row's 0–3 menu).
+ * brings the rest, or their row's 0–3 menu). `toTick`: there are recordings to tick, listed now or not.
  */
-export function baseOptionsHtml(groups: ReadonlyArray<{ name: string; label: string }>, chosen: string | null, slotRow: string | null, auto: string | null, ask: boolean, recordings: { keys: readonly string[]; name(key: string): string }, strings: EntryStrings): string {
+export function baseOptionsHtml(groups: ReadonlyArray<{ name: string; label: string }>, chosen: string | null, slotRow: string | null, auto: string | null, ask: boolean, recordings: { keys: readonly string[]; toTick: boolean; name(key: string): string }, strings: EntryStrings): string {
     const option = (value: string, label: string, selected: boolean): string => `<option value="${escapeHtml(value)}"${selected ? ' selected' : ''}>${escapeHtml(label)}</option>`;
     return (slotRow !== null ? option('row', `0 ${slotRow}`, true) : '')
         + (ask ? `<option value="ask" selected disabled hidden>${escapeHtml(strings.dsBaseAsk)}</option>` : '')
         + (auto === null ? '' : option('auto', auto, slotRow === null && chosen === null && !ask))
         + groups.map(group => option(`group:${group.name}`, group.label, slotRow === null && chosen === group.name)).join('')
-        + (recordings.keys.length ? `<option value="pick">${escapeHtml(strings.dsBasePickOption)}</option><optgroup label="${escapeHtml(strings.dsBaseRecordings)}">${recordings.keys.slice(0, LIST_MAX).map(key => option(`row:${key}`, recordings.name(key), false)).join('')}`
+        + (recordings.toTick ? `<option value="pick">${escapeHtml(strings.dsBasePickOption)}</option>` : '')
+        + (recordings.keys.length ? `<optgroup label="${escapeHtml(strings.dsBaseRecordings)}">${recordings.keys.slice(0, LIST_MAX).map(key => option(`row:${key}`, recordings.name(key), false)).join('')}`
             + `${recordings.keys.length > LIST_MAX ? `<option disabled>${escapeHtml(strings.dsBaseMore.replace('{n}', uiNumber(recordings.keys.length - LIST_MAX, strings.uiLocale)))}</option>` : ''}</optgroup>` : '');
 }
 

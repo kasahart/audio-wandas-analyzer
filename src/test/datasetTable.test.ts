@@ -268,7 +268,7 @@ test('the rows drawn are those on screen with a margin, within the table, 600 px
 test('the base select offers slot 1\'s group median, each group\'s median, and slot 0\'s recording while one is there', () => {
     const strings = getStrings('en');
     const groups = [{ name: '900', label: 'Median of rpm 900' }, { name: '1500', label: 'Median of rpm 1500' }];
-    const none = { keys: [], name: (key: string): string => key.slice(1) };
+    const none = { keys: [], toTick: false, name: (key: string): string => key.slice(1) };
     const values = (html: string): string[] => [...html.matchAll(/value="([^"]*)"/g)].map(match => match[1] ?? '');
     const selected = (html: string): string | undefined => /value="([^"]*)" selected/.exec(html)?.[1];
     const auto = baseOptionsHtml(groups, null, null, strings.dsBaseAuto, false, none, strings);
@@ -285,10 +285,11 @@ test('the base select offers slot 1\'s group median, each group\'s median, and s
     const asked = baseOptionsHtml(groups, null, null, null, true, none, strings);
     assert.deepEqual([values(asked), selected(asked)], [['ask', 'group:900', 'group:1500'], 'ask']);
     // The recordings listed can each be the base; those past the first are said, not offered.
-    const listed = baseOptionsHtml([], null, null, 'Median of all', false, { keys: Array.from({ length: 207 }, (_, index) => `/${index}.wav`), name: none.name }, strings);
+    const listed = baseOptionsHtml([], null, null, 'Median of all', false, { keys: Array.from({ length: 207 }, (_, index) => `/${index}.wav`), toTick: true, name: none.name }, strings);
     assert.deepEqual([values(listed).length, ...values(listed).slice(0, 3)], [202, 'auto', 'pick', 'row:/0.wav']);
     assert.match(listed, />0\.wav</);
     assert.match(listed, /<option disabled>7 more/);
+    assert.deepEqual(values(baseOptionsHtml([], null, 'a.wav', null, false, { ...none, toTick: true }, strings)), ['row', 'pick'], 'Rule: recordings can be ticked for the base whatever the filters leave listed. Fix: baseOptionsHtml() in src/webview/runtime/entry/entryTableHtml.ts');
 });
 
 test('a range takes its low end and not its high end, unless it is closed (the one rule of a selected range)', () => {

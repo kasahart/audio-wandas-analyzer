@@ -29,8 +29,9 @@ export interface EntryBaseFieldDeps {
     /** A recording, or a condition, becomes the base; and no recording is the base any more. */
     makeBase(key: string): void;
     noRecording(): void;
-    /** Several recordings are to be ticked (entryBasePicker.ts). */
+    /** Several recordings are to be ticked (entryBasePicker.ts); and whether it has any, whatever the table's filters leave. */
     pick(): void;
+    toTick(): boolean;
     /** The base is another: the table and the comparison follow. */
     changed(): void;
     announce(text: string): void;
@@ -60,7 +61,7 @@ export function createEntryBaseField(deps: EntryBaseFieldDeps) {
             // (A condition is offered by its name: its line is a mean or a median by what it is compared with, as the figure says.)
             const options = names.map(name => ({ name, label: conditions ? named(name) : strings.dsBaseGroupMedian.replace('{group}', `${grouping} ${named(name)}`) }));
             const sets = deps.sets().map(key => ({ name: key, label: setOf(key) ?? '' }));
-            const html = baseOptionsHtml([...sets, ...options], chosen, base ? deps.rowName(base) : null, auto, asked, { keys: deps.listed().flatMap(row => (row.key === base ? [] : [row.key])), name: key => deps.rowName(key) }, strings);
+            const html = baseOptionsHtml([...sets, ...options], chosen, base ? deps.rowName(base) : null, auto, asked, { keys: deps.listed().flatMap(row => (row.key === base ? [] : [row.key])), toTick: deps.toTick(), name: key => deps.rowName(key) }, strings);
             if (written !== html) { select.innerHTML = html; written = html; }
             select.value = base ? 'row' : asked ? 'ask' : chosen === null ? 'auto' : `group:${chosen}`;
         },
