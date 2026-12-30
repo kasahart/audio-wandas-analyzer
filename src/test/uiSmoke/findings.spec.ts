@@ -46,16 +46,27 @@ test('a finding opens its comparison with its place marked and its number beside
         await expect(page.locator('#entry-dock tr.entry-row', { hasText: 'differs.wav' }).locator('.finding-number'), 'a rejected finding has no mark').toHaveText(['1', '2', '4']);
         await button.click();
         await expect(strip(page)).toBeVisible();
-        const shown = files.slice(0, 2);
-        await page.evaluate(results => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results } })), shown.map(({ filePath }) => ({
+        const analysed = (shown: ScannedFile[]): Promise<boolean> => page.evaluate(results => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results } })), shown.map(({ filePath }) => ({
             filePath, fileName: path.basename(filePath), audioSource: '', sampleRateHz: 16000, durationSeconds: 3, channelCount: 1, sampleCount: 48000,
             channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 1.1], maxT: [0.4, 1.4], absolutePeak: 0.1 } }],
         })));
+        await analysed(files.slice(0, 2));
         await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen −(?:11\.9|12\.0|12\.1) dB ✓ Same$/, { timeout: 60_000 });
         await expect(page.locator('#loop-time-display'), 'steps that go to the end wait for the recording\'s length').toHaveText(/0:01\.00.*0:03\.00/u);
         await expect(strip(page).locator('.finding-text')).toHaveText('lower at 1.2 kHz <img src=x onerror=window.hit=1>');
         await expect(page.locator('[data-stage-figure] .finding-band.is-x .finding-number'), 'the place is marked on the spectra').toHaveText('1');
         await expect(page.locator('[data-stage-stack-figure] .finding-band.is-y .finding-number'), 'and on the spectrograms').toHaveText('1', { timeout: 60_000 });
+
+        // Another recording compared in its place: the figures' Δ is no longer the finding's.
+        await page.locator('#entry-dock tr.entry-row', { hasText: 'same.wav' }).locator('.entry-nm').click();
+        await page.keyboard.press('2');
+        await analysed(files.slice(0, 3));
+        await page.locator('.track-stage').click({ position: { x: 3, y: 3 } });
+        await page.keyboard.press('2');
+        await expect(page.locator('.finding-band'), 'the finding is not of the recording compared now').toHaveCount(0);
+        await expect(strip(page).locator('[data-finding-mark]')).toHaveText('');
+        await page.keyboard.press('1');
+        await expect(strip(page).locator('.finding-value')).toHaveText(/✓ Same$/, { timeout: 60_000 });
 
         await strip(page).locator('[data-verdict="unsure"]').click();
         await strip(page).locator('[data-finding-reason-text]').fill('too faint');

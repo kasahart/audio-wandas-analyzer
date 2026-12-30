@@ -4,6 +4,7 @@ import type { EntryRegion } from '../../../shared/analysis/entryScan';
 import { openedRecipe } from '../../../shared/recipe/recipeOpen';
 import type { ComparisonState } from '../../state/comparison';
 import type { StepsState } from '../../state/steps';
+import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import { eventTarget } from '../common/domAdapter';
 import { slotFiles } from '../common/entrySlots';
 import type { HostInboundMessage } from '../common/hostMessaging';
@@ -22,7 +23,7 @@ export interface PageFindingsDeps {
     status(text: string, state: 'failed'): void;
     compareShown(): boolean;
     entryScreen(): { recordingAt(path: string): { filePath: string; seconds?: number } | null; compareOn(base: string, compared: string, operation: string): void; tracksChanged(): void; isOpen(): boolean; setMaximized(this: void, maximized: boolean): void };
-    stageMode(): { openRecipe(recipe: RecipeDocument, said: string, region?: EntryRegion | null): void } | null;
+    stageMode(): { openRecipe(recipe: RecipeDocument, said: string, region?: EntryRegion | null): void; playTarget(): string | null } | null;
     /** Takes recordings off the tracks. */
     takeOff(filePaths: readonly string[]): void;
     redraw(): void;
@@ -77,7 +78,8 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
         post: message => deps.messaging.post(message),
         fileAt: path => deps.entryScreen().recordingAt(path)?.filePath ?? null,
         compared() {
-            const [base, recording] = slotFiles(deps.comparison.slots());
+            // (The recording compared now, whose Δ the figures say: another slot's may be tapped or held.)
+            const [base, first] = slotFiles(deps.comparison.slots()), now = deps.stageMode()?.playTarget(), recording = now ? fileOfKey(now) : first;
             return deps.compareShown() && base && recording && !deps.comparison.groupBase() ? { base, recording } : null;
         },
         compare(base, recording, recipe, name) {
