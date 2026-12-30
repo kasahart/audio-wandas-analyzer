@@ -9,7 +9,7 @@ import type { SpreadWords } from './spread';
  * none is drawn yet, or the service could not.
  */
 export type FigureTable =
-    | { status: 'rows'; dataId: string; header: string[]; rows: string[][] }
+    | { status: 'rows'; dataId: string; header: string[]; rows: string[][]; /** The same as the service gave it, each line's with its value axis's name. */ columns: Array<NonNullable<FigureExportResult['columns']>[number] & { axis: string }> }
     | { status: 'changed' | 'none' | 'too-large' | 'failed' };
 
 /**
@@ -45,5 +45,5 @@ export function tableOf(reply: FigureExportResult | null, asked: string, names: 
     const length = Math.max(0, ...columns.map(column => column.xs.length));
     const rows = Array.from({ length }, (_, at) => columns.flatMap(column =>
         [column.xs, column.values, ...(column.low && column.high ? [column.low, column.high] : [])].map(values => cell(values[at]))));
-    return { status: 'rows', dataId: asked, header, rows };
+    return { status: 'rows', dataId: asked, header, rows, columns: columns.map(column => ({ ...column, axis: names.axes.get(column.lane) ?? '' })) };
 }

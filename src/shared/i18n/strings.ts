@@ -262,6 +262,13 @@ export interface UiStrings {
     stageBaseAggregateBand: string;
     stageBaseAggregateInterval: string;
     stageBandOf: string;
+    /** The table under a comparison of conditions, of bands: its button, its caption, what its marks say and a cell's words. */
+    stageTable: string;
+    stageTableHint: string;
+    stageTableHead: string;
+    stageTableMark: string;
+    stageTableCell: string;
+    stageTableCellInterval: string;
     stageBandRange: string;
     stageBandInterval: string;
     hintStageBandRange: string;
@@ -1785,6 +1792,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageBaseAggregate: 'The line of the group: the median at each point',
         stageBaseAggregateBand: 'The line of the group: the median at each point. Band: from the smallest to the largest at each point',
         stageBaseAggregateInterval: 'The line of the group: the mean at each point. Band: the 95 % interval of that mean, from the number of recordings and how far they differ (Student\'s t). Were the recordings made again and again in the same way, about 95 % of such intervals would hold the mean of endlessly many recordings. It is not how far single recordings lie apart',
+        stageTable: 'Table of levels',
+        stageTableHint: 'The mean level of the base and of each condition compared, in each band',
+        stageTableHead: '{axis}, mean of the recordings.',
+        stageTableMark: '▲ higher, ▼ lower: the 95 % interval of the difference from the base does not include 0.',
+        stageTableCell: 'difference {delta}',
+        stageTableCellInterval: 'difference {delta} (95 % interval {low} to {high})',
         stageBandOf: 'Band shows',
         stageBandRange: 'Min–max',
         stageBandInterval: '95 % interval of mean',
@@ -3169,6 +3182,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageBaseAggregate: '群の線：点ごとの中央値',
         stageBaseAggregateBand: '群の線：点ごとの中央値。帯：点ごとの最小〜最大',
         stageBaseAggregateInterval: '群の線：点ごとの平均。帯：平均の 95 % 区間。録音の本数とばらつきから、t 分布で求めます。同じ録り方をくり返して、そのたびに区間を求めると、約 95 % の区間が、録音を限りなく増やしたときの平均を含みます。録音 1 本 1 本の散らばりではありません',
+        stageTable: 'レベルの表',
+        stageTableHint: '基準と、比べている条件それぞれの、帯ごとの平均のレベル',
+        stageTableHead: '{axis}、録音の平均。',
+        stageTableMark: '▲ 高い、▼ 低い: 基準との差の 95 % 区間に 0 が入らない帯です。',
+        stageTableCell: '差 {delta}',
+        stageTableCellInterval: '差 {delta}（95 % 区間 {low}〜{high}）',
         stageBandOf: '帯の中身',
         stageBandRange: '最小〜最大',
         stageBandInterval: '平均の 95 % 区間',

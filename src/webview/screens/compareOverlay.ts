@@ -17,9 +17,11 @@ import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
 import { createFigurePngs, type FigurePng } from './figurePng';
 import { createDeltaHeadline } from './deltaHeadline';
+import { createConditionTable, type ConditionTableView } from './conditionTable';
+import { conditionTable } from '../charts/conditionTable';
 import { createPlaceMarks } from './markedPlace';
 import { createPictureFrame, type PictureGestures } from './pictureFrame';
-import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureTable, type FigureView, type FigureWords, type HeadlinePeak } from '../figure/index';
+import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureSpec, type FigureTable, type FigureView, type FigureWords, type HeadlinePeak } from '../figure/index';
 
 /** A condition compared: its line, and its recordings by path (the ones no picture can be had of too). */
 export interface ComparedSet { readonly line: string; readonly members: readonly string[] }
@@ -82,7 +84,8 @@ export interface OverlayPaint {
     /** What is said after the name of a recording the service drew no line of because no picture of it can be had (failed): why. */
     failed?(path: string): string;
     /** The base's heading: its counts as the service made them (null while no picture of what is shown is in). */
-    baseName(counts: OverlayCounts | null): string;
+    /** `mean`: of the base's mean, whatever line the figure has of it. */
+    baseName(counts: OverlayCounts | null, mean?: boolean): string;
     /** What is said after a condition's name: its counts as the service made them (null while no picture of what is shown is in). */
     setWords?(counts: OverlayCounts | null): string;
     /** A line's colour and width (the recording it is of; null for the base's median and the Δ). */
@@ -122,6 +125,8 @@ export interface CompareOverlayDeps {
     legendElement: HTMLElement;
     answers: FigureAnswers;
     words: FigureWords;
+    /** Where the table of the conditions' levels is written (conditionTable.ts); none without it. */
+    tableView?: ConditionTableView;
     /** Said after the name of a recording the service drew no line of because it is in another unit or reference (仕様 2). */
     leftOtherReference?: string;
     label: string;
@@ -314,6 +319,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         deps.zoomAttributes.dataset.xWindow = part(first, 'x');
         deps.zoomAttributes.dataset.yWindow = part(first, 'y');
         deps.zoomAttributes.dataset.diffYWindow = part(DELTA_LANE, 'y');
+        writeTable();
     };
 
     const noteOf = (path: string | undefined): string => (path !== undefined ? paint?.note?.(path) ?? '' : '');
@@ -375,6 +381,18 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         document: deps.document, ...(deps.place ? { place: deps.place } : {}), host: deps.headlineHost, answers: deps.answers, words: deps.words,
         deltaSlot: () => recordings.comparedSlot, changed: headed,
     });
+    const table = deps.tableView ? createConditionTable({ document: deps.document, ...(deps.place ? { place: deps.place } : {}), answers: deps.answers, words: deps.words, view: deps.tableView }) : null;
+    /** What the table is of: the spec's sets, while a condition is compared with a base as lines over one another. */
+    let tabled: { spec: FigureSpec; compare: readonly string[] } | null = null;
+    /** The table under the figure, while the picture on show is of bands. */
+    const writeTable = (): void => {
+        const seen = figure?.inspect();
+        if (seen?.waiting) return;
+        if (!tabled || !paint || figure?.axes(OVERLAY_LANE)?.x !== 'band') { table?.hide(); return; }
+        // (Each row with its calibration word, as the legend: the caption is the one axis's.)
+        const said = paint, members = countsNow();
+        table?.show(tabled.spec, { base: said.baseName(baseCounts(members), true) + wordOf(members, OVERLAY_LINE.base), compare: tabled.compare.map((line, at) => { const id = OVERLAY_LINE.compare(at + 1); return said.beside(line) + setWords(members, id) + wordOf(members, id); }) });
+    };
     /** Why the start of the lines is left out, written once: in the first lane. */
     const spanLabel = (lane: string): string | undefined => (lane === lastSpec?.lanes[0]?.id ? recordings.settling?.words : undefined);
     const make = (): Figure => {
@@ -496,6 +514,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 sameLines = linesBefore === JSON.stringify([...pathOfLine]);
                 figure.show(lastSpec, viewFor(lastSpec));
                 headline.hide();
+                tabled = null;
                 unsaid(null);
                 // The line under a still pointer may be left out now, or back.
                 const under = readLine ? eventOfLine.get(readLine) : undefined;
@@ -541,6 +560,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 const named = new Set([...base, ...compare.slice(0, 1).flat()]);
                 headline.show(compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.spread ? { spread: next.spread } : {}), ...(next.bandOf ? { bandOf: next.bandOf } : {}), ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) }), viewNow());
             } else headline.hide();
+            tabled = !each && base.length && next.compare.some(item => typeof item !== 'string') ? { spec: conditionTable({ base, compare, keys: [...keys.values()] }), compare: next.compare.map(lineName) } : null;
             coming = [...base, ...compare.slice(0, 1).flat()].some(key => keys.get(key)?.state === 'pending');
             if (marked && next.deltaSaid && base.length && compare.length) {
                 atPlace.show(compareOverlay({ ...inputs, others: [], compare: [compare[0]], delta: true }), { x: [...marked.band] });
@@ -555,6 +575,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         hide() {
             deps.host.hidden = true;
             headline.hide();
+            table?.hide();
+            tabled = null;
             unsaid(undefined);
             observer?.disconnect();
             observer = null;

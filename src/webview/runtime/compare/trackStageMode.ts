@@ -41,17 +41,17 @@ import { reportCalibrated, type ReportResult, type ReportSources } from './repor
 import { stageControlsHtml } from './stageControls';
 import { createStepsFold, stepsFoldHtml } from './stepsFold';
 import { createStageStack } from './stageStack';
+import { createStageTable } from './stageTable';
 import { comparedSets, type ComparedSets } from './comparedSets';
 import { placeFigureTitles, writeFigureTitle } from './figureTitle';
 import { colorOf, emptyStageText, leftFailedText, nothingComputedText, overlayLegendItems, paintBaseGate, paintStageControls, stageDom, stageModeHeadline, waitingText, writeStageLegend, type StageTrack } from './trackStagePainter';
 
 export type { StageTrack } from './trackStagePainter';
-import { pairLevelFrame, pictureLevelOf, type ExclusionReason, type FigureSet } from '../common/figureModel';
+import { pairLevelFrame, pictureLevelOf, type ExclusionReason, type FigureSet, type LevelInput } from '../common/figureModel';
 import { zoomNormalizedRange, ZOOM_IN_FACTOR } from '../common/waveformInteraction';
 import { keyRouterFor } from '../../shell/keyRouter';
 import { COMPARE_KEYS, keyAction, PRESSABLE } from '../common/shortcuts';
 import { legendHtml, type LegendItem } from './comparePanes';
-import type { LevelInput } from '../common/figureModel';
 import { regionLabel } from './compareBasics';
 import { baseName } from '../../../shared/analysis/entryMetadata';
 import { INPUT_FRAME } from '../../../shared/recipe/recipeCatalog';
@@ -396,7 +396,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         document, place: 'compare', host: query<HTMLElement>('[data-stage-figure]'), readout: query<HTMLElement>('.track-stage-controls [data-plot-readout]'), headlineHost: query<HTMLElement>('[data-stage-figure-headline]'),
         headlineButton: { element: query<HTMLElement>('[data-action="stage-delta-listen"]'), listen: strings.hintStageDeltaListen, none: strings.hintStageDeltaNoBand },
         headlineChanged: () => syncDeltaListen(),
-        gestures: deps.gestures,
+        gestures: deps.gestures, tableView: createStageTable(document, query<HTMLElement>('[data-stage-figure]'), strings),
         zoomAttributes: root, drawnAttribute: stepBar.element, legendElement: query<HTMLElement>('[data-stage-legend]'),
         // Where the pointer is says what it can do there, as on every plot of the comparison.
         // (On an event's line of a trigger's, what a click on it does.)
@@ -1216,7 +1216,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // Sounds of a base group, and its spectrograms or one lane each, are drawn each as it is: its heading counts its
             // files, and names no median.
             // Of a recording's own pair, the base is that pair too: its channel word says so ("ch2/ch1", #1027).
-            baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, comparison.groupBase(), counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, (at.signals || at.images || at.apart) && at.count > 1 ? 'each' : ofSet || at.spread?.bandOf === 'interval' ? 'mean' : undefined)) : ''),
+            baseName: (counts, mean) => (comparePath ? pairWords(deps.baseHeading(comparePath, comparison.groupBase(), counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, (at.signals || at.images || at.apart) && at.count > 1 ? 'each' : mean || ofSet || at.spread?.bandOf === 'interval' ? 'mean' : undefined)) : ''),
             setWords: counts => (counts ? ` · ${setCountText(countedSet(counts.used, counts.excluded), strings, strings.entryBaseMean)}` : ''),
             style(path, line) {
                 if (line === 'delta') return { colour: DIFF_COLOR, width: 1.5 };

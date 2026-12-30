@@ -61,6 +61,26 @@ export function compareStyles(narrow: number): string {
         .track-stage-figure { flex: 1 1 0; width: 100%; min-height: 0; position: relative; overflow: hidden; }
         .track-stage-figure > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
         .track-stage-figure[hidden] { display: none; }
+        /* The table under a comparison of conditions: its rows whole up to a few, the rest scrolled; the names stay in sight as the bands scroll. */
+        .stage-table { flex: 0 0 auto; padding: 4px 0 2px; font-size: 12px; min-width: 0; }
+        /* The plot keeps a height to be read at: in a low window the comparison scrolls rather than squeeze it. */
+        .track-stage-panel:has(> .stage-table:not([hidden])) { min-height: min-content; }
+        .track-stage-panel:has(> .stage-table:not([hidden])) > [data-stage-figure] { flex: 1.2 0 168px; }
+        .stage-table[hidden], .stage-table > [hidden] { display: none; }
+        .stage-table > button { border: none; background: none; padding: 0; color: var(--text); cursor: pointer; }
+        .stage-table > button::before { content: '▸ '; }
+        .stage-table > button[aria-expanded="true"]::before { content: '▾ '; }
+        .stage-table > [aria-busy="true"] { opacity: 0.5; }
+        .stage-table-caption { margin: 2px 0 4px; color: var(--muted); }
+        .stage-table-scroll { overflow: auto; max-height: 164px; }
+        .stage-table table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+        .stage-table th, .stage-table td { padding: 2px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); font-weight: normal; }
+        .stage-table thead > tr > * { position: sticky; top: 0; z-index: 1; background: var(--bg); color: var(--muted); }
+        .stage-table tr > :first-child { position: sticky; left: 0; z-index: 2; max-width: 22em; overflow: hidden; text-overflow: ellipsis; text-align: left; background: var(--bg); color: var(--text); }
+        .stage-table thead tr > :first-child { z-index: 3; }
+        .stage-table td.is-apart { background: color-mix(in srgb, var(--entry-delta) 22%, transparent); }
+        .stage-table .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .stage-table-mark { margin-right: 3px; font-size: 10px; }
         /* The two spectrograms laid over one another, above the comparison's lines: its row of words (what is drawn, and the readout, R7), then its Figure. */
         .track-stage-stack { display: flex; flex-direction: column; flex: 1 1 auto; min-height: min-content; }
         .track-stage-stack[hidden] { display: none; }
