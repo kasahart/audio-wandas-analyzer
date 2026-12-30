@@ -187,6 +187,21 @@ for (const width of [1400, 900, 390]) {
     });
 }
 
+test('a row compared but not the one compared now, excluded by its own button, is compared no more; undone, it is again', async ({ page }) => {
+    await openEntry(page, scanned!);
+    const [first, next] = await keysOf(page, 2);
+    await name(page, first).click();
+    await row(page, next).locator('[data-action="entry-row-track"]').click();
+    await expect.poll(() => slots(page)).toEqual([null, first, next, null]);
+    await name(page, next).click();
+    // (The picked row is another: this is the row's own 除外, not Delete.)
+    await row(page, first).hover();
+    await row(page, first).locator('[data-action="entry-row-exclude"]').click();
+    await expect.poll(() => slots(page), { message: `Rule: nothing taken out of the list stays compared. ${FIX} handOver()` }).toEqual([null, null, next, null]);
+    await page.locator('[data-action="entry-undo-exclude"]').click();
+    await expect.poll(() => slots(page)).toEqual([null, first, next, null]);
+});
+
 test('a recording taken off the tracks leaves every place its channels were compared in, and ＋ over the list adds it again', async ({ page }) => {
     await openEntry(page, scanned!);
     // Two rows of one recording: its two channels.

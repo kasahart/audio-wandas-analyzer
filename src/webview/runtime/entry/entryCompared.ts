@@ -27,7 +27,7 @@ export function createEntryCompared(deps: EntryComparedDeps) {
     const { comparison } = deps, { slots } = comparison;
     let settling: { timer: ReturnType<typeof setTimeout>; run(): void } | null = null;
     /** Going through recordings, each takes the place of the one before: the place, the one there at the start, the last, and whether the keys only came to rest on that. */
-    /** What was compared before the one compared was taken out of the list and after it, to be taken back. */
+    /** What was compared before rows were taken out of the list and after it, to be taken back. */
     let handed: { before: Slots; compared: number; after: string } | null = null;
     let passing: { slot: number; from: string | null; last: string; byKeys: boolean } | null = null;
     /**
@@ -91,19 +91,22 @@ export function createEntryCompared(deps: EntryComparedDeps) {
     return {
         set, put, press, pin, cancel, restore,
         /**
-         * The one compared, taken out of the list: `next` is compared in its place, or, with that one compared already
-         * (or the base), the place is left empty. It is not one passed by: a number given to the next brings back none taken out.
+         * Rows taken out of the list are compared in no place. With the one compared now among them, `next` is compared
+         * in its place, or, with that one compared already (or the base), the place is left empty. It is not one passed
+         * by: a number given to the next brings back none taken out.
          */
-        handOver(out: string, next: string | null, any: boolean): void {
-            const before = [...slots()], compared = comparison.compared();
-            press(next, any);
+        handOver(gone: ReadonlySet<string>, next: string | null, any: boolean): void {
+            const before = [...slots()], compared = comparison.compared(), out = (key: string | null | undefined): boolean => !!key && gone.has(key);
+            handed = null;
+            if (!before.slice(1).some(out)) return;
+            if (out(before[compared])) press(next, any);
             pin();
-            if (slots().includes(out)) set(withSlot(slots(), -1, out), true);
+            if (slots().slice(1).some(out)) set(slots().map((key, slot) => (slot > 0 && out(key) ? null : key)), true);
             handed = { before, compared, after: slots().join('\n') };
         },
-        /** It is back in the list: compared as it was, or, with others chosen since, in the place of the one compared now. */
+        /** They are back in the list: compared as they were, or, with others chosen since, `key` in the place of the one compared now. */
         takeBack(key: string | null): void {
-            if (key && handed?.after === slots().join('\n')) restore(handed.before, handed.compared); else press(key);
+            if (handed?.after === slots().join('\n')) restore(handed.before, handed.compared); else press(key);
             pin();
             handed = null;
         },

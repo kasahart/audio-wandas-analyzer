@@ -1276,7 +1276,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         focus.key = next;
         offerUndo([...gone], back, compared);
         rebuild();
-        if (compared) picking.handOver(compared, next, inTiles);
+        picking.handOver(gone, next, inTiles);
     }
     /**
      * What was just taken out, over the foot of the table with 「元に戻す」: a press on 除外 meant for the row is taken
@@ -1608,7 +1608,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (popovers.slotMenu) { popovers.slotMenu = null; renderPopovers(); }
             // (The picked row's own: the pick goes on to its neighbour, as with Delete, and ▶ plays no recording taken out.)
             if (deps.tileColumns?.() != null || (chosen.mode === 'all' && ((focus.picked && key === focus.key) || key === slots()[comparison.compared()]))) { focus.key = key; excludeFocused(); return; }
-            excluded.add(key); offerUndo([key], focus.key); rebuild();
+            excluded.add(key); offerUndo([key], focus.key); rebuild(); picking.handOver(new Set([key]), null, false);
         }),
         'entry-undo-exclude': () => {
             if (!undoable) return;
