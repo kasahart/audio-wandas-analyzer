@@ -42,8 +42,8 @@ export interface SourcesPanelDeps {
     asksBase(): boolean;
 }
 
-/** A list over the figures folds this long after a press in it: a double click is over by then. */
-const FOLD_MS = 300;
+/** A list over the figures folds this long after a press in it: as long as the second click of a double click may take to come (Windows: 500 ms). */
+const FOLD_MS = 500;
 
 export function createSourcesPanel(deps: SourcesPanelDeps) {
     const { document, window, strings, layout, selection } = deps;
@@ -92,6 +92,15 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
             python: python ? pythonWords(python) : undefined,
         }, strings);
     }
+    function foldSoon(): void {
+        clearTimeout(folding);
+        folding = setTimeout(() => {
+            folding = undefined;
+            if (layout.listBeside || layout.sidebarCollapsed) return;
+            layout.setSidebarCollapsed(true);
+            document.getElementById('selection-list-button')?.focus();
+        }, FOLD_MS);
+    }
     function attach() {
         const selectionLayout = document.getElementById('directory-selection-layout');
         if (!selectionLayout) {
@@ -101,6 +110,8 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
         // Add ▾ and Export ▾ close like the other menus: a press outside, Esc, or one of their items used.
         attachExclusiveMenus(document.getElementById('selection-toolbar'));
         attachToolbarActions(document.getElementById('export-menu'), { onAction: deps.toolbarAction });
+        // (A second press begun in time ends in the list too, not on the figure under it.)
+        document.getElementById('selection-sidebar')?.addEventListener('pointerdown', () => { if (folding !== undefined) foldSoon(); });
         selectionLayout.addEventListener('click', function (event) {
             const target = eventTarget(event)?.closest?.('[data-action]');
             const action = target?.getAttribute('data-action');
@@ -226,13 +237,10 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
          */
         fold(folded: boolean): void {
             clearTimeout(folding);
+            folding = undefined;
             if (!folded) { if (layout.sidebarCollapsed) layout.setSidebarCollapsed(false); return; }
             if (layout.listBeside || layout.sidebarCollapsed) return;
-            folding = setTimeout(() => {
-                if (layout.listBeside || layout.sidebarCollapsed) return;
-                layout.setSidebarCollapsed(true);
-                document.getElementById('selection-list-button')?.focus();
-            }, FOLD_MS);
+            foldSoon();
         },
         /** The edge from the keyboard: the width now and how far it goes. */
         width(): { now: number; min: number; max: number; step: number } | null {

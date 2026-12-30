@@ -457,7 +457,7 @@ for (const width of [900, 390]) test(`on a page ${width} px wide the list folds 
     await conditions(page).nth(1).locator('.entry-nm').click();
     await expect.poll(async () => (await slots(page))[1]).toBe(plan('planA'));
     // (Longer than a press takes to fold it.)
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(800);
     await expect(list, 'Rule: the list is not folded over its question which the base is. Fix: src/webview/runtime/entry/entryRuntime.ts').toBeVisible();
     await base.selectOption('group:orig');
     await conditions(page).nth(1).locator('.entry-nm').click();
@@ -467,11 +467,19 @@ for (const width of [900, 390]) test(`on a page ${width} px wide the list folds 
     await page.locator('#selection-list-button').click();
     await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
     await expect.poll(async () => (await slots(page))[2]).toBe(plan('planB'));
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(800);
     await expect(list).toBeVisible();
     await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
-    // A double click compares it and opens Compare.
-    await conditions(page).nth(1).locator('.entry-nm').dblclick();
+    // A double click compares it and opens Compare, also a slow one: its second click is the list's, not the figure's under it.
+    const name = (await conditions(page).nth(1).locator('.entry-nm').boundingBox())!;
+    await page.mouse.move(name.x + 10, name.y + name.height / 2);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.waitForTimeout(350);
+    await page.mouse.down({ clickCount: 2 });
+    await page.waitForTimeout(200);
+    await expect(list, 'Rule: a list is not folded under the second click of a double click. Fix: src/webview/runtime/entry/sourcesPanel.ts FOLD_MS').toBeVisible();
+    await page.mouse.up({ clickCount: 2 });
     await showView(page, 'compare');
     await expect(list).toBeHidden();
 

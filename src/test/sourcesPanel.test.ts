@@ -72,14 +72,14 @@ test('one pressed folds a list over the figures once a double click is over, one
     over.panel.fold(true);
     beside.panel.fold(true);
     assert.equal(over.layout.sidebarCollapsed, false, 'not under a second click');
-    await new Promise(resolve => setTimeout(resolve, 350));
+    await new Promise(resolve => setTimeout(resolve, 550));
     assert.deepEqual([over.layout.sidebarCollapsed, beside.layout.sidebarCollapsed], [true, false], rule);
     over.panel.fold(false);
     assert.equal(over.layout.sidebarCollapsed, false, rule);
     // Asked for within the time, it stays.
     over.panel.fold(true);
     over.panel.fold(false);
-    await new Promise(resolve => setTimeout(resolve, 350));
+    await new Promise(resolve => setTimeout(resolve, 550));
     assert.equal(over.layout.sidebarCollapsed, false, rule);
     // Its question is not folded away as the first track comes.
     const asking = mount({ beside: false, folded: true, asksBase: () => true });
