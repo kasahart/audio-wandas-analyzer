@@ -9,6 +9,12 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Compare: the recordings of a base group are drawn beside its median, as a thin line each, as the band from the smallest to the largest at each point, or both (**Spread**; lines up to four recordings, the band from five). Pointing into the band draws the recording nearest and says its name and value; the readout on the median adds the smallest and the largest there, and the exported CSV has both (#1397).
 - The folder Compare exports holds one more file, `wavegaze-compare.json`, with the conditions of the comparison for a script or an AI agent to read: the recordings with a hash of their content, their calibration and time offsets, the base, the region, the steps, what is left out, and the versions of the app and wandas. Its name and keys are the same in every language (#1396).
 
+**Fixed**
+
+- **CSV files from Japanese loggers and Excel open**: Shift_JIS, semicolons or tabs, lines above the column names, a row of units, and dates with a time. A CSV that still cannot be read says which line to change and how, in English or Japanese, instead of "Invalid sampling_rate" or "could not be processed". CSV files that opened before are read the same, except two kinds that are refused now: more values than column names (the columns were taken one off), and a time in minutes, hours or nanoseconds (it was read as seconds). The exported Recipe bundle reads a CSV the same way (#1239).
+- Trend: when Python ended during an update, the line now says so in your language, and that **Update summary** goes on from what was read (#1390).
+- *Select Environment* marks the environment in use as Current whichever way its path is written, lists the system's Python when that one is in use, and no longer offers to install packages into a Python managed by the operating system (#1390).
+
 ## 0.5.0
 
 **New**

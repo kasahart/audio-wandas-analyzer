@@ -613,7 +613,7 @@ def test_desktop_csv_with_non_finite_samples_is_an_input_error(tmp_path: Path, s
     csv = tmp_path / "accel.csv"
     csv.write_text("time,x\n0.0,0.1\n0.001," + sample + "\n0.002,0.3\n", encoding="utf-8")
 
-    with pytest.raises(InputError, match="non-finite samples"):
+    with pytest.raises(InputError, match="without a value, the first in line 3, column x"):
         AnalysisService(AnalysisEngine()).analyze(csv)
 
 

@@ -6,6 +6,8 @@ branch on ``code`` and word the user's summary from ``kind`` instead of matching
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 INPUT_ERROR = "input-error"
 STALE_CALIBRATION = "stale-calibration"
 STALE_SOURCE = "stale-source"
@@ -70,6 +72,16 @@ class UnreadableFileError(InputError):
     """Reading the file failed: it is missing, unsupported or not decodable. Raised only where a file is read."""
 
     kind = UNREADABLE_FILE
+
+
+class CsvRecordingError(InputError):
+    """A CSV that is no recording as it is written: ``fault`` and ``values`` (``csv_source.CsvFaultError``) say which
+    row to change, and the screen words them in the user's language."""
+
+    def __init__(self, message: str, fault: str, values: Mapping[str, str | int]) -> None:
+        super().__init__(message)
+        self.fault = fault
+        self.values = values
 
 
 class MemoryBudgetError(InputError):
@@ -155,6 +167,13 @@ def lasting_failure(error: BaseException) -> bool:
     return True
 
 
-def error_payload(error: BaseException) -> dict[str, str]:
+def error_payload(error: BaseException) -> dict[str, object]:
     code = error.code if isinstance(error, InputError) else INTERNAL_ERROR
-    return {"code": code, "kind": error_kind(error), "message": str(error) or type(error).__name__}
+    payload: dict[str, object] = {
+        "code": code,
+        "kind": error_kind(error),
+        "message": str(error) or type(error).__name__,
+    }
+    if isinstance(error, CsvRecordingError):
+        payload["csv"] = {"fault": error.fault, **error.values}
+    return payload

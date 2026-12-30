@@ -1,0 +1,1196 @@
+[
+  {
+    "name": "UTF-8 with commas",
+    "text": "time,x\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "Shift_JIS",
+    "cp932Base64": "jp6NjyyJwZGsk3gNCjAuMCwwDQowLjAwMSwxDQowLjAwMiwyDQowLjAwMywzDQowLjAwNCw0DQo=",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "加速度"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "semicolons",
+    "text": "time;x\n0.0;0\n0.001;1\n0.002;2\n0.003;3\n0.004;4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "tabs",
+    "text": "time\tx\n0.0\t0\n0.001\t1\n0.002\t2\n0.003\t3\n0.004\t4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "semicolons without a row of names",
+    "text": "0.0;0\n0.001;1\n0.002;2\n0.003;3\n0.004;4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "ch1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "lines above the names, in Shift_JIS",
+    "cp932Base64": "i0CO7SxHTDg0MAoKikqObiwiMTA6MDAKkqkiCo6eitRbbXNdLIm5iLMKMCwwCjEsMQoyLDIKMywzCjQsNAo=",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "音圧"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a row of units",
+    "text": "時間,加速度\nms,m/s2\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "加速度 [m/s2]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "date and time",
+    "text": "日時,x\n2026/01/09 10:00:00.000,0\n2026/01/09 10:00:00.001,1\n2026/01/09 10:00:00.002,2\n2026/01/09 10:00:00.003,3\n2026/01/09 10:00:00.004,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "time_ms",
+    "text": "time_ms,x\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a comma at the end of every line",
+    "text": "time,x,\n0.0,0,\n0.001,1,\n0.002,2,\n0.003,3,\n0.004,4,\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "decimal commas",
+    "text": "time;x\n0,000;1,5\n0,001;2,5\n0,002;3,5\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "decimal-comma",
+      "line": 2,
+      "value": "0,000"
+    }
+  },
+  {
+    "name": "an empty cell",
+    "text": "time,x\n0,1\n0.5,\n1,3\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 2,
+      "durationS": 1.5
+    },
+    "read": {
+      "fault": "empty-cells",
+      "line": 3,
+      "count": 1,
+      "column": "x"
+    }
+  },
+  {
+    "name": "dates that lost their seconds",
+    "text": "日時,x\n2026/1/9 10:00,0\n2026/1/9 10:00,1\n2026/1/9 10:00,2\n2026/1/9 10:00,3\n2026/1/9 10:00,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-order",
+      "line": 3,
+      "value": "2026/1/9 10:00"
+    }
+  },
+  {
+    "name": "the unit of the time above another row",
+    "text": "time[ms],x\n,V\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-unit",
+      "line": 1
+    }
+  },
+  {
+    "name": "a word among the samples",
+    "text": "logger\ntime,x\n0,1\n1,OL\n2,3\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "text-cell",
+      "line": 4,
+      "column": "x",
+      "value": "OL"
+    }
+  },
+  {
+    "name": "a first column that is no time",
+    "text": "file,score\na.wav,1\nb.wav,2\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 2,
+      "value": "a.wav"
+    }
+  },
+  {
+    "name": "more values than names",
+    "text": "time,x\n0,1,5\n1,2,5\n2,3,5\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1,
+      "durationS": 3
+    },
+    "read": {
+      "fault": "columns",
+      "line": 2,
+      "found": 3,
+      "expected": 2
+    }
+  },
+  {
+    "name": "uneven times",
+    "text": "time,x\n0,1\n1,1\n9,1\n10,1\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-uneven"
+    }
+  },
+  {
+    "name": "names alone",
+    "text": "time,x\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "too-short"
+    }
+  },
+  {
+    "name": "a word in the first row of numbers",
+    "text": "time [ms],x\n0,OL\n1,2\n2,3\n3,4\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "text-cell",
+      "line": 2,
+      "column": "x",
+      "value": "OL"
+    }
+  },
+  {
+    "name": "a comment between the names and the numbers",
+    "text": "time[ms],x\nComment,Mic 1\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-unit",
+      "line": 1
+    }
+  },
+  {
+    "name": "an interval in milliseconds above the names",
+    "text": "間隔(ms),1\n時刻,x\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a table of numbers above the names",
+    "text": "Channel,Gain\n1,10\n2,20\ntime,x\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a delimiter at the end of lines without names",
+    "text": "0.0;0;\n0.001;1;\n0.002;2;\n0.003;3;\n0.004;4;\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "ch1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "decimal commas and a word",
+    "text": "time;x\n0,000;OL\n0,001;2,5\n0,002;3,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "decimal-comma",
+      "line": 2,
+      "value": "0,000"
+    }
+  },
+  {
+    "name": "minutes in a row of units",
+    "text": "time,x\nmin,V\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 2,
+      "value": "min"
+    }
+  },
+  {
+    "name": "minutes in Japanese in a row of units",
+    "text": "時間,加速度\n分,m/s2\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 2,
+      "value": "分"
+    }
+  },
+  {
+    "name": "minutes in the name of the time",
+    "text": "経過（分）,x\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 1,
+      "value": "経過（分）"
+    }
+  },
+  {
+    "name": "hours above a row of ranges",
+    "text": "time [h],x\nRange,5 V\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-unit",
+      "line": 1
+    }
+  },
+  {
+    "name": "the form of clock times in a row of units",
+    "text": "time,x\nhh:mm:ss,V\n12:00:00,0\n12:00:01,1\n12:00:02,2\n12:00:03,3\n12:00:04,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "rate": 1,
+      "labels": [
+        "x [V]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "milliseconds above an empty cell in a row of units",
+    "text": "time [ms],x\n,V\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-unit",
+      "line": 1
+    }
+  },
+  {
+    "name": "an interval in milliseconds above the names and their units",
+    "text": "間隔(ms),1\n時刻,加速度\n,m/s2\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "加速度 [m/s2]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a longer table of settings above the names",
+    "text": "Ch,Name\n0,Mic0\n1,Mic1\n2,Mic2\n3,Mic3\n4,Mic4\n5,Mic5\n6,Mic6\n7,Mic7\n8,Mic8\ntime,x\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "commas without names, one at the end of every line",
+    "text": "0,5,\n1,0,\n2,1,\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1,
+      "durationS": 2
+    },
+    "read": {
+      "rate": 1,
+      "labels": [
+        "5"
+      ],
+      "samples": 2
+    }
+  },
+  {
+    "name": "commas without names, the first row a value short",
+    "text": "0,1\n1,2,3\n2,3,4\n3,4,5\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1,
+      "durationS": 3
+    },
+    "read": {
+      "fault": "columns",
+      "line": 2,
+      "found": 3,
+      "expected": 2
+    }
+  },
+  {
+    "name": "a word below a row of units",
+    "text": "time,Mic 1,Mic 2\nms,V,V\n0,1,1\n1,2,OL\n2,3,3\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "text-cell",
+      "line": 4,
+      "column": "Mic 2 [V]",
+      "value": "OL"
+    }
+  },
+  {
+    "name": "the whole word milliseconds in a row of units",
+    "text": "time,x\nmilliseconds,V\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x [V]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a damaged time among the first rows",
+    "text": "time,x\n0,0\n0.001,1\nBAD,2\n0.003,3\n0.004,4\n0.005,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 4,
+      "value": "BAD"
+    }
+  },
+  {
+    "name": "a damaged time in the first row",
+    "text": "time,x\nBAD,0\n0.001,1\n0.002,2\n0.003,3\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 2,
+      "value": "BAD"
+    }
+  },
+  {
+    "name": "channels named by numbers",
+    "text": "機種,GL840\n時間,1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "minutes behind a stroke",
+    "text": "Time / min,x\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 1,
+      "value": "Time / min"
+    }
+  },
+  {
+    "name": "milliseconds above units with one more delimiter",
+    "text": "time [ms],x\n,V,\n0,0,\n1,1,\n2,2,\n3,3,\n4,4,\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-unit",
+      "line": 1
+    }
+  },
+  {
+    "name": "minutes in lenticular brackets",
+    "text": "時間【分】,x\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 1,
+      "value": "時間【分】"
+    }
+  },
+  {
+    "name": "microseconds of a Western file, read as Shift_JIS",
+    "cp932Base64": "VGltZSBbtVNdLHgKLFYKMCwwCjEsMQoyLDIKMywzCjQsNAo=",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "encoding"
+    }
+  },
+  {
+    "name": "a line of the logger as wide as the units and their last delimiter",
+    "text": "Model,GL840,Note\ns,Accel,\n0.0,0,\n0.001,1,\n0.002,2,\n0.003,3,\n0.004,4,\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "GL840 [Accel]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "no time in the first row, below names in another language",
+    "text": "Index;Kanal1\n;0.5\n0;1\n0.001;2\n0.002;3\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "empty-cells",
+      "line": 2,
+      "count": 1,
+      "column": "Index"
+    }
+  },
+  {
+    "name": "an empty row of units",
+    "text": "Time,CH1\n,\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a row of nothing among the first numbers",
+    "text": "time,x\n0,1\n,\n0.002,3\n0.003,4\n0.004,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "empty-cells",
+      "line": 3,
+      "count": 2,
+      "column": "time"
+    }
+  },
+  {
+    "name": "a damaged row among the first numbers",
+    "text": "time,x\n0,1\n--,***\n0.002,3\n0.003,4\n0.004,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 3,
+      "value": "--"
+    }
+  },
+  {
+    "name": "milliseconds above units with an empty last one",
+    "text": "Time [ms],CH1,Trigger\n,V,,\n0,0,0,\n1,1,0,\n2,2,0,\n3,3,0,\n4,4,0,\n",
+    "probe": {
+      "channels": 2
+    },
+    "read": {
+      "fault": "time-unit",
+      "line": 1
+    }
+  },
+  {
+    "name": "a line with a date as wide as the units",
+    "text": "計測日時,2026/01/09,機種,GL840\nms,加速度,,\n0,0,,\n1,1,,\n2,2,,\n3,3,,\n4,4,,\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "加速度"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "units in lenticular brackets",
+    "text": "時間【ms】,加速度\n【ms】,【m/s2】\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "加速度 【m/s2】"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "an interval in milliseconds above t_ms",
+    "text": "間隔(ms),1\nt_ms,x\n0,0\n1,1\n2,2\n3,3\n4,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a table that begins with a time above the names",
+    "text": "Trigger time,Pre\n0,100\n\nTime,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "the same above names in other words",
+    "text": "Sampling time,Channels\n0.001,2\nX_Value,Voltage\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "Voltage"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a damaged time below a row of units",
+    "text": "time,x\n,V\nBAD,1\n0.001,2\n0.002,3\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 3,
+      "value": "BAD"
+    }
+  },
+  {
+    "name": "names with one delimiter less than their units",
+    "text": "Time,CH1\ns,V,\n0.0,0,\n0.001,1,\n0.002,2,\n0.003,3,\n0.004,4,\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1 [V]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "names with one delimiter more than their units",
+    "text": "Time,CH1,\ns,V\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1 [V]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a row of units that says so",
+    "text": "時刻,加速度\n単位,m/s2\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "加速度 [m/s2]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "nothing but delimiters",
+    "text": ",,\n,,\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "empty-cells",
+      "line": 2,
+      "count": 2,
+      "column": "1"
+    }
+  },
+  {
+    "name": "the same above names with a delimiter at their end",
+    "text": "Trigger time,Pre\n0,100\n\nTime,CH1,\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "names with none for the time below 'Trigger time,Pre\\n0,100\\n'",
+    "text": "Trigger time,Pre\n0,100\n\n,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "names with none for the time below 'Trigger,Pre\\n0,100\\n'",
+    "text": "Trigger,Pre\n0,100\n\n,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "names with none for the time below 'Gain,2\\n'",
+    "text": "Gain,2\n\n,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "channels named by numbers, and their units",
+    "text": "Time,1\ns,V\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "1 [V]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "the same with a # for the time",
+    "text": "Trigger time,Pre\n0,100\n#,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a word without its time among the numbers of time",
+    "text": "time,x\n0,0\n0.001,1\n,OL\n0.003,3\n0.004,4\n0.005,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "text-cell",
+      "line": 4,
+      "column": "x",
+      "value": "OL"
+    }
+  },
+  {
+    "name": "a word without its time among the numbers of Index",
+    "text": "Index,x\n0,0\n0.001,1\n,OL\n0.003,3\n0.004,4\n0.005,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "text-cell",
+      "line": 4,
+      "column": "x",
+      "value": "OL"
+    }
+  },
+  {
+    "name": "nothing but a word among the numbers",
+    "text": "Index,x\n0,0\n0.001,1\nOL,OL\n0.003,3\n0.004,4\n0.005,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 4,
+      "value": "OL"
+    }
+  },
+  {
+    "name": "words for the first samples, and one without its time",
+    "text": "time,x\n0,OL\n0.001,OL\n,ERR\n0.003,3\n0.004,4\n0.005,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "text-cell",
+      "line": 2,
+      "column": "x",
+      "value": "OL"
+    }
+  },
+  {
+    "name": "no time in the first row, and a word further down",
+    "text": "time,x\n--,0\n0.001,1\n0.002,2\n,ERR\n0.004,4\n0.005,5\n0.006,6\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 2,
+      "value": "--"
+    }
+  },
+  {
+    "name": "a table of channels above names that do not name the time",
+    "text": "CH,Name\n1,Temp\n2,Vib\n\nNo,CH1\n10.000,0\n10.001,1\n10.002,2\n10.003,3\n10.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "units without the time's, below a table and names, for times from 10 s",
+    "text": "Trigger time,Pre\n0,100\ntime,x\n,V\n10.000,0\n10.001,1\n10.002,2\n10.003,3\n10.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x [V]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "two files joined into one, the longer one last",
+    "text": "Time,CH1\n0,0\n0.001,1\nTime,CH1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 4,
+      "value": "Time"
+    }
+  },
+  {
+    "name": "the row of units also above the names",
+    "text": "Info,x\n,V\n\nTime,CH1\n,V\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1 [V]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "the names also above them, without numbers",
+    "text": "Time,CH1\nLogger,GL\n\nTime,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "the same with other names for the second",
+    "text": "Time,CH1\n0,0\n0.001,1\nTime,CH2\n0,2\n0.001,3\n0.002,4\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 4,
+      "value": "Time"
+    }
+  },
+  {
+    "name": "the same at another rate",
+    "text": "time,x\n0,10\n0.001,11\ntime,y\n0,20\n0.002,21\n0.004,22\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 4,
+      "value": "time"
+    }
+  },
+  {
+    "name": "a table of channels numbered as the samples are",
+    "text": "CH,Range\n1,10\n2,10\n\nIndex,CH1\n1,0\n2,1\n3,2\n4,3\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1,
+      "durationS": 4
+    },
+    "read": {
+      "rate": 1,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 4
+    }
+  },
+  {
+    "name": "a table of times above the names",
+    "text": "Trigger time,Level\n0.5,1\n1.5,2\n\nTime,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "the same with units in both",
+    "text": "Trigger time,Level\ns,dB\n0.5,1\n1.5,2\n\nTime,CH1\ns,V\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1 [V]"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "a table of channels below the time of the start",
+    "text": "Time,12:00:00\nCH,Range\n1,10\n2,10\n\nTime,CH1\n0.0,0\n0.001,1\n0.002,2\n0.003,3\n0.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "files joined, the time written otherwise in the second",
+    "text": "Time,CH1\n0,0\n0.001,1\nDate,2026/01/01\ntime,CH2\n0,2\n0.001,3\n0.002,4\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 4,
+      "value": "Date"
+    }
+  },
+  {
+    "name": "nanoseconds in a row of units",
+    "text": "time,voltage\n(ns),(V)\n0,0\n125000,1\n250000,2\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 2,
+      "value": "(ns)"
+    }
+  },
+  {
+    "name": "nanoseconds in the name",
+    "text": "Time [nsec],x\n0,0\n125000,1\n250000,2\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 1,
+      "value": "Time [nsec]"
+    }
+  }
+]

@@ -1548,6 +1548,35 @@ DEFINITIONS: dict[str, Schema] = {
                 "enum": ["analysis-settings", "unreadable-file", "out-of-memory", "invalid-input", "analysis-failed"],
             },
             "message": {"type": "string"},
+            # A CSV that is no recording as it is written (csv_source.py): the screen words this instead of the message.
+            "csv": {
+                "type": "object",
+                "required": ["fault"],
+                "properties": {
+                    "fault": {
+                        "type": "string",
+                        "enum": [
+                            "encoding",
+                            "columns",
+                            "time-text",
+                            "time-order",
+                            "time-uneven",
+                            "time-unit",
+                            "time-not-seconds",
+                            "decimal-comma",
+                            "text-cell",
+                            "empty-cells",
+                            "too-short",
+                        ],
+                    },
+                    "line": {"type": "integer"},
+                    "count": {"type": "integer"},
+                    "found": {"type": "integer"},
+                    "expected": {"type": "integer"},
+                    "column": {"type": "string"},
+                    "value": {"type": "string"},
+                },
+            },
         },
     },
     "BackendReadyNotification": {

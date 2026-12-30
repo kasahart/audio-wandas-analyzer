@@ -16,7 +16,7 @@ import soundfile as sf
 import wandas as wd
 
 from services.analysis_engine import read_source, read_with_content_id
-from services.backend_errors import UnreadableFileError
+from services.backend_errors import InputError, UnreadableFileError
 from services.calibration_profile import finite_source_channel_peaks, has_embedded_calibration, safe_factor_range
 from services.recording_time import time_in_name
 
@@ -33,7 +33,7 @@ def survey_calibration_source(file_path: str) -> dict[str, object]:
     try:
         # The peaks are taken inside the read: wandas reads the samples only when they are asked for.
         (frame, peaks), content_id, _version = read_with_content_id(path, _read_with_peaks)
-    except UnreadableFileError:
+    except InputError:
         raise
     except sf.LibsndfileError as error:
         raise UnreadableFileError(f"Unable to read audio: {error.error_string}") from error

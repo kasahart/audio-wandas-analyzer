@@ -542,6 +542,45 @@ test('with packages missing the list offers to install them into the environment
     }
 });
 
+test('the list marks the environment in use by where its path leads, and has the system\'s Python once it was found running (#1390)', async (t) => {
+    const FIX = 'Fix: environmentChoices in src/extension/pythonEnvironment.ts';
+    const root = makeWorkspace(['.venv']);
+    t.after(() => { rmSync(root, { recursive: true, force: true }); });
+    type Shown = { items: Array<{ label: string; description?: string }> };
+    const absolute = loadPythonEnvironmentModule({ workspaceFolderRoot: root, currentPythonCommand: path.join(root, '.venv') });
+    try {
+        await absolute.pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+        const { items } = absolute.quickPickCalls[0] as Shown;
+        assert.deepEqual([items[0].label, items[0].description], ['.venv', 'Current · Virtual environment in this workspace'], FIX);
+    } finally {
+        absolute.restore();
+    }
+    const system = loadPythonEnvironmentModule({
+        platform: 'linux',
+        showQuickPickResult: { action: 'current' },
+        warningAnswers: [undefined],
+        spawnImpl: () => fakeProcess((proc) => {
+            proc.stdout.emit('data', Buffer.from(checkOutput(['wandas>=0.16.0'], true)));
+            proc.emit('close', 0);
+        }),
+    });
+    const reselected: string[] = [];
+    system.pythonEnvironment.onDidReselectPythonCommand(command => { reselected.push(command); });
+    try {
+        await system.pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+        assert.ok(!(system.quickPickCalls[0] as Shown).items.some(item => item.description === 'Current'), 'not checked yet: it may not run');
+        reselected.length = 0;
+        await system.pythonEnvironment.checkAndPromptInstallDependencies(system.pythonEnvironment.getPythonCandidates(), statusItem() as never);
+        await system.pythonEnvironment.selectPythonEnvironment(statusItem() as never);
+        const { items } = system.quickPickCalls[1] as Shown;
+        assert.deepEqual([items[0].label, items[0].description], ['python3', 'Current'], FIX);
+        assert.ok(!items.some(item => item.label.includes('Install the packages')), `${FIX}: the operating system's Python takes no packages`);
+        assert.deepEqual([reselected, system.updates], [['python3'], []], 'the one in use is checked again, and the setting stays unset');
+    } finally {
+        system.restore();
+    }
+});
+
 test('selectPythonEnvironment updates workspace pythonCommand from quick pick environment folder', async () => {
     const { pythonEnvironment, updates, restore } = loadPythonEnvironmentModule({
         showQuickPickResult: { label: '.venv', pythonCommand: '.venv' },

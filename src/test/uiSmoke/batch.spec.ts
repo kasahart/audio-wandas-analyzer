@@ -44,7 +44,7 @@ test('the bundle is for the filtered rows, said as recordings and channels, or f
     await pop.locator('[data-action="entry-batch-go"]').click();
     const filtered = (await folders(page)).at(-1)!;
     expect(filtered.folder).toMatch(/_batch_\d{8}-\d{6}$/);
-    expect(filtered.files.map(file => file.name)).toEqual(['標準.ch2.recipe.json', 'targets.csv', 'run_recipe.py', 'README.txt'].map(name => name.replace('標準', STR.stepRecipeName)));
+    expect(filtered.files.map(file => file.name)).toEqual(['標準.ch2.recipe.json', 'targets.csv', 'run_recipe.py', 'csv_source.py', 'README.txt'].map(name => name.replace('標準', STR.stepRecipeName)));
     const targetsCsv = filtered.files.find(file => file.name === 'targets.csv')!.text!;
     // UTF-8 with a BOM and CRLF, as every CSV the Analyzer writes (src/shared/utils/csv.ts csvFile).
     expect(targetsCsv.startsWith('\uFEFF') && targetsCsv.endsWith('\r\n')).toBe(true);

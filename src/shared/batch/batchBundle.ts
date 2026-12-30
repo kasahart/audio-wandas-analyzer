@@ -11,7 +11,7 @@ import { SKIPPED_ENDS_S } from '../recipe/eventExclusion';
 import { recipeNodes } from '../recipe/recipeSteps';
 import { SETTLING_S, settles, withSettledStart } from '../recipe/settledStart';
 import { recordingKey, type DatasetRow } from '../dataset/datasetTable';
-import { RUN_RECIPE_PY } from './runRecipeScript';
+import { CSV_SOURCE_PY, RUN_RECIPE_PY } from './runRecipeScript';
 import { csvFile, csvList } from '../utils/csv';
 
 export interface BatchFile { name: string; text: string }
@@ -107,7 +107,7 @@ export function batchBundle(input: BatchInput): { folder: string; files: BatchFi
     const calibrated = targets.map(target => ({ target, ...calibrationCells(target, channelsOf.get(target.filePath) ?? 1, input.calibrations(target.filePath) ?? []) }));
     const header = [...TARGET_COLUMNS, ...(input.idColumn ? [idHeader(input.idColumn)] : [])];
     const targetsCsv = csvFile(header, calibrated.map(({ target, cells }) => [target.path, target.channel ? String(target.channel) : '', target.recipe, ...cells, ...(input.idColumn ? [target.id] : [])]));
-    const files = [...recipes, { name: 'targets.csv', text: targetsCsv }, { name: 'run_recipe.py', text: RUN_RECIPE_PY }, { name: 'README.txt', text: readme(input, targets.length, channels, uncalibratedOf(input, calibrated)) }];
+    const files = [...recipes, { name: 'targets.csv', text: targetsCsv }, { name: 'run_recipe.py', text: RUN_RECIPE_PY }, { name: 'csv_source.py', text: CSV_SOURCE_PY }, { name: 'README.txt', text: readme(input, targets.length, channels, uncalibratedOf(input, calibrated)) }];
     return { folder: batchFolderName(input.recipeName, input.now), files };
 }
 
@@ -160,7 +160,7 @@ function readme(input: BatchInput, count: number, channels: ReadonlyArray<number
 中身
 - ${recipes}: wandas の Recipe。チャンネルごとのものは get_channel から始まります。
 - targets.csv: 実行する ${count} 件。録音の相対パス、チャンネル（空欄は全チャンネル）、使う Recipe、校正（係数 factor、単位 unit、0 dB の基準値 reference、校正したときのファイルの中身 content_id。チャンネルごとの値は ; で区切り）${input.idColumn ? `、${idHeader(input.idColumn)}` : ''}。
-- run_recipe.py: wandas の公開 API だけで、targets.csv の録音を校正し、Recipe を順に掛けます。
+- run_recipe.py: wandas の公開 API だけで、targets.csv の録音を校正し、Recipe を順に掛けます。csv_source.py は、CSV の録音の文字コード、区切り、見出しの行を見分けます。
 - アプリの中では何も実行していません。
 
 実行（wandas ${wandas.from} 以上 ${wandas.before} 未満。[${extras}] は WDF の保存と、この Recipe に要る追加の部品）
@@ -182,7 +182,7 @@ Running the Recipe over many recordings (exported by WaveGaze Audio Analyzer)
 Contents
 - ${recipes}: the wandas Recipe; a channel's starts with get_channel.
 - targets.csv: the ${count} targets: each recording's path relative to the folder, its channel (blank: all channels), the Recipe to use, its calibration (factor, unit, reference for 0 dB, and content_id, the content of the file it was entered for; one a channel, joined with ;)${input.idColumn ? `, and ${idHeader(input.idColumn)}` : ''}.
-- run_recipe.py: calibrates every recording in targets.csv and applies the Recipe to it, with the wandas public API only.
+- run_recipe.py: calibrates every recording in targets.csv and applies the Recipe to it, with the wandas public API only. csv_source.py tells it a CSV recording's encoding, delimiter and row of names.
 - Nothing was run in the app.
 
 Run (wandas ${wandas.from} or later, before ${wandas.before}, with [${extras}]: what saving WDF and this Recipe need)
