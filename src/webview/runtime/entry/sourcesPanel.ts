@@ -111,7 +111,8 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
         attachExclusiveMenus(document.getElementById('selection-toolbar'));
         attachToolbarActions(document.getElementById('export-menu'), { onAction: deps.toolbarAction });
         // (A second press begun in time ends in the list too, not on the figure under it.)
-        document.getElementById('selection-sidebar')?.addEventListener('pointerdown', () => { if (folding !== undefined) foldSoon(); });
+        const list = document.getElementById('selection-sidebar');
+        list?.addEventListener('pointerdown', () => { if (folding !== undefined) foldSoon(); });
         selectionLayout.addEventListener('click', function (event) {
             const target = eventTarget(event)?.closest?.('[data-action]');
             const action = target?.getAttribute('data-action');
