@@ -98,7 +98,7 @@ test('beside the tracks the distribution\'s head is one line right under the row
     const laid = (): Promise<{ head: number; gap: number; table: number; legend: string }> => page.evaluate(() => {
         const box = (selector: string): DOMRect => document.querySelector(`#entry-screen ${selector}`)!.getBoundingClientRect();
         return {
-            head: box('.entry-dist-head').height, gap: box('[data-entry-dist-figure]').top - box('[data-entry-conds]').bottom,
+            head: box('.entry-dist-head').height, gap: box('[data-entry-dist-figure]').top - box('[data-entry-base-pick]').bottom,
             table: box('.entry-table-wrap').top, legend: document.querySelector('#entry-screen [data-entry-dist-legend]')!.textContent ?? '',
         };
     });
@@ -108,7 +108,7 @@ test('beside the tracks the distribution\'s head is one line right under the row
     expect(withRole.gap, RULE).toBeLessThanOrEqual(56);
     // The role taken away: the legend is empty, the head and the table are where they were.
     await page.locator('#entry-screen [data-entry-table]').focus();
-    await page.keyboard.press('1');
+    await page.keyboard.press('t');
     await expect.poll(async () => (await snapshot(page)).slots[1] ?? null).toBeNull();
     const without = await laid();
     expect(without.head, RULE).toBe(withRole.head);

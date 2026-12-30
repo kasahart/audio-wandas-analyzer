@@ -107,8 +107,8 @@ export function stageModeHeadline(frame: { strings: Pick<UiStrings, 'stageVsBase
 /** Colour is the role's: a recording without one has its own (`fallback`, the track's colour), its name in the legend too. */
 export const colorOf = (role: (path: string) => number | undefined, path: string, fallback: string): string => ROLE_COLORS[role(path) ?? -1] ?? fallback;
 
-/** The legend: the base (with how a group's curve is made), the compared recording, the other recordings on screen. */
-export function overlayLegendItems(frame: { comparePath: string | null; referencePath: string | null; role: (path: string) => number | undefined; named: Named; strings: Pick<UiStrings, 'stageBaseNoLine' | 'stageBaseAggregate'> }, others: readonly StageTrack[], base: {
+/** The legend: the base (with how a group's curve is made), the recordings compared in their slots' order (whichever is the one compared now), the others on screen. */
+export function overlayLegendItems(frame: { comparePath: string | null; referencePath: string | null; role: (path: string) => number | undefined; /** A line's slot, numbered or not: their order. */ slot?: (path: string) => number | undefined; /** The compared recording's own colour, where its role has none. */ comparedColour?: string; named: Named; strings: Pick<UiStrings, 'stageBaseNoLine' | 'stageBaseAggregate'> }, others: readonly StageTrack[], base: {
     title: string;
     /** A base group (not a slot-0 file): its ▾ says how its curve is made. */
     group: boolean;
@@ -127,13 +127,17 @@ export function overlayLegendItems(frame: { comparePath: string | null; referenc
 }): LegendItem[] {
     const { comparePath, referencePath, strings } = frame;
     const roleColor = (path: string, fallback: string): string => colorOf(frame.role, path, fallback);
+    const at = (path: string): number => (frame.slot ?? frame.role)(path) ?? Infinity;
+    const recordings = [
+        ...(comparePath ? [{ path: comparePath, item: { color: roleColor(comparePath, frame.comparedColour ?? ROLE_COLORS[1]), ...frame.named(comparePath, frame.role(comparePath)), active: true, held: base.held, ...base.playable(comparePath) } }] : []),
+        ...others.map(track => ({ path: track.key, item: { color: roleColor(track.key, track.color), ...frame.named(track.key, frame.role(track.key)), ...base.playable(track.key) } })),
+    ].sort((a, b) => (at(a.path) === at(b.path) ? 0 : at(a.path) - at(b.path)));
     return [
         // A base group not analysed is not drawn, as its entry says. (Measured against the base slot's recording, the base has no line.)
         ...(comparePath && !referencePath && !base.group && base.recording ? [{ color: ROLE_COLORS[0], ...frame.named(base.recording, 0), ...(base.recordingTitle ? { label: base.recordingTitle } : {}), ...base.playable(base.recording) }] : []),
         ...(comparePath && !referencePath && !(!base.group && base.recording) ? [{ color: ROLE_COLORS[0], label: base.title + (base.gated ? strings.stageBaseNoLine : ''), ...(base.offset ? { offset: base.offset } : {}),
             ...(base.group ? { trailingHtml: `<button type="button" class="tb-link stage-base-more" data-action="stage-base-info" aria-label="${escapeHtml(base.aggregate ?? strings.stageBaseAggregate)}">▾</button>` } : {}) }] : []),
-        ...(comparePath ? [{ color: roleColor(comparePath, ROLE_COLORS[1]), ...frame.named(comparePath, frame.role(comparePath)), active: true, held: base.held, ...base.playable(comparePath) }] : []),
-        ...others.map(track => ({ color: roleColor(track.key, track.color), ...frame.named(track.key, frame.role(track.key)), ...base.playable(track.key) })),
+        ...recordings.map(({ item }) => item),
     ];
 }
 

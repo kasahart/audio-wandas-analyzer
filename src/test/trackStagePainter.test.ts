@@ -119,6 +119,16 @@ test('the legend names the base (a group with how its curve is made), the compar
     assert.deepEqual(overlayLegendItems({ comparePath: null, referencePath: null, role, named, strings }, [track('two.wav')], base).map(item => item.label), ['· · two.wav']);
 });
 
+test('the legend keeps the slots\' order whichever is compared now; the fourth has its own colour and no number (D11, R5)', () => {
+    const base = { title: 'Base · n=3', group: true, gated: false, count: 3, held: false, playable: (path: string) => ({ path }) };
+    const slots = ['', 'one.wav', 'two.wav', 'three.wav', 'four.wav'];
+    const slot = (path: string): number | undefined => (slots.includes(path) ? slots.indexOf(path) : undefined);
+    const items = overlayLegendItems({ comparePath: 'four.wav', referencePath: null, role: path => { const at = slot(path); return at !== undefined && at < 4 ? at : undefined; }, slot, comparedColour: '#2bb3a3', named, strings }, [track('none.wav'), track('three.wav'), track('one.wav'), track('two.wav')], base);
+    const FIX = 'Rule: the legend is in the slots\' order, the one compared now marked where it stands. Fix: src/webview/runtime/compare/trackStagePainter.ts overlayLegendItems';
+    assert.deepEqual(items.slice(1).map(item => [item.label, item.color]), [['1 · one.wav', ROLE_COLORS[1]], ['2 · two.wav', ROLE_COLORS[2]], ['3 · three.wav', ROLE_COLORS[3]], ['· · four.wav', '#2bb3a3'], ['· · none.wav', '#888']], FIX);
+    assert.deepEqual(items.filter(item => item.active).map(item => item.label), ['· · four.wav'], FIX);
+});
+
 test('a recording with a time offset says so beside its name, a group how many of its have one; with none, the legend is as it was', () => {
     const base = { title: 'Base · n=3', group: true, gated: false, count: 3, held: false, playable: (path: string) => ({ path }) };
     const moved = (path: string, slot: number | undefined) => ({ ...named(path, slot), ...(path === 'one.wav' ? { offset: { text: '−0.100 s', hint: 'why' } } : {}) });

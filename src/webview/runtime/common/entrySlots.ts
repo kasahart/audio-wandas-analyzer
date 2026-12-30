@@ -1,10 +1,13 @@
 /**
- * The entry table's slots 0–3 as row keys (a file, or file#chN for one channel of it): slot 0 is the base (null:
- * a group's median), slots 1–3 the rows compared. A file's role is read compared slots first, then the base.
+ * The entry table's slots as row keys (a file, or file#chN for one channel of it): slot 0 is the base (null: a
+ * group's median), slots 1–3 the rows compared with a number, the rest those compared without one. A file's role (its
+ * number and colour) is read compared slots first, then the base; one without a number has none.
  */
 import { fileOfKey, rowKey } from '../../../shared/dataset/datasetTable';
 import { ownColor, ROLE_COLORS } from '../../../shared/gui/roleColors';
+import { hasNumber } from '../../../shared/gui/roleNames';
 import { emptySlots, type Slots } from '../../state/comparison';
+import { LARGE_BASE } from './unaskedLimit';
 
 export const ROLE_ORDER = [1, 2, 3, 0] as const;
 
@@ -43,15 +46,31 @@ export function roleKey(slots: readonly (string | null)[], filePath: string): st
     return slot === undefined ? undefined : slots[slot] ?? undefined;
 }
 
-/** The rows compared (slots 1–3, filled ones). */
+/** The slot whose comparison shows a recording: the row `line`'s, else the one compared now where it is of it, else its first. */
+export function slotShowing(slots: readonly (string | null)[], filePath: string, line: string | undefined, compared: number): number | undefined {
+    const at = slotsOfFile(slots, filePath).filter(slot => slot > 0);
+    return at.find(slot => slots[slot] === line) ?? at.find(slot => slot === compared) ?? at[0];
+}
+
+/** The slot that holds a line's own row, and its role: that slot where it has a number and a colour of its own. */
+export const slotOfLine = (slots: readonly (string | null)[], line: string): number | undefined => { const at = slots.indexOf(line); return at < 0 ? undefined : at; };
+export const roleOfLine = (slots: readonly (string | null)[], line: string): number | undefined => { const at = slotOfLine(slots, line); return at !== undefined && hasNumber(at) ? at : undefined; };
+
+/** The rows compared, with a number or without. */
 export const comparedKeys = (slots: readonly (string | null)[]): string[] => slots.slice(1).filter((key): key is string => !!key);
 
-/** The first empty compared slot, else slot 1. */
-export const firstFreeCompareSlot = (slots: readonly (string | null)[]): number => [1, 2, 3].find(slot => !slots[slot]) ?? 1;
+/** Where one more is compared: the first empty numbered slot, else after all of them. */
+export const addedSlot = (slots: readonly (string | null)[]): number => [1, 2, 3].find(slot => !slots[slot]) ?? slots.length;
 
-/** Slots kept from before (a saved state, a stored session): a key whose file is not listed any more is dropped. */
+/**
+ * Slots kept from before (a saved state, a stored session): a key whose file is not listed any more is dropped. They
+ * are read as tracks at once, so of more than may be read unasked only the numbered ones come back.
+ */
 export function restoredSlots(saved: readonly unknown[], listed: (filePath: string) => boolean): Slots {
-    return emptySlots().map((_, slot) => { const key = saved[slot]; return typeof key === 'string' && listed(fileOfKey(key)) ? key : null; });
+    const kept = (key: unknown): string | null => (typeof key === 'string' && listed(fileOfKey(key)) ? key : null);
+    const numbered = emptySlots().map((_, slot) => kept(saved[slot]));
+    const more = saved.slice(numbered.length).map(kept).filter((key): key is string => key !== null && !numbered.includes(key));
+    return more.length + numbered.length > LARGE_BASE ? numbered : [...numbered, ...new Set(more)];
 }
 
 /**

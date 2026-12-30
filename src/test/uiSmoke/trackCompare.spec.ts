@@ -197,10 +197,6 @@ test('the base group\'s ▾ in the legend offers the table\'s base choices, and 
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openComparison(page);
     const info = page.locator('[data-action="stage-base-info"]');
-    // Not grouped: the table offers no base choice, and neither does the ▾.
-    await info.click();
-    await expect(page.locator('[data-stage-base-choice-row]')).toBeHidden();
-    await info.click();
     await pickCsv(page, 'motor.csv', entry100Metadata());
     await setCondition(page, 'entry-group', 'csv:rpm');
     await info.click();
@@ -284,14 +280,13 @@ test('Enter on the entry table compares the slotted files in the track view: ove
     await expect(page.locator('#entry-screen')).toHaveClass(/is-max/);
     await expect(page.locator('.entry-badge.entry-slot-1')).toHaveCount(1);
     await expect(page.locator('.entry-badge.entry-slot-2')).toHaveCount(1);
-    // A row's slot menu makes it the base (0), as 1–3 slot theirs; chosen again, the base is the group median again.
+    // The field over the list makes a recording the base; its first choice makes it the group median again.
     const otherKey = (await page.locator('[data-entry-rows] tr.entry-row').nth(2).getAttribute('data-key'))!;
     const other = page.locator(`[data-entry-rows] tr.entry-row[data-key="${otherKey}"]`);
     const otherName = otherKey.replace(/#ch\d+$/, '').split('/').pop()!;
     const slotZero = async (): Promise<void> => {
-        await other.hover();
-        await other.locator('[data-action="entry-row-slotmenu"]').click();
-        await page.locator('[data-action="entry-row-slot"][data-slot="0"]').click();
+        await other.scrollIntoViewIfNeeded();
+        await page.locator('[data-action="entry-base"]').selectOption(await other.locator('.entry-badge.entry-slot-0').count() ? 'auto' : `row:${otherKey}`);
     };
     await slotZero();
     await expect(other.locator('.entry-badge.entry-slot-0')).toHaveCount(1);
@@ -327,7 +322,7 @@ test('the comparison shows a step\'s bands as bars, and hides the lanes\' own co
     await page.locator('[data-entry-fpop] [data-action="entry-fsort"][data-descending="true"]').click();
     await expect(page.locator('th[data-column="name"]')).toHaveClass(/is-sorted/);
     expect(await page.locator('.entry-table-wrap').evaluate(wrap => wrap.scrollWidth - wrap.clientWidth)).toBeLessThanOrEqual(0);
-    // A row's ☐ shows its file as a track; its ▶, there on every row, only plays it.
+    // A row's ＋ compares its file; its ▶, there on every row, only plays it.
     const row = page.locator('[data-entry-rows] tr.entry-row:not(.is-focused)').nth(3);
     const rowPath = (await row.getAttribute('data-file-path'))!;
     await expect(row.locator('[data-action="entry-row-play"]')).toBeVisible();
@@ -496,7 +491,8 @@ test('a row\'s slot menu puts its file\'s ch1 in Base and ch2 in Compare 1 in on
     await openEntry(page, scanned!, {});
     const first = page.locator('[data-entry-rows] tr.entry-row').first();
     const filePath = (await first.getAttribute('data-file-path'))!;
-    await first.hover();
+    // Pressed, the row is compared: its role's badge opens the menu.
+    await first.locator('.entry-nm').click();
     await first.locator('[data-action="entry-row-slotmenu"]').click();
     await page.locator('[data-action="entry-row-slot-pair"]').click();
     const row = (ch: number) => page.locator(`[data-entry-rows] tr.entry-row[data-key="${filePath}#ch${ch}"]`);
@@ -1678,7 +1674,7 @@ test('while the recordings chosen are still being read, the comparison and the t
     await expect(message).toHaveText(reading);
     await expect(message).not.toContainText(STR.stepNotDrawable.split('{frame}')[0].trim());
     await expect(root).toHaveAttribute('data-reading', '0/2');
-    // Nothing is to be chosen: the headline does not ask for recordings, and the tracks' empty text does not say to click ☐.
+    // Nothing is to be chosen: the headline does not ask for recordings, and the tracks' empty text does not say to press one.
     await expect(root.locator('[data-stage-headline]')).not.toHaveText(STR.stageChooseRoles);
     await expect(page.locator('#empty-state p')).toHaveText(reading);
     // Once the tracks are in, the comparison asks for its pictures and no longer says it is reading.

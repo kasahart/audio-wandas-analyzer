@@ -15,7 +15,7 @@
  */
 import type { ExportedFile } from '../common/hostMessaging';
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
-import { roleSlot } from '../common/entrySlots';
+import { roleOfLine, roleSlot, slotOfLine, slotShowing } from '../common/entrySlots';
 import type { ComparisonState } from '../../state/comparison';
 import { LARGE_BASE, LARGE_BASE_S } from '../common/unaskedLimit';
 import { offsetText, secondsSpanText } from '../../../shared/utils/numberText';
@@ -245,7 +245,7 @@ export interface TrackStageMode {
     attach(surface: HTMLElement): void;
     /** Takes off its key context, its plots' gestures and its step bar's keys (the clean-up promise of keyRouter and attachPlotInteraction). */
     dispose(): void;
-    /** The track's role: 0 the base, 1–3 a slot; undefined for a track not slotted. */
+    /** The track's role: 0 the base, 1–3 a numbered slot; undefined for a track not slotted. */
     role(filePath: string): number | undefined;
     /** Shows the comparison of the slot (1–3) that holds a recording, as a tap on its number does; a recording in none of them changes nothing. */
     showCompared(filePath: string, line?: string): void;
@@ -682,14 +682,12 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             return true;
         },
     });
-    /** A line's slot: the slot that holds its row (#1027; a file of one channel's row is its path). */
-    function role(line: string): number | undefined {
-        const at = comparison.slots().indexOf(line);
-        return at >= 0 ? at : undefined;
-    }
+    /** A line's slot (#1027: a file of one channel's row is its path), and its role: 0 the base, 1–3 as numbered. */
+    const slotOf = (line: string): number | undefined => slotOfLine(comparison.slots(), line);
+    function role(line: string): number | undefined { return roleOfLine(comparison.slots(), line); }
     /** 「この録音と重ねる」: the recording is compared, from its own slot, `slot`'s, or the first free one. */
     function layOver(path: string, slot?: number): void {
-        const own = role(path);
+        const own = slotOf(path);
         const at = own ?? slot ?? [1, 2, 3].find(item => !comparison.slots()[item]);
         if (!at) return;
         if (own === undefined) deps.setRole?.(path, at);
@@ -1130,7 +1128,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const screen = overlayScreen;
         const { tracks, comparePath, allowed } = at;
         const others = tracks.filter(track => track.key !== comparePath && !allowed.includes(track.key));
-        const slotted = others.filter(track => role(track.key) !== undefined).sort((a, b) => (role(a.key) ?? 0) - (role(b.key) ?? 0));
+        const slotted = others.filter(track => slotOf(track.key) !== undefined).sort((a, b) => (slotOf(a.key) ?? 0) - (slotOf(b.key) ?? 0));
         const compared = !!comparePath && !allowed.includes(comparePath);
         // Sounds have a Δ against one recording only (no median is taken of them).
         const canDiff = !at.images && !at.apart && !at.events && compared && allowed.length > 0 && (!at.signals || allowed.length + at.unreadable.length === 1);
@@ -1158,7 +1156,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             deltaSaid: said,
             ...(at.spread ? { spread: at.spread.shown, ...(at.spread.bandOf ? { bandOf: at.spread.bandOf } : {}) } : {}),
             // The Δ is of the compared recording, which is not always slot 1's (a tapped or held key, an empty slot 1).
-            ...(comparePath && role(comparePath) ? { comparedSlot: role(comparePath) } : {}),
+            ...(comparePath && slotOf(comparePath) ? { comparedSlot: role(comparePath) ?? null } : {}),
             ...(at.signals ? { signals: true } : {}),
             ...(at.images ? { images: true } : {}),
             ...(at.apart ? { apart: tracks.map(track => track.key) } : {}),
@@ -1225,7 +1223,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 const namedOnFigure = (path: string, slot: number | undefined): ReturnType<typeof named> => { const name = named(path, slot); const said = word(path); return said ? { ...name, label: `${name.label}${said}` } : name; };
                 const group = !!comparePath && (comparison.groupBase() || !comparison.slots()[0]);
                 const moved = group ? allowed.filter(path => offsetOf(path)).length : 0;
-                const items = overlayLegendItems({ comparePath, referencePath: at.referencePath, role, named: namedOnFigure, strings }, others, {
+                const items = overlayLegendItems({ comparePath, referencePath: at.referencePath, role, slot: slotOf, comparedColour: trackOf(comparePath ?? '')?.color, named: namedOnFigure, strings }, others, {
                     title: comparePath ? baseTitle : '',
                     group,
                     // Its role chip says "Base": the heading's own "Base · " is not said twice.
@@ -1247,7 +1245,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // (Played by its file, every channel of it: a base that is no track, or another channel of the compared file, has no sound of its own.)
             const heard = !!basePath && !!comparePath && !!trackOf(basePath) && fileOfKey(basePath) !== fileOfKey(comparePath);
             conclusion.of(said && comparePath ? {
-                compared: { name: named(comparePath, role(comparePath)).label, slot: role(comparePath) ?? 1 },
+                compared: { name: named(comparePath, role(comparePath)).label, slot: slotOf(comparePath) ?? 1, colour: colorOf(role, comparePath, trackOf(comparePath)?.color ?? ROLE_COLORS[1]) },
                 base: { name: basePath ? named(basePath, role(basePath)).label : at.spread?.bandOf === 'interval' ? strings.stageConclusionGroupMean : strings.stageConclusionGroup, heard },
                 step: at.step ? stepChipLabel(at.step, strings, region) : '',
                 region: region ? `${strings.stepRegion} ${secondsSpanText(region.start, region.end)}` : null,
@@ -1284,7 +1282,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             fade: { compare: paint.keyOf(comparePath), base: [paint.keyOf(one)] },
             waiting: before => waitingText(strings, before, [one, comparePath].filter(path => source.result(pictured(path), path) === undefined).length, 2),
         }, unlike, missing: {
-            recordings: outside.map(path => ({ path, name: paint.beside(path), slotted: role(path) !== undefined })),
+            recordings: outside.map(path => ({ path, name: paint.beside(path), slotted: slotOf(path) !== undefined })),
             full: [1, 2, 3].every(slot => slots[slot]) ? [1, 2, 3].map(slot => ({ slot, name: deps.rowInfo?.(slots[slot] ?? '')?.label ?? baseName(fileOfKey(slots[slot] ?? '')) })) : [],
         } });
     }
@@ -1297,9 +1295,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // A file's role, for its track beside the comparison: as its role chip reads it (compare slots before the base).
         role: filePath => roleSlot(comparison.slots(), filePath),
         showCompared(filePath, line) {
-            const slots = comparison.slots(), holds = (at: number): boolean => { const own = slots[at]; return !!own && fileOfKey(own) === filePath; };
-            // (Two channels of one recording in two slots: the row asked for, else the one compared now.)
-            const slot = [1, 2, 3].find(at => !!line && slots[at] === line && holds(at)) ?? [comparison.compared(), 1, 2, 3].find(at => at > 0 && holds(at));
+            const slot = slotShowing(comparison.slots(), filePath, line, comparison.compared());
             if (slot === undefined || slot === comparison.compared()) return;
             comparison.setCompared(slot);
             if (state.on) deps.rerender();

@@ -1,3 +1,4 @@
+import { roleName } from '../../../shared/gui/roleNames';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { formatClockTime } from '../../../shared/utils/format';
 import { graphemes } from '../../../shared/utils/graphemes';
@@ -85,11 +86,6 @@ type BottomStrings = Pick<UiStrings, 'bottomControlsLabel' | 'playBarPlay' | 'pl
     | 'playbackDisplayTitle' | 'chipRegion' | 'chipEvent' | 'chipBand' | 'chipRegionWhole' | 'chipBandWhole' | 'chipBandMaking' | 'hintChipRegion' | 'hintChipBand' | 'hintPlayBarAt'>;
 
 const fill = (text: string, values: Record<string, string>): string => text.replace(/\{(\w+)\}/gu, (whole, key: string) => values[key] ?? whole);
-
-/** A role's own name: the base, or the compared recording of its number. */
-export function roleName(slot: number, strings: Pick<UiStrings, 'entryBase' | 'dsSlotCompare'>): string {
-    return slot === 0 ? strings.entryBase : strings.dsSlotCompare.replace('{n}', String(slot));
-}
 
 /** A recording's name in two parts: the end that tells it from the others (kept whole) and the head before it (cut first). */
 export function roleNameParts(name: string, others: readonly string[]): { head: string; tail: string } {

@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { bottomControlsHtml, createBottomControls, roleName, roleNameParts, typedStretch, type BottomControlsAction, type BottomControlsState } from '../webview/runtime/common/bottomControls';
+import { roleName } from '../shared/gui/roleNames';
+import { bottomControlsHtml, createBottomControls, roleNameParts, typedStretch, type BottomControlsAction, type BottomControlsState } from '../webview/runtime/common/bottomControls';
 import { keyRouterFor } from '../webview/shell/keyRouter';
 
 const STR = getStrings('en');
@@ -42,6 +43,7 @@ test('the bar says how it plays in words, in both languages, and holds the four 
     assert.deepEqual([...p.controls.element.querySelectorAll('[data-action="role-chip"] > b')].map(mark => mark.textContent), ['0', '1', '2', '3']);
     assert.equal(roleName(0, STR), 'Base');
     assert.equal(roleName(2, STR), 'Compare 2');
+    assert.equal(roleName(4, STR), 'Compare', 'from the fourth compared on, no number (docs/display-rules/R05.md)');
 });
 
 test('the bar stands right above the footer as a toolbar, and is not shown while there is no recording', () => {

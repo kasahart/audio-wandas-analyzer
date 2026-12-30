@@ -234,6 +234,10 @@ test('a selection the compared recording does not reach is read in the next reco
 test('in Compare, colour is the role\'s: a recording without one has its own colour, its name in the legend', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const compared = await comparedTrack(page);
+    // The role of the other taken off by its track's menu, the track stays.
+    const otherChip = page.locator(`.track-header details.role-chip:not([data-file-path="${compared}"])`);
+    await otherChip.locator('summary').click();
+    await otherChip.locator('[data-action="track-role-set"][data-slot=""]').click();
     await showView(page, 'compare');
     await answer(page);
     const legend = page.locator('[data-stage-legend]');

@@ -120,7 +120,7 @@ function recipeFile(name: string, { recipes, runSuffix }: ManifestFiles): Record
 
 /** wavegaze-compare.json's object, its keys in one order: one comparison writes the same but for `createdAt`. `chain`: the steps as the folder's Recipe has them. */
 export function compareManifest(input: ReportInput, manifest: ManifestInput, chain: RecipeDocument | null, files: ManifestFiles): Record<string, unknown> {
-    const first = [1, 2, 3].map(slot => input.slots[slot]).find((line): line is string => !!line);
+    const first = input.slots.slice(1).find((line): line is string => !!line);
     const base = first ? input.row(first).base : null, lines = linesOf(input, manifest, base?.kind === 'group');
     const versions = [...new Set(lines.flatMap(item => item.answer?.wandasVersion ?? []))];
     return {

@@ -90,11 +90,11 @@ export function chosenStage(recipe: RecipeDocument, limits: StepLimits, stage: s
     return stage && steps.some(step => step.id === stage) ? stage : steps.at(-1)?.id ?? INPUT_STAGE;
 }
 
-/** The compared file: the slot held or tapped, else the first slot among the tracks. */
+/** The compared line: the slot held or tapped, else the first compared among the tracks. */
 export function comparedPath(slots: readonly (string | null)[], trackPaths: readonly string[], held: number | null, compared: number): string | null {
     const present = (slot: number): boolean => !!slots[slot] && trackPaths.includes(slots[slot]);
-    const slot = held !== null && present(held) ? held : present(compared) ? compared : [1, 2, 3].find(present);
-    return slot === undefined ? null : slots[slot] ?? null;
+    const slot = held !== null && present(held) ? held : present(compared) ? compared : slots.findIndex((_, at) => at > 0 && present(at));
+    return slots[slot] ?? null;
 }
 
 /** The Recipe a picture is scanned with: the run Recipe, with a get_channel step for one channel and the start of a sharpness trimmed. `editor` is the bar's. */

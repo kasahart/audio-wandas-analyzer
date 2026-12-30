@@ -1,0 +1,113 @@
+/**
+ * What the entry table compares, as it is chosen there: a recording pressed is the compared one, ＋ adds one more, ×
+ * takes it off, and one of them is the base (docs/design-spec.md D11). The slots themselves are held in
+ * state/comparison.ts; the tracks follow them here.
+ */
+import { fileOfKey, type DatasetRow } from '../../../shared/dataset/datasetTable';
+import type { ComparisonState, Slots } from '../../state/comparison';
+import { addedSlot, slotFiles, slotsOfFile, trackChanges, withSlot } from '../common/entrySlots';
+import { rowTaken } from './entryTableHtml';
+
+export interface EntryComparedDeps {
+    comparison: Pick<ComparisonState, 'slots' | 'setSlots' | 'compared' | 'setCompared'>;
+    saveSlots(slots: Slots): void;
+    /** The files shown as tracks now, and what shows or takes off some. */
+    shownFiles(): ReadonlySet<string>;
+    setShown(filePaths: readonly string[], shown: boolean): void;
+    /** A listed row that can be compared: null for none, or while the table shows another list. */
+    rowOf(key: string | null): DatasetRow | null;
+    /** The slots or the one compared now changed: the table and the comparison are drawn again. */
+    changed(): void;
+}
+
+/** ↑ ↓ ← → go through rows quickly: the one they stop on is compared, not each on the way. */
+const KEY_SETTLE_MS = 150;
+
+export function createEntryCompared(deps: EntryComparedDeps) {
+    const { comparison } = deps, { slots } = comparison;
+    let settling: { timer: ReturnType<typeof setTimeout>; run(): void } | null = null;
+    /** Going through recordings, each takes the place of the one before: the place, the one there at the start, the last. */
+    let passing: { slot: number; from: string | null; last: string } | null = null;
+    /**
+     * New slots, kept for the next session; with `follow`, the tracks follow them: a slotted file is shown, a file
+     * that leaves every slot leaves the tracks. The comparison open follows, and stays open.
+     */
+    function set(next: Slots, follow = false): void {
+        const before = slotFiles(slots());
+        comparison.setSlots(next);
+        deps.saveSlots([...slots()]);
+        if (follow) {
+            const { show, hide } = trackChanges(before, slotFiles(slots()));
+            if (show.length) deps.setShown(show, true);
+            if (hide.length) deps.setShown(hide, false);
+        }
+        deps.changed();
+    }
+    /**
+     * A recording pressed becomes the compared one: in the place of the one compared now, which leaves; any others stay.
+     * One that is among them already is the one compared now, and none leaves. The base stays the base. `any`: any row
+     * of its recording will do (a tile stands for all of them). `byKeys`: ↑ or ↓ came to rest on it.
+     */
+    function press(key: string | null, any = false, byKeys = false): void {
+        const row = deps.rowOf(key);
+        if (!row) return;
+        const same = (own: string | null): boolean => own === row.key || (any && own !== null && fileOfKey(own) === row.filePath);
+        const at = slots().findIndex((own, slot) => slot > 0 && same(own));
+        if (at > 0) { comparison.setCompared(at); deps.changed(); return; }
+        if (same(slots()[0])) return;
+        const slot = slots()[comparison.compared()] ? comparison.compared() : addedSlot(slots()), before = slots()[slot] ?? null;
+        const from = passing?.slot === slot && passing.last === before ? passing.from ?? (byKeys ? null : before) : before;
+        passing = { slot, from, last: row.key };
+        set(withSlot(slots(), slot, row.key), true);
+    }
+    /**
+     * A recording put in a slot by its number (none: taken out). The one just gone to by ↓ or a press leaves the place it
+     * had there to the one there before: 1, ↓, 2 is two recordings compared, however long ↓ took.
+     */
+    function put(slot: number, key: string | null, follow: boolean): void {
+        const next = [...withSlot(slots(), slot, key)], from = passing;
+        if (key && slot >= 0 && from?.from && from.last === key && from.slot !== slot && slots()[from.slot] === key && !next.includes(from.from)) next[from.slot] = from.from;
+        passing = null;
+        set(next, follow);
+    }
+    /** Its number pressed on one that has it already: it was not only passed by. */
+    function pin(): void { passing = null; }
+    function cancel(): void {
+        if (settling) clearTimeout(settling.timer);
+        settling = null;
+    }
+    return {
+        set, put, press, pin, cancel,
+        /** ＋ or ×: the row is one more of what is compared, or no longer one. */
+        toggle(key: string): void {
+            const row = deps.rowOf(key);
+            if (!row) return;
+            if (!rowTaken(row, slots(), deps.shownFiles().has(row.filePath))) set(withSlot(slots(), addedSlot(slots()), key), true);
+            // (The last slot a recording leaves takes its track off; a track in no slot is only taken off.)
+            else if (slots().includes(key)) set(withSlot(slots(), -1, key), true);
+            else deps.setShown([row.filePath], false);
+        },
+        /** One more of each of these files, by the first of its rows. */
+        addAll(filePaths: readonly string[], rows: readonly DatasetRow[]): void {
+            const next = [...slots()], wanted = new Set(filePaths);
+            for (const row of rows) if (wanted.delete(row.filePath) && !slotsOfFile(next, row.filePath).length) next[addedSlot(next)] = row.key;
+            set(next, true);
+        },
+        /** A recording becomes the base; one compared changes places with the base recording there was. */
+        makeBase(key: string): void {
+            const [before] = slots();
+            set(slots().map((own, slot) => (slot === 0 ? key : own === key ? before : own)), true);
+        },
+        /** `run` (which compares the row the keys are on) once the keys have stopped. */
+        settle(run: () => void): void {
+            cancel();
+            settling = { run, timer: setTimeout(() => { settling = null; run(); }, KEY_SETTLE_MS) };
+        },
+        /** Not waiting for it. */
+        settleNow(): void {
+            const waiting = settling;
+            cancel();
+            waiting?.run();
+        },
+    };
+}

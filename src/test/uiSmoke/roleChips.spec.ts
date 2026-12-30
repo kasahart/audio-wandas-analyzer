@@ -17,8 +17,8 @@ const posted = (page: Page): Promise<Posted[]> => page.evaluate(() => (window as
 /** The file in a slot, as the table's rows say it (its row's badge). */
 const slotText = (page: Page, slot: number) => page.locator('[data-entry-rows] tr.entry-row').filter({ has: page.locator(`.entry-badge.entry-slot-${slot}`) }).first();
 
-/** Shows two of the table's rows as tracks with ☐, as a host answers: the lanes are there, no role yet. */
-async function twoTracks(page: Page): Promise<string[]> {
+/** Shows two of the table's rows as tracks with ＋ (Compare 1 and 2), as a host answers; `roles` false: neither has a role then. */
+async function twoTracks(page: Page, roles = false): Promise<string[]> {
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe, docked: true });
     const rows = page.locator('[data-entry-rows] tr.entry-row');
@@ -32,6 +32,12 @@ async function twoTracks(page: Page): Promise<string[]> {
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
     })) } })), paths);
     await expect(page.locator('.track-row')).toHaveCount(2);
+    // Taken off by its track's own menu, a role leaves the track there.
+    if (!roles) for (const filePath of paths) {
+        await chipOf(page, filePath).locator('summary').click();
+        await chipOf(page, filePath).locator('[data-action="track-role-set"][data-slot=""]').click();
+        await expect(page.locator(`[data-entry-rows] tr.entry-row[data-file-path="${filePath}"] .entry-badge`)).toHaveCount(0);
+    }
     return paths;
 }
 const chipOf = (page: Page, filePath: string) => page.locator(`.track-header details.role-chip[data-file-path="${filePath}"]`);

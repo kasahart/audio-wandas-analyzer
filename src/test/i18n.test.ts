@@ -85,11 +85,11 @@ test('no error is thrown in Japanese outside strings.ts: an English page would s
     assert.deepEqual(found, [], 'Rule: what the page says is in its language. Fix: throw a code and word it in src/shared/i18n/strings.ts (as csvDiagnostics.ts CsvFaultError)');
 });
 
-test('the folder-opened message names the button a row really has to show its file as a track: ☐, not ＋ (#843)', () => {
+test('the folder-opened message names what a row really has to compare its recording: a press, and ＋ for one more (#843)', () => {
     for (const locale of ['en', 'ja'] as const) {
         const text = getStrings(locale).browserFolderOpened;
-        assert.ok(text.includes('☐'), `${locale}: ${text}`);
-        assert.ok(!text.includes('＋'), `${locale}: ${text}`);
+        assert.ok(text.includes('＋'), `${locale}: ${text}`);
+        assert.ok(!text.includes('☐'), `${locale}: ${text}`);
     }
 });
 

@@ -964,7 +964,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const on = tile.row.key === picked;
             tile.element.classList.toggle('is-picked', on);
             tile.element.setAttribute('aria-selected', String(on));
-            // A tile's ☑, role and ▶ lie under its name, as they lead it in the table: the table's own row buttons (written
+            // A tile's ＋ or ×, role and ▶ lie under its name, as they lead it in the table: the table's own row buttons (written
             // only when they change, so a button that has the focus keeps it).
             const tools = tile.element.querySelector<HTMLElement>('[data-tile-tools]');
             const markup = deps.tools(tile.row.key);

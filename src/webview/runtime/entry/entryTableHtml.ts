@@ -11,6 +11,8 @@ import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
 import { uiNumber } from '../../../shared/utils/format';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hoverHintAttr, titledHintAttr as hintAttr } from '../common/hintFooter';
+import { hasNumber, roleName } from '../../../shared/gui/roleNames';
+import { slotsOfFile } from '../common/entrySlots';
 import { cutBadgeHtml } from '../common/cutBadge';
 import { withMinus } from '../../../shared/utils/numberText';
 import { summarizeAudioCandidates } from '../../../shared/dataset/asdData';
@@ -37,14 +39,17 @@ export interface DatasetScreenView {
     columns: { name: DatasetColumn; ch: DatasetColumn; info: ReadonlyArray<DatasetColumn & { id: InfoId }>; group?: DatasetColumn; value?: DatasetColumn };
     filters: readonly DatasetFilter[];
     sort: { column: SortColumn; descending: boolean };
-    /** Row keys in slots 0–3. */
+    /** Row keys in the slots (0 the base, the rest compared), and the one compared now. */
     slots: readonly (string | null)[];
+    current?: string | null;
+    /** The colour a compared recording without a number is drawn in. */
+    colour?(filePath: string): string | undefined;
     focused: string | null;
     playing: string | null;
     memo: ReadonlyMap<string, string>;
-    /** Files shown as tracks in the track view: ☑ in the first column and a bold name. */
+    /** Files shown as tracks in the track view: × in the first column and a bold name. */
     shown?: ReadonlySet<string>;
-    /** The head's ⊟ takes the listed files off: showing the rest was just tried and they did not all come (the browser's limit). */
+    /** The head's × takes the listed files off: showing the rest was just tried and they did not all come (the browser's limit). */
     tracksAllOff?: boolean;
     mode: 'all' | 'unmatched' | 'excluded';
     unmatched: readonly Unmatched[];
@@ -84,7 +89,6 @@ export function entryScreenHtml(strings: EntryStrings): string {
             <label class="entry-cond entry-pick" data-cond="value" data-for="table tiles distribution" data-keep="80"><span class="entry-cond-name">${escapeHtml(strings.dsValue)}</span> <select data-action="entry-value" aria-label="${escapeHtml(strings.dsValue)}"></select></label>
             <label class="entry-cond entry-pick" data-cond="sort" data-for="table tiles" data-keep="70"><span class="entry-cond-name">${escapeHtml(strings.condSort)}</span> <select data-action="entry-sort" aria-label="${escapeHtml(strings.condSort)}"></select></label>
             <label class="entry-cond entry-pick" data-cond="group" data-for="table tiles distribution" data-keep="60"><span class="entry-cond-name">${escapeHtml(strings.dsGroup)}</span> <select data-action="entry-group" aria-label="${escapeHtml(strings.dsGroup)}"></select></label>
-            <label class="entry-cond entry-pick" data-cond="base" data-for="table tiles distribution" data-keep="40" data-entry-base-pick hidden><span class="entry-cond-name">${escapeHtml(strings.entryBase)}</span> <select data-action="entry-base" aria-label="${escapeHtml(strings.entryBase)}"></select></label>
             <span class="entry-cond" data-cond="tile-size" data-for="tiles" data-keep="55" data-tiles-sizes hidden><span class="entry-cond-name">${escapeHtml(strings.condTileSize)}</span> <span class="entry-view-switch entry-tiles-sizes" role="group" aria-label="${escapeHtml(strings.tilesSizes)}">${([['small', strings.tilesSizeSmall, strings.tilesSizeSmallName], ['medium', strings.tilesSizeMedium, strings.tilesSizeMediumName], ['large', strings.tilesSizeLarge, strings.tilesSizeLargeName]] as const).map(([size, mark, name]) => `<button type="button" data-action="entry-tiles-size" data-size="${size}" aria-pressed="${size === 'medium'}" aria-label="${escapeHtml(name)}"${hintAttr(name)}>${escapeHtml(mark)}</button>`).join('')}</span></span>
             <span class="entry-cond entry-tiles-ranges" data-cond="tile-ranges" data-for="tiles" data-keep="50" data-tiles-ranges hidden><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="x"></button><button type="button" class="entry-tiles-range" data-action="entry-tiles-range" data-axis="y"></button></span>
             <button type="button" class="entry-cond" data-cond="frequency" data-for="tiles" data-keep="49" data-action="frequency-scale" data-frequency-scale="linear"${hintAttr(strings.hintFrequencyScale)}>${escapeHtml(strings.btnFrequencyLinear)}</button>
@@ -124,6 +128,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
         <div class="entry-trend-far" data-trend-far hidden></div>
     </div>
     <div class="entry-none" data-entry-none role="status" hidden><span>${escapeHtml(strings.dsNoneLeft)}</span><button type="button" class="tb-btn" data-action="entry-filters-clear"${hintAttr(strings.hintFiltersClear)}>${escapeHtml(strings.dsFiltersClear)}</button></div>
+    <label class="entry-base-row" data-entry-base-pick${hintAttr(strings.hintBasePick)}><span class="entry-badge entry-slot-0">${escapeHtml(strings.entryBase)}</span> <select data-action="entry-base" aria-label="${escapeHtml(strings.entryBase)}"></select></label>
     <div class="entry-body">
         <div class="entry-main">
             <div class="entry-view-row" data-entry-view-row>
@@ -170,13 +175,13 @@ export function valueOptionsHtml(options: ReadonlyArray<{ id: ValueId; label: st
     return options.map(option => `<option value="${escapeHtml(option.id)}"${option.id === chosen ? ' selected' : ''}>${escapeHtml(option.label)}</option>`).join('');
 }
 
-/** The distribution's legend: the slots holding a recording, each a line in its role's colour. */
-export function distributionLegendHtml(slots: readonly (string | null)[], strings: Pick<UiStrings, 'entryBase' | 'dsSlotCompare'>): string {
-    const swatch = (slot: number): string => `<span class="entry-dist-swatch slot-${slot}"></span>`;
-    return [
-        slots[0] ? `${swatch(0)}${escapeHtml(strings.entryBase)}` : '',
-        ...[1, 2, 3].filter(slot => slots[slot]).map(slot => `${swatch(slot)}${escapeHtml(strings.dsSlotCompare.replace('{n}', String(slot)))}`),
-    ].filter(Boolean).map(item => `<span class="entry-dist-key">${item}</span>`).join('');
+/** The distribution's legend: the slots holding a recording, each a line in its colour; one without a number by its name. */
+export function distributionLegendHtml(slots: readonly (string | null)[], line: (key: string) => { name: string; colour?: string }, strings: Pick<UiStrings, 'entryBase' | 'dsSlotCompare'>): string {
+    return slots.flatMap((key, slot) => {
+        if (!key) return [];
+        const { name, colour } = line(key), own = hasNumber(slot) ? '' : ` style="border-left-color:${escapeHtml(colour ?? 'currentColor')}"`;
+        return [`<span class="entry-dist-key"><span class="entry-dist-swatch slot-${slot}"${own}></span>${escapeHtml(hasNumber(slot) ? roleName(slot, strings) : name)}</span>`];
+    }).join('');
 }
 
 /** A file's information as its cell writes it: its length in seconds, its sample rate in Hz, whether it is calibrated; — where not known. */
@@ -267,7 +272,7 @@ export function datasetHeadHtml(view: DatasetScreenView, strings: EntryStrings):
     return `<tr>${trackHeadHtml(view, strings)}${pictures}${head('name', view.columns.name, count)}${head('ch', view.columns.ch)}${view.columns.info.map(column => head(column.id, column)).join('')}${view.columns.group ? head('group', view.columns.group) : ''}${view.columns.value ? head('value', view.columns.value) : ''}<th></th></tr>`;
 }
 
-/** The ☐/⊟/☑ over the marks: none, some or all of the listed files on a track; a click shows them all, or takes them all off. */
+/** The ＋/× over the marks: ＋ while a listed file is not compared (a click adds them all), × once all are (it takes them all off). */
 function trackHeadHtml(view: DatasetScreenView, strings: EntryStrings): string {
     const files = new Set(view.rows.map(row => row.filePath));
     if (view.mode !== 'all' || !files.size) return '<th class="entry-mark"></th>';
@@ -276,7 +281,7 @@ function trackHeadHtml(view: DatasetScreenView, strings: EntryStrings): string {
     const label = state === 'all' || (state === 'some' && view.tracksAllOff) ? strings.dsTracksNone.replace('{n}', uiNumber(files.size, strings.uiLocale))
         : state === 'some' ? strings.dsTracksRest.replace('{n}', uiNumber(files.size - on, strings.uiLocale))
             : strings.dsTracksAll.replace('{n}', uiNumber(files.size, strings.uiLocale));
-    return `<th class="entry-mark is-${state}"><button type="button" class="entry-mark-all" data-action="entry-tracks-all" aria-pressed="${state === 'all' ? 'true' : state === 'some' ? 'mixed' : 'false'}" aria-label="${escapeHtml(label)}"${hintAttr(label)}>${state === 'all' ? '☑' : state === 'some' ? '⊟' : '☐'}</button></th>`;
+    return `<th class="entry-mark is-${state}"><button type="button" class="entry-mark-all" data-action="entry-tracks-all" aria-pressed="${state === 'all' ? 'true' : state === 'some' ? 'mixed' : 'false'}" aria-label="${escapeHtml(label)}"${hintAttr(label)}>${state === 'all' || (state === 'some' && view.tracksAllOff) ? '×' : '＋'}</button></th>`;
 }
 
 /** A CSV number as the table shows it: as written, to six significant figures; — for a blank. */
@@ -311,23 +316,32 @@ export function nameHtml(name: string, title: string, shared = 0): string {
 }
 
 /**
- * What a recording's name is led by, in this order wherever a recording is named: (☑, the table's first column,) its
- * role and ▶. Always in sight: which recordings are drawn, which are compared and what plays is read down the rows.
+ * What a recording's name is led by, in this order wherever a recording is named: (＋ or ×, the table's first column,) its
+ * role once it is compared, and ▶. Always in sight: which recordings are drawn, which are compared and what plays is read down the rows.
  * `at`: whether Tab stops on them (the picked recording's alone, so a long list is one stop and not three a row).
  */
-export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' | 'playing' | 'slots'>, at: boolean, strings: EntryStrings): string {
+export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' | 'playing' | 'slots' | 'colour'>, at: boolean, strings: EntryStrings): string {
     if (view.mode === 'excluded') return '';
     const key = escapeHtml(row.key);
     const playing = view.playing === row.filePath;
     const slot = view.slots.indexOf(row.key);
     const playHint = playing ? strings.hintRowStop : strings.hintRowPlay, tab = at ? '' : ' tabindex="-1"';
-    return `<span class="entry-lead"><button type="button" class="entry-rbtn entry-rbtn-slot${slot >= 0 ? ` is-on slot-${slot}` : ''}" data-action="entry-row-slotmenu" data-key="${key}"${tab} aria-haspopup="menu" aria-label="${escapeHtml(slot >= 0 ? `${slot} · ${strings.dsRowSlot}` : strings.dsRowSlot)}"${hintAttr(strings.dsRowSlot)}>${slot >= 0 ? `<span class="entry-badge entry-slot-${slot}">${slot}</span>` : '＋'}</button>`
+    // (One without a number has its line's colour alone.)
+    const colour = slot >= 0 && !hasNumber(slot) ? view.colour?.(row.filePath) : undefined;
+    const badge = `<span class="entry-badge entry-slot-${hasNumber(slot) ? slot : 'more'}"${colour ? ` style="background:${escapeHtml(colour)}"` : ''}>${hasNumber(slot) ? slot : ''}</span>`;
+    return `<span class="entry-lead">${slot < 0 ? '<span class="entry-role-room"></span>' : `<button type="button" class="entry-rbtn entry-rbtn-slot is-on slot-${slot}" data-action="entry-row-slotmenu" data-key="${key}"${tab} aria-haspopup="menu" aria-label="${escapeHtml(`${roleName(slot, strings)} · ${strings.dsRowSlot}`)}"${hintAttr(strings.dsRowSlot)}>${badge}</button>`}`
         + `<button type="button" class="entry-rbtn entry-rbtn-play${playing ? ' is-on' : ''}" data-action="entry-row-play" data-key="${key}"${tab} aria-pressed="${playing}" aria-label="${escapeHtml(`${playHint}: ${rowTitle(row)}`)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button></span>`;
 }
 
-/** The ☑ of a recording outside the table (a tile): the table's own is its row's first cell. */
+/**
+ * Whether a row is among what is compared (its ＋ is then ×): it holds a slot, or its file is a track with none of its
+ * rows in one (drawn beside the compared ones, in its own colour).
+ */
+export const rowTaken = (row: DatasetRow, slots: readonly (string | null)[], onTrack: boolean): boolean => slots.includes(row.key) || (onTrack && !slotsOfFile(slots, row.filePath).length);
+
+/** The ＋ or × of a recording outside the table (a tile): the table's own is its row's first cell. */
 export function markHtml(row: DatasetRow, shown: boolean, strings: EntryStrings): string {
-    return `<button type="button" class="entry-rbtn entry-rbtn-mark${shown ? ' is-on' : ''}" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" aria-checked="${shown}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}"${hintAttr(strings.dsTrackMark)}>${shown ? '☑' : '☐'}</button>`;
+    return `<button type="button" class="entry-rbtn entry-rbtn-mark${shown ? ' is-on' : ''}" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" aria-checked="${shown}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}"${hintAttr(strings.dsTrackMark)}>${shown ? '×' : '＋'}</button>`;
 }
 
 /** A row's tools right after its name: ✎, 外す; a memo that is there always shows. */
@@ -348,15 +362,16 @@ export function datasetRowsHtml(view: DatasetScreenView, first: number, last: nu
         const row = line;
         const classes = ['entry-row'];
         if (row.key === view.focused) classes.push('is-focused');
-        const shown = !!view.shown?.has(row.filePath);
-        if (shown) classes.push('is-shown');
+        const taken = rowTaken(row, view.slots, !!view.shown?.has(row.filePath)), current = row.key === view.current;
+        if (taken) classes.push('is-shown');
+        if (current) classes.push('is-compared');
         if (view.mode === 'excluded') classes.push('is-excluded');
         const info = view.columns.info.map(column => `<td class="${column.numeric ? 'entry-num ' : ''}entry-col-info">${escapeHtml(infoCell(row, column.id))}</td>`).join('');
         const group = view.columns.group ? `<td class="entry-col-group" title="${escapeHtml(groupOf(row, view.group))}">${escapeHtml(middleEllipsis(groupOf(row, view.group), 16) || '—')}</td>` : '';
-        return `<tr class="${classes.join(' ')}" data-key="${escapeHtml(row.key)}" data-file-path="${escapeHtml(row.filePath)}" aria-selected="${row.key === view.focused}">`
-            // ☑ on a track, ☐ not (not ●, a step's output): a click, T, or Enter / Space on it shows or takes off its track.
+        return `<tr class="${classes.join(' ')}" data-key="${escapeHtml(row.key)}" data-file-path="${escapeHtml(row.filePath)}" aria-selected="${row.key === view.focused}"${current ? ' aria-current="true"' : ''}>`
+            // ＋ adds the row to what is compared, × takes it off: a click, T, or Enter / Space on it.
             // The focused row's is the one Tab reaches.
-            + (view.mode === 'excluded' ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" tabindex="${row.key === view.focused ? 0 : -1}" aria-checked="${shown}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}">${shown ? '☑' : '☐'}</td>`)
+            + (view.mode === 'excluded' ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" tabindex="${row.key === view.focused ? 0 : -1}" aria-checked="${taken}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}">${taken ? '×' : '＋'}</td>`)
             + (view.pictures ? '<td class="entry-thumb-cell"></td>' : '')
             // (Named by the recording alone, not by the controls beside it.)
             + `<td class="entry-name" aria-label="${escapeHtml(rowTitle(row))}"><span class="entry-ncell">${leadHtml(row, view, row.key === view.focused, strings)}${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}${cutBadgeHtml(row.info?.durationS, row.info?.declaredS, strings)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
@@ -417,7 +432,7 @@ export function checkListHtml(values: ReadonlyArray<[string, number]>, checked: 
 export function slotMenuHtml(key: string, slots: readonly (string | null)[], strings: EntryStrings, channels = 1): string {
     const at = slots.indexOf(key);
     return `<div class="entry-slotmenu" role="menu" aria-label="${escapeHtml(strings.dsRowSlot)}" data-entry-slotmenu>`
-        + [0, 1, 2, 3].map(slot => `<button type="button" role="menuitemradio" aria-checked="${at === slot}" class="entry-mi" data-action="entry-row-slot" data-slot="${slot}" data-key="${escapeHtml(key)}"><span class="entry-badge entry-slot-${slot}">${slot}</span> ${escapeHtml(slot === 0 ? strings.entryBase : strings.dsSlotCompare.replace('{n}', String(slot)))}<kbd>${slot}</kbd></button>`).join('')
+        + [0, 1, 2, 3].map(slot => `<button type="button" role="menuitemradio" aria-checked="${at === slot}" class="entry-mi" data-action="entry-row-slot" data-slot="${slot}" data-key="${escapeHtml(key)}"><span class="entry-badge entry-slot-${slot}">${slot}</span> ${escapeHtml(roleName(slot, strings))}<kbd>${slot}</kbd></button>`).join('')
         + (at >= 0 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot" data-slot="-1" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotOut)}</button>` : '')
         + (channels > 1 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot-pair" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotPair)}</button>` : '')
         + `<button type="button" role="menuitem" class="entry-mi entry-mi-apart" data-action="entry-row-memo" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsRowMemo)}</button>`
@@ -436,14 +451,17 @@ export function batchPopHtml(filtered: { recordings: number; channels: number },
 }
 
 /**
- * The base select beside the group one: slot 1's group median (auto), a chosen group's median, or the recording in
- * slot 0 when one is there (choosing a median takes it out). A recording is made the base from its row's 0–3 menu.
+ * The base select over the list: slot 1's group median (auto; `auto` names it), a chosen group's median, the recording
+ * in slot 0 when one is there, or another of the listed ones (the first LIST_MAX of them: a filter
+ * brings the rest, or their row's 0–3 menu).
  */
-export function baseOptionsHtml(groups: ReadonlyArray<{ name: string; label: string }>, chosen: string | null, slotRow: string | null, strings: EntryStrings): string {
+export function baseOptionsHtml(groups: ReadonlyArray<{ name: string; label: string }>, chosen: string | null, slotRow: string | null, auto: string, recordings: { keys: readonly string[]; name(key: string): string }, strings: EntryStrings): string {
     const option = (value: string, label: string, selected: boolean): string => `<option value="${escapeHtml(value)}"${selected ? ' selected' : ''}>${escapeHtml(label)}</option>`;
     return (slotRow !== null ? option('row', `0 ${slotRow}`, true) : '')
-        + option('auto', strings.dsBaseAuto, slotRow === null && chosen === null)
-        + groups.map(group => option(`group:${group.name}`, strings.dsBaseGroupMedian.replace('{group}', group.label), slotRow === null && chosen === group.name)).join('');
+        + option('auto', auto, slotRow === null && chosen === null)
+        + groups.map(group => option(`group:${group.name}`, strings.dsBaseGroupMedian.replace('{group}', group.label), slotRow === null && chosen === group.name)).join('')
+        + (recordings.keys.length ? `<optgroup label="${escapeHtml(strings.dsBaseRecordings)}">${recordings.keys.slice(0, LIST_MAX).map(key => option(`row:${key}`, recordings.name(key), false)).join('')}`
+            + `${recordings.keys.length > LIST_MAX ? `<option disabled>${escapeHtml(strings.dsBaseMore.replace('{n}', uiNumber(recordings.keys.length - LIST_MAX, strings.uiLocale)))}</option>` : ''}</optgroup>` : '');
 }
 
 export function memoPopHtml(name: string, text: string, strings: EntryStrings): string {

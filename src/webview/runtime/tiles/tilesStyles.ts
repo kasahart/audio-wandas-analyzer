@@ -88,7 +88,7 @@ export function tilesStyles(): string {
         .entry-tile-playing { color: var(--text); font-weight: 600; flex: none; }
         .entry-tile-playing::before { content: '▶ '; }
         .entry-tile-caption .entry-badge { align-self: center; }
-        /* ☑, role and ▶ under every tile's name; what is used less on the picked one, as far as there is room. */
+        /* ＋ or ×, role and ▶ under every tile's name; what is used less on the picked one, as far as there is room. */
         .entry-tile-tools { display: flex; flex-wrap: wrap; gap: 0 2px; height: 28px; overflow: hidden; align-items: center; white-space: nowrap; }
         .entry-tile-tools > .entry-lead { margin-left: 0; }
         .entry-screen .entry-tile-tools > .entry-rbtn-mark { margin-left: -7px; font-size: 16px; }
