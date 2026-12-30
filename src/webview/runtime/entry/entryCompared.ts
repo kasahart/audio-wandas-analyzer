@@ -28,7 +28,7 @@ const KEY_SETTLE_MS = 150;
 
 export function createEntryCompared(deps: EntryComparedDeps) {
     const { comparison } = deps, { slots } = comparison;
-    let settling: { timer: ReturnType<typeof setTimeout>; run(): void } | null = null;
+    let settling: { key: string | null; timer: ReturnType<typeof setTimeout>; run(): void } | null = null;
     /** What was compared before rows were taken out of the list and after it, to be taken back. */
     let handed: { before: Slots; compared: number; after: string } | null = null;
     /** Going through recordings, each takes the place of the one before: the place, the one there at the start, the last, and whether the keys only came to rest on that. */
@@ -42,6 +42,9 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         cancel();
         const before = slotFiles(slots());
         comparison.setSlots(next);
+        // (A recording that was the base is taken away, and the condition that was before it is compared by now: which is the base is chosen again.)
+        const base = baseCondition();
+        if (base && slots().includes(base)) comparison.setBaseGroup(null);
         if (now > 0) comparison.setCompared(now);
         deps.saveSlots([...slots()]);
         if (follow) {
@@ -92,7 +95,9 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         // (The base condition given a number is compared, and the base is to be chosen again.)
         if (key && key === baseCondition()) comparison.setBaseGroup(null);
         const next = [...withSlot(slots(), slot, key)], from = passing;
-        const back = key && slot >= 0 && from?.from && from.last === key && from.slot !== slot && slots()[from.slot] === key && !next.includes(from.from) ? from.from : null;
+        // (Pressed before the keys came to rest on it, the one they rested on before it is the one passed by.)
+        const passed = !!from && slots()[from.slot] === from.last && (from.last === key || (from.byKeys && settling?.key === key));
+        const back = key && slot >= 0 && passed && from.from && from.slot !== slot && !next.includes(from.from) ? from.from : null;
         if (back && from) next[from.slot] = back;
         passing = null;
         set(next, follow, follow && next[slot] ? slot : 0);
@@ -157,10 +162,10 @@ export function createEntryCompared(deps: EntryComparedDeps) {
             set(missing.length ? next : next.map(own => (own && keys.includes(own) ? null : own)), true);
         },
         makeBase, baseCondition,
-        /** `run` (which compares the row the keys are on) once the keys have stopped. */
-        settle(run: () => void): void {
+        /** `run` (which compares `key`, the row the keys are on) once the keys have stopped. */
+        settle(key: string | null, run: () => void): void {
             cancel();
-            settling = { run, timer: setTimeout(() => { settling = null; run(); }, KEY_SETTLE_MS) };
+            settling = { key, run, timer: setTimeout(() => { settling = null; run(); }, KEY_SETTLE_MS) };
         },
         /** Not waiting for it. */
         settleNow(): void {

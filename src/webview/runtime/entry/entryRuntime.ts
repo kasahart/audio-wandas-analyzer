@@ -1179,7 +1179,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         picking.toggle(key);
     }
     /** The row the keys are on is compared once they stop; `any`: a tile, which stands for every row of its recording. */
-    const compareSettled = (any = false): void => { const { key } = focus; picking.settle(() => { if (focus.key === key) redraw.batch(() => picking.press(key, any, true)); }); };
+    const compareSettled = (any = false): void => { const { key } = focus; picking.settle(key, () => { if (focus.key === key) redraw.batch(() => picking.press(key, any, true)); }); };
     /** The head's ＋/×: adds every listed file to what is compared (many only once confirmed), or takes them all off. */
     function toggleAllTracks(): void {
         const lines = entryLines.lines();

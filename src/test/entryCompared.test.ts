@@ -42,6 +42,21 @@ test('a number given at the figure or the bar to the recording pressed last brin
     assert.deepEqual([...tracks].sort(), ['/a.wav', '/b.wav'], 'Rule: what is compared is shown. Fix: src/webview/runtime/entry/entryCompared.ts put()');
 });
 
+test('a number pressed before the keys came to rest on the row gives the first recording its place back, not the row they rested on before', () => {
+    const { comparison, tracks, picking } = setUp(), rule = 'Rule: 1, ↓, 2 is two recordings compared, however long ↓ took (#1422). Fix: src/webview/runtime/entry/entryCompared.ts put()';
+    picking.put(1, '/a.wav', true);
+    picking.press('/b.wav', false, true);
+    picking.settle('/c.wav', () => assert.fail('taken back by the number'));
+    picking.put(2, '/c.wav', true);
+    assert.deepEqual([...comparison.slots()], [null, '/a.wav', '/c.wav', null], rule);
+    assert.deepEqual([...tracks].sort(), ['/a.wav', '/c.wav'], rule);
+    // One pressed was meant: it stays compared.
+    picking.press('/d.wav');
+    picking.settle('/e.wav', () => undefined);
+    picking.put(3, '/e.wav', true);
+    assert.deepEqual([...comparison.slots()], [null, '/a.wav', '/d.wav', '/e.wav']);
+});
+
 test('conditions are compared as recordings are: one button takes in all but the base, and a condition made the base changes places with it', () => {
     const [a, b, c] = ['a', 'b', 'c'].map(name => conditionKey('prefix', name)), comparison = createComparisonState();
     const picking = createEntryCompared({ comparison, rowOf: key => (key ? row(key) : null), changed: () => undefined, listed: () => 'prefix', saveSlots: () => undefined, shownFiles: () => new Set(), setShown: () => undefined });
@@ -61,4 +76,19 @@ test('conditions are compared as recordings are: one button takes in all but the
     assert.deepEqual(slots(), ['c', null, null, null], 'a condition of another grouping is no group of this one');
     picking.put(1, c, true);
     assert.deepEqual(slots(), [null, c, null, null], `Rule: the base given a number is compared, and the base is chosen again. ${fix} put()`);
+});
+
+test('a condition is never compared with itself: the base recording that took its place taken away, the base is chosen again', () => {
+    const a = conditionKey('prefix', 'a'), rule = 'Rule: what is compared is not its own base. Fix: src/webview/runtime/entry/entryCompared.ts set()';
+    for (const how of ['the field', 'the key 0'] as const) {
+        const comparison = createComparisonState();
+        const picking = createEntryCompared({ comparison, rowOf: key => (key ? row(key) : null), changed: () => undefined, listed: () => 'prefix', saveSlots: () => undefined, shownFiles: () => new Set(), setShown: () => undefined });
+        picking.makeBase(a);
+        picking.press('/b_1.wav');
+        if (how === 'the field') picking.makeBase('/b_1.wav');
+        else { picking.put(0, '/b_1.wav', true); picking.press(a); }
+        assert.deepEqual([...comparison.slots()], ['/b_1.wav', a, null, null], how);
+        picking.put(0, null, true);
+        assert.deepEqual([comparison.baseGroup(), ...comparison.slots()], [null, null, a, null, null], `${rule} (${how})`);
+    }
 });
