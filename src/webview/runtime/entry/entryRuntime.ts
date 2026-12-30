@@ -722,9 +722,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      */
     function followChannels(): void {
         const keys = new Set(rows.map(row => row.key));
-        const settled = (key: LineKey): LineKey | null => (headers.isTable(subjectOf(key)) ? null : settledKey(key, keys, headers.channels));
+        const settled = (key: LineKey): LineKey | null => (headers.isTable(subjectOf(key)) ? null : settledKey(key, keys, headers.channels)), settledText = (key: string): string | null => settled(lineKey(key));
         comparison.setSlots(slots().map(key => (key ? settled(key) : key)));
-        const settledText = (key: string): string | null => settled(lineKey(key));
         rowNotes.settle(settledText); entrySets.settle(settledText);
         if (focus.key) focus.key = settled(focus.key) ?? focus.key;
     }
@@ -1666,9 +1665,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         }
         if (target.closest('[data-entry-pop]')) return;
         // (A tile was picked as the press began, tilePanel.ts; it stands for every row of its recording.)
-        const row = target.closest('button') ? null : target.closest<HTMLElement>('tr[data-key], .entry-tile[data-key]'), key = row?.getAttribute('data-key');
-        if (!row || !key || repeated) return;
-        const line = lineKey(key);
+        const row = target.closest('button') ? null : target.closest<HTMLElement>('tr[data-key], .entry-tile[data-key]'), line = lineKey(row?.getAttribute('data-key') ?? '');
+        if (!row || !line || repeated) return;
         focusOn(line, row.dataset.inSet);
         if (event.ctrlKey || event.metaKey) toggleTrack(line); else picking.press(line, row.tagName !== 'TR');
         if (!maximized && !event.ctrlKey && !event.metaKey && slots().slice(1).includes(line) && !entryBase.asked()) deps.foldList?.(true);
