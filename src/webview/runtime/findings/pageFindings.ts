@@ -12,6 +12,7 @@ import { slotFiles } from '../common/entrySlots';
 import type { HostInboundMessage } from '../common/hostMessaging';
 import type { FindingVerdictMessage } from '../../../shared/findings/findingsMessages';
 import { createFindingsPanel, type FindingsPanel } from './findingsPanel';
+import { onSameTerms } from './sameTerms';
 
 export interface PageFindingsDeps {
     document: Document;
@@ -51,8 +52,6 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
     let waiting: { base: string; recording: string; take(this: void): void } | null = null;
     /** The steps and the range the finding shown brought, and its recordings, once they are on the comparison; null: it brought none, or none that could be used. */
     let own: { recipe: RecipeDocument; region: EntryRegion | null; files: readonly string[] } | null = null;
-    /** Whether what is compared of each recording is what the finding's steps take: the channel they pick (or the only one there is), and their own times, not a track's moved by an offset. */
-    const onTheirSound = ({ recipe, files }: { recipe: RecipeDocument; files: readonly string[] }): boolean => files.every(filePath => { if (deps.tracks.offsets().get(filePath)) return false; const ch = deps.entryScreen().trackRole(filePath)?.ch ?? null; return ch === null || ch === channelOfRecipe(recipe); });
     const secondsOf = (filePath: string): number | undefined => deps.tracks.ofFile(filePath)?.result.durationSeconds ?? deps.entryScreen().recordingAt(filePath.replaceAll('\\', '/'))?.seconds;
     const compares = (base: string, recording: string): boolean => { const [now, other] = slotFiles(deps.comparison.slots()); return now === base && other === recording; };
     /** Puts the finding's steps on the comparison just opened, with the range they cut out as the app's one region (none: a region set is taken off); `its`: they are the finding's own, not the app's. */
@@ -103,9 +102,12 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
             if (steps) takeSteps(base, recording, steps, name, !!recipe);
         },
         onOwnSteps() {
-            // (Read anew each time: the steps, the range and the step shown are the person's to change once it is open; a step held shows the chain without it.)
-            const region = deps.comparison.region(), stage = deps.stageMode();
-            return !!own && !stage?.root.dataset.held && region?.start === own.region?.start && region?.end === own.region?.end && stage?.bar.dataset.stage === own.recipe.output && JSON.stringify(deps.steps.current()) === JSON.stringify(own.recipe) && onTheirSound(own);
+            // (Read anew each time: the steps, the range and the step shown are the person's to change once it is open; what counts: sameTerms.ts.)
+            const stage = deps.stageMode();
+            return !!own && onSameTerms(own, {
+                recipe: deps.steps.current(), region: deps.comparison.region(), stage: stage?.bar.dataset.stage, held: !!stage?.root.dataset.held,
+                recordings: own.files.map(filePath => ({ offset: deps.tracks.offsets().get(filePath) ?? 0, channel: deps.entryScreen().trackRole(filePath)?.ch ?? null })),
+            });
         },
         covered: () => deps.entryScreen().isOpen(),
         uncover: () => deps.entryScreen().setMaximized(false),
