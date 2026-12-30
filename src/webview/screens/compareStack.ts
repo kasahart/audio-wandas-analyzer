@@ -15,6 +15,7 @@ import { compareOverlay, compareStack, imageLaneLine, OVERLAY_LINE, STACK_LANE }
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
 import { createFigurePngs, type FigurePng } from './figurePng';
+import { createPlaceMarks } from './markedPlace';
 import { createPictureFrame, type PictureGestures } from './pictureFrame';
 import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureSpec, type FigureView, type FigureWords, type LegendEntry } from '../figure/index';
 
@@ -88,6 +89,7 @@ export function createCompareStackScreen(deps: CompareStackDeps): CompareStackSc
     const sizeOf = (): { width: number; height: number } => ({ width: Math.max(1, deps.host.clientWidth || 600), height: Math.max(1, deps.host.clientHeight || 240) });
     const recordingOf = (line: string): StackRecording | undefined => (line === BASE ? of?.base : line === COMPARE ? of?.compare : undefined);
     const pictures = createPictureFrame(deps.document, deps.host, deps.gestures, lane => (lane === STACK_LANE ? of?.compare : recordingOf(imageLaneLine(lane) ?? ''))?.path ?? null);
+    const marks = createPlaceMarks(deps.document, deps.host, () => deps.gestures.marked?.place() ?? null);
     const keysOf = (shown: CompareStackOf): FigureKey[] => [...new Map([shown.base.image, shown.compare.image, shown.fade.compare, ...shown.fade.base].map(entry => [entry.key, entry])).values()];
     const stacked = (shown: CompareStackOf): FigureSpec => compareStack({ base: shown.base.image.key, compare: shown.compare.image.key, fade: { compare: shown.fade.compare.key, base: shown.fade.base.map(entry => entry.key) }, keys: keysOf(shown) });
     /** The same two a lane each, as the comparison shows images: the base's above the compared one's. */
@@ -109,6 +111,7 @@ export function createCompareStackScreen(deps: CompareStackDeps): CompareStackSc
         const declared = stacked(of);
         spec = apart?.of === JSON.stringify(declared) ? lanes(of) : declared;
         figure.show(spec, viewFor(spec));
+        marks.paint();
     };
     /** What the picture drawn says, told on; one that says the two are not laid over one another is drawn again a lane each. */
     const tell = (): void => {
@@ -135,6 +138,7 @@ export function createCompareStackScreen(deps: CompareStackDeps): CompareStackSc
             ...options(), ...pictures.options,
         });
         pictures.attach(made);
+        marks.attach(made);
         made.on('view', next => {
             const specified = next.x?.some(end => end !== null) || next.lanes?.some(lane => lane.y.some(end => end !== null) || lane.colour?.some(end => end !== null));
             const one = next.lanes?.find(lane => lane.y.some(end => end !== null) || lane.colour?.some(end => end !== null));
@@ -175,6 +179,7 @@ export function createCompareStackScreen(deps: CompareStackDeps): CompareStackSc
             observer = null;
             pngs.drop();
             pictures.detach();
+            marks.detach();
             figure?.dispose();
             figure = null;
             spec = null;

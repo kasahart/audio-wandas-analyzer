@@ -4,6 +4,7 @@ import type {
 } from '../../../shared/analysis/analysisTypes';
 import type { BandAudioPublication, PairSpectrumPublication, RegionPeakPublication } from '../../../shared/session/comparisonSessionController';
 import { isEntryConditionTable, type ComparePublication, type EntryProbePublication, type EntryPublication, type SaveReportFolderMessage } from '../../../shared/analysis/entryScan';
+import type { FindingsMessage, FindingVerdictResultMessage } from '../../../shared/findings/findingsMessages';
 import { parseBackendResult } from '../../../shared/protocol/backendProtocol';
 import { isFigureCommand, type FigureResultMessage } from '../../../shared/protocol/figureMessages';
 import type { RecordingResultMessage } from '../../../shared/protocol/recordingMessages';
@@ -100,6 +101,8 @@ export type HostInboundMessage =
     | EntryPublication
     | EntryProbePublication
     | ComparePublication
+    | FindingsMessage
+    | FindingVerdictResultMessage
     | FigureResultMessage
     | RecordingResultMessage
     | SummaryResultMessage
@@ -251,6 +254,10 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
             return hasString(value, 'filePath') && isCalibrations(value.calibrated);
         case 'entry-source-changed':
             return hasString(value, 'filePath') && (value.current === undefined || typeof value.current === 'boolean');
+        case 'findings':
+            return (value.file === null || typeof value.file === 'string') && typeof value.folder === 'string' && (value.verdictsGo === 'file' || value.verdictsGo === 'kept');
+        case 'finding-verdict-result':
+            return hasString(value, 'requestId') && (hasString(value, 'file') || hasString(value, 'error'));
         case 'entry-probe-done':
         case 'compare-scan-done':
             return hasString(value, 'requestId');

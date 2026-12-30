@@ -11,6 +11,8 @@ import { createWorkerConnection } from './staticWorker';
 import type { PanelMessage } from '../../../shared/protocol/panelMessages';
 import type { TileRequestMessage } from '../../../shared/protocol/tileMessages';
 import type { TileAnswersResult } from '../../../shared/protocol/generated/backendProtocolSchema';
+import { FINDINGS_NAME } from '../../../shared/findings/findings';
+import { createKeptFindings } from './keptFindings';
 import { hasPlayableAudio, isSupportedAudioFile } from '../../../shared/utils/audioTarget';
 import { getStrings, leftOutText, pickLocale } from '../../../shared/i18n/strings';
 import { loadSpectrogramSettings, saveSpectrogramSettings } from '../../../shared/analysis/savedSpectrogramSettings';
@@ -140,6 +142,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     /** The listed source files keyed by the `/sources/<relative path>` each one loads under. */
     const folder = new Map<string, File>();
     const folderKeys = createFolderKeys(folder, folderStore);
+    const findings = createKeptFindings(folderKeys, strings.browserFileChanged);
     /** Checked tree files that are still loading, so their checkboxes stay checked until they load or fail. */
     const pendingTreePaths = new Set<string>();
     /** The sample set pressed last. */
@@ -467,7 +470,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (!message.filePaths.length) {
                 selectionRequests++;
                 dispose();
-                if (message.clearAll) { listGeneration++; folder.clear(); forgetTileUrls(); emitListing(); }
+                if (message.clearAll) { listGeneration++; folder.clear(); findings.opened(null); forgetTileUrls(); emitListing(); }
                 snapshot(); emit({ type: 'reanalyze-end' }); announce(strings.browserCleared);
                 return;
             }
@@ -525,6 +528,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             announce(strings.reportSaved + folder + '.zip');
             return folder + '.zip';
         },
+        findings: findings.ports,
         entry: {
             scan: (path, stage, region, recipe, reference, offsetSeconds) => scanEntryFile(path, stage, region, recipe, reference, offsetSeconds),
             // In turn with the scans: the values they kept are in the Worker that ran them.
@@ -736,13 +740,16 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         emit({ type: 'directory-selection', ...listingRoot(paths), filePaths: paths, ...(entry ? { entry } : {}), ...(csv ? { csv } : {}) });
     }
     /** Adds an opened folder to the list beside what is already listed; its files stay unchecked until picked in the tree. `csv`: its attribute CSV; `unreadable`: what of it could not be read. */
-    function openFolderFiles(rootName: string, files: FoundFile[], csv?: { name: string; text: string }, unreadable: string[] = []): void {
+    function openFolderFiles(rootName: string, found: FoundFile[], csv?: { name: string; text: string }, unreadable: string[] = []): void {
         const announceOpened = (text: string): void => announce(unreadable.length ? `${text} | ${leftOutText(strings, rootName, unreadable.map(path => path.slice(rootName.length + 1)))}` : text, unreadable.length ? 'failed' : 'said');
+        const files = found.filter(({ file }) => file.name !== FINDINGS_NAME), noticed = found.find(({ path }) => path === `${rootName}/${FINDINGS_NAME}`)?.file;
         if (!files.length) { announceOpened(strings.selectionNoSupported); return; }
         // Opening a listed folder again keeps its entries; a different folder with a taken name gets a suffix.
-        if (!listOpenedFolder(folder, rootName, files)) {
+        const { root, added } = listOpenedFolder(folder, rootName, files);
+        const others = findings.opened(noticed ?? null, root);
+        if (!added) {
             // Already listed: a folder that brings its CSV (a sample set opened again) gets it back, as another folder may have replaced it.
-            if (csv) emitListing(true, csv);
+            if (csv || others) emitListing(true, csv);
             announceOpened(strings.browserFolderOpened.replace('{count}', String(files.length)));
             return;
         }
@@ -787,7 +794,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         })();
     }
     folderPick.onchange = (): void => {
-        const files = Array.from(folderPick.files || []).filter(file => isSupportedAudioFile(file.name) && file.webkitRelativePath);
+        const files = Array.from(folderPick.files || []).filter(file => (isSupportedAudioFile(file.name) || file.name === FINDINGS_NAME) && file.webkitRelativePath);
         folderPick.value = '';
         openFolderFiles(files[0]?.webkitRelativePath.split('/')[0] ?? '', files.map(file => ({ path: file.webkitRelativePath, file })));
     };

@@ -2,6 +2,7 @@ import { isSpectrogramSettings } from '../analysis/savedSpectrogramSettings';
 import { savedViewSettings, type UpdateViewSettingsMessage } from '../analysis/savedViewSettings';
 import { isRecipeChain } from '../recipe/recipeSteps';
 import { isEntryRegion, type CompareScanMessage, type EntrySaveSessionMessage, type EntryOpenMessage, type EntryProbeMessage, type EntryProbeCancelMessage, type SaveReportFolderMessage } from '../analysis/entryScan';
+import { isFindingVerdictMessage, type FindingVerdictMessage } from '../findings/findingsMessages';
 import type { BuildRecipePayload } from './backendProtocol';
 import { isFigureCancelMessage, isFigureRequestMessage, type FigureCancelMessage, type FigureRequestMessage } from './figureMessages';
 import { SAMPLE_SET_IDS, type SampleSetId } from '../samples/sampleSet';
@@ -99,6 +100,7 @@ export type PanelMessage =
     | EntryProbeMessage
     | EntryProbeCancelMessage
     | EntrySaveSessionMessage
+    | FindingVerdictMessage
     | CompareScanMessage
     | FigureRequestMessage
     | FigureCancelMessage
@@ -240,6 +242,7 @@ export function parsePanelMessage(value: unknown): PanelMessage | undefined {
         case 'entry-probe': return isEntryProbeMessage(value) ? value : undefined;
         case 'entry-probe-cancel': return { type: 'entry-probe-cancel' };
         case 'entry-save-session': return isEntrySaveSessionMessage(value) ? value : undefined;
+        case 'finding-verdict': return isFindingVerdictMessage(value) ? value : undefined;
         case 'compare-scan': return isCompareScanMessage(value) ? value : undefined;
         case 'figure-request': return isFigureRequestMessage(value) ? value : undefined;
         case 'figure-cancel': return isFigureCancelMessage(value) ? value : undefined;

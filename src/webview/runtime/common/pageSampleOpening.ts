@@ -1,0 +1,55 @@
+import type { UiStrings } from '../../../shared/i18n/strings';
+import { sampleSetText } from '../../../shared/samples/sampleSetText';
+import type { TrackId } from './types';
+import { createSampleOpening, type SampleOpening, type SampleOpeningDeps } from './sampleOpening';
+import type { SampleNote } from './sampleNote';
+
+interface TrackResult { filePath: string; error?: unknown; channelCount: number }
+
+/** What an opening sets on the page: the parts whose own setters the controls use. */
+export interface SampleOpeningPage {
+    document: Document;
+    strings: UiStrings;
+    compareView: { shown(): boolean; showTracks(): void };
+    trackActions: { select(filePaths: readonly string[], replace: boolean): void };
+    entryScreen: { tracksChanged(): void; loaded(): boolean; setSort(column: 'value', descending: boolean): void; compareOn: SampleOpeningDeps['compare'] };
+    selection: { has(filePath: string): boolean };
+    store: { activeIds(): readonly TrackId[]; require(id: TrackId): { result: TrackResult } };
+    tracks: { ofFile(filePath: string): { id: TrackId; result: TrackResult } | null | undefined };
+    layout: { readonly spectrumCollapsed: boolean; setSpectrumCollapsed(collapsed: boolean): void };
+    pair: { readonly reference: { trackId: TrackId; channelIndex: number } | null; setReference(reference: { trackId: TrackId; channelIndex: number }): void };
+    moveCursor: SampleOpeningDeps['moveCursor'];
+    spectrum: { harmonicsNear(trackId: string, nearHz: number, cursor: number): ReturnType<SampleOpeningDeps['harmonicsNear']> };
+    view: { readonly cursor: number };
+    note: SampleNote;
+}
+
+/** A sample set just opened shows what it was made to show (sampleOpening.ts), with the controls' own setters. */
+export function createPageSampleOpening({ document, strings, compareView, trackActions, entryScreen, selection, store, tracks, layout, pair, moveCursor, spectrum, view, note }: SampleOpeningPage): SampleOpening {
+    return createSampleOpening({
+        // The set's tracks take the place of those shown before (another set's), as the host's own opening did, on the
+        // tracks view: the comparison's view hides the cursor spectrum.
+        showFiles: filePaths => { if (compareView.shown()) compareView.showTracks(); trackActions.select(filePaths, true); entryScreen.tracksChanged(); },
+        oldTracksShown: () => store.activeIds().some(id => !selection.has(store.require(id).result.filePath)),
+        track: filePath => {
+            const record = tracks.ofFile(filePath);
+            if (!record) return undefined;
+            return record.result.error ? 'failed' : { id: record.id, channels: record.result.channelCount };
+        },
+        openSpectrum: () => { if (layout.spectrumCollapsed) layout.setSpectrumCollapsed(false); },
+        setReference: trackId => {
+            const now = pair.reference;
+            if (now?.trackId !== trackId || now.channelIndex !== 0) pair.setReference({ trackId: trackId as TrackId, channelIndex: 0 });
+        },
+        moveCursor,
+        harmonicsNear: (trackId, nearHz) => spectrum.harmonicsNear(trackId, nearHz, view.cursor),
+        tableReady: () => entryScreen.loaded(),
+        sortByValue: () => entryScreen.setSort('value', true),
+        compare: (basePath, comparedPath, operation) => entryScreen.compareOn(basePath, comparedPath, operation),
+        events: document,
+        now: () => Date.now(),
+        // The line says what is on screen (the order of the table, its first recording, the peak to look at), so it comes
+        // once that is there, never while Python starts; an opening that ended short of it gets no line.
+        shown: set => note.show(sampleSetText(set, strings).look),
+    });
+}

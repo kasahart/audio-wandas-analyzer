@@ -61,6 +61,8 @@ export interface DatasetScreenView {
     filtered: ReadonlySet<ColumnId>;
     /** A column for each row's small picture (drawn over it by rowThumbs.ts), after the mark. */
     pictures?: boolean;
+    /** The numbers of a recording's findings (html), after its name. */
+    findingsOf?(this: void, filePath: string): string;
 }
 
 
@@ -408,7 +410,7 @@ export function datasetRowsHtml(view: DatasetScreenView, first: number, last: nu
             + (view.mode === 'excluded' ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" tabindex="${row.key === view.focused ? 0 : -1}" aria-checked="${taken}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}">${taken ? '×' : '＋'}</td>`)
             + (view.pictures ? '<td class="entry-thumb-cell"></td>' : '')
             // (Named by the recording alone, not by the controls beside it.)
-            + `<td class="entry-name" aria-label="${escapeHtml(rowTitle(row))}"><span class="entry-ncell">${leadHtml(row, view, row.key === view.focused, strings)}${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}${cutBadgeHtml(row.info?.durationS, row.info?.declaredS, strings)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
+            + `<td class="entry-name" aria-label="${escapeHtml(rowTitle(row))}"><span class="entry-ncell">${leadHtml(row, view, row.key === view.focused, strings)}${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}${view.findingsOf?.(row.filePath) ?? ''}${cutBadgeHtml(row.info?.durationS, row.info?.declaredS, strings)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
             + `<td class="entry-num entry-col-ch${(row.channels ?? 1) > 1 ? '' : ' is-single'}">${row.channels === undefined ? '—' : row.ch}</td>${info}${group}`
             + `${view.columns.value ? `<td class="entry-num entry-col-value">${formatValue(valueOf(row, view.value))}</td>` : ''}<td></td></tr>`;
     }).join('');

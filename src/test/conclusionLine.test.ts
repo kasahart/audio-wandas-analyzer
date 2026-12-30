@@ -5,7 +5,7 @@ import { getStrings } from '../shared/i18n/strings';
 
 const en = getStrings('en'), ja = getStrings('ja');
 const of: Compared = { compared: { name: 'fan-09', slot: 1 }, base: { name: 'fan-01', heard: true }, step: 'Average spectrum', region: null };
-const peak = { at: '3.5 kHz', amount: '25.8 dB', above: true, range: '20 Hz–8 kHz', calibrated: false };
+const peak = { at: '3.5 kHz', amount: '25.8 dB', value: 25.8, above: true, range: '20 Hz–8 kHz', calibrated: false };
 const words = (html: string): string => html.replace(/<[^>]*>/g, '');
 
 test('the sentence says the point of largest difference, which recording is higher there and by how much, with the Figure\'s own words (#1118, #1404)', () => {
