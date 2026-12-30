@@ -31,16 +31,19 @@ test('a finding opens its comparison with its place marked and its number beside
         const files: ScannedFile[] = [];
         for (const filePath of written.out!.trim().split('\n')) files.push({ filePath, result: await backend.request({ cmd: 'scan', filePath, recipe, stage: String(recipe.output) }) });
         await page.setViewportSize({ width: 1400, height: 900 });
-        await openEntry(page, files, { language: 'en', recipe });
+        await openEntry(page, files, { language: 'en', recipe, headers: null });
         await expect(page.locator('.findings-button'), 'a folder without the file has no button').toBeHidden();
         const stop = await bridgeComparison(page, backend, recipe);
         const tell = (message: Record<string, unknown>): Promise<void> => page.evaluate(data => { window.postMessage(data, '*'); }, message);
         const about = { recording: 'differs.wav', base: 'base.wav', frequencyHz: 1200 };
-        const file = fileOf([{ ...about, id: 'a', text: 'lower at 1.2 kHz <img src=x onerror=window.hit=1>', differenceDb: -12 }, { ...about, id: 'b', text: 'another number', differenceDb: 3 }, { ...about, id: 'c', text: 'left out', verdict: 'rejected' }]);
-        await tell({ type: 'findings', file, verdictsGo: 'file' });
+        // The steps of the first take the recording from 1 s to its end, which no one has said yet when it is opened.
+        const trimmed = JSON.parse(JSON.stringify(recipe).replace('["start",0]', '["start",1]')) as Record<string, unknown>;
+        const pictures = JSON.parse(JSON.stringify(recipe).replace('"wandas.audio.welch","version":3', '"wandas.audio.stft","version":3')) as Record<string, unknown>;
+        const file = fileOf([{ ...about, recipe: trimmed, id: 'a', text: 'lower at 1.2 kHz <img src=x onerror=window.hit=1>', differenceDb: -12 }, { ...about, id: 'b', text: 'another number', differenceDb: 3 }, { ...about, id: 'c', text: 'left out', verdict: 'rejected' }, { ...about, recipe: pictures, id: 'd', text: 'on a spectrogram', differenceDb: 3 }]);
+        await tell({ type: 'findings', file, folder: path.dirname(files[0].filePath), verdictsGo: 'file' });
         const button = page.locator('.findings-button');
-        await expect(button).toHaveText('Findings 3');
-        await expect(page.locator('#entry-dock tr.entry-row', { hasText: 'differs.wav' }).locator('.finding-number'), 'a rejected finding has no mark').toHaveText(['1', '2']);
+        await expect(button).toHaveText('Findings 4');
+        await expect(page.locator('#entry-dock tr.entry-row', { hasText: 'differs.wav' }).locator('.finding-number'), 'a rejected finding has no mark').toHaveText(['1', '2', '4']);
         await button.click();
         await expect(strip(page)).toBeVisible();
         const shown = files.slice(0, 2);
@@ -49,6 +52,7 @@ test('a finding opens its comparison with its place marked and its number beside
             channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 1.1], maxT: [0.4, 1.4], absolutePeak: 0.1 } }],
         })));
         await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen −(?:11\.9|12\.0|12\.1) dB ✓ Same$/, { timeout: 60_000 });
+        await expect(page.locator('#loop-time-display'), 'steps that go to the end wait for the recording\'s length').toHaveText(/0:01\.00.*0:03\.00/u);
         await expect(strip(page).locator('.finding-text')).toHaveText('lower at 1.2 kHz <img src=x onerror=window.hit=1>');
         await expect(page.locator('[data-stage-figure] .finding-band.is-x .finding-number'), 'the place is marked on the spectra').toHaveText('1');
         await expect(page.locator('[data-stage-stack-figure] .finding-band.is-y .finding-number'), 'and on the spectrograms').toHaveText('1', { timeout: 60_000 });
@@ -64,12 +68,14 @@ test('a finding opens its comparison with its place marked and its number beside
         await expect(page.locator('#task-status')).toContainText('read-only folder');
 
         await press(page, 'finding-next');
-        await expect(strip(page).locator('.finding-count')).toHaveText('Finding 2 / 3');
+        await expect(strip(page).locator('.finding-count')).toHaveText('Finding 2 / 4');
+        await expect(page.locator('#loop-time-display'), 'a finding without steps is not shown on the range of the one before').not.toHaveText(/0:01\.00/u);
         await expect(strip(page).locator('[data-finding-mark]')).toHaveText(/^Differs by −1[45]\.\d dB$/, { timeout: 60_000 });
         await press(page, 'finding-next');
-        await expect(strip(page).locator('.finding-count'), 'a rejected finding is passed over').toHaveText('Finding 1 / 3');
+        await expect(strip(page).locator('.finding-count'), 'a rejected finding is passed over').toHaveText('Finding 4 / 4');
+        await expect(strip(page).locator('[data-finding-value]'), 'a step that has no level says so').toHaveText('Finding says +3.0 dB · No value on this screen', { timeout: 60_000 });
         await press(page, 'finding-previous');
-        await expect(strip(page).locator('.finding-count')).toHaveText('Finding 2 / 3');
+        await expect(strip(page).locator('.finding-count')).toHaveText('Finding 2 / 4');
         await button.click();
         await expect(strip(page)).toBeHidden();
         await expect(page.locator('.finding-band'), 'put away, nothing is marked').toHaveCount(0);
@@ -81,7 +87,9 @@ test('a finding opens its comparison with its place marked and its number beside
 test('browser version: the folder\'s findings are listed, a verdict stays after a reload and is saved as a file; an unreadable file is said', async ({ page }) => {
     const folder = mkdtempSync(path.join(tmpdir(), 'findings-web-')), rec = path.join(folder, 'rec');
     try {
-        mkdirSync(rec);
+        mkdirSync(path.join(rec, 'sub'), { recursive: true });
+        // (c.wav is only below a subfolder: a finding about c.wav is not about that one.)
+        writeFileSync(path.join(rec, 'sub', 'c.wav'), tinyWav());
         for (const name of ['a.wav', 'b.wav']) writeFileSync(path.join(rec, name), tinyWav());
         writeFileSync(path.join(rec, 'wavegaze-findings.json'), fileOf([{ id: 'x', text: 'b is higher', recording: 'b.wav', base: 'a.wav' }, { id: 'y', text: 'not here', recording: 'c.wav', base: 'a.wav' }]));
         const open = async (): Promise<void> => {
@@ -100,14 +108,19 @@ test('browser version: the folder\'s findings are listed, a verdict stays after 
         await expect(strip(page).locator('.finding-row')).toHaveText([/not here/]);
         await press(page, 'findings-rejected');
         await expect(strip(page).locator('.finding-row')).toHaveCount(2);
+        // A reason typed and not saved yet is in the file all the same.
+        await strip(page).locator('[data-finding-reason-text]').fill('seen');
         const download = page.waitForEvent('download');
         await press(page, 'findings-save');
         const saved = await download;
         expect(saved.suggestedFilename()).toBe('wavegaze-findings.json');
-        expect(JSON.parse(readFileSync(await saved.path(), 'utf8')).findings[0]).toMatchObject({ id: 'x', verdict: 'rejected' });
+        expect(JSON.parse(readFileSync(await saved.path(), 'utf8')).findings[0]).toMatchObject({ id: 'x', verdict: 'rejected', reason: 'seen' });
         await strip(page).locator('.finding-row', { hasText: 'not here' }).click();
         await expect(strip(page).locator('[data-finding-value]')).toHaveText('Not in this folder: c.wav');
         await expect(strip(page).locator('[data-action="finding-open"]')).toBeHidden();
+        await showView(page, 'table');
+        await button.click();
+        await expect(strip(page).locator('[data-finding-value]'), 'a missing recording is said beside the table').toBeInViewport();
         // Over the whole window the table covers the strip: the button brings the finding back.
         await showView(page, 'table');
         await expect(button).toHaveAttribute('aria-pressed', 'false');

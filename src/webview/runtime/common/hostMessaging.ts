@@ -255,7 +255,7 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
         case 'entry-source-changed':
             return hasString(value, 'filePath') && (value.current === undefined || typeof value.current === 'boolean');
         case 'findings':
-            return (value.file === null || typeof value.file === 'string') && (value.verdictsGo === 'file' || value.verdictsGo === 'kept');
+            return (value.file === null || typeof value.file === 'string') && typeof value.folder === 'string' && (value.verdictsGo === 'file' || value.verdictsGo === 'kept');
         case 'finding-verdict-result':
             return hasString(value, 'requestId') && (hasString(value, 'file') || hasString(value, 'error'));
         case 'entry-probe-done':

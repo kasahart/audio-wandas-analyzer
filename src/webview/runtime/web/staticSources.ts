@@ -84,9 +84,9 @@ export function listOpenedFiles(folder: Map<string, File>, files: File[], isIdle
 
 /**
  * Lists an opened folder under `/sources/<its name>`, beside what is listed. Opening a listed folder again keeps
- * its entries and returns false; a different folder with a taken name gets a numbered suffix.
+ * its entries (`added`: false); a different folder with a taken name gets a numbered suffix.
  */
-export function listOpenedFolder(folder: Map<string, File>, rootName: string, files: FoundFile[]): boolean {
+export function listOpenedFolder(folder: Map<string, File>, rootName: string, files: FoundFile[]): { /** Its folder in the list. */ root: string; added: boolean } {
     const inFolder = files.map(({ path, file }) => ({ rest: path.slice(rootName.length), file }));
     const listedUnder = (name: string): string[] => Array.from(folder.keys()).filter(path => path === `/sources/${name}` || path.startsWith(`/sources/${name}/`));
     let name = rootName;
@@ -95,11 +95,11 @@ export function listOpenedFolder(folder: Map<string, File>, rootName: string, fi
             const entry = folder.get(`/sources/${name}${rest}`);
             return entry !== undefined && sameFile(entry, file);
         });
-        if (same) return false;
+        if (same) return { root: `/sources/${name}`, added: false };
         name = `${rootName} (${n})`;
     }
     inFolder.forEach(({ rest, file }) => folder.set(`/sources/${name}${rest}`, file));
-    return true;
+    return { root: `/sources/${name}`, added: true };
 }
 
 /** A list that holds one folder and nothing else is shown under that folder's name; any other list is shown from /sources. */

@@ -721,11 +721,12 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         const announceOpened = (text: string): void => announce(unreadable.length ? `${text} | ${leftOutText(strings, rootName, unreadable.map(path => path.slice(rootName.length + 1)))}` : text, unreadable.length ? 'failed' : 'said');
         const files = found.filter(({ file }) => file.name !== FINDINGS_NAME), noticed = found.find(({ path }) => path === `${rootName}/${FINDINGS_NAME}`)?.file;
         if (!files.length) { announceOpened(strings.selectionNoSupported); return; }
-        if (noticed) findings.opened(noticed);
         // Opening a listed folder again keeps its entries; a different folder with a taken name gets a suffix.
-        if (!listOpenedFolder(folder, rootName, files)) {
+        const { root, added } = listOpenedFolder(folder, rootName, files);
+        const others = findings.opened(noticed ?? null, root);
+        if (!added) {
             // Already listed: a folder that brings its CSV (a sample set opened again) gets it back, as another folder may have replaced it.
-            if (csv || noticed) emitListing(true, csv);
+            if (csv || others) emitListing(true, csv);
             announceOpened(strings.browserFolderOpened.replace('{count}', String(files.length)));
             return;
         }

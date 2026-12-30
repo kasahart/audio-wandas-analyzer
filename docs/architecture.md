@@ -305,7 +305,7 @@ flowchart LR
 
 対象: [src/shared/findings/](../src/shared/findings/) / [src/webview/runtime/findings/](../src/webview/runtime/findings/) / [src/extension/findingsFile.ts](../src/extension/findingsFile.ts)
 
-フォルダに置かれた指摘の一覧を 1 件ずつ見て、判断を返す。書き方は [own-data.ja.md](own-data.ja.md)。読むのと判断を書き足すのは `shared/findings/findings.ts` だけで、知らない項目は残す。`ComparisonSessionController` がフォルダを開いたあとに `findings` を送り、`finding-verdict` を順に、毎回ファイルを読み直してから書く。VS Code は開いているフォルダのファイルに書き、Web はブラウザーの保存領域に判断を置いて、ファイルは利用者が保存する（`runtime/web/keptFindings.ts`）。
+フォルダに置かれた指摘の一覧を 1 件ずつ見て、判断を返す。書き方は [own-data.ja.md](own-data.ja.md)。読むのと判断を書き足すのは `shared/findings/findings.ts` だけで、知らない項目は残す。`ComparisonSessionController` がフォルダを開いたあとに `findings` を送り、`finding-verdict` を順に、毎回ファイルを読み直してから書く。VS Code は開いているフォルダのファイルに書き、Web はブラウザーの保存領域に判断を置いて、ファイルは利用者が保存する（`runtime/web/keptFindings.ts`）。録音は、指摘のファイルがあったフォルダ（`findings` の `folder`）からのパスと完全に一致するものだけを開く。
 
 指摘の文は引用するだけで、画面が言うのは自分で求めた値だけ。値は、印の範囲だけを見る 2 つ目の `DeltaHeadline`（`screens/compareOverlay.ts`）が図のサービスから受け取る。印（`screens/markedPlace.ts`）は図の上の層で、図の宣言にも PNG と CSV にも入らない。
 

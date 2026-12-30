@@ -1,8 +1,8 @@
 import type { FindingVerdict } from './findings';
 import { VERDICTS, withVerdicts } from './findings';
 
-/** Host → webview, once a folder is opened: its findings file as it is now (null: it has none), and where a verdict goes: into that file, or kept by the page's host and handed over by the person (`kept`: a browser cannot write a folder). */
-export interface FindingsMessage { type: 'findings'; file: string | null; verdictsGo: 'file' | 'kept' }
+/** Host → webview, once a folder is opened: its findings file as it is now (null: it has none), the folder that file lies in (its recordings are named below it), and where a verdict goes: into that file, or kept by the page's host and handed over by the person (`kept`: a browser cannot write a folder). */
+export interface FindingsMessage { type: 'findings'; file: string | null; folder: string; verdictsGo: 'file' | 'kept' }
 
 /** Webview → host: a verdict on one finding of the folder opened. */
 export interface FindingVerdictMessage { type: 'finding-verdict'; requestId: string; rootPath: string; given: FindingVerdict }
@@ -15,6 +15,8 @@ export interface FindingsPorts {
     /** The findings file of that folder; null: it has none. One that is there and cannot be read throws. */
     read(rootPath: string): Promise<string | null>;
     write(rootPath: string, file: string): Promise<void>;
+    /** The folder the file lies in, where a list of several folders is open; else the opened folder itself. */
+    folder?(): string | undefined;
 }
 
 export function isFindingVerdictMessage(value: unknown): value is FindingVerdictMessage {
@@ -26,7 +28,7 @@ export function isFindingVerdictMessage(value: unknown): value is FindingVerdict
 
 export async function openFindings(ports: FindingsPorts, rootPath: string): Promise<FindingsMessage> {
     // (One that is there and cannot be read is no list, and the page says so: not JSON.)
-    return { type: 'findings', file: await ports.read(rootPath).catch(() => ''), verdictsGo: ports.verdictsGo };
+    return { type: 'findings', file: await ports.read(rootPath).catch(() => ''), folder: ports.folder?.() ?? rootPath, verdictsGo: ports.verdictsGo };
 }
 
 /** Writes verdicts one after another, each into the file as it is then: a program may have added findings meanwhile. */

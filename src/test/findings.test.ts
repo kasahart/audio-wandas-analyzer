@@ -55,7 +55,7 @@ test('VS Code: verdicts are written one after another into the opened folder\'s 
     const folder = await mkdtemp(path.join(tmpdir(), 'awa-findings-')), file = path.join(folder, FINDINGS_NAME);
     try {
         const ports = findingsFile(() => folder);
-        assert.deepEqual(await openFindings(ports, folder), { type: 'findings', file: null, verdictsGo: 'file' });
+        assert.deepEqual(await openFindings(ports, folder), { type: 'findings', file: null, folder, verdictsGo: 'file' });
         await writeFile(file, fileOf([one, { ...one, id: 'b' }]));
         const write = createVerdictWriter(ports, () => 'gone', () => '2026-12-30T07:00:00.000Z');
         const ask = (more: Partial<FindingVerdictMessage['given']>, rootPath = folder): FindingVerdictMessage => ({ type: 'finding-verdict', requestId: '1', rootPath, given: given(more) });
@@ -74,22 +74,33 @@ test('the browser: verdicts are kept by the folder, come back with the file, and
     const stored = new Map<string, unknown>(), store = { read: (key: string) => Promise.resolve(stored.get(key)), write: (key: string, value: unknown) => { stored.set(key, value); return Promise.resolve(); } };
     const kept = createKeptFindings(store, 'changed'), { ports } = kept;
     assert.equal(await ports.read('/sources/rec'), null);
-    kept.opened(new File([fileOf([one])], FINDINGS_NAME));
+    kept.opened(new File([fileOf([one])], FINDINGS_NAME), '/sources/rec');
     const write = createVerdictWriter(ports, () => 'gone', () => '2026-12-30T07:00:00.000Z');
     await write({ type: 'finding-verdict', requestId: '1', rootPath: '/sources/rec', given: given({ reason: 'heard' }) });
-    const verdictOf = async (root: string): Promise<unknown> => { const read = readFindings((await ports.read(root))!); return 'fault' in read ? read : [read.findings[0].verdict, read.findings[0].reason]; };
-    assert.deepEqual(await verdictOf('/sources/rec'), ['accepted', 'heard']);
-    assert.deepEqual(await verdictOf('/sources/other'), [null, '']);
-    kept.opened(new File([fileOf([{ ...one, verdict: 'rejected', reason: 'later', judgedAt: '2100-01-01T00:00:00Z' }])], FINDINGS_NAME));
-    assert.deepEqual(await verdictOf('/sources/rec'), ['rejected', 'later']);
+    const verdictOf = async (): Promise<unknown> => { const read = readFindings((await ports.read('/sources'))!); return 'fault' in read ? read : [read.findings[0].verdict, read.findings[0].reason]; };
+    assert.deepEqual(await verdictOf(), ['accepted', 'heard'], 'whatever else is listed beside the folder');
+    assert.equal((await openFindings(ports, '/sources')).folder, '/sources/rec', 'its recordings are below its own folder');
+    kept.opened(new File([fileOf([one])], FINDINGS_NAME), '/sources/other');
+    assert.deepEqual(await verdictOf(), [null, '']);
+    assert.equal(kept.opened(null, '/sources/beside'), false, 'a folder without the file leaves the findings of another');
+    assert.equal(kept.opened(null, '/sources/other'), true, 'the same folder, its file taken away, has none');
+    assert.equal(await ports.read('/sources'), null);
+    // The file's own verdicts: taken back, one stays so, and one not touched is not kept as if given here.
+    kept.opened(new File([fileOf([{ ...one, verdict: 'accepted' }, { ...one, id: 'b', verdict: 'accepted' }])], FINDINGS_NAME), '/sources/judged');
+    await write({ type: 'finding-verdict', requestId: '2', rootPath: '/sources', given: given({ verdict: null }) });
+    const judged = readFindings((await ports.read('/sources'))!);
+    assert.deepEqual('fault' in judged ? judged : judged.findings.map(({ verdict }) => verdict), [null, 'accepted']);
+    assert.deepEqual((stored.get('awa.findings.v1:/sources/judged') as Array<{ id: string }>).map(({ id }) => id), ['a']);
+    kept.opened(new File([fileOf([{ ...one, verdict: 'rejected', reason: 'later', judgedAt: '2100-01-01T00:00:00Z' }])], FINDINGS_NAME), '/sources/rec');
+    assert.deepEqual(await verdictOf(), ['rejected', 'later']);
 });
 
 test('only whole messages cross', () => {
     const message = { type: 'finding-verdict', requestId: '1', rootPath: '/r', given: given() };
     assert.deepEqual(parsePanelMessage(message), message);
     for (const wrong of [{ ...message, rootPath: 1 }, { ...message, given: given({ verdict: 'yes' as never }) }, { ...message, given: given({ reason: 'x'.repeat(2001) }) }, { type: 'finding-verdict' }]) assert.equal(parsePanelMessage(wrong), undefined);
-    assert.ok(isHostInboundMessage({ type: 'findings', file: null, verdictsGo: 'kept' }) && isHostInboundMessage({ type: 'finding-verdict-result', requestId: '1', error: 'no' }));
-    assert.ok(!isHostInboundMessage({ type: 'findings', file: 3, verdictsGo: 'kept' }) && !isHostInboundMessage({ type: 'finding-verdict-result', requestId: '1' }));
+    assert.ok(isHostInboundMessage({ type: 'findings', file: null, folder: '/r', verdictsGo: 'kept' }) && isHostInboundMessage({ type: 'finding-verdict-result', requestId: '1', error: 'no' }));
+    assert.ok(!isHostInboundMessage({ type: 'findings', file: 3, folder: '/r', verdictsGo: 'kept' }) && !isHostInboundMessage({ type: 'findings', file: null, verdictsGo: 'kept' }) && !isHostInboundMessage({ type: 'finding-verdict-result', requestId: '1' }));
 });
 
 test('the finding\'s number stands beside the page\'s own, the same within a tenth of a decibel', () => {

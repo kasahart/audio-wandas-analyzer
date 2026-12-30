@@ -45,7 +45,7 @@ What to prepare so that what the samples show works on your recordings too. Each
 ```
 
 - `id` (one of its own for each finding), `text`, `recording` and `base` are needed. `frequencyHz` marks a third of an octave around that frequency; `bandHz: [low, high]` marks a band instead. `differenceDb` is shown beside the largest difference WaveGaze finds in the marked band.
-- `recipe` (a wandas recipe, as Compare saves it) opens the comparison with those steps. `recordingContentId` and `baseContentId` (`sha256:` and the file's SHA-256) let WaveGaze say when a recording is no longer the one the finding was written on.
+- `recipe` (a wandas recipe, as Compare saves it) opens the comparison with those steps; without one, the whole recordings are compared with the steps WaveGaze starts with. `recordingContentId` and `baseContentId` (`sha256:` and the file's SHA-256) let WaveGaze say when a recording is no longer the one the finding was written on.
 - WaveGaze adds `verdict` (`accepted`, `rejected`, `unsure` or `null`), `reason` and `judgedAt` to a finding, and leaves everything else in the file as it is. A browser cannot write into the folder: there, **List** → **Export verdicts** saves the file.
 
 ## 2. Sound while the speed changes (sample set: Development)

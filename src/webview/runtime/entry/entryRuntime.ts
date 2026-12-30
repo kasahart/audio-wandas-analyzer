@@ -225,6 +225,8 @@ export interface EntryScreen extends ReportRows {
     pickFile(filePath: string, line?: string): void;
     /** The file of the recording Trend names by its path in the folder, or null when the table has none. */
     fileNamed(name: string): string | null;
+    /** The recording at that very path ('/' between its parts), with its length (s) as its header says it, once read. */
+    recordingAt(path: string): { filePath: string; seconds?: number } | null;
     /** Picks the row of the recording of that name in the folder, and of its channel (from 0) where it has a row. */
     pickNamed(name: string, channel: number): void;
     /** The picked row's line (its key: a recording, or one channel of it), or null while none is picked. */
@@ -1863,6 +1865,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // (Below one folder, the path of that very name is the shortest that ends with it: a subfolder may have another.)
             const ends = rows.filter(row => row.filePath === name || row.filePath.replace(/\\/gu, '/').endsWith(`/${name}`));
             return ends.reduce<string | null>((least, { filePath }) => (least === null || filePath.length < least.length ? filePath : least), null);
+        },
+        recordingAt(path) {
+            const at = rows.find(row => row.filePath.replaceAll('\\', '/') === path)?.filePath;
+            return at === undefined ? null : { filePath: at, seconds: headers.info.get(at)?.durationS };
         },
         pickNamed(name, channel) {
             if (screen.hidden) return;

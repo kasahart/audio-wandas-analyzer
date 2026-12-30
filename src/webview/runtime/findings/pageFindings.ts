@@ -16,12 +16,12 @@ export interface PageFindingsDeps {
     messaging: { post(message: FindingVerdictMessage): void; onMessage(receive: (message: HostInboundMessage) => void): void };
     tracks: { ofFile(filePath: string): { runtime: { hidden: boolean }; result: { sourceContentId?: string | null; durationSeconds?: number } } | null | undefined };
     comparison: Pick<ComparisonState, 'slots' | 'groupBase' | 'region'>;
-    steps: Pick<StepsState<RecipeDocument>, 'current'>;
+    steps: Pick<StepsState<RecipeDocument>, 'current' | 'standard'>;
     saving: { save(file: { name: string; json: string }, done: string): void };
     /** A state of the page's own in its footer, read aloud too. */
     status(text: string, state: 'failed'): void;
     compareShown(): boolean;
-    entryScreen(): { fileNamed(name: string): string | null; compareOn(base: string, compared: string, operation: string): void; tracksChanged(): void; isOpen(): boolean };
+    entryScreen(): { recordingAt(path: string): { filePath: string; seconds?: number } | null; compareOn(base: string, compared: string, operation: string): void; tracksChanged(): void; isOpen(): boolean; setMaximized(this: void, maximized: boolean): void };
     stageMode(): { openRecipe(recipe: RecipeDocument, said: string, region?: EntryRegion | null): void } | null;
     /** Takes recordings off the tracks. */
     takeOff(filePaths: readonly string[]): void;
@@ -44,10 +44,37 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
     /** The recordings on the tracks for the finding shown alone: the next one's comparison is not drawn over them. */
     let brought: string[] = [];
     const onTracks = (filePath: string): boolean => { const track = deps.tracks.ofFile(filePath); return !!track && !track.runtime.hidden; };
+    /** Steps that go to the end of a recording whose length no one has said yet: they wait for it (its header, its analysis). */
+    let waiting: { base: string; recording: string; take(this: void): void } | null = null;
+    const secondsOf = (filePath: string): number | undefined => deps.tracks.ofFile(filePath)?.result.durationSeconds ?? deps.entryScreen().recordingAt(filePath.replaceAll('\\', '/'))?.seconds;
+    const compares = (base: string, recording: string): boolean => { const [now, other] = slotFiles(deps.comparison.slots()); return now === base && other === recording; };
+    /** Puts the finding's steps on the comparison just opened, with the range they cut out as the app's one region (none: a region set is taken off). */
+    function takeSteps(base: string, recording: string, recipe: unknown, name: string): void {
+        const read = openedRecipe(recipe);
+        const start = 'reason' in read ? 0 : read.range?.start ?? 0, end = 'reason' in read || !read.range ? null : read.range.end ?? secondsOf(recording);
+        if (end === undefined) { waiting = { base, recording, take: () => takeSteps(base, recording, recipe, name) }; return; }
+        if ('reason' in read || (end !== null && !(end > start))) {
+            // (Not on the steps of the finding before.)
+            const standard = deps.steps.standard();
+            if (standard && recipe !== standard) takeSteps(base, recording, standard, name);
+            deps.status(`${name}: ${strings.findingSteps}`, 'failed');
+            return;
+        }
+        const region = end === null ? null : { start, end }, now = deps.comparison.region();
+        // (The steps and the region in use already: nothing changes, and nothing is there to undo.)
+        if (JSON.stringify(read.recipe) !== JSON.stringify(deps.steps.current()) || now?.start !== region?.start || now?.end !== region?.end) deps.stageMode()?.openRecipe(read.recipe, name, region);
+    }
+    function lengthSaid(): void {
+        if (!waiting) return;
+        // Another comparison was opened meanwhile: the steps were not for that one.
+        const { base, recording, take } = waiting;
+        if (!compares(base, recording)) waiting = null;
+        else if (secondsOf(recording) !== undefined) { waiting = null; take(); }
+    }
     const panel = createFindingsPanel({
         document, strings,
         post: message => deps.messaging.post(message),
-        fileNamed: name => deps.entryScreen().fileNamed(name),
+        fileAt: path => deps.entryScreen().recordingAt(path)?.filePath ?? null,
         compared() {
             const [base, recording] = slotFiles(deps.comparison.slots());
             return deps.compareShown() && base && recording && !deps.comparison.groupBase() ? { base, recording } : null;
@@ -57,22 +84,23 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
             brought = [...brought.filter(filePath => !before.includes(filePath)), ...[base, recording].filter(filePath => !brought.includes(filePath) && !onTracks(filePath))];
             deps.entryScreen().compareOn(base, recording, SPECTRUM);
             if (before.length) deps.takeOff(before);
-            if (!recipe) return;
-            const read = openedRecipe(recipe);
-            // The range the steps cut out is the app's one region; steps of the whole recording take a region set off.
-            const region = 'reason' in read || !read.range ? null : { start: read.range.start ?? 0, end: read.range.end ?? deps.tracks.ofFile(recording)?.result.durationSeconds ?? NaN };
-            if ('reason' in read || (region && !(region.end > region.start))) { deps.status(`${name}: ${strings.findingSteps}`, 'failed'); return; }
-            const now = deps.comparison.region();
-            // (The steps and the region in use already: nothing changes, and nothing is there to undo.)
-            if (JSON.stringify(read.recipe) !== JSON.stringify(deps.steps.current()) || now?.start !== region?.start || now?.end !== region?.end) deps.stageMode()?.openRecipe(read.recipe, name, region);
+            waiting = null;
+            // (A finding that names no steps: the app's own, on the whole recording, and never those the finding before it brought.)
+            const steps = recipe ?? deps.steps.standard();
+            if (steps) takeSteps(base, recording, steps, name);
         },
         covered: () => deps.entryScreen().isOpen(),
+        uncover: () => deps.entryScreen().setMaximized(false),
         contentOf: filePath => deps.tracks.ofFile(filePath)?.result.sourceContentId ?? undefined,
         markedChanged() { deps.entryScreen().tracksChanged(); deps.redraw(); },
         save: (name, json) => deps.saving.save({ name, json }, strings.findingsSaved),
         say: text => deps.status(text, 'failed'),
     });
-    deps.messaging.onMessage(message => { panel.handle(message); });
+    deps.messaging.onMessage(message => {
+        panel.handle(message);
+        // (Once the page has taken the message in.)
+        if (waiting) queueMicrotask(lengthSaid);
+    });
     const press = (event: Event): void => {
         const pressed = eventTarget(event)?.closest<HTMLElement>('[data-action]');
         if (pressed?.dataset.action) panel.act(pressed.dataset.action, pressed);
@@ -87,6 +115,6 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
             panel.button.addEventListener('click', press);
             panel.strip.addEventListener('click', press);
         },
-        opened(rootPath) { brought = []; panel.forget(rootPath ?? ''); },
+        opened(rootPath) { brought = []; waiting = null; panel.forget(rootPath ?? ''); },
     };
 }

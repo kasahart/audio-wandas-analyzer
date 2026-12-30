@@ -5,7 +5,7 @@
  * the figures (screens/markedPlace.ts) and in the table. The page states only what it computed: the finding's text is
  * quoted, and no finding is said to be right.
  */
-import { readFindings, type Finding, type FindingsFault, type FindingVerdict, type Verdict, FINDINGS_NAME, VERDICTS } from '../../../shared/findings/findings';
+import { readFindings, withVerdicts, type Finding, type FindingsFault, type FindingVerdict, type Verdict, FINDINGS_NAME, VERDICTS } from '../../../shared/findings/findings';
 import type { FindingsMessage, FindingVerdictMessage, FindingVerdictResultMessage } from '../../../shared/findings/findingsMessages';
 import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 import { signedText } from '../../../shared/utils/numberText';
@@ -20,14 +20,16 @@ export interface FindingsPanelDeps {
     document: Document;
     strings: UiStrings;
     post(message: FindingVerdictMessage): void;
-    /** The file of a recording named by its path below the folder; null: the folder has none. */
-    fileNamed(name: string): string | null;
+    /** The recording at that very path ('/' between its parts); null: none is listed there. */
+    fileAt(path: string): string | null;
     /** The two recordings compared now, one against one, while the comparison is on screen; null: none is. */
     compared(): { base: string; recording: string } | null;
     /** Opens the comparison of a recording with its base, with these steps where the finding brings some. */
     compare(base: string, recording: string, recipe: Finding['recipe'], name: string): void;
     /** Whether the strip is out of sight, under the table over the whole window. */
     covered(): boolean;
+    /** Puts that table back beside the strip. */
+    uncover(): void;
     /** The content of a recording as its analysis read it; undefined while it is not read. */
     contentOf(filePath: string): string | undefined;
     /** Another finding, or none, is marked now: the figures and the table are drawn again. */
@@ -68,7 +70,7 @@ export function valueWords(strings: Pick<UiStrings, 'findingValue' | 'findingHer
 export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
     const { document, strings } = deps;
     const wordOf: Record<Verdict, string> = { accepted: strings.findingAccept, rejected: strings.findingReject, unsure: strings.findingUnsure };
-    let findings: Finding[] = [], fault: FindingsFault | null = null, file = '', goes: FindingsMessage['verdictsGo'] = 'file', rootPath = '';
+    let findings: Finding[] = [], fault: FindingsFault | null = null, file = '', goes: FindingsMessage['verdictsGo'] = 'file', rootPath = '', folder = '';
     let at = 0, shown = false, listed = false, rejectedToo = false;
     /** What the comparison last said of the place marked (HeadlinePeak; null: none; undefined: on its way). */
     let here: HeadlinePeak | null | undefined;
@@ -104,8 +106,11 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
     const reason = part<HTMLInputElement>('[data-finding-reason-text]'), list = part<HTMLElement>('[data-findings-list]');
 
     const current = (): Finding | undefined => findings[at];
+    const slashed = (path: string): string => path.replaceAll('\\', '/');
+    /** Where a recording named by a finding is: below the folder of the findings, and nowhere else. */
+    const pathOf = (name: string): string => `${folder}/${name}`;
     const filesOf = (finding: Finding): { base: string; recording: string } | null => {
-        const base = deps.fileNamed(finding.base), recording = deps.fileNamed(finding.recording);
+        const base = deps.fileAt(pathOf(finding.base)), recording = deps.fileAt(pathOf(finding.recording));
         return base !== null && recording !== null ? { base, recording } : null;
     };
     /** Whether the comparison on screen is of the finding shown. */
@@ -143,7 +148,7 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         const open = onScreen(), files = filesOf(finding);
         write(part('[data-finding-count]'), fillTemplate(strings.findingCount, { n: at + 1, all: findings.length }));
         write(part('[data-finding-text]'), finding.text);
-        const said = !files ? { text: fillTemplate(strings.findingNoFile, { files: [finding.recording, finding.base].filter(name => deps.fileNamed(name) === null).join(', ') }), mark: '', same: null }
+        const said = !files ? { text: fillTemplate(strings.findingNoFile, { files: [finding.recording, finding.base].filter(name => deps.fileAt(pathOf(name)) === null).join(', ') }), mark: '', same: null }
             : changed(finding) ? { ...valueWords(strings, finding.differenceDb, open && finding.band ? here : null), mark: strings.findingChanged, same: false }
                 : open && finding.band ? valueWords(strings, finding.differenceDb, here)
                     : { text: finding.differenceDb === null ? '' : fillTemplate(strings.findingValue, { value: signedText(finding.differenceDb) }), mark: '', same: null };
@@ -173,6 +178,8 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         here = undefined;
         const files = filesOf(finding);
         if (files) deps.compare(files.base, files.recording, finding.recipe, fillTemplate(strings.findingName, { n: index + 1 }));
+        // (Nothing to compare, and the strip says which recording is missing: it is to be seen.)
+        else if (deps.covered()) deps.uncover();
         paint();
         deps.markedChanged();
     }
@@ -226,6 +233,7 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
             if (message.type === 'findings') {
                 const read = message as FindingsMessage;
                 goes = read.verdictsGo;
+                folder = slashed(read.folder).replace(/\/+$/u, '');
                 if (read.file !== null) take(read.file);
                 return true;
             }
@@ -253,7 +261,13 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
                 case 'finding-pick': listed = false; open(Number(pressed.dataset.index)); part('[data-action="findings-list"]').focus(); return true;
                 case 'findings-list': listed = !listed; paint(); return true;
                 case 'findings-rejected': rejectedToo = !rejectedToo; paint(); return true;
-                case 'findings-save': keepReason(); deps.save(FINDINGS_NAME, file); return true;
+                case 'findings-save': {
+                    keepReason();
+                    // (With the verdicts not answered yet: what is on the strip is what is saved.)
+                    const at = new Date().toISOString();
+                    deps.save(FINDINGS_NAME, withVerdicts(file, [...given.values()].map(item => ({ ...item, at }))) ?? file);
+                    return true;
+                }
                 case 'finding-reason-save': keepReason(); return true;
                 case 'finding-verdict': {
                     const verdict = VERDICTS.find(item => item === pressed.dataset.verdict);
@@ -266,7 +280,8 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         },
         sync: paint,
         badges(filePath) {
-            const numbers = findings.flatMap((finding, index) => (finding.verdict !== 'rejected' && deps.fileNamed(finding.recording) === filePath ? [index + 1] : []));
+            const path = slashed(filePath);
+            const numbers = findings.flatMap((finding, index) => (finding.verdict !== 'rejected' && pathOf(finding.recording) === path ? [index + 1] : []));
             return numbers.map(number => `<span class="finding-number" title="${escapeHtml(fillTemplate(strings.findingName, { n: number }))}">${number}</span>`).join('');
         },
         marked: { place, said(peak) { if (peak?.value !== here?.value || (peak === null) !== (here === null)) { here = peak; paint(); } } },
