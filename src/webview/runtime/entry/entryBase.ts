@@ -6,9 +6,9 @@
  * (docs/design-spec.md D11). The entry only says which recordings a base is: it holds no answer of them. What is counted, drawn and left
  * out of a base is the figure service's (its picture's set), which a heading is written with.
  */
-import { isCondition, setOf } from '../../../shared/dataset/conditions';
+import { isCondition, setOf, subjectOf } from '../../../shared/dataset/conditions';
 import type { UiStrings } from '../../../shared/i18n/strings';
-import { baseGroupMembers, fileOfKey, groupOf, type DatasetRow, type GroupId } from '../../../shared/dataset/datasetTable';
+import { baseGroupMembers, fileOfKey, groupOf, type DatasetRow, type GroupId, type LineKey } from '../../../shared/dataset/datasetTable';
 import { comparedKeys, roleKey } from '../common/entrySlots';
 import { setCountText, setExclusionText, type FigureSet } from '../common/figureModel';
 import type { BaseDefinition } from '../common/reportRow';
@@ -35,7 +35,7 @@ export interface EntryBaseOf {
 export interface EntryBaseDeps {
     strings: UiStrings;
     /** Row keys in slots 0–3. */
-    slots(): readonly (string | null)[];
+    slots(): readonly (LineKey | null)[];
     rows(): readonly DatasetRow[];
     rowOf(key: string | null): DatasetRow | undefined;
     /** The rows a group is taken from: not excluded, through every filter but the one on the value. */
@@ -85,7 +85,7 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
      */
     const compareRowOf = (line: string): DatasetRow | undefined => (isCondition(line) ? deps.members(line)[0] : undefined) ?? (line !== fileOfKey(line) ? deps.rowOf(line) : undefined) ?? slotRowOf(fileOfKey(line)) ?? deps.rows().find(row => row.filePath === line);
     /** The recording the comparison is of: slot 1, else the first of slots 2–3 compared (the anchor of a group base). */
-    const anchorSlot = (): string | null => deps.slots().slice(1).find((key): key is string => !!key) ?? null;
+    const anchorSlot = (): LineKey | null => deps.slots().slice(1).find((key): key is LineKey => !!key) ?? null;
     /** With `compared` measured against a group, whether which one is still to be chosen (a condition is not measured against itself). */
     const undecided = (compared: string | null, byGroup = false): boolean => {
         if ((deps.slots()[0] && !byGroup) || deps.baseGroup() !== null) return false;
@@ -106,7 +106,7 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
         const single = slots[0];
         if (single && !byGroup) {
             const ch = channelOfRow(deps.rowOf(single));
-            const path = fileOfKey(single);
+            const path = subjectOf(single);
             const name = `${strings.entryBase} · ${deps.rowName(single)}`;
             // The base slot's line is its row (its key): a channel row of the compared file is a line of its own.
             return {
@@ -169,7 +169,7 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
             const slots = deps.slots();
             if (slots[0]) return deps.rowName(slots[0]);
             if (undecided(anchorSlot())) return '';
-            if (slots[1]) return resolve(fileOfKey(slots[1])).name;
+            if (slots[1]) return resolve(subjectOf(slots[1])).name;
             const set = baseSet(), name = groupName();
             if (set !== null) return setOf(set) ?? '';
             return name === null ? strings.entryBaseGroup : named(deps.group(), name);

@@ -69,7 +69,7 @@ export function createEntryLines(deps: EntryLinesDeps) {
     /** The sets, each with, once opened, its recordings under it: over the rest of the list, where one just made is in sight. */
     function setLines(): DatasetRow[] {
         const { value, tracksOnly } = deps.chosen(), compared = [deps.baseCondition(), ...deps.slots()];
-        return deps.sets.keys().filter(key => !tracksOnly || compared.includes(key)).flatMap(key => {
+        return deps.sets.keys().filter(isCondition).filter(key => !tracksOnly || compared.includes(key)).flatMap(key => {
             const rows = members(key);
             return [conditionLine(key, rows, value, open.has(key), setOf(key) ?? ''), ...(open.has(key) ? rows.map(row => ({ ...row, inSet: key })) : [])];
         });
@@ -98,7 +98,7 @@ export function createEntryLines(deps: EntryLinesDeps) {
         /** A condition as a row, listed now or not; undefined with none of its recordings left. */
         row(key: string): DatasetRow | undefined {
             const of = conditionOf(key);
-            if (of && !kept.has(key)) {
+            if (of && isCondition(key) && !kept.has(key)) {
                 const rows = members(key);
                 kept.set(key, rows.length ? conditionLine(key, rows, deps.chosen().value, open.has(key), nameOf(of.name)) : null);
             }

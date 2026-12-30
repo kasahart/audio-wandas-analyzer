@@ -1,5 +1,5 @@
 /** The rows of the entry table by a recording's name or path, as something outside the table names it (Trend, a finding). */
-import type { DatasetRow } from '../../../shared/dataset/datasetTable';
+import { lineKey, type DatasetRow, type LineKey } from '../../../shared/dataset/datasetTable';
 import { channelOfRow } from './entryBase';
 
 const slashed = (filePath: string): string => filePath.replaceAll('\\', '/');
@@ -17,7 +17,7 @@ export function recordingAt(rows: readonly DatasetRow[], path: string, secondsOf
 }
 
 /** The row that is compared for a recording: its channel's (from 1), else its first; the file itself where the table has none. */
-export function rowKeyAt(rows: readonly DatasetRow[], filePath: string, channel: number | null | undefined): string {
+export function rowKeyAt(rows: readonly DatasetRow[], filePath: string, channel: number | null | undefined): LineKey {
     const own = rows.filter(row => row.filePath === filePath);
-    return (own.find(row => channelOfRow(row) === channel) ?? own[0])?.key ?? filePath;
+    return (own.find(row => channelOfRow(row) === channel) ?? own[0])?.key ?? lineKey(filePath);
 }

@@ -4,11 +4,13 @@
  * nothing: who changes it asks for the redraw.
  */
 
+import type { LineKey } from '../../shared/dataset/datasetTable';
+
 /**
  * Row keys (a file, or file#chN for one channel of it) and, compared, conditions' keys (shared/dataset/conditions.ts): slot 0 is the base, the rest the rows compared. Slots 1–3 have
  * a number and may be empty; what is compared beyond them follows, each with no number and none of them empty.
  */
-export type Slots = (string | null)[];
+export type Slots = (LineKey | null)[];
 
 /** Those with a number: 0–3. */
 export const SLOT_COUNT = 4;
@@ -16,10 +18,10 @@ export const SLOT_COUNT = 4;
 export const emptySlots = (): Slots => Array.from({ length: SLOT_COUNT }, () => null);
 
 /** The slots with no empty place after the numbered ones. */
-const closedUp = (slots: readonly (string | null)[]): Slots => slots.filter((key, slot) => slot < SLOT_COUNT || !!key);
+const closedUp = (slots: readonly (LineKey | null)[]): Slots => slots.filter((key, slot) => slot < SLOT_COUNT || !!key);
 
 /** Which of the new slots is compared now: the same row wherever it went, else what took its place, else the first compared. */
-function followedSlot(before: readonly (string | null)[], compared: number, after: readonly (string | null)[]): number {
+function followedSlot(before: readonly (LineKey | null)[], compared: number, after: readonly (LineKey | null)[]): number {
     const row = before[compared], at = row ? after.indexOf(row, 1) : -1;
     if (at > 0) return at;
     if (after[compared]) return compared;
@@ -31,9 +33,9 @@ export interface Region { start: number; end: number }
 
 export interface ComparisonState {
     /** The recordings in their roles; slot 0 null: the base is a group's median. */
-    readonly slots: () => readonly (string | null)[];
+    readonly slots: () => readonly (LineKey | null)[];
     /** The one compared now stays it through the change, while it is still compared. */
-    setSlots(next: readonly (string | null)[]): void;
+    setSlots(next: readonly (LineKey | null)[]): void;
     /** The group (by its name, or a set the user made by its key) whose median is the base while slot 0 is empty; null: slot 1's group, or none chosen yet (`baseOwn`). */
     readonly baseGroup: () => string | null;
     /** Whether slot 1's own group was chosen as the base (`baseGroup` null): while conditions are listed none is taken unasked. */
@@ -64,7 +66,7 @@ export interface ComparisonState {
 }
 
 export function createComparisonState(): ComparisonState {
-    let slots: readonly (string | null)[] = emptySlots();
+    let slots: readonly (LineKey | null)[] = emptySlots();
     let baseGroup: string | null = null;
     let baseOwn = false;
     let groupBase = false;

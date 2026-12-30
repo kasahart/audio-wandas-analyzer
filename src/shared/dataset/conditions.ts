@@ -5,20 +5,23 @@
  * stands where a row's key does, among the compared slots and the table's lines. Pure, so it is unit-tested.
  */
 import { compareGroupNames } from './distribution';
-import { groupOf, natural, valueOf, type DatasetRow, type GroupId, type ValueId } from './datasetTable';
+import { fileOfKey, groupOf, natural, valueOf, type ConditionKey, type DatasetRow, type LineKey, type GroupId, type ValueId } from './datasetTable';
 
 const MARK = 'condition:';
 /** Stands for a grouping in the key of a set the user made: it is no group of the table. */
 const SET = 'set';
 
 /** A condition's key. (It ends in "]", so it is never read as a channel of a file.) */
-export const conditionKey = (group: GroupId | typeof SET, name: string): string => `${MARK}${JSON.stringify([group, name])}`;
+export const conditionKey = (group: GroupId | typeof SET, name: string): ConditionKey => `${MARK}${JSON.stringify([group, name])}` as ConditionKey;
 
 /** The key of a set the user made, and the name such a key has; null for any other. */
-export const setKey = (name: string): string => conditionKey(SET, name);
+export const setKey = (name: string): ConditionKey => conditionKey(SET, name);
 export const setOf = (key: string): string | null => { const of = conditionOf(key); return of?.group === SET ? of.name : null; };
 
-export const isCondition = (key: string): boolean => key.startsWith(MARK);
+export const isCondition = <K extends string>(key: K): key is K & ConditionKey => key.startsWith(MARK);
+
+/** What a line is known by where a file's path is asked for: its recording's file; a condition, which has none, by its own key. */
+export const subjectOf = (key: LineKey): string => (isCondition(key) ? key : fileOfKey(key));
 
 /** The grouping and the group a condition's key names (a set the user made: 'set' and its name); null for a recording's key. */
 export function conditionOf(key: string): { group: GroupId | typeof SET; name: string } | null {
@@ -56,7 +59,7 @@ function spanOf(rows: readonly DatasetRow[], value: ValueId): { low: number; hig
 }
 
 /** A condition as a line of the table, in place of a recording's row; `rows`: those of the condition. */
-export function conditionLine(key: string, rows: readonly DatasetRow[], value: ValueId, open: boolean, name: string): DatasetRow {
+export function conditionLine(key: ConditionKey, rows: readonly DatasetRow[], value: ValueId, open: boolean, name: string): DatasetRow {
     const members = onePerFile(rows);
     return { key, filePath: key, name, ch: 1, folders: [], condition: { count: members.length, open, span: spanOf(members, value) } };
 }

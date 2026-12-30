@@ -45,7 +45,7 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
         const slots = [...deps.comparison.slots()];
         // (Words of the table, a few: the recording's name, memo, channel and base.)
         const conditions = new Map(slots.flatMap(key => (key && isCondition(key) ? [[key, { name: deps.entry.reportRow(key).label, members: deps.entry.members(key).map(member => member.key) }] as const] : [])));
-        const rows = slots.flatMap(key => (key ? conditions.get(key)?.members ?? [key] : [])).map(path => ({ path, row: deps.entry.reportRow(path, shown.groupBase, shown.compared) }));
+        const rows = slots.flatMap(key => (!key ? [] : isCondition(key) ? conditions.get(key)?.members ?? [] : [key])).map(path => ({ path, row: deps.entry.reportRow(path, shown.groupBase, shown.compared) }));
         return {
             slots, conditions, region, recipe: runs ?? deps.runRecipe() ?? data.recipe ?? null, recipeName: strings.stepRecipeName, now: new Date(),
             columns: [...deps.entry.conditionColumns()], row: (path: string) => rows.find(item => item.path === path)?.row ?? deps.entry.reportRow(path, shown.groupBase, shown.compared), selection: deps.entry.selection(),

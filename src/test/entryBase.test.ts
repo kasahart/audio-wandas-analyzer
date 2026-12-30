@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import { conditionKey, conditionRows, onePerFile, setKey, setOf } from '../shared/dataset/conditions';
-import { datasetRows, fileOfKey, type DatasetRow, type GroupId } from '../shared/dataset/datasetTable';
+import { datasetRows, fileOfKey, type DatasetRow, type GroupId, type LineKey } from '../shared/dataset/datasetTable';
 import { channelOfRow, createEntryBase, type EntryBase } from '../webview/runtime/entry/entryBase';
 import { regionCells } from '../webview/runtime/common/reportRow';
 import { countedSet } from '../webview/runtime/common/figureModel';
@@ -14,7 +14,7 @@ function table(options: { slots: (string | null)[]; group?: GroupId; baseGroup?:
     const paths = [1, 2, 3, 4, 5, 6].map(n => `/d/run${n}.wav`);
     const attributes = new Map(paths.map((path, index) => [path, { line: index < 3 ? 'L1' : 'L2' }]));
     const rows = datasetRows(paths, '/d', attributes, new Map(paths.map(path => [path, path.endsWith('run6.wav') ? 2 : 1])));
-    const key = (name: string, ch = 1): string => rows.find(row => row.name === `${name}.wav` && row.ch === ch)!.key;
+    const key = (name: string, ch = 1): LineKey => rows.find(row => row.name === `${name}.wav` && row.ch === ch)!.key;
     const slots = options.slots.map(slot => { if (!slot) return null; const [name, ch] = slot.split('#'); return key(name, ch ? Number(ch) : 1); });
     const rowOf = (found: string | null): DatasetRow | undefined => rows.find(row => row.key === found);
     const setRows = (found: string): DatasetRow[] => (options.sets?.[setOf(found) ?? ''] ?? []).flatMap(name => rows.filter(row => row.name === `${name}.wav`));

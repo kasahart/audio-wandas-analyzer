@@ -1,8 +1,8 @@
 /** Conditions: a set of recordings listed and compared as one (docs/design-spec.md D11, #1399). */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { conditionKey, conditionOf, conditionRows, isCondition, makesConditions } from '../shared/dataset/conditions';
-import { datasetRows, filteredRows, type DatasetFilter, type DatasetRow, type GroupId } from '../shared/dataset/datasetTable';
+import { conditionKey, conditionOf, conditionRows, isCondition, makesConditions, subjectOf } from '../shared/dataset/conditions';
+import { datasetRows, fileOfKey, filteredRows, lineKey, rowKey, type DatasetFilter, type DatasetRow, type GroupId } from '../shared/dataset/datasetTable';
 import { comparedSets } from '../webview/runtime/compare/comparedSets';
 import { createEntryLines } from '../webview/runtime/entry/entryLines';
 import { createEntryPools } from '../webview/runtime/entry/entryPools';
@@ -101,4 +101,15 @@ test('a condition is asked for a recording at a time: one compared beside its co
     assert.deepEqual(sets.withBase(sets.recordings, ['/d/b_1.wav', '/d/a_1.wav']).map(track => track.key), ['/d/b_1.wav', '/d/a_1.wav', '/d/a_2.wav'], lanes);
     const alone = comparedSets([{ key: '/d/a_1.wav', filePath: '/d/a_1.wav', color: 'red' }]);
     assert.deepEqual(alone.withBase(alone.recordings, ['/d/b_1.wav']).map(track => track.key), ['/d/a_1.wav'], 'a lone recording is measured from its base group\'s median, no lane of it');
+});
+
+test('a line that may be a condition is not read as a recording: that does not compile until its kind is asked', () => {
+    const rule = 'Rule: a condition has no file. Fix: ask isCondition first, or take subjectOf (src/shared/dataset/conditions.ts)';
+    const condition = conditionKey('prefix', 'a#ch2'), line = lineKey(condition), channel = rowKey('/d/a.wav', 2, 2);
+    // @ts-expect-error A condition is no recording.
+    fileOfKey(condition);
+    // @ts-expect-error A line may be a condition. (This passing the compiler means that LineKey no longer tells the two apart.)
+    fileOfKey(line);
+    assert.equal(fileOfKey(channel), '/d/a.wav');
+    assert.deepEqual([subjectOf(line), subjectOf(channel)], [condition, '/d/a.wav'], rule);
 });

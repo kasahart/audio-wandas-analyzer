@@ -114,7 +114,13 @@ const LAYER_RULES = [
     },
     {
         files: ['src/webview/state/**/*.ts'],
-        rules: { ...restricted([only(['\\./'], `${LAYER_MESSAGE} itself.`)]), 'no-restricted-syntax': ['error', ...NO_CANVAS_OR_POINTER] },
+        rules: {
+            ...restricted([
+                only(['\\./', '\\.\\./\\.\\./shared/dataset/datasetTable$'], `${LAYER_MESSAGE} itself and the type of a table line's key.`),
+                { regex: '^\\.\\./\\.\\./shared/dataset/datasetTable$', allowTypeImports: true, message: `${LAYER_MESSAGE} types (what a slot holds: LineKey).` },
+            ]),
+            'no-restricted-syntax': ['error', ...NO_CANVAS_OR_POINTER],
+        },
     },
     {
         files: ['src/webview/shell/**/*.ts'],

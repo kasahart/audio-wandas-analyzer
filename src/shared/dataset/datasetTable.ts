@@ -11,6 +11,20 @@ import { CsvFaultError } from './csvDiagnostics';
 import { auditAudioMatches, finiteNumber, MAX_CSV_BYTES, parseCSV, profileColumns, resolveAudio, sourceColumns, type DataRow } from './asdData';
 import { recordingTitles } from './recordingTitles';
 
+declare const kind: unique symbol;
+/** The key of a recording's line in the table: its file, or file#chN for one channel of it. */
+export type RowKey = string & { readonly [kind]: 'recording' };
+/** The key of a condition (conditions.ts): several recordings compared as one, so no file and no track. */
+export type ConditionKey = string & { readonly [kind]: 'condition' };
+/**
+ * What a line of the table is, and what is compared: each kind its own type, so that code for a recording does not
+ * compile with a line that may be a condition until it says what it does with one (`isCondition`). Another kind of line is
+ * another member here, and the compiler names the places it reaches.
+ */
+export type LineKey = RowKey | ConditionKey;
+/** A key that comes back as text (from the page, a stored session, another module's file path): of which kind is asked with `isCondition`. */
+export const lineKey = (text: string): LineKey => text as LineKey;
+
 /** The CSV the user picked, read: its columns (the source columns left out) and which of them are numeric. */
 export interface DatasetCsv {
     name: string;
@@ -85,7 +99,7 @@ export function matchCsv(csv: DatasetCsv, filePaths: readonly string[], rootPath
 
 /** One row of the table: a recording's channel (ch 1 until the recording's channels are known). */
 export interface DatasetRow {
-    key: string;
+    key: LineKey;
     filePath: string;
     name: string;
     /** The name every screen writes for it: `name`, with its folder before it where another opened recording has the same name (recordingTitles.ts). */
@@ -126,8 +140,9 @@ export function infoText(row: DatasetRow, column: InfoId): string {
 /** A row's name as every screen writes it. */
 export const rowTitle = (row: Pick<DatasetRow, 'name' | 'title'>): string => row.title ?? row.name;
 
-export const rowKey = (filePath: string, ch: number, channels: number | undefined): string => ((channels ?? 1) > 1 ? `${filePath}#ch${ch}` : filePath);
-export const fileOfKey = (key: string): string => key.replace(/#ch\d+$/, '');
+export const rowKey = (filePath: string, ch: number, channels: number | undefined): RowKey => ((channels ?? 1) > 1 ? `${filePath}#ch${ch}` : filePath) as RowKey;
+/** The file of a recording's line. (Not of a line that may be a condition: that does not compile, see LineKey.) */
+export const fileOfKey = <K extends string>(key: K & (K extends ConditionKey ? never : K)): string => key.replace(/#ch\d+$/, '');
 
 /** Rows by channel: the channels a file's header said (`headers`), else one row with ch unknown. `infoOf`: a row's file information, of its channel (from 0) where that is known. */
 export function datasetRows(filePaths: readonly string[], rootPath: string, attributes: ReadonlyMap<string, DataRow>, headers: ReadonlyMap<string, number> = new Map(), infoOf?: (filePath: string, channel?: number) => FileInfo | undefined): DatasetRow[] {

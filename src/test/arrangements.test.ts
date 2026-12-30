@@ -5,13 +5,14 @@ import { getStrings } from '../shared/i18n/strings';
 import { createArrangements, type ArrangementsDeps } from '../webview/runtime/arrange/arrangements';
 import type { TrackId } from '../webview/runtime/common/types';
 import { createChosenRecording } from '../webview/runtime/tracks/chosenRecording';
+import { lineKeys } from './helpers/lineKeys';
 
 const strings = getStrings('en');
 
 /** The screens as the switch sees them: their states held here, each change noted. */
 function mount(options: { listed?: boolean; tracks?: Array<{ path: string; hidden?: boolean; error?: string }>; slots?: Array<string | null>; trend?: boolean; tiles?: ArrangementsDeps['entry']['tileRows'] } = {}) {
     const now = { maximized: false, distribution: false, trend: false, tiles: false, comparing: false }, calls: string[] = [];
-    const tracks = options.tracks ?? [], slots = options.slots ?? [null, null, null, null];
+    const tracks = options.tracks ?? [], slots = lineKeys(...options.slots ?? [null, null, null, null]);
     const arrangements = createArrangements({
         strings, comparison: { slots: () => slots },
         tracks: { displayOrder: tracks.map((_, index) => String(index) as TrackId), require: id => { const track = tracks[Number(id)]; return { result: { filePath: track.path, error: track.error }, runtime: { hidden: track.hidden === true } }; } },

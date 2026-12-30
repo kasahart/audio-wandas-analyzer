@@ -44,9 +44,9 @@ import { setHint } from '../common/hintFooter';
 import { ENTRY_KEYS, keyAction } from '../common/shortcuts';
 import {
     annotatedCsv, datasetRows, fileOfKey, folderLevels, groupOf as datasetGroupOf, isInfo, matchCsv, readDatasetCsv, tableCsv, valueOf, visibleRows,
-    type ColumnId, type DatasetCsv, type DatasetFilter, type DatasetRow, type FileInfo, type GroupId, type InfoId, type ValueId,
+    type ColumnId, type DatasetCsv, type DatasetFilter, type DatasetRow, type FileInfo, type GroupId, type InfoId, type LineKey, type ValueId,
     type ValueRange,
-    recordingKey, rowTitle,
+    lineKey, recordingKey, rowTitle,
 } from '../../../shared/dataset/datasetTable';
 import { recordingTitles } from '../../../shared/dataset/recordingTitles';
 import { createEntryCompared } from './entryCompared';
@@ -58,7 +58,7 @@ import { createEntryUndo, type TakenOut } from './entryUndo';
 import { createEntryPools } from './entryPools';
 import { createEntryBaseField } from './entryBaseField';
 import { createEntryAtFigure, type EntryAtFigure } from './entryAtFigure';
-import { isCondition, setOf } from '../../../shared/dataset/conditions';
+import { isCondition, setOf, subjectOf } from '../../../shared/dataset/conditions';
 import { closesEntryDialog, rowTaken, filterChipText, focusedLine, neighbourOf, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
 import { ENTRY_ROW_HEIGHT } from '../common/listSizes';
 import { writeKeptRows } from './keptRows';
@@ -128,7 +128,7 @@ export function tilesByGroup<T extends { group: string }>(tiles: readonly T[]): 
  * slot it is in (-1: none), its memo and its group's name in the table's group column ('' without one). (Its tools are asked for apart, for the picked tile alone: tileTools.)
  */
 /** `line`: which row of the table it is (its first there), whatever order the tiles lie in; null: none of them. */
-export interface EntryTile { key: string; filePath: string; channel: number; line: number | null; name: string; value: string; slot: number; memo: string; group: string; seconds?: number }
+export interface EntryTile { key: LineKey; filePath: string; channel: number; line: number | null; name: string; value: string; slot: number; memo: string; group: string; seconds?: number }
 
 export interface EntryScreenDeps {
     document: Document;
@@ -404,7 +404,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // dot of a recording (a value of the file, not of a channel) goes to the file's row (focusFile).
         if (rows.some(row => row.key === key)) {
             if (!shownRows.some(row => row.key === key)) choose({ mode: 'all', filters: [], tracksOnly: false });
-            focusRow(key, true);
+            focusRow(lineKey(key), true);
         } else focusFile(fileOfKey(key));
         picking.press(focus.key);
         const quiet = touched ? deps.pictureTouched?.(touched) : undefined;
@@ -579,7 +579,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     /** The colour of a compared recording without a number: its track's own. */
     const unnumberedColour = (key: string | null | undefined): string | undefined => (key ? deps.recordingColor?.(fileOfKey(key)) : undefined);
     /** The focused row; until the user picks one (`picked`), the focus follows the top of the table. */
-    const focus: { key: string | null; picked: boolean; inSet?: string } = { key: null, picked: false };
+    const focus: { key: LineKey | null; picked: boolean; inSet?: string } = { key: null, picked: false };
     /** The folder's session, kept by the host: saved a moment after each change once the stored one is back. */
     const session = createSessionSaver(window, SESSION_SAVE_MS, () => sessionOf(),
         (stored, csvToSave) => deps.post({ type: 'entry-save-session', rootPath, session: stored, ...(csvToSave !== undefined ? { csv: csvToSave } : {}) }));
@@ -640,11 +640,11 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         };
     }
     /** The row a tile (every row of its recording) is compared by: the one compared now, else the first in a slot, else the tile's own. */
-    const tileLine = (key: string): string => [slots()[comparison.compared()], ...slots().slice(1), slots()[0]].find(own => own && fileOfKey(own) === fileOfKey(key)) ?? key;
+    const tileLine = (key: LineKey): LineKey => [slots()[comparison.compared()], ...slots().slice(1), slots()[0]].find(own => own && subjectOf(own) === subjectOf(key)) ?? key;
     /** The row the keys and the bar act on, only while it is listed: one a filter hides plays nothing and takes no role. */
-    const listedFocus = (): string | null => (focus.key && listedRows().some(row => row.key === focus.key) ? focus.key : null);
+    const listedFocus = (): LineKey | null => (focus.key && listedRows().some(row => row.key === focus.key) ? focus.key : null);
     /** A row the user picked takes the focus; `inSet`: as it is listed under that set, not its own line. */
-    function focusOn(key: string | null, inSet?: string): void {
+    function focusOn(key: LineKey | null, inSet?: string): void {
         Object.assign(focus, { key, picked: true, inSet });
         render();
     }
@@ -722,9 +722,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      */
     function followChannels(): void {
         const keys = new Set(rows.map(row => row.key));
-        const settled = (key: string): string | null => (headers.isTable(fileOfKey(key)) ? null : settledKey(key, keys, headers.channels));
+        const settled = (key: LineKey): LineKey | null => (headers.isTable(subjectOf(key)) ? null : settledKey(key, keys, headers.channels));
         comparison.setSlots(slots().map(key => (key ? settled(key) : key)));
-        rowNotes.settle(settled); entrySets.settle(settled);
+        const settledText = (key: string): string | null => settled(lineKey(key));
+        rowNotes.settle(settledText); entrySets.settle(settledText);
         if (focus.key) focus.key = settled(focus.key) ?? focus.key;
     }
     /** The recordings of the listing, as its CSVs are read. */
@@ -1093,7 +1094,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     });
     const baseField = createEntryBaseField({
         select: baseSelect, strings, comparison, base: entryBase, group: () => chosen.group, groupLabel, listsConditions: () => entryLines.grouping() !== null, pool: distributionPool, listed: () => shownRows, rowName: key => rowName(key),
-        sets: () => entrySets.keys(), makeBase: key => picking.makeBase(key), noRecording: () => setSlot(0, null), pick: () => { deps.foldList?.(false); shutAll(); basePicker.open(); }, toTick: () => rows.some(row => !excluded.has(row.key)), changed: () => rebuild(), announce: message => deps.announce(message),
+        sets: () => entrySets.keys(), makeBase: key => picking.makeBase(lineKey(key)), noRecording: () => setSlot(0, null), pick: () => { deps.foldList?.(false); shutAll(); basePicker.open(); }, toTick: () => rows.some(row => !excluded.has(row.key)), changed: () => rebuild(), announce: message => deps.announce(message),
     });
     /** A line's row in the table's words: a channel row's key names that row (#1027), a path its slot's or first row. */
     function rowInfo(line: string): { label: string; value: string; memo: string } {
@@ -1179,7 +1180,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         render();
         redraw.after(adding ? () => screen.querySelector<HTMLElement>('[data-action="entry-tracks-all-go"]')?.focus() : focusHeadMark);
     }
-    function toggleTrack(key: string): void {
+    function toggleTrack(key: LineKey): void {
         tracks.tried = null;
         picking.toggle(key);
     }
@@ -1203,7 +1204,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (adding.length) { showAll(listed, adding); return; }
         // Off the tracks is out of the slots too, as a row's × does; Tracks only would be left with no rows.
         const off = new Set(listed);
-        setSlots(slots().map(item => (item && off.has(fileOfKey(item)) ? null : item)));
+        setSlots(slots().map(item => (item && off.has(subjectOf(item)) ? null : item)));
         const wasOnly = chosen.tracksOnly;
         chosen.tracksOnly = false;
         deps.setShownMany?.(listed, false);
@@ -1216,7 +1217,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const listedFiles = (): string[] => [...new Set(shownRows.map(row => row.filePath))];
     const notShown = (filePaths: readonly string[]): string[] => { const shown = shownFiles(); return filePaths.filter(filePath => !shown.has(filePath)); };
     /** Puts a row in a slot (out of any other); the same row again takes it out. The comparison open follows, and stays open. */
-    function setSlot(slot: number, key: string | null, follow = true): void {
+    function setSlot(slot: number, key: LineKey | null, follow = true): void {
         picking.put(slot, key, follow);
     }
     /** Asks the host for the folder's session and its Recipe: nothing of a file is read for it. */
@@ -1236,7 +1237,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         rebuild();
     }
     /** Moves the focus to a row and brings it on screen (the rows are drawn only where they are seen). */
-    function focusRow(key: string | null, center = false, inSet?: string): void {
+    function focusRow(key: LineKey | null, center = false, inSet?: string): void {
         if (!key) return;
         // (A recording in a condition not opened: it is, to show the row.)
         if (!listedRows().some(row => row.key === key)) entryLines.reveal(byKey.get(key));
@@ -1282,10 +1283,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const gone = new Set(going.map(row => row.key));
         // The neighbour is the next of what is shown: a tile in the tile view (a recording's other channel may be
         // listed far from its tile when the rows are sorted by a value), a row in the table.
-        const listed: readonly { key: string; filePath: string; inSet?: string }[] = inTiles ? tileRows().tiles : listedRows();
+        const listed: readonly { key: LineKey; filePath: string; inSet?: string }[] = inTiles ? tileRows().tiles : listedRows();
         const beside = neighbourOf(listed, inTiles ? listed.findIndex(item => item.filePath === file) : focusedLine(listed, focus.key, focus.inSet), gone), next = beside?.key ?? null;
         // The one compared gone, what comes after it is compared in its place, as with ↓, but it is not one passed by (undone, it is back there).
-        const back = { key: focus.key, inSet: focus.inSet }, now = slots()[comparison.compared()] ?? '', compared = gone.has(now) ? now : null;
+        const back = { key: focus.key, inSet: focus.inSet }, now = slots()[comparison.compared()] ?? null, compared = now && gone.has(now) ? now : null;
         for (const key of gone) excluded.add(key);
         Object.assign(focus, { key: next, inSet: beside?.inSet });
         offerUndo([...gone], back, compared);
@@ -1293,7 +1294,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         picking.handOver(gone, next, inTiles);
     }
     const undoBar = createEntryUndo(query<HTMLElement>('[data-entry-undo]'), strings);
-    function offerUndo(keys: string[], focusBack: TakenOut['focus'], compared: string | null = null): void {
+    function offerUndo(keys: string[], focusBack: TakenOut['focus'], compared: LineKey | null = null): void {
         // One channel's row of a file is named with its channel: the file's other rows are still there.
         undoBar.offer({ keys, focus: focusBack, compared }, keys.length === 1 ? rowName(keys[0]) : keys.length ? fileTitle(fileOfKey(keys[0])) : '');
     }
@@ -1433,7 +1434,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         deps.download(tableCsv(rows, attached.csv?.attributes ?? [], {
             file: strings.entryColFile, ch: strings.dsCh, duration: strings.entryColDuration, rate: strings.entryColRate, calibration: strings.entryColCalibration,
             slot: strings.entryCsvSlot, memo: strings.entryCsvMemo, excluded: strings.entryCsvExcluded,
-        }, key => holders.flatMap((held, slot) => (held.has(key) ? [roleName(slot, strings)] : [])).join(' '), memo, excluded), 'entry-table.csv');
+        }, key => holders.flatMap((held, slot) => (held.has(lineKey(key)) ? [roleName(slot, strings)] : [])).join(' '), memo, excluded), 'entry-table.csv');
     }
 
     // ---- the CSV: picked (or dropped) by the user, read by asd-insight's rules; nothing is looked for by itself.
@@ -1482,7 +1483,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         columnLabel, numericColumn, formatColumn, choose, after: fn => redraw.after(fn), renderPopovers: () => renderPopovers(),
         announce: message => deps.announce(message), shownCount: () => shownRows.length, through: filters => pools.through(filters), makeSet: (name, of) => setActions.make(name, of),
     });
-    const setActions = createSetActions({ sets: entrySets, strings, picking, rowName, rebuild, focusRow: key => focusRow(key), focusList: () => focusList(), announce: message => deps.announce(message) });
+    const setActions = createSetActions({ sets: entrySets, strings, picking, rowName, rebuild, focusRow: key => focusRow(lineKey(key)), focusList: () => focusList(), announce: message => deps.announce(message) });
     const basePicker = createBasePicker({
         screen, text, rows: () => rows.filter(row => !excluded.has(row.key)), renderPopovers, chosen: (of, name) => setActions.makeBase(name, of),
         now: () => { const base = slots()[0] ?? picking.baseCondition(); return !base ? [] : isCondition(base) ? entryLines.members(base).map(row => row.key) : [base]; },
@@ -1551,16 +1552,16 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const note = textarea.value.trim();
         if (note) memo.set(popovers.memoKey, note); else memo.delete(popovers.memoKey);
     }
-    function openMemo(key: string): void {
+    function openMemo(key: LineKey): void {
         shutAll();
         popovers.memoKey = focus.key = key; focus.picked = true;
         renderPopovers();
     }
 
     /** A row's button: its action on the row's key. */
-    const withKey = (act: (key: string, target: HTMLElement) => void) => (target: HTMLElement): void => {
+    const withKey = (act: (key: LineKey, target: HTMLElement) => void) => (target: HTMLElement): void => {
         const key = target.getAttribute('data-key'), line = target.closest<HTMLElement>('tr[data-key]'), inSet = line?.dataset.inSet;
-        if (key) act(key, target);
+        if (key) act(lineKey(key), target);
         // (The focus is on the line pressed, that under a set or the recording's own.)
         if (line && focus.key === key && focus.inSet !== inSet) { focus.inSet = inSet; render(); }
     };
@@ -1588,7 +1589,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-fok': () => filterPop.apply(),
         'entry-base-pick': () => basePicker.apply(), 'entry-fset': () => filterPop.makeSet(), 'entry-set-dissolve': withKey(key => { closePopovers(); setActions.dissolve(key); }),
         'entry-fcancel': () => closePopovers(),
-        'entry-row-play': withKey(key => deps.play?.(fileOfKey(key))),
+        'entry-row-play': withKey(key => deps.play?.(subjectOf(key))),
         'entry-row-track': withKey(key => { focusOn(key); toggleTrack(key); }),
         'entry-condition-open': withKey(key => { entryLines.toggle(key); focusOn(key); }),
         'entry-tracks-all': () => { if (chosen.mode === 'all') toggleAllTracks(); },
@@ -1602,8 +1603,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-row-slot-pair': withKey(key => {
             popovers.slotMenu = null;
             renderPopovers();
-            const path = fileOfKey(key);
-            const of = (ch: number): string | undefined => rows.find(row => row.filePath === path && row.ch === ch)?.key;
+            const path = subjectOf(key);
+            const of = (ch: number): LineKey | undefined => rows.find(row => row.filePath === path && row.ch === ch)?.key;
             const [first, second] = [of(1), of(2)];
             if (!first || !second) return;
             // Set, never toggled (withSlot takes a row out of the slot it is already in): pressed again, or with ch1
@@ -1665,9 +1666,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // (A tile was picked as the press began, tilePanel.ts; it stands for every row of its recording.)
         const row = target.closest('button') ? null : target.closest<HTMLElement>('tr[data-key], .entry-tile[data-key]'), key = row?.getAttribute('data-key');
         if (!row || !key || repeated) return;
-        focusOn(key, row.dataset.inSet);
-        if (event.ctrlKey || event.metaKey) toggleTrack(key); else picking.press(key, row.tagName !== 'TR');
-        if (!maximized && !event.ctrlKey && !event.metaKey && slots().slice(1).includes(key) && !entryBase.asked()) deps.foldList?.(true);
+        const line = lineKey(key);
+        focusOn(line, row.dataset.inSet);
+        if (event.ctrlKey || event.metaKey) toggleTrack(line); else picking.press(line, row.tagName !== 'TR');
+        if (!maximized && !event.ctrlKey && !event.metaKey && slots().slice(1).includes(line) && !entryBase.asked()) deps.foldList?.(true);
     }));
     /** The "…" menu at the end of the conditions: closed by a press outside it and by Esc, like the toolbar's menus. */
     const moreMenu = query<HTMLDetailsElement>('#entry-more');
@@ -1744,7 +1746,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const target = event.target as HTMLElement;
         const key = target.closest<HTMLElement>('tr[data-key]')?.getAttribute('data-key');
         if (!key || chosen.mode !== 'all' || target.closest('button, [data-action="entry-row-track"]')) return;
-        picking.press(key);
+        picking.press(lineKey(key));
         openSlotted();
     }));
     /** Maximized, the table takes the keys; in the side panel, only keys pressed while it has the focus. */
@@ -1792,7 +1794,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (action) event.preventDefault();
             // In the tile view a tile is a recording, shown by its first listed row: the keys act on that row, the one the
             // tile's caption and tools are of (the table may have left the focus on another channel's row).
-            if (action && columns !== null) { const tile = tileRows().picked; if (tile !== null) focus.key = tile; }
+            if (action && columns !== null) { const tile = tileRows().picked; if (tile !== null) focus.key = lineKey(tile); }
             if (action === 'slot') {
                 const key = listedFocus(), slot = Number(event.key);
                 // (Pressed again it stays the compared one of that number: × takes it off.)
@@ -1802,7 +1804,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // (Not waiting for the row the keys have just stopped on.)
             else if (action === 'open') { picking.settleNow(); openSlotted(); }
             // (A condition's recordings are heard one at a time: Space lists them, as the button in ▶'s place does.)
-            else if (action === 'play') { const key = listedFocus(); if (key && isCondition(key)) { entryLines.toggle(key); render(); } else if (key) deps.play?.(fileOfKey(key)); }
+            else if (action === 'play') { const key = listedFocus(); if (key && isCondition(key)) { entryLines.toggle(key); render(); } else if (key) deps.play?.(subjectOf(key)); }
             else if (action === 'memo') { const key = listedFocus(); if (key && !isCondition(key)) openMemo(key); }
             else if (action === 'track') { const key = listedFocus(); if (key && chosen.mode === 'all') { toggleTrack(columns === null ? key : tileLine(key)); render(); } }
             else if (action === 'exclude') { if (!event.repeat) excludeFocused(); }
@@ -1812,7 +1814,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 // (From the picked TILE, as ← → go: the picked row may be another channel's row of the recording.)
                 const { tiles, picked } = tileRows();
                 const to = picked !== null ? deps.tileBeside?.(picked, action === 'row-down' ? 1 : -1) ?? null : tiles[0]?.key ?? null;
-                if (to !== null) { focusOn(to); compareSettled(true); }
+                if (to !== null) { focusOn(lineKey(to)); compareSettled(true); }
             }
             else if (action === 'row-up' || action === 'row-down') { moveFocus(action === 'row-down' ? 1 : -1); compareSettled(); }
             return true;
@@ -2002,11 +2004,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const slot = roleSlot(slots(), filePath);
             return slot === undefined ? undefined : { slot, ch: channelOfRow(rowOf(slots()[slot])) };
         },
-        setTrackRole(line, slot) {
+        setTrackRole(named, slot) {
+            const line = lineKey(named);
             // A comparison line's chip names its row (#1027: a channel row's key), so it moves that row; a track's
             // chip names its file, and moves the row trackRole shows (compare slots first).
-            const filePath = fileOfKey(line);
-            const own = slots().includes(line) ? line : roleKey(slots(), filePath) ?? slots().find(key => key && fileOfKey(key) === filePath);
+            const filePath = subjectOf(line);
+            const own = slots().includes(line) ? line : roleKey(slots(), filePath) ?? slots().find(key => key && subjectOf(key) === filePath);
             if (slot === null) {
                 if (!own) return;
                 setSlots(own === line && line !== filePath ? withSlot(slots(), -1, line) : withoutFile(slots(), filePath));
@@ -2014,7 +2017,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             }
             // (A channel's row named by its key is that row, whichever of the recording's others has a role.)
             const exact = line !== filePath && rows.some(row => row.key === line) ? line : undefined;
-            const key = exact ?? own ?? rows.find(row => row.filePath === filePath)?.key ?? filePath;
+            const key = exact ?? own ?? rows.find(row => row.filePath === filePath)?.key ?? lineKey(filePath);
             if (slots()[slot] === key) return;
             // The file the slot held before keeps its track: only the roles change.
             setSlot(slot, key, false);
@@ -2059,13 +2062,13 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         tileRows,
         valueColumn: () => chosen.value,
         tileTools(key) {
-            const row = byKey.get(tileLine(key));
+            const row = byKey.get(tileLine(lineKey(key)));
             const view = { mode: chosen.mode, playing: deps.playing?.() ?? null, slots: slots(), current: slots()[comparison.compared()] ?? null, memo, colour: (path: string) => deps.recordingColor?.(path) };
             return !row ? '' : (chosen.mode === 'excluded' ? '' : markHtml(row, rowTaken(row, slots(), !!deps.shownTracks?.().has(row.filePath)), text) + leadHtml(row, view, true, text)) + toolsHtml(row, view, text);
         },
-        pickRow: key => { if (byKey.has(key)) focusOn(key); },
-        revealRow: key => { if (byKey.has(key)) focusRow(key, true); },
-        atFigure: createEntryAtFigure({ strings, baseSelect, listed: () => !screen.hidden, slots, baseCondition: picking.baseCondition, lines: () => (entryLines.lines() ?? shownRows).map(row => row.key), nameOf: rowName, replace: (slot, key) => picking.replace(slot, key) }),
+        pickRow: key => { if (byKey.has(key)) focusOn(lineKey(key)); },
+        revealRow: key => { if (byKey.has(key)) focusRow(lineKey(key), true); },
+        atFigure: createEntryAtFigure({ strings, baseSelect, listed: () => !screen.hidden, slots, baseCondition: picking.baseCondition, lines: () => (entryLines.lines() ?? shownRows).map(row => row.key), nameOf: rowName, replace: (slot, key) => picking.replace(slot, lineKey(key)) }),
         asksBase: () => entryBase.asked(),
         showCompared() {
             const compared = comparedKeys(slots());
