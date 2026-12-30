@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import ast
 import inspect
+import json
 import re
+import runpy
 import textwrap
 from pathlib import Path
 
@@ -135,3 +137,20 @@ def test_what_the_skills_say_of_scale_and_references(tmp_path: Path) -> None:
     assert np.abs(wd.read_wav(str(tmp_path / "float.wav")).data).max() == 2.0, f"A float WAV keeps its values.\n{RULE}"
     references = [wd.from_numpy(np.ones(8), 8000, ch_units=[unit]).channels[0].ref for unit in ("Pa", "m/s²", "V")]
     assert references == [2e-5, 1.0, 1.0], f"Only Pa has a reference of its own.\n{RULE}"
+
+
+def test_the_report_kit_fills_values_from_the_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    kit = runpy.run_path(str(SKILLS / "wandas-analyst" / "scripts" / "report_kit.py"))
+    monkeypatch.chdir(tmp_path)
+    Path("results").mkdir()
+    values = {"level": {"value": 69.55, "unit": "dB"}, "small": {"value": 0.041, "unit": ""}}
+    values["count"] = {"value": 71, "unit": "回"}
+    Path("results/round_1.json").write_text(json.dumps(values), encoding="utf-8")
+    fill = kit["fill"]
+    assert fill("{round_1.level:0} {round_1.level:2} {round_1.small} {round_1.count}") == "70 dB 69.55 dB 0.041 71 回"
+    for wrong in ("{round_1.levle}", "{round_2.level}", "{round_1.level:.1f}"):
+        with pytest.raises((KeyError, FileNotFoundError, ValueError)):
+            fill(wrong)
+    kit["write"]([kit["text"]("# {round_1.count}"), kit["code"]("1 + 1")])
+    cells = json.loads(Path("analysis_report.ipynb").read_text(encoding="utf-8"))["cells"]
+    assert [cell["source"] for cell in cells] == ["# 71 回", "1 + 1"]
