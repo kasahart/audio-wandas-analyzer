@@ -44,6 +44,9 @@ import type { FigureKey, FigureLine, FigureSpec } from '../figure/index';
 /** A set's recordings as drawn: a thin line each, the band from the smallest to the largest, or both. */
 export type SpreadDrawn = 'lines' | 'band' | 'both';
 
+/** What a set's band is of: its recordings, smallest to largest, or the 95 % interval of their mean. */
+export type BandOf = 'range' | 'interval';
+
 /** Over this many, a set's recordings have no line of their own (a picture holds every one's points): its band alone. */
 export const MEMBER_LINES_MOST = 60;
 
@@ -59,6 +62,8 @@ export interface CompareOverlayInputs {
     readonly compare: ReadonlyArray<string | readonly string[]>;
     /** How a set's recordings are drawn beside its line; without it, its line alone. */
     readonly spread?: SpreadDrawn;
+    /** What the band is of; without it, the smallest to the largest. Of an interval, the set's line is its mean. */
+    readonly bandOf?: BandOf;
     /** Whether the Δ lane is shown (compare 1 − the base). */
     readonly delta: boolean;
     /** The step shown is the sound itself (time signals): band lanes, the base a recording at a time. */
@@ -103,6 +108,14 @@ export const DELTA_LANE = 'delta';
 
 /** Whether a line id is the base's (its one line, or one of its recordings' own). */
 export const isBaseLine = (id: string): boolean => id === OVERLAY_LINE.base || /^base\d+$/u.test(id);
+
+/** What a base group's line is in `spec`, and what the band beside it is of (null: none), as the report's file says them; null without a group's line. */
+export function baseDrawn(spec: FigureSpec): { line: 'median' | 'mean'; band: 'min-max' | 'mean-95-interval' | null } | null {
+    const base = spec.lanes.flatMap(lane => lane.lines).find(line => line.id === OVERLAY_LINE.base);
+    const line = base && 'mean' in base.of && base.of.mean ? 'mean' : 'median';
+    const keys = base && ('mean' in base.of && base.of.mean || 'median' in base.of && base.of.median) || [];
+    return base && keys.length > 1 ? { line, band: base.interval ? 'mean-95-interval' : base.spread ? 'min-max' : null } : null;
+}
 
 /**
  * A picture's lines with a base group's recordings left out where the group's own line is among them (its spread): each
@@ -179,13 +192,16 @@ export const compareOverlay = (s: CompareOverlayInputs): FigureSpec => {
     return s.settling === undefined ? spec : { ...spec, lanes: spec.lanes.map(lane => (lane.kind === 'lines' ? { ...lane, settling: s.settling } : lane)) };
 };
 
+/** Whether a set of `keys` is drawn with a band: as chosen, or with too many recordings for a line each. */
+const banded = (keys: readonly string[], spread: SpreadDrawn | undefined): boolean => !!spread && keys.length > 1 && (spread !== 'lines' || keys.length > MEMBER_LINES_MOST);
+
 /** A set's lines: its recordings' own under its one line, as `spread` has them (one recording has no spread). */
-const setLines = (line: FigureLine, keys: readonly string[], each: (n: number) => string, spread: SpreadDrawn | undefined): FigureLine[] => {
+const setLines = (line: FigureLine, keys: readonly string[], each: (n: number) => string, spread: SpreadDrawn | undefined, bandOf: BandOf | undefined): FigureLine[] => {
     if (!keys.length) return [];
     if (!spread || keys.length < 2) return [line];
     const lined = keys.length <= MEMBER_LINES_MOST;
     const own = lined ? keys.map((key, at): FigureLine => ({ id: each(at + 1), of: { key }, ...(spread === 'band' ? { quiet: true } : {}) })) : [];
-    return [...own, spread === 'lines' && lined ? line : { ...line, spread: true }];
+    return [...own, !banded(keys, spread) ? line : { ...line, ...(bandOf === 'interval' ? { interval: true } : { spread: true }) }];
 };
 
 const overlaySpec = (s: CompareOverlayInputs): FigureSpec => {
@@ -197,17 +213,19 @@ const overlaySpec = (s: CompareOverlayInputs): FigureSpec => {
     const compared = s.compare[0];
     // Against a condition, both lines are means: their difference is then the difference of the two lines drawn.
     const ofMeans = compared !== undefined && typeof compared !== 'string';
-    const base = setLines({ id: OVERLAY_LINE.base, of: ofMeans ? { mean: baseKeys } : { median: baseKeys }, role: 'base' }, baseKeys, OVERLAY_LINE.baseEach, s.spread);
+    // An interval is of the mean: the base's line is its mean then, and the Δ is taken from it.
+    const baseMean = ofMeans || (s.bandOf === 'interval' && banded(baseKeys, s.spread));
+    const base = setLines({ id: OVERLAY_LINE.base, of: baseMean ? { mean: baseKeys } : { median: baseKeys }, role: 'base' }, baseKeys, OVERLAY_LINE.baseEach, s.spread, s.bandOf);
     const lines: FigureLine[] = [
         ...s.others.map((key, at) => ({ id: OVERLAY_LINE.other(at + 1), of: { key } })),
         ...base,
         ...s.compare.flatMap((item, at): FigureLine[] => {
             const id = OVERLAY_LINE.compare(at + 1), role = `compare${at + 1}`;
-            return typeof item === 'string' ? [{ id, of: { key: item }, role }] : setLines({ id, of: { mean: [...item] }, role }, item, m => OVERLAY_LINE.compareEach(at + 1, m), s.spread);
+            return typeof item === 'string' ? [{ id, of: { key: item }, role }] : setLines({ id, of: { mean: [...item] }, role }, item, m => OVERLAY_LINE.compareEach(at + 1, m), s.spread, s.bandOf);
         }),
     ];
     const delta = s.delta && compared !== undefined && baseKeys.length > 0;
-    const of = typeof compared === 'string' ? { delta: { compare: compared, base: baseKeys } } : { meanDelta: { compare: [...compared ?? []], base: baseKeys } };
+    const of = typeof compared === 'string' ? { delta: { compare: compared, base: baseKeys, ...(baseMean ? { of: 'mean' as const } : {}) } } : { meanDelta: { compare: [...compared ?? []], base: baseKeys } };
     return {
         lanes: [
             { id: OVERLAY_LANE, kind: 'lines', lines },

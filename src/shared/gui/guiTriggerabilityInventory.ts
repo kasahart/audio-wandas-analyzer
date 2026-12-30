@@ -58,6 +58,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'stage-view-menu',
     'stage-diff',
     'stage-spread',
+    'stage-band-of',
     'stage-png',
     'stage-report',
     'stage-base-scan',
@@ -422,9 +423,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'switch-content-view',
-        label: 'Go between the tracks (waveform over spectrogram) and the compare view by their stops on the switch at the top; in compare, overlay the tracks or set them side by side, show their difference, and draw a base group\'s recordings as a thin line each, as the band from the smallest to the largest, or both',
+        label: 'Go between the tracks (waveform over spectrogram) and the compare view by their stops on the switch at the top; in compare, overlay the tracks or set them side by side, show their difference, and draw a base group\'s recordings as a thin line each, as the band from the smallest to the largest, or both; have the band show the 95 % interval of their mean instead',
         entryPoints: ['results-toolbar'],
-        triggers: ['arrange-stop', 'stage-layout', 'stage-view-menu', 'stage-diff', 'stage-spread', 'stage-report', 'stage-base-info', 'stage-base-list', 'spectrogram-settings'],
+        triggers: ['arrange-stop', 'stage-layout', 'stage-view-menu', 'stage-diff', 'stage-spread', 'stage-band-of', 'stage-report', 'stage-base-info', 'stage-base-list', 'spectrogram-settings'],
         regressionLayers: ['node:test', 'ui-smoke', 'vscode-e2e'],
     },
     {

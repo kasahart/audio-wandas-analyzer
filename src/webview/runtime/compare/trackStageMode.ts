@@ -125,7 +125,7 @@ export interface TrackStageDeps {
      * The base's heading for the step figure's one set (entryBase.heading): its name and n, and who is left out why;
      * null while the group is not analysed here (gated): the base's name alone.
      */
-    baseHeading(comparePath: string, group: boolean, set: FigureSet | null, each?: boolean): string;
+    baseHeading(comparePath: string, group: boolean, set: FigureSet | null, drawn?: 'each' | 'mean'): string;
     /** The channel a file is drawn with when `comparePath` is compared: a slot's channel row, the base's members of that channel. */
     stageChannel?(path: string, comparePath: string | null, group?: boolean): number | null;
     /** How much audio these files are (seconds) and about how long analysing them takes (ms). */
@@ -512,7 +512,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const recipe = deps.recipe()?.recipe;
         if (recipe && brokenStep(recipe, limits())) { deps.hint(strings.stepOctaveBroken); return; }
         const [region, shown] = written();
-        const write = deps.report(region, { ...shown, lines: withLeftOut(reported.lines(), screen.shown() ? screen.leftOut() : []), result: { ...conclusion.words(), steps: stepBar.chain(), calibrated: reportCalibrated(overlayScreen.headline()?.peak?.calibrated, reported) } });
+        const write = deps.report(region, { ...shown, lines: withLeftOut(reported.lines(), screen.shown() ? screen.leftOut() : []), result: { ...conclusion.words(), steps: stepBar.chain(), calibrated: reportCalibrated(overlayScreen.headline()?.peak?.calibrated, reported), base: screen.shown() ? screen.baseDrawn() : null } });
         if (!screen.shown()) { write(null); return; }
         deps.busy?.(strings.exportPngBusy);
         void Promise.all([screen.exportPng(FIGURE_PNG_SIZE, 'report', stepBar.conditions()), screen.exportCsv()]).then(([png, table]) => {
@@ -555,6 +555,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         else if (action === 'stage-layout') { state.overlaid = !state.overlaid; deps.rerender(); }
         else if (action === 'stage-diff') { state.showDiff = !state.showDiff; deps.rerender(); }
         else if (action === 'stage-spread') { const pressed = (event.target as HTMLElement).closest<HTMLElement>('[data-spread]'); if (pressed?.getAttribute('aria-disabled') !== 'true') { state.spread = pressed?.dataset.spread as typeof state.spread; deps.rerender(); } }
+        else if (action === 'stage-band-of') { state.bandOf = (event.target as HTMLElement).closest<HTMLElement>('[data-band-of]')?.dataset.bandOf as typeof state.bandOf ?? 'range'; deps.rerender(); }
         else if (action === 'stage-delta-listen') listenToDelta(shownCompare.path);
         else if (action === 'stage-delta-listen-base') listenToDelta(basePath);
         else if (action === 'stage-conclusion-report') report();
@@ -1022,7 +1023,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             return pictureLevelOf(coarse(path), (scanned?.ok ? scanned.input : undefined) ?? allTracks.find(track => track.key === path)?.input, pairStage);
         });
         const levelOf = (path: string): LevelInput | undefined => { const at = levelPaths.indexOf(path); return at < 0 ? undefined : levels[at]; };
-        const spread = overlay && !referencePath && !gated && comparePath && !each && !images && !(picture?.events || /Segments$/.test(picture?.frame ?? frameShown ?? '')) ? spreadOfGroup(state.spread, allBase.length, allBase.length + unreadable.length) : null;
+        const spread = overlay && !referencePath && !gated && comparePath && !each && !images && !(picture?.events || /Segments$/.test(picture?.frame ?? frameShown ?? '')) ? spreadOfGroup(state.spread, allBase.length, allBase.length + unreadable.length, state.bandOf) : null;
         paintStageControls(dom, { overlaid: state.overlaid, images, showDiff: state.showDiff, overlay, measuredAgainstBase: !!referencePath, nothingCompared: !comparedPath(tracks), baseEach: each, events: !!picture?.events || /Segments$/.test(picture?.frame ?? '') || /Segments$/.test(frameShown ?? ''), spread }, strings);
         for (const { spec: wanted, paths } of byChannel.values()) want(wanted, paths);
         // The tracks under a trigger: each file as the trigger takes it, once the events are in.
@@ -1063,7 +1064,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         headline(stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, named }, bypassed, region));
         root.dataset.compared = comparePath ? String(role(comparePath) ?? '') : '';
         root.dataset.base = comparison.groupBase() || !comparison.slots()[0] ? 'group' : 'file';
-        const aggregate = each ? strings.stageBaseEach : spread && spread.shown !== 'lines' ? strings.stageBaseAggregateBand : strings.stageBaseAggregate;
+        const aggregate = each ? strings.stageBaseEach : spread?.bandOf ? (spread.bandOf === 'interval' ? strings.stageBaseAggregateInterval : strings.stageBaseAggregateBand) : strings.stageBaseAggregate;
         query<HTMLElement>('[data-stage-base-aggregate]').textContent = aggregate;
         if (onFigure) {
             sayNothing();
@@ -1155,7 +1156,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             compare: [...(comparePath ? [comparePath] : []), ...slotted.map(track => track.key)],
             delta: withDiff,
             deltaSaid: said,
-            ...(at.spread ? { spread: at.spread.shown } : {}),
+            ...(at.spread ? { spread: at.spread.shown, ...(at.spread.bandOf ? { bandOf: at.spread.bandOf } : {}) } : {}),
             // The Δ is of the compared recording, which is not always slot 1's (a tapped or held key, an empty slot 1).
             ...(comparePath && role(comparePath) ? { comparedSlot: role(comparePath) } : {}),
             ...(at.signals ? { signals: true } : {}),
@@ -1212,7 +1213,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // Sounds of a base group, and its spectrograms or one lane each, are drawn each as it is: its heading counts its
             // files, and names no median.
             // Of a recording's own pair, the base is that pair too: its channel word says so ("ch2/ch1", #1027).
-            baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, comparison.groupBase(), counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, (at.signals || at.images || at.apart) && at.count > 1)) : ''),
+            baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, comparison.groupBase(), counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, (at.signals || at.images || at.apart) && at.count > 1 ? 'each' : at.spread?.bandOf === 'interval' ? 'mean' : undefined)) : ''),
             style(path, line) {
                 if (line === 'delta') return { colour: DIFF_COLOR, width: 1.5 };
                 if (line === 'base' || line === 'member') return { colour: ROLE_COLORS[0], width: line === 'base' ? 2 : 1 };
@@ -1247,7 +1248,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             const heard = !!basePath && !!comparePath && !!trackOf(basePath) && fileOfKey(basePath) !== fileOfKey(comparePath);
             conclusion.of(said && comparePath ? {
                 compared: { name: named(comparePath, role(comparePath)).label, slot: role(comparePath) ?? 1 },
-                base: { name: basePath ? named(basePath, role(basePath)).label : strings.stageConclusionGroup, heard },
+                base: { name: basePath ? named(basePath, role(basePath)).label : at.spread?.bandOf === 'interval' ? strings.stageConclusionGroupMean : strings.stageConclusionGroup, heard },
                 step: at.step ? stepChipLabel(at.step, strings, region) : '',
                 region: region ? `${strings.stepRegion} ${secondsSpanText(region.start, region.end)}` : null,
             } : null, !!state.heldStep);

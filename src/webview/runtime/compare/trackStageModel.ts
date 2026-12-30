@@ -13,7 +13,7 @@ import type { StageSpec } from './stageSource';
 import { FULL_PLOT_WINDOW, type PlotWindow } from '../common/plotInteraction';
 import type { NormalizedRange } from '../common/waveformInteraction';
 import { regionKey } from './compareBasics';
-import { MEMBER_LINES_MOST, type SpreadDrawn } from '../../charts/compareOverlay';
+import { MEMBER_LINES_MOST, type BandOf, type SpreadDrawn } from '../../charts/compareOverlay';
 
 /** The Recipe the entry table scans with, the one its scans run (the steps that cannot run left out), and the failures. */
 export interface StageRecipe { recipe: RecipeDocument; runRecipe?: RecipeDocument; failed?: Readonly<Record<string, string>> }
@@ -27,6 +27,8 @@ export interface TrackStageState {
     showDiff: boolean;
     /** How a base group's recordings are drawn, once chosen; null: by how many they are (spreadShown). */
     spread: SpreadDrawn | null;
+    /** What the band is of: the smallest to the largest recording, or the 95 % interval of their mean. */
+    bandOf: BandOf;
     /** The plots' shared zoom (the overlay's, the lanes' side by side, and the Δ pane's horizontal part). */
     window: PlotWindow;
     /** The Δ pane's own vertical zoom: its axis is the difference, not the overlay's level. */
@@ -48,15 +50,21 @@ export const SPREAD_BAND_FROM = 5;
 /** How a base group of `count` recordings is drawn (`declared`: with those that could not be read): as chosen, but for a group of too many to have a line each. */
 export const spreadShown = (chosen: SpreadDrawn | null, count: number, declared = count): SpreadDrawn => (declared > MEMBER_LINES_MOST ? 'band' : chosen ?? (count < SPREAD_BAND_FROM ? 'lines' : 'band'));
 
+/** A base group's spread; `bandOf`: what its band is of, null where none is drawn. */
+export interface GroupSpread { shown: SpreadDrawn; count: number; bandOf: BandOf | null }
+
 /** A base group's spread, as drawn and as its buttons show it (stageControls.ts; `count`: every recording declared, a line each); null for a base of one recording, which has none. */
-export const spreadOfGroup = (chosen: SpreadDrawn | null, count: number, declared: number): { shown: SpreadDrawn; count: number } | null =>
-    (count > 1 ? { shown: spreadShown(chosen, count, declared), count: declared } : null);
+export function spreadOfGroup(chosen: SpreadDrawn | null, count: number, declared: number, bandOf: BandOf = 'range'): GroupSpread | null {
+    if (count < 2) return null;
+    const shown = spreadShown(chosen, count, declared);
+    return { shown, count: declared, bandOf: shown === 'lines' ? null : bandOf };
+}
 
 /** Every plot of the mode zoomed out to the whole of each axis. */
 export const WHOLE_ZOOM: Pick<TrackStageState, 'window' | 'diffY' | 'lanesWindow'> = { window: FULL_PLOT_WINDOW, diffY: FULL_PLOT_WINDOW.y, lanesWindow: FULL_PLOT_WINDOW };
 
 export function initialStageState(): TrackStageState {
-    return { on: false, stage: null, overlaid: true, showDiff: false, spread: null, ...WHOLE_ZOOM, held: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
+    return { on: false, stage: null, overlaid: true, showDiff: false, spread: null, bandOf: 'range', ...WHOLE_ZOOM, held: null, heldStep: null, baseAllowed: new Set(), gateKey: null };
 }
 
 /**

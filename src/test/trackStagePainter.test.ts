@@ -11,14 +11,14 @@ import { emptyStageText, leftFailedText, nothingComputedText, overlayLegendItems
  * The comparison's own markup around its Figure (trackStagePainter.ts): the controls, the headline's notes, the base
  * group's gate and the legend. What the plots draw, read and count is the Figure's and the figure service's, tested
  * there (figureComponent.test.ts, compareOverlayFigure.test.ts, python-backend/test_figures_*.py).
- */import { spreadOfGroup, spreadShown } from '../webview/runtime/compare/trackStageModel';
+ */import { spreadOfGroup, spreadShown, type GroupSpread } from '../webview/runtime/compare/trackStageModel';
 
 const strings = getStrings('en');
 
 /** The mode's markup on a page. */
 function page() {
     const dom = new JSDOM(`<!doctype html><body><div class="track-stage"><nav data-step-bar></nav><div class="track-stage-controls">`
-        + `<button data-action="stage-layout"></button><button data-action="stage-diff"></button><span data-stage-spread hidden><button data-action="stage-spread" data-spread="lines"></button><button data-action="stage-spread" data-spread="band"></button><button data-action="stage-spread" data-spread="both"></button></span><span data-stage-headline></span>`
+        + `<button data-action="stage-layout"></button><button data-action="stage-diff"></button><span data-stage-spread hidden><button data-action="stage-spread" data-spread="lines"></button><button data-action="stage-spread" data-spread="band"></button><button data-action="stage-spread" data-spread="both"></button><span data-stage-band-of hidden><button data-action="stage-band-of" data-band-of="range"></button><button data-action="stage-band-of" data-band-of="interval"></button></span></span><span data-stage-headline></span>`
         + `<span data-stage-base-gate hidden><button data-action="stage-base-scan"></button></span></div>`
         + `<div data-stage-panel><div data-stage-legend></div><div data-stage-message hidden></div><div data-stage-figure hidden></div></div></div></body>`);
     const document = dom.window.document;
@@ -54,18 +54,23 @@ test('a base group\'s spread: lines up to four recordings, the band from five, a
     assert.deepEqual([2, 4, 5, 60].map(count => spreadShown(null, count)), ['lines', 'lines', 'band', 'band']);
     assert.deepEqual([spreadShown('both', 2), spreadShown('lines', 60), spreadShown('lines', 61)], ['both', 'lines', 'band']);
     // A recording that could not be read is declared too: it counts for the room of the lines, not for the band's default.
-    assert.deepEqual(spreadOfGroup('lines', 60, 61), { shown: 'band', count: 61 });
-    assert.deepEqual(spreadOfGroup(null, 4, 5), { shown: 'lines', count: 5 });
+    assert.deepEqual(spreadOfGroup('lines', 60, 61), { shown: 'band', count: 61, bandOf: 'range' });
+    assert.deepEqual(spreadOfGroup(null, 4, 5, 'interval'), { shown: 'lines', count: 5, bandOf: null }, 'no band: the line stays the median');
+    assert.equal(spreadOfGroup('both', 4, 5, 'interval')?.bandOf, 'interval');
     assert.equal(spreadOfGroup(null, 1, 1), null);
     const { dom_ } = page();
-    const group = dom_.query<HTMLElement>('[data-stage-spread]'), buttons = [...group.querySelectorAll('button')];
-    const paint = (spread: { shown: 'lines' | 'band' | 'both'; count: number } | null): void => paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false, spread }, strings);
+    const group = dom_.query<HTMLElement>('[data-stage-spread]'), buttons = [...group.querySelectorAll('[data-spread]')] as HTMLButtonElement[];
+    const bandOf = dom_.query<HTMLElement>('[data-stage-band-of]'), ofButtons = [...bandOf.querySelectorAll('button')];
+    const paint = (spread: GroupSpread | null): void => paintStageControls(dom_, { overlaid: true, images: false, showDiff: false, overlay: true, measuredAgainstBase: false, nothingCompared: false, spread }, strings);
     paint(null);
     assert.equal(group.hidden, true, 'no base group, no choice');
-    paint({ shown: 'both', count: 6 });
+    paint({ shown: 'both', count: 6, bandOf: 'interval' });
+    assert.deepEqual([bandOf.hidden, ...ofButtons.map(button => button.getAttribute('aria-pressed'))], [false, 'false', 'true']);
     assert.equal(group.hidden, false);
     assert.deepEqual(buttons.map(button => [button.getAttribute('aria-pressed'), button.getAttribute('aria-disabled'), button.title]), [['false', 'false', ''], ['false', 'false', ''], ['true', 'false', '']]);
-    paint({ shown: 'band', count: 61 });
+    paint({ shown: 'lines', count: 6, bandOf: null });
+    assert.equal(bandOf.hidden, true, 'what the band is of is asked only while there is one');
+    paint({ shown: 'band', count: 61, bandOf: 'range' });
     const why = strings.stageSpreadTooMany.replace('{n}', '60');
     assert.deepEqual(buttons.map(button => [button.getAttribute('aria-pressed'), button.getAttribute('aria-disabled'), button.title]), [['false', 'true', why], ['true', 'false', ''], ['false', 'true', why]]);
 });

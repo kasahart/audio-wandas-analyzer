@@ -129,7 +129,7 @@ export function compareManifest(input: ReportInput, manifest: ManifestInput, cha
         createdAt: localIsoTime(input.now),
         appVersion: manifest.appVersion,
         wandasVersion: versions.length === 1 ? versions[0] : null,
-        base: base ? { kind: base.kind === 'file' ? 'recording' : 'group', channel: base.channel, ...(base.kind === 'group' ? { column: base.group?.column ?? '', name: base.group?.name ?? '', filters: base.filters } : {}) } : null,
+        base: base ? { kind: base.kind === 'file' ? 'recording' : 'group', channel: base.channel, ...(base.kind === 'group' ? { column: base.group?.column ?? '', name: base.group?.name ?? '', filters: base.filters, ...input.result?.base } : {}) } : null,
         recordings: lines.map(item => recording(item, input, manifest, base?.channel ?? null)),
         // null: the whole recordings. "shared": of the axis the recordings stand on by their offsetS; "recording": of each one's own time.
         region: input.region ? { startS: input.region.start, endS: input.region.end, axis: input.offsets?.length ? 'shared' : 'recording' } : null,

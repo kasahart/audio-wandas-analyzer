@@ -391,6 +391,9 @@ class CombineOps:
     def extremes(self, rows: Sequence[Values], silent: float | None) -> tuple[Values, Values]:
         return combine_ops.extremes(rows, silent)
 
+    def mean_interval(self, rows: Sequence[Values], silent: float | None) -> tuple[Values, Values] | None:
+        return combine_ops.mean_interval(rows, silent)
+
     def mean_difference_interval(
         self, compare: Sequence[Values], base: Sequence[Values], silent: float | None
     ) -> tuple[Values, Values] | None:

@@ -859,7 +859,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // The comparison's lines are the slots' rows (#1027): two channels of one file in two slots are two lines.
         comparison,
         basePaths: (comparePath, group) => entryScreen.basePaths(comparePath, group),
-        baseHeading: (comparePath, group, set, each) => entryScreen.baseHeading(comparePath, group, set, each),
+        baseHeading: (comparePath, group, set, drawn) => entryScreen.baseHeading(comparePath, group, set, drawn),
         baseLeft: (comparePath, group) => entryScreen.baseLeft(comparePath, group),
         channelCount: path => entryScreen.channelCount(path),
         stageChannel: (path, comparePath, group) => entryScreen.stageChannel(path, comparePath, group),

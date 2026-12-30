@@ -18,6 +18,7 @@ from services.combine_ops import (
     level_delta,
     mean,
     mean_difference_interval,
+    mean_interval,
     median,
     median_of_present,
 )
@@ -74,6 +75,24 @@ def test_the_interval_of_a_difference_of_means_is_welchs(ours: int, theirs: int)
     known = stats.ttest_ind(compare, base, equal_var=False).confidence_interval(0.95)
     np.testing.assert_allclose(found[0], known.low, rtol=1e-9)
     np.testing.assert_allclose(found[1], known.high, rtol=1e-9)
+
+
+@pytest.mark.parametrize("count", [2, 3, 10])
+def test_the_interval_of_a_mean_is_students(count: int) -> None:
+    """Checked against scipy's own one-sample t-test."""
+    rows = np.random.default_rng(count).normal(-45, 2, (count, 50))
+    found = mean_interval(list(rows), FLOOR_DB)
+    assert found is not None
+    known = stats.ttest_1samp(rows, 0.0).confidence_interval(0.95)
+    np.testing.assert_allclose(found[0], known.low, rtol=1e-9)
+    np.testing.assert_allclose(found[1], known.high, rtol=1e-9)
+
+
+def test_a_mean_has_no_interval_of_one_recording_or_where_a_recording_is_silent_or_has_none() -> None:
+    assert mean_interval([np.array([1.0])]) is None
+    found = mean_interval([np.array([-40.0, -40.0, np.nan]), np.array([-40.0, FLOOR_DB, -40.0])], FLOOR_DB)
+    assert found is not None and (found[0][0], found[1][0]) == (-40.0, -40.0)
+    assert np.isnan(found[0][1:]).all() and np.isnan(found[1][1:]).all()
 
 
 def test_the_interval_holds_the_true_difference_in_about_95_of_100_measurements() -> None:

@@ -11,7 +11,7 @@
  * The Figure lives while the overlay is shown: hidden, it is disposed (its holdings released, 第 6 節); shown again,
  * a new one is made.
  */
-import { compareOverlay, DELTA_LANE, eventKey, eventLine, imageLaneLine, isBaseLine, OVERLAY_LANE, OVERLAY_LINE, OWN_LANE, withoutBaseMembers, type CompareOverlayInputs, type SpreadDrawn } from '../charts/compareOverlay';
+import { baseDrawn, compareOverlay, DELTA_LANE, eventKey, eventLine, imageLaneLine, isBaseLine, OVERLAY_LANE, OVERLAY_LINE, OWN_LANE, withoutBaseMembers, type CompareOverlayInputs, type BandOf, type SpreadDrawn } from '../charts/compareOverlay';
 import { secondsText } from '../../shared/utils/numberText';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
@@ -35,6 +35,8 @@ export interface OverlayRecordings {
     comparedSlot?: number;
     /** How a base group's recordings are drawn beside its median (charts/compareOverlay.ts); its line alone without it. */
     spread?: SpreadDrawn;
+    /** What its band is of (charts/compareOverlay.ts). */
+    bandOf?: BandOf;
     /** The step shown is the sound itself: each base recording is a line of its own (charts/compareOverlay.ts). */
     signals?: boolean;
     /** The step shown is an image: a lane a recording on screen (charts/compareOverlay.ts). */
@@ -154,6 +156,8 @@ export interface CompareOverlayScreen {
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** Where the two differ most, in words, and the band that point stands in; null where there is no Δ. */
     headline(): { text: string; band: [number, number] | null; peak: HeadlinePeak | null } | null;
+    /** What the base group's line and band shown are (charts/compareOverlay.ts); null without one. */
+    baseDrawn(): ReturnType<typeof baseDrawn>;
     /** The recordings the picture on show is without, each with the figure service's reason. */
     leftOut(): ReadonlyArray<{ path: string; reason: string }>;
     /** What the Figure drew and reads now, for tests. */
@@ -473,6 +477,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 compare,
                 delta: next.delta,
                 ...(next.spread ? { spread: next.spread } : {}),
+                ...(next.bandOf ? { bandOf: next.bandOf } : {}),
                 ...(next.signals ? { signals: true } : {}),
                 ...(next.images ? { images: true } : {}),
                 ...(next.apart ? { apart: next.apart.filter(path => [...pathOfKey.values()].includes(path)).map(keyFor) } : {}),
@@ -491,7 +496,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             figure.show(lastSpec, viewFor(lastSpec));
             if (next.deltaSaid && base.length && compare.length) {
                 const named = new Set([...base, compare[0]]);
-                headline.show(compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) }), viewNow());
+                headline.show(compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.spread ? { spread: next.spread } : {}), ...(next.bandOf ? { bandOf: next.bandOf } : {}), ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) }), viewNow());
             } else headline.hide();
             written();
             return true;
@@ -517,6 +522,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         },
         inspect: () => figure?.inspect() ?? null,
         headline: () => headline.said(),
+        baseDrawn: () => (lastSpec ? baseDrawn(lastSpec) : null),
         leftOut: () => (countsNow()?.shown.excluded ?? []).flatMap(item => { const path = pathFor(item.key); return path ? [{ path, reason: item.reason }] : []; }),
         exportCsv: () => (figure ? figure.exportTable() : Promise.resolve({ status: 'none' as const })),
         exportPng(size, purpose = 'png', conditions = '') {

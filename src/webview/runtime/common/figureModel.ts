@@ -192,7 +192,7 @@ export function countedSet(paths: readonly string[], excluded: ReadonlyArray<{ p
 /** How many of a set's answers were left out for `reason`. */
 export const excludedFor = (set: FigureSet, ...reasons: ExclusionReason[]): number => set.excluded.filter(item => reasons.includes(item.reason)).length;
 
-export type SetStrings = Pick<UiStrings, 'entryBaseMedian' | 'dsBaseFailed' | 'dsBaseTooLarge' | 'dsBaseEmpty' | 'dsBaseOtherChannels' | 'dsBaseMissing' | 'dsBasePending' | 'dsBaseStale' | 'dsBaseOtherUnits' | 'dsBaseOtherBins' | 'dsBaseNoIdentity'> & Partial<Pick<UiStrings, 'dsBaseFewer' | 'entryBaseMedianWaiting'>>;
+export type SetStrings = Pick<UiStrings, 'entryBaseMedian' | 'dsBaseFailed' | 'dsBaseTooLarge' | 'dsBaseEmpty' | 'dsBaseOtherChannels' | 'dsBaseMissing' | 'dsBasePending' | 'dsBaseStale' | 'dsBaseOtherUnits' | 'dsBaseOtherBins' | 'dsBaseNoIdentity'> & Partial<Pick<UiStrings, 'dsBaseFewer' | 'entryBaseMedianWaiting' | 'entryBaseMean' | 'entryBaseMeanWaiting'>>;
 
 /**
  * " · 1 failed left out · 1 still computing · …": what a set left out, with why, as every heading and file says it.
@@ -213,11 +213,12 @@ export function setExclusionText(set: FigureSet, strings: Omit<SetStrings, 'entr
  * chip and definition writes it. It takes only a FigureSet: a heading cannot say another count than the set drawn.
  */
 export function setCountText(set: FigureSet, strings: SetStrings, count = strings.entryBaseMedian, channel?: number | null): string {
-    // A median waits for the whole group (members.py: none is drawn of part of it): while some are computed, the
+    // A median (a mean too) waits for the whole group (members.py: none is drawn of part of it): while some are computed, the
     // heading says how many are in and that the median comes then, never "median of 2" over a picture with no median.
     const pending = excludedFor(set, 'pending');
-    if (pending && count === strings.entryBaseMedian && strings.entryBaseMedianWaiting) {
-        return strings.entryBaseMedianWaiting.replace('{done}', String(set.n)).replace('{total}', String(set.n + pending)) + setExclusionText(set, strings, channel, false);
+    const waiting = count === strings.entryBaseMedian ? strings.entryBaseMedianWaiting : count === strings.entryBaseMean ? strings.entryBaseMeanWaiting : undefined;
+    if (pending && waiting) {
+        return waiting.replace('{done}', String(set.n)).replace('{total}', String(set.n + pending)) + setExclusionText(set, strings, channel, false);
     }
     return count.replace('{count}', String(set.n)) + setExclusionText(set, strings, channel);
 }

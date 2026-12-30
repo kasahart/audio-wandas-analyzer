@@ -104,6 +104,7 @@ from figures.ranges import (
     image_colour,
     image_extent,
     interval_ends,
+    mean_interval_ends,
     shared_amplitude,
     value_axis,
     whole_band,
@@ -171,6 +172,8 @@ class _Holding:
     bins: dict[str, BinsPlan] = field(default_factory=dict)
     #: Per line that has one: what goes with it at each point, low then high (LinePlan.spread), before any thinning.
     spreads: dict[str, tuple[Values, Values]] = field(default_factory=dict)
+    #: The lines whose ends are the 95 % interval of their mean.
+    intervals: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -643,8 +646,10 @@ class FigureService:
                 elif line.of == "mean":
                     xs, rows = rows_of(drawn.used)
                     apart = self._ops.extremes(rows, silent) if line.spread else None
+                    apart = self._ops.mean_interval(rows, silent) if line.interval else apart
                     mean = self._ops.mean(rows, silent)
-                    lines.append(LinePlan(line.id, line.role, None, xs, mean, in_db, apart, of=drawn.used))
+                    plan = LinePlan(line.id, line.role, None, xs, mean, in_db, apart, line.interval, of=drawn.used)
+                    lines.append(plan)
                 elif line.of == "meanDelta":
                     xs, rows = rows_of(drawn.used)
                     row = dict(zip(drawn.used, rows, strict=True))
@@ -658,7 +663,13 @@ class FigureService:
                 else:
                     key, group = drawn.used[0], drawn.used[1:]
                     compare = whole_points([answers[name] for name in drawn.used])[0]
-                    xs, (compared, base) = self._common([(compare.xs, compare.values), median_of(group, (key,))])
+                    if line.of_mean:
+                        # (The base's line is its mean: the Δ is the difference of the two lines drawn.)
+                        parts = whole_points([answers[name] for name in drawn.used])
+                        xs, (compared, *rows) = self._common([(own.xs, own.values) for own in parts])
+                        base = self._ops.mean(rows, silent)
+                    else:
+                        xs, (compared, base) = self._common([(compare.xs, compare.values), median_of(group, (key,))])
                     values = self._ops.level_delta(compared, base) if in_db else self._ops.difference(compared, base)
                     lines.append(LinePlan(line.id, line.role, None, xs, values, False))
                 nbytes += int(getattr(lines[-1].values, "nbytes", 0)) + int(getattr(lines[-1].xs, "nbytes", 0))
@@ -670,6 +681,8 @@ class FigureService:
                 for plan in lines:
                     if plan.spread is not None:
                         ends = interval_ends(*plan.spread) if delta and in_db else plan.spread
+                        if plan.interval and in_db:
+                            ends = mean_interval_ends(*plan.spread, plan.values)
                         answered += [(plan.xs, end) for end in ends]
                 limits = target.x_limits
                 shown = [answers[plan.key] for plan in lines if plan.key is not None and plan.key in answers]
@@ -1192,7 +1205,7 @@ class FigureService:
         largest = max(sizes, default=0)
         # (A line with a spread, or a Δ of means with its interval, holds two more rows.)
         lines = sum(
-            3 if line.spread or line.of == "meanDelta" else 1
+            3 if line.spread or line.interval or line.of == "meanDelta" else 1
             for lane in spec.lanes
             if lane.kind == "lines"
             for line in lane.lines
@@ -1399,6 +1412,9 @@ class FigureService:
                 for line in plan.lines
                 if line.spread is not None
             },
+            frozenset(
+                line.id for plan in prepared.lanes if isinstance(plan, LanePlan) for line in plan.lines if line.interval
+            ),
         )
         if not self._keep(figure_id, holding):
             return {"status": "superseded", **echo}
@@ -1657,7 +1673,11 @@ class FigureService:
                 "value": item.value,
                 **({"xStep": item.x_step} if item.x_step is not None else {}),
                 **({"key": key} if key is not None else {}),
-                **({"low": ends[0], "high": ends[1]} if ends and all(map(math.isfinite, ends)) else {}),
+                **(
+                    {"low": ends[0], "high": ends[1], **({"interval": True} if item.line in holding.intervals else {})}
+                    if ends and all(map(math.isfinite, ends))
+                    else {}
+                ),
             }
 
         role = holding.roles.get(got.point.line)
@@ -1704,6 +1724,7 @@ class FigureService:
                             if line.spread is not None
                             else {}
                         ),
+                        **({"interval": True} if line.interval and line.spread is not None else {}),
                     }
                 )
         return {

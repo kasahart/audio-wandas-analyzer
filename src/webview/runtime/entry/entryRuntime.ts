@@ -283,7 +283,7 @@ export interface EntryScreen extends ReportRows {
     basePaths(comparePath: string, group?: boolean): string[];
     /** The base's heading over a figure's set of its members (the figure service's counts); none yet: its name alone. */
     /** `each`: its waveforms drawn each, so the set's n is said as "n files" (entryBaseCount), not a median's. */
-    baseHeading(comparePath: string, group: boolean, set: FigureSet | null, each?: boolean): string;
+    baseHeading(comparePath: string, group: boolean, set: FigureSet | null, drawn?: 'each' | 'mean'): string;
     /** The base group's recordings the table knows cannot be drawn with it: fewer channels than the one compared, or a file that could not be read. */
     baseLeft(comparePath: string, group: boolean): Array<{ path: string; reason: ExclusionReason }>;
     /** How many channels a line's file has (its rows' count); undefined for a file the table does not list. */
@@ -2017,9 +2017,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             const base = entryBase.resolve(comparePath, byGroup);
             return [...base.fewer.map(path => ({ path, reason: 'no-channel' as const })), ...base.members.filter(line => !readable(fileOfKey(line))).map(path => ({ path, reason: 'failed' as const }))];
         },
-        baseHeading: (comparePath, byGroup, set, each = false) => {
+        baseHeading: (comparePath, byGroup, set, drawn) => {
             const base = entryBase.resolve(comparePath, byGroup);
-            return set ? base.heading(set, each ? strings.entryBaseCount : undefined) : base.name;
+            return set ? base.heading(set, drawn === 'each' ? strings.entryBaseCount : drawn === 'mean' ? strings.entryBaseMean : undefined) : base.name;
         },
         stageChannel: (path, comparePath, byGroup = false) => entryBase.stageChannel(path, comparePath, byGroup),
         reportRow: (line, byGroup = false, against = null) => {

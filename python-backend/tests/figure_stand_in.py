@@ -40,6 +40,9 @@ class CombineOps:
     def extremes(self, rows: Any, silent: Any) -> Any:
         return combine_ops.extremes(rows, silent)
 
+    def mean_interval(self, rows: Any, silent: Any) -> Any:
+        return combine_ops.mean_interval(rows, silent)
+
     def mean_difference_interval(self, compare: Any, base: Any, silent: Any) -> Any:
         return combine_ops.mean_difference_interval(compare, base, silent)
 

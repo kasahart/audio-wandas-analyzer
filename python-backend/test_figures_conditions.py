@@ -269,6 +269,33 @@ def test_a_medians_spread_leaves_the_median_as_it_is() -> None:
     assert (point["value"], point["low"], point["high"]) == (np.median(column), min(column), max(column))
 
 
+def test_a_means_interval_is_read_and_exported_as_one_and_the_delta_is_taken_from_that_mean() -> None:
+    rows = _conditions(XS)
+    keys = [key for key in rows if key[0] == "b"]
+    line = {"id": "base", "of": {"mean": keys}, "role": "base", "interval": True}
+    delta = {"id": "delta", "of": {"delta": {"compare": "a0", "base": keys, "of": "mean"}}, "role": "delta"}
+    service, spec = _figure(rows), _spec([[line], [delta]], ["a0", *keys])
+    picture = _draw(service, spec)
+    group = [rows[key] for key in keys]
+    interval = combine_ops.mean_interval(group)
+    assert interval is not None
+    point = _named(service, picture, "lane0", "base", float(XS[70]))["point"]
+    assert point["value"] == np.mean(group, axis=0)[70] and point["interval"] is True
+    assert (point["low"], point["high"]) == (interval[0][70], interval[1][70])
+    read = _named(service, picture, "lane1", "delta", float(XS[70]))["point"]
+    assert read["value"] == pytest.approx(rows["a0"][70] - np.mean(group, axis=0)[70]) and "low" not in read
+    base, taken = service.export({"spec": spec, "dataId": picture["dataId"]})["columns"]
+    assert base["interval"] is True and "interval" not in taken
+    np.testing.assert_allclose(base["low"], interval[0])
+
+
+def test_two_recordings_far_apart_do_not_flatten_the_axis_by_their_interval() -> None:
+    rows = {"a": np.full(XS.size, -60.0), "b": np.full(XS.size, -30.0)}
+    line = {"id": "base", "of": {"mean": ["a", "b"]}, "role": "base", "interval": True}
+    low, high = _draw(_figure(rows), _spec([[line]], ["a", "b"]))["lanes"][0]["range"]["y"]
+    assert -90 <= low < -45 < high <= 0, "the interval itself is ±190 dB"
+
+
 def test_the_export_writes_the_spread_and_the_interval_unthinned() -> None:
     rows = _conditions(XS)
     base, compare = [key for key in rows if key[0] == "a"], [key for key in rows if key[0] == "b"]
@@ -285,6 +312,9 @@ def test_the_export_writes_the_spread_and_the_interval_unthinned() -> None:
     [
         {"id": "x", "of": {"key": "a0"}, "spread": True},
         {"id": "x", "of": {"mean": ["a0"]}, "quiet": True},
+        {"id": "x", "of": {"mean": ["a0"]}, "spread": True, "interval": True},
+        {"id": "x", "of": {"median": ["a0"]}, "interval": True},
+        {"id": "x", "of": {"delta": {"compare": "a0", "base": ["a0"], "of": "best"}}},
         {"id": "x", "of": {"mean": []}},
         {"id": "x", "of": {"meanDelta": {"compare": ["a0"]}}},
         {"id": "x", "of": {"key": "a0"}, "role": "base"},

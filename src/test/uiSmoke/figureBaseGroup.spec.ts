@@ -244,13 +244,13 @@ test('a region past the end of the compared recording, the base a group of rows 
 /**
  * A base group's spread beside its median (docs/display-rules.md R6): from five recordings on, the band from the
  * smallest to the largest at first, its recordings drawn only where the pointer reads them, named there; the row's
- * switch draws them as a line each, or both. The numbers are the figure service's own, of pictures 1 dB apart.
+ * switch draws them as a line each, or both. The numbers are the figure service's own, of pictures ever further apart (their mean is not their median).
  */
 test('a base group\'s spread: the band at first, the pointer in it draws and names the recording nearest, and the switch draws a line a recording or both', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     test.setTimeout(120_000);
     const order = new Map<string, number>();
-    await open(page, filePath => { if (!order.has(filePath)) order.set(filePath, order.size); const up = order.get(filePath)!; return { ...SPECTRUM, values: SPECTRUM.values.map(value => value + up) }; }, 0, 12);
+    await open(page, filePath => { if (!order.has(filePath)) order.set(filePath, order.size); const up = order.get(filePath)!; return { ...SPECTRUM, values: SPECTRUM.values.map(value => value + up * up / 8) }; }, 0, 12);
     type Seen = { waiting: boolean; readout: string; lanes: Array<{ frame: { left: number; top: number; width: number; height: number }; lines: Array<{ id: string; points: Array<[number, number] | null>; spread?: Array<Array<[number, number]>> }> }> };
     const seen = (): Promise<Seen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
     const idle = async (): Promise<Seen> => { await expect.poll(async () => (await seen()).waiting).toBe(false); return seen(); };
@@ -269,7 +269,7 @@ test('a base group\'s spread: the band at first, the pointer in it draws and nam
     // On the median, a little over the recording under it: its value, with the smallest and the largest there.
     const middle = base.points[1]!;
     await page.mouse.move(box.x + middle[0], box.y + middle[1] - 1);
-    await expect.poll(async () => (await seen()).readout).toMatch(/dBFS \(min–max −30\.0 to −\d+\.0\)|dBFS \(min–max −\d+\.0 to −\d+\.0\)/u);
+    await expect.poll(async () => (await seen()).readout).toMatch(/dBFS \(min–max −\d+\.\d to −\d+\.\d\)/u);
     await page.screenshot({ path: test.info().outputPath('band.png') });
     const count = (await lastSpec(page)).lanes[0].lines.find(line => line.id === 'base')!.of.median!.length;
     for (const [choice, spread, most] of [['lines', false, count], ['both', true, count], ['band', true, 0]] as const) {
@@ -282,4 +282,22 @@ test('a base group\'s spread: the band at first, the pointer in it draws and nam
         const own = now.filter(line => /^base\d+$/.test(line.id)).length;
         if (most) { expect(own, `${choice}: a line a recording drawn`).toBeGreaterThan(4); expect(own).toBeLessThanOrEqual(most); } else expect(own).toBe(0);
     }
+    // The band as the 95 % interval of the mean: the line, the words and the Δ are the mean's, the band is another one.
+    const headline = page.locator('[data-stage-figure-headline]'), ofMedian = (await headline.textContent())!;
+    const range = (await seen()).lanes[0].lines.find(line => line.id === 'base')!.spread!;
+    await page.locator('[data-action="stage-band-of"][data-band-of="interval"]').click();
+    await expect(page.locator('[data-action="stage-band-of"][data-band-of="interval"]')).toHaveAttribute('aria-pressed', 'true');
+    const mean = (await idle()).lanes[0].lines.find(line => line.id === 'base')!;
+    expect(mean.spread, 'another band').not.toEqual(range);
+    expect((await lastSpec(page)).lanes.flatMap(lane => lane.lines).find(line => line.id === 'base')!.of.median, 'the mean, not the median').toBeUndefined();
+    expect(await baseHeading(page)).toMatch(/mean of \d+/u);
+    await expect(headline, 'the Δ said in words is taken from the line drawn').not.toHaveText(ofMedian);
+    await page.mouse.move(box.x + mean.points[1]![0], box.y + mean.points[1]![1] - 1);
+    await expect.poll(async () => (await seen()).readout).toContain('95 % interval of the mean');
+    await page.screenshot({ path: test.info().outputPath('interval.png') });
+    // Lines alone: no band, so nothing to choose of it, and the line is the median again.
+    await page.locator('[data-action="stage-spread"][data-spread="lines"]').click();
+    await expect(page.locator('[data-stage-band-of]')).toBeHidden();
+    await expect.poll(() => baseHeading(page)).toMatch(/median of \d+/u);
+    await expect(headline).toHaveText(ofMedian);
 });

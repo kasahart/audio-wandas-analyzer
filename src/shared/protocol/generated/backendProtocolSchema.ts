@@ -1481,6 +1481,13 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                             "items": {
                                 "type": "string"
                             }
+                        },
+                        "of": {
+                            "type": "string",
+                            "enum": [
+                                "median",
+                                "mean"
+                            ]
                         }
                     },
                     "additionalProperties": false
@@ -1505,6 +1512,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     "type": "string"
                 },
                 "spread": {
+                    "type": "boolean"
+                },
+                "interval": {
                     "type": "boolean"
                 },
                 "quiet": {
@@ -2886,6 +2896,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 },
                 "high": {
                     "type": "number"
+                },
+                "interval": {
+                    "type": "boolean"
                 }
             },
             "additionalProperties": false
@@ -3249,6 +3262,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                                         }
                                     ]
                                 }
+                            },
+                            "interval": {
+                                "type": "boolean"
                             }
                         },
                         "additionalProperties": false
@@ -5236,6 +5252,7 @@ export interface FigureLineOf {
     delta?: {
     compare: string;
     base: string[];
+    of?: "median" | "mean";
 };
 }
 
@@ -5244,6 +5261,7 @@ export interface FigureLine {
     of: FigureLineOf;
     role?: string;
     spread?: boolean;
+    interval?: boolean;
     quiet?: boolean;
 }
 
@@ -5527,6 +5545,7 @@ export interface FigurePoint {
     key?: string;
     low?: number;
     high?: number;
+    interval?: boolean;
 }
 
 export interface FigureReadResult {
@@ -5592,6 +5611,7 @@ export interface FigureExportResult {
     values: (number | null)[];
     low?: (number | null)[];
     high?: (number | null)[];
+    interval?: boolean;
 }[];
     headlines?: FigureHeadline[];
     members?: FigureMembers;

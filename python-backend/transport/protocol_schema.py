@@ -829,7 +829,12 @@ DEFINITIONS: dict[str, Schema] = {
             "delta": {
                 "type": "object",
                 "required": ["compare", "base"],
-                "properties": {"compare": {"type": "string"}, "base": {"type": "array", "items": {"type": "string"}}},
+                "properties": {
+                    "compare": {"type": "string"},
+                    "base": {"type": "array", "items": {"type": "string"}},
+                    # What of the base it is taken from: its median (where it does not say) or its mean.
+                    "of": {"type": "string", "enum": ["median", "mean"]},
+                },
             },
         },
     },
@@ -842,6 +847,8 @@ DEFINITIONS: dict[str, Schema] = {
             "role": {"type": "string"},
             # A median's or a mean's: its recordings' lowest and highest values go with it.
             "spread": {"type": "boolean"},
+            # A mean's, instead: the 95 % interval of the mean goes with it.
+            "interval": {"type": "boolean"},
             # A recording's line drawn only while it is the one read.
             "quiet": {"type": "boolean"},
         },
@@ -1338,6 +1345,8 @@ DEFINITIONS: dict[str, Schema] = {
             # of the 95 % interval of a Δ of two conditions' means. Absent where there is none.
             "low": _NUMBER,
             "high": _NUMBER,
+            # The two are the 95 % interval of the line's mean, not its recordings' lowest and highest.
+            "interval": {"type": "boolean"},
         },
     },
     # ``point``: the one point read (never its neighbours: the arrow keys ask a step each time), with its line's
@@ -1426,6 +1435,7 @@ DEFINITIONS: dict[str, Schema] = {
                         # A line's spread or interval (FigurePoint's ``low`` and ``high``), at every place.
                         "low": _WHOLE_GAPPED,
                         "high": _WHOLE_GAPPED,
+                        "interval": {"type": "boolean"},
                     },
                 },
             },

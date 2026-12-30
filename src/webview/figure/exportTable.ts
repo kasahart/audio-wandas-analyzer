@@ -26,7 +26,7 @@ export interface ExportNames {
 
 /**
  * The export's table: per line its places and its answers, two columns each, named as they were when asked; a line with
- * a spread has two more, its lower and upper ends (its recordings' smallest and largest; a Δ of means' 95 % interval).
+ * a spread has two more, its lower and upper ends (its recordings' smallest and largest; a mean's, or a Δ of means', 95 % interval).
  */
 export function tableOf(reply: FigureExportResult | null, asked: string, names: ExportNames, words: SpreadWords & { axisFrequency: string }): FigureTable {
     if (!reply) return { status: 'failed' };
@@ -38,7 +38,7 @@ export function tableOf(reply: FigureExportResult | null, asked: string, names: 
     const header = columns.flatMap(column => {
         const name = names.lines.get(column.line)?.name ?? column.line;
         const value = `${name} ${names.axes.get(column.lane) ?? ''}`.trimEnd();
-        const ends = column.quantity === 'delta' ? [words.plotIntervalLow, words.plotIntervalHigh] : [words.plotSpreadLow, words.plotSpreadHigh];
+        const ends = column.quantity === 'delta' ? [words.plotIntervalLow, words.plotIntervalHigh] : column.interval ? [words.plotMeanIntervalLow, words.plotMeanIntervalHigh] : [words.plotSpreadLow, words.plotSpreadHigh];
         return [`${name} ${names.across.get(column.lane) ?? words.axisFrequency}`, value, ...(column.low && column.high ? ends.map(end => value + end) : [])];
     });
     const cell = (value: number | null | undefined): string => (value === undefined || value === null ? '' : exactFieldText(value));
