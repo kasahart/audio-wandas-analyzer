@@ -96,7 +96,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libsndfile1
           npm ci
-          pip install -e ".[dev]"
+          pip install -c python-backend/constraints.txt -e ".[dev]"
 
       # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB isolates the reviewer's subprocesses
       # with bubblewrap, which needs the user namespaces Ubuntu 24.04 blocks.

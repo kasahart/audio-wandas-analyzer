@@ -20,19 +20,19 @@ print(f"卓越周波数: {peak_freq:.1f} Hz")
 spectrum.plot(Aw=True, title="A-weighted Spectrum")
 ```
 
-## Scenario 2: Welch 法で時間平均 PSD を求める
+## Scenario 2: Welch 法で平均振幅スペクトルを求める
 
 ```python
 import wandas as wd
 
 signal = wd.read_wav("noise.wav")
 
-# Welch PSD（時間平均化で安定した推定）
-psd = signal.welch(n_fft=4096, hop_length=1024, average="mean")
-psd.plot(title="Welch Power Spectral Density")
+# 平均振幅スペクトル（時間平均化で安定した推定。1 Hz あたりの値ではない）
+averaged = signal.welch(n_fft=4096, hop_length=1024, average="mean")
+averaged.plot(title="Welch Averaged Amplitude Spectrum")
 
 # Median 平均（外れ値に頑健）
-psd_med = signal.welch(n_fft=4096, hop_length=1024, average="median")
+averaged_med = signal.welch(n_fft=4096, hop_length=1024, average="median")
 ```
 
 ## Scenario 3: STFT で時間変動と異常を検知する

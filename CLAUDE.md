@@ -10,7 +10,7 @@ The `.claude/skills/` tree is a copy of `.agents/skills/` (edit there, then run 
 |-------|----------|
 | `wandas-getting-started` | Loading audio/CSV, creating signals, inspecting metadata, setting units |
 | `wandas-signal-processing` | Filters, resampling, RMS, dB/A-weighting, psychoacoustic metrics |
-| `wandas-spectral-analysis` | FFT, STFT, PSD, octave bands, coherence, transfer functions |
+| `wandas-spectral-analysis` | FFT, STFT, averaged spectra, octave bands, coherence, transfer functions |
 | `wandas-visualization` | Waveform / spectrogram / octave plots, `describe()` configuration |
 | `wandas-analyst` | End-to-end analysis reports, multi-condition comparison, anomaly detection |
 | `pr-review-watch` | Post-PR review/CI monitoring loops, review-thread replies, and bounded no-review wait windows |
@@ -26,8 +26,6 @@ Prefer these over recreating DSP code by hand.
 
 ## Working style in this repo
 
-- **Before any code change, always work in a git worktree** using `EnterWorktree` (Claude Code native tool). This isolates each task from `main` and ensures reproducibility.
-- Use `TodoWrite` for any task with 3+ steps.
-- Use the `Explore` subagent for codebase-wide questions; use direct `Read`/`Grep` for known paths.
+- Before any code change, work in a git worktree made with `bash scripts/worktree-new.sh <feature-slug>` (AGENTS.md §3). It shares `node_modules` and `.venv` with the primary checkout, which a worktree made another way does not have.
 - Before declaring done, run `npm run verify`. If the change touches Webview runtime behavior, also run `npm run test:ui`. If either command can't run in your sandbox, say so explicitly rather than claiming success.
 - Edit TS sources, not generated JS under `dist/`. For GUI work, keep command/action/shortcut entry points in `src/shared/gui/guiTriggerabilityInventory.ts` and pair them with visible feedback plus a real regression layer. `planned` is not allowed.

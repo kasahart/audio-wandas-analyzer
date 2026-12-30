@@ -1,6 +1,6 @@
 ---
 name: wandas-spectral-analysis
-description: Use when performing FFT, STFT, Welch PSD estimation, 1/N octave band analysis, coherence, cross-spectral density, or transfer function analysis with wandas.
+description: Use when performing FFT, STFT, Welch averaged amplitude spectra, 1/N octave band analysis, coherence, cross-spectral density, or transfer function analysis with wandas.
 ---
 
 # wandas: Spectral Analysis
@@ -20,12 +20,12 @@ description: Use when performing FFT, STFT, Welch PSD estimation, 1/N octave ban
 | `.fft` | `(n_fft: int = None, window: str = "hann")` | SpectralFrame |
 | `.welch` | `(n_fft: int = 2048, hop_length: int = None, win_length: int = None, window: str = "hann", average: str = "mean")` | SpectralFrame |
 | `.stft` | `(n_fft: int = 2048, hop_length: int = None, win_length: int = None, window: str = "hann")` | SpectrogramFrame |
-| `.noct_spectrum` | `(fmin: float = 25, fmax: float = 20000, n: int = 3, G: int = 10, fr: int = 1000)` | NOctFrame |
-| `.coherence` | `(n_fft: int = 2048, hop_length: int = None, win_length: int = None, window: str = "hann", detrend: str = "constant")` | SpectralFrame |
-| `.csd` | `(n_fft: int = 2048, hop_length: int = None, win_length: int = None, window: str = "hann", detrend: str = "constant", scaling: str = "spectrum", average: str = "mean")` | SpectralFrame |
-| `.transfer_function` | `(n_fft: int = 2048, hop_length: int = None, win_length: int = None, window: str = "hann", detrend: str = "constant", scaling: str = "spectrum", average: str = "mean")` | SpectralFrame |
+| `.noct_spectrum` | `(fmin: float = 25, fmax: float = None, n: int = 3, G: int = 10, fr: int = 1000)` | NOctFrame |
+| `.coherence` | `(n_fft: int = 2048, hop_length: int = None, win_length: int = None, window: str = "hann", detrend: str = "constant")` | CoherenceFrame |
+| `.csd` | `(n_fft: int = 2048, hop_length: int = None, win_length: int = None, window: str = "hann", detrend: str = "constant", scaling: str = "spectrum", average: str = "mean")` | CrossSpectralFrame |
+| `.transfer_function` | `(n_fft: int = 2048, hop_length: int = None, win_length: int = None, window: str = "hann", detrend: str = "constant", scaling: str = "spectrum", average: str = "mean")` | TransferFunctionFrame |
 
-デフォルト値: `hop_length = n_fft // 4`、`win_length = n_fft`（None 時）
+デフォルト値: `win_length = n_fft`、`hop_length = win_length // 4`（None 時）
 
 ## 逆変換
 
@@ -67,14 +67,14 @@ import wandas as wd
 signal = wd.read_wav("audio.wav")
 spectrum = signal.fft()
 spectrum.plot(title="Frequency Spectrum")
-print(f"卓越周波数: {spectrum.freqs[spectrum.data.argmax()]:.1f} Hz")
+print(f"卓越周波数: {spectrum.freqs[spectrum.magnitude.argmax()]:.1f} Hz")
 ```
 
-### Welch 法による PSD 推定
+### Welch 法による平均振幅スペクトル
 
 ```python
-psd = signal.welch(n_fft=2048, hop_length=512)
-psd.plot(title="Power Spectral Density")
+averaged = signal.welch(n_fft=2048, hop_length=512)  # ピーク振幅。1 Hz あたりの値（PSD）ではない
+averaged.plot(title="Averaged Amplitude Spectrum")
 ```
 
 ### STFT スペクトログラムで時間-周波数解析
@@ -123,7 +123,7 @@ tf.plot_matrix()  # チャンネル間マトリクス表示
 | `SpectralFrame.fft()` を呼ぶ | すでに周波数域。`ifft()` で時間域に戻す |
 | `welch()` が SpectrogramFrame と思う | `welch()` は SpectralFrame（時間平均済み）を返す |
 | `.coherence()` を単chフレームで呼ぶ | コヒーレンスは **2ch 以上**必要 |
-| `noct_spectrum` の fmax がナイキスト以下と思う | `fmax` デフォルトは 20000（sr 非依存）|
+| `noct_spectrum` の `fmax` に、サンプリング周波数で測れない高さを渡す | `ValueError` になる。省略すると 20 kHz か、測れるいちばん高い帯域の低い方（44.1 kHz なら 16 kHz、16 kHz なら 6.3 kHz）|
 | `welch` の `average` を忘れる | `average="mean"`（デフォルト）または `"median"` |
 
 ## Documentation Map

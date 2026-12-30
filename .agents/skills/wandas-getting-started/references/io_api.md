@@ -94,7 +94,7 @@ ChannelFrame（時間域）
     ├─ .fft(n_fft) ──────────────────────→ SpectralFrame（周波数域）
     │                                            └─ .ifft() → ChannelFrame
     │
-    ├─ .welch(n_fft) ────────────────────→ SpectralFrame（平均 PSD）
+    ├─ .welch(n_fft) ────────────────────→ SpectralFrame（平均振幅スペクトル）
     │
     ├─ .stft(n_fft, hop_length) ─────────→ SpectrogramFrame（時間-周波数域）
     │                                            ├─ .istft() → ChannelFrame
@@ -102,9 +102,9 @@ ChannelFrame（時間域）
     │
     ├─ .noct_spectrum(fmin, fmax, n) ────→ NOctFrame（オクターブ帯域）
     │
-    ├─ .coherence(n_fft) ────────────────→ SpectralFrame（コヒーレンス）
-    ├─ .csd(n_fft) ──────────────────────→ SpectralFrame（クロスパワースペクトル）
-    ├─ .transfer_function(n_fft) ────────→ SpectralFrame（伝達関数）
+    ├─ .coherence(n_fft) ────────────────→ CoherenceFrame
+    ├─ .csd(n_fft) ──────────────────────→ CrossSpectralFrame
+    ├─ .transfer_function(n_fft) ────────→ TransferFunctionFrame
     │
     └─ .roughness_dw_spec() ─────────────→ RoughnessFrame（Bark×時間）
 ```

@@ -60,7 +60,8 @@ for (const block of environment.matchAll(/distribution: '([^']+)',\s*requirement
 // python-backend/constraints.txt. Every setup command we document must use the same pins, or a fresh checkout can
 // get a newer tool whose results differ from CI's.
 const CONSTRAINTS = '-c python-backend/constraints.txt';
-for (const file of ['AGENTS.md', 'CONTRIBUTING.md', 'docs/developer-guide.md', 'docs/developer-guide.ja.md', 'scripts/verify.mjs', '.devcontainer/devcontainer.json']) {
+for (const file of ['AGENTS.md', 'CONTRIBUTING.md', 'docs/developer-guide.md', 'docs/developer-guide.ja.md', 'scripts/verify.mjs', '.devcontainer/devcontainer.json',
+    '.github/workflows/claude-code-review.yml', '.github/workflows/claude.yml', '.github/workflows/copilot-setup-steps.yml', '.claude/hooks/session-start.sh', 'python-backend/requirements.txt']) {
     read(file).split('\n').forEach((line, index) => {
         for (const command of line.matchAll(/pip install[^|;&`]*\[dev\]/g)) {
             if (!command[0].includes(CONSTRAINTS)) problems.push(`${file}:${index + 1}: "${command[0]}" installs the dev tools without CI's pins; write it as: pip install ${CONSTRAINTS} -e ".[dev]"`);

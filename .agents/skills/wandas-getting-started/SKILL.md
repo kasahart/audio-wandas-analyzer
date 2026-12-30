@@ -29,7 +29,8 @@ wandas は音声・振動信号解析のための Python ライブラリ。panda
 | フレーム | ドメイン | 生成元 |
 |---------|---------|--------|
 | `ChannelFrame` | 時間 | I/O, `from_numpy` |
-| `SpectralFrame` | 周波数 | `.fft()`, `.welch()`, `.coherence()`, `.csd()`, `.transfer_function()` |
+| `SpectralFrame` | 周波数 | `.fft()`, `.welch()` |
+| `CoherenceFrame` / `CrossSpectralFrame` / `TransferFunctionFrame` | 周波数（チャンネルの組） | `.coherence()` / `.csd()` / `.transfer_function()` |
 | `SpectrogramFrame` | 時間-周波数 | `.stft()` |
 | `NOctFrame` | オクターブ帯域 | `.noct_spectrum()` |
 | `RoughnessFrame` | 心理音響 | `.roughness_dw_spec()` |

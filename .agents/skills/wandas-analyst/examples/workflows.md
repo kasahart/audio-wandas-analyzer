@@ -27,9 +27,12 @@ RECOMMENDED_ANALYSES: [level, spectral, temporal]
 import wandas as wd
 import numpy as np
 
+# dB(A) を基準値と比べるには、単位を Pa にしておく。factor は録音の値 1 が何 Pa か（校正音の録音から求める。20.0 は例）
+calibration = [wd.ChannelCalibration(factor=20.0, unit="Pa")]
+
 # どの値も 1 チャンネル目から求める
-day = wd.read_wav("day.wav").get_channel(0)
-night = wd.read_wav("night.wav").get_channel(0)
+day = wd.read_wav("day.wav").get_channel(0).with_calibration(calibration)
+night = wd.read_wav("night.wav").get_channel(0).with_calibration(calibration)
 
 
 def leq(signal):
@@ -145,8 +148,12 @@ spec_abnormal.plot(
 import wandas as wd
 import numpy as np
 
+# ラウドネスは音圧 [Pa] を入力とする。factor は録音の値 1 が何 Pa か（校正音の録音から求める。20.0 は例）
+calibration = wd.ChannelCalibration(factor=20.0, unit="Pa")
 before = wd.read_wav("before.wav")
+before = before.with_calibration([calibration] * before.n_channels)
 after = wd.read_wav("after.wav")
+after = after.with_calibration([calibration] * after.n_channels)
 
 
 def leq(signal):

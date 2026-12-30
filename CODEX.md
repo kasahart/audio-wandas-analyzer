@@ -16,7 +16,7 @@ Codex discovers repo skills from `.agents/skills/` when launched inside this rep
 |-------|----------|
 | `wandas-getting-started` | Loading audio/CSV, creating signals, inspecting metadata, setting units |
 | `wandas-signal-processing` | Filters, resampling, RMS, dB/A-weighting, psychoacoustic metrics |
-| `wandas-spectral-analysis` | FFT, STFT, PSD, octave bands, coherence, transfer functions |
+| `wandas-spectral-analysis` | FFT, STFT, averaged spectra, octave bands, coherence, transfer functions |
 | `wandas-visualization` | Waveform / spectrogram / octave plots, `describe()` configuration |
 | `wandas-analyst` | End-to-end analysis reports, multi-condition comparison, anomaly detection |
 | `pr-review-watch` | Post-PR review/CI monitoring loops, review-thread replies, and bounded no-review wait windows |
