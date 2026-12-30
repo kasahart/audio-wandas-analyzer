@@ -225,7 +225,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         python: hasPythonEnvironmentPicker ? shownPython : null,
         records: recording ? (vscode.recording ? 'downloads' : 'saves') : undefined,
         samples: samplesOffered,
-        emptyMessage: vscode.emptyMessage,
+        emptyMessage: vscode.emptyMessage, slots: comparison.slots,
         ready: filePath => tracks.isTrack(filePath),
         toolbarAction: action => handleToolbarAction(action),
         openSamples(set) { if (vscode.openSamples) vscode.openSamples(set); else messaging.post({ type: 'open-samples', set }); },

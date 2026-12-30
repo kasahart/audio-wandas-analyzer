@@ -345,7 +345,7 @@ test('a column not on screen filters through ï¼‹, a name search keeps 1500rpm, è
     await filterBy(page, 'name');
     await page.locator('[data-entry-fsearch]').fill('1500rpm');
     await page.locator('[data-action="entry-fok"]').click();
-    const names = await page.locator('[data-entry-rows] .entry-nm').allTextContents();
+    const names = await page.locator('[data-entry-rows] tr:not(.is-condition) .entry-nm').allTextContents();
     expect(names.length).toBeGreaterThan(0);
     expect(names.every(name => name.includes('1500rpm'))).toBe(true);
     await page.locator('[data-action="entry-fchip-clear"]').click();

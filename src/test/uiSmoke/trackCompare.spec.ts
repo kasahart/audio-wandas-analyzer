@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
-import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { entry100Metadata, entry100Results, openConditions, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { setCondition, showView } from './viewSwitch';
 import { pressStepTool } from './stepTools';
 
@@ -421,11 +421,13 @@ test('narrowed to ch 2, the base is the group\'s ch-2 recordings within the filt
     await openEntry(page, scanned!, { recipe });
     await pickCsv(page, 'motor.csv', entry100Metadata());
     await setCondition(page, 'entry-group', 'csv:rpm');
+    await openConditions(page);
     await page.locator('th[data-column="ch"] [data-action="entry-fhead"]').click();
     await page.locator('[data-entry-fvalue="1"]').uncheck();
     await page.locator('[data-action="entry-fok"]').click();
-    // The first ch-2 row: a memo on it, then slot 1, then compare.
-    const first = page.locator('[data-entry-rows] tr.entry-row').first();
+    // The first ch-2 row: pressed it is compared, and a memo on it.
+    const first = page.locator('[data-entry-rows] tr.entry-row:not(.is-condition)').first();
+    await first.locator('.entry-nm').click();
     const key = (await first.getAttribute('data-key'))!;
     expect(key).toMatch(/#ch2$/);
     const filePath = key.replace(/#ch2$/, '');
@@ -433,9 +435,10 @@ test('narrowed to ch 2, the base is the group\'s ch-2 recordings within the filt
     await page.keyboard.press('m');
     await page.locator('[data-entry-memo-text]').fill('rattle at 3 kHz');
     await page.keyboard.press('Escape');
-    await page.locator('[data-entry-table]').focus();
-    await page.keyboard.press('1');
     await expect(first.locator('.entry-badge.entry-slot-1')).toHaveCount(1);
+    // (Listed by condition the base is asked for: the median of the compared recording's own.)
+    await setCondition(page, 'entry-base', 'auto');
+    await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('Enter');
     await showTracks(page, [filePath]);
     const legend = page.locator('[data-stage-legend] .compare-legend-item');
@@ -1254,15 +1257,17 @@ test('slots of two conditions, grouped: every row of the report names the one ba
     await openEntry(page, scanned!, { recipe });
     await pickCsv(page, 'motor.csv', entry100Metadata());
     await setCondition(page, 'entry-group', 'csv:rpm');
+    await openConditions(page);
     // The first row in slot 1, the first row of another rpm in slot 2: their own groups are two.
-    const drawn = await page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.map(row => row.getAttribute('data-file-path')!));
+    const drawn = await page.locator('[data-entry-rows] tr.entry-row:not(.is-condition)').evaluateAll(rows => rows.map(row => row.getAttribute('data-file-path')!));
     const rpm = (filePath: string): string => /_(\d+rpm)_/.exec(filePath)?.[1] ?? '';
     const other = drawn.findIndex(filePath => rpm(filePath) !== rpm(drawn[0]));
     expect(other).toBeGreaterThan(0);
+    const row = (filePath: string) => page.locator(`[data-entry-rows] tr.entry-row[data-file-path="${filePath}"]`).first();
+    await row(drawn[0]).locator('.entry-nm').click();
+    await row(drawn[other]).locator('[data-action="entry-row-track"]').click();
+    await setCondition(page, 'entry-base', 'auto');
     await page.locator('[data-entry-table]').focus();
-    await page.keyboard.press('1');
-    for (let step = 0; step < other; step++) await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('2');
     await page.keyboard.press('Enter');
     await showTracks(page, [drawn[0], drawn[other]]);
     await page.locator('#export-menu > summary').click();
@@ -1304,10 +1309,12 @@ test('the first opening shows the chain\'s end; on the input a base group draws 
     await pickCsv(page, 'motor.csv', entry100Metadata());
     // Grouped by rpm: the compared row's base is the recordings of its own condition.
     await setCondition(page, 'entry-group', 'csv:rpm');
-    const first = page.locator('[data-entry-rows] tr.entry-row').first();
+    await openConditions(page);
+    const first = page.locator('[data-entry-rows] tr.entry-row:not(.is-condition)').first();
     const filePath = (await first.getAttribute('data-file-path'))!;
+    await first.locator('.entry-nm').click();
+    await setCondition(page, 'entry-base', 'auto');
     await page.locator('[data-entry-table]').focus();
-    await page.keyboard.press('1');
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths).toEqual([filePath]);
     await page.evaluate(filePath => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: [{

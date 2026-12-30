@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { buildExtensionHostPathManyTracksHtml, buildExtensionHostPathUiSmokeHtml, buildUiSmokeHtml, buildUiSmokeManyTracksHtml } from './buildHtml';
 import { drawnRow, laneOf, pointOnLane, rowFigure, ROW_SPECTROGRAM, ROW_WAVE, seenFigure, type Seen } from './tracksFigures';
-import { backendRequired, entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { backendRequired, entry100Metadata, entry100Results, openConditions, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { getStrings } from '../../shared/i18n/strings';
 import { pressStepTool } from './stepTools';
 
@@ -699,6 +699,7 @@ const ROWS: Row[] = [
             await pickCsv(page, 'motor.csv', csv);
             await page.locator('[data-action="entry-value"]').selectOption('csv:score');
             await page.locator('[data-action="entry-group"]').selectOption('csv:lot');
+            await openConditions(page);
             const dotCanvas = page.locator(DIST_FIGURE);
             const dots = (): Promise<Array<{ key: string; x: number; y: number }>> => distDots(page, 'T');
             await expect.poll(async () => (await dots()).length, { message: 'lot T is drawn as five dots' }).toBe(5);

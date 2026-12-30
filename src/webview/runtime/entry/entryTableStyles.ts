@@ -130,6 +130,10 @@ export function entryTableStyles(): string {
         .entry-screen .entry-rbtn-play.is-on, .entry-screen .entry-rbtn-mark.is-on, .entry-row:is(:hover, .is-focused) .entry-lead > .entry-rbtn, .entry-tile:is(:hover, .is-picked) .entry-lead > .entry-rbtn { color: var(--text); }
         .entry-col-ch.is-single { color: var(--muted); }
         .entry-row.is-stale td:not(.entry-name) { color: var(--muted); }
+        .entry-condition-n { flex: none; margin-inline-start: 4px; color: var(--muted); font-weight: normal; }
+        .entry-row.is-condition .entry-nm { font-weight: 600; }
+        /* (Two values are wider than the column of one: they go on over the empty cells before it.) */
+        .entry-row.is-condition .entry-col-value { overflow: visible; direction: rtl; text-align: start; white-space: nowrap; }
         .entry-row.is-excluded .entry-nm { color: var(--muted); }
         .entry-why { color: var(--entry-flag); }
         .entry-why-detail { color: var(--muted); }

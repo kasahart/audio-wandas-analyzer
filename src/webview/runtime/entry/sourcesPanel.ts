@@ -4,6 +4,7 @@
  * recording) and names the Python in use. What the table lists is entryRuntime.ts's, which files are chosen
  * selectionSync.ts's.
  */
+import { isCondition } from '../../../shared/dataset/conditions';
 import { SAMPLE_SET_IDS, type SampleSetId } from '../../../shared/samples/sampleSet';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import type { PythonEnvironmentState } from '../common/types';
@@ -28,6 +29,7 @@ export interface SourcesPanelDeps {
     samples: 'browser' | 'all' | undefined;
     /** The host's own start prompt, where nothing is listed yet. */
     emptyMessage: string | undefined;
+    slots(): readonly (string | null)[];
     /** A chosen file is read, so its track is there. */
     ready: (filePath: string) => boolean;
     toolbarAction: (action: string) => void;
@@ -67,6 +69,8 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
         const { read, total } = progress();
         if (read < total && python?.packagesMissing) return strings.analysisPythonNotReady;
         if (read < total) return strings.tracksReading.replace('{done}', String(read)).replace('{n}', String(total));
+        // (A condition compared has no track of its own.)
+        if (deps.slots().some(key => key !== null && isCondition(key))) return strings.emptyConditions;
         return selection.listedCount || !deps.emptyMessage ? strings.emptyNoTracks : deps.emptyMessage;
     }
     function layoutHtml(resultsPaneHtml: string): string {

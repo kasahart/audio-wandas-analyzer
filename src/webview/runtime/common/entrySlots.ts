@@ -4,14 +4,16 @@
  * number and colour) is read compared slots first, then the base; one without a number has none.
  */
 import { fileOfKey, rowKey } from '../../../shared/dataset/datasetTable';
+import { isCondition } from '../../../shared/dataset/conditions';
 import { ownColor, ROLE_COLORS } from '../../../shared/gui/roleColors';
 import { hasNumber } from '../../../shared/gui/roleNames';
-import { emptySlots, type Slots } from '../../state/comparison';
+import { emptySlots, SLOT_COUNT, type Slots } from '../../state/comparison';
 import { LARGE_BASE } from './unaskedLimit';
 
 export const ROLE_ORDER = [1, 2, 3, 0] as const;
 
-export const slotFiles = (slots: readonly (string | null)[]): (string | null)[] => slots.map(key => (key ? fileOfKey(key) : null));
+/** The file of each slot (a condition is no file, and no track). */
+export const slotFiles = (slots: readonly (string | null)[]): (string | null)[] => slots.map(key => (key && !isCondition(key) ? fileOfKey(key) : null));
 
 /** Puts `key` in `slot`, out of any other; the key already there takes it out. A negative slot only takes it out. */
 export function withSlot(slots: readonly (string | null)[], slot: number, key: string | null): Slots {
@@ -37,6 +39,8 @@ export function roleSlot(slots: readonly (string | null)[], filePath: string): n
  */
 export function recordingColor(slots: readonly (string | null)[], filePath: string, trackColor: string | undefined): string {
     const role = roleSlot(slots, filePath);
+    // (A condition is no track: one without a number has the own colour of its place among those.)
+    if (role === undefined && isCondition(filePath)) return ownColor(Math.max(0, slots.indexOf(filePath) - SLOT_COUNT));
     return (role !== undefined ? ROLE_COLORS[role] : undefined) ?? trackColor ?? ownColor(0);
 }
 
@@ -67,7 +71,7 @@ export const addedSlot = (slots: readonly (string | null)[]): number => [1, 2, 3
  * are read as tracks at once, so of more than may be read unasked only the numbered ones come back.
  */
 export function restoredSlots(saved: readonly unknown[], listed: (filePath: string) => boolean): Slots {
-    const kept = (key: unknown): string | null => (typeof key === 'string' && listed(fileOfKey(key)) ? key : null);
+    const kept = (key: unknown): string | null => (typeof key === 'string' && (isCondition(key) || listed(fileOfKey(key))) ? key : null);
     const numbered = emptySlots().map((_, slot) => kept(saved[slot]));
     const more = saved.slice(numbered.length).map(kept).filter((key): key is string => key !== null && !numbered.includes(key));
     return more.length + numbered.length > LARGE_BASE ? numbered : [...numbered, ...new Set(more)];

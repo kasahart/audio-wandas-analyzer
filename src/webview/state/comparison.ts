@@ -5,7 +5,7 @@
  */
 
 /**
- * Row keys (a file, or file#chN for one channel of it): slot 0 is the base, the rest the rows compared. Slots 1–3 have
+ * Row keys (a file, or file#chN for one channel of it) and, compared, conditions' keys (shared/dataset/conditions.ts): slot 0 is the base, the rest the rows compared. Slots 1–3 have
  * a number and may be empty; what is compared beyond them follows, each with no number and none of them empty.
  */
 export type Slots = (string | null)[];
@@ -34,9 +34,11 @@ export interface ComparisonState {
     readonly slots: () => readonly (string | null)[];
     /** The one compared now stays it through the change, while it is still compared. */
     setSlots(next: readonly (string | null)[]): void;
-    /** The group whose median is the base while slot 0 is empty; null: slot 1's group. */
+    /** The group whose median is the base while slot 0 is empty; null: slot 1's group, or none chosen yet (`baseOwn`). */
     readonly baseGroup: () => string | null;
-    setBaseGroup(name: string | null): void;
+    /** Whether slot 1's own group was chosen as the base (`baseGroup` null): while conditions are listed none is taken unasked. */
+    readonly baseOwn: () => boolean;
+    setBaseGroup(name: string | null, own?: boolean): void;
     /** Whether the base is the group's median though slot 0 is set (the comparison's B). */
     readonly groupBase: () => boolean;
     setGroupBase(on: boolean): void;
@@ -64,6 +66,7 @@ export interface ComparisonState {
 export function createComparisonState(): ComparisonState {
     let slots: readonly (string | null)[] = emptySlots();
     let baseGroup: string | null = null;
+    let baseOwn = false;
     let groupBase = false;
     let compared = 1;
     let region: Region | null = null;
@@ -79,7 +82,8 @@ export function createComparisonState(): ComparisonState {
             compared = followedSlot(before, compared, slots);
         },
         baseGroup: () => baseGroup,
-        setBaseGroup(name) { baseGroup = name; },
+        baseOwn: () => baseOwn,
+        setBaseGroup(name, own = false) { baseGroup = name; baseOwn = own && name === null; },
         groupBase: () => groupBase,
         setGroupBase(on) { groupBase = on; },
         compared: () => compared,

@@ -3,6 +3,8 @@
  * they have in common (the bounds of a step) and the peak a trigger is set by.
  */
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
+import { isCondition } from '../../../shared/dataset/conditions';
+import { recordingColor } from '../common/entrySlots';
 import { channelsForResult } from '../../../shared/utils/format';
 import type { ComparisonState, Region } from '../../state/comparison';
 import type { PeakOf, PeakTrack, RegionPeak } from '../common/regionPeak';
@@ -21,6 +23,8 @@ export interface ComparedTracksDeps {
         /** The channel (from 1) of `path` that a comparison with `comparePath` reads; null: all of them. */
         stageChannel(path: string, comparePath: string): number | null;
         basePaths(comparePath: string, group: boolean): readonly string[];
+        /** A condition's recordings, whether each could be read, and what its header says. */
+        members(condition: string): ReadonlyArray<{ key: string; read: boolean; channels?: number; rate?: number }>;
     };
     color(index: number): string;
     /** The files that stand at a time offset, in seconds. */
@@ -33,14 +37,17 @@ export interface ComparedTracksDeps {
 export function createComparedTracks(deps: ComparedTracksDeps) {
     const { tracks: trackStore, comparison } = deps;
     const shown = (): ComparedTrack[] => trackStore.displayOrder.map(id => trackStore.require(id)).filter(record => !record.runtime.hidden && !record.result.error);
-    const over = (of: (track: ComparisonTrackState) => number, pick: (...values: number[]) => number): number | undefined => {
-        const values = shown().map(record => of(record.result));
+    const slotted = (): string[] => comparison.slots().filter((key): key is string => !!key);
+    const over = (of: { track(track: ComparisonTrackState): number; member(member: { channels?: number; rate?: number }): number | undefined }, pick: (...values: number[]) => number): number | undefined => {
+        // (A condition's recordings are no tracks: what their headers say of them.)
+        const values = [...shown().map(record => of.track(record.result)), ...slotted().filter(isCondition).flatMap(key => deps.entry.members(key).flatMap(member => of.member(member) ?? []))];
         return values.length ? pick(...values) : undefined;
     };
+    const rates = { track: (result: ComparisonTrackState): number => result.sampleRateHz, member: (member: { rate?: number }): number | undefined => member.rate };
     function lines(): StageTrack[] {
         const tracks: StageTrack[] = [];
         // A file is a line for each slot that holds a row of it (#1027), else one line of its own (its path).
-        const slotted = comparison.slots().filter((key): key is string => !!key);
+        const compared = slotted();
         shown().forEach(function (record) {
             const result = record.result;
             if (!result.filePath) return;
@@ -48,19 +55,21 @@ export function createComparedTracks(deps: ComparedTracksDeps) {
             // names its reference (C1), never a bare dB for channels calibrated apart.
             const channels = channelsForResult(result);
             const filePath = result.filePath;
-            const lines = [...new Set(slotted.filter(key => fileOfKey(key) === filePath))];
+            const lines = [...new Set(compared.filter(key => fileOfKey(key) === filePath))];
             for (const key of lines.length ? lines : [filePath]) {
                 const read = deps.entry.stageChannel(key, key);
                 const input = trackLevelInput(read && channels[read - 1] ? [channels[read - 1]] : channels, undefined, read);
                 tracks.push({ key, filePath, color: deps.color(record.protocolIndex), input });
             }
         });
+        // A condition is one line of its recordings, none of which need be a track.
+        for (const key of compared.filter(isCondition)) tracks.push({ key, filePath: key, color: recordingColor(comparison.slots(), key, undefined), members: deps.entry.members(key) });
         return tracks;
     }
     // What a trigger sees: the compared slots' channels (a channel row, its own) of the shown tracks, over the region.
     // From every sample of each (the lanes' full data, as their readouts read it), never from the envelopes drawn.
     function peak(region: Region | null): RegionPeak | undefined {
-        const compared = comparison.slots().filter((key): key is string => !!key);
+        const compared = slotted().filter(key => !isCondition(key));
         const of: PeakOf[] = [];
         for (const record of shown()) {
             const result = record.result;
@@ -85,7 +94,7 @@ export function createComparedTracks(deps: ComparedTracksDeps) {
     }
     /** The recordings of a comparison that stand at a time offset: those of its slots and of the bases they are measured against. */
     function offsets(slots: readonly (string | null)[], groupBase: boolean): Array<{ path: string; seconds: number }> {
-        const lines = slots.flatMap((line, slot) => (line ? [line, ...(slot ? deps.entry.basePaths(line, groupBase) : [])] : []));
+        const lines = slots.flatMap((line, slot) => (line ? [...(isCondition(line) ? deps.entry.members(line).map(member => member.key) : [line]), ...(slot ? deps.entry.basePaths(line, groupBase) : [])] : []));
         const moved = deps.offsets();
         return [...new Set(lines.map(fileOfKey))].flatMap(path => { const seconds = moved.get(path); return seconds ? [{ path, seconds }] : []; });
     }
@@ -93,10 +102,10 @@ export function createComparedTracks(deps: ComparedTracksDeps) {
     return {
         lines, peak, offsets,
         /** The fewest channels of the tracks compared (a hidden track is not). */
-        channels: (): number | undefined => over(result => result.channelCount, Math.min),
+        channels: (): number | undefined => over({ track: result => result.channelCount, member: member => member.channels }, Math.min),
         /** The lowest rate among them: a step's limit (a filter's cutoff) holds for every recording compared. */
-        rate: (): number | undefined => over(result => result.sampleRateHz, Math.min),
+        rate: (): number | undefined => over(rates, Math.min),
         /** The highest: a step that runs at one rate only needs every recording at it. */
-        fastest: (): number | undefined => over(result => result.sampleRateHz, Math.max),
+        fastest: (): number | undefined => over(rates, Math.max),
     };
 }

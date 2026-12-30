@@ -98,6 +98,7 @@ export interface UiStrings {
     panelTitle: string;
     emptyAllExcluded: string;
     emptyNoTracks: string;
+    emptyConditions: string;
     /** The empty view's heading over the sample sets. */
     samplesChoose: string;
     /** The mark on the set to start with. */
@@ -410,7 +411,11 @@ export interface UiStrings {
     dsValue: string;
     dsGroup: string;
     dsGroupNone: string;
+    dsGroupPrefix: string;
     dsRows: string;
+    /** The conditions listed (Group by), and how many recordings one is of. */
+    dsConditions: string;
+    conditionCount: string;
     condsLabel: string;
     condSort: string;
     condTileSize: string;
@@ -517,6 +522,8 @@ export interface UiStrings {
     dsTracksOnly: string;
     hintTracksOnly: string;
     dsTracksAll: string;
+    dsConditionsAll: string;
+    dsConditionsNone: string;
     dsTracksNone: string;
     dsTracksRest: string;
     dsTracksConfirm: string;
@@ -610,6 +617,7 @@ export interface UiStrings {
     reportMemo: string;
     /** The report's column of the value the table shows (`{value}`: its name, no reference: each cell names its row's own). */
     reportShownValue: string;
+    reportCondition: string;
     reportBaseDefinition: string;
     dsExportNotes: string;
     dsExportTable: string;
@@ -618,6 +626,7 @@ export interface UiStrings {
     toolbarMoreExports: string;
     dsBatch: string;
     stageBaseScan: string;
+    stageConditionsScan: string;
     stageBaseNoLine: string;
     stepRegionImported: string;
     hintBatch: string;
@@ -629,6 +638,8 @@ export interface UiStrings {
     hintExportNotes: string;
     dsDistPicked: string;
     dsBaseAuto: string;
+    /** Asked while conditions are listed and no base was chosen. */
+    dsBaseAsk: string;
     dsBaseGroupMedian: string;
     dsBaseRecordings: string;
     dsBaseMore: string;
@@ -833,6 +844,8 @@ export interface UiStrings {
     hintStepChip: string;
     hintEntryMaximize: string;
     hintRowPlay: string;
+    hintConditionOpen: string;
+    hintConditionClose: string;
     hintRowStop: string;
     helpRowStepKeys: string;
     helpRowStepBypass: string;
@@ -1507,6 +1520,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleMonitorLook: 'Run Calibrate all (in the table\'s … menu; calibrator-1kHz-94dB.wav is the 94 dB reference), then Trend: high-pitched noise rises from mid-September and drops back on 26 October (made to imitate a bearing that wears and is replaced).',
         sampleNoteLabel: 'In this sample', sampleNoteClose: 'Close',
         sampleFolderName: 'samples',
+        emptyConditions: 'Conditions are compared in Compare. Open one with ▸ and press a recording to see it here',
         emptyNoTracks: 'Press a recording in the list to compare it; ＋ adds one more and × takes it off',
         selectionEmptyHint: 'Open a folder to list every file here',
         btnOpenFile: 'Add files',
@@ -1852,7 +1866,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsValue: 'Value',
         dsGroup: 'Group',
         dsGroupNone: 'None',
+        dsGroupPrefix: 'Name before "_"',
         dsRows: '{n} rows',
+        dsConditions: '{n} groups',
+        conditionCount: '{n} recordings',
         condsLabel: 'Conditions of this arrangement',
         condSort: 'Sort',
         condTileSize: 'Size',
@@ -1953,6 +1970,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsTracksOnly: 'Compared only {n}',
         hintTracksOnly: 'Show only the recordings compared and their base',
         dsTracksAll: 'Compare all {n} listed files',
+        dsConditionsAll: 'Compare all {n} listed groups',
+        dsConditionsNone: 'Stop comparing the {n} listed groups',
         dsTracksNone: 'Take the {n} listed files off the comparison',
         dsTracksRest: 'Compare the other {n} listed files too',
         dsTracksConfirm: '{n} files will be compared and analyzed.',
@@ -2026,12 +2045,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsBaseNoIdentity: ' · {n} waiting for the compared recording',
         reportMemo: 'Memo',
         reportShownValue: 'Shown: {value}',
+        reportCondition: 'Group compared',
         reportBaseDefinition: 'Base definition',
         dsExportNotes: 'Memos and exclusions as CSV',
         dsExportTable: 'The table as CSV',
         toolbarMore: 'More: Zoom to frame, and the conditions this row has no room for',
         toolbarMoreExports: 'More: Zoom to frame, every export, and the conditions this row has no room for',
         dsBatch: 'The Recipe for many files…',
+        stageConditionsScan: 'Analyse the {n} recordings of the groups with the same steps · about {time}',
         stageBaseScan: "Analyse the base group's {n} recordings with the same steps · about {time}",
         stageBaseNoLine: ' (not analysed: no line yet)',
         stepRegionImported: 'The region as the frame has it (its …, Clear the region: the whole file again; ↶: the region before)',
@@ -2044,6 +2065,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintExportNotes: 'The picked CSV as it was, with a memo and an excluded column added, to give back to whoever made it',
         dsDistPicked: 'Narrowed to {n} rows: × on the chip takes it off',
         dsBaseAuto: "Median of Compare 1's group",
+        dsBaseAsk: 'Compare with what?',
         dsBaseGroupMedian: 'Median of {group}',
         dsBaseRecordings: 'A recording',
         dsBaseMore: '{n} more: narrow the list with a filter',
@@ -2180,7 +2202,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackWhyRate: 'their sampling rates (their frequency points) differ',
         stageStackWhyReference: 'their unit, reference or channel count differs',
         stageStackWhyDelta: 'there is no Δ of the two to fade them by',
-        stageStackWhyGroup: 'the base is a group of recordings, which has no one spectrogram',
+        stageStackWhyGroup: 'one of the two is a group of recordings, which has no one spectrogram',
         stageStackWhyRoles: 'choose a base and a recording to compare',
         ariaStageStackCanvas: 'Compare: the base\'s and the compared recording\'s spectrograms, one over the other',
         stageStackPngTitle: 'Save this picture as a PNG',
@@ -2221,6 +2243,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintStepChip: 'A step of the scan Recipe; … changes its settings',
         hintEntryMaximize: 'Double-click an empty part of this row to widen the table over the whole window, or to put it back beside the tracks (Esc puts it back too; dragging the panel\'s edge past 60 % of the window widens it). The row of buttons at the top goes between the arrangements',
         hintRowPlay: 'Play this recording',
+        hintConditionOpen: 'List its recordings',
+        hintConditionClose: 'Close its recordings',
         hintRowStop: 'Stop',
         helpRowStepKeys: 'step bar: press a step to see its Frame in the comparison, hold it to see what it does, ＋ adds a wandas operation, Delete on a step removes it',
         helpRowStepBypass: 'step bar: M on a step bypasses it (kept in place, skipped), M again brings it back',
@@ -2825,6 +2849,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleMonitorLook: 'まず表の「…」の「まとめて校正」(calibrator-1kHz-94dB.wav が 94 dB の基準) を実行し、次に「推移」を開きます。高い音が 9 月中旬から増え、10 月 26 日に元に戻ります (軸受の摩耗と交換をまねて合成)。',
         sampleNoteLabel: 'ポイント', sampleNoteClose: '閉じる',
         sampleFolderName: 'サンプル',
+        emptyConditions: '条件は「重ねる」で比べます。▸ で開いて録音を押すと、ここに並びます',
         emptyNoTracks: '一覧の録音を押すと、比較相手になります。＋ でもう 1 本足せます',
         selectionEmptyHint: 'フォルダを開くと、全ファイルの表がここに出ます',
         btnOpenFile: 'ファイルを追加',
@@ -3170,7 +3195,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsValue: '見る値',
         dsGroup: '群分け',
         dsGroupNone: 'なし',
+        dsGroupPrefix: '名前の「_」より前',
         dsRows: '{n} 行',
+        dsConditions: '{n} 条件',
+        conditionCount: '{n} 本',
         condsLabel: 'この並べ方の条件',
         condSort: '並び',
         condTileSize: '大きさ',
@@ -3271,6 +3299,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsTracksOnly: '比較中のみ {n}',
         hintTracksOnly: '比較中の録音と基準の行だけを表示',
         dsTracksAll: '一覧の {n} ファイルをすべて比較に足す',
+        dsConditionsAll: '一覧の {n} 条件をすべて比較に足す',
+        dsConditionsNone: '一覧の {n} 条件をすべて比較から外す',
         dsTracksNone: '一覧の {n} ファイルをすべて比較から外す',
         dsTracksRest: '一覧の残り {n} ファイルも比較に足す',
         dsTracksConfirm: '{n} 本を比較に足して解析します。',
@@ -3344,12 +3374,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsBaseNoIdentity: ' · 比較録音を待つ {n} 本',
         reportMemo: 'メモ',
         reportShownValue: '表示中の値: {value}',
+        reportCondition: '比べた条件',
         reportBaseDefinition: '基準の定義',
         dsExportNotes: 'メモと除外を CSV で',
         dsExportTable: '表を CSV で',
         toolbarMore: 'その他: 枠へ寄る、この行に入りきらない条件',
         toolbarMoreExports: 'その他: 枠へ寄る、書き出し、この行に入りきらない条件',
         dsBatch: 'たくさんの録音で実行するレシピ…',
+        stageConditionsScan: '各条件の録音 計 {n} 本も同じ手順で解析・約 {time}',
         stageBaseScan: '基準群 {n} 本も同じ手順で解析・約 {time}',
         stageBaseNoLine: '（未解析・線なし）',
         stepRegionImported: '枠で変えた区間です（「…」の「区間を解除」で全体に戻す、↶ で前の区間に戻す）',
@@ -3362,6 +3394,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintExportNotes: '選んだ CSV をそのまま、メモと除外の列を足して書き出します。CSV を作った人に返せます',
         dsDistPicked: '{n} 行に絞りました。チップの × で解除できます',
         dsBaseAuto: '比較 1 と同じ群の中央値',
+        dsBaseAsk: 'どれと比べますか？',
         dsBaseGroupMedian: '{group} の中央値',
         dsBaseRecordings: '録音を 1 本',
         dsBaseMore: 'ほか {n} 本。絞り込むと出ます',
@@ -3498,7 +3531,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackWhyRate: 'サンプリング周波数（周波数の点）が違います',
         stageStackWhyReference: '単位、基準、またはチャンネル数が違います',
         stageStackWhyDelta: '薄さを決める Δ がありません',
-        stageStackWhyGroup: '基準が録音の群で、1 枚のスペクトログラムがありません',
+        stageStackWhyGroup: '片方が録音の群で、1 枚のスペクトログラムがありません',
         stageStackWhyRoles: '基準と比較の録音を選んでください',
         ariaStageStackCanvas: '重ねる: 基準と比較の録音のスペクトログラムを重ねた図',
         stageStackPngTitle: 'このスペクトログラムを PNG で保存',
@@ -3539,6 +3572,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintStepChip: '一覧の計算に使う手順。… で設定',
         hintEntryMaximize: 'この行の空いた所をダブルクリックすると、表をウィンドウ全体に広げます。もう一度でトラックの横に戻します（Esc でも戻ります。パネルの端をウィンドウの 6 割より先までドラッグしても広がります）。並べ方は上のボタンの列で行き来します',
         hintRowPlay: 'この録音を鳴らす',
+        hintConditionOpen: 'この条件の録音を並べる',
+        hintConditionClose: 'この条件の録音をたたむ',
         hintRowStop: '止める',
         helpRowStepKeys: '手順バー: 手順を押すとその結果、長押しでその手順あり／なし、＋ で wandas の操作を足す、手順で Delete で削除',
         helpRowStepBypass: '手順バー: 手順で M を押すと残したまま飛ばす、もう一度で戻す',

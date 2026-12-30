@@ -144,6 +144,15 @@ export async function pickCsv(page: Page, name: string, text: string): Promise<v
     await page.locator('[data-entry-csv-input]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text, 'utf8') });
 }
 
+/** Opens every condition listed (▸), so that the recordings of each are rows of the table. */
+export async function openConditions(page: Page): Promise<void> {
+    const closed = page.locator('[data-action="entry-condition-open"][aria-expanded="false"]');
+    await closed.first().waitFor();
+    // (Pressed by script: the rows the presses add move the next one out of view.)
+    for (let left = await closed.count(); left > 0; left = await closed.count()) await closed.last().evaluate(button => (button as HTMLElement).click());
+    await page.locator('[data-entry-table]').evaluate(table => { table.closest('.entry-table-wrap')?.scrollTo(0, 0); });
+}
+
 /** Answers the entry screen's latest header probe as a host does: one result per named file, then done; with `from`, the first one of the page whose opening is among the messages from there on. */
 export async function answerProbe(page: Page, headers: Record<string, Header>, from?: number): Promise<void> {
     const probe = await page.waitForFunction(after => {

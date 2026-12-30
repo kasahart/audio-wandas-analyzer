@@ -83,7 +83,8 @@ test('a recording chosen anywhere is picked in the table, marked on its track an
     });
     const marked = (): Array<string | undefined> => Array.from(window.document.querySelectorAll<HTMLElement>('.track-row.is-chosen[aria-current="true"]')).map(row => row.dataset.filePath);
     chosen.choose('/a.wav', 'tracks');
-    assert.deepEqual([calls, marked(), chosen.file()], [['table /a.wav', 'compare /a.wav'], ['/a.wav'], '/a.wav']);
+    assert.deepEqual([calls, marked(), chosen.file()], [['compare /a.wav', 'table /a.wav'], ['/a.wav'], '/a.wav'],
+        'Rule: the table marks the one compared now, so that is set first. Fix: choose() in chosenRecording.ts');
     calls.length = 0;
     chosen.choose('/a.wav', 'tracks');
     chosen.choose('/b.wav', 'compare');

@@ -4,6 +4,7 @@
  */
 import { frequencyText, secondsText } from '../../../shared/utils/numberText';
 import type { UiStrings } from '../../../shared/i18n/strings';
+import { isCondition } from '../../../shared/dataset/conditions';
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import type { ComparisonState } from '../../state/comparison';
 import type { BottomControlsAction, BottomControlsState, Stretch, StretchKind } from '../common/bottomControls';
@@ -32,7 +33,7 @@ export interface BottomBarDeps {
     tracks: { readonly displayOrder: readonly TrackId[]; require(id: TrackId): BarTrack; activeIds(): readonly TrackId[]; globalSpan(): { startSec: number; spanSec: number } };
     recordOf(filePath: string): BarTrack | undefined;
     entry: {
-        isListed(): boolean; roleNames(): readonly (string | null | undefined)[]; fileTitle(filePath: string): string; playTarget(): string | null; playPicked(): boolean;
+        isListed(): boolean; roleNames(): readonly (string | null | undefined)[]; baseCondition(): string | null; fileTitle(filePath: string): string; playTarget(): string | null; playPicked(): boolean;
         pickedLine(): string | null; pickHidden(): boolean; setTrackRole(filePath: string, slot: number): void;
     };
     /** The comparison, once it is made; the tiles, where the page has them. */
@@ -66,7 +67,7 @@ export function createBottomBar(deps: BottomBarDeps) {
         const stop = deps.arrangement();
         const tilePlaying = tiles?.playing() ?? null;
         const playing = tilePlaying ?? deps.playingPath();
-        const lines = comparison.slots();
+        const lines = [comparison.slots()[0] ?? entry.baseCondition(), ...comparison.slots().slice(1)];
         const names = entry.roleNames();
         const placed = comparison.region();
         const event = deps.eventHeard();
@@ -175,7 +176,9 @@ export function createBottomBar(deps: BottomBarDeps) {
      * sounds stops. An empty one gives the role to the recording chosen.
      */
     function roleAtHand(slot: number) {
-        const line = comparison.slots()[slot];
+        const line = comparison.slots()[slot] ?? (slot === 0 ? entry.baseCondition() : null);
+        // (A condition is gone to in the list, where its recordings are heard one at a time.)
+        if (line && isCondition(line)) { deps.choose(line, line); return; }
         if (!line) {
             // (Picked in the folder and hidden by a filter since, no row says it is chosen: it is given no role.)
             const chosen = entry.pickedLine() ?? (entry.pickHidden() ? null : deps.chosen() ?? (playback.trackId !== null ? trackStore.require(playback.trackId).result.filePath : null));

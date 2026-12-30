@@ -34,12 +34,13 @@ export function createChosenRecording(deps: {
     function choose(filePath: string, from: 'entry' | 'tracks' | 'compare' | 'bar', line?: string): void {
         // (Another channel of the recording already chosen: its role's chip names the row.)
         if (filePath === file) {
-            if (line) { deps.table.pickFile(filePath, line); deps.showCompared(filePath, line); }
+            if (line) { deps.showCompared(filePath, line); deps.table.pickFile(filePath, line); }
             return;
         }
         file = filePath;
-        if (from !== 'entry') deps.table.pickFile(filePath, line);
+        // (The one compared now first: the table is drawn as the row is picked, and marks it.)
         if (from !== 'compare') deps.showCompared(filePath, line);
+        if (from !== 'entry') deps.table.pickFile(filePath, line);
         mark();
     }
     return {

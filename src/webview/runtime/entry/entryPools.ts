@@ -1,0 +1,49 @@
+/**
+ * Which of the folder's recordings the table's filters leave for what is made of them: the distribution, a base group, and
+ * the conditions (a set of recordings each). Each is made once for a drawing of the table (`reset`).
+ */
+import { datasetRows, filteredRows, type DatasetFilter, type DatasetRow, type ValueId } from '../../../shared/dataset/datasetTable';
+
+export interface EntryPoolsDeps {
+    rows(): DatasetRow[];
+    filters(): readonly DatasetFilter[];
+    value(): ValueId;
+    excluded: ReadonlySet<string>;
+    /** The table lists conditions, not recordings. */
+    listsConditions(): boolean;
+    /** The recordings whose header could not be read: no rows of the table. */
+    unread(): readonly string[];
+    rootPath(): string;
+    attributes(): Parameters<typeof datasetRows>[2];
+    channels: ReadonlyMap<string, number>;
+}
+
+export function createEntryPools(deps: EntryPoolsDeps) {
+    let distribution: DatasetRow[] | null = null, filtered: DatasetRow[] | null = null;
+    const left = (filters: readonly DatasetFilter[]): DatasetRow[] => filteredRows({ rows: deps.rows(), filters: [...filters], excluded: deps.excluded });
+    const butValue = (): DatasetFilter[] => deps.filters().filter(filter => filter.column !== deps.value());
+    /** What the distribution draws from: not excluded, through every filter but the one on the value itself. */
+    const distributionPool = (): DatasetRow[] => (distribution ??= left(butValue()));
+    /** The recordings through every filter: those of the conditions. */
+    const filteredPool = (): DatasetRow[] => (filtered ??= left(deps.filters()));
+    /** What a base group is narrowed by: all but the value's own, and that too where the table lists conditions, so that a base is the recordings listed. */
+    const baseFilters = (): DatasetFilter[] => (deps.listsConditions() ? [...deps.filters()] : butValue());
+    function withUnread(read: DatasetRow[], filters: readonly DatasetFilter[]): DatasetRow[] {
+        // A recording that could not be read is no row of the table, but still a member of its group: the
+        // comparison says it failed, with the rest (R4), never leaves it out unsaid. Its rows are made here, held nowhere.
+        const unread = deps.unread();
+        if (!unread.length) return read;
+        // The filters an unreadable recording can answer: its name, its folders, its CSV row. Its channels and its
+        // header's information are unknown, so a filter on those does not drop it.
+        const answers = (column: string): boolean => column === 'name' || column === 'prefix' || column.startsWith('folder:') || column.startsWith('csv:');
+        const failed = filteredRows({ rows: datasetRows(unread, deps.rootPath(), deps.attributes(), deps.channels), filters: filters.filter(filter => answers(filter.column)), excluded: deps.excluded });
+        return failed.length ? [...read, ...failed] : read;
+    }
+    return {
+        reset(): void { distribution = filtered = null; },
+        distributionPool, filteredPool, baseFilters,
+        /** A base group's pool, and the conditions': with the unreadable recordings of its filters. */
+        basePool: (): DatasetRow[] => withUnread(deps.listsConditions() ? filteredPool() : distributionPool(), baseFilters()),
+        conditionPool: (): DatasetRow[] => withUnread(filteredPool(), deps.filters()),
+    };
+}

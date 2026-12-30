@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './canvasAudit';
-import { entry100Metadata, entry100Results, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { entry100Metadata, entry100Results, openConditions, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { getStrings } from '../../shared/i18n/strings';
 import { MORE_MENU, pressInMenu, showView } from './viewSwitch';
 
@@ -104,9 +104,10 @@ test('the order of the rows is chosen in the row, and follows a press on a colum
     const STR = getStrings('en');
     await openEntry(page, scanned!);
     await withCsv(page);
+    await openConditions(page);
     const sort = page.locator('[data-action="entry-sort"]');
     await expect(sort).toHaveValue('name:up');
-    const firstValue = (): Promise<string> => page.locator('[data-entry-rows] tr.entry-row').first().locator('td.entry-col-value').innerText();
+    const firstValue = (): Promise<string> => page.locator('[data-entry-rows] tr.entry-row').nth(1).locator('td.entry-col-value').innerText();
     const values = async (): Promise<number[]> => (await page.locator('[data-entry-rows] tr.entry-row td.entry-col-value').allInnerTexts()).map(text => Number(text.replace('−', '-'))).filter(Number.isFinite);
     await sort.selectOption('value:down');
     await expect(page.locator('th.entry-col-value'), `Rule: the row's order is the table's own: its head says it. Fix: entryRuntime.ts (the change handler of [data-action="entry-sort"])`).toHaveAttribute('aria-sort', 'descending');
@@ -247,6 +248,7 @@ test('the recordings come first: the distribution is beside a wide table alone u
     await page.setViewportSize({ width: 1400, height: 900 });
     await openEntry(page, scanned!, { language: 'en' });
     await withCsv(page);
+    await openConditions(page);
     const distribution = page.locator('[data-entry-dist]'), wanted = page.locator('[data-action="entry-dist-beside"]');
     await expect(distribution, rule).toBeVisible();
     await expect(wanted).toBeChecked();

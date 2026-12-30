@@ -16,7 +16,7 @@ function mount(files: Record<string, { channels?: number; rate?: number; hidden?
     const compared = createComparedTracks({
         tracks: { displayOrder: records.map(record => record.id), require: id => records.find(record => record.id === id)! },
         comparison,
-        entry: { stageChannel: path => (path.includes('#ch') ? Number(path.split('#ch')[1]) : null), basePaths: () => ['/base.wav'] },
+        entry: { stageChannel: path => (path.includes('#ch') ? Number(path.split('#ch')[1]) : null), basePaths: () => ['/base.wav'], members: () => [] },
         color: index => `colour ${index}`, offsets: () => new Map(Object.entries(offsets)),
         peakTrack: index => ({ filePath: records[index].result.filePath }) as ReturnType<Parameters<typeof createComparedTracks>[0]['peakTrack']>,
         askPeak: of => { asked.push(of); return undefined; },

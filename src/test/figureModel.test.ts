@@ -92,6 +92,8 @@ const ALLOWED: Sites = {
     // The Figure's axis names: the level axis's (levelAxisName) and the other lines' (a metric or a level over time, a
     // cepstrum, a correlation, a gain), and the Δ's dB axis with its pair filled in (withDeltaPair, #848).
     'webview/figure/axisNames.ts': { 'axis-name': ['levelAxisName', 'lineAxisNames.y', 'metricName', 'valueAxisName.name', 'valueAxisName.named', 'valueAxisName.uncal', 'withDeltaPair.axisDelta'] },
+    // How many recordings a condition listed in the table has: the table's count, no figure's n.
+    'shared/dataset/conditions.ts': { 'file-count': ['conditionLine.condition.count'] },
     // The CSV match's "{matched} of {total}" files (the folder's count).
     'webview/runtime/entry/entryRuntime.ts': { 'file-count': ['createEntryScreen.paint', 'createEntryScreen.readCsvFile'] },
     // The tiles' colour ranges typed by level: keyed by levelIdentityOf itself (the one definition), so a range typed

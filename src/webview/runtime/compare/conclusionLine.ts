@@ -17,7 +17,7 @@ type Strings = Pick<UiStrings, 'stageConclusionHigher' | 'stageConclusionLower' 
 /** What the sentence is of, besides the Figure's peak. */
 export interface Compared {
     /** `colour`: its line's. */
-    compared: { name: string; slot: number; colour?: string };
+    compared: { name: string; slot: number; colour?: string; };
     /** The base as the legend names it, and whether it has a sound of its own to hear beside the compared one's. */
     base: { name: string; heard: boolean };
     /** The step shown, by its chip's name (empty while one is held: the picture is of the chain without it), and the region compared (null: the whole recordings). */
