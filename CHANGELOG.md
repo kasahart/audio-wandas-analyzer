@@ -31,6 +31,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - **CSV files from Japanese loggers and Excel open**: Shift_JIS, semicolons or tabs, lines above the column names, a row of units, and dates with a time. A CSV that still cannot be read says which line to change and how, in English or Japanese, instead of "Invalid sampling_rate" or "could not be processed". CSV files that opened before are read the same, except two kinds that are refused now: more values than column names (the columns were taken one off), and a time in minutes, hours or nanoseconds (it was read as seconds). The exported Recipe bundle reads a CSV the same way (#1239).
 - Trend: when Python ended during an update, the line now says so in your language, and that **Update summary** goes on from what was read (#1390).
 - *Select Environment* marks the environment in use as Current whichever way its path is written, lists the system's Python when that one is in use, and no longer offers to install packages into a Python managed by the operating system (#1390).
+- Table: a recording listed both under a group made from a filter and under its own condition shows its small spectrogram on both lines; the first had an empty place (#1432).
 
 ## 0.5.0
 

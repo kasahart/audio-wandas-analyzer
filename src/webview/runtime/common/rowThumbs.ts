@@ -59,8 +59,8 @@ export function thumbsToAsk<T extends { filePath: string; seconds?: number }>(ro
     return asked;
 }
 
-/** Where a row's picture is drawn. */
-export interface ThumbPlace { row: ThumbRow; host: HTMLElement; size?: { width: number; height: number } }
+/** Where a row's picture is drawn; `line`: which of its lines, where the row is listed more than once (its own key left out). */
+export interface ThumbPlace { row: ThumbRow; line?: string; host: HTMLElement; size?: { width: number; height: number } }
 
 export interface RowThumbsDeps {
     document: Document;
@@ -100,6 +100,8 @@ export interface RowThumbs {
 }
 
 export function createRowThumbs(deps: RowThumbsDeps): RowThumbs {
+    /** By line: a recording listed under a set and on a line of its own has a picture on each, from the one kept. */
+    const lineOf = (place: Pick<ThumbPlace, 'row' | 'line'>): string => place.line ?? place.row.key;
     const shown = new Map<string, ThumbPlace & { figure: TileFigure | null; drawing: string | null; painted: boolean }>();
     let wanted = new Map<string, ThumbRow>();
 
@@ -121,19 +123,18 @@ export function createRowThumbs(deps: RowThumbsDeps): RowThumbs {
         if (!shown.size) return;
         const scale = deps.scale();
         const scaleKey = scale.map(one => one.key).join(' ');
-        for (const item of shown.values()) {
+        for (const [line, item] of shown) {
             const value = deps.value(item.row);
             if (!value?.image || !value.imageExtent) { blank(item); continue; }
             // Over its own recording's time and frequencies, and the colours the folder's pictures share.
             const drawing = `${value.image}\n${scaleKey}`;
             if (item.figure && item.drawing === drawing) continue;
-            const key = item.row.key;
             item.figure ??= createTileFigure({
                 document: deps.document, host: item.host, answers: deps.figures, words: deps.words, label: item.row.name, size: { ...(item.size ?? THUMB), axis: 0 },
                 // The placeholder stays until the picture is on the canvas.
-                drawn: kept => { const now = shown.get(key); if (now && kept) { now.painted = true; now.host.classList.add('is-drawn'); deps.drawn(now.row); } },
-                failed: () => { const now = shown.get(key); if (now) { now.painted = false; now.host.classList.remove('is-drawn'); } },
-                lost: () => { const now = shown.get(key); if (now) { blank(now); wanted.set(key, now.row); deps.lost(now.row); } },
+                drawn: kept => { const now = shown.get(line); if (now && kept) { now.painted = true; now.host.classList.add('is-drawn'); deps.drawn(now.row); } },
+                failed: () => { const now = shown.get(line); if (now) { now.painted = false; now.host.classList.remove('is-drawn'); } },
+                lost: () => { const now = shown.get(line); if (now) { blank(now); wanted.set(now.row.key, now.row); deps.lost(now.row); } },
             });
             item.drawing = drawing;
             item.figure.show({ key: value.image, calibrated: value.calibrated, scaleWith: scale, frequency: null });
@@ -142,18 +143,20 @@ export function createRowThumbs(deps: RowThumbsDeps): RowThumbs {
 
     return {
         show(items, rest, most) {
-            const next = new Set(items.map(item => item.row.key));
+            const next = new Set(items.map(lineOf)), inView = new Set(items.map(item => item.row.key));
             for (const key of [...shown.keys()]) if (!next.has(key)) drop(key);
-            for (const { row, host, size } of items) {
-                const had = shown.get(row.key);
+            for (const place of items) {
+                const { host, size } = place, line = lineOf(place), had = shown.get(line);
                 // (A row drawn again in another element, or at another size, starts afresh there.)
-                if (had && (had.host !== host || had.size?.width !== size?.width || had.size?.height !== size?.height)) drop(row.key);
-                if (!shown.has(row.key)) shown.set(row.key, { row, host, ...(size ? { size } : {}), figure: null, drawing: null, painted: false });
+                if (had && (had.host !== host || had.size?.width !== size?.width || had.size?.height !== size?.height)) drop(line);
+                if (!shown.has(line)) shown.set(line, { ...place, figure: null, drawing: null, painted: false });
             }
             // A row that left the view is wanted no more; the rows in view are wanted once the table rests.
-            const asked = rest ? thumbsToAsk(items.map(item => item.row), row => deps.value(row) !== undefined, most ?? deps.most, most === undefined ? deps.audio : undefined) : [...wanted.values()].filter(row => next.has(row.key));
-            const changed = asked.length !== wanted.size || asked.some(row => !wanted.has(row.key));
-            wanted = new Map(asked.map(row => [row.key, row]));
+            const asked = rest ? thumbsToAsk(items.map(item => item.row), row => deps.value(row) !== undefined, most ?? deps.most, most === undefined ? deps.audio : undefined) : [...wanted.values()].filter(row => inView.has(row.key));
+            // (A row on two lines is asked for once.)
+            const now = new Map(asked.map(row => [row.key, row]));
+            const changed = now.size !== wanted.size || [...now.keys()].some(key => !wanted.has(key));
+            wanted = now;
             if (changed && wanted.size) deps.wantedChanged();
             draw();
         },
@@ -161,7 +164,7 @@ export function createRowThumbs(deps: RowThumbsDeps): RowThumbs {
         draw,
         reset() { for (const item of shown.values()) blank(item); },
         inspect: () => ({
-            rows: [...shown.keys()], wanted: [...wanted.keys()],
+            rows: [...shown.values()].map(item => item.row.key), wanted: [...wanted.keys()],
             drawn: [...shown.values()].filter(item => item.painted).map(item => item.row.key),
             figures: Object.fromEntries([...shown.values()].flatMap(item => (item.figure ? [[item.row.key, item.figure.inspect()] as const] : []))),
         }),
