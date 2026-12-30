@@ -23,7 +23,7 @@ export interface PageFindingsDeps {
     status(text: string, state: 'failed'): void;
     compareShown(): boolean;
     entryScreen(): { recordingAt(path: string): { filePath: string; seconds?: number } | null; compareOn(base: string, compared: string, operation: string): void; tracksChanged(): void; isOpen(): boolean; setMaximized(this: void, maximized: boolean): void };
-    stageMode(): { openRecipe(recipe: RecipeDocument, said: string, region?: EntryRegion | null): void; playTarget(): string | null; bar: HTMLElement } | null;
+    stageMode(): { openRecipe(recipe: RecipeDocument, said: string, region?: EntryRegion | null): void; playTarget(): string | null; bar: HTMLElement; root: HTMLElement } | null;
     /** Takes recordings off the tracks. */
     takeOff(filePaths: readonly string[]): void;
     redraw(): void;
@@ -95,9 +95,9 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
             if (steps) takeSteps(base, recording, steps, name, !!recipe);
         },
         onOwnSteps() {
-            // (Read anew each time: the steps, the range and the step shown are the person's to change once it is open.)
-            const region = deps.comparison.region();
-            return !!own && region?.start === own.region?.start && region?.end === own.region?.end && deps.stageMode()?.bar.dataset.stage === own.recipe.output && JSON.stringify(deps.steps.current()) === JSON.stringify(own.recipe);
+            // (Read anew each time: the steps, the range and the step shown are the person's to change once it is open; a step held shows the chain without it.)
+            const region = deps.comparison.region(), stage = deps.stageMode();
+            return !!own && !stage?.root.dataset.held && region?.start === own.region?.start && region?.end === own.region?.end && stage?.bar.dataset.stage === own.recipe.output && JSON.stringify(deps.steps.current()) === JSON.stringify(own.recipe);
         },
         covered: () => deps.entryScreen().isOpen(),
         uncover: () => deps.entryScreen().setMaximized(false),
