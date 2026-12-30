@@ -97,7 +97,7 @@ function lastDigitOf(cell: string): { decimals: number; exponent: boolean } {
 
 /** Whether the times from the row `run` go on from those above the row `at`: it is a damaged one among them, not of names. */
 function timesGoOn(rows: readonly string[][], at: number, run: number): boolean {
-    const lines = rows.slice(0, at).filter(row => row.length === rows[run].length && isRow(row));
+    const lines = rows.slice(0, at).filter(row => row.length === rows[run].length && isTime(row[0]));
     if (!lines.length) return false;
     const before = lines[lines.length - 1][0], after = rows[run][0];
     return isNumber(before) && isNumber(after) ? Number(after) > Number(before) : !isNumber(before) && !isNumber(after);
@@ -122,7 +122,7 @@ function firstRow(rows: readonly string[][], run: number): number {
         // Words after an empty cell, or a #, are names or units; after a mark for none, or beside a number, a damaged row.
         if (isMark(name) && !(['', '#'].includes(name) && others.some(cell => cell !== '') && !others.some(isTime))) continue;
         const named = (goesOn || namesATime(name)) && others.length === size - 1 && !others.some(isTime);
-        return named && samples.length === size - 1 && isTime(time) && samples.every(isNumber) ? at : start;
+        return named && (goesOn || (samples.length === size - 1 && isTime(time) && samples.every(isNumber))) ? at : start;
     }
     return start;
 }

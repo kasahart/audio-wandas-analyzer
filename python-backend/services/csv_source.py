@@ -154,9 +154,7 @@ def _names_a_time(cell: str) -> bool:
 def _goes_on(rows: list[list[str]], at: int, start: int) -> bool:
     """Whether the times below the row ``at`` go on from those above it: it is a damaged one, not of names."""
     size = len(rows[start])
-    lines = [
-        cells for cells in rows[:at] if len(cells) == size and _is_time(cells[0]) and all(map(_is_sample, cells[1:]))
-    ]
+    lines = [cells for cells in rows[:at] if len(cells) == size and _is_time(cells[0])]
     if not lines:
         return False
     before, after = lines[-1][0], rows[start][0]
@@ -193,7 +191,7 @@ def _first_row(rows: list[list[str]], start: int) -> int:
         # (Words after an empty cell, or a #, are names or units; other marks, or a number, a damaged row.)
         if not _is_blank(name) or (name in ("", "#") and any(others) and not any(map(_is_time, others))):
             named = (goes_on or _names_a_time(name)) and len(others) == size - 1 and not any(map(_is_time, others))
-            whole = len(samples) == size - 1 and _is_time(time) and all(map(_is_number, samples))
+            whole = goes_on or (len(samples) == size - 1 and _is_time(time) and all(map(_is_number, samples)))
             return at if named and whole else start
     return start
 

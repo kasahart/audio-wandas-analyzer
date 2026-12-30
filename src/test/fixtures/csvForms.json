@@ -967,5 +967,30 @@
       "line": 4,
       "value": "OL"
     }
+  },
+  {
+    "name": "words for the first samples, and one without its time",
+    "text": "time,x\n0,OL\n0.001,OL\n,ERR\n0.003,3\n0.004,4\n0.005,5\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "text-cell",
+      "line": 2,
+      "column": "x",
+      "value": "OL"
+    }
+  },
+  {
+    "name": "no time in the first row, and a word further down",
+    "text": "time,x\n--,0\n0.001,1\n0.002,2\n,ERR\n0.004,4\n0.005,5\n0.006,6\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 2,
+      "value": "--"
+    }
   }
 ]
