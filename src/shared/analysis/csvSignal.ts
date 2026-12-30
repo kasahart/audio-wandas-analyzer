@@ -97,9 +97,12 @@ function lastDigitOf(cell: string): { decimals: number; exponent: boolean } {
 
 /** Whether the times from the row `run` go on from those above the row `at`: it is a damaged one among them, not of names. */
 function timesGoOn(rows: readonly string[][], at: number, run: number): boolean {
-    const lines = rows.slice(0, at).filter(row => row.length === rows[run].length && isTime(row[0]));
-    if (!lines.length) return false;
-    const before = lines[lines.length - 1][0], after = rows[run][0];
+    // A word may name the column below a table of channels (1,Temp): only numbers above it tell.
+    const isLine = isMark(rows[at][0]) ? ([time]: string[]): boolean => isTime(time) : isRow;
+    const above = rows.slice(0, at).reverse(), names = above.findIndex(([cell]) => !isTime(cell) && namesATime(cell));
+    const line = above.slice(0, names < 0 ? undefined : names).find(row => row.length === rows[run].length && isLine(row));
+    if (!line) return false;
+    const [before] = line, [after] = rows[run];
     return isNumber(before) && isNumber(after) ? Number(after) > Number(before) : !isNumber(before) && !isNumber(after);
 }
 /** Where the numbers begin, from the place of their longest run: the damaged rows above it are of them (_first_row of csv_source.py). */

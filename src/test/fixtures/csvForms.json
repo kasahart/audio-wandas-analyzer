@@ -992,5 +992,37 @@
       "line": 2,
       "value": "--"
     }
+  },
+  {
+    "name": "a table of channels above names that do not name the time",
+    "text": "CH,Name\n1,Temp\n2,Vib\n\nNo,CH1\n10.000,0\n10.001,1\n10.002,2\n10.003,3\n10.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 5
+    }
+  },
+  {
+    "name": "units without the time's, below a table and names, for times from 10 s",
+    "text": "Trigger time,Pre\n0,100\ntime,x\n,V\n10.000,0\n10.001,1\n10.002,2\n10.003,3\n10.004,4\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1000,
+      "durationS": 0.005
+    },
+    "read": {
+      "rate": 1000,
+      "labels": [
+        "x [V]"
+      ],
+      "samples": 5
+    }
   }
 ]

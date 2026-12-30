@@ -153,14 +153,18 @@ def _names_a_time(cell: str) -> bool:
 
 def _goes_on(rows: list[list[str]], at: int, start: int) -> bool:
     """Whether the times below the row ``at`` go on from those above it: it is a damaged one, not of names."""
-    size = len(rows[start])
-    lines = [cells for cells in rows[:at] if len(cells) == size and _is_time(cells[0])]
-    if not lines:
-        return False
-    before, after = lines[-1][0], rows[start][0]
-    if _is_number(before) and _is_number(after):
-        return float(after) > float(before)
-    return not _is_number(before) and not _is_number(after)
+    # A word may name the column below a table of channels (1,Temp): only numbers above it tell.
+    is_word = not _is_blank(rows[at][0])
+    for time, *samples in reversed(rows[:at]):
+        if not _is_time(time):
+            if _names_a_time(time):
+                return False
+        elif len(samples) == len(rows[start]) - 1 and not (is_word and not all(map(_is_sample, samples))):
+            after = rows[start][0]
+            if _is_number(time) and _is_number(after):
+                return float(after) > float(time)
+            return not _is_number(time) and not _is_number(after)
+    return False
 
 
 def _first_row(rows: list[list[str]], start: int) -> int:
