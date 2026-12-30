@@ -337,9 +337,9 @@ export interface EntryScreen extends ReportRows {
     setSort(column: DatasetScreenView['sort']['column'], descending: boolean): void;
     /**
      * Puts `basePath` in slot 0 and `comparedPath` in slot 1, the other slots emptied, and opens the comparison on the
-     * chain's first step of `operation` (where the chain has none, on the step it opens on by itself).
+     * chain's first step of `operation` (where the chain has none, on the step it opens on by itself). `channel` (from 1): of a recording with several, that one.
      */
-    compareOn(basePath: string, comparedPath: string, operation: string): void;
+    compareOn(basePath: string, comparedPath: string, operation: string, channel?: number | null): void;
     /** What the table currently shows, for tests. */
     snapshot(): {
         open: boolean; docked: boolean; cols: number; rows: number; visible: number; slots: (string | null)[]; focused: string | null;
@@ -1990,8 +1990,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         compareData: () => compareData(),
         loaded: () => session.loaded,
         setSort: (column, descending) => filterPop.setSort(column, descending),
-        compareOn(basePath, comparedPath, operation) {
-            const keyOf = (path: string): string => rows.find(row => row.filePath === path)?.key ?? path;
+        compareOn(basePath, comparedPath, operation, channel) {
+            const keyOf = (path: string): string => (rows.find(row => row.filePath === path && channelOfRow(row) === channel) ?? rows.find(row => row.filePath === path))?.key ?? path;
             setSlots([keyOf(basePath), keyOf(comparedPath), null, null], false);
             const recipe = steps.current();
             openSlotted(recipe ? recipeChain(recipe).find(node => node.operation === operation)?.id : undefined);

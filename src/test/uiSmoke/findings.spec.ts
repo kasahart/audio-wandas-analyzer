@@ -1,6 +1,8 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { withChannel } from '../../shared/recipe/channelSelection';
+import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { expect, test, type Page } from './canvasAudit';
 import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
@@ -16,6 +18,11 @@ import { ADD_MENU, pressInMenu, showView } from './viewSwitch';
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 const fileOf = (findings: Array<Record<string, unknown>>): string => JSON.stringify({ format: 'wavegaze.findings', version: '1.0', findings });
 const strip = (page: Page) => page.locator('#findings-strip');
+/** The recordings' tracks as the host analysed them (3 s at 16 kHz). */
+const analysed = (page: Page, shown: ScannedFile[], channelCount = 1): Promise<boolean> => page.evaluate(results => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results } })), shown.map(({ filePath }) => ({
+    filePath, fileName: path.basename(filePath), audioSource: '', sampleRateHz: 16000, durationSeconds: 3, channelCount, sampleCount: 48000,
+    channels: Array.from({ length: channelCount }, (_, index) => ({ label: `ch${index + 1}`, peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 1.1], maxT: [0.4, 1.4], absolutePeak: 0.1 } })),
+})));
 const press = (page: Page, action: string) => page.locator(`#findings-strip [data-action="${action}"]`).click();
 
 test('a finding opens its comparison with its place marked and its number beside the page\'s own, and the verdict goes to the host', async ({ page }) => {
@@ -46,11 +53,7 @@ test('a finding opens its comparison with its place marked and its number beside
         await expect(page.locator('#entry-dock tr.entry-row', { hasText: 'differs.wav' }).locator('.finding-number'), 'a rejected finding has no mark').toHaveText(['1', '2', '4']);
         await button.click();
         await expect(strip(page)).toBeVisible();
-        const analysed = (shown: ScannedFile[]): Promise<boolean> => page.evaluate(results => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results } })), shown.map(({ filePath }) => ({
-            filePath, fileName: path.basename(filePath), audioSource: '', sampleRateHz: 16000, durationSeconds: 3, channelCount: 1, sampleCount: 48000,
-            channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 1.1], maxT: [0.4, 1.4], absolutePeak: 0.1 } }],
-        })));
-        await analysed(files.slice(0, 2));
+        await analysed(page, files.slice(0, 2));
         await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen −(?:11\.9|12\.0|12\.1) dB ✓ Same$/, { timeout: 60_000 });
         await expect(page.locator('#loop-time-display'), 'steps that go to the end wait for the recording\'s length').toHaveText(/0:01\.00.*0:03\.00/u);
         await expect(strip(page).locator('.finding-text')).toHaveText('lower at 1.2 kHz <img src=x onerror=window.hit=1>');
@@ -60,7 +63,7 @@ test('a finding opens its comparison with its place marked and its number beside
         // Another recording compared in its place: the figures' Δ is no longer the finding's.
         await page.locator('#entry-dock tr.entry-row', { hasText: 'same.wav' }).locator('.entry-nm').click();
         await page.keyboard.press('2');
-        await analysed(files.slice(0, 3));
+        await analysed(page, files.slice(0, 3));
         await page.locator('.track-stage').click({ position: { x: 3, y: 3 } });
         await page.keyboard.press('2');
         // (Its own figures first: while they are drawn there is no mark in either case.)
@@ -107,12 +110,61 @@ test('a finding opens its comparison with its place marked and its number beside
         await press(page, 'finding-next');
         await expect(strip(page).locator('.finding-count'), 'a rejected finding is passed over').toHaveText('Finding 4 / 4');
         await expect(strip(page).locator('[data-finding-value]'), 'a step that has no level says so').toHaveText('Finding says +3.0 dB · No value on this screen', { timeout: 60_000 });
+        // Another step looked at, the strip closed and opened again: the finding is on the step it names, not on that one.
+        const bands = page.locator('.track-stage-bar'), end = await bands.getAttribute('data-stage');
+        await bands.locator('[data-step-hold]:not([data-step-hold="node-input"])').first().click();
+        await expect(bands).not.toHaveAttribute('data-stage', end!);
+        await button.click();
+        await button.click();
+        await expect(bands).toHaveAttribute('data-stage', end!);
         await press(page, 'finding-previous');
         await expect(strip(page).locator('.finding-count')).toHaveText('Finding 2 / 4');
         await button.click();
         await expect(strip(page)).toBeHidden();
         await expect(page.locator('.finding-band'), 'put away, nothing is marked').toHaveCount(0);
         expect(await page.evaluate(() => (window as unknown as { hit?: number }).hit), 'the finding\'s words are never markup').toBeUndefined();
+        await stop();
+    } finally { backend?.close(); rmSync(folder, { recursive: true, force: true }); }
+});
+
+/** Two one-channel float WAVs of one length as the two channels of one. */
+function twoChannels(left: string, right: string): Buffer {
+    const [one, two] = [left, right].map(file => { const wav = readFileSync(file), at = wav.indexOf('data'); return wav.subarray(at + 8, at + 8 + wav.readUInt32LE(at + 4)); });
+    const rate = readFileSync(left).readUInt32LE(24), wav = Buffer.alloc(44 + one.length * 2);
+    wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(3, 20); wav.writeUInt16LE(2, 22); wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 8, 28); wav.writeUInt16LE(8, 32); wav.writeUInt16LE(32, 34);
+    wav.write('data', 36); wav.writeUInt32LE(one.length * 2, 40);
+    for (let at = 0; at < one.length; at += 4) { one.copy(wav, 44 + at * 2, at, at + 4); two.copy(wav, 48 + at * 2, at, at + 4); }
+    return wav;
+}
+
+test('a finding whose steps pick the second channel is compared on that channel', async ({ page }) => {
+    test.setTimeout(90_000);
+    const folder = mkdtempSync(path.join(tmpdir(), 'findings-channels-'));
+    let backend: RealBackend | undefined;
+    try {
+        const written = runFixture(path.join('src', 'test', 'fixtures', 'stackPair', 'generate.py'), [folder]);
+        if (!written.out && backendRequired()) throw new Error(`the Python backend is required here but the stackPair fixture could not be written: ${written.error}`);
+        test.skip(!written.out, `no Python backend: ${written.error}`);
+        // The first channels are the same sound; the second ones differ by 12 dB at 1200 Hz.
+        const [base, differs] = ['base.wav', 'differs.wav'].map(name => path.join(folder, name));
+        const pair = [['two-base.wav', base], ['two-differs.wav', differs]].map(([name, second]) => { const file = path.join(folder, name); writeFileSync(file, twoChannels(base, second)); return file; });
+        const recipe = JSON.parse(readFileSync(path.join(repoRoot, 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
+        backend = new RealBackend();
+        const files: ScannedFile[] = [];
+        for (const filePath of pair) files.push({ filePath, result: await backend.request({ cmd: 'scan', filePath, recipe, stage: String(recipe.output) }) });
+        await page.setViewportSize({ width: 1400, height: 900 });
+        await openEntry(page, files, { language: 'en', recipe });
+        const stop = await bridgeComparison(page, backend, recipe);
+        const about = { recording: 'two-differs.wav', base: 'two-base.wav', frequencyHz: 1200, differenceDb: -12 };
+        const file = fileOf([{ ...about, id: 'second', text: 'on the second channel', recipe: withChannel(recipe, 2) }, { ...about, id: 'none', text: 'on no channel named', recipe }]);
+        await page.evaluate(data => { window.postMessage(data, '*'); }, { type: 'findings', file, folder, verdictsGo: 'file' });
+        await page.locator('.findings-button').click();
+        await analysed(page, files, 2);
+        await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen −(?:11\.9|12\.0|12\.1) dB ✓ Same$/, { timeout: 60_000 });
+        // Steps that take every channel are not what one channel's figures show: the two numbers are not held against each other.
+        await press(page, 'finding-next');
+        await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen [+−]?0\.0 dB $/, { timeout: 60_000 });
         await stop();
     } finally { backend?.close(); rmSync(folder, { recursive: true, force: true }); }
 });

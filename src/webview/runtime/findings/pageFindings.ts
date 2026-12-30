@@ -1,6 +1,7 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
-import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
+import { isRecipeDocument, type RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { EntryRegion } from '../../../shared/analysis/entryScan';
+import { channelOfRecipe } from '../../../shared/recipe/channelSelection';
 import { openedRecipe } from '../../../shared/recipe/recipeOpen';
 import type { ComparisonState } from '../../state/comparison';
 import type { StepsState } from '../../state/steps';
@@ -22,8 +23,8 @@ export interface PageFindingsDeps {
     /** A state of the page's own in its footer, read aloud too. */
     status(text: string, state: 'failed'): void;
     compareShown(): boolean;
-    entryScreen(): { recordingAt(path: string): { filePath: string; seconds?: number } | null; compareOn(base: string, compared: string, operation: string): void; tracksChanged(): void; isOpen(): boolean; setMaximized(this: void, maximized: boolean): void };
-    stageMode(): { openRecipe(recipe: RecipeDocument, said: string, region?: EntryRegion | null): void; playTarget(): string | null; bar: HTMLElement; root: HTMLElement } | null;
+    entryScreen(): { recordingAt(path: string): { filePath: string; seconds?: number } | null; compareOn(base: string, compared: string, operation: string, channel?: number | null): void; trackRole(filePath: string): { ch: number | null } | undefined; tracksChanged(): void; isOpen(): boolean; setMaximized(this: void, maximized: boolean): void };
+    stageMode(): { openRecipe(recipe: RecipeDocument, said: string, region?: EntryRegion | null): void; open(stage?: string): void; playTarget(): string | null; bar: HTMLElement; root: HTMLElement } | null;
     /** Takes recordings off the tracks. */
     takeOff(filePaths: readonly string[]): void;
     redraw(): void;
@@ -47,8 +48,10 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
     const onTracks = (filePath: string): boolean => { const track = deps.tracks.ofFile(filePath); return !!track && !track.runtime.hidden; };
     /** Steps that go to the end of a recording whose length no one has said yet: they wait for it (its header, its analysis). */
     let waiting: { base: string; recording: string; take(this: void): void } | null = null;
-    /** The steps and the range the finding shown brought, once they are on the comparison; null: it brought none, or none that could be used. */
-    let own: { recipe: RecipeDocument; region: EntryRegion | null } | null = null;
+    /** The steps and the range the finding shown brought, and its recordings, once they are on the comparison; null: it brought none, or none that could be used. */
+    let own: { recipe: RecipeDocument; region: EntryRegion | null; files: readonly string[] } | null = null;
+    /** Whether what is compared of each recording is what the finding's steps take: the channel they pick, or the only one there is. */
+    const onChannel = ({ recipe, files }: { recipe: RecipeDocument; files: readonly string[] }): boolean => files.every(filePath => { const ch = deps.entryScreen().trackRole(filePath)?.ch ?? null; return ch === null || ch === channelOfRecipe(recipe); });
     const secondsOf = (filePath: string): number | undefined => deps.tracks.ofFile(filePath)?.result.durationSeconds ?? deps.entryScreen().recordingAt(filePath.replaceAll('\\', '/'))?.seconds;
     const compares = (base: string, recording: string): boolean => { const [now, other] = slotFiles(deps.comparison.slots()); return now === base && other === recording; };
     /** Puts the finding's steps on the comparison just opened, with the range they cut out as the app's one region (none: a region set is taken off); `its`: they are the finding's own, not the app's. */
@@ -66,7 +69,9 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
         const region = end === null ? null : { start, end }, now = deps.comparison.region();
         // (The steps and the region in use already: nothing changes, and nothing is there to undo.)
         if (JSON.stringify(read.recipe) !== JSON.stringify(deps.steps.current()) || now?.start !== region?.start || now?.end !== region?.end) deps.stageMode()?.openRecipe(read.recipe, name, region);
-        if (its) own = { recipe: read.recipe, region };
+        // (But for the step on show, which may be another of them.)
+        else if (deps.stageMode()?.bar.dataset.stage !== read.recipe.output) deps.stageMode()?.open(String(read.recipe.output));
+        if (its) own = { recipe: read.recipe, region, files: [base, recording] };
     }
     function lengthSaid(): void {
         if (!waiting) return;
@@ -87,7 +92,7 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
         compare(base, recording, recipe, name) {
             const before = brought.filter(filePath => filePath !== base && filePath !== recording);
             brought = [...brought.filter(filePath => !before.includes(filePath)), ...[base, recording].filter(filePath => !brought.includes(filePath) && !onTracks(filePath))];
-            deps.entryScreen().compareOn(base, recording, SPECTRUM);
+            deps.entryScreen().compareOn(base, recording, SPECTRUM, isRecipeDocument(recipe) ? channelOfRecipe(recipe) : null);
             if (before.length) deps.takeOff(before);
             waiting = own = null;
             // (A finding that names no steps: the app's own, on the whole recording, and never those the finding before it brought.)
@@ -97,7 +102,7 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
         onOwnSteps() {
             // (Read anew each time: the steps, the range and the step shown are the person's to change once it is open; a step held shows the chain without it.)
             const region = deps.comparison.region(), stage = deps.stageMode();
-            return !!own && !stage?.root.dataset.held && region?.start === own.region?.start && region?.end === own.region?.end && stage?.bar.dataset.stage === own.recipe.output && JSON.stringify(deps.steps.current()) === JSON.stringify(own.recipe);
+            return !!own && !stage?.root.dataset.held && region?.start === own.region?.start && region?.end === own.region?.end && stage?.bar.dataset.stage === own.recipe.output && JSON.stringify(deps.steps.current()) === JSON.stringify(own.recipe) && onChannel(own);
         },
         covered: () => deps.entryScreen().isOpen(),
         uncover: () => deps.entryScreen().setMaximized(false),
