@@ -25,6 +25,7 @@ from figures.thinning import (
     drawn_bars,
     drawn_image,
     drawn_line,
+    drawn_spread,
 )
 
 
@@ -39,6 +40,13 @@ class LinePlan:
     xs: Values
     values: Values
     silent_floor: bool
+    #: What goes with it at each point, low then high: a condition's recordings' lowest and highest values, or the 95 %
+    #: interval of a Δ of two conditions' means. None: nothing does.
+    spread: tuple[Values, Values] | None = None
+    #: Drawn only while it is the line read (LineSpec.quiet).
+    quiet: bool = False
+    #: The recordings a set's one line (a median, a mean) is of.
+    of: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -534,6 +542,15 @@ def assemble(
                 xs, values = bars.wire_points()
             else:
                 xs, values = _drawn(line, lane, width).wire_points()
+            spread: dict[str, Any] = {}
+            if line.spread is not None:
+                if edges is not None:
+                    log = lane.x_scale == "log"
+                    low, high = (drawn_bars(line.xs, part, log, line.silent_floor)[0] for part in line.spread)
+                else:
+                    low, high = drawn_spread(line.xs, *line.spread, lane.range.x, width, lane.x_scale == "log")
+                places, lows = low.wire_points()
+                spread = {"spread": {"xs": places, "low": lows, "high": high.wire_points()[1]}}
             lines.append(
                 {
                     "id": line.id,
@@ -542,6 +559,8 @@ def assemble(
                     "xs": xs,
                     "values": values,
                     **({"edges": edges} if edges is not None else {}),
+                    **spread,
+                    **({"quiet": True} if line.quiet else {}),
                 }
             )
         out: dict[str, Any] = {

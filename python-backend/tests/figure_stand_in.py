@@ -34,6 +34,15 @@ class CombineOps:
     def median(self, rows: Any) -> Any:
         return combine_ops.median(rows)
 
+    def mean(self, rows: Any, silent: Any) -> Any:
+        return combine_ops.mean(rows, silent)
+
+    def extremes(self, rows: Any, silent: Any) -> Any:
+        return combine_ops.extremes(rows, silent)
+
+    def mean_difference_interval(self, compare: Any, base: Any, silent: Any) -> Any:
+        return combine_ops.mean_difference_interval(compare, base, silent)
+
     def level_delta(self, compare: Any, base: Any) -> Any:
         return combine_ops.level_delta(compare, base)
 

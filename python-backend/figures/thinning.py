@@ -121,6 +121,41 @@ def drawn_line(
     return Drawn(xs[picked], values[picked])
 
 
+def drawn_spread(
+    xs: np.ndarray, low: np.ndarray, high: np.ndarray, x_range: tuple[float, float], width: float, log: bool
+) -> tuple[Drawn, Drawn]:
+    """The two edges of a band between ``low`` and ``high`` (a condition's spread, a Δ's interval) to draw across
+    ``x_range`` (計算ウ): the same places for both, the first and last of each bucket
+    (``LINE_BUCKETS_PER_PX``), each at the bucket's lowest ``low`` and highest ``high``, so that no recording's peak is
+    outside its band as drawn. A stretch with no value is a gap, however short: it is never put in one bucket with the
+    values beside it, as a line breaks there too. The nearest point outside each end of the range is kept, as a line's
+    is."""
+    xs, low, high = (np.asarray(part, dtype=np.float64) for part in (xs, low, high))
+    placed = np.flatnonzero(xs > 0) if log else np.arange(xs.size)
+    ends = float(min(x_range)), float(max(x_range))
+    first = max(0, int(np.searchsorted(xs[placed], ends[0], side="left")) - 1)
+    after = min(placed.size, int(np.searchsorted(xs[placed], ends[1], side="right")) + 1)
+    shown = placed[first:after]
+    xs, low, high = xs[shown], low[shown], high[shown]
+    empty = ~(np.isfinite(low) & np.isfinite(high))
+    buckets = max(1, int(math.ceil(width * LINE_BUCKETS_PER_PX)))
+    if xs.size > buckets:
+        if log:
+            bucket = _log_buckets(xs, buckets, ends)
+        else:
+            bucket = np.searchsorted(_bucket_edges(xs.size, buckets), np.arange(xs.size), side="right") - 1
+        starts = np.flatnonzero(np.r_[True, (bucket[1:] != bucket[:-1]) | (empty[1:] != empty[:-1])])
+        lasts = np.r_[starts[1:], xs.size] - 1
+        low = np.minimum.reduceat(np.where(empty, np.inf, low), starts)
+        high = np.maximum.reduceat(np.where(empty, -np.inf, high), starts)
+        # Flat from a bucket's first point to its last: joined by lines, a peak between them is not cut off.
+        ends_of = np.sort(np.concatenate([starts, lasts[lasts > starts]]))
+        of = np.searchsorted(starts, ends_of, side="right") - 1
+        xs, low, high = xs[ends_of], low[of], high[of]
+        empty = ~np.isfinite(low)
+    return Drawn(xs, np.where(empty, np.nan, low)), Drawn(xs, np.where(empty, np.nan, high))
+
+
 def drawn_bars(xs: np.ndarray, values: np.ndarray, log: bool, silent_floor: bool) -> tuple[Drawn, list[float]]:
     """The bars of a line of bands (its answer: a value per band at its centre) and where they are (配置): every
     band, never thinned (計算ウ leaves a few tens of bars as they are, whatever the width), with the edges each bar is

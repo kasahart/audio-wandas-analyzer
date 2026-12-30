@@ -36,9 +36,9 @@
 import { isDense, isThinnedAsDrawn, paintDenseLines, pixelOf, type DenseLine } from './denseLine';
 import type { ExportDropReason, FigureRequests, FrequencyScaleChoice } from '../answers/figureRequests';
 import { keysChange, unusableKeys } from '../answers/figureKeys';
-import type { FigureDrawResult, FigureExportResult, FigureMembers, FigurePoint, FigureReadPayload, FigureReadResult, FigureSpec, FigureView } from '../answers/protocol';
+import type { FigureDrawResult, FigureMembers, FigurePoint, FigureReadPayload, FigureReadResult, FigureSpec, FigureView } from '../answers/protocol';
 import { isTextEntryTarget, keyRouterFor } from '../shell/keyRouter';
-import { amountText, exactFieldText, frequencyText, lagText, levelText, quefrencyText, secondsSpanText, secondsText, signedText, spacingDecimals, tableValueText } from '../../shared/utils/numberText';
+import { amountText, frequencyText, lagText, levelText, quefrencyText, secondsSpanText, secondsText, signedText, spacingDecimals, tableValueText } from '../../shared/utils/numberText';
 import { zoomKeyAction } from '../shell/zoomKeys';
 import { installRangePopover, openAxisPart, type RangePopover, type RangePopoverStrings } from '../shell/rangePopover';
 import { axisScale, valueScale, windowedScale, type AxisPart, type AxisScale, type ValueScale } from './axisScale';
@@ -50,6 +50,8 @@ import { fitted } from './pngLegend';
 import { axisInk, levelColorsAreLight, levelInk, onLevelColors } from '../shell/levelColours';
 import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf, noValueColour, paintColourBar, paintStackBars, paintStackRows, stackPixelsOf, stackTintsOf, upScale, type ImagePalette, type ImagePixels, type StackTints } from './imageLane';
 import { waitingClick } from './pendingClick';
+import { tableOf, type ExportNames, type FigureTable } from './exportTable';
+import { bandBars, paintSpreads, spreadOutlines, spreadText, type SpreadOutlines, type SpreadWords } from './spread';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
 import { alongAxisTicks, colourBarTicks, dateAxisTicks, dateText, dateTickName, PLOT_TEXT_FONT, PLOT_TEXT_PX, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
@@ -87,7 +89,7 @@ function frequencyAxis(lane: PictureLane, axis: 'x' | 'y' | 'colour'): boolean {
  * The words a Figure writes: axis names, the readout's states, the Δ headline, the range popover's. Named as the UI's
  * strings name them (UiStrings), so a screen hands the strings on as they are.
  */
-export interface FigureWords extends LineAxisWords {
+export interface FigureWords extends LineAxisWords, SpreadWords {
     axisFrequency: string;
     /**
      * Said after a frequency axis's name when its Figure's place has a scale of its own (#882), so the axis does not
@@ -271,7 +273,7 @@ export interface FigureTypedAxis { lane: string; axis: 'x' | 'y' | 'colour' }
 export type FigureHintPlace = 'plot' | 'axis' | 'colour';
 
 /** How a line is drawn: `dash` (lengths on and off, CSS px) breaks it; none is a whole line. */
-export interface FigureLineStyle { colour: string; width: number; dash?: readonly number[] }
+export interface FigureLineStyle { colour: string; width: number; dash?: readonly number[]; /** What the readout is written in and its mark drawn in, where the line itself is too faint for words. */ ink?: string }
 
 export interface FigureOptions {
     document: Document;
@@ -539,7 +541,7 @@ export interface FigureInspection {
         /** `bars`: a line of bands as drawn, a bar a point from its band's left edge to its right one (px) at its value's place; absent on any other line. */
         /** `under`: the stretches (px, left to right) where the line's kept points are drawn under it (lineUnder); absent where none are. */
         /** `marks`: the points marked with a dot (pointMarks), as placed; absent without the option. */
-        lines: Array<{ id: string; colour: string; width: number; dash?: readonly number[]; under?: Array<[number, number]>; marks?: Array<[number, number]>; points: Array<[number, number] | null>; bars?: Array<[number, number, number] | null> }>;
+        lines: Array<{ id: string; colour: string; width: number; dash?: readonly number[]; ink?: string; under?: Array<[number, number]>; marks?: Array<[number, number]>; points: Array<[number, number] | null>; bars?: Array<[number, number, number] | null>; spread?: SpreadOutlines }>;
         /**
          * An image lane's picture as drawn: how many cells, the colour axis (its confirmed ends, its name, its ticks
          * beside the colour bar) and the px its outer cell edges fall at. Absent on a lane of lines.
@@ -583,33 +585,12 @@ export interface FigureInspection {
     followed: { x: number; px: number } | null;
 }
 
-/**
- * What an export of the Figure gives: its table of every answer (間引かない), named as its axes and lines are, with the
- * data id it is of; or why there is none: the answers changed since the picture (its data id is not the service's now),
- * none is drawn yet, or the service could not.
- */
-export type FigureTable =
-    | { status: 'rows'; dataId: string; header: string[]; rows: string[][] }
-    | { status: 'changed' | 'none' | 'too-large' | 'failed' };
-
 /** An export that will never be answered (a newer one took its place, or the Figure was disposed): its promise's rejection. */
 export class FigureExportDropped extends Error {
     constructor(readonly reason: ExportDropReason) {
         super(`the export was ${reason} before its answer came`);
         this.name = 'FigureExportDropped';
     }
-}
-
-/**
- * What an export writes beside its answers, taken when it is asked: each line's name and
- * the recording it is of, and each lane's value axis name, as the picture on screen then had them. A reply is written
- * only with these and its own columns, never with what the screen shows when it comes.
- */
-interface ExportNames {
-    lines: ReadonlyMap<string, { name: string; key?: string }>;
-    axes: ReadonlyMap<string, string>;
-    /** Per lane: its axis across's name (a column of places is headed by it). */
-    across: ReadonlyMap<string, string>;
 }
 
 export interface Figure {
@@ -800,7 +781,7 @@ function paintWaiting(ctx: CanvasRenderingContext2D, frame: { left: number; top:
     ctx.fillText(words, left + 8, frame.top + 4 + PLATE_PX / 2, wide - 16);
     ctx.restore();
 }
-/** The lines at a lane's ticks, under its lines: faint, so no line of the data is mistaken for one. */
+/** The lines at a lane's ticks: faint, so no line of the data is mistaken for one. */
 const GRID_COLOUR = 'rgba(255, 255, 255, 0.08)';
 /** The same on a light ground, and over a level image in the light theme's palette, whose quiet end is pale. */
 const GRID_COLOUR_LIGHT = 'rgba(26, 16, 35, 0.1)';
@@ -1381,16 +1362,13 @@ export function createFigure(options: FigureOptions): Figure {
             const rowText = (y: number): string => (rows === 'quefrency' ? quefrencyText(y, mark.point.yStep) : rows === 'bark' ? amountText(y, 'Bark') : frequencyText(y, mark.point.yStep));
             const where = mark.point.y !== undefined ? [when(), rowText(mark.point.y)] : band ? [when()] : [acrossText(lane, mark.point.x, mark.point.xStep)];
             // As every plot's readout row writes it: the line's name (of the recording the point was read of), then where and what (R7).
-            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value + (mark.point.xSpan === undefined ? '' : words.plotLargestIn.replace('{span}', secondsText(mark.point.xSpan, spacingDecimals(mark.point.xSpan / 10, 1))))].filter(Boolean).join(' / ');
+            return [nameOf({ id: mark.line, ...(mark.role !== undefined ? { role: mark.role } : {}), ...(mark.key !== undefined ? { key: mark.key } : {}) }, lane), ...where, value + (lane?.kind === 'lines' ? spreadText(words, lane.axis.quantity === 'delta', mark.point, end => lineValueText(lane, end)) : '') + (mark.point.xSpan === undefined ? '' : words.plotLargestIn.replace('{span}', secondsText(mark.point.xSpan, spacingDecimals(mark.point.xSpan / 10, 1))))].filter(Boolean).join(' / ');
         }
         if (selected) return '';
         if (said === 'no-value') return words.plotNoValue;
         if (said === 'failed') return words.stageCombineFailed;
         return '';
     };
-    /** A line of bands as drawn: a bar a band between its edges' places, at its value's (a gap: no value). */
-    const barsOf = (lane: LaneView, edges: readonly number[], values: ReadonlyArray<number | null>): Array<[number, number, number] | null> =>
-        values.map((value, at) => (value === null || value === undefined ? null : [xPx(lane, edges[at]), xPx(lane, edges[at + 1]), lane.y.yOf(value)]));
     const inspect = (): FigureInspection => {
         const lanes = laneViews();
         const mark = markNow(), rowsPictured = !!options.rowPictures?.();
@@ -1407,7 +1385,7 @@ export function createFigure(options: FigureOptions): Figure {
                 return [{ lane: lane.id, status: stack.status, ...(stack.status === 'drawn' && stack.gone !== null && stack.full !== null ? { gone: stack.gone, full: stack.full, rows: rows.length, over: rows.filter(row => (row ?? 0) > 0).length, under: rows.filter(row => (row ?? 0) < 0).length } : {}) }];
             }),
             lanes: lanes.map(lane => {
-                const order = drawOrder(lane.lane.lines, mark?.lane === lane.id ? mark.line : null);
+                const order = drawOrder(lane.lane.lines.filter(line => !line.quiet || (mark?.lane === lane.id && line.id === mark.line)), mark?.lane === lane.id ? mark.line : null);
                 return {
                     id: lane.id, frame: lane.frame, range: lane.range, wholeY: wholeOf(lane, 'y'), part: partOf(lane), axisNames: rowsPictured && lane.lane.bins ? { ...axisNames(lane.lane), y: '' } : axisNames(lane.lane), xLog: lane.x.log, yLog: lane.up.log,
                     // The axis across is shared: its ticks are written under the last lane, at its places on each.
@@ -1426,7 +1404,8 @@ export function createFigure(options: FigureOptions): Figure {
                         const points = line.xs.map((x, at) => { const value = line.values[at]; return value === null || value === undefined ? null : [xPx(lane, x), lane.y.yOf(value)] as [number, number]; });
                         return { id: line.id, ...styleOf(line, order.length > 1 && mark?.lane === lane.id && mark.line === line.id), ...(lineUnderOf(lane, line) ? { under: lineUnderOf(lane, line)?.spans } : {}), points,
                             ...(options.pointMarks && !line.edges ? { marks: pointMarksOf(points) } : {}),
-                            ...(line.edges ? { bars: barsOf(lane, line.edges, line.values) } : {}) };
+                            ...(line.edges ? { bars: bandBars(line.edges, line.values, x => xPx(lane, x), lane.y.yOf) } : {}),
+                            ...(line.spread ? { spread: spreadOutlines(line, x => xPx(lane, x), lane.y.yOf) } : {}) };
                     }),
                 };
             }),
@@ -1485,25 +1464,6 @@ export function createFigure(options: FigureOptions): Figure {
         axes: new Map(picture.lanes.map(lane => [lane.id, sharedAxisNames(lane).y] as const)),
         across: new Map(picture.lanes.map(lane => [lane.id, sharedAxisNames(lane).x] as const)),
     });
-    /** The export's table: per line its places and its answers, two columns each, named as they were when asked. */
-    const tableOf = (reply: FigureExportResult | null, asked: string, names: ExportNames): FigureTable => {
-        if (!reply) return { status: 'failed' };
-        if (reply.status === 'no-picture' || (reply.dataId !== undefined && reply.dataId !== asked)) return { status: 'changed' };
-        if (reply.status === 'too-large') return { status: 'too-large' };
-        const columns = reply.columns ?? [];
-        // A column of a line the picture asked of did not have, or of another recording: not the data asked for.
-        if (columns.some(column => !names.lines.has(column.line) || names.lines.get(column.line)?.key !== column.key)) return { status: 'changed' };
-        const header = columns.flatMap(column => {
-            const name = names.lines.get(column.line)?.name ?? column.line;
-            return [`${name} ${names.across.get(column.lane) ?? words.axisFrequency}`, `${name} ${names.axes.get(column.lane) ?? ''}`.trimEnd()];
-        });
-        const length = Math.max(0, ...columns.map(column => column.xs.length));
-        const rows = Array.from({ length }, (_, at) => columns.flatMap(column => {
-            const x = column.xs[at], value = column.values[at];
-            return [x === undefined ? '' : exactFieldText(x), value === undefined || value === null ? '' : exactFieldText(value)];
-        }));
-        return { status: 'rows', dataId: asked, header, rows };
-    };
     /**
      * The readout row's text: into a page's readout element's name and values, as every plot's row writes them. A
      * page's readout may be several Figures' (the Tracks rows share one): the one with something to say writes it, and
@@ -1706,7 +1666,7 @@ export function createFigure(options: FigureOptions): Figure {
         seen.lanes.map(({ order: _order, ...lane }) => ({
             ...lane,
             guides: lane.guides.map(guide => ({ ...guide, label: options.guideLabel?.(lane.id, guide) ?? null })),
-            lines: [...lane.lines].sort((one, other) => (one.id < other.id ? -1 : one.id > other.id ? 1 : 0)).map(({ points, colour: _colour, width: _width, ...line }) => ({ ...line, count: points.length, first: points.find(Boolean) ?? null, last: lastPoint(points) })),
+            lines: [...lane.lines].sort((one, other) => (one.id < other.id ? -1 : one.id > other.id ? 1 : 0)).map(({ points, spread: _spread, colour: _colour, width: _width, ...line }) => ({ ...line, count: points.length, first: points.find(Boolean) ?? null, last: lastPoint(points) })),
             styles: views.find(view => view.id === lane.id)?.lane.lines.map(line => [line.id, styleOf(line, false), options.lineName?.({ id: line.id, ...(line.role !== undefined ? { role: line.role } : {}), ...(line.key !== undefined ? { key: line.key } : {}) }, lane.id) ?? null]) ?? [],
             ...(lane.bins ? { colours: lane.bins.marks.map(mark => markColour(mark)) } : {}),
         })),
@@ -1807,7 +1767,7 @@ export function createFigure(options: FigureOptions): Figure {
         // In the colour of the line read, as every plot's readout row (R7): a role's line on a distribution too.
         const readLane = seen.mark ? seen.lanes.find(lane => lane.id === seen.mark?.lane) : undefined;
         const readMark = readLane?.bins?.marks.find(mark => mark.id === seen.mark?.line);
-        if (ownReadout) readout.style.color = readMark ? markColour(readMark) : readLane?.lines.find(line => line.id === seen.mark?.line)?.colour ?? '';
+        if (ownReadout) readout.style.color = readMark ? markColour(readMark) : readLane?.lines.filter(line => line.id === seen.mark?.line).map(line => line.ink ?? line.colour)[0] ?? '';
         if (options.headlineHost) options.headlineHost.textContent = seen.headline;
         canvas.dataset.figureGeneration = String(generation);
         canvas.dataset.figureWaiting = seen.waiting ? 'true' : 'false';
@@ -1941,6 +1901,7 @@ export function createFigure(options: FigureOptions): Figure {
                 for (const tick of lane.yTicks) ctx.fillRect(frame.left, Math.round(tick.px), frame.width, 1);
             }
             if (lane.bins) paintBins(ctx, lane.pictured ? { ...lane.bins, bars: [], dots: [], ticks: [] } : lane.bins, frame, markColour);
+            paintSpreads(ctx, lane.lines);
             // Each line, after the points kept under it (lineUnder) in the stretches it leaves.
             const painted = lane.lines.map(line => {
                 const own = viewed?.lane.lines.find(item => item.id === line.id);
@@ -2119,7 +2080,7 @@ export function createFigure(options: FigureOptions): Figure {
                 ctx.setLineDash([3, 3]);
                 const onImage = !!seen.lanes.find(lane => lane.id === seen.mark?.lane)?.image;
                 strokeMark(ctx, onImage, onImage ? null : 'rgba(255,255,255,0.7)', () => { ctx.moveTo(px, cross.top); ctx.lineTo(px, cross.bottom); });
-                strokeMark(ctx, onImage, onImage ? null : readLine?.colour ?? 'rgba(255,255,255,0.7)', () => { ctx.moveTo(cross.left, py); ctx.lineTo(cross.right, py); });
+                strokeMark(ctx, onImage, onImage ? null : readLine?.ink ?? readLine?.colour ?? 'rgba(255,255,255,0.7)', () => { ctx.moveTo(cross.left, py); ctx.lineTo(cross.right, py); });
                 ctx.restore();
             }
             ctx.fillStyle = '#ffffff';
@@ -2921,7 +2882,7 @@ export function createFigure(options: FigureOptions): Figure {
             // Taken now (class 4): the declaration, the range, the data id and the names; the reply is written with these only.
             const asked = picture.dataId, names = exportNames(picture), viewAsked = view;
             return new Promise<FigureTable>((resolve, reject) => {
-                requests.export({ spec: declared, view: viewAsked, ...selectionSent(), dataId: asked }, reply => resolve(tableOf(reply, asked, names)), reason => reject(new FigureExportDropped(reason)));
+                requests.export({ spec: declared, view: viewAsked, ...selectionSent(), dataId: asked }, reply => resolve(tableOf(reply, asked, names, words)), reason => reject(new FigureExportDropped(reason)));
             });
         },
         resize(width, height) {

@@ -642,7 +642,7 @@ test('the comparison\'s step bar grows the chain with ＋, offers only what take
     // As on the spectrum overlay under the tracks: the line nearest the pointer drawn thicker, the cursor at its
     // point, and its name, where and its value in its colour.
     await expect.poll(async () => (await figureSeen(page)).mark !== null).toBe(true);
-    await expect(page.locator('.track-stage-words [data-plot-readout]')).toHaveText(/^.+ \/ [\d.]+ k?Hz \/ −?\d+\.\d dBFS$/);
+    await expect(page.locator('.track-stage-words [data-plot-readout]')).toHaveText(/^.+ \/ [\d.]+ k?Hz \/ −?\d+\.\d dBFS(?: \(min–max −?\d+\.\d to −?\d+\.\d\))?$/);
     const readoutColor = await page.locator('.track-stage-words [data-plot-readout]').evaluate(element => (element as HTMLElement).style.color);
     // In the row just above the plots, as the cursor spectrum's readout is in its header (R7).
     await expect(page.locator('.track-stage-words [data-plot-readout]:not([hidden])')).toHaveCount(1);

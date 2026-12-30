@@ -8,8 +8,19 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from scipy import stats
 
-from services.combine_ops import delta_rms, difference, level_delta, median, median_of_present
+from services.combine_ops import (
+    FLOOR_DB,
+    delta_rms,
+    difference,
+    extremes,
+    level_delta,
+    mean,
+    mean_difference_interval,
+    median,
+    median_of_present,
+)
 
 STEP = 2.0**-24
 
@@ -42,3 +53,44 @@ def test_median_of_present_takes_each_point_of_the_recordings_that_have_it() -> 
     rows = [np.array([1.0, nan, 5.0]), np.array([2.0, 4.0, nan]), np.array([3.0, 6.0, nan]), np.array([9.0, 8.0, 7.0])]
     out = median_of_present(rows, 3)
     assert out[0] == 2.5 and out[1] == 6.0 and np.isnan(out[2])  # the last point: two recordings, fewer than three
+
+
+def test_a_conditions_mean_and_extremes_have_no_value_where_a_recording_is_silent_or_has_none() -> None:
+    rows = [np.array([-40.0, FLOOR_DB, np.nan]), np.array([-50.0, -50.0, -50.0]), np.array([-45.0, -51.0, -52.0])]
+    low, high = extremes(rows, FLOOR_DB)
+    assert mean(rows, FLOOR_DB)[0] == -45.0 and (low[0], high[0]) == (-50.0, -40.0)
+    for found in (mean(rows, FLOOR_DB), low, high):
+        assert found.dtype == np.float64 and np.isnan(found[1:]).all()
+    assert rows[0][1] == FLOOR_DB, "the recordings themselves are not changed"
+
+
+@pytest.mark.parametrize(("ours", "theirs"), [(2, 2), (3, 3), (3, 8), (20, 5)])
+def test_the_interval_of_a_difference_of_means_is_welchs(ours: int, theirs: int) -> None:
+    """Checked against scipy's own Welch t-test, on sets of other sizes and other spreads."""
+    rng = np.random.default_rng(ours * 100 + theirs)
+    compare, base = rng.normal(-42, 3, (ours, 50)), rng.normal(-45, 0.7, (theirs, 50))
+    found = mean_difference_interval(list(compare), list(base), FLOOR_DB)
+    assert found is not None
+    known = stats.ttest_ind(compare, base, equal_var=False).confidence_interval(0.95)
+    np.testing.assert_allclose(found[0], known.low, rtol=1e-9)
+    np.testing.assert_allclose(found[1], known.high, rtol=1e-9)
+
+
+def test_the_interval_holds_the_true_difference_in_about_95_of_100_measurements() -> None:
+    rng = np.random.default_rng(1)
+    compare, base = rng.normal(3, 2, (3, 20000)), rng.normal(0, 2, (3, 20000))
+    found = mean_difference_interval(list(compare), list(base))
+    assert found is not None
+    assert 0.945 <= np.mean((found[0] <= 3) & (found[1] >= 3)) <= 0.975
+
+
+def test_there_is_no_interval_of_one_recording_and_none_where_a_set_has_no_mean() -> None:
+    one, two = [np.array([1.0, 2.0])], [np.array([1.0, np.nan]), np.array([2.0, 5.0])]
+    assert mean_difference_interval(one, two) is None and mean_difference_interval(two, one) is None
+    found = mean_difference_interval(two, [np.array([0.0, 0.0]), np.array([0.5, 0.5])])
+    assert found is not None and np.isfinite(found[0][0]) and np.isnan(found[0][1]) and np.isnan(found[1][1])
+
+
+def test_the_interval_of_recordings_that_do_not_differ_is_the_difference_itself() -> None:
+    found = mean_difference_interval([np.array([3.0])] * 2, [np.array([1.0])] * 2)
+    assert found is not None and (found[0][0], found[1][0]) == (2.0, 2.0)

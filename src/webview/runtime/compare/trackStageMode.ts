@@ -34,7 +34,7 @@ import type { PictureGestures } from '../../screens/pictureFrame';
 import { createStepBar, invalidReason, runnableRecipe, stepChipLabel, stepLimits, INPUT_STAGE } from '../steps/stepBar';
 import { createStageSource, type StageSource, type StageSpec } from './stageSource';
 import { pictureSummary } from '../common/pictureSummary';
-import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
+import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, spreadOfGroup, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
 import { reportCalibrated, type ReportResult, type ReportSources } from './reportPage';
 import { stageControlsHtml } from './stageControls';
@@ -554,6 +554,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         if (action === 'stage-steps') fold.toggle();
         else if (action === 'stage-layout') { state.overlaid = !state.overlaid; deps.rerender(); }
         else if (action === 'stage-diff') { state.showDiff = !state.showDiff; deps.rerender(); }
+        else if (action === 'stage-spread') { const pressed = (event.target as HTMLElement).closest<HTMLElement>('[data-spread]'); if (pressed?.getAttribute('aria-disabled') !== 'true') { state.spread = pressed?.dataset.spread as typeof state.spread; deps.rerender(); } }
         else if (action === 'stage-delta-listen') listenToDelta(shownCompare.path);
         else if (action === 'stage-delta-listen-base') listenToDelta(basePath);
         else if (action === 'stage-conclusion-report') report();
@@ -1021,7 +1022,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             return pictureLevelOf(coarse(path), (scanned?.ok ? scanned.input : undefined) ?? allTracks.find(track => track.key === path)?.input, pairStage);
         });
         const levelOf = (path: string): LevelInput | undefined => { const at = levelPaths.indexOf(path); return at < 0 ? undefined : levels[at]; };
-        paintStageControls(dom, { overlaid: state.overlaid, images, showDiff: state.showDiff, overlay, measuredAgainstBase: !!referencePath, nothingCompared: !comparedPath(tracks), baseEach: each, events: !!picture?.events || /Segments$/.test(picture?.frame ?? '') || /Segments$/.test(frameShown ?? '') });
+        const spread = overlay && !referencePath && !gated && comparePath && !each && !images && !(picture?.events || /Segments$/.test(picture?.frame ?? frameShown ?? '')) ? spreadOfGroup(state.spread, allBase.length, allBase.length + unreadable.length) : null;
+        paintStageControls(dom, { overlaid: state.overlaid, images, showDiff: state.showDiff, overlay, measuredAgainstBase: !!referencePath, nothingCompared: !comparedPath(tracks), baseEach: each, events: !!picture?.events || /Segments$/.test(picture?.frame ?? '') || /Segments$/.test(frameShown ?? ''), spread }, strings);
         for (const { spec: wanted, paths } of byChannel.values()) want(wanted, paths);
         // The tracks under a trigger: each file as the trigger takes it, once the events are in.
         // A whole file (no channel compared) is drawn as the trigger's channel, the one held against its level.
@@ -1061,7 +1063,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         headline(stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, named }, bypassed, region));
         root.dataset.compared = comparePath ? String(role(comparePath) ?? '') : '';
         root.dataset.base = comparison.groupBase() || !comparison.slots()[0] ? 'group' : 'file';
-        const aggregate = each ? strings.stageBaseEach : strings.stageBaseAggregate;
+        const aggregate = each ? strings.stageBaseEach : spread && spread.shown !== 'lines' ? strings.stageBaseAggregateBand : strings.stageBaseAggregate;
         query<HTMLElement>('[data-stage-base-aggregate]').textContent = aggregate;
         if (onFigure) {
             sayNothing();
@@ -1073,7 +1075,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // (A recording too large to keep has no event line: its notice stays in place of the counts.)
             // (The counts are the trigger step's own answer's: its events by number, as the scan describes them.)
             if (eventLines && !tooLarge) headline(strings.stageEventCounts.replace('{base}', allowed.length === 1 && coarse(allowed[0])?.events ? String(coarse(allowed[0])?.events?.length) : '—').replace('{compare}', comparePath && coarse(comparePath)?.events ? String(coarse(comparePath)?.events?.length) : '—'));
-            paintFigure({ signals: !imagesOnFigure && !eventLines && (picture ? isSignal(picture) : frameShown === INPUT_FRAME), images: imagesOnFigure, apart: apartOnFigure, settling: settles(steps.find(step => step.id === (heldStep?.id === id ? undefined : id))?.operation), ...(eventLines ? { events: { of: (path: string) => coarse(path)?.events?.map(event => ({ id: event.id, time: event.time })) ?? [], out: excluded } } : {}), tracks, comparePath, referencePath, allowed, unreadable, baseChannel: comparePath ? channelFor(comparePath) : null, channelOf: channelFor, gated, count: allBase.length, playable, aggregate, specFor, unplaced, levelOf, step: !held_ && linesOnFigure ? steps[shownIndex] : undefined, want,
+            paintFigure({ signals: !imagesOnFigure && !eventLines && (picture ? isSignal(picture) : frameShown === INPUT_FRAME), images: imagesOnFigure, apart: apartOnFigure, settling: settles(steps.find(step => step.id === (heldStep?.id === id ? undefined : id))?.operation), ...(eventLines ? { events: { of: (path: string) => coarse(path)?.events?.map(event => ({ id: event.id, time: event.time })) ?? [], out: excluded } } : {}), tracks, comparePath, referencePath, allowed, unreadable, baseChannel: comparePath ? channelFor(comparePath) : null, channelOf: channelFor, gated, count: allBase.length, playable, aggregate, spread, specFor, unplaced, levelOf, step: !held_ && linesOnFigure ? steps[shownIndex] : undefined, want,
                 left: files.filter(path => comesIn(path)).length, of: files.length });
         } else {
             // Nothing the Figure draws yet: the files on their way (how many are in), or why there is no picture (a
@@ -1118,16 +1120,11 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         }
     }
     /**
-     * The spectrum overlay on the new path (screens/compareOverlay.ts): the spec's keys with the state and version the
-     * answer store gives each (answers/figureKeys.ts), the lines named and coloured as the legend has them, and the
-     * legend's n and calibration words from what the figure service counted (計算ア), never counted here.
-     */
-    /**
      * The spectrum overlay on the new path (screens/compareOverlay.ts): the comparison's recordings in their roles, each
      * one's key with the state and version the answer store gives it (answers/figureKeys.ts), its name and colour as the
      * legend has them, and the legend written from what the figure service counted (計算ア), never counted here.
      */
-    function paintFigure(at: { signals: boolean; images: boolean; apart: boolean; settling: boolean; events?: { of(path: string): ReadonlyArray<{ id: number; time: number }>; out(path: string): readonly number[] }; tracks: readonly StageTrack[]; comparePath: string | null; referencePath: string | null; allowed: readonly string[]; unreadable: readonly string[]; baseChannel: number | null; channelOf: (path: string) => number | null; gated: boolean; count: number; playable: (path: string) => Pick<LegendItem, 'path' | 'playing'>; aggregate: string; specFor: (path: string) => StageSpec; unplaced: (path: string) => StageSpec; levelOf: (path: string) => LevelInput | undefined; step?: RecipeStep | undefined; want(wanted: StageSpec, paths: readonly string[]): boolean;
+    function paintFigure(at: { signals: boolean; images: boolean; apart: boolean; settling: boolean; events?: { of(path: string): ReadonlyArray<{ id: number; time: number }>; out(path: string): readonly number[] }; tracks: readonly StageTrack[]; comparePath: string | null; referencePath: string | null; allowed: readonly string[]; unreadable: readonly string[]; baseChannel: number | null; channelOf: (path: string) => number | null; gated: boolean; count: number; spread: ReturnType<typeof spreadOfGroup>; playable: (path: string) => Pick<LegendItem, 'path' | 'playing'>; aggregate: string; specFor: (path: string) => StageSpec; unplaced: (path: string) => StageSpec; levelOf: (path: string) => LevelInput | undefined; step?: RecipeStep | undefined; want(wanted: StageSpec, paths: readonly string[]): boolean;
         /** How many recordings' answers are not in yet, of how many asked for. */ left: number; of: number }): void {
         const screen = overlayScreen;
         const { tracks, comparePath, allowed } = at;
@@ -1158,6 +1155,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             compare: [...(comparePath ? [comparePath] : []), ...slotted.map(track => track.key)],
             delta: withDiff,
             deltaSaid: said,
+            ...(at.spread ? { spread: at.spread.shown } : {}),
             // The Δ is of the compared recording, which is not always slot 1's (a tapped or held key, an empty slot 1).
             ...(comparePath && role(comparePath) ? { comparedSlot: role(comparePath) } : {}),
             ...(at.signals ? { signals: true } : {}),
@@ -1217,7 +1215,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             baseName: counts => (comparePath ? pairWords(deps.baseHeading(comparePath, comparison.groupBase(), counts && !at.gated ? countedSet(counts.used, counts.excluded) : null, (at.signals || at.images || at.apart) && at.count > 1)) : ''),
             style(path, line) {
                 if (line === 'delta') return { colour: DIFF_COLOR, width: 1.5 };
-                if (line === 'base') return { colour: ROLE_COLORS[0], width: 2 };
+                if (line === 'base' || line === 'member') return { colour: ROLE_COLORS[0], width: line === 'base' ? 2 : 1 };
                 const own = (path ? trackOf(path)?.color : undefined) ?? ROLE_COLORS[1];
                 if (line === 'compare1') return { colour: colorOf(role, path ?? '', own), width: 2.2 };
                 return line === 'other' ? { colour: own, width: 1.2 } : { colour: colorOf(role, path ?? '', own), width: 1.8 };

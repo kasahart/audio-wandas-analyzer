@@ -16,6 +16,13 @@ export interface DrawnLine {
     readonly values: ReadonlyArray<number | null>;
     /** A line of bands (配置): the edges its bars are drawn between, one more than its points. Absent on any other line. */
     readonly edges?: readonly number[];
+    /**
+     * What goes with the line at each place, as drawn: its recordings' lowest and highest values, or the 95 % interval
+     * of a Δ of two conditions' means. On a line of bands, a pair a bar.
+     */
+    readonly spread?: { readonly xs: readonly number[]; readonly low: ReadonlyArray<number | null>; readonly high: ReadonlyArray<number | null> };
+    /** Drawn only while it is the line read. */
+    readonly quiet?: boolean;
     readonly [drawnBrand]: 'drawn';
 }
 
@@ -159,7 +166,7 @@ export function pictureOf(reply: FigureDrawResult): Picture | null {
             guides: (lane.guides ?? []).map(guide => ({ axis: guide.axis, at: guide.at, ...(guide.id !== undefined ? { id: guide.id } : {}), ...(guide.out ? { out: true } : {}), ...(guide.up !== undefined ? { up: guide.up } : {}), ...(guide.line !== undefined ? { line: guide.line } : {}) })),
             spans: lane.spans ?? null,
             events: lane.events ?? null,
-            lines: lane.lines.map(line => drawnLine({ id: line.id, ...(line.role !== undefined ? { role: line.role } : {}), ...(line.key !== undefined ? { key: line.key } : {}), xs: line.xs, values: line.values.map(place), ...(line.edges ? { edges: line.edges } : {}) })),
+            lines: lane.lines.map(line => drawnLine({ id: line.id, ...(line.role !== undefined ? { role: line.role } : {}), ...(line.key !== undefined ? { key: line.key } : {}), xs: line.xs, values: line.values.map(place), ...(line.edges ? { edges: line.edges } : {}), ...(line.spread ? { spread: { xs: line.spread.xs, low: line.spread.low.map(place), high: line.spread.high.map(place) } } : {}), ...(line.quiet ? { quiet: true } : {}) })),
         })),
     };
 }

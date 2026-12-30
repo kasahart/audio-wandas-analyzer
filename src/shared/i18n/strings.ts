@@ -254,6 +254,15 @@ export interface UiStrings {
     entryBaseMedianWaiting: string;
     entryBaseCount: string;
     stageBaseAggregate: string;
+    stageBaseAggregateBand: string;
+    stageSpread: string;
+    stageSpreadLines: string;
+    stageSpreadBand: string;
+    stageSpreadBoth: string;
+    hintStageSpreadLines: string;
+    hintStageSpreadBand: string;
+    hintStageSpreadBoth: string;
+    stageSpreadTooMany: string;
     stageBaseEach: string;
     stageBaseList: string;
     reportCsv: string;
@@ -684,6 +693,13 @@ export interface UiStrings {
     stageNoDelta: string;
     /** A plot's readout where the pointer is over a gap of the line and no point with a value is within reach (R7): answered, no value; a blank readout is a read still on its way. */
     plotNoValue: string;
+    /** After a line's value in a readout: its recordings' lowest and highest there; a difference of means' 95 % interval. */
+    plotSpread: string;
+    plotInterval: string;
+    plotSpreadLow: string;
+    plotSpreadHigh: string;
+    plotIntervalLow: string;
+    plotIntervalHigh: string;
     /** After a value read on the spectrogram of a long recording: it is the largest of a stretch ({span}) of it. */
     plotLargestIn: string;
     stageTooLarge: string;
@@ -1674,7 +1690,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         entryBaseMedian: 'median of {count}',
         entryBaseMedianWaiting: '{done} of {total} computed · the median once all are',
         entryBaseCount: '{count} files, each as is',
-        stageBaseAggregate: 'Aggregate: the median at each point',
+        stageBaseAggregate: 'The line of the group: the median at each point',
+        stageBaseAggregateBand: 'The line of the group: the median at each point. Band: from the smallest to the largest at each point',
+        stageSpread: 'Spread',
+        stageSpreadLines: 'Lines',
+        stageSpreadBand: 'Band',
+        stageSpreadBoth: 'Both',
+        hintStageSpreadLines: 'Draws each recording of the base as a thin line. Point at a line for its name and value',
+        hintStageSpreadBand: 'Draws the band from the smallest to the largest recording of the base at each point. Point near a recording\'s place for its line, name and value',
+        hintStageSpreadBoth: 'Draws the band and a thin line for each recording of the base',
+        stageSpreadTooMany: 'A line for each recording is drawn for up to {n} recordings',
         stageBaseEach: 'Not aggregated: each recording\'s waveform as is',
         stageBaseList: 'Show in the table',
         reportCsv: 'report',
@@ -2061,6 +2086,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisUnitUnknown: 'unit unknown',
         stageNoDelta: '— (Δ only between pictures of one kind on the same axes)',
         plotNoValue: '— (no value here)',
+        plotSpread: ' (min–max {low} to {high})',
+        plotInterval: ' (95 % interval {low} to {high})',
+        plotSpreadLow: ' (min)',
+        plotSpreadHigh: ' (max)',
+        plotIntervalLow: ' (95 % interval, lower end)',
+        plotIntervalHigh: ' (95 % interval, upper end)',
         plotLargestIn: ' (highest in {span})',
         stageTooLarge: '— (too much data to take the median and Δ at full resolution)',
         stageBusy: '— (busy with other figures: change the view to try again)',
@@ -2962,7 +2993,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         entryBaseMedian: '{count} 件の中央値',
         entryBaseMedianWaiting: '計算済み {done}/{total} 本 · 中央値はそろってから',
         entryBaseCount: '{count} 件そのまま',
-        stageBaseAggregate: '集約：点ごとの中央値',
+        stageBaseAggregate: '群の線：点ごとの中央値',
+        stageBaseAggregateBand: '群の線：点ごとの中央値。帯：点ごとの最小〜最大',
+        stageSpread: 'ばらつき',
+        stageSpreadLines: '線',
+        stageSpreadBand: '帯',
+        stageSpreadBoth: '両方',
+        hintStageSpreadLines: '基準の録音を 1 本ずつ細い線で描きます。線を指すと、名前と値が出ます',
+        hintStageSpreadBand: '基準の録音の、点ごとの最小から最大までを帯で描きます。帯の中を指すと、近い録音の線と名前と値が出ます',
+        hintStageSpreadBoth: '帯と、基準の録音の細い線を重ねて描きます',
+        stageSpreadTooMany: '録音ごとの線を描くのは {n} 本までです',
         stageBaseEach: '集約なし：各ファイルの波形をそのまま描画',
         stageBaseList: '表で見る',
         reportCsv: '報告',
@@ -3349,6 +3389,12 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         axisUnitUnknown: '単位不明',
         stageNoDelta: '— 差は同じ種類・同じ軸の結果どうしでだけ出せます',
         plotNoValue: '— ここに値はありません',
+        plotSpread: '（最小〜最大 {low}〜{high}）',
+        plotInterval: '（95 % 区間 {low}〜{high}）',
+        plotSpreadLow: '（最小）',
+        plotSpreadHigh: '（最大）',
+        plotIntervalLow: '（95 % 区間の下端）',
+        plotIntervalHigh: '（95 % 区間の上端）',
         plotLargestIn: '（{span} の間の最大）',
         stageTooLarge: '— データが多すぎて、元の分解能で中央値と差を出せません',
         stageBusy: '— ほかの図の計算で混んでいます。表示を変えるとやり直します',

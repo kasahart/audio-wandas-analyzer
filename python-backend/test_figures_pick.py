@@ -223,3 +223,13 @@ def test_the_lines_are_judged_together_and_a_tie_goes_to_the_line_declared_first
     # Judged at once: the nearer point of either line wins, not the first line's nearest.
     near_loud = PointerAsk(200.0, -42.0, *scale)
     assert _named(pick([quiet, loud], near_loud, (20.0, 20000.0), (-100.0, 0.0), True)) == ("compare", 1)
+
+
+def test_a_line_drawn_only_while_read_gives_way_to_a_drawn_line_pointed_at() -> None:
+    xs = np.array([0.0, 10.0, 20.0])
+    drawn = PickLine("base", xs, np.zeros(3), False)
+    held = PickLine("base1", xs, np.full(3, 4.0), False, quiet=True)
+    for up, line in ((0.0, "base"), (6.0, "base"), (7.0, "base1"), (40.0, "base1")):
+        ask = PointerAsk(10.0, up, 1.0, 1.0)
+        got = pick([held, drawn], ask, (0.0, 20.0), (-50.0, 50.0), False)
+        assert got.point is not None and got.point.line == line, up

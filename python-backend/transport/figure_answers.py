@@ -385,6 +385,17 @@ class CombineOps:
     def median(self, rows: Sequence[Values]) -> Values:
         return combine_ops.median(rows)
 
+    def mean(self, rows: Sequence[Values], silent: float | None) -> Values:
+        return combine_ops.mean(rows, silent)
+
+    def extremes(self, rows: Sequence[Values], silent: float | None) -> tuple[Values, Values]:
+        return combine_ops.extremes(rows, silent)
+
+    def mean_difference_interval(
+        self, compare: Sequence[Values], base: Sequence[Values], silent: float | None
+    ) -> tuple[Values, Values] | None:
+        return combine_ops.mean_difference_interval(compare, base, silent)
+
     def level_delta(self, compare: Values, base: Values) -> Values:
         return combine_ops.level_delta(compare, base)
 
