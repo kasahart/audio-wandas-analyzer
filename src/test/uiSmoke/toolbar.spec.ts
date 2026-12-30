@@ -341,7 +341,7 @@ test('static page prompts in the empty results pane and keeps limits behind the 
     await expect(entryRow(page, '/sources/selected.wav')).not.toHaveClass(/is-shown/);
 });
 
-test('static page opens a folder onto the entry table, whose rows become tracks with ☐ and leave with a lane\'s ☑', async ({ page }) => {
+test('static page opens a folder onto the entry table, whose rows become tracks when pressed or with ＋ and leave with a lane\'s ×', async ({ page }) => {
     const folder = mkdtempSync(join(tmpdir(), 'awa-folder-'));
     mkdirSync(join(folder, 'rec', 'day2'), { recursive: true });
     writeFileSync(join(folder, 'rec', 'first.wav'), tinyWav());
@@ -363,7 +363,7 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await showRow(page, '/sources/rec/day2/second.wav');
     await expect(page.locator('.track-row')).toHaveCount(2);
     await expect(entryRow(page, '/sources/rec/first.wav')).toHaveClass(/is-shown/);
-    // A lane's ☑ takes its track off; the row stays, no longer bold.
+    // A lane's × takes its track off; the row stays, no longer bold.
     await page.locator('[data-action="remove-track"]').first().click();
     await expect(page.locator('.track-row')).toHaveCount(1);
     await expect(entryRow(page, '/sources/rec/day2/second.wav')).toHaveClass(/is-shown/);
@@ -371,14 +371,12 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await page.locator('[data-action="remove-track"]').first().click();
     await expect(page.locator('.track-row')).toHaveCount(0);
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(2);
-    // A click on a row only picks it; its ☐ shows the file as a track and ☑ takes it off. The empty view says so.
+    // A click on a row compares it: its track is there; × takes it off, ＋ adds it. The empty view says so.
     await expect(page.locator('#empty-state p')).toHaveText(getStrings('en').emptyNoTracks);
     await entryRow(page, '/sources/rec/first.wav').locator('.entry-nm').click();
-    await expect(page.locator('.track-row')).toHaveCount(0);
-    await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
     await expect(page.locator('.track-row')).toHaveCount(1);
     await expect(entryRow(page, '/sources/rec/first.wav')).toHaveClass(/is-shown/);
-    await expect(entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark')).toHaveText('☑');
+    await expect(entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark')).toHaveText('×');
     // A file in a slot goes off the tracks and out of its slot together, as a lane's × does.
     await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
     await expect(page.locator('.track-row')).toHaveCount(0);
@@ -391,22 +389,22 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await expect(entryRow(page, '/sources/rec/first.wav').locator('.entry-badge')).toHaveCount(0);
     await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
     await expect(page.locator('.track-row')).toHaveCount(1);
-    // A double click on ☐/☑ counts once and does not open the comparison: on, then off.
+    // A double click on ＋/× counts once and does not open the comparison: on, then off.
     await entryRow(page, '/sources/rec/day2/second.wav').locator('td.entry-mark').dblclick();
     await expect(entryRow(page, '/sources/rec/day2/second.wav')).toHaveClass(/is-shown/);
-    await expect(entryRow(page, '/sources/rec/day2/second.wav').locator('.entry-badge')).toHaveCount(0);
+    await expect(entryRow(page, '/sources/rec/day2/second.wav').locator('.entry-badge')).toHaveCount(1);
     await entryRow(page, '/sources/rec/day2/second.wav').locator('td.entry-mark').dblclick();
     await expect(entryRow(page, '/sources/rec/day2/second.wav')).not.toHaveClass(/is-shown/);
     await expect(entryRow(page, '/sources/rec/day2/second.wav').locator('.entry-badge')).toHaveCount(0);
     await entryRow(page, '/sources/rec/day2/second.wav').locator('td.entry-mark').click();
     await entryRow(page, '/sources/rec/day2/second.wav').locator('td.entry-mark').click();
-    await expect(entryRow(page, '/sources/rec/day2/second.wav').locator('td.entry-mark')).toHaveText('☐');
+    await expect(entryRow(page, '/sources/rec/day2/second.wav').locator('td.entry-mark')).toHaveText('＋');
     // The row and its lane light up together under the mouse, from either side.
     await entryRow(page, '/sources/rec/first.wav').locator('.entry-col-ch').hover();
     await expect(page.locator('.track-row.is-linked')).toHaveCount(1);
     await page.locator('.track-row .track-header').first().hover();
     await expect(entryRow(page, '/sources/rec/first.wav')).toHaveClass(/is-linked/);
-    // 「☑ のみ」 narrows the table to the rows on a track, and follows the tracks.
+    // 「比較中のみ」 narrows the table to the rows on a track, and follows the tracks.
     const tracksOnly = page.locator('[data-action="entry-tracks-only"]');
     await expect(tracksOnly).toHaveText(getStrings('en').dsTracksOnly.replace('{n}', '1'));
     await tracksOnly.click();
@@ -419,17 +417,17 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(2);
     await expect(entryRow(page, '/sources/rec/first.wav')).not.toHaveClass(/is-shown/);
     await expect(tracksOnly).toHaveCount(0);
-    // The head's ☐/⊟/☑ shows every listed row as a track, or takes them all off.
+    // The head's ＋ / × compares every listed row, or takes them all off.
     const headMark = page.locator('#entry-dock [data-action="entry-tracks-all"]');
-    await expect(headMark).toHaveText('☐');
+    await expect(headMark).toHaveText('＋');
     await headMark.click();
     await expect(page.locator('.track-row')).toHaveCount(2);
-    await expect(headMark).toHaveText('☑');
+    await expect(headMark).toHaveText('×');
     await headMark.click();
     await expect(page.locator('.track-row')).toHaveCount(0);
-    await expect(headMark).toHaveText('☐');
+    await expect(headMark).toHaveText('＋');
     await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
-    await expect(headMark).toHaveText('⊟');
+    await expect(headMark).toHaveText('＋');
     await expect(headMark).toHaveAttribute('aria-label', getStrings('en').dsTracksRest.replace('{n}', '1'));
     await headMark.click();
     await expect(page.locator('.track-row')).toHaveCount(2);
@@ -440,14 +438,12 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(2);
     await toggleTableSize(page);
     await entryRow(page, '/sources/rec/first.wav').locator('.entry-nm').click();
-    await expect(entryRow(page, '/sources/rec/first.wav')).not.toHaveClass(/is-shown/);
-    await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
     await expect(entryRow(page, '/sources/rec/first.wav')).toHaveClass(/is-shown/);
     await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
     await expect(entryRow(page, '/sources/rec/first.wav')).not.toHaveClass(/is-shown/);
     await page.keyboard.press('Escape');
     await leaveEntryTable(page);
-    // 「☑ のみ」 left on does not hide the next folder's recordings.
+    // 「比較中のみ」 left on does not hide the next folder's recordings.
     await showRow(page, '/sources/rec/first.wav');
     await tracksOnly.click();
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(1);
@@ -497,7 +493,7 @@ test('settled() waits for a fetch the page is still waiting on, so a row is hove
     await expect(page.locator('.track-row')).toHaveCount(1);
 });
 
-test('the head\'s ☐ asks before it shows more than 30 files as tracks', async ({ page }) => {
+test('the head\'s ＋ asks before it shows more than 30 files as tracks', async ({ page }) => {
     const folder = mkdtempSync(join(tmpdir(), 'awa-folder-'));
     mkdirSync(join(folder, 'many'));
     for (let i = 0; i < 31; i++) writeFileSync(join(folder, 'many', `take${String(i).padStart(2, '0')}.wav`), tinyWav());
@@ -526,15 +522,15 @@ test('the head\'s ☐ asks before it shows more than 30 files as tracks', async 
     await expect(confirm).toHaveCount(0);
     // The browser keeps its own limit on the tracks it holds (8): the rest stay off, the head half on.
     await expect(page.locator('.track-row')).toHaveCount(8, { timeout: 60_000 });
-    await expect(headMark).toHaveText('⊟');
+    await expect(headMark).toHaveText('×');
     await expect(headMark).toBeFocused();
-    // Showing the rest was just tried, so ⊟ now takes them all off.
+    // Showing the rest was just tried, so × now takes them all off.
     await expect(headMark).toHaveAttribute('aria-label', strings.dsTracksNone.replace('{n}', '31'));
     await page.keyboard.press('Enter');
     await expect(page.locator('.track-row')).toHaveCount(0);
-    await expect(headMark).toHaveText('☐');
+    await expect(headMark).toHaveText('＋');
     await expect(headMark).toBeFocused();
-    // With none on, ☐ shows them again (asking first).
+    // With none on, ＋ shows them again (asking first).
     await expect(headMark).toHaveAttribute('aria-label', strings.dsTracksAll.replace('{n}', '31'));
     await page.keyboard.press('Enter');
     await expect(confirm).toContainText(strings.dsTracksConfirm.replace('{n}', '31'));
@@ -549,13 +545,13 @@ test('the table shows where a recording goes, keeps its exports reachable by key
     await pressInMenu(page.locator(`${ADD_MENU} [data-action="open-folder"]`));
     await (await chooser).setFiles(join(folder, 'rec'));
     await leaveEntryTable(page);
-    // Nothing compared yet: Enter lights up the selected row's 0–3 button, where a recording goes into slot 1.
+    // Nothing compared yet: Enter lights up the selected row's ＋, which compares it.
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('Enter');
-    await expect(page.locator('[data-entry-rows] tr.entry-row').first().locator('[data-action="entry-row-slotmenu"]')).toHaveClass(/is-flash/);
+    await expect(page.locator('[data-entry-rows] tr.entry-row').first().locator('[data-action="entry-row-track"]')).toHaveClass(/is-flash/);
     // The rows drawn again while it is lit (any change of size does that) keep its light.
     await page.locator('.entry-table-wrap').dispatchEvent('scroll');
-    await expect(page.locator('[data-entry-rows] tr.entry-row').first().locator('[data-action="entry-row-slotmenu"]')).toHaveClass(/is-flash/, { timeout: 300 });
+    await expect(page.locator('[data-entry-rows] tr.entry-row').first().locator('[data-action="entry-row-track"]')).toHaveClass(/is-flash/, { timeout: 300 });
 
     // The maximized table's 書き出し opens from the keyboard; Esc closes the menu before it shrinks the table.
     await toggleTableSize(page);

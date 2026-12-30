@@ -32,8 +32,8 @@ export interface OverlayRecordings {
     delta: boolean;
     /** Whether the largest Δ is said in words (a Δ is possible here), drawn or not. */
     deltaSaid?: boolean;
-    /** The slot (1–3) of the compared recording, `compare[0]`: what the Δ is of, named in its words (#848). */
-    comparedSlot?: number;
+    /** The slot (1–3; null: it has no number) of the compared recording, `compare[0]`: what the Δ is of, named in its words (#848). */
+    comparedSlot?: number | null;
     /** How a base group's recordings are drawn beside its median (charts/compareOverlay.ts); its line alone without it. */
     spread?: SpreadDrawn;
     /** What its band is of (charts/compareOverlay.ts). */

@@ -277,8 +277,8 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + cutBadgeHtml(spec.durationSeconds, spec.declaredSeconds, strings) + clipBadgeHtml(channels, strings)
         + calibrationBadgeHtml(channels, strings) + monoSummary + '</div>'
         + '  <div class="track-btns">'
-        // As everywhere a recording is named: ☑ (off: its row goes), its role (its colour without one: the entry table's 0–3), ▶.
-        + '    <button class="track-btn track-mark" data-action="remove-track" role="checkbox" aria-checked="true" data-track-id="' + trackId + '"' + hintAttr(strings.hintRemoveTrack) + label(strings.ariaRemoveTrack) + '>☑</button>'
+        // As everywhere a recording is named: × (off: its row goes), its role (its colour without one: the entry table's 0–3), ▶.
+        + '    <button class="track-btn track-mark" data-action="remove-track" role="checkbox" aria-checked="true" data-track-id="' + trackId + '"' + hintAttr(strings.hintRemoveTrack) + label(strings.ariaRemoveTrack) + '>×</button>'
         + '    ' + spec.roleChipHtml
         + '    <button class="track-btn" data-action="toggle-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackPlayTitle)) + label(strings.ariaTrackPlay) + disabled + '>▶</button>'
         + '    <button class="track-btn" data-action="stop-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackStopTitle)) + label(strings.ariaTrackStop) + disabled + '>■</button>'

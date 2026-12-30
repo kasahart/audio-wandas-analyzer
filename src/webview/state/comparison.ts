@@ -4,12 +4,27 @@
  * nothing: who changes it asks for the redraw.
  */
 
-/** Slots 0–3 as row keys (a file, or file#chN for one channel of it): slot 0 is the base, slots 1–3 the rows compared. */
+/**
+ * Row keys (a file, or file#chN for one channel of it): slot 0 is the base, the rest the rows compared. Slots 1–3 have
+ * a number and may be empty; what is compared beyond them follows, each with no number and none of them empty.
+ */
 export type Slots = (string | null)[];
 
+/** Those with a number: 0–3. */
 export const SLOT_COUNT = 4;
 
 export const emptySlots = (): Slots => Array.from({ length: SLOT_COUNT }, () => null);
+
+/** The slots with no empty place after the numbered ones. */
+const closedUp = (slots: readonly (string | null)[]): Slots => slots.filter((key, slot) => slot < SLOT_COUNT || !!key);
+
+/** Which of the new slots is compared now: the same row wherever it went, else what took its place, else the first compared. */
+function followedSlot(before: readonly (string | null)[], compared: number, after: readonly (string | null)[]): number {
+    const row = before[compared], at = row ? after.indexOf(row, 1) : -1;
+    if (at > 0) return at;
+    if (after[compared]) return compared;
+    return Math.max(1, after.findIndex((key, slot) => slot > 0 && !!key));
+}
 
 /** A stretch of the tracks' shared time axis (s). */
 export interface Region { start: number; end: number }
@@ -17,6 +32,7 @@ export interface Region { start: number; end: number }
 export interface ComparisonState {
     /** The recordings in their roles; slot 0 null: the base is a group's median. */
     readonly slots: () => readonly (string | null)[];
+    /** The one compared now stays it through the change, while it is still compared. */
     setSlots(next: readonly (string | null)[]): void;
     /** The group whose median is the base while slot 0 is empty; null: slot 1's group. */
     readonly baseGroup: () => string | null;
@@ -24,7 +40,7 @@ export interface ComparisonState {
     /** Whether the base is the group's median though slot 0 is set (the comparison's B). */
     readonly groupBase: () => boolean;
     setGroupBase(on: boolean): void;
-    /** The slot compared now (1–3): the one whose difference, base and spectrogram the comparison shows. */
+    /** The slot compared now (from 1), the current one: the one whose difference, base and spectrogram the comparison shows. */
     readonly compared: () => number;
     setCompared(slot: number): void;
     /**
@@ -41,7 +57,7 @@ export interface ComparisonState {
     forgetRegion(): void;
     /** Told each time the region is set, to the same one too, or taken away. */
     onRegionSet(listener: () => void): void;
-    /** The comparison opened: it begins on slot 1, against slot 0 where it is set. */
+    /** The comparison opened: against slot 0 where it is set, on the one compared now. */
     opened(): void;
 }
 
@@ -57,7 +73,11 @@ export function createComparisonState(): ComparisonState {
     return {
         slots: () => slots,
         // (A copy: a caller that goes on with its own list changes nothing here.)
-        setSlots(next) { slots = [...next]; },
+        setSlots(next) {
+            const before = slots;
+            slots = closedUp(next);
+            compared = followedSlot(before, compared, slots);
+        },
         baseGroup: () => baseGroup,
         setBaseGroup(name) { baseGroup = name; },
         groupBase: () => groupBase,
@@ -77,6 +97,6 @@ export function createComparisonState(): ComparisonState {
             tellRegion();
         },
         onRegionSet(listener) { regionListeners.push(listener); },
-        opened() { compared = 1; groupBase = false; },
+        opened() { groupBase = false; },
     };
 }

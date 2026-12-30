@@ -12,6 +12,8 @@ export function entryTableStyles(): string {
         .entry-row.is-focused { background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: inset 2px 0 0 var(--text); }
         .entry-badge { display: inline-block; min-width: 16px; border: 1px solid var(--muted); border-radius: 3px; font-size: 12px; text-align: center; }
         /* The role's colour is the badge's ground, its number black on it (white on the light theme's deep purple: roleColors.ts inkOnRole), as on the role's chip beside a track. */
+        .entry-badge.entry-slot-more { border-color: transparent; background: var(--muted); height: 14px; }
+        .entry-role-room { display: inline-block; width: 28px; }
         .entry-badge.entry-slot-0 { border-color: transparent; background: var(--entry-base); color: #000; font-weight: 700; }
         .entry-badge.entry-slot-1 { border-color: transparent; background: var(--entry-compare); color: #000; font-weight: 700; }
         .entry-badge.entry-slot-2 { border-color: transparent; background: var(--entry-slot-2); color: var(--entry-slot-2-ink, #000); font-weight: 700; }
@@ -135,7 +137,6 @@ export function entryTableStyles(): string {
         .entry-pick { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
         .entry-pick[hidden] { display: none; }
         .entry-pick select { color: var(--text); max-width: 14em; }
-        .entry-pick select[data-action="entry-base"] { max-width: 18em; }
         /* Reading the headers says so over the foot of the list, so nothing moves as it comes and goes (#781); above Undo while that is there. */
         .entry-probe { position: absolute; left: 8px; bottom: 8px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
         .entry-probe:empty { display: none; }

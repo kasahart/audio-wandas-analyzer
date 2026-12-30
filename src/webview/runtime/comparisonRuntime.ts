@@ -100,6 +100,7 @@ import { LIGHT_THEME_BODY_SELECTORS, ownColor, useLightRoleColors } from '../../
 import { useLightLevelColors } from '../shell/levelColours';
 import { createTrackStageMode, type TrackStageMode } from './compare/trackStageMode';
 import { LARGE_BASE, LARGE_BASE_S, withinUnasked } from './common/unaskedLimit';
+import { slotOfLine } from './common/entrySlots';
 import { attachRoleChips, roleChipHtml, roleChipText, type RoleChipRole } from './entry/roleChip';
 import { createFigureAnswers } from '../answers/figureRequests';
 import { watchLongComputations } from '../answers/longComputations';
@@ -871,8 +872,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         roleChip(line) {
             // The legend's label names the channel already: the chip says the role alone (a named chip has no colour of
             // its own). A line's role is its row's slot (#1027); a file's path, its file's.
-            const slot = comparison.slots().indexOf(line);
-            const role = slot >= 0 ? { slot } : trackRole(line);
+            const slot = slotOfLine(comparison.slots(), line), role = slot !== undefined ? { slot } : trackRole(line);
             // The chip names the line (its row key), so its menu moves that row and not its file's first.
             return roleChipHtml(line, role && { slot: role.slot, ch: null }, '', STR, true);
         },

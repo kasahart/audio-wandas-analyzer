@@ -37,14 +37,20 @@ export function entryScreenStyles(): string {
         #add-menu [data-entry-source] { overflow-wrap: anywhere; white-space: normal; }
         /* In the side panel the bar leaves the panel's own collapse button its corner. */
         .entry-screen:not(.is-max) .entry-bar { padding-right: 40px; }
-        /* A file shown as a track: ● in the first column and a bold name; a row and its lane light up together under the mouse. */
+        /* A recording compared: × in the first column and a bold name, the one compared now marked by its role's badge; a row and its lane light up together under the mouse. */
         .entry-row.is-shown .entry-name { font-weight: 600; }
+        .entry-rbtn-slot.is-compared .entry-badge { outline: 2px solid var(--text); outline-offset: 1px; }
         .entry-table col.entry-col-mark-w { width: 28px; }
         .entry-table td.entry-mark, .entry-table th.entry-mark { padding: 0; text-align: center; color: var(--muted); cursor: pointer; }
         .entry-row.is-shown td.entry-mark, .entry-table td.entry-mark:hover { color: var(--text); }
         .entry-row.is-linked td, .track-row.is-linked { background: color-mix(in srgb, var(--text) 8%, transparent); }
         /* The name gives way (ellipsis) so the numbers and the row's buttons always fit the panel. */
         .entry-table td.entry-name { overflow: hidden; text-overflow: ellipsis; }
+        /* The base stands over the list, whatever arrangement it is in (the trend compares nothing). */
+        .entry-base-row { display: flex; align-items: center; gap: 8px; min-height: ${LINE_PX}px; padding: 4px 10px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--entry-base); background: var(--panel); }
+        .entry-base-row > .entry-badge { flex: none; padding: 0 6px; }
+        .entry-base-row > select { flex: 0 1 28em; min-width: 0; color: var(--text); }
+        .entry-screen.is-trend .entry-base-row { display: none; }
         /* The conditions of the arrangement on screen, one row: short labelled choices, each line LINE_PX tall (entryConditions.ts). */
         .entry-bar { display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
         .entry-cond-items { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: ${LINE_GAP_PX}px 12px; min-height: ${LINE_PX}px; }

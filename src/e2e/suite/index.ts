@@ -1007,7 +1007,7 @@ async function runMultiTrackOffsetScenario(): Promise<TestSnapshot> {
 
 /**
  * Opens the comparison on the first row: into slot 1 unless it is there already (the folder keeps its slots
- * between checks, and 1 on a slotted row takes it out), then Enter.
+ * between checks), then Enter.
  */
 async function openComparison(label: string, scanned: TestSnapshot): Promise<TestSnapshot> {
     const slotted = !!scanned.renderedUi?.entry?.slots?.[1];

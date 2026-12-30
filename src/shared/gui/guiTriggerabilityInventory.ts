@@ -405,7 +405,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'directory-selection',
-        label: 'Choose the tracks on the entry table, in the side panel or maximized (the switch\'s Table, a double click on its row of conditions, its edge dragged past 60 %; Esc, or the switch\'s Tracks, puts it back): a click on a row\'s ○/● shows or takes off its file\'s track, ● marking the rows on a track; the head\'s ○/◐/● shows every listed row (more than 30 once confirmed) or takes them all off; slots 0–3 (a row\'s slot menu, or the keys) and a row\'s ▶ show files as tracks too',
+        label: 'Choose the tracks on the entry table, in the side panel or maximized (the switch\'s Table, a double click on its row of conditions, its edge dragged past 60 %; Esc, or the switch\'s Tracks, puts it back): a press on a row, or ↑ / ↓ to it, compares its recording in the place of the one compared now and shows it as a track; ＋ (Ctrl+click, T) adds one more and × takes one off; the head\'s ＋ adds every listed row (more than 30 once confirmed) and its × takes them all off; 0–3 (the keys, or the menu of a row\'s role) and a row\'s ▶ show files as tracks too',
         entryPoints: ['selection-toolbar', 'track-control', 'keyboard'],
         triggers: ['arrange-stop', 'entry-row-track', 'entry-tracks-all', 'entry-tracks-all-go', 'entry-tracks-all-cancel', 'entry-row-slot', 'entry-row-slot-pair', 'entry-row-play', 'analyze-selected-files'],
         regressionLayers: ['node:test', 'ui-smoke', 'vscode-e2e'],

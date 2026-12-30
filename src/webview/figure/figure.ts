@@ -320,7 +320,7 @@ export interface FigureOptions {
      * The slot of the recording the Δ lane's Δ is of (the compared one: the slot tapped or held, else the first slot
      * among the tracks), named in every Δ's words as `{n}` of `deltaPair` (#848). Slot 1 where none is given.
      */
-    deltaSlot?: () => number | undefined;
+    deltaSlot?: () => number | null | undefined;
     /** What is written at a guide line (a trigger's level: its value and unit; a harmonic line: its multiple; the screen's words); nothing by default. */
     guideLabel?: (lane: string, guide: { axis: 'x' | 'y'; at: number; id?: string }) => string | undefined;
     /** Why a lane's shaded stretch at its start holds no line, written in it (a lane's `settling`); nothing by default. */
@@ -851,7 +851,7 @@ const readoutWriters = new WeakMap<HTMLElement, object>();
 export function createFigure(options: FigureOptions): Figure {
     const { document: doc, requests, words } = options;
     /** The words a Δ is named with: its pair's slot is the screen's to say (the compared slot; 1 where it says none). */
-    const deltaWords = (): FigureWords => withDeltaPair(words, options.deltaSlot?.() ?? 1);
+    const deltaWords = (): FigureWords => { const slot = options.deltaSlot?.(); return withDeltaPair(words, slot === undefined ? 1 : slot); };
     const canvas = doc.createElement('canvas');
     canvas.dataset.figure = requests.figureId;
     // A Figure that takes no key (FigureOptions.keys) is no stop of the Tab key either: the list it is an item of is.

@@ -17,6 +17,7 @@ const UI_SMOKE = 'src/test/uiSmoke';
 const TIMED: ReadonlyArray<{ file: string; line: string; why: string }> = [
     { file: 'arrangeTravel.spec.ts', line: 'await page.waitForTimeout(400);', why: 'the switch\'s plate held still half-way over a span: the sheets stand' },
     { file: 'arrangeTravel.spec.ts', line: 'await page.waitForTimeout(600);', why: 'past the time a stop pressed before takes to open (LEAVE_MS): it does not' },
+    { file: 'comparePress.spec.ts', line: 'await page.waitForTimeout(300);', why: 'past the time the keys rest before they compare (KEY_SETTLE_MS): a row taken off is not compared again' },
     { file: 'laneCulling.spec.ts', line: 'await page.waitForTimeout(5600);', why: 'past the answer store\'s 5 s pause, after which a passing failure would be asked again' },
     { file: 'liveSpectrumExtensionHost.spec.ts', line: 'if (holdRate) await page.waitForTimeout(3000);', why: 'AWA_PERF=1: the response rate is measured over 3 s of playback' },
     { file: 'playbackCursor.spec.ts', line: 'await page.waitForTimeout(400);', why: 'draws counted over a span of playback' },

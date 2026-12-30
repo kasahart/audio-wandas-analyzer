@@ -6,6 +6,7 @@
  */
 import type { baseDrawn } from '../../charts/compareOverlay';
 import type { ReadLine } from './compareManifest';
+import { roleName } from '../../../shared/gui/roleNames';
 import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
 import { COMPARE_MANIFEST_NAME } from './compareManifest';
@@ -106,7 +107,7 @@ export function reportPageHtml(input: ReportPageInput, strings: ReportPageString
     const heading = result.said.map(piece => (piece.color ? `<b style="border-color:${text(piece.color)}">${text(piece.text)}</b>` : text(piece.text))).join('') || text(said);
     const row = (cells: readonly string[], tag = 'td'): string => `<tr>${cells.map(cell => `<${tag}>${text(cell)}</${tag}>`).join('')}</tr>`;
     const recordings = row(['', strings.entryColFile, ...input.columns, strings.entryBase, ...(input.offsets ? [strings.reportOffset] : []), strings.reportMemo], 'th')
-        + input.recordings.map(item => row([strings.dsSlotCompare.replace('{n}', String(item.slot)), item.name, ...input.columns.map((_, index) => item.cells[index] ?? ''), item.base, ...(input.offsets ? [String(item.offsetS)] : []), item.memo])).join('');
+        + input.recordings.map(item => row([roleName(item.slot, strings), item.name, ...input.columns.map((_, index) => item.cells[index] ?? ''), item.base, ...(input.offsets ? [String(item.offsetS)] : []), item.memo])).join('');
     const calibration = result.calibrated === null ? '' : result.calibrated ? strings.reportPageCalibrated : strings.stageConclusionUncalibrated;
     const facts: Array<[string, string]> = [
         [strings.stepRegion, `${input.region ? `${input.region[0]}–${input.region[1]} s` : strings.stepAll} · ${fillTemplate(strings.reportPageEnds, { ends: SKIPPED_ENDS_S })}`],

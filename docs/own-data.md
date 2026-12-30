@@ -13,7 +13,7 @@ What to prepare so that what the samples show works on your recordings too. Each
 
 - **Record:** what you want to compare (products, design variants, rooms, places…), under the same conditions: the same microphone position and distance, the same recorder input gain (the recording level knob), recording length and sample rate (samples per second, such as 48 kHz). If the conditions differ, a difference between the things compared cannot be told from a difference in how they were recorded. Record one of them two or three times too: it shows how much a repeat alone differs. Roughly the same length is enough.
 - **Place:** in one folder; sub-folders inside it are fine.
-- **Open:** open the folder; every recording is listed in the table. Tick ☐ to show one as a track.
+- **Open:** open the folder; every recording is listed in the table. Press one to show it as a track; ＋ adds another and × takes one off.
 
 ### Add scores or conditions to the table (sample: `scores.csv` in Inspection)
 
@@ -63,7 +63,7 @@ What to prepare so that what the samples show works on your recordings too. Each
 
 - **Record:** a calibrator with **the same microphone (or sensor), recorder and input gain** as the measurements. Record it again whenever the gain changes. Record only while the calibrator sounds steadily (start after it is on and fitted, stop before removing it): silence or handling noise at either end shifts the value.
 - **What the factor is:** how many Pa (or m/s², V) a full-scale value of 1.0 (the largest value the file can hold) stands for. Physical value = value in full scale × factor.
-- **Finding it (sound calibrator):** show the calibrator recording as a track (tick ☐) and read *Max* in the track's header. dBFS puts full scale 1.0 at 0 dB, so the value is usually negative. If it reads Lp, the RMS (average) level of the sine is L = Lp − 3 dB, and the factor is P × 10^(−L/20), where P is the calibrator's pressure: 1 Pa for 94 dB, 10 Pa for 114 dB. A 94 dB calibrator whose Max is −17 dBFS has L = −20 dBFS, which gives a factor of 10 Pa.
+- **Finding it (sound calibrator):** show the calibrator recording as a track (press its row) and read *Max* in the track's header. dBFS puts full scale 1.0 at 0 dB, so the value is usually negative. If it reads Lp, the RMS (average) level of the sine is L = Lp − 3 dB, and the factor is P × 10^(−L/20), where P is the calibrator's pressure: 1 Pa for 94 dB, 10 Pa for 114 dB. A 94 dB calibrator whose Max is −17 dBFS has L = −20 dBFS, which gives a factor of 10 Pa.
 - **Other calibrators (159.2 Hz for vibration, for example):** the same formula, with P = the calibrator's RMS value, such as 10 m/s².
 - **Without a calibrator:** if you know the voltage that full scale 1.0 stands for (the recorder's specification) and the microphone's or sensor's sensitivity (V per Pa, V per m/s²), the factor is that voltage ÷ the sensitivity. Watch for mV versus V.
 - **Entering it:** **Cal** on the track takes the factor, the unit (`Pa`, `m/s^2`, `V`) and the reference (the value taken as 0 dB), in the same unit: `0.00002` (20 µPa) for dB SPL, `0.000001` (1 µm/s²) for vibration, `1` (1 V) for voltage. For many recordings made the same way, **Calibrate all** in the **…** of the row above the table enters it for the recordings the table shows, at once.

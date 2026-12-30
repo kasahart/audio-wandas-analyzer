@@ -9,14 +9,28 @@ test('the comparison starts with no recording, on slot 1, with no base group cho
     assert.deepEqual([state.slots(), state.baseGroup(), state.groupBase(), state.compared()], [[null, null, null, null], null, false, 1], RULE);
 });
 
-test('opening the comparison goes back to slot 1 against the base recording; the roles and the base group stay', () => {
+test('opening the comparison goes back to the base recording; the roles, the one compared now and the base group stay', () => {
     const state = createComparisonState();
     state.setSlots(['/a.wav', '/b.wav', null, '/c.wav']);
     state.setBaseGroup('ok');
     state.setCompared(3);
     state.setGroupBase(true);
     state.opened();
-    assert.deepEqual([state.slots(), state.baseGroup(), state.groupBase(), state.compared()], [['/a.wav', '/b.wav', null, '/c.wav'], 'ok', false, 1], RULE);
+    assert.deepEqual([state.slots(), state.baseGroup(), state.groupBase(), state.compared()], [['/a.wav', '/b.wav', null, '/c.wav'], 'ok', false, 3], RULE);
+});
+
+test('the one compared now stays it while it is compared; replaced or taken off, another is', () => {
+    const state = createComparisonState();
+    state.setSlots([null, '/a.wav', '/b.wav', '/c.wav', '/d.wav', '/e.wav']);
+    state.setCompared(5);
+    state.setSlots([null, '/a.wav', '/b.wav', '/c.wav', null, '/e.wav']);
+    assert.deepEqual([state.slots(), state.compared()], [[null, '/a.wav', '/b.wav', '/c.wav', '/e.wav'], 4], RULE);
+    state.setSlots([null, '/a.wav', '/b.wav', '/c.wav', '/f.wav']);
+    assert.equal(state.compared(), 4, 'another in its place is the one compared');
+    state.setSlots([null, null, '/b.wav', '/c.wav']);
+    assert.equal(state.compared(), 2, 'taken off: the first that is left');
+    state.setSlots([null, null, null, null]);
+    assert.equal(state.compared(), 1);
 });
 
 test('a list handed to it and changed afterwards changes nothing in it', () => {

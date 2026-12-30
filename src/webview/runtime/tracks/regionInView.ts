@@ -80,7 +80,7 @@ export function createRegionInView(deps: RegionInViewDeps) {
     }
     /**
      * The part of the region the comparison is computed over: as far as the recording compared now has it, else
-     * the first of slots 1–3 that does;
+     * the first compared that does;
      * a recording it does not reach gives way to the next it does. None reached: the region itself, which the scan refuses
      * with its reason.
      */
@@ -93,7 +93,7 @@ export function createRegionInView(deps: RegionInViewDeps) {
             return own && own.end > own.start ? own : null;
         };
         // (The first that has it ends the search: this is asked for every picture.)
-        for (const path of [compared && fileOfKey(compared), slotted[1], slotted[2], slotted[3]]) { const own = part(shown(path)); if (own) return own; }
+        for (const path of [compared && fileOfKey(compared), ...slotted.slice(1)]) { const own = part(shown(path)); if (own) return own; }
         for (const id of tracks.activeIds()) { const own = part(visible(tracks.require(id))); if (own) return own; }
         return region;
     }

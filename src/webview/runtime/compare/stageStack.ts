@@ -31,12 +31,10 @@ export type StageStackAt = { of: CompareStackOf; unlike?: boolean; missing?: Sta
 
 /**
  * The recordings that have a line in the comparison but are not in this picture, which is of two: a peak only they have
- * is not in it, and the row above it says so. `full`: the compare slots with the recording each holds, where none is
- * free for a recording with no role (one of them then gives way).
+ * is not in it, and the row above it says so.
  */
 export interface StageStackMissing {
     recordings: ReadonlyArray<{ path: string; name: string; slotted: boolean }>;
-    full: ReadonlyArray<{ slot: number; name: string }>;
 }
 /** How many of the recordings not in the picture are named; the rest are counted, and listed in the menu. */
 const MISSING_NAMED = 2;
@@ -55,8 +53,8 @@ export interface StageStackDeps {
     gestures: PictureGestures;
     /** What the mouse does on a spectrogram, for the hint line. */
     pictureHint(): string;
-    /** 「この録音と重ねる」: this recording becomes the compared one; `slot`: whose place it takes, where none is free. */
-    layOver?(path: string, slot?: number): void;
+    /** 「この録音と重ねる」: this recording becomes the compared one. */
+    layOver?(path: string): void;
     letGo?(keys: readonly string[]): void;
     /** Saves the file; `done` is said, its {name} the name saved under, once it is. */
     saveFile?(file: ExportedFile, done: string): void;
@@ -129,7 +127,7 @@ export function createStageStack(deps: StageStackDeps): StageStack {
         return found;
     };
     const missingRow = part<HTMLElement>('[data-stage-stack-missing]'), short = part<HTMLElement>('[data-stage-stack-short]'), how = part<HTMLElement>('[data-stage-stack-how]');
-    let missing: StageStackMissing = { recordings: [], full: [] };
+    let missing: StageStackMissing = { recordings: [] };
     let missingWritten = '';
     /** The recordings not in the picture, in words: the first two by name, the rest counted. */
     const missingWords = (): string => {
@@ -138,11 +136,8 @@ export function createStageStack(deps: StageStackDeps): StageStack {
         const list = named.slice(0, MISSING_NAMED).join(strings.stageStackAnd);
         return fillTemplate(strings.stageStackMissing, { names: more > 0 ? fillTemplate(strings.stageStackMore, { names: list, n: more }) : list });
     };
-    const withButton = (item: { path: string; text: string; slot?: number }, className: string): string =>
-        `<button type="button" class="${className}" data-action="stage-stack-with" data-path="${escapeHtml(item.path)}"${item.slot !== undefined ? ` data-slot="${item.slot}"` : ''}>${escapeHtml(item.text)}</button>`;
-    /** Whose place a recording takes: the choice of the three compare slots. */
-    const placesHtml = (path: string): string => missing.full.map(item => withButton({ path, slot: item.slot, text: fillTemplate(strings.stageStackReplace, { n: item.slot, name: item.name }) }, 'role-chip-item')).join('');
-    const needsPlace = (path: string): boolean => missing.full.length > 0 && !missing.recordings.find(item => item.path === path)?.slotted;
+    const withButton = (item: { path: string; text: string }, className: string): string =>
+        `<button type="button" class="${className}" data-action="stage-stack-with" data-path="${escapeHtml(item.path)}">${escapeHtml(item.text)}</button>`;
     const writeMissing = (): void => {
         const key = JSON.stringify(missing);
         missingRow.hidden = !missing.recordings.length;
@@ -153,22 +148,13 @@ export function createStageStack(deps: StageStackDeps): StageStack {
         const menu = (label: string, items: string): string => `<details class="stack-choose"><summary class="tb-btn">${escapeHtml(label)}</summary><div class="stack-menu" data-stage-stack-choices>${items}</div></details>`;
         missingRow.innerHTML = !one ? '' : `<span class="stack-missing-words" title="${escapeHtml(missing.recordings.map(item => item.name).join('\n'))}">${escapeHtml(missingWords())}</span>`
             + (missing.recordings.length > 1 ? menu(strings.stageStackChoose, missing.recordings.map(item => withButton({ path: item.path, text: item.name }, 'role-chip-item')).join(''))
-                : needsPlace(one.path) ? menu(strings.stageStackWith, placesHtml(one.path)) : withButton({ path: one.path, text: strings.stageStackWith }, 'tb-btn'));
+                : withButton({ path: one.path, text: strings.stageStackWith }, 'tb-btn'));
     };
     const layOver = (pressed: HTMLElement | null | undefined): void => {
         const path = pressed?.dataset.path;
         if (path === undefined) return;
-        const slot = pressed?.dataset.slot;
-        const choices = section.querySelector<HTMLElement>('[data-stage-stack-choices]');
-        if (slot === undefined && needsPlace(path) && choices) {
-            choices.innerHTML = placesHtml(path);
-            choices.querySelector('button')?.focus();
-            // (The menu is written again as it was once it closes.)
-            missingWritten = '';
-            return;
-        }
         section.querySelectorAll('details').forEach(menu => { menu.open = false; });
-        deps.layOver?.(path, slot === undefined ? undefined : Number(slot));
+        deps.layOver?.(path);
     };
     const closeMenus = (event: Event): void => {
         const target = event.target as Node | null;
@@ -277,14 +263,14 @@ export function createStageStack(deps: StageStackDeps): StageStack {
             if (unseen) section.dataset.stack = '';
             if (at && 'of' in at) {
                 names = { base: at.of.base.name, compare: at.of.compare.name, baseShort: at.of.base.short ?? at.of.base.name, compareShort: at.of.compare.short ?? at.of.compare.name };
-                missing = at.missing ?? { recordings: [], full: [] };
+                missing = at.missing ?? { recordings: [] };
                 writeMissing();
                 shown = at.of;
                 screen.show(at.of);
                 return;
             }
             leave();
-            missing = { recordings: [], full: [] };
+            missing = { recordings: [] };
             writeMissing();
             say(`none:${at?.none ?? ''}`, fillTemplate(strings.stageStackNone, { why: at?.none === 'group' ? strings.stageStackWhyGroup : strings.stageStackWhyRoles }));
         },
