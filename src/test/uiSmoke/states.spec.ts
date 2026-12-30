@@ -14,7 +14,7 @@ test('a region of 0.50 to 1.50 s and a band of 1500 to 2500 Hz are typed under D
     await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.track-row').first()).toBeVisible();
     await details(page).click();
-    await expect(page.locator('#bottom-controls .bc-loudness')).toHaveText('Sounds play at the level they were recorded at');
+    await expect(page.locator('#bottom-controls .bc-loudness')).toHaveText('Sounds play with their level unchanged');
     await ends(page, 'region').nth(0).fill('0.50');
     await ends(page, 'region').nth(1).fill('1.50');
     await page.keyboard.press('Enter');

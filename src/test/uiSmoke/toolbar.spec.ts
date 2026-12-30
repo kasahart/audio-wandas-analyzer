@@ -163,7 +163,7 @@ test('static page: the first sample set opens just its two fans, both as tracks,
     await openStaticPage(page);
     await page.locator('#empty-state [data-sample-set="start"]').click();
     await expect(page.locator('.track-row')).toHaveCount(2);
-    await expect(page.locator('.track-row').first()).toContainText('fan-normal');
+    await expect(page.locator('.track-row').first()).toContainText('fan-plain');
     await expect(page.locator('.track-row').nth(1)).toContainText('fan-whine');
     // The set list has left the empty view, but another set is one menu away, without reloading the page.
     const menu = page.locator('#add-menu');
@@ -182,7 +182,7 @@ test('static page: the first sample set opens just its two fans, both as tracks,
     await expect(menu).not.toHaveAttribute('open', '');
     // Back to the first set: the same folder again, not a second copy of it beside the first.
     await openNextSet(page, 'start');
-    await expect(page.locator('.track-row').first()).toContainText('fan-normal');
+    await expect(page.locator('.track-row').first()).toContainText('fan-plain');
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(4);
     await expect(page.locator('#entry-dock tr[data-file-path*="(2)"]')).toHaveCount(0);
 });

@@ -195,8 +195,8 @@ export function compareStyles(narrow: number): string {
             .stage-conclusion { gap: 0; padding: 0 var(--page-side); }
             .stage-conclusion-say { height: 20px; font-size: 13px; line-height: 20px; }
             /* No room for two long names: the recordings by their roles, whose names the legend under it says. */
-            .stage-conclusion-name:has(> .stage-conclusion-head)::before { content: attr(data-role); }
-            .stage-conclusion-name:has(> .stage-conclusion-head) > span { display: none; }
+            .stage-conclusion-name::before { content: attr(data-role); }
+            .stage-conclusion-name > span { display: none; }
             .stage-conclusion-note { height: 16px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
             .stage-conclusion-acts { flex-wrap: nowrap; }
             .stage-conclusion-acts > :not(button) { display: none; }
