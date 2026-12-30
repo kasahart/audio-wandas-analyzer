@@ -1,7 +1,7 @@
 """A damaged CSV is never read as if it were whole: it is refused, or every number written in it is in the recording.
 
-Each layout a logger writes, with one line damaged in every way below, at the top, the middle and the end of the
-numbers. A reader that guesses needs a rule for every file it meets; this asks the same of all of them (#1402).
+Each layout a logger writes, with one line damaged in every way below, at the top, in the middle and at the end
+of the numbers. A reader that guesses needs a rule for every file it meets; this asks the same of all of them (#1402).
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ RULE = (
     "Fix: python-backend/services/csv_source.py, refusing the file rather than adding a guess"
 )
 ROWS = 24
+RATE = 1000
 #: What stands above the numbers, by layout: the delimiter and the lines ("" is an empty one).
 LAYOUTS: dict[str, tuple[str, list[str]]] = {
     "names": (",", ["time,x,y"]),
@@ -67,7 +68,7 @@ AS_NAMES = {
 
 
 def _numbers() -> list[list[str]]:
-    return [[f"{at / 1000:.3f}", f"{at + 0.25}", f"{-at - 0.5}"] for at in range(ROWS)]
+    return [[f"{at / RATE:.3f}", f"{at + 0.25}", f"{-at - 0.5}"] for at in range(ROWS)]
 
 
 def _file(layout: str, rows: list[list[str]]) -> bytes:
@@ -83,13 +84,14 @@ def _lost(layout: str, rows: list[list[str]]) -> str | None:
         return None
     written = np.array([[float(cell) for cell in row[1:]] for row in _numbers()]).T
     read = np.asarray(frame.data)
-    return None if read.shape == written.shape and np.allclose(read, written) else f"{read.shape} of {written.shape}"
+    whole = read.shape == written.shape and np.allclose(read, written) and frame.sampling_rate == RATE
+    return None if whole else f"{read.shape} of {written.shape}, at {frame.sampling_rate} Hz"
 
 
 @pytest.mark.parametrize("layout", LAYOUTS)
 def test_a_whole_file_is_read_whole(layout: str) -> None:
     frame = read_csv(_file(layout, _numbers()), file_type=".csv")
-    assert (frame.n_samples, frame.n_channels, frame.sampling_rate) == (ROWS, 2, 1000)
+    assert (frame.n_samples, frame.n_channels, frame.sampling_rate) == (ROWS, 2, RATE)
 
 
 @pytest.mark.parametrize("layout", LAYOUTS)
