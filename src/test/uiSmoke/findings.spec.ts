@@ -1,0 +1,122 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { expect, test, type Page } from './canvasAudit';
+import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
+import { bridgeComparison, RealBackend, runFixture } from './realBackend';
+import { openStaticPage, tinyWav } from './staticPage';
+import { ADD_MENU, pressInMenu, showView } from './viewSwitch';
+
+/**
+ * The findings of a folder (#1412, src/webview/runtime/findings/): shown one at a time with their place marked on the
+ * figures, their number beside the page's own through the REAL backend (the stackPair fixture: `differs` has its
+ * 1200 Hz tone 12 dB under the base's), and the verdict sent to the host; in the browser version the verdicts are kept
+ * and saved as a file.
+ */
+const repoRoot = path.resolve(__dirname, '..', '..', '..');
+const fileOf = (findings: Array<Record<string, unknown>>): string => JSON.stringify({ format: 'wavegaze.findings', version: '1.0', findings });
+const strip = (page: Page) => page.locator('#findings-strip');
+const press = (page: Page, action: string) => page.locator(`#findings-strip [data-action="${action}"]`).click();
+
+test('a finding opens its comparison with its place marked and its number beside the page\'s own, and the verdict goes to the host', async ({ page }) => {
+    test.setTimeout(180_000);
+    const folder = mkdtempSync(path.join(tmpdir(), 'findings-ui-'));
+    let backend: RealBackend | undefined;
+    try {
+        const written = runFixture(path.join('src', 'test', 'fixtures', 'stackPair', 'generate.py'), [folder]);
+        if (!written.out && backendRequired()) throw new Error(`the Python backend is required here but the stackPair fixture could not be written: ${written.error}`);
+        test.skip(!written.out, `no Python backend: ${written.error}`);
+        const recipe = JSON.parse(readFileSync(path.join(repoRoot, 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as Record<string, unknown>;
+        backend = new RealBackend();
+        const files: ScannedFile[] = [];
+        for (const filePath of written.out!.trim().split('\n')) files.push({ filePath, result: await backend.request({ cmd: 'scan', filePath, recipe, stage: String(recipe.output) }) });
+        await page.setViewportSize({ width: 1400, height: 900 });
+        await openEntry(page, files, { language: 'en', recipe });
+        await expect(page.locator('.findings-button'), 'a folder without the file has no button').toBeHidden();
+        const stop = await bridgeComparison(page, backend, recipe);
+        const tell = (message: Record<string, unknown>): Promise<void> => page.evaluate(data => { window.postMessage(data, '*'); }, message);
+        const about = { recording: 'differs.wav', base: 'base.wav', frequencyHz: 1200 };
+        const file = fileOf([{ ...about, id: 'a', text: 'lower at 1.2 kHz <img src=x onerror=window.hit=1>', differenceDb: -12 }, { ...about, id: 'b', text: 'another number', differenceDb: 3 }, { ...about, id: 'c', text: 'left out', verdict: 'rejected' }]);
+        await tell({ type: 'findings', file, verdictsGo: 'file' });
+        const button = page.locator('.findings-button');
+        await expect(button).toHaveText('Findings 3');
+        await expect(page.locator('#entry-dock tr.entry-row', { hasText: 'differs.wav' }).locator('.finding-number'), 'a rejected finding has no mark').toHaveText(['1', '2']);
+        await button.click();
+        await expect(strip(page)).toBeVisible();
+        const shown = files.slice(0, 2);
+        await page.evaluate(results => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results } })), shown.map(({ filePath }) => ({
+            filePath, fileName: path.basename(filePath), audioSource: '', sampleRateHz: 16000, durationSeconds: 3, channelCount: 1, sampleCount: 48000,
+            channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 1.1], maxT: [0.4, 1.4], absolutePeak: 0.1 } }],
+        })));
+        await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen −(?:11\.9|12\.0|12\.1) dB ✓ Same$/, { timeout: 60_000 });
+        await expect(strip(page).locator('.finding-text')).toHaveText('lower at 1.2 kHz <img src=x onerror=window.hit=1>');
+        await expect(page.locator('[data-stage-figure] .finding-band.is-x .finding-number'), 'the place is marked on the spectra').toHaveText('1');
+        await expect(page.locator('[data-stage-stack-figure] .finding-band.is-y .finding-number'), 'and on the spectrograms').toHaveText('1', { timeout: 60_000 });
+
+        await strip(page).locator('[data-verdict="unsure"]').click();
+        await strip(page).locator('[data-finding-reason-text]').fill('too faint');
+        await press(page, 'finding-reason-save');
+        const posted = (): Promise<Array<{ requestId: string; given: Record<string, unknown> }>> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId: string; given: Record<string, unknown> }> }).__uiSmokePostedMessages.filter(message => message.type === 'finding-verdict'));
+        await expect.poll(async () => (await posted()).map(message => [message.given['verdict'], message.given['reason']])).toEqual([['unsure', ''], ['unsure', 'too faint']]);
+        // Refused, the strip goes back to what the file says, and the page says why.
+        for (const { requestId } of await posted()) await tell({ type: 'finding-verdict-result', requestId, error: 'read-only folder' });
+        await expect(strip(page).locator('[data-verdict="unsure"]')).toHaveAttribute('aria-pressed', 'false');
+        await expect(page.locator('#task-status')).toContainText('read-only folder');
+
+        await press(page, 'finding-next');
+        await expect(strip(page).locator('.finding-count')).toHaveText('Finding 2 / 3');
+        await expect(strip(page).locator('[data-finding-mark]')).toHaveText(/^Differs by −1[45]\.\d dB$/, { timeout: 60_000 });
+        await press(page, 'finding-next');
+        await expect(strip(page).locator('.finding-count'), 'a rejected finding is passed over').toHaveText('Finding 1 / 3');
+        await press(page, 'finding-previous');
+        await expect(strip(page).locator('.finding-count')).toHaveText('Finding 2 / 3');
+        await button.click();
+        await expect(strip(page)).toBeHidden();
+        await expect(page.locator('.finding-band'), 'put away, nothing is marked').toHaveCount(0);
+        expect(await page.evaluate(() => (window as unknown as { hit?: number }).hit), 'the finding\'s words are never markup').toBeUndefined();
+        await stop();
+    } finally { backend?.close(); rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('browser version: the folder\'s findings are listed, a verdict stays after a reload and is saved as a file; an unreadable file is said', async ({ page }) => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'findings-web-')), rec = path.join(folder, 'rec');
+    try {
+        mkdirSync(rec);
+        for (const name of ['a.wav', 'b.wav']) writeFileSync(path.join(rec, name), tinyWav());
+        writeFileSync(path.join(rec, 'wavegaze-findings.json'), fileOf([{ id: 'x', text: 'b is higher', recording: 'b.wav', base: 'a.wav' }, { id: 'y', text: 'not here', recording: 'c.wav', base: 'a.wav' }]));
+        const open = async (): Promise<void> => {
+            const chooser = page.waitForEvent('filechooser');
+            await pressInMenu(page.locator(`${ADD_MENU} [data-action="open-folder"]`));
+            await (await chooser).setFiles(rec);
+        };
+        await openStaticPage(page, 'window.showDirectoryPicker = undefined;');
+        await open();
+        const button = page.locator('.findings-button');
+        await button.click();
+        await expect(strip(page).locator('.finding-text')).toHaveText('b is higher');
+        await strip(page).locator('[data-verdict="rejected"]').click();
+        await expect(strip(page).locator('[data-verdict="rejected"]')).toHaveAttribute('aria-pressed', 'true');
+        await press(page, 'findings-list');
+        await expect(strip(page).locator('.finding-row')).toHaveText([/not here/]);
+        await press(page, 'findings-rejected');
+        await expect(strip(page).locator('.finding-row')).toHaveCount(2);
+        const download = page.waitForEvent('download');
+        await press(page, 'findings-save');
+        const saved = await download;
+        expect(saved.suggestedFilename()).toBe('wavegaze-findings.json');
+        expect(JSON.parse(readFileSync(await saved.path(), 'utf8')).findings[0]).toMatchObject({ id: 'x', verdict: 'rejected' });
+        await strip(page).locator('.finding-row', { hasText: 'not here' }).click();
+        await expect(strip(page).locator('[data-finding-value]')).toHaveText('Not in this folder: c.wav');
+        await expect(strip(page).locator('[data-action="finding-open"]')).toBeHidden();
+        // Over the whole window the table covers the strip: the button brings the finding back.
+        await showView(page, 'table');
+        await expect(button).toHaveAttribute('aria-pressed', 'false');
+        await button.click();
+        await expect(strip(page)).toBeVisible();
+
+        writeFileSync(path.join(rec, 'wavegaze-findings.json'), '{');
+        await open();
+        await expect(button).toHaveText('Findings');
+        await expect(strip(page).locator('.finding-text')).toContainText('it is not JSON');
+    } finally { rmSync(folder, { recursive: true, force: true }); }
+});

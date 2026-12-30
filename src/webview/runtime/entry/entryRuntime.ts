@@ -200,6 +200,8 @@ export interface EntryScreenDeps {
     play?(filePath: string): void;
     /** The file playing in the track view. */
     playing?(): string | null;
+    /** The numbers of a recording's findings, as the row's marks (html). */
+    findingsOf?(this: void, filePath: string): string;
     /** The colour a file's track is drawn in (its role's, else its own); undefined for a file not shown as a track. */
     recordingColor?(filePath: string): string | undefined;
 }
@@ -687,7 +689,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const formatColumn = (_column: ColumnId, number: number): string => formatValue(number);
     function datasetView(): DatasetScreenView {
         return {
-            rows: shownRows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, slots: slots(), focused: focus.key, playing: deps.playing?.() ?? null, memo, mode: chosen.mode, shown: shownFiles(), tracksAllOff: tracks.tried !== null && tracks.tried === listedFiles().join('\n'),
+            rows: shownRows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, slots: slots(), focused: focus.key, playing: deps.playing?.() ?? null, memo, mode: chosen.mode, shown: shownFiles(), findingsOf: deps.findingsOf, tracksAllOff: tracks.tried !== null && tracks.tried === listedFiles().join('\n'),
             unmatched: attached.match?.unmatched ?? [], filtered: new Set(chosen.filters.map(filter => filter.column)), pictures: picturesOn(),
             columns: {
                 name: { id: 'name', label: strings.entryColFile, numeric: false },

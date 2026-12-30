@@ -47,10 +47,10 @@ export interface StepBar {
     /** Closes an open settings form or menu; true when there was one, so Esc stops there. */
     close(): boolean;
     /**
-     * An edit made on the comparison (an event left out), as ↶ takes back; `said` in the footer. Returns how to take it
+     * An edit made on the comparison (an event left out), as ↶ takes back; `said` in the footer; `region`: left out, the one set stays (null: none). Returns how to take it
      * back as if never made (no ↷ for it), while it is still the last edit: a double click's second press (R13).
      */
-    edit(recipe: RecipeDocument, said: string, region?: RegionRange, file?: string): () => void;
+    edit(recipe: RecipeDocument, said: string, region?: RegionRange | null, file?: string): () => void;
     /** What the step on screen is of, in words (a PNG's strip): the steps that run up to it, and the region. */
     conditions(): string;
     /** The steps that run up to the one on screen, in words. */

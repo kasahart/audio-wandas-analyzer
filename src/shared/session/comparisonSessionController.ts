@@ -7,6 +7,9 @@ import type {
     StftOptions,
 } from '../analysis/analysisTypes';
 import { compareScanAsker, saveSession, runFigureRequest, runCompareScan, runEntryOpen, runEntryProbe, type ComparePublication, type EntryProbePublication, type EntryPublication, type EntryScanPorts, type SaveReportFolderMessage } from '../analysis/entryScan';
+import { createVerdictWriter, openFindings, type FindingsMessage, type FindingsPorts, type FindingVerdictResultMessage } from '../findings/findingsMessages';
+import { FINDINGS_NAME } from '../findings/findings';
+import { fillTemplate } from '../i18n/strings';
 import type { ViewSettings } from '../analysis/savedViewSettings';
 import { BackendRequestError, backendErrorCode, userErrorText, type BandAudioResult, type CalibrationRequestContext, type ErrorSummaryStrings, type PairAnswersResult } from '../protocol/backendProtocol';
 import { parsePanelMessage, type PanelMessage, type SaveFileMessage, type SaveFileResultMessage, type SaveRecipeMessage } from '../protocol/panelMessages';
@@ -34,6 +37,8 @@ export type SessionPublication =
     | EntryPublication
     | EntryProbePublication
     | ComparePublication
+    | FindingsMessage
+    | FindingVerdictResultMessage
     | FigureResultMessage
     | RecordingResultMessage
     | SummaryResultMessage
@@ -134,6 +139,8 @@ export interface ComparisonSessionPorts {
     saveReportFolder?(folder: string, files: Array<{ name: string; bytes: Uint8Array }>): Promise<string | null>;
     /** The entry table's scan and storage; a host without it routes entry messages to `unsupported`. */
     entry?: EntryScanPorts;
+    /** The folder's findings file (#1412). */
+    findings?: FindingsPorts;
     /** A track's calibration button; the Web version has no calibration and routes it to `unsupported`. */
     configureCalibration?(message: ConfigureCalibrationMessage): Promise<void>;
     /** The folder table's Calibrate all; the Web version has no calibration and routes it to `unsupported`. */
@@ -198,7 +205,11 @@ export class ComparisonSessionController {
      */
     private readonly lazyInFlight = new Map<string, RequestCancellation>();
 
-    constructor(private readonly ports: ComparisonSessionPorts) {}
+    private readonly writeVerdict: ReturnType<typeof createVerdictWriter> | undefined;
+
+    constructor(private readonly ports: ComparisonSessionPorts) {
+        this.writeVerdict = ports.findings && createVerdictWriter(ports.findings, () => fillTemplate(this.ports.strings.findingGone, { file: FINDINGS_NAME }));
+    }
 
     private reasonOf(error: unknown): string {
         return userErrorText(error, this.ports.strings);
@@ -250,6 +261,15 @@ export class ComparisonSessionController {
                     const entry = this.ports.entry;
                     if (!entry) { this.ports.unsupported(message.type); return; }
                     await runEntryOpen(entry, message, publication => (scope.isCurrent() ? this.ports.publish(publication) : undefined));
+                    const findings = this.ports.findings && await openFindings(this.ports.findings, message.rootPath ?? '');
+                    if (findings && scope.isCurrent()) await this.ports.publish(findings);
+                    return;
+                }
+                case 'finding-verdict': {
+                    const { requestId } = message;
+                    if (!this.writeVerdict) { this.ports.unsupported(message.type); return; }
+                    const said = await this.writeVerdict(message).then(file => ({ file }), (error: unknown) => ({ error: this.reasonOf(error) }));
+                    if (scope.isCurrent()) await this.ports.publish({ type: 'finding-verdict-result', requestId, ...said });
                     return;
                 }
                 case 'entry-probe': {

@@ -1,6 +1,7 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
 import type { BrowserLimits } from '../../../shared/protocol/generated/backendProtocolSchema';
 import { userErrorText } from '../../../shared/protocol/backendProtocol';
+import { FINDINGS_NAME } from '../../../shared/findings/findings';
 import { isSupportedAudioFile } from '../../../shared/utils/audioTarget';
 import type { AsyncStore } from './idbStore';
 
@@ -38,7 +39,7 @@ export async function collectSourceFiles(directory: FolderEntryHandle & { kind: 
     for (const entry of entries) {
         const path = `${prefix}/${entry.name}`;
         if (entry.kind === 'directory') await readOr(unreadable, path, () => collectSourceFiles(entry, path, found, unreadable));
-        else if (isSupportedAudioFile(entry.name)) await readOr(unreadable, path, async () => { found.push({ path, file: await entry.getFile() }); });
+        else if (isSupportedAudioFile(entry.name) || entry.name === FINDINGS_NAME) await readOr(unreadable, path, async () => { found.push({ path, file: await entry.getFile() }); });
     }
 }
 
@@ -52,7 +53,7 @@ export async function collectDroppedSourceFiles(directory: FileSystemDirectoryEn
     for (const entry of entries) {
         const path = `${prefix}/${entry.name}`;
         if (entry.isDirectory) await readOr(unreadable, path, () => collectDroppedSourceFiles(entry as FileSystemDirectoryEntry, path, found, unreadable));
-        else if (isSupportedAudioFile(entry.name)) {
+        else if (isSupportedAudioFile(entry.name) || entry.name === FINDINGS_NAME) {
             await readOr(unreadable, path, async () => { found.push({ path, file: await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject)) }); });
         }
     }
@@ -161,7 +162,7 @@ export interface FolderKeys {
     identity(path: string): string | undefined;
 }
 
-const FOLDER_KEY = /^awa\.(session|sessionCsv)\./;
+const FOLDER_KEY = /^awa\.(session|sessionCsv|findings)\./;
 const FOLDERS_KEY = 'awa.folders.v1:';
 
 /** A folder stored before: the tag its keys end with, and every file (`path.identity`, hashed) it was seen with (one missing for a visit is still its own). */

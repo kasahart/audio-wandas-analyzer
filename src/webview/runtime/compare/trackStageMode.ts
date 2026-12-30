@@ -258,7 +258,7 @@ export interface TrackStageMode {
     /** Opens the mode for a comparison from the entry table, on `stage` (the chain's end without one). */
     open(stage?: string): void;
     /** Puts an opened Recipe in the step bar as one edit (↶ brings the chain before it back) and shows its end. */
-    openRecipe(recipe: RecipeDocument, said: string, region?: EntryRegion, file?: string): void;
+    openRecipe(recipe: RecipeDocument, said: string, region?: EntryRegion | null, file?: string): void;
     /** Writes the comparison as a report folder. */
     report(): void;
     /**

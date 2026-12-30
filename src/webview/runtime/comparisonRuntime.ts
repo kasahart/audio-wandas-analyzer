@@ -112,8 +112,9 @@ import { createTilePanel, type TilePanel } from './tiles/tilePanel';
 import { createTrendPanel, type TrendPanel } from './trend/trendPanel';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
-import { createSampleOpening, type SampleOpening } from './common/sampleOpening';
-import { sampleSetText } from '../../shared/samples/sampleSetText';
+import type { SampleOpening } from './common/sampleOpening';
+import { createPageSampleOpening } from './common/pageSampleOpening';
+import { createPageFindings } from './findings/pageFindings';
 import type { ComparisonBootstrap, PersistedWebviewState, TrackId } from './common/types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const { host: vscode, state: injectedState, strings: STR, window, document } = bootstrap;
@@ -669,6 +670,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // A tile's picture is kept for one scale: the tiles ask for the other's.
         tilePanel?.refresh();
     });
+    const findings = createPageFindings({ document, strings: STR, messaging, tracks, comparison, steps, saving, status: taskStatus, compareShown: () => compareView.shown(), entryScreen: () => entryScreen, stageMode: () => stageMode, takeOff: filePaths => trackActions.setShown(filePaths, false), redraw: scheduleRender });
+    findings.mount();
     const entryScreen = createEntryScreen({
         // Not in the Web version, which has no trend view: the table then never works its narrowing out.
         setListWidth: width => { const sidebar = document.getElementById('selection-sidebar'); if (sidebar) sidebar.style.width = `${width}px`; },
@@ -707,6 +710,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         setShownMany: (filePaths, shown) => trackActions.setShown(filePaths, shown),
         play: pressedPlay.listed,
         playing: sounds.soundingFile,
+        findingsOf: filePath => findings.badges(filePath),
         recordingColor(filePath) {
             // As its track is drawn: its role's colour, else its own (undefined for a file not shown as a track).
             const trackId = trackStore.activeIds().find(id => trackStore.require(id).result.filePath === filePath);
@@ -906,7 +910,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         play: pressedPlay.line,
         playing: sounds.playingFile,
         stopSound: bottomBar.stopWhatSounds,
-        gestures: pictureTouch.gestures, pictureHint: pictureTouch.pictureHint,
+        gestures: { ...pictureTouch.gestures, marked: findings.marked }, pictureHint: pictureTouch.pictureHint,
         listenThrough: pressedPlay.lineThrough,
         listenBand: () => listenBand.heard(),
         ...createComparisonReport({
@@ -999,6 +1003,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         chosenRecording.mark();
         arrangementSeen();
         bottom.controls?.sync();
+        findings.sync();
     }
     function renderStackedTracks() {
         linkedScales.forgetPeaks();
@@ -1298,32 +1303,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }),
     });
     /** A sample set just opened shows what it was made to show (sampleOpening.ts), with the controls' own setters. */
-    const sampleOpening = createSampleOpening({
-        // The set's tracks take the place of those shown before (another set's), as the host's own opening did, on the
-        // tracks view: the comparison's view hides the cursor spectrum.
-        showFiles: filePaths => { if (compareView.shown()) compareView.showTracks(); trackActions.select(filePaths, true); entryScreen.tracksChanged(); },
-        oldTracksShown: () => trackStore.activeIds().some(id => !selection.has(trackStore.require(id).result.filePath)),
-        track: filePath => {
-            const record = tracks.ofFile(filePath);
-            if (!record) return undefined;
-            return record.result.error ? 'failed' : { id: record.id, channels: record.result.channelCount };
-        },
-        openSpectrum: () => { if (layout.spectrumCollapsed) layout.setSpectrumCollapsed(false); },
-        setReference: trackId => {
-            const now = pairPanel.reference;
-            if (now?.trackId !== trackId || now.channelIndex !== 0) pairPanel.setReference({ trackId: trackId as TrackId, channelIndex: 0 });
-        },
-        moveCursor: cursorPlace.settleAt,
-        harmonicsNear: (trackId, nearHz) => spectrumPanel.harmonicsNear(trackId, nearHz, viewState.cursor),
-        tableReady: () => entryScreen.loaded(),
-        sortByValue: () => entryScreen.setSort('value', true),
-        compare: (basePath, comparedPath, operation) => entryScreen.compareOn(basePath, comparedPath, operation),
-        events: document,
-        now: () => Date.now(),
-        // The line says what is on screen (the order of the table, its first recording, the peak to look at), so it comes
-        // once that is there, never while Python starts; an opening that ended short of it gets no line.
-        shown: set => sampleNote.show(sampleSetText(set, STR).look),
-    });
+    const sampleOpening = createPageSampleOpening({ document, strings: STR, compareView, trackActions, entryScreen, selection, store: trackStore, tracks, layout, pair: pairPanel, moveCursor: cursorPlace.settleAt, spectrum: spectrumPanel, view: viewState, note: sampleNote });
     pendingSampleOpening = sampleOpening;
     const hostResults = createHostResults({
         strings: STR, store: trackStore, selection, sources, announce, redraw: scheduleRender, busy: spectrogram.setBusy,
@@ -1355,6 +1335,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // Another folder (or the list cleared): an opening still on its way, and its note, were for the one before.
             sampleOpening.cancel();
             sampleNote.show(null);
+            if (msg.entry || !msg.filePaths.length) findings.opened(msg.rootPath);
             hostResults.listed(msg.filePaths, msg.rootLabel ?? msg.rootPath, !!msg.entry);
             // A folder opens on the entry table; files listed beside it (added, dropped) join its "added files" group.
             if (msg.entry && msg.filePaths.length) entryScreen.open(msg.filePaths, msg.rootPath, false, msg.csv);

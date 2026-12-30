@@ -22,6 +22,32 @@ What to prepare so that what the samples show works on your recordings too. Each
 - Read it with **＋ Add** → **A CSV of values** at the top. The same line of the menu then shows how many recordings matched, such as `12/12`, and how many rows did not. The CSV may sit in the same folder as the recordings.
 - Put the scores an anomaly detector gives into this CSV, and you can listen from the highest score down to check them.
 
+### Look at the findings of a program or a colleague
+
+- Put a file named `wavegaze-findings.json` in the folder that is opened, beside the recordings. **Findings** then appears in the row of buttons at the top; pressing it opens the first finding's comparison.
+- Each finding names two recordings by their path below that folder, and says in words what was noticed:
+
+```json
+{
+  "format": "wavegaze.findings",
+  "version": "1.0",
+  "findings": [
+    {
+      "id": "a",
+      "text": "fan-09 is higher than fan-01 around 3.5 kHz.",
+      "recording": "fan-09.wav",
+      "base": "fan-01.wav",
+      "frequencyHz": 3500,
+      "differenceDb": 25.8
+    }
+  ]
+}
+```
+
+- `id` (one of its own for each finding), `text`, `recording` and `base` are needed. `frequencyHz` marks a third of an octave around that frequency; `bandHz: [low, high]` marks a band instead. `differenceDb` is shown beside the largest difference WaveGaze finds in the marked band.
+- `recipe` (a wandas recipe, as Compare saves it) opens the comparison with those steps. `recordingContentId` and `baseContentId` (`sha256:` and the file's SHA-256) let WaveGaze say when a recording is no longer the one the finding was written on.
+- WaveGaze adds `verdict` (`accepted`, `rejected`, `unsure` or `null`), `reason` and `judgedAt` to a finding, and leaves everything else in the file as it is. A browser cannot write into the folder: there, **List** → **Export verdicts** saves the file.
+
 ## 2. Sound while the speed changes (sample set: Development)
 
 - **Record:** the machine speeding up from standstill (or slowing down). Sounds whose frequency follows the speed (gear mesh, blade pass…) draw slanting lines in the spectrogram. No tachometer signal is needed.

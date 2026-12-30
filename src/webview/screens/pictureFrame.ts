@@ -9,7 +9,7 @@
  * region is asked for anew. Where the frame and the cursor are is painted on a layer over the plots, by the page
  * (`paint`). This module holds neither the region nor the band and knows no rule of them.
  */
-import type { Figure, FigureFramePart, FigureOptions } from '../figure/index';
+import type { Figure, FigureFramePart, FigureOptions, HeadlinePeak } from '../figure/index';
 
 export interface PictureStretch { start: number; end: number }
 
@@ -22,7 +22,15 @@ export interface PictureMarks {
     cursor: number | null;
 }
 
+/** The place on the figures a finding names (#1412): the band it stands in, and the number its marks carry. */
+export interface MarkedPlace { number: number; band: readonly [number, number] }
+
 export interface PictureGestures {
+    /**
+     * The place marked on the comparison's figures, null while none is; and told what the comparison says of it: the
+     * largest difference in that band, null where it has none, undefined while it is worked out.
+     */
+    marked?: { place(): MarkedPlace | null; said(peak: HeadlinePeak | null | undefined): void };
     /** The region (seconds of the pictures' time) and the band (Hz), as they are now. */
     region(): PictureStretch | null;
     band(): { low: number; high: number } | null;

@@ -17,6 +17,7 @@ import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
 import { createFigurePngs, type FigurePng } from './figurePng';
 import { createDeltaHeadline } from './deltaHeadline';
+import { createPlaceMarks } from './markedPlace';
 import { createPictureFrame, type PictureGestures } from './pictureFrame';
 import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureTable, type FigureView, type FigureWords, type HeadlinePeak } from '../figure/index';
 
@@ -219,6 +220,19 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
 
     const pictures = createPictureFrame(deps.document, deps.host, deps.gestures, lane => pathOfLine.get(imageLaneLine(lane) ?? '') ?? null);
 
+    const place = (): ReturnType<NonNullable<PictureGestures['marked']>['place']> => deps.gestures.marked?.place() ?? null;
+    const marks = createPlaceMarks(deps.document, deps.host, place);
+    /** One of the two recordings the marked place's Δ is of is not worked out yet. */
+    let coming = false;
+    /** The largest Δ in the marked place's band, as the first line says it of the range shown. */
+    const atPlace = createDeltaHeadline({
+        document: deps.document, ...(deps.place ? { place: deps.place } : {}), host: deps.document.createElement('div'), answers: deps.answers, words: deps.words,
+        deltaSlot: () => recordings.comparedSlot, changed: () => sayPlace(),
+    });
+
+    const sayPlace = (): void => { const said = place() ? atPlace.said() : null; if (said) deps.gestures.marked?.said(said.waiting || (coming && !said.peak) ? undefined : said.peak); };
+    const unsaid = (why: null | undefined): void => { atPlace.hide(); if (place()) deps.gestures.marked?.said(why); };
+
     const viewNow = (): FigureView | null => (range && range.under === deps.zoom() ? range.view : null);
     /**
      * The specified range for a spec: a lane's range up (or colours) is its own lane's alone, so one set on a lane the
@@ -371,6 +385,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             lineUnder: true,
         });
         pictures.attach(made);
+        marks.attach(made);
         made.on('view', view => {
             const specified = view.x?.some(end => end !== null) || view.lanes?.some(lane => lane.y.some(end => end !== null) || lane.colour?.some(end => end !== null));
             range = specified ? { view, under: deps.freshZoom() } : null;
@@ -460,6 +475,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
                 sameLines = linesBefore === JSON.stringify([...pathOfLine]);
                 figure.show(lastSpec, viewFor(lastSpec));
                 headline.hide();
+                unsaid(null);
                 // The line under a still pointer may be left out now, or back.
                 const under = readLine ? eventOfLine.get(readLine) : undefined;
                 nextPaint.eventRead?.(under ? { path: under.path, id: under.id, out: under.out } : null, false);
@@ -493,21 +509,33 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             if (!observer) { const size = sizeOf(); figure.resize(size.width, size.height); }
             lastSpec = compareOverlay(inputs);
             sameLines = linesBefore === JSON.stringify([...pathOfLine]);
+            const marked = place();
             figure.show(lastSpec, viewFor(lastSpec));
+            marks.paint();
             if (next.deltaSaid && base.length && compare.length) {
                 const named = new Set([...base, compare[0]]);
                 headline.show(compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.spread ? { spread: next.spread } : {}), ...(next.bandOf ? { bandOf: next.bandOf } : {}), ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) }), viewNow());
             } else headline.hide();
+            coming = [...base, compare[0]].some(key => keys.get(key)?.state === 'pending');
+            if (marked && next.deltaSaid && base.length && compare.length) {
+                atPlace.show(compareOverlay({ ...inputs, others: [], compare: [compare[0]], delta: true }), { x: [...marked.band] });
+                // (Another finding of the same place asks for no new picture: what it says is said again.)
+                sayPlace();
+            }
+            // (No recording on one of the two sides yet: they are on their way. Both there and no Δ said: this step has none.)
+            else unsaid(base.length && compare.length ? null : undefined);
             written();
             return true;
         },
         hide() {
             deps.host.hidden = true;
             headline.hide();
+            unsaid(undefined);
             observer?.disconnect();
             observer = null;
             pngs.drop();
             pictures.detach();
+            marks.detach();
             figure?.dispose();
             figure = null;
             counted = null;

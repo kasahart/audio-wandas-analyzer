@@ -22,6 +22,8 @@ const NOT_IN_REPOSITORY: ReadonlyArray<{ doc: string; name: string; why: string 
     { doc: 'docs/architecture.md', name: 'comparisonRuntime.js', why: 'the tree of dist/webview/, which scripts/build-webview.js writes' },
     { doc: 'docs/architecture.md', name: 'wavegaze-compare.json', why: 'a file the app writes into the folder Compare exports' },
     { doc: 'docs/e2e-scenarios.ja.md', name: 'wavegaze-compare.json', why: 'a file the app writes into the folder Compare exports' },
+    { doc: 'docs/own-data.md', name: 'wavegaze-findings.json', why: 'a file the reader puts into their own folder' },
+    { doc: 'docs/own-data.ja.md', name: 'wavegaze-findings.json', why: 'a file the reader puts into their own folder' },
     { doc: 'docs/display-rules/R16.md', name: 'waveformLayer.ts', why: 'R16 names how the implementation before the figure rebuild (#805) did it, as history' },
     { doc: 'docs/display-rules/R17.md', name: 'moveLaneDrag', why: 'R17 names how the implementation before the figure rebuild (#805) did it, as history' },
 ];

@@ -301,6 +301,14 @@ flowchart LR
 
 フォルダ表の「レシピをまとめて書き出す」（[batchBundle.ts](../src/shared/batch/batchBundle.ts)）も、同じ校正を targets.csv の factor、unit、reference の列に、校正したときのファイルの中身を content_id の列に書き、`run_recipe.py` が Recipe の前に `with_calibration` で与える（中身が変わったファイルはエラーにする）。校正の値は、ホストがフォルダ表の印と一緒に送る（`entry-probe-result`、`entry-calibration-changed`、`entry-calibration-mark` の `calibrated`）。.wdf が自分で持つ校正は、ファイルと一緒に渡るので列は空にする。README は、校正していない録音の名前と、Recipe に要る wandas の追加の部品（`run_recipe.py` の `EXTRAS`）を書く。
 
+### 7.6 指摘（wavegaze-findings.json）
+
+対象: [src/shared/findings/](../src/shared/findings/) / [src/webview/runtime/findings/](../src/webview/runtime/findings/) / [src/extension/findingsFile.ts](../src/extension/findingsFile.ts)
+
+フォルダに置かれた指摘の一覧を 1 件ずつ見て、判断を返す。書き方は [own-data.ja.md](own-data.ja.md)。読むのと判断を書き足すのは `shared/findings/findings.ts` だけで、知らない項目は残す。`ComparisonSessionController` がフォルダを開いたあとに `findings` を送り、`finding-verdict` を順に、毎回ファイルを読み直してから書く。VS Code は開いているフォルダのファイルに書き、Web はブラウザーの保存領域に判断を置いて、ファイルは利用者が保存する（`runtime/web/keptFindings.ts`）。
+
+指摘の文は引用するだけで、画面が言うのは自分で求めた値だけ。値は、印の範囲だけを見る 2 つ目の `DeltaHeadline`（`screens/compareOverlay.ts`）が図のサービスから受け取る。印（`screens/markedPlace.ts`）は図の上の層で、図の宣言にも PNG と CSV にも入らない。
+
 ### 8. Figure（図の部品）と図のサービス
 
 対象: [src/webview/figure/figure.ts](../src/webview/figure/figure.ts) / [python-backend/figures/](../python-backend/figures/)

@@ -269,7 +269,7 @@ test('static page: while Python starts, the line on a sample set is not there ye
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
     await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
     await expect(page.locator('#entry-dock tr.entry-row[data-file-path]').first()).toHaveAttribute('data-file-path', /fan-01\.wav$/);
-    await expect(page.locator('#sample-note'), 'Rule: the line says what is on screen. Fix: comparisonRuntime.ts createSampleOpening shown (sampleOpening.ts end)').toBeHidden();
+    await expect(page.locator('#sample-note'), 'Rule: the line says what is on screen. Fix: pageSampleOpening.ts shown (sampleOpening.ts end)').toBeHidden();
 });
 
 test('static page prompts in the empty results pane and keeps limits behind the About disclosure', async ({ page }) => {
