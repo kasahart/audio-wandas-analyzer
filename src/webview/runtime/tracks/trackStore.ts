@@ -17,10 +17,12 @@ export interface TrackRecord {
     protocolIndex: number;
     active: boolean;
     readonly runtime: TrackRuntimeState;
-    /** What the track asked the host for: its cursor spectrum ('slice'). */
+    /** What the track asked the host for: its cursor spectrum ('slice') and its held line's (heldSpectrum.ts). */
     readonly requests: HostRequests<LazyRequestState | null>;
     /** The cursor spectrum's kept answers last named by the backend (their keys and window; checked against the cursor by cursorAnswersAt). */
     readonly cursorAnswers: AnswerSlot<CursorAnswers>;
+    /** The kept answers of the line held of this track (heldSpectrum.ts), where one is. */
+    readonly heldAnswers: AnswerSlot<CursorAnswers>;
     /**
      * The file changed on disk after this analysis (a lazy answer came back stale-source): asking again cannot mend it,
      * so the rows ask nothing more and say so until the track is analysed again (cleared with the analysis state).
@@ -268,6 +270,7 @@ export class TrackStore {
             runtime: this.createRuntime(),
             requests: new HostRequests(),
             cursorAnswers: createAnswerSlot<CursorAnswers>(),
+            heldAnswers: createAnswerSlot<CursorAnswers>(),
             sourceChanged: false,
         };
         result.trackId = id;
@@ -283,5 +286,6 @@ export class TrackStore {
     private clearAsyncState(record: TrackRecord): void {
         record.requests.clear();
         record.cursorAnswers.clear();
+        record.heldAnswers.clear();
     }
 }

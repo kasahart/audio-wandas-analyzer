@@ -133,7 +133,7 @@ export function baseStyles(): string {
             :is(.entry-screen .entry-primary, #empty-state .empty-add):is(:disabled, [aria-disabled="true"]) { color: GrayText !important; }
             .entry-table .entry-row.is-focused { outline: 2px solid Highlight; outline-offset: -2px; }
             /* What says something by its colour keeps it: the level key, the lines' samples. */
-            :is(.entry-tiles-key-bar, .pair-legend-swatch, .spectrum-axis-legend-swatch, .entry-dist-swatch) { forced-color-adjust: none; }
+            :is(.entry-tiles-key-bar, .pair-legend-swatch, .spectrum-axis-legend-swatch, .spectrum-held-swatch, .entry-dist-swatch) { forced-color-adjust: none; }
             #empty-state .sample-set.is-start { border-left: 4px solid Highlight; }
             /* (A clear border is drawn here, over the tools' frames: the picked tile's name is filled instead.) */
             .entry-tile > .entry-tile-caption { border-bottom-color: Canvas !important; }

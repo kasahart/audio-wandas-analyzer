@@ -432,8 +432,8 @@ export class ComparisonSessionController {
     private async lazy(request: LazyAnalysisRequest, scope: SessionScope): Promise<void> {
         let context: CalibrationRequestContext | undefined;
         // A row's answers for the time on screen are asked beside the whole file's, and so are a recording's extents
-        // (for the rows' linked scale): none cancels another.
-        const windowed = request.type !== 'request-track-detail' ? '' : request.extents === true ? '\u0000extents' : request.startNorm !== undefined ? '\u0000window' : '';
+        // (for the rows' linked scale), and a held line's beside the cursor's: none cancels another.
+        const windowed = request.type !== 'request-track-detail' ? request.held === true ? '\u0000held' : '' : request.extents === true ? '\u0000extents' : request.startNorm !== undefined ? '\u0000window' : '';
         const slot = `${request.type}\u0000${request.trackIndex}\u0000${request.filePath}${windowed}`;
         const cancellation = new RequestCancellation();
         this.lazyInFlight.get(slot)?.cancel();

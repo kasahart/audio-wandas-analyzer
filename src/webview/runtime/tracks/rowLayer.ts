@@ -4,9 +4,10 @@
  */
 import { TRACK_SPECTROGRAM_LANE, TRACK_WAVE_LANE } from '../../charts/trackRow';
 import type { ScreenRow, TrackRowsScreen, TrackRowsScreenDeps } from '../../screens/trackRowsScreen';
-import { drawAnalysisWindowBand, drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintFrameOutline, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from '../common/canvasOverlays';
+import { drawAnalysisWindowBand, drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintFrameOutline, paintHeldSpan, paintLoopRegion, paintOverPlots, waveformCursorLineStyle } from '../common/canvasOverlays';
 import type { NormalizedRange } from '../common/waveformInteraction';
 import type { CursorAnswersKeeper } from './cursorAnswers';
+import type { HeldSpectrum } from './heldSpectrum';
 import type { createFrameControlsBox } from './frameControlsBox';
 import type { createPictureTouch } from './pictureTouch';
 import { trackRowFigureId } from './trackCanvasIds';
@@ -27,6 +28,8 @@ export interface RowLayerDeps {
     picture: Pick<ReturnType<typeof createPictureTouch>, 'paintFrame' | 'frameWords'>;
     controls: Pick<ReturnType<typeof createFrameControlsBox>, 'row' | 'place'>;
     windowBands: Pick<CursorAnswersKeeper, 'windowBand' | 'forgetWindowBands'>;
+    /** The time whose spectrum line is held, marked on its row. */
+    held: Pick<HeldSpectrum, 'span'>;
     /** The cursor spectrum shows no spectrum the band would be of: it is folded, or what plays moves on. */
     noSpectrum(): boolean;
     light(): boolean;
@@ -51,6 +54,13 @@ export function createRowLayer(deps: RowLayerDeps): TrackRowsScreenDeps['layer']
         const band = deps.windowBands.windowBand(row.index);
         if (band) drawAnalysisWindowBand(ctx, band, deps.shown(), width, height, deps.light());
     };
+    /** The time held: one frame down the row's lanes, open where the next lane goes on, its tag on the first channel's first lane. */
+    const paintHeld = (ctx: CanvasRenderingContext2D, width: number, height: number, row: ScreenRow, ends: { first: boolean; last: boolean; tag: boolean }): void => {
+        const span = deps.held.span(row.id), shown = deps.shown();
+        if (!span) return;
+        const across = (norm: number): number => (norm - shown.start) / (shown.end - shown.start) * width;
+        paintHeldSpan(ctx, width, height, { from: across(span.startNorm), to: across(span.endNorm), ...ends }, window.devicePixelRatio || 1, ends.tag ? span.tag : null);
+    };
     return (row, channel, lanes) => {
         const host = document.getElementById(trackRowFigureId(row.index, channel));
         const layer = host?.querySelector<HTMLCanvasElement>('canvas.track-row-layer');
@@ -61,15 +71,18 @@ export function createRowLayer(deps: RowLayerDeps): TrackRowsScreenDeps['layer']
         const box = boxed ? null : deps.rows.frameBox(row.id, channel, TRACK_SPECTROGRAM_LANE);
         const spectrogram = lanes.find(item => item.id === TRACK_SPECTROGRAM_LANE)?.frame;
         paintOverPlots(layer, { width: host.clientWidth, height: host.clientHeight }, window.devicePixelRatio || 1, lanes, (ctx, width, height, lane) => {
+            const ends = { first: lanes[0]?.id === lane, last: lanes[lanes.length - 1]?.id === lane, tag: channel === 0 && lanes[0]?.id === lane };
             if (lane === TRACK_WAVE_LANE) {
                 if (deps.regionOff()) paintLoopOff(ctx, width, height); else paintLoop(ctx, width, height);
                 paintAnalysisWindow(ctx, width, height, row);
+                paintHeld(ctx, width, height, row, ends);
                 paintCursor(ctx, width, height, waveformCursorLineStyle(window.getComputedStyle(document.body).getPropertyValue('--text').trim()));
                 return;
             }
             const loopAlone = (): void => paintLoop(ctx, width, height, levelLoopOutside());
             if (spectrogram && box) deps.picture.paintFrame(ctx, width, height, box, spectrogram, deps.picture.frameWords(), loopAlone);
             else if (!boxed || !deps.banded()) loopAlone();
+            paintHeld(ctx, width, height, row, ends);
             paintCursor(ctx, width, height);
         });
         if (channel === 0 && row.id === deps.controls.row()) deps.controls.place(row, host, lanes);

@@ -851,6 +851,8 @@ DEFINITIONS: dict[str, Schema] = {
             "interval": {"type": "boolean"},
             # A recording's line drawn only while it is the one read.
             "quiet": {"type": "boolean"},
+            # A recording's: the line of its lane whose value at the same place a read says too (and the other way).
+            "beside": {"type": "string"},
         },
     },
     "FigureLane": {
@@ -1347,6 +1349,12 @@ DEFINITIONS: dict[str, Schema] = {
             "high": _NUMBER,
             # The two are the 95 % interval of the line's mean, not its recordings' lowest and highest.
             "interval": {"type": "boolean"},
+            # The value at the same place of the line it is read with (FigureLine ``beside``); absent with none there.
+            "beside": {
+                "type": "object",
+                "required": ["line", "value"],
+                "properties": {"line": {"type": "string"}, "value": _NUMBER},
+            },
         },
     },
     # ``point``: the one point read (never its neighbours: the arrow keys ask a step each time), with its line's

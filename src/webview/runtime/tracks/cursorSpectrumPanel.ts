@@ -6,11 +6,12 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { channelsForResult, formatClockTime } from '../../../shared/utils/format';
 import { frequencyText, secondsText, withMinus } from '../../../shared/utils/numberText';
-import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine, type HarmonicsClick } from '../../charts/cursorSpectrum';
+import { cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, heldLineId, heldLineOf, harmonicsAfterClick, type CursorHarmonics, type CursorSpectrumLine, type HarmonicsClick } from '../../charts/cursorSpectrum';
 import { markShown, type FigureInspection, type FigurePick } from '../../figure/index';
 import type { SettingsRange, TracksFigureDeps, TracksFigurePaint, TracksFigureScreen } from '../../screens/tracksFigure';
-import type { TrackId } from '../common/types';
+import type { CursorAnswers, TrackId } from '../common/types';
 import type { CursorAnswersKeeper } from './cursorAnswers';
+import type { HeldSpectrum } from './heldSpectrum';
 import { ShownSpectrumCursor } from './spectrumCommitHold';
 import type { TrackRecord, TrackStore } from './trackStore';
 
@@ -21,6 +22,16 @@ export interface CursorSpectrumPanelDeps {
     figure(deps: Pick<TracksFigureDeps, 'host' | 'readout' | 'empty' | 'ranged' | 'read' | 'drawn' | 'letGo' | 'picked' | 'banded' | 'guideLabel'>): TracksFigureScreen;
     trackStore: Pick<TrackStore, 'get' | 'require' | 'displayOrder' | 'globalSpan'>;
     answers: Pick<CursorAnswersKeeper, 'cursor' | 'localNorm' | 'ask' | 'heldAt' | 'onTheWay' | 'holding' | 'windowBand' | 'forget'>;
+    /** The line held at a time of its own, behind the cursor's (heldSpectrum.ts). */
+    held: Pick<HeldSpectrum, 'ask' | 'line' | 'hold' | 'clear' | 'any' | 'would' | 'forget'>;
+    /** The track the hold button is of: the chosen recording's, or the first on show. */
+    chosen(): TrackRecord | null;
+    /** A recording's name, as its row has it. */
+    titleOf(record: TrackRecord): string;
+    /** Says a line in the footer and to screen readers. */
+    say(text: string): void;
+    /** The rows are drawn again: the mark of the time held is on them. */
+    drawLanes(): void;
     playing(): boolean;
     /** The panel is not on the page now (the comparison is open): its header names the cursor. */
     hidden(): boolean;
@@ -44,10 +55,15 @@ export interface CursorSpectrumPanelDeps {
     keepPeakMarks(on: boolean): void;
 }
 
+/** The held line's width: over twice the cursor lines', so that it is told from them by more than its paler colour. */
+const HELD_WIDTH = 3;
+/** The recording's own colour, paler: over half of it goes through to the ground, in either theme. */
+const paler = (colour: string): string => (/^#[0-9a-f]{6}$/iu.test(colour) ? colour + '80' : colour);
+
 export type CursorSpectrumPanel = ReturnType<typeof createCursorSpectrumPanel>;
 
 export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
-    const { document, strings, trackStore, answers } = deps;
+    const { document, strings, trackStore, answers, held } = deps;
     /** The cursor spectrum's Figure, in the element it was made for (the results pane may be built again). */
     let made: { host: HTMLElement; screen: TracksFigureScreen } | null = null;
     /** The cursor spectrum's harmonic lines: the line clicked, the frequency they start from and the time (s) of the spectrum it was read on; none until a click. */
@@ -57,23 +73,34 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
     /** The cursor the picture is of, which its header names. */
     const shownCursor = new ShownSpectrumCursor();
     /** The cursor and the lines of the picture on its way, said beside the figure once it is on show. */
-    let toShow: { norm: number; lines: CursorSpectrumLine[] } | null = null;
+    let toShow: { norm: number; lines: CursorSpectrumLine[]; all: CursorSpectrumLine[] } | null = null;
 
     /** A cursor spectrum line's recording, by its id in the spec (charts/cursorSpectrum.ts). */
     function lineRecord(line: string) {
-        const of = cursorLineOf(line);
+        const of = heldLineOf(line) ?? cursorLineOf(line);
         const record = of ? trackStore.get(of.track as TrackId) : undefined;
         return of && record ? { record, channel: of.channel } : null;
     }
     const paint: TracksFigurePaint = {
-        name(line) { const of = lineRecord(line); return of ? deps.nameOf(of.record, of.channel) : line; },
-        colour(line) { const of = lineRecord(line); return of ? deps.colourOf(of.record) : '#7f7f7f'; },
+        name(line) {
+            const of = lineRecord(line);
+            if (!of) return line;
+            const name = deps.nameOf(of.record, of.channel);
+            return heldLineOf(line) ? fill(strings.heldLineName, { name, time: formatClockTime(secondsOf(line)) }) : name;
+        },
+        colour(line) { const of = lineRecord(line); return !of ? '#7f7f7f' : heldLineOf(line) ? paler(deps.colourOf(of.record)) : deps.colourOf(of.record); },
+        beside: (line, value) => (heldLineOf(line) ? fill(strings.heldBeside, { time: formatClockTime(secondsOf(line)), value }) : fill(strings.cursorBeside, { time: formatClockTime(shownSeconds()), value })),
+        apart(line) { const of = heldLineOf(line) && lineRecord(line); return of ? { width: HELD_WIDTH, ink: deps.colourOf(of.record) } : null; },
     };
 
     /** A place of the time cursor (its part of the tracks' whole span), in seconds. */
     const secondsAt = (norm: number): number => { const span = trackStore.globalSpan(); return span.startSec + norm * span.spanSec; };
     /** The time of the picture on show: while the last one is kept, its own. */
-    const shownSeconds = (): number => secondsAt(deps.hidden() ? answers.cursor() : shownCursor.at(answers.cursor()));
+    const shownNorm = (): number => (deps.hidden() ? answers.cursor() : shownCursor.at(answers.cursor()));
+    const shownSeconds = (): number => secondsAt(shownNorm());
+    /** The time a line is of: the held one's own, the picture's for the others. */
+    const secondsOf = (line: string): number => (heldLineOf(line) ? held.line()?.seconds : undefined) ?? shownSeconds();
+    const fill = (words: string, parts: Readonly<Record<string, string>>): string => words.replace(/\{(\w+)\}/gu, (whole, part: string) => parts[part] ?? whole);
 
     /** Whether the harmonic lines were taken from the spectrum of this time, as the header writes the two: times written alike are never called another time. */
     const takenAt = (of: { readonly seconds: number }, seconds: number): boolean => formatClockTime(of.seconds) === formatClockTime(seconds);
@@ -99,7 +126,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
                     ranged: deps.ranged,
                     read: deps.read,
                     drawn: () => { pictureArrived(); deps.drawn(); },
-                    letGo: keys => answers.forget(keys),
+                    letGo: keys => { answers.forget(keys); held.forget(keys); },
                     picked: pointClicked,
                     banded: x => deps.banded(x),
                     guideLabel: (_lane, guide) => harmonicGuideLabel(guide),
@@ -127,7 +154,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
             marks,
         };
         let after = harmonicsAfterClick(before, click);
-        if (before && !after && !takenAt(before, shownSeconds())) {
+        if (before && !after && !takenAt(before, secondsOf(before.line))) {
             // On their first line, but they are of another time: a peak of the spectrum shown is beside the click
             // (a steady tone has it at the same place), so they are taken from it anew, as the header's hint says.
             const anew = harmonicsAfterClick(null, click);
@@ -135,7 +162,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         }
         // A click that changes nothing (the plot's empty part) asks for no picture, and a double click has nothing to take back.
         if (after === before) return;
-        harmonics = after && { ...after, seconds: shownSeconds() };
+        harmonics = after && { ...after, seconds: secondsOf(after.line) };
         draw();
         return () => { harmonics = before; draw(); };
     }
@@ -168,9 +195,8 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         if (!shown || !text || !harmonics) return;
         const frequency = frequencyText(harmonics.at), time = formatClockTime(harmonics.seconds);
         const elsewhere = !takenAt(harmonics, secondsAt(cursor));
-        const fill = (words: string): string => words.replace('{frequency}', () => frequency).replace('{time}', () => time);
-        text.textContent = fill(elsewhere ? strings.harmonicsShownFrom : strings.harmonicsShown);
-        if (elsewhere) text.setAttribute('data-hint', fill(strings.hintHarmonicsFrom)); else text.removeAttribute('data-hint');
+        text.textContent = fill(elsewhere ? strings.harmonicsShownFrom : strings.harmonicsShown, { frequency, time });
+        if (elsewhere) text.setAttribute('data-hint', fill(strings.hintHarmonicsFrom, { frequency, time })); else text.removeAttribute('data-hint');
     }
     /** The cursor spectrum's peak marks on or off: off, its harmonic lines go too and a click starts none; the setting is kept. */
     function togglePeakMarks(): void {
@@ -216,6 +242,73 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         el.appendChild(item);
     }
 
+    /** The spec's lines of a track's kept answers; `idOf` names a channel's line. */
+    function linesOf(record: TrackRecord, kept: CursorAnswers, idOf: (track: string, channel: number) => string): CursorSpectrumLine[] {
+        const channels = channelsForResult(record.result);
+        // The answer names the whole recording's level extent of what the line is (the whole-file STFT's, or the band
+        // levels' across the recording): the level axis is of it, so it stays still as the cursor moves in every mode
+        // (#1060, #1062).
+        return kept.channels.flatMap(channel => (channel.key === undefined ? [] : [{
+            id: idOf(record.id, channel.channelIndex), key: channel.key, level: channel.level,
+            calibrated: channels[channel.channelIndex]?.measurement?.calibrationStatus === 'calibrated',
+            ...(channel.extent !== undefined ? { extent: channel.extent } : {}),
+        }]));
+    }
+    /**
+     * The hold button on the spectrum's bar, which names the recording it is of, and the held line's own entry in the
+     * header, which says its time and has the button that takes it off. Written on every drawing, only where they change.
+     */
+    function writeHeld(): void {
+        const line = held.line(), button = document.getElementById('spectrum-hold'), entry = document.getElementById('spectrum-held');
+        const record = deps.chosen(), would = record ? held.would(record, shownNorm()) : 'none';
+        if (button) {
+            const words = line ? strings.btnHoldAgain : strings.btnHold;
+            const [before, after = ''] = words.split('{name}'), name = record ? deps.titleOf(record) : '';
+            const key = JSON.stringify([words, name]);
+            if (button.getAttribute('data-says') !== key) {
+                button.setAttribute('data-says', key);
+                const named = document.createElement('span');
+                named.className = 'spectrum-hold-name';
+                named.textContent = name;
+                button.replaceChildren(before, named, after);
+            }
+            if (would === 'hold') button.removeAttribute('aria-disabled'); else button.setAttribute('aria-disabled', 'true');
+            button.setAttribute('data-hint', would === 'held' ? strings.hintHoldSame : would === 'none' ? strings.hintHoldNone : strings.hintHold);
+        }
+        if (!entry) return;
+        entry.hidden = !line;
+        const text = entry.querySelector<HTMLElement>('.spectrum-held-text'), swatch = entry.querySelector<HTMLElement>('.spectrum-held-swatch');
+        if (!line || !text || !swatch) return;
+        const says = fill(strings.heldLine, { name: deps.titleOf(line.record), time: formatClockTime(line.seconds) });
+        if (text.textContent !== says) text.textContent = says;
+        swatch.style.background = paler(deps.colourOf(line.record));
+    }
+    /** The hold button: the chosen recording's line at the time on show is held, in place of the one before. */
+    function holdLine(): void {
+        const record = deps.chosen(), at = shownNorm(), would = record ? held.would(record, at) : 'none';
+        if (!record || would !== 'hold' || !held.hold(record, at)) { deps.say(would === 'held' ? strings.hintHoldSame : strings.hintHoldNone); return; }
+        dropHeldHarmonics();
+        draw();
+        deps.drawLanes();
+        deps.say(fill(strings.heldSaid, { name: deps.titleOf(record), time: formatClockTime(held.line()?.seconds ?? secondsAt(at)) }));
+    }
+    /** The ✕ beside the held line's name. */
+    function releaseLine(): void {
+        if (!held.any()) return;
+        const hadFocus = document.activeElement?.closest('#spectrum-held') != null;
+        held.clear();
+        dropHeldHarmonics();
+        draw();
+        deps.drawLanes();
+        deps.say(strings.heldOff);
+        // ✕ hides itself with its line: keyboard focus goes to the button that holds one.
+        if (hadFocus) document.getElementById('spectrum-hold')?.focus();
+    }
+    /** Harmonic lines taken from the line held before are of a spectrum no longer on show. */
+    function dropHeldHarmonics(): void {
+        if (harmonics && heldLineOf(harmonics.line)) harmonics = null;
+    }
+
     /**
      * Shows the cursor spectrum: the lines of every shown track's channels at the cursor, in the rows' order
      * (charts/cursorSpectrum.ts), handed to the Figure. A track the cursor is outside of has no line.
@@ -231,6 +324,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
             return;
         }
         deps.fitHeight();
+        held.ask();
         const playing = deps.playing(), cursor = answers.cursor();
         const lines: CursorSpectrumLine[] = [];
         let pending = false;
@@ -241,39 +335,36 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
                 return;
             }
             answers.ask(record, cursor);
-            const held = answers.heldAt(record, cursor);
-            if (!held) {
+            const kept = answers.heldAt(record, cursor);
+            if (!kept) {
                 pending = pending || answers.onTheWay(record, cursor);
                 return;
             }
-            const channels = channelsForResult(record.result);
-            held.channels.forEach(function (channel) {
-                if (channel.key === undefined) return;
-                // The answer names the whole recording's level extent of what the line is (the whole-file STFT's, or
-                // the band levels' across the recording): the level axis is of it, so it stays still as the cursor
-                // moves in every mode (#1060, #1062).
-                lines.push({ id: cursorLineId(trackId, channel.channelIndex), key: channel.key, level: channel.level,
-                    calibrated: channels[channel.channelIndex]?.measurement?.calibrationStatus === 'calibrated',
-                    ...(channel.extent !== undefined ? { extent: channel.extent } : {}) });
-            });
+            lines.push(...linesOf(record, kept, cursorLineId));
         });
         if (pending && figure.shown() && (playing || answers.holding())) {
             // The last picture stays: its header keeps that picture's time (ShownSpectrumCursor).
             shownCursor.keep();
+            writeHeld();
             return;
         }
-        figure.show(cursorSpectrum(lines, harmonics, peakMarks, deps.listenBand()), paint, deps.settingsRange());
+        const heldLine = held.line(), behind = heldLine?.answer ? linesOf(heldLine.record, heldLine.answer, heldLineId) : [];
+        // (The harmonic lines' note is of any line on show; the legend is of the cursor's: the held one has its own entry.)
+        const all = [...lines, ...behind];
+        figure.show(cursorSpectrum(lines, harmonics, peakMarks, deps.listenBand(), behind), paint, deps.settingsRange());
         if (figure.inspect()?.mapped) {
             // The picture of these lines is on its way and the one before stays on show: the header's time, its words
             // on the harmonic lines and the legend stay that picture's until this one arrives (pictureArrived).
             shownCursor.keep();
-            toShow = { norm: cursor, lines };
+            toShow = { norm: cursor, lines, all };
+            writeHeld();
             return;
         }
         toShow = null;
         shownCursor.drawn(cursor);
-        writeHarmonicsHeader(lines, cursor);
+        writeHarmonicsHeader(all, cursor);
         writeLegend(lines);
+        writeHeld();
     }
     function pictureArrived() {
         if (!toShow) return;
@@ -284,7 +375,8 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         if (next.norm !== answers.cursor()) shownCursor.keep();
         writeLegend(next.lines);
         writeCursorTime();
-        writeHarmonicsHeader(next.lines, next.norm);
+        writeHarmonicsHeader(next.all, next.norm);
+        writeHeld();
     }
     function writeCursorTime() {
         const el = document.getElementById('spectrum-cursor-time');
@@ -322,7 +414,7 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
     }
 
     return {
-        screen, draw, writeCursorTime, zoomParts, togglePeakMarks, clearHarmonics,
+        screen, draw, writeCursorTime, writeHeld, holdLine, releaseLine, zoomParts, togglePeakMarks, clearHarmonics,
         /** The picture on show, as the tests and the snapshot read it; null before there is one. */
         inspect: (): FigureInspection | null => made?.screen.inspect() ?? null,
         peaksMarked: () => peakMarks,

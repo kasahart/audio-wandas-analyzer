@@ -39,6 +39,15 @@ export const trackHeader: ChartContract = {
             exception: { rule: 'R7', quote: 'クリックで決めるカーソル（カーソルスペクトルの時刻と解析窓）はこれとは別です。' },
         },
         {
+            id: 'track-header.held', value: 'label', what: '留めた線の時刻（見出し、名札、線の名前、もう一方の時刻のレベルの前）',
+            computedIn: ['writeHeld', 'holdLine', 'name', 'beside'].map(name => `src/webview/runtime/tracks/cursorSpectrumPanel.ts:${name}`).concat('src/webview/runtime/tracks/heldSpectrum.ts:span'),
+            from: 'input', trace: '線を留めたときのカーソルの位置（利用者の操作）に、トラックのずらしを足した時刻を m:ss.ss で書く。レベルは図のサービスの読み値。',
+            tests: [
+                t('src/test/heldSpectrum.test.ts', 'a place outside the recording holds nothing, and the mark is of the samples the line is of, on the timeline'),
+                t('src/test/uiSmoke/heldSpectrum.spec.ts', 'a line held stays behind the cursor\'s as the cursor goes on, both levels are read at one frequency, and its ✕ takes it off (R6, R7)'),
+            ],
+        },
+        {
             id: 'track-header.offset', value: 'label', what: 'トラックのずらし（+0.000s。重ねるでは録音の名前の後ろの −0.100 s）',
             computedIn: ['src/webview/runtime/tracks/trackRowsBox.ts:syncOffsets', 'src/webview/runtime/compare/trackStageMode.ts:named', 'src/webview/runtime/compare/trackStageMode.ts:offsetNote'],
             from: 'input', trace: '利用者が入れたずらし。',

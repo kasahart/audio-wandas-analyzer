@@ -47,6 +47,15 @@ export function cursorSpectrumStyles(): string {
         /* In a narrow pane the words give way; the ✕ and the readout stay whole. */
         .spectrum-harmonics-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .spectrum-harmonics .tb-btn { flex: none; }
+        /* The line held: its swatch as thick as the line, its name and time, its ✕. */
+        .spectrum-pane-header > .spectrum-held { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-ui); color: var(--text); }
+        .spectrum-pane-header > .spectrum-held[hidden] { display: none; }
+        .spectrum-held-swatch { flex: none; width: 14px; height: 3px; border-radius: 1px; }
+        .spectrum-held-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .spectrum-held .tb-btn { flex: none; }
+        #spectrum-hold { display: inline-flex; align-items: center; white-space: pre; max-width: 100%; }
+        #spectrum-hold[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+        .spectrum-hold-name { max-width: 16em; overflow: hidden; text-overflow: ellipsis; }
         /* A plain drag on a row places what is listened to; with the toolbar's Zoom armed it zooms (FigureOptions.picksRange). */
         /* The frame's controls beside it, in the row's box (frameControls.ts). */
         .frame-controls { position: absolute; z-index: 2; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); white-space: nowrap; }

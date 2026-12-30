@@ -14,6 +14,7 @@ import pytest
 
 from figures.answers import Answer, LevelIdentity
 from figures.service import FigureRequestError, FigureService
+from figures.spec import SpecError, parse_spec
 from figures.thinning import drawn_spread
 from services import combine_ops
 from tests.figure_stand_in import CombineOps
@@ -337,3 +338,30 @@ def test_a_spec_that_says_it_otherwise_is_refused(line: dict[str, Any]) -> None:
     rows = _conditions(XS)
     with pytest.raises(FigureRequestError):
         _draw(_figure(rows), _spec([[line]], ["a0"]))
+
+
+def test_a_line_read_beside_another_says_both_values_at_one_place_and_none_where_the_other_has_none() -> None:
+    now, then = _rows(50, 2, XS)
+    then[40] = np.nan
+    service = _figure({"now": now, "then": then})
+    lines = [{"id": "held", "of": {"key": "then"}, "beside": "cursor"}, {"id": "cursor", "of": {"key": "now"}}]
+    picture = _draw(service, _spec([lines], ["now", "then"]))
+
+    def read(line: str, key: str, at: int) -> dict[str, Any]:
+        name = {"lane": "lane0", "line": line, "key": key, "x": float(XS[at])}
+        return service.read({"figureId": "f", "pictureId": picture["pictureId"], "requestNumber": 1, "name": name})[
+            "point"
+        ]
+
+    held = read("held", "then", 1234)
+    assert (held["value"], held["beside"]) == (then[1234], {"line": "cursor", "value": now[1234]})
+    cursor = read("cursor", "now", 1234)
+    assert (cursor["value"], cursor["beside"]) == (now[1234], {"line": "held", "value": then[1234]})
+    assert "beside" not in read("cursor", "now", 40)
+
+
+@pytest.mark.parametrize("beside", ["held", "elsewhere", 3])
+def test_a_line_is_read_beside_another_key_line_of_its_lane_only(beside: object) -> None:
+    lines = [{"id": "held", "of": {"key": "a"}, "beside": beside}, {"id": "cursor", "of": {"key": "b"}}]
+    with pytest.raises(SpecError, match="beside"):
+        parse_spec(_spec([lines], ["a", "b"]))
