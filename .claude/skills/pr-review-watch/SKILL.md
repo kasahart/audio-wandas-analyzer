@@ -1,6 +1,6 @@
 ---
 name: pr-review-watch
-description: Use after opening or updating a pull request when the user asks Codex to watch for GitHub review comments, CI results, or requested changes for a bounded time window, periodically check the PR, address any actionable review feedback, reply in review threads, resolve handled threads, and stop after the requested no-new-review interval.
+description: Use after opening or updating a pull request when the user asks to watch it for GitHub review comments, CI results, or requested changes for a bounded time window, periodically check the PR, address any actionable review feedback, reply in review threads, resolve handled threads, and stop after the requested no-new-review interval.
 ---
 
 # pr-review-watch
@@ -40,7 +40,7 @@ At each polling interval:
 5. If no activity appears and all requested checks are complete, continue waiting until the quiet window expires.
 6. If the PR head SHA changes externally, reset the baseline to the new head and inspect the new diff before acting.
 
-Do not spin continuously. Use real waits between checks unless the user asks for a different cadence.
+Where the session can subscribe to pull request events, subscribe and end the turn instead of polling. Otherwise use real waits between checks.
 
 ## Handling Review Feedback
 
@@ -55,6 +55,7 @@ When review feedback appears:
 7. Reply with what changed and the validation run: inline feedback in its review thread, and top-level feedback in the PR conversation.
 8. Resolve only the threads that were actually handled.
 9. Reset the quiet-window timer after pushing/replying.
+10. Ask for the next review round, and read a cancelled CI job, as AGENTS.md §7 items 8 and 9 say.
 
 When available, use a dedicated review-comment workflow for thread-aware reads and a dedicated GitHub Actions workflow for failing checks. Otherwise use GitHub GraphQL for review-thread state and `gh` for Actions status and logs.
 

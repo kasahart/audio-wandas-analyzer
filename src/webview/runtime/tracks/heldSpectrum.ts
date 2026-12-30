@@ -46,15 +46,21 @@ export type HeldSpectrum = ReturnType<typeof createHeldSpectrum>;
 
 export function createHeldSpectrum(deps: HeldSpectrumDeps) {
     const { trackStore, answers } = deps;
-    /** `at`: the time in the recording's own length (0–1). */
-    let held: { readonly trackId: TrackId; readonly at: number } | null = null;
+    /** `at`: the time in the recording's own length (0–1); `length`: that length (s), as its analysis had it. */
+    let held: { readonly trackId: TrackId; readonly at: number; readonly length: number } | null = null;
     const failed = createFailureHold(deps.now, () => deps.redraw());
 
-    /** The track held; nothing is held any more once it is closed. */
+    /** The track held; nothing is held any more once it is closed, or its file, analysed anew, ends before the time held. */
     function heldRecord(): TrackRecord | null {
         const record = held && trackStore.get(held.trackId);
-        if (!record) held = null;
-        return record ?? null;
+        if (!held || !record) { held = null; return null; }
+        const { durationSeconds: length, error } = record.result;
+        if (!error && length > 0 && length !== held.length) {
+            // The file is longer or shorter now: the time stays, so its place in the length is another.
+            const at = held.at * held.length / length;
+            held = at < 1 ? { ...held, at, length } : null;
+        }
+        return held && record;
     }
     const answerOf = (record: TrackRecord): CursorAnswers | null => {
         const kept = record.heldAnswers.get();
@@ -113,7 +119,7 @@ export function createHeldSpectrum(deps: HeldSpectrumDeps) {
             const answer = answers.heldAt(record, cursorNorm);
             clear();
             // The line on show was computed at its answer's own place: the same is asked for again later.
-            held = { trackId: record.id, at: answer?.cursorNorm ?? at };
+            held = { trackId: record.id, at: answer?.cursorNorm ?? at, length: record.result.durationSeconds };
             if (answer) record.heldAnswers.set(answer);
             ask();
             return true;

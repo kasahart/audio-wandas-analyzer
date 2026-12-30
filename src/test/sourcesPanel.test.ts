@@ -81,6 +81,17 @@ test('one pressed folds a list over the figures once a double click is over, one
     over.panel.fold(false);
     await new Promise(resolve => setTimeout(resolve, 550));
     assert.equal(over.layout.sidebarCollapsed, false, rule);
+    // Another press in the list within the time (＋ takes one more in) keeps it open; a second click of a double click does not.
+    const click = (of: ReturnType<typeof mount>, detail: number): void => {
+        const { MouseEvent } = of.document.defaultView as unknown as { MouseEvent: typeof globalThis.MouseEvent };
+        for (const type of ['pointerdown', 'click']) of.sidebar.dispatchEvent(new MouseEvent(type, { bubbles: true, detail }));
+    };
+    const adding = mount({ beside: false }), twice = mount({ beside: false });
+    for (const { panel } of [adding, twice]) panel.fold(true);
+    click(adding, 1);
+    click(twice, 2);
+    await new Promise(resolve => setTimeout(resolve, 550));
+    assert.deepEqual([adding.layout.sidebarCollapsed, twice.layout.sidebarCollapsed], [false, true], 'Rule: the list stays while recordings are added with ＋ (docs/design-spec.md D02). Fix: the list\'s click in src/webview/runtime/entry/sourcesPanel.ts attach()');
     // Its question is not folded away as the first track comes.
     const asking = mount({ beside: false, folded: true, asksBase: () => true });
     asking.panel.offer();

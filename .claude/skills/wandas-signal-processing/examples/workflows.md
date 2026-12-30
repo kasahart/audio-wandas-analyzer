@@ -55,6 +55,8 @@ import wandas as wd
 import numpy as np
 
 sig = wd.read_wav("product_sound.wav")  # 44.1kHz 以上推奨
+# 心理音響指標は音圧 [Pa] を入力とする。factor は録音の値 1 が何 Pa かで、校正音の録音から求める（20.0 は例）
+sig = sig.with_calibration([wd.ChannelCalibration(factor=20.0, unit="Pa")] * sig.n_channels)
 
 # 時変指標（ChannelFrame として返る）
 loudness = sig.loudness_zwtv(field_type="free")
@@ -84,7 +86,7 @@ import wandas as wd
 
 signal = wd.read_wav("machine_run.wav")
 
-# A 重み付き dB(A) トレンド
+# A 重み付きレベルの変化（校正していないので、値は実効値 1 を 0 dB とする。振幅 1 の 1 kHz 正弦波は約 -3 dB。dB(A) として読むなら先に校正する）
 rms_aw = signal.rms_trend(
     frame_length=2048,
     hop_length=512,

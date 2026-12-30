@@ -13,9 +13,9 @@ description: Use when analyzing audio or vibration signals end-to-end, generatin
 
 1. **Wandas-first**: 全解析に wandas を使う。scipy/numpy の直接実装禁止。
 2. **Purpose-first**: 常に「調査目的（北極星）」を最初に確認・保持する。
-3. **Diagnostician-first**: 解析前に必ず Diagnostician サブエージェントを実行する。
+3. **Diagnose-first**: 解析の前に信号品質（クリッピング・DC・レベル）を確かめる。ファイルが少なければ自分で、多ければ下の Diagnostician のプロンプトでサブエージェントに任せる。
 4. **Synthesis-isolation**: Synthesis Agent には波形・配列・グラフを渡さない。渡すのは発見サマリー、数値の表、確かめ直しの表。
-5. **Notebook JSON**: `.ipynb` ファイルは下の組み立てスクリプトで JSON として書く（NotebookEdit ツールは存在しない）。
+5. **Notebook JSON**: `.ipynb` ファイルは下の組み立てスクリプトで JSON として書く（数値を `results/*.json` から差し込み、Notebook 全体を作り直せるようにするため。セルを手で編集しない）。
 6. **Numbers-from-file**: 報告に載せる数値は、解析コードが `results/*.json` に書いた値を、組み立てスクリプトが差し込む。画面の出力や発見の文章から手で写さない。結果として出た周波数・帯域・時刻・回数も数値に含む（自分で決めた設定値は除く）。
 7. **Check-claims**: 主な主張は、設定を 1 つ変えて計算し直し、残ったかを書く。主張ごとに「確かめた・一部だけ・まだ」を付ける。
 8. **Run-before-handover**: 渡す前に Notebook を最初のセルから最後のセルまで実行する。実行できなかったときは、そのことを報告の冒頭に書く。
@@ -25,8 +25,7 @@ description: Use when analyzing audio or vibration signals end-to-end, generatin
 固定テンプレートではなく、発見に基づいて調査を進める。
 
 ```
-固定フロー（旧）: 目的 → テンプレート → レポート
-適応型（新）:     目的 → 仮説 → 最小解析 → 発見 → 再仮説 → … → 統合
+目的 → 仮説 → 最小解析 → 発見 → 再仮説 → … → 統合
 ```
 
 ### ステップ
@@ -50,7 +49,7 @@ Step 4: 調査ラウンドループ
        1. この発見は仮説を支持／否定／拡張するか？
        2. 次に調べる価値があるか？
        3. 目的に対して十分な情報が集まったか？
-       → Yes → 次ラウンド or 完了
+       → 3 が Yes なら Step 5 へ。No で 2 が Yes なら次のラウンドへ。どちらも No なら、答えられない理由を書いて Step 5 へ
 
 Step 5: 確かめ直し（1回。Synthesis の前）
   ├─ 結論に載せる主張を書き出す（多くて 5 つ）
@@ -66,6 +65,7 @@ Step 7: Notebook 組み立てと実行
 ```
 
 ## サブエージェント構成
+ファイルや問いが複数あって独立に進められるときに分ける。1 つずつなら自分で行う。
 
 ```
 Orchestrator (このスキル)
@@ -88,7 +88,7 @@ FILES: {file_paths}
 タスク:
 1. 各ファイルを `wd.read_wav()` または `wd.read_csv()` で読み込む
 2. `sampling_rate`, `n_channels`, `duration`, `labels` を確認
-3. クリッピング検出: `np.max(np.abs(frame.data))` が最大値の 99% 超
+3. クリッピング検出（校正の前、読み込んだままのデータで見る）: `np.max(np.abs(frame.data))` が 1.0 の 99% 超（整数 PCM のフルスケールは 1.0。浮動小数点の WAV と、Pa などの物理量の CSV には決まった上限がないので、波形の頭が平らかで見る）
 4. DC オフセット: `np.mean(frame.data)` が有意に 0 から離れているか
 5. RMS と crest_factor で信号強度を確認
 
@@ -371,7 +371,7 @@ diff -r results results_in_text && rm -r results_in_text
 | 1 つの設定の結果だけで言い切る | 設定を 1 つ変えて計算し直し、印を付ける |
 | 未実行の Notebook を渡す | 最初から最後まで実行してから渡す |
 | 全解析を1ラウンドで実行 | 各ラウンドは1つの問いに集中する |
-| NotebookEdit ツールを使おうとする | 存在しない。組み立てスクリプトで .ipynb JSON を書く |
+| 組み立てたあとの Notebook のセルを直接直す | 次の組み立てで消え、数値も `results/*.json` とずれる。組み立てスクリプトを直して作り直す |
 | 収束前に終了 | Synthesis Agent の出力で「未解決の問い」が多い場合は追加ラウンドを検討 |
 
 ## Documentation Map

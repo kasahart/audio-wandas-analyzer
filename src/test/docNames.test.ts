@@ -14,7 +14,6 @@ const repoRoot = path.resolve(__dirname, '..', '..');
 /** A name a doc may give that is not in the repository, with why. An entry no doc gives any more fails the test. */
 const NOT_IN_REPOSITORY: ReadonlyArray<{ doc: string; name: string; why: string }> = [
     { doc: 'CLAUDE.md', name: '.claude/settings.local.json', why: 'each contributor\'s own file, gitignored' },
-    { doc: 'CLAUDE.md', name: 'TodoWrite', why: 'a Claude Code tool, not code of this repository' },
     { doc: 'python-backend/recipes/README.md', name: 'loudness_zwst', why: 'a wandas method' },
     { doc: 'docs/plot-contracts-guide.md', name: 'src/webview/runtime/myPane.ts', why: 'the guide\'s example of a new file' },
     { doc: 'docs/plot-contracts-guide.md', name: 'plotContracts.test.js', why: 'tsc\'s output of plotContracts.test.ts, under dist/' },
