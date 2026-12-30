@@ -14,7 +14,7 @@ const posted = (page: Page): Promise<Posted[]> => page.evaluate(() => (window as
 
 /** Two of the table's recordings as tracks, the first compared (slot 1; `role` false: none), each with an audio element that plays at once. */
 async function comparedTrack(page: Page, role = true): Promise<string> {
-    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { recipe, docked: true });
     const rows = page.locator('[data-entry-rows] tr.entry-row');
     const paths = [await rows.nth(0).getAttribute('data-file-path'), await rows.nth(2).getAttribute('data-file-path')] as string[];
@@ -250,7 +250,7 @@ test('in Compare, colour is the role\'s: a recording without one has its own col
 
 test('two channels of one file keep their slots through Compare and back to the table (#1139)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
-    await openEntry(page, scanned!, { recipe: JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) });
+    await openEntry(page, scanned!, { recipe: JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) });
     const screen = page.locator('#entry-screen'), slot = (index: number) => page.locator(`[data-entry-rows] tr.entry-row:has(.entry-badge.entry-slot-${index})`);
     await page.locator('[data-entry-table]').focus();
     const first = (await page.locator('[data-entry-rows] tr.is-focused').getAttribute('data-key'))!;

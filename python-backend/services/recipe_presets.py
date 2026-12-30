@@ -20,7 +20,7 @@ from typing import Any
 import wandas as wd
 from wandas.pipeline import RecipePlan
 
-from services.recipe_builder import ENTRY_HPF_HZ, RecipeSource, _stand_in, entry_scan_recipe
+from services.recipe_builder import RecipeSource, _stand_in, entry_scan_recipe
 
 TS_TARGET = Path(__file__).parents[2] / "src" / "shared" / "recipe" / "generated" / "recipePresets.ts"
 
@@ -31,12 +31,9 @@ OCTAVE_FMAX_HZ = 6300.0
 _SOURCE = RecipeSource(1, 16000.0)
 
 
-def _region(*, highpass: bool = True) -> wd.ChannelFrame:
-    """The stand-in, high-passed like the entry Recipe, then sliced to the region (the whole file until one is set)."""
-    signal = _stand_in(_SOURCE, 4096)
-    if highpass:
-        signal = signal.high_pass_filter(cutoff=ENTRY_HPF_HZ)
-    return signal.trim(start=0.0, end=None)
+def _region() -> wd.ChannelFrame:
+    """The stand-in sliced to the region (the whole file until one is set), as in the entry Recipe: no filter."""
+    return _stand_in(_SOURCE, 4096).trim(start=0.0, end=None)
 
 
 def _plan(frame: Any) -> dict[str, Any]:
@@ -49,8 +46,8 @@ PRESETS: dict[str, Callable[[], dict[str, Any]]] = {
     "octave": lambda: _plan(_region().a_weighting().noct_spectrum(fmin=OCTAVE_FMIN_HZ, fmax=OCTAVE_FMAX_HZ, n=3)),
     "spectrogram": lambda: _plan(_region().stft()),
     "level": lambda: _plan(_region().a_weighting().rms_trend(dB=True)),
-    "loudness": lambda: _plan(_region(highpass=False).loudness_zwtv()),
-    "roughness": lambda: _plan(_region(highpass=False).roughness_dw()),
+    "loudness": lambda: _plan(_region().loudness_zwtv()),
+    "roughness": lambda: _plan(_region().roughness_dw()),
 }
 
 

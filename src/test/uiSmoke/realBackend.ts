@@ -184,11 +184,11 @@ export async function bridgeComparison(page: Page, backend: RealBackend, entryRe
  * (extension/summaryHost.ts) over `backend`, for the folder and files given. `asked` lists the backend commands it
  * sent; `stop` ends it (and stops an update still running).
  */
-export function bridgeSummary(page: Page, backend: RealBackend, of: { folder: string; files: string[]; storage: string; words: { noFolder: string; noStorage: string }; relist?: () => void }): { asked: SummaryCommand[]; stop(): Promise<void> } {
+export function bridgeSummary(page: Page, backend: RealBackend, of: { folder: string; files: string[]; storage: string; words: { noFolder: string; noStorage: string }; relist?: () => void; calibration?: (file: string) => unknown }): { asked: SummaryCommand[]; stop(): Promise<void> } {
     const asked: SummaryCommand[] = [];
     const host = new SummaryHost({
         backend: { summary: ((command: SummaryCommand, payload: Record<string, unknown>) => { asked.push(command); return backend.request({ cmd: command, ...payload }); }) as never },
-        folder: () => of.folder, files: () => of.files, readHead: async (filePath, length) => new Uint8Array(await readFile(filePath)).subarray(0, length), relist: async () => of.relist?.(), storage: async () => of.storage, calibration: () => undefined, words: () => of.words,
+        folder: () => of.folder, files: () => of.files, readHead: async (filePath, length) => new Uint8Array(await readFile(filePath)).subarray(0, length), relist: async () => of.relist?.(), storage: async () => of.storage, calibration: file => of.calibration?.(file) as never, words: () => of.words,
     });
     let seen = 0;
     let stopped = false;

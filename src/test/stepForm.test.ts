@@ -11,7 +11,7 @@ import type { StepBarState } from '../webview/runtime/steps/stepBarModel';
 import { paramWords } from '../webview/runtime/steps/stepLabels';
 import { checkStepForm, regionFormDraft, regionLength, stepFormDraft, stepFormHtml, stepFormKey } from '../webview/runtime/steps/stepForm';
 
-const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 const strings = getStrings('en');
 const state: StepBarState = { recipe: entry, sampleRate: 16000 };
 

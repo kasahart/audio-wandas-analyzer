@@ -159,6 +159,13 @@ class Trend(TypedDict):
     examples: list[TrendExample]
 
 
+def weightings_shown(unit: str, calibrated: bool) -> list[str]:
+    """The frequency weightings a line is drawn for. A-weighting follows the ear's sensitivity to sound, so of a
+    calibrated recording it is only of a sound pressure (Pa); without a calibration the quantity is not known, and it
+    stays (#1411). The table keeps every weighting, so a calibration entered later needs no recording read again."""
+    return [name for name in DEFAULT_DEFINITION["levels"] if name != "A" or not calibrated or unit == "Pa"]
+
+
 def _text(seconds: float) -> str:
     return str(np.datetime64(int(seconds), "s")).replace("T", " ")
 
@@ -448,7 +455,7 @@ def trend(
         if image is not None and xs.size >= SPREAD_MIN:
             shown["spread"] = _spread(image, xs, [names[at] for at in order.tolist()], image_key)
         answer["images"].append(shown)
-        for name in weightings:
+        for name in weightings_shown(unit, calibrated):
             key = answer_key(
                 "summary-trend", definition_key(DEFAULT_DEFINITION), channel, name, unit, ref, label, signature
             )

@@ -39,7 +39,7 @@ def _table(tmp_path: Path, *names: str) -> str:
     return index_path
 
 
-def _profile(file: Path) -> dict[str, object]:
+def _profile(file: Path, unit: str = "Pa", reference: float = 2e-5) -> dict[str, object]:
     label = summarize(file, 0, DEFAULT_DEFINITION)["labels"][0]
     channel = {
         "channelIndex": 0,
@@ -47,8 +47,8 @@ def _profile(file: Path) -> dict[str, object]:
         "status": "calibrated",
         "source": "manual",
         "factor": 20.0,
-        "unit": "Pa",
-        "referenceValue": 2e-5,
+        "unit": unit,
+        "referenceValue": reference,
         "sourceContentId": file_content_id(file),
     }
     return {"schemaVersion": 1, "channels": [channel]}
@@ -101,6 +101,38 @@ def test_calibrated_and_uncalibrated_recordings_are_lines_of_their_own(tmp_path:
     assert (made["sourceChanged"], made["invalid"]) == (1, 0)
     # Another set of calibrations is another line: a figure never draws the old one under the new key.
     assert {line["key"] for line in trend(index_path, {})["lines"]}.isdisjoint(line["key"] for line in made["lines"])
+
+
+def test_the_a_weighted_level_is_drawn_of_a_sound_pressure_and_without_a_calibration_only(tmp_path: Path) -> None:
+    names = [f"m_2026030{day}.wav" for day in range(1, 9)]
+    for name in names:
+        _write(tmp_path / name)
+    index_path = _table(tmp_path, *names)
+    sound = {name: _profile(tmp_path / name) for name in names[:2]}
+    vibration = {name: _profile(tmp_path / name, "m/s²", 1.0) for name in names[2:4]}
+    voltage = {name: _profile(tmp_path / name, "V", 1.0) for name in names[4:6]}
+
+    def drawn(calibrations: dict[str, Any], files: list[str]) -> list[tuple[str, str]]:
+        made = trend(index_path, calibrations, files)
+        assert first_violation(DEFINITIONS["SummaryTrendResult"], made) is None
+        assert all("key" in line and line["count"] == 2 for line in made["lines"])
+        # The band levels are of no weighting: an image of every kind stays.
+        assert {image["unit"] for image in made["images"]} == {line["unit"] for line in made["lines"]}
+        return [(line["unit"] if line["calibrated"] else "as read", line["weighting"]) for line in made["lines"]]
+
+    rule = (
+        "Rule: the A-weighted level is of sound (Pa) or of a recording without a calibration (see docs/display-rules/"
+        "R04.md). Fix: weightings_shown in python-backend/services/summary_trend.py"
+    )
+    assert drawn(sound, names[:2]) == [("Pa", "A"), ("Pa", "Z")], rule
+    assert drawn(vibration, names[2:4]) == [("m/s²", "Z")], rule
+    assert drawn(voltage, names[4:6]) == [("V", "Z")], rule
+    assert drawn({}, names[6:]) == [("as read", "A"), ("as read", "Z")], rule
+    # A folder with all of them: each kind has the lines it has alone, whatever else is there.
+    everything = drawn({**sound, **vibration, **voltage}, names)
+    assert sorted(everything) == sorted(
+        [("as read", "A"), ("as read", "Z"), ("Pa", "A"), ("Pa", "Z"), ("m/s²", "Z"), ("V", "Z")]
+    ), rule
 
 
 def test_failed_untimed_and_silent_recordings_are_counted_not_drawn(tmp_path: Path) -> None:

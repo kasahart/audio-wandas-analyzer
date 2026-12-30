@@ -158,7 +158,6 @@ def test_entry_scan_recipe_file_is_the_generated_recipe() -> None:
     path = Path(__file__).parent / "recipes" / "entry-scan.recipe.json"
     assert json.loads(path.read_text()) == entry_scan_recipe()
     assert [operation for operation, _ in _operations(entry_scan_recipe())] == [
-        "wandas.audio.highpass_filter",
         "wandas.frame.time_slice",
         "wandas.audio.welch",
     ]

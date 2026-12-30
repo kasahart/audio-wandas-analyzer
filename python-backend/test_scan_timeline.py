@@ -29,7 +29,9 @@ from transport.protocol_schema import result_violation
 RATE = 48000
 LATE = 4800
 HALF_DB = 20 * np.log10(0.5)
-ENTRY = json.loads((Path(__file__).parent / "recipes" / "entry-scan.recipe.json").read_text())
+ENTRY = json.loads(
+    (Path(__file__).parents[1] / "src" / "test" / "fixtures" / "filteredSpectrum.recipe.json").read_text()
+)
 
 
 def _node(operation: str, version: int, node_id: str = "node-9", given: str = "node-1", **params: object) -> dict:

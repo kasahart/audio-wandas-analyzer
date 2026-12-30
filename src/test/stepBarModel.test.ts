@@ -7,7 +7,7 @@ import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { INPUT_FRAME } from '../shared/recipe/recipeCatalog';
 import { currentStepId, earlierPlaces, frameAfter, lastRunningStep, orderedSteps, removable, shownStep, startValues, stepFlow, type StepBarState } from '../webview/runtime/steps/stepBarModel';
 
-const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as RecipeDocument;
+const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
 const state: StepBarState = { recipe: entry, sampleRate: 16000 };
 
 test('the flow splits the chain at its time signal: the Recipe\'s steps only, no step of the app\'s beside them', () => {

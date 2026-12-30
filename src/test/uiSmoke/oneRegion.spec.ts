@@ -17,7 +17,7 @@ test.beforeAll(() => { scanned = entry100Results(); });
 
 type Posted = { type: string; requestId?: string; filePaths?: string[]; region?: { start: number; end: number }; fileRegions?: unknown[] };
 const posted = (page: Page): Promise<Posted[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Posted[] }).__uiSmokePostedMessages);
-const recipeFile = (): { nodes: Array<{ operation: string; params: { entries: Array<[string, unknown]> } }> } => JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as never;
+const recipeFile = (): { nodes: Array<{ operation: string; params: { entries: Array<[string, unknown]> } }> } => JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as never;
 const act = (page: Page, actions: unknown[]): Promise<void> => page.evaluate(list => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actions: list } })); }, actions);
 /** The frame placed on the tracks, 0–2 s in all. */
 const frame = (page: Page, start: number, end: number): Promise<void> => act(page, [{ action: 'set-loop-region', payload: { start: start / 2, end: end / 2 } }]);
@@ -303,14 +303,14 @@ test('Compare\'s recipe menu saves the steps on the bar, and the file opened aga
     // (The compared rows are channel 1 of recordings of two: the file, as the folder's, names that channel first.)
     await expect(chips).toHaveText([steps[0], 'get_channel', ...steps.slice(1)]);
     // A step that is off is not in the file (wandas has none), and the page says which.
-    await pressStepTool(chips.filter({ hasText: STR.stepHighpass }), 'step-bypass');
+    await pressStepTool(chips.filter({ hasText: STR.stepAWeighting }), 'step-bypass');
     await bar(page).locator('[data-action="step-preset-open"]').click();
     await save.click();
     await expect.poll(async () => (await files()).length).toBe(2);
     const [, second] = await files();
-    expect(second.text).not.toContain('highpass_filter');
+    expect(second.text).not.toContain('a_weighting');
     await expect(page.locator('body'), 'Rule: a step left out of a saved Recipe is said (#1150). Fix: saveRecipe in comparisonReport.ts')
-        .toContainText(STR.stepsSavedWithout.replace('{name}', file.name).replace('{steps}', 'HPF 20 Hz'));
+        .toContainText(STR.stepsSavedWithout.replace('{name}', file.name).replace('{steps}', STR.stepAWeighting));
     await regionIs(page, 0.5, 1);
 });
 

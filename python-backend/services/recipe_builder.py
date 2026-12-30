@@ -16,8 +16,6 @@ import numpy as np
 import wandas as wd
 from wandas.pipeline import RecipePlan
 
-ENTRY_HPF_HZ = 20.0
-
 
 class RecipeSource(NamedTuple):
     """One file the Recipe reads: what its stand-in must look like."""
@@ -42,20 +40,16 @@ def spectrum_recipe(
     hop_length: int | None = None,
     window: str | None = None,
     bands: tuple[Sequence[float], int] | None = None,
-    hpf_hz: float | None = None,
     trim: tuple[float, float | None] | None = None,
 ) -> dict[str, Any]:
     """Every channel's Welch spectrum, or its octave band levels when ``bands`` (centres, bands per octave) are given.
 
-    ``hpf_hz`` high-passes the signal first and ``trim`` (seconds, end ``None`` = to the end) slices it
-    next, which is where ``scan`` cuts the Recipe to take its region. Unset Welch settings stay at
-    wandas' defaults.
+    ``trim`` (seconds, end ``None`` = to the end) slices the signal first, which is where ``scan`` cuts
+    the Recipe to take its region. Unset Welch settings stay at wandas' defaults.
     """
     # wandas refuses a signal shorter than the window as the step is added, so what is left after the slice holds it.
     before = math.ceil(trim[0] * source.sampling_rate) if trim is not None else 0
     signal = _stand_in(source, before + 2 * n_fft)
-    if hpf_hz is not None:
-        signal = signal.high_pass_filter(cutoff=hpf_hz)
     if trim is not None:
         signal = signal.trim(start=trim[0], end=trim[1])
     if bands:
@@ -79,8 +73,8 @@ def entry_scan_recipe() -> dict[str, Any]:
     """
     from frames.analysis_spec import WELCH_N_FFT
 
-    # The entry table's only filtering: drops DC and rumble below the audible range.
-    return spectrum_recipe(RecipeSource(1, 16000.0), n_fft=WELCH_N_FFT, hpf_hz=ENTRY_HPF_HZ, trim=(0.0, None))
+    # No filter: what was recorded is what is shown first, whatever its frequency.
+    return spectrum_recipe(RecipeSource(1, 16000.0), n_fft=WELCH_N_FFT, trim=(0.0, None))
 
 
 def transfer_recipe(

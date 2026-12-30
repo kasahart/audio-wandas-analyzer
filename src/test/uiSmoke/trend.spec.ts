@@ -1,4 +1,5 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
@@ -79,6 +80,45 @@ test('recordings that failed are named with why under the trend\'s notes (#1243)
         await expect(line).toBeVisible();
         await expect(line).toHaveText(/^m_20260302\.wav: .{5,}/u);
         await stopFigures();
+    } finally { rmSync(own, { recursive: true, force: true }); }
+});
+
+test('recordings calibrated as a vibration have no A-weighted lane; beside uncalibrated ones, only those have it (#1411)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(120_000);
+    const own = mkdtempSync(path.join(os.tmpdir(), 'awa-trend-vibration-'));
+    try {
+        const names = ['m_20260301.wav', 'm_20260302.wav', 'm_20260303.wav', 'm_20260304.wav'];
+        names.forEach((name, index) => writeFileSync(path.join(own, name), wav(0.1 * (index + 1))));
+        const paths = names.map(name => path.join(own, name));
+        const channel = (channelIndex: number) => ({ channelIndex, expectedLabel: `ch${channelIndex}`, status: 'calibrated', source: 'manual', factor: 10, unit: 'm/s²', referenceValue: 1 });
+        const vibration = (file: string) => ({ schemaVersion: 1, channels: [0, 1].map(index => ({ ...channel(index), sourceContentId: `sha256:${createHash('sha256').update(readFileSync(file)).digest('hex')}` })) });
+        let calibrated = paths;
+        await openEntry(page, paths.map(filePath => ({ filePath, result: { ok: true, input: { channels: [{}, {}], durationS: 1, fs: RATE } } })), { language: 'en' });
+        const stopFigures = await bridgeComparison(page, backend!, {});
+        const storage = path.join(own, '.storage');
+        mkdirSync(storage);
+        const summary = bridgeSummary(page, backend!, { folder: own, files: paths, storage, words: { noFolder: STR.summaryNoFolder, noStorage: STR.summaryNoStorage }, calibration: file => (calibrated.includes(file) ? vibration(file) : undefined) });
+        await pressInMenu(viewSwitch(page, 'trend'));
+        await page.locator('[data-action="trend-update"]').click();
+        /** The names of the levels' axes, top to bottom (the band images, a lane a channel and unit, stand under them). */
+        const levels = async (lanes: number): Promise<string[]> => {
+            await expect.poll(async () => (await page.locator(FIGURE).count()) && !(await seen(page)).waiting ? (await seen(page)).lanes.length : 0, { timeout: 60_000 }).toBe(lanes);
+            return (await seen(page)).lanes.filter(lane => lane.lines.length).map(lane => `${JSON.parse(lane.id)[0]} ${lane.axisNames.y}`);
+        };
+        const rule = 'Rule: the A-weighted level is of sound or of a recording without a calibration (docs/display-rules/R04.md). Fix: weightings_shown in python-backend/services/summary_trend.py';
+        const vibrationOnly = await levels(3);
+        expect(vibrationOnly, rule).toEqual([expect.stringMatching(/^Z .*m\/s²/u)]);
+        if (process.env.AWA_SHOT_DIR) await page.screenshot({ path: path.join(process.env.AWA_SHOT_DIR, 'trend-vibration.png') });
+
+        // Two of them without their calibration: those have both levels, the vibration still one.
+        calibrated = paths.slice(2);
+        await page.evaluate(filePath => window.postMessage({ type: 'entry-calibration-changed', filePath }, '*'), paths[0]);
+        const mixed = await levels(7);
+        expect(mixed.map(name => name[0]).sort(), rule).toEqual(['A', 'Z', 'Z']);
+        expect(mixed.filter(name => name.startsWith('A')), rule).toEqual([expect.stringContaining('dBFS')]);
+        await summary.stop();
+        expect(await stopFigures()).toEqual([]);
     } finally { rmSync(own, { recursive: true, force: true }); }
 });
 
