@@ -26,9 +26,9 @@ const KEY_SETTLE_MS = 150;
 export function createEntryCompared(deps: EntryComparedDeps) {
     const { comparison } = deps, { slots } = comparison;
     let settling: { timer: ReturnType<typeof setTimeout>; run(): void } | null = null;
-    /** Going through recordings, each takes the place of the one before: the place, the one there at the start, the last, and whether the keys only came to rest on that. */
     /** What was compared before rows were taken out of the list and after it, to be taken back. */
     let handed: { before: Slots; compared: number; after: string } | null = null;
+    /** Going through recordings, each takes the place of the one before: the place, the one there at the start, the last, and whether the keys only came to rest on that. */
     let passing: { slot: number; from: string | null; last: string; byKeys: boolean } | null = null;
     /**
      * New slots, kept for the next session; with `follow`, the tracks follow them: a slotted file is shown, a file
@@ -72,7 +72,8 @@ export function createEntryCompared(deps: EntryComparedDeps) {
      */
     function put(slot: number, key: string | null, follow: boolean): void {
         const next = [...withSlot(slots(), slot, key)], from = passing;
-        if (key && slot >= 0 && from?.from && from.last === key && from.slot !== slot && slots()[from.slot] === key && !next.includes(from.from)) next[from.slot] = from.from;
+        // (A role given at the figure (`follow` false) moves that recording alone: its tracks are left as they are.)
+        if (follow && key && slot >= 0 && from?.from && from.last === key && from.slot !== slot && slots()[from.slot] === key && !next.includes(from.from)) next[from.slot] = from.from;
         passing = null;
         set(next, follow, follow && next[slot] ? slot : 0);
     }
