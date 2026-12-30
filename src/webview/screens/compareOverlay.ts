@@ -303,7 +303,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         if (path === undefined) return line.id === OVERLAY_LINE.base ? paint.baseName(null) : undefined;
         return drawn > NAMED_MOST && recordings.others.includes(path) ? undefined : paint.beside(path);
     };
-    const styleOfLine = (line: FigureLineName): { colour: string; width: number } => {
+    const styleOfLine = (line: FigureLineName): { colour: string; width: number; ink?: string } => {
         if (!paint) return { colour: '#7f7f7f', width: 1.25 };
         if (line.id === OVERLAY_LINE.delta) return paint.style(null, 'delta');
         if (line.id === OVERLAY_LINE.base) return paint.style(null, 'base');
@@ -315,9 +315,9 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             return { colour: faded(own.colour, event.out ? 0.25 : 0.85), width: Math.min(own.width, 1.2) };
         }
         if (isMember(line.id)) {
-            // (Drawn only while read, in the band alone: at full strength then. Beside the others: under the group's line.)
+            // (Fainter than the group's own line, read or not: the two are of one colour.)
             const own = paint.style(path, 'member');
-            return recordings.spread === 'band' ? own : { ...own, colour: faded(own.colour, 0.55) };
+            return { ...own, colour: faded(own.colour, 0.55), ink: own.colour };
         }
         if (isBaseLine(line.id)) return paint.style(path, 'base');
         return paint.style(path, line.id === OVERLAY_LINE.compare(1) ? 'compare1' : line.id.startsWith('compare') ? 'compare' : 'other');

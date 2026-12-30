@@ -272,7 +272,7 @@ export interface FigureTypedAxis { lane: string; axis: 'x' | 'y' | 'colour' }
 export type FigureHintPlace = 'plot' | 'axis' | 'colour';
 
 /** How a line is drawn: `dash` (lengths on and off, CSS px) breaks it; none is a whole line. */
-export interface FigureLineStyle { colour: string; width: number; dash?: readonly number[] }
+export interface FigureLineStyle { colour: string; width: number; dash?: readonly number[]; /** What the readout is written in and its mark drawn in, where the line itself is too faint for words. */ ink?: string }
 
 export interface FigureOptions {
     document: Document;
@@ -540,7 +540,7 @@ export interface FigureInspection {
         /** `bars`: a line of bands as drawn, a bar a point from its band's left edge to its right one (px) at its value's place; absent on any other line. */
         /** `under`: the stretches (px, left to right) where the line's kept points are drawn under it (lineUnder); absent where none are. */
         /** `marks`: the points marked with a dot (pointMarks), as placed; absent without the option. */
-        lines: Array<{ id: string; colour: string; width: number; dash?: readonly number[]; under?: Array<[number, number]>; marks?: Array<[number, number]>; points: Array<[number, number] | null>; bars?: Array<[number, number, number] | null>; spread?: SpreadOutlines }>;
+        lines: Array<{ id: string; colour: string; width: number; dash?: readonly number[]; ink?: string; under?: Array<[number, number]>; marks?: Array<[number, number]>; points: Array<[number, number] | null>; bars?: Array<[number, number, number] | null>; spread?: SpreadOutlines }>;
         /**
          * An image lane's picture as drawn: how many cells, the colour axis (its confirmed ends, its name, its ticks
          * beside the colour bar) and the px its outer cell edges fall at. Absent on a lane of lines.
@@ -801,7 +801,7 @@ function paintWaiting(ctx: CanvasRenderingContext2D, frame: { left: number; top:
     ctx.fillText(words, left + 8, frame.top + 4 + PLATE_PX / 2, wide - 16);
     ctx.restore();
 }
-/** The lines at a lane's ticks, under its lines: faint, so no line of the data is mistaken for one. */
+/** The lines at a lane's ticks: faint, so no line of the data is mistaken for one. */
 const GRID_COLOUR = 'rgba(255, 255, 255, 0.08)';
 /** The same on a light ground, and over a level image in the light theme's palette, whose quiet end is pale. */
 const GRID_COLOUR_LIGHT = 'rgba(26, 16, 35, 0.1)';
@@ -1806,7 +1806,7 @@ export function createFigure(options: FigureOptions): Figure {
         // In the colour of the line read, as every plot's readout row (R7): a role's line on a distribution too.
         const readLane = seen.mark ? seen.lanes.find(lane => lane.id === seen.mark?.lane) : undefined;
         const readMark = readLane?.bins?.marks.find(mark => mark.id === seen.mark?.line);
-        if (ownReadout) readout.style.color = readMark ? markColour(readMark) : readLane?.lines.find(line => line.id === seen.mark?.line)?.colour ?? '';
+        if (ownReadout) readout.style.color = readMark ? markColour(readMark) : readLane?.lines.filter(line => line.id === seen.mark?.line).map(line => line.ink ?? line.colour)[0] ?? '';
         if (options.headlineHost) options.headlineHost.textContent = seen.headline;
         canvas.dataset.figureGeneration = String(generation);
         canvas.dataset.figureWaiting = seen.waiting ? 'true' : 'false';
@@ -2119,7 +2119,7 @@ export function createFigure(options: FigureOptions): Figure {
                 ctx.setLineDash([3, 3]);
                 const onImage = !!seen.lanes.find(lane => lane.id === seen.mark?.lane)?.image;
                 strokeMark(ctx, onImage, onImage ? null : 'rgba(255,255,255,0.7)', () => { ctx.moveTo(px, cross.top); ctx.lineTo(px, cross.bottom); });
-                strokeMark(ctx, onImage, onImage ? null : readLine?.colour ?? 'rgba(255,255,255,0.7)', () => { ctx.moveTo(cross.left, py); ctx.lineTo(cross.right, py); });
+                strokeMark(ctx, onImage, onImage ? null : readLine?.ink ?? readLine?.colour ?? 'rgba(255,255,255,0.7)', () => { ctx.moveTo(cross.left, py); ctx.lineTo(cross.right, py); });
                 ctx.restore();
             }
             ctx.fillStyle = '#ffffff';

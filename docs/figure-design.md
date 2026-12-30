@@ -282,7 +282,7 @@ Figure が受け持つことと、受け持たないことを分けます。
 ```
 draw(図の宣言, 指定範囲, 幅と高さ)
   figures/members.py   載せるものを決めて数える       … ア  入力: 答えの量・単位・基準・軸
-  1 層目の演算         median(使う録音の答え), delta(比較, 中央値)   … wandas と、wandas にまだ無い演算（services/combine_ops.py）
+  1 層目の演算         median(使う録音の答え), delta(比較, 中央値), mean, extremes, mean_difference_interval   … wandas と、wandas にまだ無い演算（services/combine_ops.py）
   figures/ranges.py    確定範囲                       … イ  入力: 答え
   figures/thinning.py  描く用の点（Drawn 型）         … ウ  入力: 答え、確定範囲、幅
   figures/headline.py  見出しに出す点を選ぶ           … オ  入力: 答え、確定範囲
