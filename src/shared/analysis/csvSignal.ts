@@ -129,6 +129,19 @@ function firstRow(rows: readonly string[][], run: number): number {
     }
     return start;
 }
+/** Where the numbers begin where files are joined into one: below the first names, not the last (_joined of csv_source.py). */
+function joinedRow(rows: readonly string[][], start: number): number {
+    const step = (at: number): number | null => (isNumber(rows[at][0]) && isNumber(rows[at + 1][0]) ? Number(rows[at + 1][0]) - Number(rows[at][0]) : null);
+    const isLine = (at: number): boolean => at < rows.length && rows[at].length === rows[start].length && isTime(rows[at][0]);
+    for (let at = 1; at < start && start < rows.length; at++) {
+        if (!isLine(at)) continue;
+        if (rows[at - 1].length === rows[start - 1].length && rows[at - 1].every((cell, column) => cell === rows[start - 1][column])) return at;
+        if (!isLine(at + 1) || !isLine(start + 1) || ![rows[at], rows[at + 1]].every(isRow)) continue;
+        const one = step(at), other = step(start);
+        if (one === other || (one && other && Math.abs(one - other) <= 0.01 * Math.abs(other))) return at;
+    }
+    return start;
+}
 /** Where the numbers begin, and how many of their rows have nothing but numbers: _layout of csv_source.py. */
 function numbersOf(rows: readonly string[][]): { first: number; whole: number } {
     const isLine = (row: readonly string[] | undefined): boolean => row !== undefined && row.length > 1 && isTime(row[0]);
@@ -142,12 +155,7 @@ function numbersOf(rows: readonly string[][]): { first: number; whole: number } 
         }
         at = end;
     }
-    if (size) first = firstRow(rows, first);
-    // The same names twice, each above numbers, as in files joined into one: the recording begins below the first.
-    const isNames = (row: readonly string[]): boolean => row.length === rows[first - 1].length && row.every((cell, at) => cell === rows[first - 1][at]);
-    const isJoined = (row: readonly string[], at: number): boolean => at > 0 && at < first && row.length === rows[first].length && isTime(row[0]) && isNames(rows[at - 1]);
-    const joined = rows.findIndex(isJoined);
-    return { first: joined < 0 ? first : joined, whole };
+    return { first: size ? joinedRow(rows, firstRow(rows, first)) : first, whole };
 }
 
 /** `whole`: these bytes are all of the file; else its last line may be cut and is left out. */

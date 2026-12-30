@@ -144,12 +144,30 @@ def _layout(text: str) -> tuple[str, int, list[tuple[int, list[str]]]]:
             at += count
         found.append((whole, size, mark, _first_row([cells for _, cells in rows], start) if size else 1, rows))
     _, _, mark, start, rows = max(found, key=lambda one: one[:2])
-    # The same names twice, each above numbers, as in files joined into one: the recording begins below the first.
-    for at in range(1, start if start < len(rows) else 0):
-        time = rows[at][1][0]
-        if rows[at - 1][1] == rows[start - 1][1] and len(rows[at][1]) == len(rows[start][1]) and _is_time(time):
-            return mark, at, rows
-    return mark, start, rows
+    return mark, _joined([cells for _, cells in rows], start), rows
+
+
+def _joined(rows: list[list[str]], start: int) -> int:
+    """Where the numbers begin where files are joined into one: below the first names, not the last. Numbers further up
+    are a recording too, not a table, below the same names or with the same time between two rows."""
+
+    def step(at: int) -> float | None:
+        time, after = rows[at][0], rows[at + 1][0]
+        return float(after) - float(time) if _is_number(time) and _is_number(after) else None
+
+    def is_line(at: int) -> bool:
+        return at < len(rows) and len(rows[at]) == len(rows[start]) and _is_time(rows[at][0])
+
+    for at in range(1, start) if start < len(rows) else ():
+        if not is_line(at):
+            continue
+        if rows[at - 1] == rows[start - 1]:
+            return at
+        if is_line(at + 1) and is_line(start + 1) and all(map(_is_sample, rows[at][1:] + rows[at + 1][1:])):
+            one, other = step(at), step(start)
+            if one == other or (one and other and abs(one - other) <= 0.01 * abs(other)):
+                return at
+    return start
 
 
 def _names_a_time(cell: str) -> bool:
