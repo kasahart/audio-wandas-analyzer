@@ -45,8 +45,8 @@ DAMAGES: dict[str, Damage] = {
     "no time": lambda c: [["", *c[1:]]],
     "a word for the time": lambda c: [["ERR", *c[1:]]],
     "a mark for the time": lambda c: [["--", *c[1:]]],
-    "a NUL in the time": lambda c: [[c[0][:1] + "\0" + c[0][1:], *c[1:]]],
-    "a NUL in a value": lambda c: [[c[0], c[1][:1] + "\0" + c[1][1:], c[2]]],
+    "a garbled character in the time": lambda c: [[c[0][:1] + "\x01" + c[0][1:], *c[1:]]],
+    "a garbled character in a value": lambda c: [[c[0], c[1][:1] + "\x01" + c[1][1:], c[2]]],
     "written twice": lambda c: [c, c],
     "a remark above it": lambda c: [["# note"], c],
     "an empty line above it": lambda c: [[""], c],
@@ -60,7 +60,7 @@ AS_NAMES = {
     *itertools.product(["semicolons without names"], ["no time", "a mark for the time"], ["the first"]),
     *itertools.product(
         ["semicolons without names", "names over an empty row of units"],
-        ["a word for the time", "a NUL in the time"],
+        ["a word for the time", "a garbled character in the time"],
         ["the first"],
     ),
 }
