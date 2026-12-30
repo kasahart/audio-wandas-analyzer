@@ -50,7 +50,8 @@ _TIME_UNIT = re.compile(
 )
 #: A unit of numbers that wandas would read as seconds.
 _OTHER_TIME_UNIT = re.compile(
-    r"(?:^|[\s\[(/_【])(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)[\s\]).】]*$", re.IGNORECASE
+    r"(?:^|[\s\[(/_【])(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日|(?:[np]|nano|pico)s(?:ec(?:ond)?s?)?|nanos|ナノ秒)[\s\]).】]*$",
+    re.IGNORECASE,
 )
 
 _NAMES_A_TIME = re.compile(

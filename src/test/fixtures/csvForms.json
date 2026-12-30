@@ -1168,5 +1168,29 @@
       "line": 4,
       "value": "Date"
     }
+  },
+  {
+    "name": "nanoseconds in a row of units",
+    "text": "time,voltage\n(ns),(V)\n0,0\n125000,1\n250000,2\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 2,
+      "value": "(ns)"
+    }
+  },
+  {
+    "name": "nanoseconds in the name",
+    "text": "Time [nsec],x\n0,0\n125000,1\n250000,2\n",
+    "probe": {
+      "channels": 1
+    },
+    "read": {
+      "fault": "time-not-seconds",
+      "line": 1,
+      "value": "Time [nsec]"
+    }
   }
 ]

@@ -67,7 +67,7 @@ function unitsPerSecond(name: string): number {
 }
 const isBlank = (cell: string): boolean => NO_VALUE.test(cell) || NOT_FINITE.test(cell);
 /** A unit of numbers that wandas would read as seconds: opening the file says so (_OTHER_TIME_UNIT of csv_source.py). */
-const OTHER_TIME_UNIT = /(?:^|[\s[(/_【])(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日)[\s\]).】]*$/i;
+const OTHER_TIME_UNIT = /(?:^|[\s[(/_【])(?:min(?:ute)?s?|分|h|hrs?|hours?|days?|日|(?:[np]|nano|pico)s(?:ec(?:ond)?s?)?|nanos|ナノ秒)[\s\]).】]*$/i;
 /** Units in the place of the time's name (_TIME_UNIT of csv_source.py). */
 const TIME_UNIT = /^[[(【]?\s*(?:units?|単位|ss?|(?:[muμ]|milli|micro)?sec(?:ond)?s?|[muμ]s|millis|micros|(?:ミリ|マイクロ)?秒|(?:[ymd]+[-/.][ymd]+[-/.][ymd]+\s*)?h+:m+(?::s+(?:[.,][\p{L}\p{N}_]+)?)?)\s*[\])】]?$/iu;
 const NAMES_A_TIME = /time|sec|date|elapsed|zeit|temps|tiempo|経過|[時秒日]|^(?:t|[mμu]?s)(?![\p{L}\p{N}_])|[[(【]\s*[mμu]?s\s*[\])】]/iu;
