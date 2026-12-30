@@ -4,6 +4,7 @@
  * calibration, the memos, and which files of the folder repeat the calculation (#1131). It stands alone (the figure is
  * in it), runs nothing and loads nothing. This module makes no number: every one is a word it is handed.
  */
+import type { baseDrawn } from '../../charts/compareOverlay';
 import type { ReadLine } from './compareManifest';
 import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
@@ -25,6 +26,8 @@ export interface ReportResult {
     steps: string;
     /** Whether every recording compared is calibrated; null: not known. */
     calibrated: boolean | null;
+    /** The line a base group is drawn as, what the Δ is taken from, and what the band beside it is of (null: none drawn); none without a group's line. */
+    base?: ReturnType<typeof baseDrawn>;
 }
 
 type Level = { calibrationStatus?: string } | undefined;

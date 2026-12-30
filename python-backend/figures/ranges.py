@@ -164,6 +164,12 @@ def interval_ends(low: np.ndarray, high: np.ndarray) -> tuple[np.ndarray, np.nda
     return np.clip(low, -INTERVAL_SPAN_DB, INTERVAL_SPAN_DB), np.clip(high, -INTERVAL_SPAN_DB, INTERVAL_SPAN_DB)
 
 
+def mean_interval_ends(low: np.ndarray, high: np.ndarray, mean: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The same of a mean level's interval (dB): at most ``INTERVAL_SPAN_DB`` from the mean (two recordings' reaches
+    any level, and the lines would then be flat)."""
+    return np.maximum(low, mean - INTERVAL_SPAN_DB), np.minimum(high, mean + INTERVAL_SPAN_DB)
+
+
 def confirmed_range(
     lines: Sequence[tuple[np.ndarray, np.ndarray]],
     quantity: str,

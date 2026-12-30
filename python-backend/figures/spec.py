@@ -5,13 +5,15 @@ and the order a tie of the pick goes by (第 5 節 エ). A line is of one of thr
 
 - ``{"key": k}``: one recording's answer;
 - ``{"median": [k, ...]}``: the point-by-point median of the recordings' answers (layer 1);
-- ``{"delta": {"compare": k, "base": [k, ...]}}``: compare − the base's median (layer 1);
+- ``{"delta": {"compare": k, "base": [k, ...]}}``: compare − the base's median (layer 1); with ``"of": "mean"`` − its
+  mean (where the base's line is drawn as its mean);
 - ``{"mean": [k, ...]}``: a condition (a set of recordings) as the point-by-point mean of its recordings (layer 1);
 - ``{"meanDelta": {"compare": [k, ...], "base": [k, ...]}}``: the compared condition's mean − the base's, with the
   95 % interval of that difference where both have two recordings or more and share none (layer 1).
 
 A ``mean`` or ``median`` line may say ``"spread": true``: its recordings' lowest and highest value at each point go
-with it. A ``key`` line may say ``"quiet": true``: it is drawn only while it is the line read, and read
+with it. A ``mean`` line may say ``"interval": true`` instead: the 95 % interval of the mean goes with it (none of one
+recording). A ``key`` line may say ``"quiet": true``: it is drawn only while it is the line read, and read
 where no drawn line is pointed at (pick.py; a condition's recordings behind the band of their spread: which recording is
 where can still be asked).
 
@@ -103,6 +105,10 @@ class LineSpec:
     compared: tuple[str, ...] = ()
     #: A ``median`` or ``mean`` line's: its recordings' lowest and highest values go with it.
     spread: bool = False
+    #: A ``mean`` line's: the 95 % interval of the mean goes with it.
+    interval: bool = False
+    #: A ``delta`` line's: it is taken from the base's mean, not its median.
+    of_mean: bool = False
     #: A ``key`` line's: drawn only while it is the line read.
     quiet: bool = False
 
@@ -336,6 +342,9 @@ def _line(raw: object, where: str, band: bool = False) -> LineSpec:
     spread, quiet = line.get("spread", False), line.get("quiet", False)
     if not isinstance(spread, bool) or (spread and (kind not in ("median", "mean") or band)):
         raise SpecError(f"{where}.spread: true or false, and only of a lines lane's median or mean")
+    interval = line.get("interval", False)
+    if not isinstance(interval, bool) or (interval and (kind != "mean" or band or spread)):
+        raise SpecError(f"{where}.interval: true or false, and only of a lines lane's mean that has no spread")
     if not isinstance(quiet, bool) or (quiet and (kind != "key" or band)):
         raise SpecError(f"{where}.quiet: true or false, and only of a lines lane's line of one recording (a key)")
     if role == "base" and kind not in ("median", "mean") and not band:
@@ -346,7 +355,8 @@ def _line(raw: object, where: str, band: bool = False) -> LineSpec:
     if kind == "key":
         return LineSpec(line_id, "key", role, key=_text(what, f"{where}.of.key"), quiet=quiet)
     if kind in ("median", "mean"):
-        return LineSpec(line_id, cast(LineOf, kind), role, base=_keys(what, f"{where}.of.{kind}"), spread=spread)
+        keys = _keys(what, f"{where}.of.{kind}")
+        return LineSpec(line_id, cast(LineOf, kind), role, base=keys, spread=spread, interval=interval)
     if kind == "meanDelta":
         if not isinstance(what, dict) or band:
             raise SpecError(f"{where}.of.meanDelta: expected {{compare, base}}, on a lines lane")
@@ -362,12 +372,15 @@ def _line(raw: object, where: str, band: bool = False) -> LineSpec:
         if not isinstance(what, dict):
             raise SpecError(f"{where}.of.delta: expected {{compare, base}}")
         delta = cast(dict[str, object], what)
+        if delta.get("of", "median") not in ("median", "mean") or (band and "of" in delta):
+            raise SpecError(f"{where}.of.delta.of: expected median or mean, on a lines lane")
         return LineSpec(
             line_id,
             "delta",
             role,
             key=_text(delta.get("compare"), f"{where}.of.delta.compare"),
             base=_keys(delta.get("base"), f"{where}.of.delta.base"),
+            of_mean=delta.get("of") == "mean",
         )
     raise SpecError(f"{where}.of: unknown line kind {kind!r}")
 

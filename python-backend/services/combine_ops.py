@@ -12,6 +12,8 @@ The rules are 第 1 節「答えを作る順序」 of the design:
 - the line of a condition (a set of recordings) is their mean, point by point: of the dB values where they are
   levels. A point where any recording has no value, or is silent (at the level floor), has none (``mean``);
 - how far a condition's recordings lie apart is their lowest and highest value at each point (``extremes``);
+- how far a condition's mean may move on measuring again is its 95 % interval, by Student's t: none for fewer than two
+  recordings (``mean_interval``);
 - how far the difference of two conditions' means may move on measuring again is its 95 % interval, by Welch's
   method (the two sets may spread differently and may be of different sizes): none where either set has fewer than
   two recordings, or where either has no mean (``mean_difference_interval``). It takes the recordings of the two
@@ -103,6 +105,18 @@ def extremes(rows: Sequence[np.ndarray], silent: float | None = None) -> tuple[n
     """The recordings' lowest and highest value at each point, float64: NaN where any has no value (as ``mean``)."""
     stacked = _stacked(rows, silent)
     return stacked.min(axis=0), stacked.max(axis=0)
+
+
+def mean_interval(rows: Sequence[np.ndarray], silent: float | None = None) -> tuple[np.ndarray, np.ndarray] | None:
+    """The two ends (low, high) of the 95 % interval of the recordings' mean at each point, float64, by Student's t;
+    None for fewer than two recordings. NaN where there is no mean (as ``mean``). Where no recording differs, both ends
+    are the mean itself."""
+    stacked = _stacked(rows, silent)
+    if len(stacked) < 2:
+        return None
+    middle = stacked.mean(axis=0)
+    half = stdtrit(len(stacked) - 1, 0.975) * stacked.std(axis=0, ddof=1) / np.sqrt(len(stacked))
+    return middle - half, middle + half
 
 
 def mean_difference_interval(

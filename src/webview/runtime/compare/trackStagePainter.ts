@@ -10,7 +10,8 @@ import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { ROLE_COLORS } from '../../../shared/gui/roleColors';
 import { type LegendItem } from './comparePanes';
 import type { LevelInput } from '../common/figureModel';
-import { MEMBER_LINES_MOST, type SpreadDrawn } from '../../charts/compareOverlay';
+import { MEMBER_LINES_MOST } from '../../charts/compareOverlay';
+import type { GroupSpread } from './trackStageModel';
 import type { StageView } from '../../../shared/protocol/backendProtocol';
 
 /** A recording on screen as the comparison has it: its own colour and what its levels are in. */
@@ -46,7 +47,7 @@ export function stageDom(root: HTMLElement, bar: HTMLElement): StageDom {
 }
 
 /** The layout and difference toggles: images cannot be overlaid, and without a compared file there is no difference. */
-export function paintStageControls(dom: StageDom, view: { overlaid: boolean; images: boolean; showDiff: boolean; overlay: boolean; measuredAgainstBase: boolean; nothingCompared: boolean; baseEach?: boolean; events?: boolean; spread: { shown: SpreadDrawn; count: number } | null }, strings: Pick<UiStrings, 'stageSpreadTooMany'>): void {
+export function paintStageControls(dom: StageDom, view: { overlaid: boolean; images: boolean; showDiff: boolean; overlay: boolean; measuredAgainstBase: boolean; nothingCompared: boolean; baseEach?: boolean; events?: boolean; spread: GroupSpread | null }, strings: Pick<UiStrings, 'stageSpreadTooMany'>): void {
     const layout = dom.query<HTMLButtonElement>('[data-action="stage-layout"]');
     // A pressed toggle is drawn as on, so its words name what is on and stay the same.
     layout.setAttribute('aria-pressed', String(!view.overlaid));
@@ -58,7 +59,9 @@ export function paintStageControls(dom: StageDom, view: { overlaid: boolean; ima
     diffButton.disabled = view.nothingCompared;
     // A base group's spread: which of its three is on; one that needs a line a recording says why it cannot be with too many.
     dom.query<HTMLElement>('[data-stage-spread]').hidden = !view.spread;
+    dom.query<HTMLElement>('[data-stage-band-of]').hidden = !view.spread?.bandOf;
     if (!view.spread) return;
+    for (const button of dom.root.querySelectorAll<HTMLButtonElement>('[data-action="stage-band-of"]')) button.setAttribute('aria-pressed', String(button.dataset.bandOf === view.spread.bandOf));
     const { shown, count } = view.spread;
     for (const button of dom.root.querySelectorAll<HTMLButtonElement>('[data-action="stage-spread"]')) {
         const none = count > MEMBER_LINES_MOST && button.dataset.spread !== 'band';

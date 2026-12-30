@@ -72,6 +72,19 @@ test('a line with a spread has its two ends in the CSV after its values, named a
     figure.dispose();
 });
 
+test('a mean\'s 95 % interval has its two ends in the CSV under its own name, not as a smallest and a largest', async () => {
+    const page = figurePage(), figure = drawnFigure(page, { median: 'base of 5', compare: 'recording A' });
+    const table = figure.exportTable();
+    const [asked] = page.take(message => message.command === 'figure-export');
+    const reply = exportReply(asked.message.payload as FigureExportPayload, { compare: 'cmp' }) as { columns: Array<Record<string, unknown>> };
+    Object.assign(reply.columns[0], { low: [-42.5, -31], high: [-37.25, -29], interval: true });
+    asked.answer(reply);
+    const got = await table;
+    assert.ok(got.status === 'rows');
+    assert.deepEqual(got.header.slice(2, 4).map(name => name.replace(/^.*\] /u, '')), ['(95 % interval of the mean, lower end)', '(95 % interval of the mean, upper end)']);
+    figure.dispose();
+});
+
 test('class 4 (F): a CSV reply whose line is of another recording than the picture asked of is refused as changed', async () => {
     const page = figurePage();
     const figure = drawnFigure(page, {});

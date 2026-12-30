@@ -40,9 +40,10 @@ class LinePlan:
     xs: Values
     values: Values
     silent_floor: bool
-    #: What goes with it at each point, low then high: a condition's recordings' lowest and highest values, or the 95 %
-    #: interval of a Δ of two conditions' means. None: nothing does.
+    #: What goes with it at each point, low then high: a condition's recordings' lowest and highest values, or a 95 %
+    #: interval (of a mean: ``interval``; of a Δ of two conditions' means). None: nothing does.
     spread: tuple[Values, Values] | None = None
+    interval: bool = False
     #: Drawn only while it is the line read (LineSpec.quiet).
     quiet: bool = False
     #: The recordings a set's one line (a median, a mean) is of.

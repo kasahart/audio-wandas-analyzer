@@ -225,6 +225,7 @@ test('wavegaze-compare.json says the comparison for a program: the same in every
     const row = (channel: number | null): ReportRow => ({ label: 'x', value: '', memo: 'private words', channel, calibrations: [{ path: '/d/a/run1.wdf', channels: [pascal] }], cells: [], base: group });
     const calibrated = { unit: 'Pa', ref: 2e-5, levelReferenceLabel: 'dB SPL', fullScale: false, channelCalibration: ['uncalibrated', 'calibrated'] };
     const input = reportInput({
+        result: { said: [], of: '', steps: 'input', calibrated: null, base: { line: 'mean', band: 'mean-95-interval' } },
         slots: ['/d/other.wav', '/d/s.wav#ch1', '/d/s.wav#ch2', null], row: line => row(line.endsWith('#ch1') ? 1 : 2), stage: null, offsets: [{ path: '/d/s.wav', seconds: -0.25 }],
         excluded: [{ trigger: 'node-3', path: '/d/s.wav', channel: 2, ids: [1, 4] }], figure: { dataId: 'd1', png: 'iVBORw0=', table: { header: ['Hz'], rows: [['1']] } },
         manifest: {
@@ -245,7 +246,7 @@ test('wavegaze-compare.json says the comparison for a program: the same in every
     assert.deepEqual(recordings[0]['level'], { unit: 'Pa', reference: 2e-5, label: 'dB SPL' });
     assert.equal(recordings[1]['calibration'], null);
     assert.deepEqual([recordings[2]['calibration'], recordings[2]['level']], [[{ channel: 1, calibrated: false }], { unit: 'FS', reference: 1, label: 'dBFS' }]);
-    assert.deepEqual(said['base'], { kind: 'group', channel: 2, column: 'line', name: 'L1', filters: ['shift: night'] });
+    assert.deepEqual(said['base'], { kind: 'group', channel: 2, column: 'line', name: 'L1', filters: ['shift: night'], line: 'mean', band: 'mean-95-interval' });
     assert.deepEqual([said['region'], said['skippedEndsS'], said['shownStep'], said['figureDataId'], said['appVersion'], said['wandasVersion']], [{ startS: 0.5, endS: 1.5, axis: 'shared' }, SKIPPED_ENDS_S, 'input', 'd1', '1.2.3', '0.17.0']);
     assert.deepEqual(said['eventsLeftOut'], [{ step: 'node-3', path: 's.wav', channel: 2, eventIds: [1, 4] }]);
     assert.ok((said['steps'] as Array<{ id: string }>).every(step => step.id));

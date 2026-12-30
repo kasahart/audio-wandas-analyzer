@@ -5,12 +5,15 @@
 import type { DrawnLine } from './picturePoints';
 
 export interface SpreadWords {
-    /** What goes with a line's value in the readout: its recordings' lowest and highest there; a Δ of means' 95 % interval. */
+    /** What goes with a line's value in the readout: its recordings' lowest and highest there; a mean's 95 % interval; a Δ of means'. */
     plotSpread: string;
+    plotMeanInterval: string;
     plotInterval: string;
     /** What an exported table's columns of the two ends add to the value's column's name. */
     plotSpreadLow: string;
     plotSpreadHigh: string;
+    plotMeanIntervalLow: string;
+    plotMeanIntervalHigh: string;
     plotIntervalLow: string;
     plotIntervalHigh: string;
 }
@@ -62,9 +65,9 @@ export function paintSpreads(ctx: CanvasRenderingContext2D, lines: ReadonlyArray
 }
 
 /** What follows a point's value in the readout (R7): the ends of the spread there, to the value's own digits, its unit (written just before them) not said again; nothing without one. */
-export function spreadText(words: SpreadWords, delta: boolean, point: { low?: number; high?: number }, valueText: (value: number) => string): string {
+export function spreadText(words: SpreadWords, delta: boolean, point: { low?: number; high?: number; interval?: boolean }, valueText: (value: number) => string): string {
     const { low, high } = point;
     if (low === undefined || high === undefined) return '';
     const number = (value: number): string => valueText(value).split(' ')[0];
-    return (delta ? words.plotInterval : words.plotSpread).replace('{low}', () => number(low)).replace('{high}', () => number(high));
+    return (delta ? words.plotInterval : point.interval ? words.plotMeanInterval : words.plotSpread).replace('{low}', () => number(low)).replace('{high}', () => number(high));
 }

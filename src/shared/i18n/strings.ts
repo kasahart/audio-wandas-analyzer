@@ -252,9 +252,17 @@ export interface UiStrings {
     entryBaseMedian: string;
     /** A group's median while some of its recordings are still computed: none is drawn until all are (members.py). */
     entryBaseMedianWaiting: string;
+    entryBaseMean: string;
+    entryBaseMeanWaiting: string;
     entryBaseCount: string;
     stageBaseAggregate: string;
     stageBaseAggregateBand: string;
+    stageBaseAggregateInterval: string;
+    stageBandOf: string;
+    stageBandRange: string;
+    stageBandInterval: string;
+    hintStageBandRange: string;
+    hintStageBandInterval: string;
     stageSpread: string;
     stageSpreadLines: string;
     stageSpreadBand: string;
@@ -695,6 +703,9 @@ export interface UiStrings {
     plotNoValue: string;
     /** After a line's value in a readout: its recordings' lowest and highest there; a difference of means' 95 % interval. */
     plotSpread: string;
+    plotMeanInterval: string;
+    plotMeanIntervalLow: string;
+    plotMeanIntervalHigh: string;
     plotInterval: string;
     plotSpreadLow: string;
     plotSpreadHigh: string;
@@ -739,6 +750,7 @@ export interface UiStrings {
     stageConclusionHigher: string;
     stageConclusionLower: string;
     stageConclusionGroup: string;
+    stageConclusionGroupMean: string;
     stageConclusionOf: string;
     stageConclusionUncalibrated: string;
     stageConclusionListen: string;
@@ -1689,9 +1701,17 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageExportPng: 'Figure as PNG',
         entryBaseMedian: 'median of {count}',
         entryBaseMedianWaiting: '{done} of {total} computed · the median once all are',
+        entryBaseMean: 'mean of {count}',
+        entryBaseMeanWaiting: '{done} of {total} computed · the mean once all are',
         entryBaseCount: '{count} files, each as is',
         stageBaseAggregate: 'The line of the group: the median at each point',
         stageBaseAggregateBand: 'The line of the group: the median at each point. Band: from the smallest to the largest at each point',
+        stageBaseAggregateInterval: 'The line of the group: the mean at each point. Band: the 95 % interval of that mean, from the number of recordings and how far they differ (Student\'s t). Were the recordings made again and again in the same way, about 95 % of such intervals would hold the mean of endlessly many recordings. It is not how far single recordings lie apart',
+        stageBandOf: 'Band shows',
+        stageBandRange: 'Min–max',
+        stageBandInterval: '95 % interval of mean',
+        hintStageBandRange: 'The band goes from the smallest to the largest recording of the base at each point. The thick line is the median',
+        hintStageBandInterval: 'The band is the 95 % interval of the base\'s mean at each point. The thick line, and what the difference is taken from, is then the mean instead of the median',
         stageSpread: 'Spread',
         stageSpreadLines: 'Lines',
         stageSpreadBand: 'Band',
@@ -2087,11 +2107,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageNoDelta: '— (Δ only between pictures of one kind on the same axes)',
         plotNoValue: '— (no value here)',
         plotSpread: ' (min–max {low} to {high})',
-        plotInterval: ' (95 % interval {low} to {high})',
+        plotMeanInterval: ' (95 % interval of the mean {low} to {high})',
+        plotMeanIntervalLow: ' (95 % interval of the mean, lower end)',
+        plotMeanIntervalHigh: ' (95 % interval of the mean, upper end)',
+        plotInterval: ' (95 % interval of the difference {low} to {high})',
         plotSpreadLow: ' (min)',
         plotSpreadHigh: ' (max)',
-        plotIntervalLow: ' (95 % interval, lower end)',
-        plotIntervalHigh: ' (95 % interval, upper end)',
+        plotIntervalLow: ' (95 % interval of the difference, lower end)',
+        plotIntervalHigh: ' (95 % interval of the difference, upper end)',
         plotLargestIn: ' (highest in {span})',
         stageTooLarge: '— (too much data to take the median and Δ at full resolution)',
         stageBusy: '— (busy with other figures: change the view to try again)',
@@ -2124,6 +2147,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageConclusionHigher: 'Largest Δ at {at}: {compared} is {amount} higher than {base}',
         stageConclusionLower: 'Largest Δ at {at}: {compared} is {amount} lower than {base}',
         stageConclusionGroup: 'the median of the base group',
+        stageConclusionGroupMean: 'the mean of the base group',
         stageConclusionOf: 'One point of: {step}{region}, within the {range} shown.',
         stageConclusionUncalibrated: 'Not calibrated: a different recording gain shows as a difference too.',
         stageConclusionListen: 'Listen to this band',
@@ -2992,9 +3016,17 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageExportPng: '図を PNG で',
         entryBaseMedian: '{count} 件の中央値',
         entryBaseMedianWaiting: '計算済み {done}/{total} 本 · 中央値はそろってから',
+        entryBaseMean: '{count} 件の平均',
+        entryBaseMeanWaiting: '計算済み {done}/{total} 本 · 平均はそろってから',
         entryBaseCount: '{count} 件そのまま',
         stageBaseAggregate: '群の線：点ごとの中央値',
         stageBaseAggregateBand: '群の線：点ごとの中央値。帯：点ごとの最小〜最大',
+        stageBaseAggregateInterval: '群の線：点ごとの平均。帯：平均の 95 % 区間。録音の本数とばらつきから、t 分布で求めます。同じ録り方をくり返して、そのたびに区間を求めると、約 95 % の区間が、録音を限りなく増やしたときの平均を含みます。録音 1 本 1 本の散らばりではありません',
+        stageBandOf: '帯の中身',
+        stageBandRange: '最小〜最大',
+        stageBandInterval: '平均の 95 % 区間',
+        hintStageBandRange: '帯は、基準の録音の、点ごとの最小から最大までです。太い線は中央値です',
+        hintStageBandInterval: '帯は、基準の録音の平均の、点ごとの 95 % 区間です。太い線と、差を取る相手は、中央値でなく平均になります',
         stageSpread: 'ばらつき',
         stageSpreadLines: '線',
         stageSpreadBand: '帯',
@@ -3390,11 +3422,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageNoDelta: '— 差は同じ種類・同じ軸の結果どうしでだけ出せます',
         plotNoValue: '— ここに値はありません',
         plotSpread: '（最小〜最大 {low}〜{high}）',
-        plotInterval: '（95 % 区間 {low}〜{high}）',
+        plotMeanInterval: '（平均の 95 % 区間 {low}〜{high}）',
+        plotMeanIntervalLow: '（平均の 95 % 区間の下端）',
+        plotMeanIntervalHigh: '（平均の 95 % 区間の上端）',
+        plotInterval: '（差の 95 % 区間 {low}〜{high}）',
         plotSpreadLow: '（最小）',
         plotSpreadHigh: '（最大）',
-        plotIntervalLow: '（95 % 区間の下端）',
-        plotIntervalHigh: '（95 % 区間の上端）',
+        plotIntervalLow: '（差の 95 % 区間の下端）',
+        plotIntervalHigh: '（差の 95 % 区間の上端）',
         plotLargestIn: '（{span} の間の最大）',
         stageTooLarge: '— データが多すぎて、元の分解能で中央値と差を出せません',
         stageBusy: '— ほかの図の計算で混んでいます。表示を変えるとやり直します',
@@ -3427,6 +3462,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageConclusionHigher: '最大の差 {at}：{compared} が {base} より {amount} 高い',
         stageConclusionLower: '最大の差 {at}：{compared} が {base} より {amount} 低い',
         stageConclusionGroup: '基準グループの中央値',
+        stageConclusionGroupMean: '基準グループの平均',
         stageConclusionOf: '「{step}」{region} · 表示中の {range} の中の 1 点。',
         stageConclusionUncalibrated: '未校正：録音の感度の違いも、この差に入ります。',
         stageConclusionListen: 'この帯を聴く',

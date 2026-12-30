@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { compareOverlay, MEMBER_LINES_MOST, OVERLAY_LINE, withoutBaseMembers } from '../webview/charts/compareOverlay';
+import { baseDrawn, compareOverlay, MEMBER_LINES_MOST, OVERLAY_LINE, withoutBaseMembers } from '../webview/charts/compareOverlay';
 import { createFigureAnswers } from '../webview/answers/figureRequests';
 import { watchLongComputations } from '../webview/answers/longComputations';
 import { axisScale } from '../webview/figure/axisScale';
@@ -92,6 +92,19 @@ test('a condition compared (a set of recordings): its line and the base\'s are m
         ['compare2', { key: 'd' }, null],
     ]);
     assert.deepEqual(spec.lanes[1].lines, [{ id: 'delta', of: { meanDelta: { compare: ['c1', 'c2'], base: ['b1', 'b2'] } }, role: 'compare1' }]);
+});
+
+test('a band of the mean\'s 95 % interval: the base is its mean and the Δ is taken from it; with no band drawn both stay the median\'s', () => {
+    const keys = ['b1', 'b2', 'c1'].map(key => ({ key, state: 'usable' as const, version: key }));
+    const lanes = (spread: 'lines' | 'band', base = ['b1', 'b2']): unknown[] => compareOverlay({ others: [], base, compare: ['c1'], delta: true, spread, bandOf: 'interval', keys }).lanes
+        .flatMap(lane => lane.lines).filter(line => ['base', 'delta'].includes(line.id)).map(line => [line.of, line.interval ?? false, line.spread ?? false]);
+    assert.deepEqual(lanes('band'), [[{ mean: ['b1', 'b2'] }, true, false], [{ delta: { compare: 'c1', base: ['b1', 'b2'], of: 'mean' } }, false, false]]);
+    assert.deepEqual(lanes('lines'), [[{ median: ['b1', 'b2'] }, false, false], [{ delta: { compare: 'c1', base: ['b1', 'b2'] } }, false, false]]);
+    assert.deepEqual(lanes('band', ['b1'])[1], [{ delta: { compare: 'c1', base: ['b1'] } }, false, false], 'one recording has no interval');
+    // The report's file says what is drawn.
+    const drawn = (spread: 'lines' | 'band', bandOf: 'range' | 'interval', base = ['b1', 'b2']): unknown => baseDrawn(compareOverlay({ others: [], base, compare: ['c1'], delta: true, spread, bandOf, keys }));
+    assert.deepEqual([drawn('lines', 'interval'), drawn('band', 'range'), drawn('band', 'interval'), drawn('band', 'interval', ['b1'])],
+        [{ line: 'median', band: null }, { line: 'median', band: 'min-max' }, { line: 'mean', band: 'mean-95-interval' }, null]);
 });
 
 test('a line\'s spread is drawn from its smallest to its largest value, broken at a gap; a quiet line is drawn only while it is read', () => {

@@ -13,6 +13,10 @@ export function stageControlsHtml(strings: UiStrings): string {
         + `<span class="stage-spread" data-stage-spread role="group" aria-label="${escapeHtml(strings.stageSpread)}" hidden><span class="stage-spread-name" aria-hidden="true">${escapeHtml(strings.stageSpread)}</span>`
         + ([['lines', strings.stageSpreadLines, strings.hintStageSpreadLines], ['band', strings.stageSpreadBand, strings.hintStageSpreadBand], ['both', strings.stageSpreadBoth, strings.hintStageSpreadBoth]] as const)
             .map(([value, name, hint]) => `<button type="button" class="tb-btn" data-action="stage-spread" data-spread="${value}" aria-pressed="false" data-hint="${escapeHtml(hint)}" aria-description="${escapeHtml(hint)}">${escapeHtml(name)}</button>`).join('')
+        // What the band is of: only while there is one.
+        + `</span><span class="stage-spread" data-stage-band-of role="group" aria-label="${escapeHtml(strings.stageBandOf)}" hidden><span class="stage-spread-name" aria-hidden="true">${escapeHtml(strings.stageBandOf)}</span>`
+        + ([['range', strings.stageBandRange, strings.hintStageBandRange], ['interval', strings.stageBandInterval, strings.hintStageBandInterval]] as const)
+            .map(([value, name, hint]) => `<button type="button" class="tb-btn" data-action="stage-band-of" data-band-of="${value}" aria-pressed="false" data-hint="${escapeHtml(hint)}" aria-description="${escapeHtml(hint)}">${escapeHtml(name)}</button>`).join('')
         + `</span></span></span>`
         + `<span class="track-stage-gate" data-stage-base-gate hidden><button type="button" class="tb-btn" data-action="stage-base-scan"></button></span>`;
 }
