@@ -67,7 +67,8 @@ import wandas as wd
 signal = wd.read_wav("audio.wav")
 spectrum = signal.fft()
 spectrum.plot(title="Frequency Spectrum")
-print(f"卓越周波数: {spectrum.freqs[spectrum.magnitude.argmax()]:.1f} Hz")
+first = spectrum.get_channel(0)  # 1 チャンネルずつ見る
+print(f"卓越周波数: {first.freqs[first.magnitude.argmax()]:.1f} Hz")
 ```
 
 ### Welch 法による平均振幅スペクトル

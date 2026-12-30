@@ -4,7 +4,6 @@
 
 ```python
 import wandas as wd
-import numpy as np
 
 signal = wd.read_wav("machine.wav")
 
@@ -12,8 +11,9 @@ signal = wd.read_wav("machine.wav")
 spectrum = signal.fft()
 spectrum.plot(title="Frequency Spectrum")
 
-# 卓越周波数を取得
-peak_freq = spectrum.freqs[np.argmax(np.abs(spectrum.data))]
+# 1 チャンネル目の卓越周波数を取得
+first = spectrum.get_channel(0)
+peak_freq = first.freqs[first.magnitude.argmax()]
 print(f"卓越周波数: {peak_freq:.1f} Hz")
 
 # A 重み付きスペクトルで比較
