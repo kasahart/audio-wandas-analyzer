@@ -134,6 +134,9 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 await page.waitForFunction(() => {
                     const tiles = [...document.querySelectorAll('.entry-tile')];
                     return tiles.length === 2 && tiles.every(tile => {
+                        // A picture the table already had is there at once, stretched, and drawn again when the tiles' size rests
+                        // (stretch() in tilePanel.ts): a click across that redraw is dropped (figure/pendingClick.ts).
+                        if (tile.querySelector('[data-tile-figure]')?.style.transform) return false;
                         const seen = tile.querySelector('canvas[data-figure]')?.__figureInspect?.();
                         return seen && !seen.waiting && !seen.failure && seen.lanes.length === 1 && seen.lanes[0].image && !tile.querySelector('[data-tile-note]:not([hidden])');
                     });
