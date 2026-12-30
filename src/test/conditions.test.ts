@@ -12,11 +12,11 @@ const PLAN = new Map(PATHS.map((path, at) => [path, { plan: path[3], load: Strin
 const rows = datasetRows(PATHS, '/d', PLAN, new Map(PATHS.map(path => [path, path.endsWith('b_1.wav') ? 2 : 1])));
 const [A, B, C] = ['a', 'b', 'c'].map(name => conditionKey('csv:plan', name));
 
-function linesOf(group: GroupId, options: { own?: boolean; filters?: DatasetFilter[]; slots?: string[]; sort?: string } = {}) {
+function linesOf(group: GroupId, options: { own?: boolean; filters?: DatasetFilter[]; slots?: string[]; sort?: string; unread?: readonly DatasetRow[] } = {}) {
     const filtered = filteredRows({ rows, filters: options.filters ?? [], excluded: new Set() });
     const lines = createEntryLines({
         chosen: () => ({ group, value: 'csv:load', sort: { column: options.sort ?? 'name', descending: false }, mode: 'all' }),
-        all: () => rows, filtered: () => filtered, pool: () => filtered, shown: () => filtered, slots: () => options.slots ?? [], blank: 'blank',
+        all: () => rows.filter(row => !options.unread?.includes(row)), unread: () => options.unread ?? [], filtered: () => filtered, pool: () => filtered, shown: () => filtered, slots: () => options.slots ?? [], blank: 'blank',
     } as Parameters<typeof createEntryLines>[0]);
     lines.pick(group, options.own ?? true);
     return lines;
@@ -60,13 +60,14 @@ test('a filter narrows every condition, one left with no recording is not listed
     assert.deepEqual(lines.row(A)?.condition?.span, { low: 2, high: 5 });
     assert.ok(!lines.gone(C, ['csv:plan']), 'filtered away is not gone: it is back with the filter off');
     assert.ok(lines.gone(C, ['none']) && lines.gone(conditionKey('csv:plan', 'd'), ['csv:plan']) && !lines.gone('/d/x.wav', []));
+    assert.ok(!linesOf('csv:plan', { unread: conditionRows(C, rows) }).gone(C, ['csv:plan']), 'Rule: recordings that could not be read are left out of no comparison unsaid (docs/display-rules/R06.md). Fix: gone() in entryLines.ts');
 });
 
 test('sorted by a value the conditions come as their first recording does', () => {
     const sorted = [...rows].sort((a, b) => Number(a.attributes?.load) - Number(b.attributes?.load));
     const lines = createEntryLines({
         chosen: () => ({ group: 'csv:plan', value: 'csv:load', sort: { column: 'value', descending: false }, mode: 'all' }),
-        all: () => rows, filtered: () => sorted, pool: () => sorted, shown: () => sorted, slots: () => [], blank: 'blank',
+        all: () => rows, unread: () => [], filtered: () => sorted, pool: () => sorted, shown: () => sorted, slots: () => [], blank: 'blank',
     });
     lines.pick('csv:plan');
     assert.deepEqual(said(lines.lines()), ['c 1', 'a 3', 'b 2']);

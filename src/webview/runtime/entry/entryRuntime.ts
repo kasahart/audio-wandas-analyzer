@@ -602,7 +602,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const { distributionPool } = pools;
     /** What the table lists: its recordings, or the conditions they make (entryLines.ts). */
     const entryLines = createEntryLines({
-        chosen: () => chosen, all: () => rows, filtered: () => pools.filteredPool(), pool: () => pools.conditionPool(), shown: () => shownRows, slots, blank: strings.dsFilterBlank,
+        chosen: () => chosen, all: () => rows, unread: () => pools.unreadRows(), filtered: () => pools.filteredPool(), pool: () => pools.conditionPool(), shown: () => shownRows, slots, blank: strings.dsFilterBlank,
     });
     /** What ↑ and ↓ go through: the table's lines, or the recordings the tiles are of. */
     const listedRows = (): readonly DatasetRow[] => (deps.tileColumns?.() != null ? null : entryLines.lines()) ?? shownRows;
@@ -1102,7 +1102,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     /** The rows the distribution counts: the pool, and with "Tracks only" on, its rows on the tracks, as the table lists. */
     function distributionRows(): DatasetRow[] {
         if (!chosen.tracksOnly) return distributionPool();
-        const onTracks = shownFiles();
+        const onTracks = comparedFiles();
         return distributionPool().filter(row => onTracks.has(row.filePath));
     }
     /** The range picked on the value drawn: it marks the distribution and narrows the table. */

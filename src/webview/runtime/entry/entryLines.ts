@@ -9,8 +9,9 @@ import type { DatasetScreenView } from './entryTableHtml';
 
 export interface EntryLinesDeps {
     chosen(): { group: GroupId; value: ValueId; sort: DatasetScreenView['sort']; mode: DatasetScreenView['mode'] };
-    /** Every recording of the folder; those that pass every filter; and with them those that could not be read. */
+    /** Every recording of the folder; those of its that could not be read; those that pass every filter; and with them those that could not be read. */
     all(): readonly DatasetRow[];
+    unread(): readonly DatasetRow[];
     filtered(): readonly DatasetRow[];
     pool(): readonly DatasetRow[];
     /** Those listed: the filtered ones, or of them only what is compared. */
@@ -96,7 +97,7 @@ export function createEntryLines(deps: EntryLinesDeps) {
             open.add(conditionKey(group, groupOf(row, group)));
             reset();
         },
-        /** A compared condition the folder no longer has: its column gone, or every recording of it. */
-        gone: (key: string, groups: readonly GroupId[]): boolean => { const of = conditionOf(key); return !!of && (!groups.includes(of.group) || !deps.all().some(row => groupOf(row, of.group) === of.name)); },
+        /** A compared condition the folder no longer has: its column gone, or every recording of it (one that could not be read is still there, and the figure says so). */
+        gone: (key: string, groups: readonly GroupId[]): boolean => { const of = conditionOf(key); return !!of && (!groups.includes(of.group) || ![...deps.all(), ...deps.unread()].some(row => groupOf(row, of.group) === of.name)); },
     };
 }

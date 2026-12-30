@@ -28,15 +28,16 @@ export function createEntryPools(deps: EntryPoolsDeps) {
     const filteredPool = (): DatasetRow[] => (filtered ??= left(deps.filters()));
     /** What a base group is narrowed by: all but the value's own, and that too where the table lists conditions, so that a base is the recordings listed. */
     const baseFilters = (): DatasetFilter[] => (deps.listsConditions() ? [...deps.filters()] : butValue());
+    const unreadRows = (): DatasetRow[] => { const paths = deps.unread(); return paths.length ? datasetRows(paths, deps.rootPath(), deps.attributes(), deps.channels) : []; };
     function withUnread(read: DatasetRow[], filters: readonly DatasetFilter[]): DatasetRow[] {
         // A recording that could not be read is no row of the table, but still a member of its group: the
         // comparison says it failed, with the rest (R4), never leaves it out unsaid. Its rows are made here, held nowhere.
-        const unread = deps.unread();
-        if (!unread.length) return read;
         // The filters an unreadable recording can answer: its name, its folders, its CSV row. Its channels and its
         // header's information are unknown, so a filter on those does not drop it.
         const answers = (column: string): boolean => column === 'name' || column === 'prefix' || column.startsWith('folder:') || column.startsWith('csv:');
-        const failed = filteredRows({ rows: datasetRows(unread, deps.rootPath(), deps.attributes(), deps.channels), filters: filters.filter(filter => answers(filter.column)), excluded: deps.excluded });
+        const unread = unreadRows();
+        if (!unread.length) return read;
+        const failed = filteredRows({ rows: unread, filters: filters.filter(filter => answers(filter.column)), excluded: deps.excluded });
         return failed.length ? [...read, ...failed] : read;
     }
     return {
@@ -44,6 +45,7 @@ export function createEntryPools(deps: EntryPoolsDeps) {
         distributionPool, filteredPool, baseFilters,
         /** A base group's pool, and the conditions': with the unreadable recordings of its filters. */
         basePool: (): DatasetRow[] => withUnread(deps.listsConditions() ? filteredPool() : distributionPool(), baseFilters()),
+        unreadRows,
         conditionPool: (): DatasetRow[] => withUnread(filteredPool(), deps.filters()),
     };
 }

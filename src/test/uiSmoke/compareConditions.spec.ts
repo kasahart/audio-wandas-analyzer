@@ -4,7 +4,7 @@ import path from 'node:path';
 import { conditionKey } from '../../shared/dataset/conditions';
 import { getStrings } from '../../shared/i18n/strings';
 import { expect, settled, test, type Page } from './canvasAudit';
-import { backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { answerProbe, backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend } from './realBackend';
 import { setCondition, showView } from './viewSwitch';
 
@@ -70,6 +70,12 @@ const slots = (page: Page): Promise<Array<string | null>> => page.evaluate(() =>
     window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: 'entry-snapshot', actions: [] } }));
     const messages = (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; renderedUi: { entry: { slots: Array<string | null> } } }> }).__uiSmokePostedMessages;
     return messages.filter(message => message.type === 'comparison-panel-test-snapshot').at(-1)!.renderedUi.entry.slots;
+});
+/** The distribution's groups, as its Figure drew them: each with how many recordings. */
+const counted = (page: Page): Promise<Array<[string, number]>> => page.evaluate(() => {
+    window.dispatchEvent(new MessageEvent('message', { data: { type: 'comparison-panel-test-action', actionId: 'entry-snapshot', actions: [] } }));
+    const messages = (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; renderedUi: { entry: { dist: { groups: Array<{ name: string; n: number }> } | null } } }> }).__uiSmokePostedMessages;
+    return (messages.filter(message => message.type === 'comparison-panel-test-snapshot').at(-1)!.renderedUi.entry.dist?.groups ?? []).map(group => [group.name, group.n]);
 });
 /** Grouped by plan, by hand: its conditions are listed closed. */
 async function open(page: Page): Promise<void> {
@@ -198,4 +204,21 @@ test('conditions compared, their base and the grouping come back when the folder
     await page.goto('about:blank');
     await openEntry(page, files!.slice(0, 3), { recipe, session, csv: csv() });
     await expect.poll(() => slots(page), { message: 'Rule: a condition none of whose recordings the folder has is not compared. Fix: src/webview/runtime/entry/entryLines.ts gone()' }).toEqual([null, null, null, null]);
+    // Its recordings are there and none can be read: it stays compared, for the figure to say so.
+    await page.goto('about:blank');
+    await openEntry(page, files!, { recipe, session, csv: csv(), headers: null });
+    await answerProbe(page, Object.fromEntries(files!.map(({ filePath }) => [filePath, filePath.includes('planA_') ? 'no fmt chunk' : 1])));
+    await expect(conditions(page).locator('.entry-nm')).toHaveText(['orig', 'planB']);
+    expect(await slots(page), 'Rule: recordings that could not be read are left out of no comparison unsaid (docs/display-rules/R06.md). Fix: src/webview/runtime/entry/entryLines.ts gone()').toEqual([null, plan('planA'), null, null]);
+});
+
+test('"Compared only" with a condition compared: the distribution counts its recordings, as the table lists them', async ({ page }) => {
+    await open(page);
+    await pickCsv(page, 'scores.csv', ['audio_file,plan,score', ...files!.map(({ filePath }, at) => `${path.basename(filePath)},${path.basename(path.dirname(filePath))},${at / 10}`)].join('\n'));
+    await setCondition(page, 'entry-value', 'csv:score');
+    await setCondition(page, 'entry-base', 'group:orig');
+    await conditions(page).nth(2).locator('.entry-nm').click();
+    await page.locator('[data-action="entry-tracks-only"]').click();
+    await expect(conditions(page)).toHaveCount(2);
+    await expect.poll(() => counted(page), { timeout: 15_000, message: 'Rule: the distribution draws the recordings the table lists (docs/display-rules/R06.md). Fix: src/webview/runtime/entry/entryRuntime.ts distributionRows()' }).toEqual([['orig', 5], ['planB', 3]]);
 });
