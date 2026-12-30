@@ -244,4 +244,8 @@ test('"Compared only" with a condition compared: the distribution counts its rec
     await page.locator('[data-action="entry-tracks-only"]').click();
     await expect(conditions(page)).toHaveCount(2);
     await expect.poll(() => counted(page), { timeout: 15_000, message: 'Rule: the distribution draws the recordings the table lists (docs/display-rules/R06.md). Fix: src/webview/runtime/entry/entryRuntime.ts distributionRows()' }).toEqual([['orig', 5], ['planB', 3]]);
+    await conditions(page).nth(1).locator('[data-action="entry-row-track"]').click();
+    const follows = 'Rule: "Compared only" follows what is compared, a condition too. Fix: src/webview/runtime/entry/entryRuntime.ts changed of createEntryCompared()';
+    await expect(conditions(page).locator('.entry-nm'), follows).toHaveText(['orig']);
+    await expect.poll(() => counted(page), { timeout: 15_000, message: follows }).toEqual([['orig', 5]]);
 });

@@ -653,7 +653,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         comparison, saveSlots: next => deps.saveSlots(next), shownFiles: () => shownFiles(),
         setShown: (paths, shown) => { if (paths.length > 1 && deps.setShownMany) deps.setShownMany(paths, shown); else for (const path of paths) deps.setShown?.(path, shown); },
         rowOf: key => (chosen.mode === 'all' ? rowOf(key) ?? null : null), listed: () => entryLines.grouping(),
-        changed: () => { render(); tellCompare(); },
+        // (「比較中のみ」 lists the recordings of the conditions compared: a condition is no track, whose change would say so.)
+        changed: () => { if (chosen.tracksOnly) rebuild(); else { render(); tellCompare(); } },
     });
     const setSlots = picking.set;
     /**
@@ -1089,7 +1090,6 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         select: baseSelect, strings, comparison, base: entryBase, group: () => chosen.group, groupLabel, listsConditions: () => entryLines.grouping() !== null, pool: distributionPool, listed: () => shownRows, rowName: key => rowName(key),
         makeBase: key => picking.makeBase(key), noRecording: () => setSlot(0, null), changed: () => rebuild(), announce: message => deps.announce(message),
     });
-    /** A compared file as the comparison names it: its name and channel, the value on show, its memo. */
     /** A line's row in the table's words: a channel row's key names that row (#1027), a path its slot's or first row. */
     function rowInfo(line: string): { label: string; value: string; memo: string } {
         const path = fileOfKey(line);
