@@ -6,6 +6,7 @@ import { createComparisonState } from '../webview/state/comparison';
 import { createBottomBar } from '../webview/runtime/playback/bottomBar';
 import { createListenBand } from '../webview/runtime/playback/listenBand';
 import type { LoopRegion, TrackId } from '../webview/runtime/common/types';
+import { lineKeys } from './helpers/lineKeys';
 
 const strings = getStrings('en');
 
@@ -63,7 +64,7 @@ test('a role with a recording is gone to, and heard where a press plays; one wit
         { options: { touchPlays: true, stop: 'tiles' }, wanted: ['tile of role 1'] },
     ]) {
         const { bar, calls, comparison } = mount(options);
-        comparison.setSlots([null, '/b.wav', null, null]);
+        comparison.setSlots(lineKeys(null, '/b.wav', null, null));
         bar.act({ kind: 'role', slot: 1 });
         assert.deepEqual(calls, wanted);
     }
@@ -79,7 +80,7 @@ test('a role pressed while another recording sounds is heard in its place from t
     const rule = 'Rule: a role pressed while another recording sounds goes on from the same time (docs/display-rules.md R1). Fix: src/webview/runtime/playback/bottomBar.ts roleAtHand';
     for (const [stop, wanted] of [['tracks', ['chose /b.wav', 'b instead at 2.5']], ['compare', ['chose /b.wav', 'compare plays /b.wav at 2.5']], ['tiles', ['tile of role 1 at 2.5']], ['table', ['chose /b.wav']]] as const) {
         const { bar, calls, comparison, page } = mount({ touchPlays: true, stop });
-        comparison.setSlots(['/a.wav', '/b.wav', null, null]);
+        comparison.setSlots(lineKeys('/a.wav', '/b.wav', null, null));
         Object.assign(page, { path: '/a.wav', sounding: 'a', at: 2.5 });
         bar.act({ kind: 'role', slot: compared });
         assert.deepEqual(calls, [...wanted], rule);
@@ -89,7 +90,7 @@ test('a role pressed while another recording sounds is heard in its place from t
     }
     // A tile's sound going on in Tracks is stopped by its role, and starts no track.
     const { bar, calls, comparison } = mount({ touchPlays: true, tilePlaying: '/b.wav' });
-    comparison.setSlots([null, '/b.wav', null, null]);
+    comparison.setSlots(lineKeys(null, '/b.wav', null, null));
     bar.act({ kind: 'role', slot: 1 });
     assert.deepEqual(calls, ['chose /b.wav', 'tile stopped']);
 });

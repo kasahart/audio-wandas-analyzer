@@ -7,6 +7,7 @@ import { createPictureTouch } from '../webview/runtime/tracks/pictureTouch';
 import { getStrings } from '../shared/i18n/strings';
 import { conditionKey } from '../shared/dataset/conditions';
 import type { TrackId } from '../webview/runtime/common/types';
+import { lineKeys } from './helpers/lineKeys';
 
 /** Two recordings of 4 s, the second at `offset`; the tracks' time span is `span`, as the page would work it out. */
 function mount(offset = 0, members: Array<{ key: string; read: boolean; seconds?: number }> = []) {
@@ -50,7 +51,7 @@ test('an event heard is the view\'s loop for a while, never the region', () => {
 
 test('the comparison is computed over the part of the region the recording compared has, else the next that has one', () => {
     const { region, comparison, records } = mount(3);
-    comparison.setSlots([null, '/a.wav', '/b.wav', null]);
+    comparison.setSlots(lineKeys(null, '/a.wav', '/b.wav', null));
     assert.deepEqual(region.reached({ start: 2, end: 6 }, '/b.wav'), { start: 3, end: 6 });
     assert.deepEqual(region.reached({ start: 5, end: 6 }, '/a.wav'), { start: 5, end: 6 });
     records.get('/b.wav')!.runtime.hidden = true;
@@ -61,7 +62,7 @@ test('a condition compared has the region as far as its longest recording that c
     const rule = 'Rule: the region is computed as far as what is being compared has it (docs/display-rules/R06.md, 区間は一つ). Fix: reached in src/webview/runtime/tracks/regionInView.ts';
     const condition = conditionKey('csv:plan', 'A'), wide = { start: 0, end: 20 };
     const { region, comparison } = mount(0, [{ key: '/c1.wav', read: true, seconds: 6 }, { key: '/c2.wav', read: true, seconds: 10 }, { key: '/c3.wav', read: false, seconds: 15 }]);
-    comparison.setSlots([null, '/a.wav', condition, null]);
+    comparison.setSlots(lineKeys(null, '/a.wav', condition, null));
     assert.deepEqual(region.reached({ start: 1, end: 8 }, condition), { start: 1, end: 8 }, rule);
     assert.deepEqual(region.reached(wide, condition), { start: 0, end: 10 }, rule);
     assert.deepEqual(region.reached(wide, '/a.wav'), { start: 0, end: 4 }, rule);

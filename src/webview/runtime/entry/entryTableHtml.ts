@@ -21,7 +21,7 @@ import { graphemes } from '../../../shared/utils/graphemes';
 import { HEAD_LEAST, sharedEnd, shortTailLength, tailLength } from '../common/nameTail';
 import { faultText } from '../common/fileFaults';
 import type { NotListed } from './notListed';
-import { groupOf, infoNumber, middleEllipsis, rowTitle, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type SortColumn, type Unmatched, type ValueId } from '../../../shared/dataset/datasetTable';
+import { groupOf, infoNumber, middleEllipsis, rowTitle, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type LineKey, type SortColumn, type Unmatched, type ValueId } from '../../../shared/dataset/datasetTable';
 
 export type EntryStrings = UiStrings;
 
@@ -47,7 +47,7 @@ export interface DatasetScreenView {
     filters: readonly DatasetFilter[];
     sort: { column: SortColumn; descending: boolean };
     /** Row keys in the slots (0 the base, the rest compared), and the one compared now. */
-    slots: readonly (string | null)[];
+    slots: readonly (LineKey | null)[];
     current?: string | null;
     /** The colour a compared recording without a number is drawn in. */
     colour?(filePath: string): string | undefined;
@@ -390,7 +390,7 @@ export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' |
  * Whether a row is among what is compared (its ＋ is then ×): it holds a slot, or its file is a track with none of its
  * rows in one (drawn beside the compared ones, in its own colour).
  */
-export const rowTaken = (row: DatasetRow, slots: readonly (string | null)[], onTrack: boolean): boolean => slots.includes(row.key) || (onTrack && !slotsOfFile(slots, row.filePath).length);
+export const rowTaken = (row: DatasetRow, slots: readonly (LineKey | null)[], onTrack: boolean): boolean => slots.includes(row.key) || (onTrack && !slotsOfFile(slots, row.filePath).length);
 
 /** The ＋ or × of a recording outside the table (a tile): the table's own is its row's first cell. */
 export function markHtml(row: DatasetRow, shown: boolean, strings: EntryStrings): string {

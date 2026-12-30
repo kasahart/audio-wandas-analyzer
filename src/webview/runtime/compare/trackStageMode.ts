@@ -14,8 +14,8 @@
  * axes, events, level identity) and names the key of its kept answer (`data`), with no drawn point.
  */
 import type { ExportedFile } from '../common/hostMessaging';
-import { isCondition } from '../../../shared/dataset/conditions';
-import { fileOfKey } from '../../../shared/dataset/datasetTable';
+import { isCondition, subjectOf } from '../../../shared/dataset/conditions';
+import { fileOfKey, type LineKey } from '../../../shared/dataset/datasetTable';
 import { addedSlot, roleOfLine, roleSlot, slotOfLine, slotShowing } from '../common/entrySlots';
 import type { ComparisonState } from '../../state/comparison';
 import { LARGE_BASE, LARGE_BASE_S } from '../common/unaskedLimit';
@@ -301,7 +301,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const limits = (): StepLimits => stepLimits({ sampleRate: deps.sampleRate(), fastestRate: deps.fastestRate?.(), channels: deps.channels?.(), failed: deps.recipe()?.failed });
     /** The part of the files compared: the region's, as far as they have it. */
     // (Of the slots alone: asked for every picture. A line that is hidden or not read gives way in regionReached.)
-    const comparedSlot = (): string | null => { const slots = comparison.slots(); return comparedPathOf(slots, slots.filter((line): line is string => !!line), state.held, comparison.compared()); };
+    const comparedSlot = (): string | null => { const slots = comparison.slots(); return comparedPathOf(slots, slots.filter(line => line !== null), state.held, comparison.compared()); };
     const liveRegion = (): EntryRegion | null => { const region = comparison.region(); return region && deps.regionReached(region, comparedSlot()); };
     const basis = (filePath: string): string => deps.basis?.(filePath) ?? '';
     const offsetOf = (line: string): number => deps.offsets?.().get(fileOfKey(line)) ?? 0;
@@ -829,7 +829,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             const own = plain(ch);
             const theirs = referencePath ? plain(channelFor(referencePath)).message.recipe : undefined;
             if (!referencePath || !slotStep || !theirs || !recipeChain(theirs).some(node => node.id === slotStep.id)) return own;
-            return { key: `${own.key}|vs|${referencePath}|${recipeKey(theirs)}`, message: { ...own.message, reference: { filePath: fileOfKey(referencePath), step: slotStep.id, recipe: theirs } } };
+            return { key: `${own.key}|vs|${referencePath}|${recipeKey(theirs)}`, message: { ...own.message, reference: { filePath: subjectOf(referencePath), step: slotStep.id, recipe: theirs } } };
         };
         // A step after a trigger that takes its events together runs without the ones left out of each recording's
         // (wandas.segments.drop after that trigger): the files are asked for by their channel and those events. The
@@ -1146,7 +1146,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         reported = {
             ...reported,
             sides: comparePath ? [...[...compareOf, ...allowed, ...(at.referencePath ? [at.referencePath] : [])].map(at.levelOf), ...(at.gated || at.unreadable.length ? [undefined] : [])] : [],
-            slotted: comparison.slots().slice(1).filter((path): path is string => !!path && path !== comparePath && !allowed.includes(path)).flatMap(line => sets.of(line)).map(at.levelOf),
+            slotted: comparison.slots().slice(1).filter((path): path is LineKey => path !== null && path !== comparePath && !allowed.includes(path)).flatMap(line => sets.of(line)).map(at.levelOf),
         };
         const trackOf = (path: string): StageTrack | undefined => lines.find(track => track.key === path) ?? tracks.find(track => track.key === path);
         const compareAs = (line: string): Array<string | ComparedSet> => (!sets.isSet(line) ? [line] : at.gated ? [] : [{ line, members: sets.declared(line) }]);

@@ -2,7 +2,7 @@
  * The tracks as the comparison takes them: the shown ones that could be read, a line for each role a file holds, what
  * they have in common (the bounds of a step) and the peak a trigger is set by.
  */
-import { fileOfKey } from '../../../shared/dataset/datasetTable';
+import { fileOfKey, type LineKey } from '../../../shared/dataset/datasetTable';
 import { isCondition } from '../../../shared/dataset/conditions';
 import { recordingColor } from '../common/entrySlots';
 import { channelsForResult } from '../../../shared/utils/format';
@@ -39,7 +39,7 @@ export interface ComparedTracksDeps {
 export function createComparedTracks(deps: ComparedTracksDeps) {
     const { tracks: trackStore, comparison } = deps;
     const shown = (): ComparedTrack[] => trackStore.displayOrder.map(id => trackStore.require(id)).filter(record => !record.runtime.hidden && !record.result.error);
-    const slotted = (): string[] => comparison.slots().filter((key): key is string => !!key);
+    const slotted = (): LineKey[] => comparison.slots().filter((key): key is LineKey => !!key);
     const over = (of: { track(track: ComparisonTrackState): number; member(member: { channels?: number; rate?: number }): number | undefined }, pick: (...values: number[]) => number): number | undefined => {
         // (A condition's recordings are no tracks: what their headers say of them.)
         const values = [...shown().map(record => of.track(record.result)), ...slotted().filter(isCondition).flatMap(key => deps.entry.members(key).flatMap(member => of.member(member) ?? []))];
@@ -57,7 +57,7 @@ export function createComparedTracks(deps: ComparedTracksDeps) {
             // names its reference (C1), never a bare dB for channels calibrated apart.
             const channels = channelsForResult(result);
             const filePath = result.filePath;
-            const lines = [...new Set(compared.filter(key => fileOfKey(key) === filePath))];
+            const lines = [...new Set(compared.filter(key => !isCondition(key) && fileOfKey(key) === filePath))];
             for (const key of lines.length ? lines : [filePath]) {
                 const read = deps.entry.stageChannel(key, key);
                 const input = trackLevelInput(read && channels[read - 1] ? [channels[read - 1]] : channels, undefined, read);
@@ -109,7 +109,7 @@ export function createComparedTracks(deps: ComparedTracksDeps) {
         return deps.askPeak(of, LARGE_BASE);
     }
     /** The recordings of a comparison that stand at a time offset: those of its slots and of the bases they are measured against. */
-    function offsets(slots: readonly (string | null)[], groupBase: boolean): Array<{ path: string; seconds: number }> {
+    function offsets(slots: readonly (LineKey | null)[], groupBase: boolean): Array<{ path: string; seconds: number }> {
         const lines = slots.flatMap((line, slot) => (line ? [...(isCondition(line) ? deps.entry.members(line).map(member => member.key) : [line]), ...(slot ? deps.entry.basePaths(line, groupBase) : [])] : []));
         const moved = deps.offsets();
         return [...new Set(lines.map(fileOfKey))].flatMap(path => { const seconds = moved.get(path); return seconds ? [{ path, seconds }] : []; });
