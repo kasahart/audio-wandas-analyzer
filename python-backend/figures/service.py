@@ -174,6 +174,8 @@ class _Holding:
     spreads: dict[str, tuple[Values, Values]] = field(default_factory=dict)
     #: The lines whose ends are the 95 % interval of their mean.
     intervals: frozenset[str] = frozenset()
+    #: Per line read with another (LineSpec.beside): that other, both ways.
+    beside: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -1420,6 +1422,13 @@ class FigureService:
             frozenset(
                 line.id for plan in prepared.lanes if isinstance(plan, LanePlan) for line in plan.lines if line.interval
             ),
+            {
+                one: other
+                for lane in prepared.spec.lanes
+                for line in lane.lines
+                if line.beside is not None
+                for one, other in ((line.id, line.beside), (line.beside, line.id))
+            },
         )
         if not self._keep(figure_id, holding):
             return {"status": "superseded", **echo}
@@ -1462,6 +1471,14 @@ class FigureService:
         else:
             lines, confirmed, log = holding.lanes[lane_id]
             got = pick(lines, ask, confirmed.x, confirmed.y, log)
+            other = holding.beside.get(got.point.line) if got.point is not None else None
+            if got.point is not None and other is not None:
+                # The other line's own point at the same place: none where it has no value there, never a near one.
+                there = pick(lines, NameAsk(other, got.point.x), confirmed.x, confirmed.y, log).point
+                if there is not None:
+                    out = self._read_json(got, lane_id, holding)
+                    out["point"]["beside"] = {"line": other, "value": there.value}
+                    return {**echo, **out}
         return {**echo, **self._read_json(got, lane_id, holding)}
 
     @staticmethod

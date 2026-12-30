@@ -90,7 +90,7 @@ test('the layer draws the window of the cursor spectrum on the waveform only, an
         cursor: () => 0.5, loop: () => null, shown: () => ({ start: 0, end: 1 }), frameDragged: () => false, banded: () => false, regionOff: () => false,
         picture: { paintFrame: () => { calls.push('frame'); }, frameWords: () => null }, controls: { row: () => null, place: () => { calls.push('controls'); } },
         windowBands: { windowBand: () => ({ startNorm: 0.4, endNorm: 0.405, window: 'hann' }), forgetWindowBands: () => { heard.forgotten++; } },
-        noSpectrum: () => heard.silent, light: () => false,
+        held: { span: () => null }, noSpectrum: () => heard.silent, light: () => false,
     });
     const lanes = [{ id: TRACK_WAVE_LANE, frame: { left: 0, top: 0, width: 100, height: 40 }, guides: [] }, { id: TRACK_SPECTROGRAM_LANE, frame: { left: 0, top: 50, width: 100, height: 40 }, guides: [] }];
     const row = { id: 'one', index: 0 } as unknown as ScreenRow;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AnalysisClient, executeLazyAnalysis } from '../shared/analysis/analysisClient';
 import type { BackendCommand, BackendPayload, BackendResult } from '../shared/protocol/backendProtocol';
-import { CURSOR_LANE, cursorLane, cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, type CursorSpectrumLine, type HarmonicsClick } from '../webview/charts/cursorSpectrum';
+import { CURSOR_LANE, cursorLane, cursorLineId, cursorLineOf, cursorSpectrum, harmonicOf, harmonicsAfterClick, heldLineId, heldLineOf, type CursorSpectrumLine, type HarmonicsClick } from '../webview/charts/cursorSpectrum';
 
 const FS = { unit: 'FS', ref: 1, label: 'dBFS' };
 const PA = { unit: 'Pa', ref: 2e-5, label: 'dB SPL' };
@@ -30,6 +30,16 @@ test('recordings in other units or references are each on a lane of their own, i
     // A calibrated and an uncalibrated recording in one unit and reference share a lane (仕様 2): the words differ, not the axis.
     const mixed = cursorSpectrum([line('t1', 0, FS, true), line('t2', 0, FS, false)]);
     assert.equal(mixed?.lanes.length, 1);
+});
+
+test('a line held is drawn behind the cursor\'s lines of its unit and never changes which lane is first; alone it is a figure (R6)', () => {
+    const held = { ...line('t2', 0), id: heldLineId('t2', 0), key: 'then' };
+    const spec = cursorSpectrum([line('t1', 0, PA, true), line('t2', 0)], null, true, null, [held]);
+    assert.deepEqual(spec?.lanes.map(lane => lane.lines.map(found => found.id)), [['t1:0'], ['held:t2:0', 't2:0']], 'Rule: a held line is declared first in its lane, so the cursor\'s are drawn over it (docs/display-rules/R06.md). Fix: cursorSpectrum (charts/cursorSpectrum.ts).');
+    assert.deepEqual(spec?.lanes[1].lines[0], { id: 'held:t2:0', of: { key: 'then' }, beside: 't2:0' }, 'a read of either says both levels');
+    assert.deepEqual(spec?.keys.map(key => key.key).sort(), ['key-t1-0', 'key-t2-0', 'then']);
+    assert.deepEqual(cursorSpectrum([], null, true, null, [held])?.lanes.map(lane => lane.lines.length), [1], 'the cursor is outside every recording');
+    assert.deepEqual([heldLineOf(held.id), heldLineOf('t2:0'), cursorLineOf('t2:0')], [{ track: 't2', channel: 0 }, null, { track: 't2', channel: 0 }]);
 });
 
 test('with no line there is no spec, and two tracks of one kept answer list its key once', () => {

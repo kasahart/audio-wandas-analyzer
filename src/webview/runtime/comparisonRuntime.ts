@@ -55,7 +55,7 @@ import { TRACK_SPECTROGRAM_LANE } from '../charts/trackRow';
 import { createTracksFigureScreen, type TracksFigureDeps, type TracksFigureScreen } from '../screens/tracksFigure';
 import { eventTarget, requiredElementById } from './common/domAdapter';
 import { HostMessenger } from './common/hostMessaging';
-import { createCursorAnswers } from './tracks/cursorAnswers';
+import { createCursorSpectra, trackToHold } from './tracks/cursorSpectra';
 import { createCursorSpectrumPanel } from './tracks/cursorSpectrumPanel';
 import { LaneViewState } from './tracks/laneViewState';
 import { SelectionSync } from './common/selectionSync';
@@ -472,6 +472,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         regionOff: () => regionInView.off(),
         picture: { paintFrame: (...given) => pictureTouch.paintFrame(...given), frameWords: () => pictureTouch.frameWords() },
         windowBands: { windowBand: index => cursorAnswers.windowBand(index), forgetWindowBands: () => cursorAnswers.forgetWindowBands() },
+        held: { span: trackId => heldSpectrum.span(trackId) },
         noSpectrum: () => layout.spectrumCollapsed || playback.isRunning(),
         light: isLightTheme,
     });
@@ -512,12 +513,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             spectrumBands.pairShown(reference !== null);
             cursorAnswers.schedule('immediate');
         },
-        onLayoutChange() {
-            cursorAnswers.schedule('immediate');
-        },
+        onLayoutChange() { cursorAnswers.schedule('immediate'); },
     }, STR);
-    const cursorAnswers = createCursorAnswers({
-        window, now: spectrumNow, messaging, events: runtimeEvents, trackStore,
+    const { cursorAnswers, heldSpectrum, askEverySpectrum, takeSpectrum } = createCursorSpectra({
+        strings: STR, window, now: spectrumNow, messaging, events: runtimeEvents, trackStore,
         cursor: () => viewState.cursor,
         analysisId: analysis.now,
         settings: () => ({ signature: currentSettingsSignature(), bandsPerOctave: spectrumBands.now() }),
@@ -532,7 +531,9 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         answered: () => testBridge.publishAfterFrame(),
     });
     const spectrumPanel = createCursorSpectrumPanel({
-        document, strings: STR, trackStore, answers: cursorAnswers,
+        document, strings: STR, trackStore, answers: cursorAnswers, held: heldSpectrum,
+        chosen() { const file = chosenRecording.file(); return trackToHold(trackStore, file === null ? null : tracks.ofFile(file)); },
+        titleOf: record => looks.title(record.result), say: text => sayHere(text), drawLanes: () => frames.ask('all'),
         figure: given => tracksFigure(given, STR.spectrumSectionTitle, { plot: STR.hintSpectrumPlot, axis: STR.compareHintAxis }),
         playing: () => playback.isRunning(),
         hidden: compareView.shown,
@@ -575,9 +576,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (msg && regionPeaks.handle(msg)) testBridge.publishAfterFrame();
         if (msg && bandAudio.handle(msg)) testBridge.publishAfterFrame();
     });
-    messaging.onMessage(function (msg) {
-        if (msg) cursorAnswers.handle(msg);
-    });
+    messaging.onMessage(msg => { if (msg) takeSpectrum(msg); });
     // A track's file was written on disk (the host's watcher): its lanes are of the old version, so they stop and
     // offer to analyse again, as when a lazy answer comes back stale-source. A `current` notice came after the
     // analysis already read the new version: the tracks are of it and stay.
@@ -650,6 +649,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document, table: { pickedFile: () => entryScreen.pickedFile(), pickFile: (filePath, line) => entryScreen.pickFile(filePath, line) },
         showCompared: (filePath, line) => stageMode?.showCompared(filePath, line),
         pickedInTable: filePath => trendPanel?.pickedElsewhere(filePath),
+        marked: () => spectrumPanel.writeHeld(),
     });
     /** The arrangement on screen may be another one: the switch shows it, and the recordings travel to one a key or a button went to. */
     let arrangementLast: ArrangeStop | null = null;
@@ -1180,6 +1180,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'link-scales': linkedScales.toggle,
             'frequency-scale': frequencyScalePressed,
             'peak-marks': () => spectrumPanel.togglePeakMarks(),
+            'spectrum-hold': () => spectrumPanel.holdLine(),
+            'spectrum-hold-clear': () => spectrumPanel.releaseLine(),
             'harmonics-clear': () => spectrumPanel.clearHarmonics(),
             'listen-band-clear': () => listenBand.set(null),
             'zoom-drag': zoomDrag.toggle,
@@ -1222,10 +1224,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         rowsBusy: () => rowsScreen.busy(),
         openRequestIds: () => cursorAnswers.openRequestIds(),
         cursorFigure: () => spectrumPanel.screen(),
-        askCursorSpectra() {
-            cursorAnswers.askEvery(viewState.cursor);
-            return cursorAnswers.waiting();
-        },
+        askCursorSpectra: () => askEverySpectrum(viewState.cursor),
         drawCursorSpectrum: () => spectrumPanel.draw(),
     });
     const exportPair = createPairExports({ strings: STR, panel: pairPanel, saving, taskStatus, redraw: scheduleRender });
@@ -1329,7 +1328,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         strings: STR, store: trackStore, selection, sources, announce, redraw: scheduleRender, busy: spectrogram.setBusy,
         forgetChoices() { chosenRecording.forget(); comparison.forgetRegion(); listenBand.set(null); },
         // A host drops a request whose source was cleared, so waiting for its answer would block every later cursor spectrum.
-        forgetAnswers() { cursorAnswers.invalidate(); cursorAnswers.abandon(); },
+        forgetAnswers() { cursorAnswers.invalidate(); cursorAnswers.abandon(); heldSpectrum.abandon(); },
         renewed() { analysis.next(); regionPeaks.clear(); },
         rebuild(reordered) {
             sounds.letGoneStop();

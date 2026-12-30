@@ -34,6 +34,10 @@ export interface TracksFigurePaint {
     name(line: string): string;
     /** A line's colour (its track's). */
     colour(line: string): string;
+    /** What the readout says of the line read with the one read, at the same place. */
+    beside?(line: string, value: string): string;
+    /** How a line that is not of the cursor is told from the others: its width, and the colour its words are written in. None: drawn as the others. */
+    apart?(line: string): { width: number; ink: string } | null;
 }
 
 /** The ends of a range across; a null end is the whole axis's. */
@@ -176,7 +180,8 @@ export function createTracksFigureScreen(deps: TracksFigureDeps): TracksFigureSc
             ...(deps.hint ? { hint: deps.hint } : {}),
             ...(deps.guideLabel ? { guideLabel: (lane, guide) => deps.guideLabel?.(lane, guide) } : {}),
             lineLabel: line => paint?.name(line.id) ?? line.id,
-            lineStyle: line => ({ colour: paint?.colour(line.id) ?? '#7f7f7f', width: LINE_WIDTH }),
+            besideText: (line, value) => paint?.beside?.(line, value) ?? '',
+            lineStyle: line => ({ colour: paint?.colour(line.id) ?? '#7f7f7f', width: LINE_WIDTH, ...paint?.apart?.(line.id) }),
         });
         made.on('view', next => {
             const before = acrossOf(view);
@@ -284,13 +289,13 @@ export function createTracksFigureScreen(deps: TracksFigureDeps): TracksFigureSc
             const seen = figure?.inspect(), as = paint;
             if (!seen?.dataId || seen.waiting || !shownSpec || !as) return Promise.resolve({ status: 'none' as const });
             // Each line's name and colour taken now, never what the page calls it when the picture comes.
-            const taken = new Map(shownSpec.lanes.flatMap(lane => (lane.lines ?? []).map(line => [line.id, { name: as.name(line.id), colour: as.colour(line.id) }] as const)));
+            const taken = new Map(shownSpec.lanes.flatMap(lane => (lane.lines ?? []).map(line => [line.id, { name: as.name(line.id), colour: as.colour(line.id), apart: as.apart?.(line.id) }] as const)));
             return pngs.draw('png', {
                 dataId: seen.dataId, spec: shownSpec, view: viewFor(shownSpec), size,
                 options: {
                     words: deps.words, label: deps.label, laneGap: LANE_GAP,
                     lineLabel: line => taken.get(line.id)?.name ?? line.id,
-                    lineStyle: line => ({ colour: taken.get(line.id)?.colour ?? '#7f7f7f', width: LINE_WIDTH }),
+                    lineStyle: line => ({ colour: taken.get(line.id)?.colour ?? '#7f7f7f', width: LINE_WIDTH, ...taken.get(line.id)?.apart }),
                 },
                 // A channel is a line on each lane, named once.
                 legend: lines => {

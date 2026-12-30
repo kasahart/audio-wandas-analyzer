@@ -13,8 +13,10 @@ type FigureDeps = Parameters<CursorSpectrumPanelDeps['figure']>[0];
 function mount() {
     const { document } = new JSDOM(`<!doctype html><body><span id="spectrum-cursor-time"></span>
         <span id="spectrum-harmonics" hidden><span class="spectrum-harmonics-text"></span></span><button data-action="peak-marks"></button>
+        <button id="spectrum-hold" data-action="spectrum-hold"></button><span id="spectrum-held" hidden><span class="spectrum-held-swatch"></span><span class="spectrum-held-text"></span><button></button></span>
         <div id="spectrum-axis-legend"></div><div id="spectrum-overlay-plot"></div><div id="spectrum-overlay-empty"></div></body>`).window;
-    const page = { cursor: 0.25, holding: false, asked: 0, hidden: false, kept: [] as boolean[], shown: [] as unknown[], mapped: false, deps: undefined as FigureDeps | undefined };
+    const page = { cursor: 0.25, holding: false, asked: 0, hidden: false, kept: [] as boolean[], shown: [] as unknown[], mapped: false, deps: undefined as FigureDeps | undefined,
+        chosen: 0, said: [] as string[], heldAt: null as null | { record: TrackRecord; norm: number } };
     const records = ['a', 'b'].map((name, index) => ({
         id: name as unknown as TrackId, protocolIndex: index, runtime: { offsetSeconds: 0, hidden: false }, result: { fileName: `${name}.wav`, durationSeconds: 4, channels: [{}] },
     }) as unknown as TrackRecord);
@@ -28,6 +30,13 @@ function mount() {
         trackStore: { get: id => records.find(record => record.id === id), require: id => records.find(record => record.id === id)!, get displayOrder() { return records.map(record => record.id); }, globalSpan: () => ({ startSec: 0, endSec: 4, spanSec: 4 }) },
         answers: { cursor: () => page.cursor, localNorm: (_, norm) => norm, ask: () => undefined, heldAt: (record, norm) => (held.get(record)?.cursorNorm === norm ? held.get(record)! : null), onTheWay: () => true, holding: () => { page.asked += 1; return page.holding; },
             windowBand: () => ({ startNorm: 0.25, endNorm: 0.255, window: 'hann' }), forget: () => undefined },
+        held: {
+            ask: () => undefined, forget: () => undefined, any: () => page.heldAt !== null, clear: () => { page.heldAt = null; },
+            line: () => page.heldAt && { record: page.heldAt.record, seconds: page.heldAt.norm * 4, answer: held.get(page.heldAt.record) ?? null },
+            hold: (record, norm) => { page.heldAt = { record, norm }; return true; },
+            would: (record, norm) => (page.heldAt?.record === record && page.heldAt.norm === norm ? 'held' : 'hold'),
+        },
+        chosen: () => records[page.chosen] ?? null, titleOf: record => record.result.fileName ?? '', say: text => { page.said.push(text); }, drawLanes: () => undefined,
         playing: () => false, hidden: () => page.hidden, listenBand: () => null, banded: () => () => undefined, fitHeight: () => undefined,
         nameOf: (record, channel) => `${record.result.fileName} / ch${channel + 1}`, colourOf: record => (record.protocolIndex ? 'red' : 'blue'),
         settingsRange: () => ({}), ranged: () => undefined, read: () => undefined, drawn: () => undefined, peakMarks: true, keepPeakMarks: on => { page.kept.push(on); },
@@ -97,4 +106,33 @@ test('the part of the axes on show is told as the picture has it, whole before t
     records.forEach(answer);
     panel.draw();
     assert.deepEqual(panel.zoomParts(), { specFreqStart: 0.25, specFreqEnd: 0.5, specDbMin: null, specDbMax: null });
+});
+
+test('the hold button names the chosen recording, holds its line at the time shown and says so; at that time again it cannot be pressed', () => {
+    const { document, panel, page, records, answer, text } = mount();
+    records.forEach(answer);
+    panel.draw();
+    const button = document.getElementById('spectrum-hold')!, entry = document.getElementById('spectrum-held')!;
+    assert.deepEqual([button.textContent, button.getAttribute('aria-disabled'), entry.hidden], ['Hold a.wav at this time', null, true]);
+    page.chosen = 1;
+    panel.writeHeld();
+    assert.equal(button.textContent, 'Hold b.wav at this time');
+    panel.holdLine();
+    assert.deepEqual([entry.hidden, text('.spectrum-held-text'), button.textContent, button.getAttribute('aria-disabled')], [false, 'Held: b.wav 0:01.00', 'Hold b.wav at this time instead', 'true']);
+    assert.match(page.said[0], /^Held the line of b\.wav at 0:01\.00/);
+    const spec = page.shown.at(-1) as { lanes: Array<{ lines: Array<{ id: string }> }> };
+    assert.deepEqual(spec.lanes[0].lines.map(line => line.id), ['held:b:0', 'a:0', 'b:0']);
+    assert.equal(text('#spectrum-axis-legend'), 'a.wav / ch1b.wav / ch1', 'the legend is of the cursor\'s lines');
+    panel.holdLine();
+    assert.equal(page.said[1], strings.hintHoldSame, 'pressed all the same, it says why nothing is done');
+});
+
+test('the held line\'s ✕ takes it off and gives the keyboard back to the hold button', () => {
+    const { document, panel, page, records, answer } = mount();
+    records.forEach(answer);
+    panel.draw();
+    panel.holdLine();
+    document.querySelector<HTMLElement>('#spectrum-held button')!.focus();
+    panel.releaseLine();
+    assert.deepEqual([page.heldAt, document.getElementById('spectrum-held')!.hidden, document.activeElement?.id, page.said.at(-1)], [null, true, 'spectrum-hold', strings.heldOff]);
 });
