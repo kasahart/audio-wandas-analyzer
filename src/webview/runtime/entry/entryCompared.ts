@@ -94,7 +94,7 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         /**
          * Rows taken out of the list are compared in no place. With the one compared now among them, `next` is compared
          * in its place, or, with that one compared already (or the base), the place is left empty. It is not one passed
-         * by: a number given to the next brings back none taken out.
+         * by: a number given to the next brings back none taken out. (The base stays the base: it was chosen by itself, and is changed in its field.)
          */
         handOver(gone: ReadonlySet<string>, next: string | null, any: boolean): void {
             const before = [...slots()], compared = comparison.compared(), out = (key: string | null | undefined): boolean => !!key && gone.has(key);

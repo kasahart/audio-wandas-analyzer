@@ -477,10 +477,14 @@ test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys 
     await page.keyboard.press('ArrowDown');
     const second = (await snapshot(page))?.focused as string;
     expect(second).not.toBe(first);
+    // The keys at rest on it, it is compared (and so a track); Space only plays (R1): its sound comes with its picture.
+    await expect.poll(async () => (await snapshot(page))?.slots).toEqual([null, second, null, null]);
+    const asked = async (): Promise<number> => (await posted(page)).filter(message => message.type === 'analyze-selected-files').length;
+    const tiles = async (): Promise<Array<string | undefined>> => (await posted(page) as unknown as Array<{ type: string; file?: string }>).filter(message => message.type === 'tile').map(message => message.file);
+    const before = await asked(), drawn = (await tiles()).length;
     await page.keyboard.press(' ');
-    // It is heard without becoming a track (▶ only plays: R1): its sound comes with its picture.
-    await expect.poll(async () => (await posted(page) as unknown as Array<{ type: string; file?: string }>).filter(message => message.type === 'tile').at(-1)?.file).toBe(second.replace(/#ch\d+$/, ''));
-    expect((await posted(page)).filter(message => message.type === 'analyze-selected-files')).toEqual([]);
+    await expect.poll(async () => (await tiles()).slice(drawn)).toContain(second.replace(/#ch\d+$/, ''));
+    expect(await asked()).toBe(before);
     await page.keyboard.press('1');
     expect((await snapshot(page))?.slots).toEqual([null, second, null, null]);
     // Enter on a header's ▾ opens its menu only, not the comparison.
