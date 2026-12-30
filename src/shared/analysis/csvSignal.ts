@@ -131,14 +131,13 @@ function firstRow(rows: readonly string[][], run: number): number {
 }
 /** Where the numbers begin where files are joined into one: below the first names, not the last (_joined of csv_source.py). */
 function joinedRow(rows: readonly string[][], start: number): number {
-    const step = (at: number): number | null => (isNumber(rows[at][0]) && isNumber(rows[at + 1][0]) ? Number(rows[at + 1][0]) - Number(rows[at][0]) : null);
-    const isLine = (at: number): boolean => at < rows.length && rows[at].length === rows[start].length && isTime(rows[at][0]);
+    const isLine = (at: number): boolean => rows[at].length === rows[start].length && isTime(rows[at][0]);
     for (let at = 1; at < start && start < rows.length; at++) {
         if (!isLine(at)) continue;
-        if (rows[at - 1].length === rows[start - 1].length && rows[at - 1].every((cell, column) => cell === rows[start - 1][column])) return at;
-        if (!isLine(at + 1) || !isLine(start + 1) || ![rows[at], rows[at + 1]].every(isRow)) continue;
-        const one = step(at), other = step(start);
-        if (one === other || (one && other && Math.abs(one - other) <= 0.01 * Math.abs(other))) return at;
+        const names = rows[at - 1], last = rows[start - 1];
+        if (names.length === last.length && names.every((cell, column) => cell === last[column])) return at;
+        const above = at > 1 && isMark(names[0]) ? rows[at - 2][0] : names[0];
+        if ((names[0] === last[0] || (namesATime(above) && !isTime(above))) && isLine(at + 1) && isRow(rows[at]) && isRow(rows[at + 1])) return at;
     }
     return start;
 }

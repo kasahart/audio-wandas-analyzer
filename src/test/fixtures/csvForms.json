@@ -1080,5 +1080,33 @@
       "line": 4,
       "value": "Time"
     }
+  },
+  {
+    "name": "the same at another rate",
+    "text": "time,x\n0,10\n0.001,11\ntime,y\n0,20\n0.002,21\n0.004,22\n",
+    "probe": {
+      "table": true
+    },
+    "read": {
+      "fault": "time-text",
+      "line": 4,
+      "value": "time"
+    }
+  },
+  {
+    "name": "a table of channels numbered as the samples are",
+    "text": "CH,Range\n1,10\n2,10\n\nIndex,CH1\n1,0\n2,1\n3,2\n4,3\n",
+    "probe": {
+      "channels": 1,
+      "sampleRate": 1,
+      "durationS": 4
+    },
+    "read": {
+      "rate": 1,
+      "labels": [
+        "CH1"
+      ],
+      "samples": 4
+    }
   }
 ]
