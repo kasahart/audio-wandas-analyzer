@@ -6,6 +6,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **New**
 
+- Compare: the recordings of a base group are drawn beside its median, as a thin line each, as the band from the smallest to the largest at each point, or both (**Spread**; lines up to four recordings, the band from five). Pointing into the band draws the recording nearest and says its name and value; the readout on the median adds the smallest and the largest there, and the exported CSV has both (#1397).
 - The folder Compare exports holds one more file, `wavegaze-compare.json`, with the conditions of the comparison for a script or an AI agent to read: the recordings with a hash of their content, their calibration and time offsets, the base, the region, the steps, what is left out, and the versions of the app and wandas. Its name and keys are the same in every language (#1396).
 
 ## 0.5.0
