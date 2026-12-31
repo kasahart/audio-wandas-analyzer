@@ -322,6 +322,7 @@ DEFINITIONS: dict[str, Schema] = {
                     "wandas.audio.highpass_filter",
                     "wandas.audio.lowpass_filter",
                     "wandas.audio.bandpass_filter",
+                    "wandas.audio.bandstop_filter",
                 ],
             },
             "params": {

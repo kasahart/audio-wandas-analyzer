@@ -12,6 +12,7 @@ import wandas as wd
 from services import cut_region, scan_service
 from services.analysis_engine import AnalysisEngine
 from services.analysis_service import AnalysisService
+from services.operation_catalog import catalog
 from test_scan_service import _scan, _write
 
 RATE = 8000
@@ -19,6 +20,7 @@ RULE = (
     "Rule: a region cut after filters has the values of the whole recording filtered, then cut (issue #1418)."
     " Fix: surroundings (services/cut_region.py)"
 )
+VERSIONS = {entry["id"]: entry["version"] for entry in catalog()}
 Step = tuple[str, dict[str, float]]
 CHAINS: list[list[Step]] = [
     [("highpass_filter", {"cutoff": 20.0})],
@@ -27,6 +29,7 @@ CHAINS: list[list[Step]] = [
     [("lowpass_filter", {"cutoff": 5.0})],
     [("lowpass_filter", {"cutoff": 3000.0})],
     [("bandpass_filter", {"low_cutoff": 100.0, "high_cutoff": 110.0})],
+    [("bandstop_filter", {"low_cutoff": 100.0, "high_cutoff": 110.0})],
     [("a_weighting", {})],
     [
         ("highpass_filter", {"cutoff": 20.0}),
@@ -47,7 +50,7 @@ def _recipe(steps: list[Step]) -> dict:
         {
             "id": f"node-{index}",
             "operation": operation,
-            "version": 2,
+            "version": VERSIONS[operation],
             "inputs": [f"node-{index - 1}" if index else "input-0"],
             "params": {"$type": "map", "entries": sorted([name, value] for name, value in params.items())},
         }
@@ -90,6 +93,14 @@ def test_a_region_after_filters_is_the_whole_recording_filtered_then_cut(
         assert near.source_time_offset[0] == pytest.approx(region.source_time_offset[0], abs=1e-9)
         whole = np.asarray(region.data)
         np.testing.assert_allclose(np.asarray(near.data), whole, rtol=0, atol=3e-7 * np.abs(whole).max(), err_msg=RULE)
+
+
+def test_every_filter_of_wandas_is_read_over_the_region_and_its_surroundings() -> None:
+    filters = {(operation, version) for operation, version in VERSIONS.items() if operation.endswith("_filter")}
+    assert filters == set(cut_region.FILTERS), (
+        "Rule: a filter before a region's cut reads the sound around the region, not the whole recording (#1418)."
+        " Fix: FILTERS (services/cut_region.py), and FILTERS_BEFORE_REGION (src/shared/recipe/recipeSteps.ts)"
+    )
 
 
 def test_the_whole_recording_is_read_where_a_step_before_the_cut_needs_it_or_the_surroundings_reach_its_ends() -> None:

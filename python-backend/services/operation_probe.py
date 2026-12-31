@@ -40,6 +40,7 @@ INITIAL: Mapping[str, Mapping[str, float | int]] = {
     "wandas.audio.highpass_filter": {"cutoff": 20.0},
     "wandas.audio.lowpass_filter": {"cutoff": 1000.0},
     "wandas.audio.bandpass_filter": {"low_cutoff": 100.0, "high_cutoff": 1000.0},
+    "wandas.audio.bandstop_filter": {"low_cutoff": 100.0, "high_cutoff": 1000.0},
     "wandas.audio.noct_spectrum": {"fmax": 6300.0},
     "wandas.spectral.noct_synthesis": {"fmin": 25.0, "fmax": 6300.0},
     "wandas.audio.resampling": {"target_sr": 16000.0},

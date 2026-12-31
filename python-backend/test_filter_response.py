@@ -17,6 +17,7 @@ CASES = [
     ("highpass_filter", "high_pass_filter", {"cutoff": 500.0, "order": 4}, [500.0]),
     ("lowpass_filter", "low_pass_filter", {"cutoff": 1000.0, "order": 2}, [1000.0]),
     ("bandpass_filter", "band_pass_filter", {"low_cutoff": 300.0, "high_cutoff": 2000.0, "order": 4}, [300.0, 2000.0]),
+    ("bandstop_filter", "band_stop_filter", {"low_cutoff": 300.0, "high_cutoff": 2000.0, "order": 2}, [300.0, 2000.0]),
 ]
 
 

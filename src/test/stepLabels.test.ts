@@ -13,6 +13,7 @@ const channelParam: StepParam = { name: 'output', kind: 'int', min: 0, max: 64, 
 test('chip labels name the step by what it does, with its values', () => {
     assert.equal(stepChipLabel(step('highpass_filter', { cutoff: 20 }), strings), `${strings.stepHighpass} 20 Hz`);
     assert.equal(stepChipLabel(step('bandpass_filter', { low_cutoff: 100, high_cutoff: 2000.12345 }), strings), `${strings.stepBandpass} 100–2000.123 Hz`);
+    assert.equal(stepChipLabel(step('bandstop_filter', { low_cutoff: 100, high_cutoff: 2000 }), strings), `${strings.stepBandstop} 100–2000 Hz`);
     assert.equal(stepChipLabel(step('resampling', { target_sr: 8000 }), strings), '→ 8 kHz');
     assert.equal(stepChipLabel(step('stft', { n_fft: 1024 }), strings), 'STFT 1024');
     assert.equal(stepChipLabel(step('time_slice'), strings), `${strings.stepRegion} ${strings.stepAll}`);

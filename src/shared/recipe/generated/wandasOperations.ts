@@ -2,7 +2,7 @@
 // Do not edit; run `python -m services.operation_catalog --write` in python-backend/.
 import type { CatalogFrame, CatalogOperation } from '../recipeCatalog';
 
-export const WANDAS_VERSION = "0.17.0";
+export const WANDAS_VERSION = "0.18.0";
 
 export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
     {
@@ -219,6 +219,30 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
                 "required": false,
                 "default": false,
                 "kind": "bool"
+            }
+        ]
+    },
+    {
+        "id": "wandas.audio.bandstop_filter",
+        "version": 1,
+        "input": "ChannelFrame",
+        "output": "ChannelFrame",
+        "params": [
+            {
+                "name": "low_cutoff",
+                "required": true,
+                "kind": "float"
+            },
+            {
+                "name": "high_cutoff",
+                "required": true,
+                "kind": "float"
+            },
+            {
+                "name": "order",
+                "required": false,
+                "default": 4,
+                "kind": "int"
             }
         ]
     },
@@ -546,7 +570,7 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
     },
     {
         "id": "wandas.audio.resampling",
-        "version": 2,
+        "version": 3,
         "input": "ChannelFrame",
         "output": "ChannelFrame",
         "params": [
@@ -695,7 +719,7 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
     },
     {
         "id": "wandas.audio.loudness_zwtv",
-        "version": 3,
+        "version": 4,
         "input": "ChannelFrame",
         "output": "ChannelFrame",
         "params": [
@@ -755,7 +779,7 @@ export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
     },
     {
         "id": "wandas.audio.sharpness_din",
-        "version": 3,
+        "version": 4,
         "input": "ChannelFrame",
         "output": "ChannelFrame",
         "params": [

@@ -64,7 +64,7 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0�
 **Audio Analyzer: Select Python Environment** has the other ways: a `.venv` in the folder you have open, or an environment of your own. Install the packages into your own first:
 
 ```bash
-pip install "wandas[psychoacoustic,effects]>=0.17.0,<0.18.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12" --prefer-binary
+pip install "wandas[psychoacoustic,effects]>=0.18.0,<0.19.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12" --prefer-binary
 ```
 
 Recording from a microphone (**● Record** in the folder view) also needs `sounddevice`, which analysis does not: **● Record** offers to install it, or run `pip install sounddevice`. On Ubuntu its PortAudio library comes from the system: `sudo apt install libportaudio2`. In a window opened with Remote-SSH, WSL or a dev container, the extension runs on that machine, so **● Record** records that machine's microphone (it says so when you press it).

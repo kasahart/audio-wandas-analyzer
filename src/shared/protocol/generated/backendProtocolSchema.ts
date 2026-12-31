@@ -414,7 +414,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     "enum": [
                         "wandas.audio.highpass_filter",
                         "wandas.audio.lowpass_filter",
-                        "wandas.audio.bandpass_filter"
+                        "wandas.audio.bandpass_filter",
+                        "wandas.audio.bandstop_filter"
                     ]
                 },
                 "params": {
@@ -5068,7 +5069,7 @@ export interface RegionPeakResult {
 }
 
 export interface FilterResponsePayload {
-    operation: "wandas.audio.highpass_filter" | "wandas.audio.lowpass_filter" | "wandas.audio.bandpass_filter";
+    operation: "wandas.audio.highpass_filter" | "wandas.audio.lowpass_filter" | "wandas.audio.bandpass_filter" | "wandas.audio.bandstop_filter";
     params: {
     cutoff?: number;
     low_cutoff?: number;

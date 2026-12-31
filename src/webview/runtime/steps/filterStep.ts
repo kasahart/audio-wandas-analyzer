@@ -1,6 +1,6 @@
 /**
  * A filter step's cutoffs, for the curve drawn over the spectrum while the step's settings are open
- * (screens/filterCurve.ts): which steps have a curve, their cutoffs, and the values a cutoff can take. The curve's
+ * (compare/filterCurve.ts): which steps have a curve, their cutoffs, and the values a cutoff can take. The curve's
  * own values are wandas' (common/filterResponses.ts).
  */
 import type { FilterCurveOf } from '../../../shared/utils/audioTarget';
@@ -11,6 +11,7 @@ const CUTOFFS: Readonly<Record<FilterCurveOf['operation'], readonly string[]>> =
     'wandas.audio.highpass_filter': ['cutoff'],
     'wandas.audio.lowpass_filter': ['cutoff'],
     'wandas.audio.bandpass_filter': ['low_cutoff', 'high_cutoff'],
+    'wandas.audio.bandstop_filter': ['low_cutoff', 'high_cutoff'],
 };
 
 export interface Cutoff { name: string; hz: number }
