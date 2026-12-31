@@ -25,6 +25,8 @@ export interface FilterCurveSource {
     gains(of: FilterCurveOf, frequencies: readonly number[]): readonly number[] | null | undefined;
     /** A handle was put at this frequency: the value the cutoff takes, written in the form. */
     move(name: string, hz: number): void;
+    /** What was moved and not let go goes back to this value, exactly. */
+    restore(name: string, hz: number): void;
     /** The handle was let go where it is: the step runs with what the form says. */
     settle(): void;
     /** Esc on a handle with nothing moved: closes the settings. */
@@ -121,7 +123,7 @@ export function createFilterCurve(document: Document, source: FilterCurveSource)
     function revert(): boolean {
         const was = drag?.moved ? drag : keyed;
         drop();
-        if (was) source.move(was.name, was.hz);
+        if (was) source.restore(was.name, was.hz);
         return !!was;
     }
 
@@ -223,6 +225,7 @@ export function barFilterCurve(document: Document, bar: StepBar, strings: UiStri
         open: () => bar.filter(),
         gains,
         move: (name, hz) => bar.moveCutoff(name, hz),
+        restore: (name, hz) => bar.restoreCutoff(name, hz),
         settle: () => bar.settle(),
         close: () => { bar.close(); },
         placed: row => bar.keepClear(row),

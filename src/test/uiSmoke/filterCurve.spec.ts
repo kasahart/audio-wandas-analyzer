@@ -134,6 +134,14 @@ test('Esc puts a cutoff being moved back, then closes the settings and stays in 
     await page.mouse.move(from.x + 120, from.y);
     await page.mouse.up();
     await expect(chip(page)).not.toContainText('20 Hz');
+    // A cutoff typed with more digits than a handle gives goes back to every one of them, from the keys too.
+    await field(page).fill('1234.5');
+    await page.locator(HANDLE).focus();
+    await page.keyboard.down('ArrowRight');
+    await expect(field(page)).toHaveValue('1270');
+    await page.keyboard.press('Escape');
+    await expect(field(page)).toHaveValue('1234.5');
+    await page.keyboard.up('ArrowRight');
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-step-form]')).toHaveCount(0);
     await expect(page.locator(HANDLE)).toHaveCount(0);

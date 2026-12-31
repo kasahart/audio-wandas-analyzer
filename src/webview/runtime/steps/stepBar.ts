@@ -65,6 +65,8 @@ export interface StepBar {
     filter(): OpenFilter | null;
     /** A cutoff of that filter put at a frequency: its field takes the nearest value it can have, and nothing is run. */
     moveCutoff(name: string, hz: number): void;
+    /** A cutoff moved and not let go put back: its field takes this value as it is, with no rounding. */
+    restoreCutoff(name: string, hz: number): void;
     /** Runs what the open form says, as Apply does, and leaves it open; nothing where it says what already runs. */
     settle(): void;
     /** The row the cutoffs' handles stand on (client px; null: none is drawn): an open form that would lie over it stands under it. */
@@ -666,6 +668,12 @@ export function createStepBar(deps: {
     });
     element.addEventListener('change', event => { if (!(event.target as HTMLElement).matches('[data-step-menu-filter]')) checkForm(); });
     // A click anywhere else drops the draft and the menu, like Esc.
+    function putCutoff(name: string, hz: number): void {
+        const field = formElement()?.querySelector<HTMLInputElement>(`input[data-step-param="${CSS.escape(name)}"]`);
+        if (!field) return;
+        field.value = fieldNumber(hz);
+        checkForm();
+    }
     const pressedOutside = (event: Event): void => { if ((open || menu || presetOpen || listed) && !element.contains(event.target as Node) && !onCurve(event.target)) close(); };
     document.addEventListener('pointerdown', pressedOutside, true);
     // The row is fitted again as its width changes (jsdom has no layout, nor this).
@@ -706,11 +714,10 @@ export function createStepBar(deps: {
         opened,
         filter: shownFilter,
         moveCutoff(name, hz) {
-            const now = shownFilter(), field = formElement()?.querySelector<HTMLInputElement>(`input[data-step-param="${CSS.escape(name)}"]`);
-            if (!now || !field) return;
-            field.value = fieldNumber(cutoffAt(now, name, hz));
-            checkForm();
+            const now = shownFilter();
+            if (now) putCutoff(name, cutoffAt(now, name, hz));
         },
+        restoreCutoff: putCutoff,
         keepClear(row) {
             const form = formElement();
             if (!form) return;
