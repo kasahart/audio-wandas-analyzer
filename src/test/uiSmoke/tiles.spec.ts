@@ -1105,7 +1105,7 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
     /** The frame, as the bottom bar says it: its time and its band, each taken off by its own ×. */
     const region = page.locator('#loop-time-display'), band = page.locator('[data-bc-band-said]');
     const source = (): Promise<string> => page.evaluate(() => document.querySelector('audio[data-tiles-sound]')?.getAttribute('src') ?? '');
-    interface Ask { type: string; requestId: string; filePath: string; startNorm: number; endNorm: number; lowHz: number; highHz: number }
+    interface Ask { type: string; requestId: string; filePath: string; startNorm: number; endNorm: number; lowHz: number; highHz: number; without?: boolean }
     const asks = (): Promise<Ask[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Ask[] }).__uiSmokePostedMessages.filter(message => message.type === 'request-band-audio'));
     /** A place on a tile's picture, in the recording's seconds and Hz (every tile is shown over 0–2 s, 0–4 kHz). */
     const at = async (index: number, seconds: number, hz: number): Promise<[number, number]> => {
@@ -1182,6 +1182,19 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
             await page.evaluate(message => window.postMessage(message, '*'), { ...again, type: 'band-audio-result', requestId });
         }
         await expect.poll(source, { message: heardRule }).toMatch(/^blob:/);
+        // Everything but the band: the tile goes on with that sound from the same place, and back to the band alone.
+        const lessRule = 'Rule: with a band placed, everything but it can be heard on a tile too (docs/display-rules.md R1). Fix: heardChanged in src/webview/runtime/tiles/tilePanel.ts, shownKey in tileHeard.ts';
+        for (const [action, less] of [['play-band-without', true], ['play-band-only', undefined]] as const) {
+            const count = (await asks()).length, was = await source();
+            await page.locator(`[data-action="${action}"]`).click();
+            await expect.poll(async () => (await asks()).length, { message: lessRule }).toBe(count + 1);
+            const sent = (await asks()).slice(-1)[0];
+            expect([sent.filePath, sent.without], lessRule).toEqual([files[1].filePath, less]);
+            const clip = await backend!.request({ cmd: 'band-audio', filePath: sent.filePath, startNorm: sent.startNorm, endNorm: sent.endNorm, lowHz: sent.lowHz, highHz: sent.highHz, ...(less ? { without: true } : {}) });
+            await page.evaluate(message => window.postMessage(message, '*'), { ...clip, type: 'band-audio-result', requestId: sent.requestId });
+            await expect.poll(async () => { const now = await source(); return now !== was && /^blob:.*#t=/.test(now); }, { message: lessRule }).toBe(true);
+            await expect(playingTiles).toHaveCount(1);
+        }
         // The same click let go just over the picture's edge is still one click of the picture: it goes on sounding, from there.
         const [edgeX, edgeY] = await at(1, 1, 4000);
         await page.mouse.move(edgeX, edgeY + 1);

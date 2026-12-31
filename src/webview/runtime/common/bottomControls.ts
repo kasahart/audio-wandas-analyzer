@@ -53,6 +53,8 @@ export interface BottomControlsState {
     band: Stretch | null;
     /** Whether each is listened through (one switched off stays placed; one not placed says true). */
     through: Record<StretchKind, boolean>;
+    /** Whether everything but the band is what is heard, in place of the band alone. */
+    without: boolean;
     /** The trigger's event sounding now, over its own stretch and not the region (seconds of the same time); null: none sounds. */
     event: Stretch | null;
     /** The band in words, as the figures write it ("2.17–6.33 kHz"), and whether a press waits for its sound. */
@@ -72,6 +74,8 @@ export type BottomControlsAction =
     | { kind: 'role'; slot: number }
     /** The region or the band placed is listened through, or not. */
     | { kind: 'through'; of: StretchKind; on: boolean }
+    /** Everything but the band placed is listened to, or the band alone. */
+    | { kind: 'without'; on: boolean }
     /** Both of them, off or on again (the key A). */
     | { kind: 'flip' }
     | { kind: 'stop-back' }
@@ -82,7 +86,7 @@ export type BottomControlsAction =
 type BottomStrings = Pick<UiStrings, 'bottomControlsLabel' | 'playBarPlay' | 'playBarStop' | 'hintPlayBar' | 'playModesLabel' | 'playModeRepeat' | 'playModeThrough' | 'playModeFollow'
     | 'hintPlayModeRepeat' | 'hintPlayModeThrough' | 'btnFollowCursorTitle' | 'btnTouchPlays' | 'hintTouchPlays' | 'roleBarLabel' | 'roleBarCompare' | 'entryBase' | 'dsSlotCompare'
     | 'hintRoleBarFilled' | 'hintRoleBarEmpty' | 'playBarDetails' | 'hintPlayBarDetails' | 'playBarDetailsLimits' | 'playBarStopBack' | 'hintPlayBarStopBack' | 'tilesChain'
-    | 'typedRegion' | 'typedBand' | 'typedFrom' | 'typedTo' | 'typedLow' | 'typedHigh' | 'typedSet' | 'typedRegionClear' | 'typedBandClear' | 'typedInvalid' | 'hintTypedRegion' | 'hintTypedBand' | 'hintTypedRegionClear' | 'hintTypedBandClear' | 'soundAsRecorded' | 'regionThrough' | 'bandThrough' | 'hintRegionThrough' | 'hintBandThrough'
+    | 'typedRegion' | 'typedBand' | 'typedFrom' | 'typedTo' | 'typedLow' | 'typedHigh' | 'typedSet' | 'typedRegionClear' | 'typedBandClear' | 'typedInvalid' | 'hintTypedRegion' | 'hintTypedBand' | 'hintTypedRegionClear' | 'hintTypedBandClear' | 'soundAsRecorded' | 'regionThrough' | 'bandThrough' | 'hintRegionThrough' | 'hintBandThrough' | 'bandHeardLabel' | 'bandHeardOnly' | 'bandHeardWithout' | 'hintBandHeardOnly' | 'hintBandHeardWithout'
     | 'playbackDisplayTitle' | 'chipRegion' | 'chipEvent' | 'chipBand' | 'chipRegionWhole' | 'chipBandWhole' | 'chipBandMaking' | 'hintChipRegion' | 'hintChipBand' | 'hintPlayBarAt'>;
 
 const fill = (text: string, values: Record<string, string>): string => text.replace(/\{(\w+)\}/gu, (whole, key: string) => values[key] ?? whole);
@@ -119,8 +123,11 @@ function chipHtml(of: StretchKind, strings: BottomStrings): string {
     const open = region ? 'data-action="play-region-open"' : 'data-action="play-band-open"', clear = region ? 'data-action="play-region-clear"' : 'data-action="play-band-clear"';
     const through = region ? 'data-action="play-region-through"' : 'data-action="play-band-through"';
     const clearName = region ? strings.typedRegionClear : strings.typedBandClear;
+    // (Of a band placed: it alone, or everything but it.)
+    const heard = region ? '' : `<span class="bc-chip-heard" role="group" aria-label="${escapeHtml(strings.bandHeardLabel)}" hidden><button type="button" data-action="play-band-only" aria-pressed="true"${hintAttr(strings.hintBandHeardOnly)}>${escapeHtml(strings.bandHeardOnly)}</button>`
+        + `<button type="button" data-action="play-band-without" aria-pressed="false"${hintAttr(strings.hintBandHeardWithout)}>${escapeHtml(strings.bandHeardWithout)}</button></span>`;
     return `<span class="bc-chip" data-bc="${of}" data-keep="${region ? '50' : '45'}"><button type="button" class="bc-chip-on" role="checkbox" aria-checked="true" ${through} aria-label="${escapeHtml(region ? strings.regionThrough : strings.bandThrough)}"${hintAttr(region ? strings.hintRegionThrough : strings.hintBandThrough)} hidden></button><button type="button" class="bc-chip-body" ${open}${hintAttr(region ? strings.hintChipRegion : strings.hintChipBand)}><span class="bc-chip-name">${escapeHtml(region ? strings.chipRegion : strings.chipBand)}</span>`
-        + `<span class="bc-chip-whole">${escapeHtml(region ? strings.chipRegionWhole : strings.chipBandWhole)}</span><span class="bc-chip-said"${region ? ' id="loop-time-display" data-bc-region-said' : ' data-bc-band-said'}></span></button>`
+        + `<span class="bc-chip-whole">${escapeHtml(region ? strings.chipRegionWhole : strings.chipBandWhole)}</span><span class="bc-chip-said"${region ? ' id="loop-time-display" data-bc-region-said' : ' data-bc-band-said'}></span></button>${heard}`
         + `<button type="button" class="bc-chip-x" ${clear} aria-label="${escapeHtml(clearName)}"${hintAttr(region ? strings.hintTypedRegionClear : strings.hintTypedBandClear)}>×</button></span>`;
 }
 
@@ -353,6 +360,9 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
             if (box.getAttribute('aria-checked') !== String(state.through[of])) box.setAttribute('aria-checked', String(state.through[of]));
             part(`[data-bc="${of}"]`).classList.toggle('is-off', !!state[of] && !event && !state.through[of]);
         }
+        part('.bc-chip-heard').hidden = !state.band;
+        pressed(part('[data-action="play-band-only"]'), !state.without);
+        pressed(part('[data-action="play-band-without"]'), state.without);
         text(part('[data-bc="region"] .bc-chip-name'), state.event ? strings.chipEvent : strings.chipRegion);
         text(regionSaid, heard ? `${formatClockTime(heard.from)} – ${formatClockTime(heard.to)}` : '');
         text(bandSaid, !state.bandSaid ? '' : state.bandSaid.making ? fill(strings.chipBandMaking, { band: state.bandSaid.text }) : state.bandSaid.text);
@@ -361,6 +371,10 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         text(part('.bc-at .bc-role-tail'), at.tail);
         part('.bc-at').classList.toggle('is-playing', state.playing);
         layout();
+        // What plays may clear its time and write it anew around this: laid out while it was blank, and as wide as last
+        // seen once the frame is drawn, it would tell of no change. Observed afresh (let go of first: observing
+        // it again alone does nothing), it is measured once more then.
+        for (const item of timed) { resized?.unobserve(item); resized?.observe(item); }
     };
 
     const closeMore = (): boolean => {
@@ -385,6 +399,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         else if (action === 'play-region-open') openStretch('region');
         else if (action === 'play-band-open') openStretch('band');
         else if (action === 'play-region-through' || action === 'play-band-through') deps.act({ kind: 'through', of: action === 'play-region-through' ? 'region' : 'band', on: target.getAttribute('aria-checked') !== 'true' });
+        else if (action === 'play-band-only' || action === 'play-band-without') deps.act({ kind: 'without', on: action === 'play-band-without' });
         else if (action === 'play-region-clear') deps.act({ kind: 'stretch', of: 'region', ends: null });
         else if (action === 'play-band-clear') deps.act({ kind: 'stretch', of: 'band', ends: null });
         else return;
@@ -422,7 +437,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
     const resized = deps.ResizeObserver ? new deps.ResizeObserver(() => layout()) : null;
     resized?.observe(element);
     // (The times are written in by what plays, not by sync: a longer one may leave no room for the rest.)
-    for (const item of all) if (['at', 'region'].includes(nameOf(item))) resized?.observe(item);
+    const timed = all.filter(item => ['at', 'region'].includes(nameOf(item)));
     sync();
 
     return {

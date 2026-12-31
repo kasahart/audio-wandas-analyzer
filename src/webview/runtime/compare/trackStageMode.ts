@@ -168,7 +168,7 @@ export interface TrackStageDeps {
      */
     listenThrough?(path: string, band: { low: number; high: number }, fromStart?: boolean): void;
     /** The band every ▶ plays through now (null: the whole sound), for the headline's pressed state. */
-    listenBand?(): { low: number; high: number } | null;
+    listenBand?(): { low: number; high: number; without?: boolean } | null;
     /** What a drag and a click on a spectrogram do, as on a track's row, and what the hint line says of them. */
     gestures: PictureGestures;
     pictureHint(): string;
@@ -539,7 +539,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     /** Whether a recording plays through the headline's band now: its button in the first line is pressed then. */
     const listeningTo = (path: string | null | undefined): boolean => {
         const band = deltaBand(), through = deps.listenBand?.();
-        return !!band && !!through && band.low === through.low && band.high === through.high && !!path && deps.playing?.() === fileOfKey(path);
+        return !!band && !!through && !through.without && band.low === through.low && band.high === through.high && !!path && deps.playing?.() === fileOfKey(path);
     };
     const syncDeltaListen = (): void => conclusion.paint(overlayScreen.headline()?.peak ?? null, listeningTo(shownCompare.path) ? 'compared' : listeningTo(basePath) ? 'base' : null, !!deltaBand());
     /** The headline pressed: listen to a recording of the two through the band of the largest Δ; with no band, say why. */

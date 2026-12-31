@@ -8,7 +8,7 @@ import { audioById, buttonMatching } from '../common/domAdapter';
 import type { ComparisonTrackState, TrackId } from '../common/types';
 import type { TrackStore } from './trackStore';
 import { createAudioFader } from '../playback/audioFade';
-import { bandText, type BandAudio } from '../playback/bandAudio';
+import { heardBandText, type BandAudio } from '../playback/bandAudio';
 import type { ListenBandState } from '../playback/listenBand';
 import { createTrackTimeMapping, endMargin, globalNormFromTrackTime, type TrackTimeMapping } from '../playback/playback';
 import { PlaybackController, type PlaybackControllerDeps } from '../playback/playbackController';
@@ -20,7 +20,7 @@ type PlayerPage = Pick<PlaybackControllerDeps, 'loopRegion' | 'cursorNorm' | 'lo
 
 export interface TrackSoundsDeps extends PlayerPage {
     document: Document;
-    strings: Pick<UiStrings, 'listenBandFailed' | 'nothingInFrame' | 'nothingAtThisTime' | 'playbackTimePrefix'>;
+    strings: Pick<UiStrings, 'listenBandFailed' | 'bandWithout' | 'nothingInFrame' | 'nothingAtThisTime' | 'playbackTimePrefix'>;
     trackStore: Pick<TrackStore, 'activeIds' | 'get' | 'require' | 'idAtProtocolIndex' | 'protocolIndexForId' | 'globalSpan'>;
     /** A track's recording, also of one just taken off. */
     resultAt(index: number): ComparisonTrackState | undefined;
@@ -116,7 +116,7 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
             syncButtons();
             deps.scheduleRender();
             const band = deps.band().heard();
-            if (now === 'failed' && band) deps.failed(strings.listenBandFailed.replace('{band}', () => bandText(band)).replace('{why}', () => why ?? ''));
+            if (now === 'failed' && band) deps.failed(strings.listenBandFailed.replace('{band}', () => heardBandText(band, strings.bandWithout)).replace('{why}', () => why ?? ''));
         },
     });
     player.onChange(change => {

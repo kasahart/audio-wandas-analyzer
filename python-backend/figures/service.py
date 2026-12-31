@@ -710,6 +710,10 @@ class FigureService:
                     if lane.settling is not None and target.x_kind == "time":
                         spans = ((limits[0] - lane.settling, limits[0]),)
                         limits = (spans[0][0], limits[1])
+                if lane.listen is not None and lane.listen.without:
+                    # Everything but the band is heard: the axis on both sides of it.
+                    sides = ((limits[0], lane.listen.low), (lane.listen.high, limits[1]))
+                    spans = tuple((start, end) for start, end in sides if end > start)
                 log = target.x_scale == "log"
                 nothing = Ends(None, None)
                 # The whole recordings' level extents the lane's scale is shared with (``scaleWith``: the cursor

@@ -13,6 +13,11 @@ export interface ListenBand {
     readonly high: number;
 }
 
+/** What is heard through it: the band alone, or everything but it. */
+export interface HeardBand extends ListenBand {
+    readonly without?: boolean;
+}
+
 /** A stretch made through the band: the URL to play and where it is in the file (seconds of the file's own time). */
 export interface BandClip {
     readonly url: string;
@@ -26,7 +31,7 @@ export interface BandClipAsk {
     /** The stretch in the file's 0..1. */
     startNorm: number;
     endNorm: number;
-    band: ListenBand;
+    band: HeardBand;
 }
 
 export interface BandAudio {
@@ -50,6 +55,9 @@ export const bandText = (band: ListenBand): string => {
     while (more < 3 && of(band.low, more) === of(band.high, more)) more += 1;
     return `${of(band.low, more)}–${of(band.high, more)} ${kHz ? 'kHz' : 'Hz'}`;
 };
+
+/** What is heard, in words: the band, or `without` (the page's words for everything but it) of the band. */
+export const heardBandText = (band: HeardBand, without: string): string => (band.without ? without.replace('{band}', () => bandText(band)) : bandText(band));
 
 export function createBandAudio(
     post: (message: BandAudioRequest | BandAudioRelease) => void,
@@ -93,7 +101,7 @@ export function createBandAudio(
     };
     return {
         clip(ask) {
-            const key = JSON.stringify([ask.sourceVersion ?? '', ask.startNorm, ask.endNorm, ask.band.low, ask.band.high]);
+            const key = JSON.stringify([ask.sourceVersion ?? '', ask.startNorm, ask.endNorm, ask.band.low, ask.band.high, ask.band.without === true]);
             const before = kept.get(ask.filePath);
             if (before?.key === key) return before.clip;
             forget(before);
@@ -105,7 +113,7 @@ export function createBandAudio(
             kept.set(ask.filePath, { key, clip });
             post({
                 type: 'request-band-audio', requestId, filePath: ask.filePath, ...(ask.sourceVersion ? { sourceVersion: ask.sourceVersion } : {}),
-                startNorm: ask.startNorm, endNorm: ask.endNorm, lowHz: ask.band.low, highHz: ask.band.high,
+                startNorm: ask.startNorm, endNorm: ask.endNorm, lowHz: ask.band.low, highHz: ask.band.high, ...(ask.band.without ? { without: true } : {}),
             });
             return clip;
         },

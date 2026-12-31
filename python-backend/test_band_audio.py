@@ -82,6 +82,35 @@ def test_a_band_from_zero_is_a_low_pass_and_one_to_the_top_a_high_pass(tmp_path:
     assert _level_at(above[middle, 0], LOW_TONE_HZ) < 0.003
 
 
+def test_without_the_band_the_tone_inside_it_is_gone_and_the_one_outside_keeps_its_level(tmp_path: Path) -> None:
+    path = _two_tones(tmp_path / "tones.wav")
+    service = _service()
+    middle = slice(RATE // 4, -RATE // 4)
+    # A band in the middle, one from 0 Hz and one to the top: band-stop, high-pass and low-pass.
+    for low, high, gone, kept in (
+        (2500.0, 3500.0, HIGH_TONE_HZ, LOW_TONE_HZ),
+        (0.0, 1000.0, LOW_TONE_HZ, HIGH_TONE_HZ),
+        (1000.0, RATE / 2, HIGH_TONE_HZ, LOW_TONE_HZ),
+    ):
+        result = service.band_audio(path, start_norm=0, end_norm=1, low_hz=low, high_hz=high, without=True)
+        data, _ = _decoded(dict(result))
+        assert _level_at(data[middle, 0], kept) == pytest.approx(0.3, rel=0.01), (low, high)
+        assert _level_at(data[middle, 0], gone) < 0.003, (low, high)
+
+
+def test_without_a_band_the_recording_does_not_hold_it_is_as_it_is_and_without_all_of_it_nothing_is_left(
+    tmp_path: Path,
+) -> None:
+    path = _two_tones(tmp_path / "tones.wav")
+    service = _service()
+    data, _ = _decoded(
+        dict(service.band_audio(path, start_norm=0, end_norm=1, low_hz=9000.0, high_hz=12000.0, without=True))
+    )
+    np.testing.assert_array_equal(data, sf.read(path, always_2d=True)[0])
+    with pytest.raises(InputError, match="nothing to hear"):
+        service.band_audio(path, start_norm=0, end_norm=1, low_hz=0.0, high_hz=RATE / 2, without=True)
+
+
 def test_the_edges_may_come_in_either_order(tmp_path: Path) -> None:
     path = _two_tones(tmp_path / "tones.wav")
     service = _service()
@@ -138,6 +167,10 @@ def test_the_command_is_routed_and_its_reply_follows_the_schema(tmp_path: Path) 
     reply = dispatch(command, _service())
     assert result_violation("band-audio", reply) is None
     assert reply["durationSeconds"] == pytest.approx(1.0)
+    # ``without`` reaches the service: the other tone is the one heard.
+    for without, heard in ((False, HIGH_TONE_HZ), (True, LOW_TONE_HZ)):
+        data, _ = _decoded(dict(dispatch({**command, "without": without}, _service())))
+        assert _level_at(data[RATE // 4 : -RATE // 4, 0], heard) == pytest.approx(0.3, rel=0.05), without
 
 
 def _undated(wav: bytes) -> bytes:

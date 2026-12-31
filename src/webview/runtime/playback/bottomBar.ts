@@ -25,7 +25,7 @@ export interface BottomBarDeps {
     /** The arrangement on screen (arrangeSwitch.ts names them). */
     arrangement(): string;
     playback: Pick<PlaybackController, 'trackId' | 'waitingTrackId' | 'follow' | 'isActive' | 'toggle' | 'stop' | 'heardChanged'>;
-    band: Pick<ListenBandState, 'now' | 'set' | 'making' | 'off' | 'listenThrough'>;
+    band: Pick<ListenBandState, 'now' | 'set' | 'making' | 'off' | 'listenThrough' | 'without' | 'listenWithout'>;
     /** The region's switch (regionInView.ts). */
     region: { off(): boolean; listenThrough(on: boolean): void };
     comparison: Pick<ComparisonState, 'slots' | 'region' | 'setRegion' | 'regionTakenAway'>;
@@ -84,6 +84,7 @@ export function createBottomBar(deps: BottomBarDeps) {
             region: placed && { from: placed.start, to: placed.end },
             band: heard && { from: heard.low, to: heard.high },
             through: { region: !region.off(), band: !band.off() },
+            without: band.without(),
             event: event && playing === event.path ? { from: event.start, to: event.end } : null,
             bandSaid: heard && { text: bandText(heard), making: band.making() },
             at: atHandPath(playing),
@@ -138,6 +139,10 @@ export function createBottomBar(deps: BottomBarDeps) {
     function switchTo(on: boolean, parts: readonly StretchKind[]) {
         if (parts.includes('region')) region.listenThrough(on);
         if (parts.includes('band')) band.listenThrough(on);
+        goesOn();
+    }
+    /** What is listened to has changed: what plays goes on with it from the same place, and the pictures show it. */
+    function goesOn() {
         playback.heardChanged();
         tiles?.heardChanged();
         deps.heardChanged();
@@ -154,6 +159,7 @@ export function createBottomBar(deps: BottomBarDeps) {
         else if (action.kind === 'chain') tiles?.setChain(action.on);
         else if (action.kind === 'stretch') stretchTyped(action.of, action.ends);
         else if (action.kind === 'through') switchTo(action.on, [action.of]);
+        else if (action.kind === 'without') { band.listenWithout(action.on); goesOn(); }
         else if (action.kind === 'flip') flip();
         else if (action.kind === 'stop-back') { const held = playback.waitingTrackId ?? playback.trackId; if (held !== null) playback.stop(held); }
         else if (action.kind === 'mode') {

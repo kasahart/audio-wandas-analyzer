@@ -1010,6 +1010,13 @@ export interface UiStrings {
     bandThrough: string;
     hintRegionThrough: string;
     hintBandThrough: string;
+    bandHeardLabel: string;
+    bandHeardOnly: string;
+    bandHeardWithout: string;
+    hintBandHeardOnly: string;
+    hintBandHeardWithout: string;
+    /** All but a band, as a name of what is heard ({band}: its two ends). */
+    bandWithout: string;
     listenSwitchNothing: string;
     helpRowListenSwitch: string;
     typedRegionClear: string;
@@ -2464,19 +2471,25 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         chipBandWhole: 'all',
         chipBandMaking: '{band}…',
         hintChipRegion: 'The time every ▶ plays, and what is computed over it. Press to type its start and end',
-        hintChipBand: 'The frequencies every ▶ plays. Press to type the low and the high end',
+        hintChipBand: 'The band of frequencies every ▶ plays, or leaves out. Press to type the low and the high end',
         hintPlayBarAt: 'The recording ▶ plays',
         regionThrough: 'Listen through the region',
         bandThrough: 'Listen through the band',
         hintRegionThrough: 'On: every ▶ plays this time alone. Off: the whole recording is heard, and the region stays placed (what is computed over it stays too). What plays goes on from where it is. A switches the region and the band together',
-        hintBandThrough: 'On: every ▶ plays these frequencies alone. Off: the whole sound is heard, and the band stays placed. What plays goes on from where it is. A switches the region and the band together',
+        hintBandThrough: 'On: every ▶ plays the band alone, or all but it, as chosen beside. Off: the whole sound is heard, and the band stays placed. What plays goes on from where it is. A switches the region and the band together',
+        bandHeardLabel: 'What is heard of the band',
+        bandHeardOnly: 'Only',
+        bandHeardWithout: 'Without',
+        hintBandHeardOnly: 'Every ▶ plays these frequencies alone. What plays goes on from where it is; figures and comparison stay as they are',
+        hintBandHeardWithout: 'Every ▶ plays the sound without these frequencies. What plays goes on from where it is; figures and comparison stay as they are',
+        bandWithout: 'all but {band}',
         listenSwitchNothing: 'No region and no band to switch: drag on a spectrogram to place the frame.',
         helpRowListenSwitch: 'hear it with and without the frame: the region and the band off, and on again as they were. What plays goes on from where it is',
         typedRegionClear: 'Clear the region',
         typedBandClear: 'Clear the band',
         typedInvalid: 'Type two numbers of {least} or more, the second larger',
         hintTypedRegion: 'Plays, compares and exports only this part of the recordings',
-        hintTypedBand: 'Plays only the sound in this band; its level is not raised',
+        hintTypedBand: 'Sets the band ▶ plays, alone or left out as chosen in the bar; its level is not raised',
         hintTypedRegionClear: 'Takes the region off: the whole recordings again',
         hintTypedBandClear: 'Takes the band off: the whole sound again',
         typedOutside: 'The recordings end at {end}',
@@ -2824,7 +2837,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintDoubleClickResetZoom: 'Double-click: reset zoom',
         hintPictureDrag: 'Drag: place the frame (width = region, height = the band ▶ plays) / Alt+Drag: zoom into the box / Ctrl+Wheel: zoom',
         hintRowDrag: 'Drag: place the frame (width = loop; on the spectrogram, height = the band ▶ plays) / Alt+Drag: zoom into the box / Shift+Drag: shift track in time',
-        hintSpectrumPlot: 'Alt+drag: ▶ plays only that frequency band / Drag: zoom into the box / Click: harmonic lines from the peak beside the click, or from the click where there is none (again: remove; with ▼ Peaks on) / Double-click: reset zoom / ← →: step through frequency bins',
+        hintSpectrumPlot: 'Alt+drag: place the band ▶ plays / Drag: zoom into the box / Click: harmonic lines from the peak beside the click, or from the click where there is none (again: remove; with ▼ Peaks on) / Double-click: reset zoom / ← →: step through frequency bins',
         hintSpectrogramColorbar: 'Double-click: set the colour scale (dB)',
         hintSpecAuto: 'Use the default STFT settings',
         hintSpecNFft: 'FFT length in samples: larger gives finer frequency resolution',
@@ -3863,19 +3876,25 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         chipBandWhole: '全域',
         chipBandMaking: '{band}…',
         hintChipRegion: 'どの ▶ もこの時間だけを鳴らし、計算もこの時間でします。押すと、始まりと終わりを数で入れられます',
-        hintChipBand: 'どの ▶ もこの周波数だけを鳴らします。押すと、下と上の周波数を数で入れられます',
+        hintChipBand: 'どの ▶ も、この周波数だけか、この周波数以外を鳴らします。押すと、下と上の周波数を数で入れられます',
         hintPlayBarAt: '▶ で鳴る録音',
         regionThrough: '区間を通して聴く',
         bandThrough: '帯を通して聴く',
         hintRegionThrough: '入: どの ▶ もこの時間だけを鳴らします。切: 録音全体を鳴らします。区間は残り、計算に使う区間も変わりません。鳴っている音は同じ位置から続きます。A キーで区間と帯をまとめて入／切',
-        hintBandThrough: '入: どの ▶ もこの周波数だけを鳴らします。切: すべての周波数を鳴らします。帯は残ります。鳴っている音は同じ位置から続きます。A キーで区間と帯をまとめて入／切',
+        hintBandThrough: '入: どの ▶ も、右で選んだとおり、この帯だけか、この帯以外を鳴らします。切: すべての周波数を鳴らします。帯は残ります。鳴っている音は同じ位置から続きます。A キーで区間と帯をまとめて入／切',
+        bandHeardLabel: '帯のどちらを聴くか',
+        bandHeardOnly: 'だけ',
+        bandHeardWithout: '以外',
+        hintBandHeardOnly: 'どの ▶ もこの周波数だけを鳴らします。鳴っている音は同じ位置から続きます。図と比較は変わりません',
+        hintBandHeardWithout: 'どの ▶ もこの周波数を消した音を鳴らします。鳴っている音は同じ位置から続きます。図と比較は変わりません',
+        bandWithout: '{band} 以外',
         listenSwitchNothing: '入／切する区間も帯もありません。スペクトログラムをドラッグして枠を置いてください。',
         helpRowListenSwitch: '枠あり・なしを聞き比べる。区間と帯を切り、もう一度押すと同じ区間と帯に戻る。鳴っている音は同じ位置から続く',
         typedRegionClear: '区間を解除',
         typedBandClear: '帯を解除',
         typedInvalid: '{least} 以上の数を、小さい順に 2 つ入れてください',
         hintTypedRegion: '録音のこの部分だけを鳴らし、比べ、書き出します',
-        hintTypedBand: 'この帯の音だけを鳴らします。音量は上げません',
+        hintTypedBand: '▶ で聴く帯を決めます（だけ／以外は下のバーで選びます）。音量は上げません',
         hintTypedRegionClear: '区間を解除し、録音全体に戻します',
         hintTypedBandClear: '帯を解除し、すべての周波数に戻します',
         typedOutside: '録音は {end} までです',
@@ -4223,7 +4242,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintDoubleClickResetZoom: 'ダブルクリック: ズームをリセット',
         hintPictureDrag: 'ドラッグ: 枠を置く（横の幅＝区間、縦の幅＝▶ で聞く帯） / Alt+ドラッグ: 囲んだ範囲にズーム / Ctrl+ホイール: ズーム',
         hintRowDrag: 'ドラッグ: 枠を置く（横の幅＝ループ、スペクトログラムでは縦の幅＝▶ で聞く帯） / Alt+ドラッグ: 囲んだ範囲にズーム / Shift+ドラッグ: トラックの時間をずらす',
-        hintSpectrumPlot: 'Alt+ドラッグ: ▶ はその周波数の帯だけを再生 / ドラッグ: 囲んだ範囲にズーム / クリック: そばのピーク（なければクリックした所）から高調波の線 (もう一度で消す、▼ ピークがオンのとき) / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
+        hintSpectrumPlot: 'Alt+ドラッグ: ▶ で聞く帯を置く / ドラッグ: 囲んだ範囲にズーム / クリック: そばのピーク（なければクリックした所）から高調波の線 (もう一度で消す、▼ ピークがオンのとき) / ダブルクリック: ズームをリセット / ← →: 周波数ビンを移動',
         hintSpectrogramColorbar: 'ダブルクリック: カラースケール (dB) を設定',
         hintSpecAuto: 'STFT 設定を既定値にする',
         hintSpecNFft: 'FFT 長（サンプル）: 大きいほど周波数分解能が細かくなります',

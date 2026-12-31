@@ -267,6 +267,11 @@ def test_the_band_listened_to_is_shaded_with_a_line_at_each_edge(tmp_path: Path)
     lane = _drawn_lane(keys, listen={"low": 400.0, "high": 900.0}, peaks=False)
     assert [(guide["id"], guide["at"]) for guide in lane["guides"]] == [("listen:low", 400.0), ("listen:high", 900.0)]
     assert lane["spans"] == [{"start": 400.0, "end": 900.0}]
+    # Everything but the band is heard: the axis on both sides of it is shaded, to its ends.
+    around = _drawn_lane(keys, listen={"low": 400.0, "high": 900.0, "without": True}, peaks=False)
+    axis = around["range"]["x"]
+    assert around["guides"] == lane["guides"]
+    assert around["spans"] == [{"start": axis[0], "end": 400.0}, {"start": 900.0, "end": axis[1]}]
     # Without a band there is no shade.
     assert "spans" not in _drawn_lane(keys, peaks=False)
 
@@ -274,7 +279,12 @@ def test_the_band_listened_to_is_shaded_with_a_line_at_each_edge(tmp_path: Path)
 def test_a_band_is_only_of_a_lines_or_an_image_lane_and_has_its_low_edge_first() -> None:
     lines = [{"id": "ch0", "of": {"key": "k"}}]
     keys = [{"key": "k", "state": "usable", "version": "k"}]
-    for listen in ({"low": 900.0, "high": 400.0}, {"low": -1.0, "high": 400.0}, {"low": 400.0}):
+    for listen in (
+        {"low": 900.0, "high": 400.0},
+        {"low": -1.0, "high": 400.0},
+        {"low": 400.0},
+        {"low": 1, "high": 2, "without": 1},
+    ):
         with pytest.raises(SpecError):
             parse_spec({"lanes": [{"id": "s", "kind": "lines", "lines": lines, "listen": listen}], "keys": keys})
     with pytest.raises(SpecError, match="only a lines or an image lane"):

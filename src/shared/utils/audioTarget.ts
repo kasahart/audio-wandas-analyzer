@@ -304,6 +304,8 @@ export interface BandAudioRequest {
     endNorm: number;
     lowHz: number;
     highHz: number;
+    /** Everything but the band, in place of the band alone. */
+    without?: boolean;
 }
 
 export function isRequestBandAudioMessage(message: unknown): message is BandAudioRequest {
@@ -313,6 +315,7 @@ export function isRequestBandAudioMessage(message: unknown): message is BandAudi
     return m['type'] === 'request-band-audio' && typeof m['requestId'] === 'string' && m['requestId'].length > 0
         && typeof m['filePath'] === 'string' && m['filePath'].length > 0
         && (m['sourceVersion'] === undefined || typeof m['sourceVersion'] === 'string')
+        && (m['without'] === undefined || typeof m['without'] === 'boolean')
         && ['startNorm', 'endNorm', 'lowHz', 'highHz'].every(finite);
 }
 

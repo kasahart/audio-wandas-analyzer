@@ -1091,6 +1091,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                 "highHz": {
                     "type": "number"
                 },
+                "without": {
+                    "type": "boolean"
+                },
                 "wavPath": {
                     "type": "string"
                 }
@@ -1703,6 +1706,9 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         },
                         "high": {
                             "type": "number"
+                        },
+                        "without": {
+                            "type": "boolean"
                         }
                     },
                     "additionalProperties": false
@@ -5245,6 +5251,7 @@ export interface BandAudioPayload {
     endNorm: number;
     lowHz: number;
     highHz: number;
+    without?: boolean;
     wavPath?: string;
 }
 
@@ -5394,6 +5401,7 @@ export interface FigureLane {
     listen?: {
     low: number;
     high: number;
+    without?: boolean;
 };
     settling?: number;
     fade?: {

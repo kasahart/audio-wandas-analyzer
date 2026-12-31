@@ -170,6 +170,7 @@ def handle_band_audio(service: AnalysisService, command: Command) -> Mapping[str
         end_norm=float(command["endNorm"]),
         low_hz=float(command["lowHz"]),
         high_hz=float(command["highHz"]),
+        without=command.get("without") is True,
         source_version=command.get("sourceVersion"),
         wav_path=command.get("wavPath"),
     )

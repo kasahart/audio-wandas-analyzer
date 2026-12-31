@@ -166,10 +166,10 @@ const besideOf = (line: CursorSpectrumLine, group: readonly CursorSpectrumLine[]
 };
 
 /**
- * The spec of these lines; null with no line (a lane of no line is not a figure: the screen says there is no data). `listen`: the band every ▶ plays through (shaded on every lane, a guide
+ * The spec of these lines; null with no line (a lane of no line is not a figure: the screen says there is no data). `listen`: the band every ▶ plays through (it, or `without` it everything else, shaded on every lane, a guide
  * line at each edge). `held`: the lines held, behind the others of their unit and reference.
  */
-export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: CursorHarmonics | null = null, peaks = true, listen: { low: number; high: number } | null = null, held: readonly CursorSpectrumLine[] = []): FigureSpec | null => {
+export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: CursorHarmonics | null = null, peaks = true, listen: { low: number; high: number; without?: boolean } | null = null, held: readonly CursorSpectrumLine[] = []): FigureSpec | null => {
     const all = [...lines, ...held];
     if (!all.length) return null;
     const groups = new Map<string, CursorSpectrumLine[]>();
@@ -185,7 +185,7 @@ export const cursorSpectrum = (lines: readonly CursorSpectrumLine[], harmonics: 
         ...(own ? { axis: 'own' as const } : {}),
         ...(peaks ? {} : { peaks: false }),
         ...(peaks && harmonics && group.some(line => line.id === harmonics.line) ? { harmonics: { line: harmonics.line, at: harmonics.at } } : {}),
-        ...(listen ? { listen: { low: listen.low, high: listen.high } } : {}),
+        ...(listen ? { listen: { low: listen.low, high: listen.high, ...(listen.without ? { without: true } : {}) } } : {}),
         ...extentsOf(group),
     }));
     // Each key once: two tracks of one file at one place name the same kept answer.

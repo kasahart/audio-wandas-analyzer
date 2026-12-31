@@ -15,6 +15,7 @@ const made = { wavBase64: 'UklGRg==', sampleRate: 48000, startSeconds: 0, durati
 function controllerWith(options: { context?: boolean | 'throws'; listed?: boolean; revisionMoves?: boolean; panelGone?: boolean }) {
     const published: SessionPublication[] = [];
     const context = { analysisRevision: 0 };
+    const asked: unknown[] = [];
     const ports = {
         strings: getStrings('en'),
         scope: () => ({ isCurrent: () => !options.panelGone, canPublish: (_path: string, revision: number | undefined) => revision === 0 }),
@@ -22,15 +23,18 @@ function controllerWith(options: { context?: boolean | 'throws'; listed?: boolea
         stftOptions: () => undefined,
         lazyContext: () => { if (options.context === 'throws') throw new Error('no track'); return options.context === false ? undefined : context; },
         listed: () => options.listed === true,
-        client: { requestBandAudio: async () => { if (options.revisionMoves) context.analysisRevision = 1; return made; } },
+        client: { requestBandAudio: async (sent: unknown) => { asked.push(sent); if (options.revisionMoves) context.analysisRevision = 1; return made; } },
     } as unknown as ComparisonSessionPorts;
-    return { controller: new ComparisonSessionController(ports), published, ports, context };
+    return { controller: new ComparisonSessionController(ports), published, ports, context, asked };
 }
 
 test('a band clip is answered with its sound', async () => {
-    const { controller, published } = controllerWith({});
+    const { controller, published, asked } = controllerWith({});
     await controller.handle(ask);
     assert.deepEqual(published.map(message => message.type), ['band-audio-result']);
+    // Everything but the band: the backend is told.
+    await controller.handle({ ...ask, without: true });
+    assert.deepEqual(asked.map(sent => (sent as { without?: boolean }).without), [undefined, true]);
 });
 
 test('a tile of the open folder is answered too: it is listened to without being a track', async () => {

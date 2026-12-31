@@ -75,7 +75,7 @@ function touchable(touchPlays: boolean) {
     const playback = { trackId: null as TrackId | null, waitingTrackId: null, soundsFrom: (id: TrackId, norm: number) => norm < 0.5, playFrom: (id: TrackId) => { calls.push(`plays ${String(id)}`); playback.trackId = id; }, stop: (id: TrackId) => { calls.push(`stops ${String(id)}`); } };
     const touch = createPictureTouch({
         window: { devicePixelRatio: 1 }, strings: getStrings('en'), layout: { touchPlays }, view: page.view, comparison: page.comparison, region: page.region,
-        band: { now: () => null, off: () => false }, playback, sounding: () => playback.trackId, recordOf: path => page.records.get(path),
+        band: { now: () => null, heard: () => null, off: () => false }, playback, sounding: () => playback.trackId, recordOf: path => page.records.get(path),
         moveCursor: norm => page.view.setCursor(norm), askAtCursor: () => undefined, placeFrame: () => undefined, redraw: () => undefined,
     });
     return { ...page, touch, calls };

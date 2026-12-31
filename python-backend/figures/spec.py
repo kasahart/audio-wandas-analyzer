@@ -144,10 +144,12 @@ class HarmonicsSpec:
 class ListenSpec:
     """The frequency band a lane's recordings are listened to through (the ▶ band): its two edges, low then high.
     On a lines lane (the cursor spectrum) they are across: the figure service shades the band and draws a guide line
-    at each edge. On an image lane (a spectrogram, frequency up) they are up: a guide line across at each edge."""
+    at each edge. On an image lane (a spectrogram, frequency up) they are up: a guide line across at each edge.
+    ``without``: everything but the band is heard, and so shaded."""
 
     low: float
     high: float
+    without: bool = False
 
 
 @dataclass(frozen=True)
@@ -296,7 +298,10 @@ def _listen(raw: object, where: str) -> ListenSpec:
     low, high = _number(given.get("low"), f"{where}.low"), _number(given.get("high"), f"{where}.high")
     if not 0 <= low < high:
         raise SpecError(f"{where}: expected 0 <= low < high")
-    return ListenSpec(low, high)
+    without = given.get("without", False)
+    if not isinstance(without, bool):
+        raise SpecError(f"{where}.without: true or false")
+    return ListenSpec(low, high, without)
 
 
 def _fade(raw: object, where: str) -> FadeSpec:
