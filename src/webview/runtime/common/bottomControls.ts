@@ -1,12 +1,11 @@
 import { roleName } from '../../../shared/gui/roleNames';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { formatClockTime } from '../../../shared/utils/format';
-import { graphemes } from '../../../shared/utils/graphemes';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { isTextEntryTarget, type KeyRouter } from '../../shell/keyRouter';
 import { conditionsToMove } from './conditionRow';
 import { hintAttr, setHint } from './hintFooter';
-import { sharedEnd, tailLength } from './nameTail';
+import { nameRuns, shownNames, type ShownNames } from './nameParts';
 import { LISTEN_SWITCH_KEY } from './shortcuts';
 
 /**
@@ -91,11 +90,20 @@ type BottomStrings = Pick<UiStrings, 'bottomControlsLabel' | 'playBarPlay' | 'pl
 
 const fill = (text: string, values: Record<string, string>): string => text.replace(/\{(\w+)\}/gu, (whole, key: string) => values[key] ?? whole);
 
-/** A recording's name in two parts: the end that tells it from the others (kept whole) and the head before it (cut first). */
-export function roleNameParts(name: string, others: readonly string[]): { head: string; tail: string } {
-    const characters = graphemes(name);
-    const cut = characters.length - tailLength(characters, sharedEnd(new Set([name, ...others])));
-    return { head: characters.slice(0, cut).join(''), tail: characters.slice(cut).join('') };
+/** A kept word of five to eight characters begins at the difference (nameParts): its first three say it. */
+const CUT_TO_THREE = /^[^_\-\s.]{5,8}$/u;
+
+/**
+ * A recording's name in the bar, beside the others' in it: the parts that tell it from them are kept, what stands
+ * between them gives way to an ellipsis, and the extension goes first of all (#1462). Where the kept parts have no room
+ * together, a longer first one gives its end up. The text is the whole name.
+ */
+export function barNameHtml(name: string, shown: ShownNames): string {
+    const { runs, extension, byExtension } = nameRuns(name, shown, 4);
+    const kept = runs.filter(run => run.kept);
+    const run = (kind: string, text: string): string => (text ? `<span class="${kind}">${escapeHtml(text)}</span>` : '');
+    return runs.map(part => run(!part.kept ? 'bc-name-gap' : part === kept[0] && kept.length > 1 && CUT_TO_THREE.test(part.text) ? 'bc-name-keep is-long' : 'bc-name-keep', part.text)).join('')
+        + (byExtension ? '' : run('bc-name-ext', extension));
 }
 
 /** The two ends as typed, or null where they are no stretch: not numbers, below `least`, or the end not after the start. */
@@ -134,11 +142,11 @@ function chipHtml(of: StretchKind, strings: BottomStrings): string {
 export function bottomControlsHtml(strings: BottomStrings): string {
     const modes = ([['repeat', strings.playModeRepeat, strings.hintPlayModeRepeat], ['through', strings.playModeThrough, strings.hintPlayModeThrough], ['follow', strings.playModeFollow, strings.btnFollowCursorTitle]] as const)
         .map(([mode, name, hint]) => `<button type="button" data-action="play-mode" data-mode="${mode}" aria-pressed="false"${hintAttr(hint)}>${escapeHtml(name)}</button>`).join('');
-    const roles = ROLE_SLOTS.map(slot => `<button type="button" class="bc-role slot-${slot}" data-action="role-chip" data-slot="${slot}"><b>${slot}</b><span class="bc-role-name"><span class="bc-role-head"></span><span class="bc-role-tail"></span></span></button>`).join('');
+    const roles = ROLE_SLOTS.map(slot => `<button type="button" class="bc-role slot-${slot}" data-action="role-chip" data-slot="${slot}"><b>${slot}</b><span class="bc-role-name bc-name"></span></button>`).join('');
     return '<div class="bc-items" data-bc-items>'
         + `<button type="button" class="bc-play" data-bc="play" data-action="play-chosen" aria-pressed="false"${hintAttr(strings.hintPlayBar)}><span class="bc-play-mark" aria-hidden="true">▶</span><span class="bc-play-word">${escapeHtml(strings.playBarPlay)}</span></button>`
         // What ▶ is of, and where it is (written by the playback's own display).
-        + `<span class="bc-at" data-bc="at" data-keep="30"${hintAttr(strings.hintPlayBarAt)}><span class="bc-at-name"><span class="bc-role-head"></span><span class="bc-role-tail"></span></span><span id="playback-display"${hintAttr(strings.playbackDisplayTitle)}></span></span>`
+        + `<span class="bc-at" data-bc="at" data-keep="30"${hintAttr(strings.hintPlayBarAt)}><span class="bc-at-name bc-name"></span><span id="playback-display"${hintAttr(strings.playbackDisplayTitle)}></span></span>`
         + `<span class="bc-modes" data-bc="modes" data-keep="20" role="group" aria-label="${escapeHtml(strings.playModesLabel)}">${modes}</span>`
         + `<button type="button" class="bc-touch" data-bc="touch" data-keep="10" data-action="touch-plays" aria-pressed="true"${hintAttr(strings.hintTouchPlays)}>${escapeHtml(strings.btnTouchPlays)}</button>`
         + `<span class="bc-roles" data-bc="roles" role="group" aria-label="${escapeHtml(strings.roleBarLabel)}">${roles}</span>`
@@ -252,6 +260,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
     let refused: string | null = null;
     const pressed = (button: HTMLElement, on: boolean): void => { if (button.getAttribute('aria-pressed') !== String(on)) button.setAttribute('aria-pressed', String(on)); };
     const text = (target: HTMLElement, value: string): void => { if (target.textContent !== value) target.textContent = value; };
+    const write = (target: HTMLElement, html: string): void => { if (target.innerHTML !== html) target.innerHTML = html; };
 
     const lines = (): number => Math.max(0, Math.round((row.scrollHeight + LINE_GAP_PX) / (LINE_PX + LINE_GAP_PX)));
     const place = (item: HTMLElement, to: HTMLElement): void => {
@@ -317,6 +326,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         pressed(modeButton('follow'), state.follow);
         pressed(touch, state.touchPlays);
         const names = state.roles.flatMap(role => (role ? [role.name] : []));
+        const shown = shownNames(names);
         const filled = String(names.length), rolesBox = part('[data-bc="roles"]');
         if (rolesBox.style.getPropertyValue('--bc-filled') !== filled) rolesBox.style.setProperty('--bc-filled', filled);
         // The compare roles nobody has are one button: a press gives the lowest of them (the row's own menu gives any).
@@ -324,19 +334,15 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         ROLE_SLOTS.forEach(slot => {
             const button = roleButton(slot), role = state.roles[slot] ?? null;
             button.hidden = !role && slot > 0 && slot !== free;
-            const head = button.querySelector<HTMLElement>('.bc-role-head'), tail = button.querySelector<HTMLElement>('.bc-role-tail');
-            if (!head || !tail) return;
+            const said = button.querySelector<HTMLElement>('.bc-role-name');
+            if (!said) return;
             button.classList.toggle('is-empty', !role);
             const own = roleName(slot, strings);
             if (role) {
-                const parts = roleNameParts(role.name, names.filter(name => name !== role.name));
-                // (Isolated as left-to-right: the style cuts the head from its start, and its letters and marks keep their order.)
-                text(head, parts.head ? `\u2066${parts.head}\u2069` : '');
-                text(tail, parts.tail);
+                write(said, barNameHtml(role.name, shown));
                 pressed(button, role.playing);
             } else {
-                text(head, '');
-                text(tail, slot === 0 ? strings.entryBase : strings.roleBarCompare);
+                write(said, `<span class="bc-name-gap">${escapeHtml(slot === 0 ? strings.entryBase : strings.roleBarCompare)}</span>`);
                 button.removeAttribute('aria-pressed');
             }
             const hint = fill(role ? strings.hintRoleBarFilled : strings.hintRoleBarEmpty, { slot: String(slot), role: own, name: role?.name ?? '' });
@@ -369,9 +375,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         text(part('[data-bc="region"] .bc-chip-name'), state.event ? strings.chipEvent : strings.chipRegion);
         text(regionSaid, heard ? `${formatClockTime(heard.from)} – ${formatClockTime(heard.to)}` : '');
         text(bandSaid, !state.bandSaid ? '' : state.bandSaid.making ? fill(strings.chipBandMaking, { band: state.bandSaid.text }) : state.bandSaid.text);
-        const at = roleNameParts(state.at ?? '', names.filter(name => name !== state.at));
-        text(part('.bc-at .bc-role-head'), at.head ? `\u2066${at.head}\u2069` : '');
-        text(part('.bc-at .bc-role-tail'), at.tail);
+        write(part('.bc-at-name'), barNameHtml(state.at ?? '', shown));
         part('.bc-at').classList.toggle('is-playing', state.playing);
         layout();
         // What plays may clear its time and write it anew around this: laid out while it was blank, and as wide as last
