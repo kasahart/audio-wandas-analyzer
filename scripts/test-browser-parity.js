@@ -520,6 +520,8 @@ const server = http.createServer((req,res) => {
         await page.evaluate(()=>{const input=document.createElement('input');input.type='file';input.id='changing';document.body.append(input);});
         await page.setInputFiles('#changing',changing);
         fs.writeFileSync(changing,Buffer.concat([bytes,Buffer.alloc(2)]));
+        // (Chromium tells a changed file by its time alone, and two writes within one tick of the clock have the same.)
+        const later=new Date(fs.statSync(changing).mtimeMs+2000); fs.utimesSync(changing,later,later);
         const refusal=await page.evaluate(()=>new Promise(resolve=>{
             const worker=new Worker('./audio.worker.js',{type:'module'});
             worker.onmessage=({data})=>{ if(data.requestId==='changed') { worker.terminate(); resolve(data.error?.message); } };
