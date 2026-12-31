@@ -73,6 +73,7 @@ export function stepLabel(step: RecipeStep, strings: StepBarStrings, state: Pick
         case 'highpass_filter': return `${strings.stepHighpass} ${formatNumber(p['cutoff'])} Hz`;
         case 'lowpass_filter': return `${strings.stepLowpass} ${formatNumber(p['cutoff'])} Hz`;
         case 'bandpass_filter': return `${strings.stepBandpass} ${formatNumber(p['low_cutoff'])}–${formatNumber(p['high_cutoff'])} Hz`;
+        case 'bandstop_filter': return `${strings.stepBandstop} ${formatNumber(p['low_cutoff'])}–${formatNumber(p['high_cutoff'])} Hz`;
         case 'time_slice': return `${strings.stepRegion} ${state.regionRange ? secondsSpanText(state.regionRange.start, state.regionRange.end) : state.region ?? strings.stepAll}`;
         case 'welch': return strings.stepAverageFft.replace('{name}', strings.stepAverage).replace('{n}', formatNumber(p['n_fft']));
         case 'stft': return `STFT ${formatNumber(p['n_fft'])}`;
@@ -96,6 +97,7 @@ export function stepShortName(name: string, strings: StepBarStrings): string | u
         case 'highpass_filter': return strings.stepHighpass;
         case 'lowpass_filter': return strings.stepLowpass;
         case 'bandpass_filter': return strings.stepBandpass;
+        case 'bandstop_filter': return strings.stepBandstop;
         case 'a_weighting': return strings.stepAWeighting;
         case 'welch': return strings.stepAverage;
         case 'trigger': return strings.stepTrigger;

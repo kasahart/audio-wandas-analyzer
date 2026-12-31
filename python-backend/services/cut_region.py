@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 import wandas as wd
 from wandas.pipeline import RecipePlan
-from wandas.processing.filters import BandPassFilter, HighPassFilter, LowPassFilter
+from wandas.processing.filters import BandPassFilter, BandStopFilter, HighPassFilter, LowPassFilter
 
 #: What is left at the region's edge of an answer that starts where the sound read starts: 240 dB under it, beyond what
 #: float32 sound holds.
@@ -23,6 +23,7 @@ _FILTERS = {
     ("wandas.audio.highpass_filter", 2): HighPassFilter,
     ("wandas.audio.lowpass_filter", 2): LowPassFilter,
     ("wandas.audio.bandpass_filter", 2): BandPassFilter,
+    ("wandas.audio.bandstop_filter", 1): BandStopFilter,
 }
 _A_WEIGHTING = ("wandas.audio.a_weighting", 2)
 #: The A curve's lowest pole (IEC 61672-1), which is a double one.

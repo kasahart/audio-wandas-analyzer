@@ -38,6 +38,11 @@ const SETTABLE: Record<string, readonly StepParam[]> = {
         { name: 'high_cutoff', kind: 'float', unit: 'Hz', min: 0, max: 'nyquist', initial: 1000 },
         { name: 'order', kind: 'int', min: 1, max: 10 },
     ],
+    'wandas.audio.bandstop_filter': [
+        { name: 'low_cutoff', kind: 'float', unit: 'Hz', min: 0, max: 'nyquist', initial: 100 },
+        { name: 'high_cutoff', kind: 'float', unit: 'Hz', min: 0, max: 'nyquist', initial: 1000 },
+        { name: 'order', kind: 'int', min: 1, max: 10 },
+    ],
     'wandas.audio.welch': [
         { name: 'n_fft', kind: 'int', min: 64, max: 65536, powerOfTwo: true },
         { name: 'window', kind: 'enum', options: WINDOWS },
@@ -605,7 +610,7 @@ export function withStep(recipe: RecipeDocument, after: string | null, operation
  * The filters whose answer dies away in time: over a short cut-out piece they answer its edges, so a new one is put
  * before the region's cut (#1418). (The harmonic and percussive parts are no such filter: they are of the piece's STFT.)
  */
-export const FILTERS_BEFORE_REGION: ReadonlySet<string> = new Set(['wandas.audio.highpass_filter', 'wandas.audio.lowpass_filter', 'wandas.audio.bandpass_filter', 'wandas.audio.a_weighting']);
+export const FILTERS_BEFORE_REGION: ReadonlySet<string> = new Set(['wandas.audio.highpass_filter', 'wandas.audio.lowpass_filter', 'wandas.audio.bandpass_filter', 'wandas.audio.bandstop_filter', 'wandas.audio.a_weighting']);
 
 /**
  * Where a new step asked for after `after` (null: first) goes: a filter goes just before the region's cut where only
