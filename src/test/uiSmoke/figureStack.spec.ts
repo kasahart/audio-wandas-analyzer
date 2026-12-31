@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
@@ -68,9 +68,10 @@ const ROW = { base: 0, differs: 1, same: 2, shorter: 3 } as const;
 const DURATION = [3, 3, 3, 2];
 
 /** The base in slot 0, `compared` in slot 1, the comparison opened on the average spectrum with its Δ shown. */
-async function openComparison(page: Page, compared: keyof typeof ROW, options: { language?: string; theme?: 'light' | 'dark'; size?: { width: number; height: number }; fresh?: boolean } = {}): Promise<() => Promise<string[]>> {
+async function openComparison(page: Page, compared: keyof typeof ROW, options: { language?: string; theme?: 'light' | 'dark'; size?: { width: number; height: number }; fresh?: boolean; files?: ScannedFile[] } = {}): Promise<() => Promise<string[]>> {
+    const listed = options.files ?? files!;
     await page.setViewportSize(options.size ?? { width: 1400, height: 900 });
-    await openEntry(page, files!, { language: options.language ?? 'en', recipe, fresh: options.fresh ?? false });
+    await openEntry(page, listed, { language: options.language ?? 'en', recipe, fresh: options.fresh ?? false });
     if (options.theme) await page.evaluate(theme => document.body.setAttribute('data-theme-kind', theme), options.theme);
     const stop = await bridgeComparison(page, backend!, recipe);
     await page.keyboard.press('0');
@@ -78,7 +79,7 @@ async function openComparison(page: Page, compared: keyof typeof ROW, options: {
     await page.keyboard.press('1');
     await page.keyboard.press('Enter');
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
-    const shown = [files![ROW.base], files![ROW[compared]]].map((file, at) => ({ filePath: file.filePath, seconds: DURATION[at ? ROW[compared] : 0] }));
+    const shown = [listed[ROW.base], listed[ROW[compared]]].map((file, at) => ({ filePath: file.filePath, seconds: DURATION[at ? ROW[compared] : 0] }));
     await page.evaluate(({ shown, audio }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: shown.map(({ filePath, seconds }) => ({
         filePath, fileName: filePath.split('/').at(-1), audioSource: audio, sampleRateHz: 16000, durationSeconds: seconds, channelCount: 1, sampleCount: 16000 * seconds,
         channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 1.1], maxT: [0.4, 1.4], absolutePeak: 0.1 } }],
@@ -389,6 +390,54 @@ for (const language of ['en', 'ja'] as const) for (const theme of ['light', 'dar
         expect(stack.lanes[0].frame.height, 'the picture keeps a height to be read at').toBeGreaterThanOrEqual(80);
         expect((await seen(page, LINES)).lanes.every(lane => lane.frame.height >= 36), 'the lines and the Δ keep a height to be read at').toBe(true);
         await shot(page, `differs-${language}-${theme}-${size.width}x${size.height}`);
+        expect(await stop(), 'the backend answered every request').toEqual([]);
+    });
+}
+
+/** Each name of the first line as it is seen: the characters inside its boxes, before the ellipsis of a box that is cut. */
+const namesSeen = (page: Page): Promise<string[]> => page.locator('.stage-conclusion-name').evaluateAll(names => names.map(name => {
+    const pen = document.createElement('canvas').getContext('2d')!;
+    const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
+    let said = '';
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        const box = text.parentElement!.closest('span')!, inside = box.getBoundingClientRect(), whole = name.getBoundingClientRect(), style = getComputedStyle(box);
+        pen.font = style.font;
+        const ellipsis = box.scrollWidth > box.clientWidth ? pen.measureText('…').width : 0, atStart = style.direction === 'rtl';
+        const left = Math.max(inside.left + (atStart ? ellipsis : 0), whole.left), right = Math.min(inside.right - (atStart ? 0 : ellipsis), whole.right);
+        const range = document.createRange();
+        said += [...text.textContent!].map((character, at) => {
+            range.setStart(text, at);
+            range.setEnd(text, at + 1);
+            const { left: from, right: to } = range.getBoundingClientRect();
+            return from >= left - 0.5 && to <= right + 0.5 ? character : '';
+        }).join('');
+    }
+    return said;
+}));
+
+for (const [base, compared, differs] of [['anomaly_id_00_00000000.wav', 'normal_id_00_00000000.wav', ['anom', 'norm']], ['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav', ['1_08', '2_08']]] as const) {
+    test(`the comparison's first line tells two long names apart at the usual widths of a page: ${compared} (#1457)`, async ({ page }) => {
+        test.skip(!ready(), `no Python backend with wandas for the stackPair fixture: ${fixtureError}`);
+        test.setTimeout(180_000);
+        const named: ScannedFile[] = [];
+        for (const [row, name] of [[ROW.base, base], [ROW.differs, compared]] as const) {
+            const filePath = path.join(folder, name);
+            copyFileSync(files![row].filePath, filePath);
+            named.push({ filePath, result: await backend!.request({ cmd: 'scan', filePath, recipe, stage: String(recipe.output) }) });
+        }
+        const stop = await openComparison(page, 'differs', { files: named });
+        const line = page.locator('[data-stage-conclusion]');
+        for (const width of [1920, 1400, 1200, 900, 700]) {
+            await page.setViewportSize({ width, height: 900 });
+            await settled(page);
+            const [first, second] = await namesSeen(page);
+            const rule = `Rule: the first line keeps the part in which two names differ, at ${width} px (docs/design-spec.md, D03). Fix: nameCuts in conclusionLine.ts, .stage-conclusion-name in compareStyles.ts`;
+            expect(first, rule).toContain(differs[1]);
+            expect(second, rule).toContain(differs[0]);
+            expect(await line.evaluate(element => element.scrollWidth - element.clientWidth), rule).toBeLessThanOrEqual(0);
+            await shot(page, `long-names-${compared}-${width}`);
+        }
+        await expect(line, 'the names are whole for a screen reader and the report').toContainText(new RegExp(`: ${compared} is .* than ${base}$`, 'u'));
         expect(await stop(), 'the backend answered every request').toEqual([]);
     });
 }

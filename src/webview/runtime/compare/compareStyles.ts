@@ -194,33 +194,39 @@ export function compareStyles(narrow: number): string {
         .stage-lanes-marks > .stage-event-count { transform: translateX(-100%); padding: 2px 5px; background: rgba(0, 0, 0, 0.6); color: #fff; white-space: nowrap; }
         .stage-lanes-marks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
         /* The comparison's first line. Its place is kept while its words are on their way: nothing below it moves. */
-        .stage-conclusion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; flex: none; margin: 0; padding: 10px var(--page-side) 2px; }
+        .stage-conclusion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; flex: none; margin: 0; padding: 10px var(--page-side) 2px; container: stage-conclusion / inline-size; }
         .stage-conclusion[hidden]:not(.is-kept) { display: none; }
         .stage-conclusion.is-kept { visibility: hidden; }
-        .stage-conclusion-words { flex: 1 1 36ch; min-width: min(36ch, 100%); }
+        /* (460px: beside less, the buttons go under the sentence before its names are down to a letter.) */
+        .stage-conclusion-words { flex: 1 1 460px; min-width: min(36ch, 100%); }
         .stage-conclusion-words > p { margin: 0; overflow: hidden; }
         /* One line, in which only the recordings' names give way: the numbers are never cut. */
         .stage-conclusion-say { display: flex; height: 30px; font-size: 20px; line-height: 27px; white-space: pre; }
-        /* A page less wide: the names whole before the size of the words. */
-        @media (width < 1360px) { .stage-conclusion-say { font-size: 17px; } }
-        @media (width < 1000px) { .stage-conclusion-say { font-size: 16px; } }
+        /* A line less wide (a narrower page, or the list open beside it): the names whole before the size of the words. */
+        @container stage-conclusion (width < 1330px) { .stage-conclusion-say { font-size: 17px; } }
+        @container stage-conclusion (width < 970px) { .stage-conclusion-say { font-size: 16px; } }
         .stage-conclusion-say > * { flex: none; }
         .stage-conclusion-note { height: 1.5em; font-size: 12px; line-height: 1.5; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
         /* The sentence has said it: the Δ as the Figure words it stands only where no sentence can be made. */
         .stage-conclusion:has([data-stage-conclusion]:not(:empty)) [data-stage-figure-headline] { display: none; }
         /* Each recording's name over a line in its role's colour, as in the table and the legend. */
         .stage-conclusion-say > .stage-conclusion-name { display: flex; flex: 0 1 auto; min-width: 3ch; overflow: hidden; }
-        /* A long name's end tells it from its neighbours: its head gives way first. */
-        .stage-conclusion-head, .stage-conclusion-tail { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-        .stage-conclusion-tail { flex: none; max-width: 100%; }
+        /* A long name gives way around what tells it from the other (nameCuts, conclusionLine.ts): its head first, then the lead, cut at its start. */
+        .stage-conclusion-head, .stage-conclusion-tail, .stage-conclusion-lead, .stage-conclusion-differs { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .stage-conclusion-tail, .stage-conclusion-differs { flex: none; max-width: 100%; }
+        .stage-conclusion-tail:has(> .stage-conclusion-lead) { display: flex; }
+        .stage-conclusion-lead { direction: rtl; }
+        /* What is cut before the part kept says so, however little room there is: an ellipsis and the one character a browser never cuts. */
+        .stage-conclusion-head:not(:has(+ * > .stage-conclusion-lead)), .stage-conclusion-lead { min-width: 1.75em; }
+        .stage-conclusion-head + .stage-conclusion-tail:not(:has(> .stage-conclusion-lead)), .stage-conclusion-differs { max-width: calc(100% - 1.75em); }
         .stage-conclusion-name[data-slot="0"] { box-shadow: inset 0 -3px 0 var(--entry-base); }
         .stage-conclusion-name[data-slot="1"] { box-shadow: inset 0 -3px 0 var(--entry-compare); }
         .stage-conclusion-name[data-slot="2"] { box-shadow: inset 0 -3px 0 var(--entry-slot-2); }
         .stage-conclusion-name[data-slot="3"] { box-shadow: inset 0 -3px 0 var(--entry-slot-3); }
         .stage-conclusion-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
         .stage-conclusion-acts > [hidden] { display: none; }
-        /* A page less wide: the names take the room of the words before ▶, which the buttons say themselves. */
-        @media (width < 1000px) { .stage-conclusion-acts > [data-stage-conclusion-listen] { display: none; } }
+        /* A line less wide: the names take the room of the words before ▶, which the buttons say themselves. */
+        @container stage-conclusion (width < 970px) { .stage-conclusion-acts > [data-stage-conclusion-listen] { display: none; } }
         /* On a narrow page the figures keep their room (design-spec.md D03): a line for each part. */
         @media (max-width: ${narrow}px) {
             .stage-conclusion { gap: 0; padding: 0 var(--page-side); }
