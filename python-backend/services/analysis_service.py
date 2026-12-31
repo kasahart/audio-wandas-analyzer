@@ -1018,6 +1018,12 @@ class AnalysisService:
             answers["fittingOverlapPercent"] = fitting_overlap
         return answers
 
+    def calibration_survey(self, file_path: str) -> dict[str, object]:
+        """What a calibration entered for many recordings at once is checked against (calibration_survey.py)."""
+        from services.calibration_survey import survey_calibration_source
+
+        return survey_calibration_source(file_path)
+
     def tile_answers(
         self,
         file_path: str | Path,

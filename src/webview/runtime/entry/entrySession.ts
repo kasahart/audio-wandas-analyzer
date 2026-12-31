@@ -121,6 +121,11 @@ export function createTableSession(deps: TableSessionDeps) {
     };
 }
 
+/** What was stored, with the CSV to attach: the one a folder brings wins over one only carried over from before, not over one picked for it. */
+export function withCsvToAttach<T extends { session?: Record<string, unknown>; csv?: unknown }>(stored: T, brought: boolean): T {
+    return brought && stored.session?.['csvFromBefore'] === true ? { ...stored, csv: undefined } : stored;
+}
+
 export interface SessionSaver {
     /** The stored session has come back and the table settled on it: from now on a change is saved. */
     readonly loaded: boolean;

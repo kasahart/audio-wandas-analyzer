@@ -258,10 +258,8 @@ def handle_figure_count(_service: AnalysisService, command: Command) -> Mapping[
 
 
 # Calibrate all (the folder table): one file's content id and channels' factor ranges, outside the analysis cache.
-def handle_calibration_survey(_service: AnalysisService, command: Command) -> Mapping[str, object]:
-    from services.calibration_survey import survey_calibration_source
-
-    return survey_calibration_source(str(command["filePath"]))
+def handle_calibration_survey(service: AnalysisService, command: Command) -> Mapping[str, object]:
+    return service.calibration_survey(str(command["filePath"]))
 
 
 # Recording (services/recorder.py): input for the VS Code version, outside the analysis service.

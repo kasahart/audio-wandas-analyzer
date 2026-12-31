@@ -89,6 +89,11 @@ export function uiNumber(value: number, locale: SupportedLocale): string {
     return value.toLocaleString(NUMBER_LOCALE[locale]);
 }
 
+/** A date and time in the UI's language, its digits as UTC has them (a recording's wall-clock time is held as UTC). */
+export function uiDate(ms: number, locale: SupportedLocale): string {
+    return new Date(ms).toLocaleString(NUMBER_LOCALE[locale], { timeZone: 'UTC' });
+}
+
 /** The locale the runtime's `Intl` takes when a call names none: the VS Code E2E reads it back to check it is pinned (en-US). */
 export function runtimeIntlLocale(): string {
     return new Intl.NumberFormat().resolvedOptions().locale;

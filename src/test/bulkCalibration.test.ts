@@ -4,7 +4,7 @@ import test from 'node:test';
 import { calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, compareRecordingTimes, recordingTime, recordingTimeText, type BulkSurvey } from '../shared/analysis/bulkCalibration';
 import type { CalibrationProfile } from '../shared/analysis/analysisTypes';
 import { getStrings } from '../shared/i18n/strings';
-import type { BulkCalibrationUi } from '../extension/bulkCalibration';
+import type { CalibrationDialogs } from '../shared/calibration/calibrationDialogs';
 
 // Calibrate all (#900): which recordings get one channel's calibration, the one save, and the undo.
 
@@ -62,7 +62,7 @@ test('a channel the file itself calibrates (a .wdf) is left as it is, overwritin
     }
     // Counted apart: neither one of the uncalibrated the first choice offers nor one the second would overwrite.
     assert.deepEqual([fileCalibratedCount([wav, wdf], () => undefined, target), calibratedCount([wav, wdf], () => undefined, target)], [1, 0],
-        'Rule: the choice counts only the recordings it would write. Fix: fileCalibratedCount, taken from the uncalibrated count in src/extension/bulkCalibration.ts');
+        'Rule: the choice counts only the recordings it would write. Fix: fileCalibratedCount, taken from the uncalibrated count in src/shared/calibration/calibrateAll.ts');
     // Its other channel has no calibration of its own: written as any other.
     assert.equal(planBulkCalibration([wdf], () => undefined, { channelIndex: 1, label: 'ch1' }, VALUES, false).writes.length, 1);
     // A calibration entered over the file's own is the person's: overwritten when told to.
@@ -162,7 +162,7 @@ function fakeUi(answers: { pick: unknown[]; input: string[]; confirm: boolean; u
     const told: string[] = [];
     const confirms: Array<{ message: string; detail: string }> = [];
     const inputs: string[] = [];
-    const ui: BulkCalibrationUi = {
+    const ui: CalibrationDialogs = {
         progress: async (_title, _total, work) => work(() => undefined, () => false),
         pick: async <T>() => answers.pick.shift() as T,
         input: async ({ value, prompt }) => { inputs.push(`${prompt}|${value}`); return answers.input.shift(); },
@@ -173,7 +173,7 @@ function fakeUi(answers: { pick: unknown[]; input: string[]; confirm: boolean; u
 }
 
 test('Calibrate all asks the channel, the scope and the values, confirms with the counts, writes once and undoes once', async () => {
-    const { calibrateAll } = await import('../extension/bulkCalibration');
+    const { calibrateAll } = await import('../shared/calibration/calibrateAll');
     const { store, saves } = memoryStore();
     const strings = getStrings('en');
     const files = ['a', 'b', 'c'].map(name => path.resolve(`/tmp/bulk/${name}.wav`));
@@ -231,7 +231,7 @@ test('names on the hour a daylight saving change skips keep their digits, and ev
 });
 
 test('Calibrate all shows the span and picks the starting values by the times in the names, not the copy time all files share (#944)', async () => {
-    const { calibrateAll } = await import('../extension/bulkCalibration');
+    const { calibrateAll } = await import('../shared/calibration/calibrateAll');
     const { store } = memoryStore();
     const strings = getStrings('en');
     const names = ['L1_20260901_080000', 'L1_20261003_200000', 'L1_20260915_080000'];
@@ -259,7 +259,7 @@ test('Calibrate all shows the span and picks the starting values by the times in
 });
 
 test('the factor prompt says the .wdf files carry their own calibration rather than that none is calibrated (#944)', async () => {
-    const { calibrateAll } = await import('../extension/bulkCalibration');
+    const { calibrateAll } = await import('../shared/calibration/calibrateAll');
     const { store } = memoryStore();
     const files = ['plain', 'bundle'].map(name => path.resolve(`/tmp/bulk/${name}.wav`));
     const { ui, inputs } = fakeUi({ pick: [{ channelIndex: 0, label: 'ch0' }], input: [], confirm: false, undo: false });
