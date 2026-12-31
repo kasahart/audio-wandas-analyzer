@@ -687,9 +687,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** What is compared changed on any screen is an edit of the step bar's ↶ ↷ (#1487). */
     const comparedEdits = createComparedEdits({ window, strings: STR, comparison, changed: keptComparisons.beside.changed, stage: () => stageMode, moving: () => listenedFrame.moving() });
     const entryScreen = createEntryScreen({
-        // Not in the Web version, which has no trend view: the table then never works its narrowing out.
         setListWidth: width => { const sidebar = document.getElementById('selection-sidebar'); if (sidebar) sidebar.style.width = `${width}px`; },
-        ...(browserHost ? {} : { narrowedChanged: () => trendPanel?.narrowedChanged() }),
+        narrowedChanged: () => trendPanel?.narrowedChanged(),
         painted: () => { keptComparisons.sync(); tilePanel?.rowsChanged(); chosenRecording.followTable(); arrangementSeen(); bottom.controls?.sync(); }, tileColumns: () => tilePanel?.columns() ?? null,
         // The table's small pictures: in the Web version too, whose Worker takes them behind all other work (staticHost.ts tileEntryFile), so that a comparison waits for one picture at most.
         thumbs: (...args: Parameters<TilePanel['thumbs']>) => tilePanel?.thumbs(...args),
@@ -763,11 +762,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     attachFrequencyScale(document, STR, figures.frequencyScale(), frequencyScalePressed);
     entryTitle = path => entryScreen.fileTitle(path);
     /**
-     * The trend view of the folder table (trendPanel.ts), where the host keeps a summary table (the VS Code version:
-     * its extension answers `summary`); the Web version greys the chip (staticFooter.ts).
+     * The trend view of the folder table (trendPanel.ts): the host keeps the summary and answers `summary` (the VS Code
+     * version: its extension, summaryHost.ts; the Web version: web/staticSummary.ts, #1475).
      */
     const trendScreen = document.querySelector<HTMLElement>('[data-entry-screen]');
-    trendPanel = trendScreen && !browserHost
+    trendPanel = trendScreen
         ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), narrowed: () => entryScreen.narrowed(), openChanged: () => arrangementSeen(), picked: (name, channel) => entryScreen.pickNamed(name, channel), fileOf: name => entryScreen.fileNamed(name) })
         : undefined;
     if (trendPanel) messaging.onMessage(trendPanel.follow);
@@ -826,7 +825,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     arrange.travel = createArrangeTravel({
         document, window, keys: keyRouterFor(window), rows: arrangements.rows, chosen: chosenRecording.file, compared: chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), beside: entryScreen.distributionWith('tiles') } : DEFAULT_TILES), tableBeside: () => entryScreen.distributionWith('table'), column: () => entryScreen.valueColumn(), overlaid: () => layout.stackSpectrograms, offset: file => tracks.offsets().get(file) ?? 0,
-        nowhere: stop => (stop === 'trend' ? (trendPanel ? STR.trendNoLine : STR.trendUnavailable) : arrangements.refused(stop) ?? (stop === 'distribution' ? STR.dsDistEmpty : stop === 'compare' ? STR.arrangeNothingToCompare : stop === 'tracks' ? sources.emptyText() : '')),
+        nowhere: stop => (stop === 'trend' ? STR.trendNoLine : arrangements.refused(stop) ?? (stop === 'distribution' ? STR.dsDistEmpty : stop === 'compare' ? STR.arrangeNothingToCompare : stop === 'tracks' ? sources.emptyText() : '')),
         current: arrangements.now, moved: position => arrange.switcher?.place(position),
         nearing: stop => { if (entryScreen.isOpen()) entryScreen.previewConditions(stop === null || stop === 'tracks' || stop === 'compare' ? null : stop); },
         steers: event => !!(event.target instanceof Node && arrange.switcher?.element.contains(event.target)) || (event.type === 'keydown' && ['[', ']'].includes((event as KeyboardEvent).key)),

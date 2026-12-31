@@ -84,7 +84,7 @@ export function createArrangements(deps: ArrangementsDeps): Arrangements {
             if (stop === 'compare') return shownFiles().length || comparison.slots().slice(1).some(Boolean) ? null : strings.arrangeNothingToCompare;
             if (!entry.isListed()) return strings.arrangeNeedsFolder;
             if (stop === 'distribution') return entry.distributionRefusal();
-            return stop === 'trend' && !trend ? strings.trendUnavailable : null;
+            return null;
         },
         goTo(stop) {
             if (trend && trend.isOpen() !== (stop === 'trend')) {

@@ -87,7 +87,7 @@ test('a recording outside the folder is never named to the backend', async () =>
 test('a CSV of values is not one of the folder\'s recordings: it is not counted, read or drawn, as the folder\'s table does not list it', async () => {
     const h = host({ files: [path.join(FOLDER, 'a.wav'), path.join(FOLDER, 'scores.csv'), path.join(FOLDER, 'line2', 'Notes.CSV')], heads: { 'scores.csv': 'file,score\na.wav,1\nb.wav,2\n' } });
     for (const op of ['plan', 'start', 'trend'] as const) await h.summary.handle(ask(op));
-    assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav'], ['a.wav'], ['a.wav']], `${FIX}: recordings()`);
+    assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav'], ['a.wav'], ['a.wav']], `Fix: src/shared/analysis/listedRecordings.ts`);
 });
 
 test('a CSV signal is a recording of the folder, and one written again since is judged anew with the next update', async () => {
@@ -96,7 +96,7 @@ test('a CSV signal is a recording of the folder, and one written again since is 
     for (const op of ['plan', 'trend'] as const) await h.summary.handle(ask(op));
     heads['log.csv'] = 'file,score\na.wav,1\nb.wav,2\n';
     await h.summary.handle(ask('plan'));
-    assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav', 'log.csv'], ['a.wav', 'log.csv'], ['a.wav']], `${FIX}: isRecording()`);
+    assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav', 'log.csv'], ['a.wav', 'log.csv'], ['a.wav']], `Fix: src/shared/analysis/listedRecordings.ts`);
 });
 
 test('a CSV of values stays out of a request that was still reading when the folder is listed again', async () => {
@@ -107,7 +107,7 @@ test('a CSV of values stays out of a request that was still reading when the fol
         const first = h.summary.handle(ask('start'));
         for (let tick = 0; tick < later; tick += 1) await Promise.resolve();
         await Promise.all([first, h.summary.handle(ask('plan'))]);
-        assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav'], ['a.wav']], `Fix: relist(), recordings() in src/extension/summaryHost.ts (${later})`);
+        assert.deepEqual(h.asked.map(item => item.payload['files']), [['a.wav'], ['a.wav']], `Fix: src/shared/analysis/listedRecordings.ts (${later})`);
     }
 });
 

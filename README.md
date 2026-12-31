@@ -4,7 +4,7 @@
 
 **Hear, see and measure how recordings differ.** A free browser app and VS Code extension for comparing sound and vibration recordings: design variants, tests, inspection, maintenance, research. Listen and look on one timeline, and overlay spectra and other analyses to see when and at which frequencies recordings differ.
 
-**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Inspection** first), no files or install needed. Your audio never leaves your device. For long recordings and the trend over months, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
+**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Inspection** first), no files or install needed. Your audio never leaves your device. For long recordings and folders that keep growing, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
 ![The Inspection sample's twelve fans as spectrogram tiles on one color scale, with fan-09's ticks and fan-04's whine in sight; a press on fan-09's tile plays it and takes it into the comparison with the base, fan-01; Compare, in the row of buttons at the top, says above the figures that the largest difference is 25.8 dB at 3.5 kHz; the two spectrograms, laid over each other, keep the color of the band near 3.5 kHz where they differ](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
 
@@ -37,7 +37,7 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0�
 - **Listen to one band:** the frame's height, or Alt+drag across the spectrum at the cursor, picks the only frequency band ▶ plays (made by wandas). **Without**, beside the band in the bar at the bottom, plays everything but it.
 - **Calibration** to Pa, m/s² or V, with levels in dB SPL. **Calibrate all** (in the table's **…**) enters one channel's calibration for the recordings the table shows, at once (a `.wdf` that carries its own is left as it is).
 - **Tiles:** **Tiles** at the top shows the listed recordings as small spectrograms on one color range, to compare them by eye; click a tile to play it.
-- **Trend** at the top (VS Code): a folder of recordings named by date and time, such as one machine or one place recorded every morning, drawn as its levels over the months (LAeq and LZeq, a line per channel; LZeq alone for vibration and other quantities than sound) above a heatmap of the 1/3-octave band levels. See [change over a long time](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#5-change-over-a-long-time-sample-set-maintenance-vs-code).
+- **Trend** at the top: a folder of recordings named by date and time, such as one machine or one place recorded every morning, drawn as its levels over the months (LAeq and LZeq, a line per channel; LZeq alone for vibration and other quantities than sound) above a heatmap of the 1/3-octave band levels. See [change over a long time](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#5-change-over-a-long-time-sample-set-maintenance-vs-code).
 - **● Record** from a microphone, saved as a 32-bit float WAV and shown as a track.
 - **Bundled recipes**, including loudness and roughness.
 - **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (first column = time, in seconds, ms, µs or as a date and time; UTF-8 or Shift_JIS; commas, semicolons or tabs; lines above the names are skipped). Playback covers WAV, FLAC, OGG, OGA, Opus and MP3. The VS Code version also opens a wandas `.wdf` time signal with the calibration saved in it (needs `pip install "wandas[io]"`).
@@ -52,7 +52,7 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0�
 | Setup | None: open the page | Python 3.11+ (3.10 also runs, without official support) |
 | Files | Short files (see [Browser limits](#browser-limits)) | Large and long files |
 | Calibration | Available; kept in this browser | Available; kept with the workspace |
-| Trend over months | Not available | Available |
+| Trend over months | Available; recordings are read one at a time, and new ones are found when the folder is opened again | Available; several are read at once, and new ones are found while the folder is open |
 | Recipes | Bundled and your own `.recipe.json`; steps that need Python packages the browser lacks do not run | Anything your Python environment can run |
 
 ## Get started in VS Code

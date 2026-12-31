@@ -7,6 +7,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **New**
 
 - Browser version: **calibration.** **Cal** on a track and **Calibrate all** in the table's **…** work as in VS Code: the factor, unit and reference are asked in the page, and levels and spectra are then in dB SPL or the unit entered (an exported WAV stays as recorded). The calibration is kept in the browser for each file and is there when the file is opened again (#1471).
+- Browser version: **Trend.** The levels of a folder's recordings over the time in their names are drawn as in VS Code, with the same values, calibration and lists. **Update summary** reads the recordings one at a time while you go on working and says how long is left; **Stop** keeps what was read, and the next update, also after a reload, goes on from there. The levels are kept in the browser by each file's content, so only new recordings and those written again are read (#1475).
 - **Save a comparison under a name and go back to it with one press** (#1479). **Saved** in the top row keeps what is compared now: the recordings and their roles, the base, the region, the frequency band, the time offsets and the steps. Pressing a name brings all of it back, and one **↶** undoes that. A saved comparison can be renamed and removed, and is there when the folder is opened again. If one of its recordings is not listed or is excluded, WaveGaze says which and changes nothing. Opening a folder again still starts with the whole recording; only going back to a saved comparison brings its region back. It works in VS Code and in the browser version.
 - **↶ and ↷ take back every change of a comparison, not only its steps and region** (#1487): another recording compared, the base, the frequency band, a time offset, a recording excluded. `Ctrl+Z` and `Ctrl+Shift+Z` work in Table, Tiles and Tracks too, and the top row says what was taken back. One drag is one step back, and sorting and filtering stay as they are.
 
@@ -14,6 +15,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 - Browser version: **recordings of hours open.** A WAV, AIFF or FLAC may be up to 2 GiB instead of 80 MiB (about 3 hours of 16-bit 48 kHz stereo, before about 7 minutes), and the files compared have no limit in total. A file is read where it is and no longer copied into the page's memory first. Whether a step fits in the memory is told before it is computed: a filter over a whole recording takes about 20 minutes of stereo, and a region of a recording of any length. A CSV may be up to 48 MiB. Memory no longer needed is given back when the page is still for a moment (#1470, #1473).
 - **Long recordings take far less memory**, in VS Code and in the browser version: a long WAV, AIFF or FLAC stays in its file, only an outline of its waveform is kept, and what is zoomed into, read or played is read from the file, with the same values. CSV, MP3 and OGG are kept in memory whole, as before (#1472).
+- **Trend** says about how long an update has left, from the recordings read so far (#1475).
 
 **Fixed**
 

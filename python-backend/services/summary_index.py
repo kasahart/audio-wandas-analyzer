@@ -29,7 +29,7 @@ from typing import TypedDict, TypeVar
 import numpy as np
 import wandas as wd
 
-from services.analysis_engine import HELD_FRAME_BYTES, file_content_id, file_version, read_source_for_answers
+from services.analysis_engine import HELD_FRAME_BYTES, ReadFrame, file_content_id, file_version, read_source_for_answers
 from services.calibration_profile import ResolvedChannelCalibration
 from services.worker_processes import Lost, run_each
 
@@ -124,6 +124,12 @@ def definition_key(definition: Definition) -> str:
     return json.dumps(definition, sort_keys=True, separators=(",", ":"))
 
 
+def rows_kind(definition: Definition = DEFAULT_DEFINITION) -> str:
+    """What names rows as those of this version: kept rows of another kind are no answers here (the browser version,
+    which keeps each recording's rows itself)."""
+    return f"{SCHEMA_VERSION}:{definition_key(definition)}"
+
+
 def exact_centre(nominal: float, n: int) -> float:
     """The base-10 exact centre (re 1 kHz, wandas' default ``G=10``) of the 1/n-octave band named ``nominal``."""
     step = round(n * math.log10(nominal / 1000.0) / 0.3)
@@ -176,8 +182,13 @@ def summarize_recording(file: str | Path, definition: Definition) -> list[tuple[
     """
     path = Path(file)
     read = read_source_for_answers(path)
+    return summarize_read(read, file_content_id(path), definition)
+
+
+def summarize_read(read: ReadFrame, content_id: str, definition: Definition) -> list[tuple[Summary | None, str]]:
+    """``summarize_recording`` of one that is open already (the browser version's: browser_service.py)."""
     facts: _RecordingFacts = {
-        "contentId": file_content_id(path),
+        "contentId": content_id,
         "labels": [str(label) for label in read.frame.labels],
         "peaks": list(read.peaks),
     }
@@ -188,7 +199,7 @@ def summarize_recording(file: str | Path, definition: Definition) -> list[tuple[
         try:
             return [(summary, "") for summary in _summaries(read.frame, definition, facts)]
         except Exception:  # noqa: BLE001 - one channel without an answer leaves the others theirs: one by one, below
-            LOG.debug("the channels of %s are summarized one by one", path.name, exc_info=True)
+            LOG.debug("the channels of a recording are summarized one by one", exc_info=True)
     made: list[tuple[Summary | None, str]] = []
     for channel in channels:
         try:

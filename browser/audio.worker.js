@@ -128,7 +128,7 @@ async function initialize() {
     }
     // perf.py logs by default; a Worker has no one reading stderr, so it is silenced before the import.
     pyodide.runPython('import os; os.environ.setdefault("AWA_PERF_LOG", "0")');
-    pyodide.runPython('from browser_service import load_source, release_source, prepare_export_json, dispatch_json');
+    pyodide.runPython('from browser_service import load_source, release_source, prepare_export_json, dispatch_json, summary_kind_json, summarize_json, trend_json');
     downloads.clear();
     // Files from an earlier lock are dropped so the cache holds one runtime.
     const current = new Set(lock.assets.map(cacheKey));
@@ -175,6 +175,12 @@ self.onmessage = ({ data }) => {
                 const prepare = pyodide.globals.get('prepare_export_json');
                 try { output = prepare(JSON.stringify(data.commands)); }
                 finally { prepare.destroy(); }
+            } else if (data.cmd === 'summary-kind' || data.cmd === 'summarize' || data.cmd === 'trend') {
+                // Trend (staticSummary.ts): the page keeps each recording's rows, and hands them back to be drawn.
+                const [name, ...given] = { 'summary-kind': ['summary_kind_json'], summarize: ['summarize_json', data.filePath], trend: ['trend_json', data.asked] }[data.cmd];
+                const answer = pyodide.globals.get(name);
+                try { output = answer(...given); }
+                finally { answer.destroy(); }
             } else if (data.cmd === 'unload') {
                 const release = pyodide.globals.get('release_source');
                 try { output = release(data.filePath); }

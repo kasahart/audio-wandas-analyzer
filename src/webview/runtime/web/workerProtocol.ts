@@ -1,7 +1,7 @@
 import {
     BackendProtocolError, isBackendCommand, isJsonObject, parseBackendResult, type BackendCommand, type BackendResult,
 } from '../../../shared/protocol/backendProtocol';
-import type { RecordLiveResult } from '../../../shared/protocol/generated/backendProtocolSchema';
+import type { RecordLiveResult, SummaryTrendResult } from '../../../shared/protocol/generated/backendProtocolSchema';
 import { schemaViolation, withoutResponseEnvelope } from '../../../shared/protocol/schemaValidation';
 
 /** Commands only the audio Worker answers (browser/audio.worker.js → browser_service.py), beside the shared ten. */
@@ -13,7 +13,13 @@ export interface WorkerOnlyResults {
     /** The recording strip (#874): a take's newest samples in, the snapshot's kept answers (their keys) out. */
     live: RecordLiveResult;
     'live-end': Record<never, never>;
+    /** Trend (staticSummary.ts): what the rows kept in the page are named by, one loaded recording's rows, and the trend of rows handed back. */
+    'summary-kind': { kind: string };
+    summarize: { rows: SummaryRow[] };
+    trend: SummaryTrendResult;
 }
+/** Python's answers for one channel of a recording (summary_index.Summary; the page only keeps them), or why it has none. */
+export interface SummaryRow { summary: Record<string, unknown> | null; reason: string }
 export type WorkerCommand = BackendCommand | keyof WorkerOnlyResults;
 export type WorkerResult<K extends WorkerCommand> = K extends BackendCommand ? BackendResult<K>
     : K extends keyof WorkerOnlyResults ? WorkerOnlyResults[K] : never;
@@ -21,6 +27,8 @@ export type WorkerRequest<K extends WorkerCommand = WorkerCommand> = { cmd: K } 
 
 /** An undefined property is absent, as postMessage results can carry one. */
 const isEmptyReply = (value: unknown): value is Record<never, never> => isJsonObject(value) && Object.values(value).every(item => item === undefined);
+
+export const isSummaryRow = (value: unknown): value is SummaryRow => isJsonObject(value) && typeof value['reason'] === 'string' && (value['summary'] === null || isJsonObject(value['summary']));
 
 const WORKER_ONLY_VALIDATORS: { [K in keyof WorkerOnlyResults]: (value: unknown) => value is WorkerOnlyResults[K] } = {
     load: (value): value is { filePath: string } => isJsonObject(value) && typeof value['filePath'] === 'string' && value['filePath'] !== ''
@@ -30,6 +38,9 @@ const WORKER_ONLY_VALIDATORS: { [K in keyof WorkerOnlyResults]: (value: unknown)
     'export-plan': isEmptyReply,
     live: (value): value is RecordLiveResult => schemaViolation('RecordLiveResult', value) === null,
     'live-end': isEmptyReply,
+    'summary-kind': (value): value is { kind: string } => isJsonObject(value) && typeof value['kind'] === 'string',
+    summarize: (value): value is { rows: SummaryRow[] } => isJsonObject(value) && Array.isArray(value['rows']) && value['rows'].length > 0 && value['rows'].every(isSummaryRow),
+    trend: (value): value is SummaryTrendResult => schemaViolation('SummaryTrendResult', value) === null,
 };
 
 /** The Worker's success result for `command`, through the shared validator for the shared commands. */

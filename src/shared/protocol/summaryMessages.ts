@@ -39,6 +39,9 @@ export interface SummaryValues {
     trend: SummaryTrendResult;
 }
 
+/** The kept answers of the lines last read are gone (the browser version started another Python): the trend is asked for again. */
+export interface SummaryGoneMessage { type: 'summary-gone' }
+
 /** A step's reply: its value, or why it failed, worded for the person. */
 export type SummaryResultMessage =
     | { type: 'summary-result'; requestId: string; value: SummaryValues[SummaryOp] }

@@ -24,6 +24,8 @@ export interface WorkerConnectionDeps<S extends WorkerSource> {
     reportLacks(lacks: string[]): void;
     /** Work in flight is being dropped: a reanalysis that started before it must not publish. */
     cancelReanalysis(): void;
+    /** Another Worker takes over (one stopped, or replaced for its memory): the answers the last one kept by key are gone. */
+    answersGone?(): void;
     /** The current Worker crashed and has been reset. */
     crashed(): void;
     /** The message requests reject with when a failed boot is replaced. */
@@ -105,6 +107,7 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
             inUse?.terminate();
             worker = next; fresh = undefined; abandon = undefined;
             attachWorker(next);
+            deps.answersGone?.();
         } catch { /* The Worker in use stays. */ } finally { if (worker !== next) { next.terminate(); if (fresh === next) fresh = undefined; } }
     }
 
@@ -115,6 +118,7 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
         deps.showState('stopped');
         recovery = undefined;
         rejectPendingRequests(pending, reason);
+        deps.answersGone?.();
     }
     function startWorker(quiet = false): Worker {
         const activeWorker = new Worker(WORKER_URL, { type: 'module' });
@@ -160,10 +164,10 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
         };
     }
     /**
-     * Commands that need no selected file, so they may start a Worker: a load and the recording strip's
-     * picture (a take can run after a Clear stopped the Worker, with nothing loaded, #874).
+     * Commands that need no selected file, so they may start a Worker: a load, the recording strip's
+     * picture (a take can run after a Clear stopped the Worker, with nothing loaded, #874) and the trend's.
      */
-    const startsAWorker = (command: WorkerCommand): boolean => command === 'load' || command === 'live';
+    const startsAWorker = (command: WorkerCommand): boolean => ['load', 'live', 'summary-kind', 'trend'].includes(command);
     /** Every success reply is checked before it settles: the shared commands by the native validator, the Worker's own by theirs. */
     function send<K extends WorkerCommand>(command: WorkerRequest<K>, bytes?: ArrayBuffer, forcedRequestId?: string): Promise<WorkerResult<K>> {
         if (!worker) {
