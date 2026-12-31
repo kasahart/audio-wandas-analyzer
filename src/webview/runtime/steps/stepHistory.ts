@@ -16,6 +16,8 @@ export interface StepHistory<T> {
     retract(): T | undefined;
     /** What ↶ goes back to, left where it is; undefined with nothing to undo. */
     last(): T | undefined;
+    /** Nothing is there to undo or redo any more: what it was of is gone. */
+    forget(): void;
     canUndo(): boolean;
     canRedo(): boolean;
 }
@@ -47,6 +49,7 @@ export function createStepHistory<T>(limit = STEP_HISTORY_LIMIT): StepHistory<T>
         undo: here => travel(past, future, here),
         redo: here => travel(future, past, here),
         last: () => past.at(-1),
+        forget() { past.length = 0; future.length = 0; dropped = []; },
         canUndo: () => past.length > 0,
         canRedo: () => future.length > 0,
     };

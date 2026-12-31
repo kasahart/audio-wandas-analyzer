@@ -827,7 +827,8 @@ test('bypass keeps a step in place but runs the chain without it; ↶ ↷ and Ct
     const bar = page.locator('.track-stage-bar');
     const lastRecipe = async (): Promise<string[] | undefined> => (await stageScans(page)).filter(message => message.recipe).at(-1)?.recipe?.nodes.map(node => node.operation.split('.').pop()!);
     const hpf = bar.locator('.step-chip', { hasText: 'HPF' });
-    await expect(bar.locator('[data-action="step-undo"]')).toBeDisabled();
+    // (The recordings chosen are edits already, #1487.)
+    await expect(bar.locator('[data-action="step-redo"]')).toBeDisabled();
     await hpf.hover();
     await pressStepTool(hpf, 'step-bypass');
     await expect(hpf).toHaveClass(/is-bypassed/);

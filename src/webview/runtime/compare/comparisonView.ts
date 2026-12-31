@@ -11,7 +11,7 @@ export interface ComparisonViewDeps {
     document: Document;
     /** The comparison's screen, once it is made. */
     stage(): TrackStageMode | null;
-    comparison: Pick<ComparisonState, 'slots'>;
+    comparison: Pick<ComparisonState, 'slots' | 'quietly'>;
     layout: Pick<LayoutSettings, 'spectrumCollapsed' | 'setSpectrumCollapsed' | 'invalidateCanvasSizes'>;
     /** The folder's table: the row picked, the roles, and the table itself again. */
     entry(): { pickedLine(): string | null | undefined; grouped(): boolean; setTrackRole(filePath: string, slot: number | null): void; show(): void };
@@ -85,11 +85,11 @@ export function createComparisonView(deps: ComparisonViewDeps) {
             // The legend's chips change them.
             const files = deps.shownFiles(), entry = deps.entry(), grouped = entry.grouped();
             if (!shown && files.length >= (grouped ? 1 : 2) && comparison.slots().every(line => !line)) {
-                if (grouped) entry.setTrackRole(files[0], 1);
-                else {
-                    entry.setTrackRole(files[0], 0);
-                    entry.setTrackRole(files[1], 1);
-                }
+                // (What it opens on is no edit: there is nothing to go back to.)
+                comparison.quietly(() => {
+                    if (!grouped) entry.setTrackRole(files[0], 0);
+                    entry.setTrackRole(files[grouped ? 0 : 1], 1);
+                });
             }
             show(true);
         },

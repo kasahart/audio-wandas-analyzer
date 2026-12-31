@@ -408,3 +408,63 @@ test('an edit of the whole comparison is one undo, puts back what the bar does n
     assert.equal(page.beside, 'before');
     bar.dispose();
 });
+
+test('a change of what is compared made outside the bar is one undo that says what, on any screen and with a list in focus', () => {
+    const dom = new JSDOM('<!doctype html><body><div id="hint-footer"></div><select id="list"></select><input id="field"></body>', { pretendToBeVisual: true });
+    const document = dom.window.document, said: string[] = [], put: Array<[unknown, unknown]> = [], shown: string[] = [];
+    let page = { recipe: entry, region: null as { start: number; end: number } | null, stage: undefined as string | undefined, beside: 'a' };
+    let anywhere = true, missed = false;
+    const bar = createStepBar({
+        document, strings, mode: 'compare', onChange: recipe => { page = { ...page, recipe }; }, onRegionSet: region => { page = { ...page, region }; }, onStepShown: stage => { shown.push(stage); }, notify: text => said.push(text),
+        whole: { now: () => page, put: (target, here) => { put.push([target, here]); page = { ...page, beside: String(target) }; return target === 'gone' ? 'x is not here.' : undefined; }, anywhere: () => anywhere, missed: () => missed },
+    });
+    document.body.append(bar.element);
+    bar.set({ recipe: entry, sampleRate: 16000 });
+    const change = (beside: string, what: string): (() => boolean) => { const before = bar.snapshot()!; page = { ...page, beside }; return bar.noticed(before, what); };
+    const key = (target: HTMLElement, shift = false): boolean => { (document.activeElement as HTMLElement | null)?.blur(); target.focus(); const event = new dom.window.KeyboardEvent('keydown', { key: shift ? 'Z' : 'z', ctrlKey: true, shiftKey: shift, bubbles: true, cancelable: true }); target.dispatchEvent(event); return event.defaultPrevented; };
+    change('b', 'base');
+    assert.equal(bar.wholeLast(), false, 'the menu of the kept comparisons offers its own undo alone');
+    // The bar is on no screen (jsdom has no layout): the keys are its own all the same.
+    assert.equal(key(document.getElementById('field')!), false, 'a field undoes its own typing');
+    assert.equal(key(document.getElementById('list')!), true, 'Rule: a list has no undo of its own. Fix: OWN_UNDO in stepBar.ts');
+    assert.deepEqual([page.beside, put, said, shown], ['a', [['a', 'b']], ['Undone: base'], []]);
+    key(document.body, true);
+    assert.deepEqual([page.beside, said.at(-1)], ['b', 'Redone: base']);
+    anywhere = false;
+    assert.equal(key(document.body), false);
+    anywhere = true;
+    // Taken back as if never made, but not once another edit is on it.
+    const takeOut = change('c', 'band');
+    assert.equal(takeOut(), true);
+    const late = change('d', 'band');
+    bar.edit(withBypass(entry, recipeSteps(entry)[0].id, true), 'edited');
+    assert.equal(late(), false);
+    key(document.body);
+    assert.deepEqual([page.recipe, page.beside], [entry, 'd'], 'the step\'s undo leaves what is compared');
+    key(document.body);
+    assert.equal(page.beside, 'c');
+    // The region it changed too: one edit, whose undo takes the region's step off again.
+    const before = bar.snapshot()!;
+    page = { ...page, region: { start: 0, end: 1 } };
+    bar.noticed(before, 'region');
+    assert.ok(recipeSteps(page.recipe).some(step => step.operation === TIME_SLICE));
+    key(document.body);
+    assert.deepEqual([page.region, page.recipe, said.at(-1)], [null, entry, 'Undone: region']);
+    // What could not come back is said with it.
+    page = { ...page, beside: 'gone' };
+    change('e', 'recordings');
+    key(document.body);
+    assert.equal(said.at(-1), 'Undone: recordings x is not here.');
+    // A region the app takes away with its folder, seen by the bar later, is no edit; one set by hand before there were steps is.
+    page = { ...page, region: { start: 0, end: 1 } };
+    bar.follow({ recipe: entry, sampleRate: 16000, regionRange: page.region });
+    bar.forget();
+    const none = (): boolean | undefined => bar.element.querySelector<HTMLButtonElement>('[data-action="step-undo"]')?.disabled;
+    assert.equal(none(), true);
+    bar.follow({ recipe: page.recipe, sampleRate: 16000, regionRange: null });
+    assert.deepEqual([page.region, none()], [null, true], 'Rule: another folder has nothing to undo (R06). Fix: follow in stepBar.ts');
+    missed = true;
+    bar.follow({ recipe: page.recipe, sampleRate: 16000, regionRange: { start: 0, end: 1 } });
+    assert.equal(none(), false);
+    bar.dispose();
+});

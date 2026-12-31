@@ -25,6 +25,8 @@ export interface TrackActionsDeps {
     /** Gone, for the folder's table: its tracks and roles; and for the table's marks, after any change. */
     gone(filePath: string): void;
     changed(): void;
+    /** What is compared is about to change by the user's hand (`goingOn`: a drag not let go yet). */
+    changing(goingOn?: boolean): void;
     /** An offset changed (`invalidate` what was asked at the old one, show the new). */
     offsetChanged(): void;
     /** The rows' names and which are hidden. */
@@ -62,6 +64,7 @@ export function createTrackActions(deps: TrackActionsDeps) {
     }
     /** A track's offset changed: spectra asked for at the old offset are stale, and every view of the offset follows. */
     function setOffset(index: number, seconds: number, ask = true): void {
+        deps.changing(!ask);
         tracks.runtimeAt(index).offsetSeconds = seconds;
         deps.offsetChanged();
         deps.redraw();
@@ -100,6 +103,8 @@ export function createTrackActions(deps: TrackActionsDeps) {
             const record = store.get(id);
             if (!record?.active) return;
             const { result, protocolIndex } = record;
+            // (Its offset goes with its track, before its role does.)
+            deps.changing();
             document.getElementById('track-row-' + protocolIndex)?.remove();
             deps.leaving(record);
             record.runtime.hidden = true;

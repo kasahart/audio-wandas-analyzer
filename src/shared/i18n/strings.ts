@@ -684,6 +684,14 @@ export interface UiStrings {
     stepUndo: string;
     stepRedo: string;
     stepUndone: string;
+    /** An undo or a redo (`said`) of a change made outside the step bar, by its name. */
+    stepTravelled: string;
+    editCompared: string;
+    editBase: string;
+    editBand: string;
+    editOffset: string;
+    editLeftOut: string;
+    editRegion: string;
     stepRedone: string;
     stepBypass: string;
     stepBypassStart: string;
@@ -2241,6 +2249,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepUndo: 'Undo (Ctrl+Z)',
         stepRedo: 'Redo (Ctrl+Shift+Z)',
         stepUndone: 'Undone',
+        stepTravelled: '{said}: {what}',
+        editCompared: 'recordings compared',
+        editBase: 'base',
+        editBand: 'frequency band',
+        editOffset: 'time offset',
+        editLeftOut: 'recordings excluded',
+        editRegion: 'region',
         stepRedone: 'Redone',
         stepBypass: 'Bypass: compute without this step (M)',
         stepBypassStart: 'Skip',
@@ -2417,7 +2432,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRowStop: 'Stop',
         helpRowStepKeys: 'step bar: press a step to see its Frame in the comparison, hold it to see what it does, ＋ adds a wandas operation, Delete on a step removes it',
         helpRowStepBypass: 'step bar: M on a step bypasses it (kept in place, skipped), M again brings it back',
-        helpRowStepUndo: 'step bar: undo and redo its edits (↶ ↷)',
+        helpRowStepUndo: 'undo and redo what was changed in the comparison: steps, region, recordings, base, band, time offset, exclusions (↶ ↷ in the step bar)',
         helpCompareEventKey: 'Click an event line',
         helpCompareEvent: 'leave that event of the recording out of the steps after the trigger, or put it back',
         helpSectionGeneral: 'Everywhere',
@@ -3694,6 +3709,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepUndo: '元に戻す（Ctrl+Z）',
         stepRedo: 'やり直す（Ctrl+Shift+Z）',
         stepUndone: '元に戻しました',
+        stepTravelled: '{said}: {what}',
+        editCompared: '比べる録音',
+        editBase: '基準',
+        editBand: '周波数の帯',
+        editOffset: '時間のずれ',
+        editLeftOut: '録音の除外',
+        editRegion: '区間',
         stepRedone: 'やり直しました',
         stepBypass: 'この手順を残したまま、飛ばして計算する（M）',
         stepBypassStart: '飛ばす',
@@ -3870,7 +3892,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRowStop: '止める',
         helpRowStepKeys: '手順バー: 手順を押すとその結果、長押しでその手順あり／なし、＋ で wandas の操作を足す、手順で Delete で削除',
         helpRowStepBypass: '手順バー: 手順で M を押すと残したまま飛ばす、もう一度で戻す',
-        helpRowStepUndo: '手順バー: 編集を元に戻す／やり直す（↶ ↷）',
+        helpRowStepUndo: '比較で変えたもの（手順、区間、比べる録音、基準、帯、時間のずれ、除外）を元に戻す／やり直す（手順バーの ↶ ↷）',
         helpCompareEventKey: 'イベントの線をクリック',
         helpCompareEvent: 'その録音のそのイベントを、トリガーより後の手順から外す／戻す',
         helpSectionGeneral: 'どこでも',

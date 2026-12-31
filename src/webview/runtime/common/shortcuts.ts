@@ -80,7 +80,7 @@ export const STEP_KEYS: readonly KeyRow[] = [
     { shortcut: 'Delete (step chip)', labelKey: 'helpRowStepKeys' },
     { shortcut: 'Drag (step chip)', labelKey: 'helpRowStepDrag' },
     { shortcut: 'M (step chip)', labelKey: 'helpRowStepBypass' },
-    { shortcut: 'Ctrl+Z / Ctrl+Shift+Z (step bar)', labelKey: 'helpRowStepUndo' },
+    { shortcut: 'Ctrl+Z / Ctrl+Shift+Z', labelKey: 'helpRowStepUndo' },
     { shortcut: 'Enter (operation filter)', labelKey: 'helpRowStepMenuEnter' },
 ];
 

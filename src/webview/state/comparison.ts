@@ -63,6 +63,16 @@ export interface ComparisonState {
     onRegionSet(listener: () => void): void;
     /** The comparison opened: against slot 0 where it is set, on the one compared now. */
     opened(): void;
+    /**
+     * What is compared, or how (a band, a time offset, a recording left out of the list), is about to change by the
+     * user's hand: ↶ takes it back (compare/comparedEdits.ts). The slots, the base and the region tell it themselves.
+     * `goingOn`: a drag that is not let go yet.
+     */
+    changing(goingOn?: boolean): void;
+    /** What `run` changes is not the user's edit: a folder opened, its session back, ↶ itself. */
+    quietly<T>(run: () => T): T;
+    /** Told before each change made by the user's hand. */
+    onChanging(listener: (goingOn: boolean) => void): void;
 }
 
 export function createComparisonState(): ComparisonState {
@@ -74,24 +84,34 @@ export function createComparisonState(): ComparisonState {
     let region: Region | null = null;
     let regionTakenAway: Region | null = null;
     const regionListeners: Array<() => void> = [];
+    const changeListeners: Array<(goingOn: boolean) => void> = [];
+    let quiet = 0;
+    const changing = (goingOn = false): void => { if (!quiet) for (const listener of changeListeners) listener(goingOn); };
     const tellRegion = (): void => { for (const listener of regionListeners) listener(); };
     return {
         slots: () => slots,
         // (A copy: a caller that goes on with its own list changes nothing here.)
         setSlots(next) {
-            const before = slots;
-            slots = closedUp(next);
+            const before = slots, after = closedUp(next);
+            if (after.join('\n') !== before.join('\n')) changing();
+            slots = after;
             compared = followedSlot(before, compared, slots);
         },
         baseGroup: () => baseGroup,
         baseOwn: () => baseOwn,
-        setBaseGroup(name, own = false) { baseGroup = name; baseOwn = own && name === null; },
+        setBaseGroup(name, own = false) {
+            const next = own && name === null;
+            if (name !== baseGroup || next !== baseOwn) changing();
+            baseGroup = name;
+            baseOwn = next;
+        },
         groupBase: () => groupBase,
-        setGroupBase(on) { groupBase = on; },
+        setGroupBase(on) { if (on !== groupBase) changing(); groupBase = on; },
         compared: () => compared,
         setCompared(slot) { compared = slot; },
         region: () => region,
         setRegion(next) {
+            if (next?.start !== region?.start || next?.end !== region?.end) changing();
             if (!next && region) regionTakenAway = region;
             region = next;
             tellRegion();
@@ -104,5 +124,11 @@ export function createComparisonState(): ComparisonState {
         },
         onRegionSet(listener) { regionListeners.push(listener); },
         opened() { groupBase = false; },
+        changing,
+        quietly(run) {
+            quiet += 1;
+            try { return run(); } finally { quiet -= 1; }
+        },
+        onChanging(listener) { changeListeners.push(listener); },
     };
 }

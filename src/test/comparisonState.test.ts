@@ -56,3 +56,24 @@ test('a region taken away can be brought back, until the recordings it was of ar
     state.forgetRegion();
     assert.deepEqual([state.region(), state.regionTakenAway(), told], [null, null, 6], RULE);
 });
+
+test('a change by the user\'s hand is told before it is made; the same again, and what the app changes by itself, is not', () => {
+    const state = createComparisonState();
+    const told: string[] = [];
+    state.onChanging(goingOn => { told.push(`${state.slots().filter(Boolean).join()}|${state.baseGroup()}|${state.region()?.end ?? '-'}${goingOn ? ' on' : ''}`); });
+    state.setSlots(lineKeys('/a.wav', '/b.wav'));
+    state.setSlots(lineKeys('/a.wav', '/b.wav'));
+    state.setBaseGroup('ok');
+    state.setBaseGroup('ok');
+    state.setRegion({ start: 0, end: 1 });
+    state.setRegion({ start: 0, end: 1 });
+    state.setCompared(1);
+    state.changing(true);
+    assert.deepEqual(told, ['|null|-', '/a.wav,/b.wav|null|-', '/a.wav,/b.wav|ok|-', '/a.wav,/b.wav|ok|1 on'], RULE);
+    assert.equal(state.quietly(() => { state.setSlots(lineKeys(null)); state.changing(); return 'done'; }), 'done');
+    assert.throws(() => state.quietly(() => { throw new Error('x'); }));
+    state.forgetRegion();
+    assert.equal(told.length, 4);
+    state.setBaseGroup(null);
+    assert.equal(told.length, 5, 'told again after a quiet change that failed');
+});
