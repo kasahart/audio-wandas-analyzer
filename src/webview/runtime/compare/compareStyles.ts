@@ -214,7 +214,8 @@ export function compareStyles(narrow: number): string {
         /* A long name gives way around what tells it from the other (nameCuts, conclusionLine.ts): its head first, then the lead, cut at its start. */
         .stage-conclusion-head, .stage-conclusion-tail, .stage-conclusion-lead, .stage-conclusion-differs { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .stage-conclusion-tail, .stage-conclusion-differs { flex: none; max-width: 100%; }
-        .stage-conclusion-tail:has(> .stage-conclusion-lead) { display: flex; }
+        /* (:where: no stronger than the narrow page's rule that hides the names.) */
+        :where(.stage-conclusion-tail:has(> .stage-conclusion-lead)) { display: flex; }
         .stage-conclusion-lead { direction: rtl; }
         /* What is cut before the part kept says so, however little room there is: an ellipsis and the one character a browser never cuts. */
         .stage-conclusion-head:not(:has(+ * > .stage-conclusion-lead)), .stage-conclusion-lead { min-width: 1.75em; }

@@ -437,6 +437,14 @@ for (const [base, compared, differs] of [['anomaly_id_00_00000000.wav', 'normal_
             expect(await line.evaluate(element => element.scrollWidth - element.clientWidth), rule).toBeLessThanOrEqual(0);
             await shot(page, `long-names-${compared}-${width}`);
         }
+        for (const width of [600, 390]) {
+            await page.setViewportSize({ width, height: 900 });
+            await settled(page);
+            const rule = `Rule: on a narrow page the roles stand for the names, at ${width} px (docs/design-spec.md, D03). Fix: the narrow page's .stage-conclusion-name > span in compareStyles.ts`;
+            expect(await namesSeen(page), rule).toEqual(['', '']);
+            expect(await line.evaluate(element => element.scrollWidth - element.clientWidth), rule).toBeLessThanOrEqual(0);
+            await shot(page, `long-names-${compared}-${width}`);
+        }
         await expect(line, 'the names are whole for a screen reader and the report').toContainText(new RegExp(`: ${compared} is .* than ${base}$`, 'u'));
         expect(await stop(), 'the backend answered every request').toEqual([]);
     });

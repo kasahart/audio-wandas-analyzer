@@ -40,6 +40,8 @@ test('a long name is cut so that the first character that differs from the other
         ['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav', 'fan_1500rpm_|2026090|1_080000.wav'],
         ['line-A / fan-01.wav', 'line-A / fan-12.wav', '|line-A / fan-|01.wav'],
         ['line-A / fan-01.wav', 'line-B / fan-01.wav', '|line-|A / fan-01.wav'],
+        ['machine_fan_run_9_a.wav', 'machine_fan_run_10_a.wav', 'machine_fan_r|un_|9_a.wav'],
+        ['machine_fan_run_10_a.wav', 'machine_fan_run_9_a.wav', 'machine_fan_ru|n_|10_a.wav'],
         // A name too short for a head is not cut at its end either.
         ['fan-01.wav', 'fan-12.wav', '|fan-|01.wav'],
         // One character before the difference stays: an ellipsis is no shorter.

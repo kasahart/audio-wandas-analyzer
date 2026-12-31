@@ -62,9 +62,12 @@ export function nameCuts(text: string, other: string): { kept: number; differs: 
     const cut = (from: number, at: number): number => (at - from < 2 ? from : at);
     const otherKept = isLong(others) ? others.length - endOf(others, other, text) : 0;
     const end = characters.slice(kept), otherEnd = others.slice(otherKept);
-    // (An end that only goes further back into the same characters tells nothing apart.)
-    if (sharedEnd([text, other]) < Math.min(end.length, otherEnd.length)) return { kept, differs: cut(kept, kept + firstDifference(end, otherEnd)) };
     const differs = firstDifference(characters, others);
+    // (An end that only goes further back into the same characters tells nothing apart.)
+    if (sharedEnd([text, other]) < Math.min(end.length, otherEnd.length)) {
+        // The first difference of the names where both ends hold it (run_9, run_10: the ends begin at other characters); else the ends' own.
+        return { kept, differs: cut(kept, differs >= Math.max(kept, otherKept) ? differs : kept + firstDifference(end, otherEnd)) };
+    }
     let word = differs;
     while (word > 0 && !/[_\-\s.]/u.test(characters[word - 1])) word--;
     word = cut(0, word);
