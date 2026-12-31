@@ -4,12 +4,13 @@
  * row (compare/keptComparisons.ts); here is the table's part of one: read from what is compared now, checked against
  * the recordings listed now, and put back. A recording is known by its row's key, a set the user made by its rows.
  */
-import { conditionKey, conditionOf, conditionRows, isCondition, setKey, setOf } from '../../../shared/dataset/conditions';
+import { conditionKey, conditionOf, conditionRows, isCondition, makesConditions, setKey, setOf } from '../../../shared/dataset/conditions';
 import { fileOfKey, groupOf, lineKey, type DatasetFilter, type DatasetRow, type GroupId, type LineKey, type ValueId } from '../../../shared/dataset/datasetTable';
 import { isRecipeChain } from '../../../shared/recipe/recipeSteps';
 import type { ComparisonState } from '../../state/comparison';
 import { comparedKeys } from '../common/entrySlots';
 import type { ComparedPlace, KeptComparison, KeptComparisonList, KeptTable, KeptView, NotHere } from '../common/keptComparison';
+import { baseFiltersOf } from './entryPools';
 import { readStoredSets, type createEntrySets } from './entrySets';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -116,6 +117,7 @@ export function createEntryKept(deps: EntryKeptDeps): EntryKept {
             sets: deps.sets.stored().filter(own => named.has(setKey(own.name))).map(own => ({ name: own.name, rows: [...own.rows] })), table: ofTable ? deps.table() : null, members,
         };
     }
+    const baseFilters = (table: KeptTable): DatasetFilter[] => baseFiltersOf(table.filters, table.value, makesConditions(deps.rows(), table.group));
     function notHere(place: ComparedPlace): NotHere[] {
         const out = new Map<string, NotHere>();
         const missing = (name: string, why: NotHere['why'] = 'gone'): void => { out.set(name, out.get(name) ?? { name, why }); };
@@ -136,8 +138,8 @@ export function createEntryKept(deps: EntryKeptDeps): EntryKept {
         const group = place.base?.group ?? null;
         if (group !== null && setOf(group) !== null) { if (!setHere(group)) missing(setOf(group) ?? ''); }
         else if (group !== null && place.table && place.table.group !== 'none') {
-            const { group: by, value, filters } = place.table;
-            const left = deps.rows().some(row => groupOf(row, by) === group) && groupHere(conditionKey(by, group), filters.filter(filter => filter.column !== value));
+            const by = place.table.group;
+            const left = deps.rows().some(row => groupOf(row, by) === group) && groupHere(conditionKey(by, group), baseFilters(place.table));
             if (!left) missing(group || deps.blank);
         }
         return [...out.values()];
@@ -195,7 +197,7 @@ export function createEntryKept(deps: EntryKeptDeps): EntryKept {
             const said = (place: ComparedPlace): string => {
                 const slots = place.slots.map(key => key && deps.settled(key));
                 while (slots.length && !slots.at(-1)) slots.pop();
-                return JSON.stringify([slots, place.base, place.groupBase, place.sets.map(own => [own.name, own.rows.map(deps.settled)]), place.table && [place.table.group, place.table.filters]]);
+                return JSON.stringify([slots, place.base, place.groupBase, place.sets.map(own => [own.name, own.rows.map(deps.settled)]), place.table && [place.table.group, place.table.filters, baseFilters(place.table)]]);
             };
             return said(one) === said(other);
         },

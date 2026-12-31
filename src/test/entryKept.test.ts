@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { conditionKey, conditionRows, setKey } from '../shared/dataset/conditions';
-import { datasetRows, filteredRows, groupOf, lineKey, type DatasetFilter, type DatasetRow, type LineKey } from '../shared/dataset/datasetTable';
+import { datasetRows, filteredRows, groupOf, lineKey, type DatasetFilter, type DatasetRow, type LineKey, type ValueId } from '../shared/dataset/datasetTable';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { createComparisonState } from '../webview/state/comparison';
 import { settledKey } from '../webview/runtime/common/entrySlots';
@@ -75,6 +75,27 @@ test('conditions and a base group come back with the grouping and the filters th
     assert.deepEqual(kept.changes(place, kept.now()), { gone: ['b_2.wav'], more: 1 });
     folder.files = [PATHS[2], PATHS[3]];
     assert.deepEqual(kept.notHere(place), [{ name: 'a', why: 'gone' }], `Rule: a base that is not here is named. ${FIX}`);
+});
+
+test('the base group is narrowed as the table narrows it: the shown value is part of the comparison, and a base it empties is not here', () => {
+    const { comparison, excluded, kept, compare, group } = setup();
+    // Recordings listed: the filter on the value shown is not the base's.
+    group({ value: 'name' as ValueId, filters: [filter('a_1.wav')] });
+    comparison.setBaseGroup('');
+    compare(null, PATHS[2]);
+    kept.add('against all', VIEW);
+    assert.ok(kept.same(kept.now(), kept.list()[0].place));
+    group({ value: 'none' });
+    assert.ok(!kept.same(kept.now(), kept.list()[0].place), `Rule: a base of other recordings is another comparison. ${FIX}`);
+    // Conditions listed: every filter is.
+    group({ group: 'prefix', value: 'name' as ValueId, filters: [filter('a_1.wav', 'b_1.wav', 'b_2.wav')] });
+    comparison.setBaseGroup('a');
+    compare(null, B);
+    kept.add('against a', VIEW);
+    const { place } = kept.list()[1];
+    assert.deepEqual(kept.notHere(place), []);
+    excluded.add(PATHS[0]);
+    assert.deepEqual(kept.notHere(place), [{ name: 'a', why: 'gone' }], `Rule: a base with no recording left is named, and nothing is changed. ${FIX}`);
 });
 
 test('what is not here is named: a recording not listed, one left out, a channel gone', () => {
