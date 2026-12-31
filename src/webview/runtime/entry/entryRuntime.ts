@@ -37,7 +37,7 @@ import { createRedraw, createThrottle } from './entryRedraw';
 import { createSessionSaver, createTableSession } from './entrySession';
 import { notListed, notListedCount, writeNotListedButton, type AttachedCsv, type NotListed } from './notListed';
 import { createRowNotes } from './rowNotes';
-import { comparedKeys, settledKey, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsOfFile, withoutFile, withSlot } from '../common/entrySlots';
+import { comparedKeys, settledKey, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsOfFile, slotsOfFolder, withoutFile, withSlot } from '../common/entrySlots';
 import type { ComparisonState } from '../../state/comparison';
 import type { StepsState } from '../../state/steps';
 import { setHint } from '../common/hintFooter';
@@ -1059,11 +1059,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         closePopovers();
         deps.saveFolder?.(folder, files, saved => strings.dsBatchSaved.replace('{n}', String(batchCount(targets).recordings)).replace('{folder}', () => saved));
     }
+    const slotsFrom = slotsOfFolder();
     /** The stored session, as it came back at open: anything that no longer fits these files is left out. */
     function applySession(stored: Record<string, unknown> | undefined, storedCsv: { name: string; text: string } | undefined): void {
-        if (storedCsv) {
-            try { applyCsv(readDatasetCsv(new TextEncoder().encode(storedCsv.text), storedCsv.name), undefined, stored?.csvFromBefore === true); } catch { /* A CSV that no longer reads is dropped. */ }
-        }
+        try { if (storedCsv) applyCsv(readDatasetCsv(new TextEncoder().encode(storedCsv.text), storedCsv.name), undefined, stored?.csvFromBefore === true); } catch { /* A CSV that no longer reads is dropped. */ }
         tableSession.apply(stored);
     }
     /** The comparisons kept under a name (entryKept.ts). */
@@ -1084,7 +1083,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const tableSession = createTableSession({
         chosen, comparison, lines: entryLines, sets: entrySets, kept, notes: rowNotes, steps, files: () => listing, csvFromBefore: () => attached.fromBefore,
         looks: () => ({ pictures, distBeside }), setLooks: (...next) => { [pictures, distBeside] = next; },
-        saveSlots: next => deps.saveSlots(next), saveRecipe: recipe => deps.saveRecipe?.(recipe),
+        slotsBack: own => slotsFrom.back(own), saveSlots: next => deps.saveSlots(next), saveRecipe: recipe => deps.saveRecipe?.(recipe),
     });
     const chipText = (filter: DatasetFilter): string => filterChipText(filter, columnLabel, formatColumn, text);
     /** What a compared row is measured against: the slot-0 recording, else a group's recordings. */
@@ -1842,6 +1841,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             filterPop.close(); basePicker.close(); popovers.slotMenu = null; popovers.memoKey = null;
             comparison.setBaseGroup(null);
             session.reset();
+            slotsFrom.folder = null;
             comparison.setSlots(restoredSlots(deps.loadSlots() ?? [], path => listing.includes(path)));
             focus.key = null; focus.picked = false;
             const savedRecipe = deps.loadRecipe?.();
@@ -1997,7 +1997,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         loaded: () => session.loaded,
         setSort: (column, descending) => filterPop.setSort(column, descending),
         ...createEntryOpened({
-            comparison, setSlots, listAnew: group => choose({ ...defaultChoices(), value: chosen.value, ...(group ? { group: entryLines.pick(group) } : {}) }, true), rowKey: (path, channel = null) => rowKeyAt(rows, path, channel),
+            comparison, slotsFrom, saveSlots: next => deps.saveSlots(next), setSlots, listAnew: group => choose({ ...defaultChoices(), value: chosen.value, ...(group ? { group: entryLines.pick(group) } : {}) }, true), rowKey: (path, channel = null) => rowKeyAt(rows, path, channel),
             openOn: operation => { const recipe = steps.current(); openSlotted(recipe ? recipeChain(recipe).find(node => node.operation === operation)?.id : undefined); },
         }),
         grouped: () => chosen.group !== 'none',

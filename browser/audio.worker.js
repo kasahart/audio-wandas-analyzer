@@ -2,6 +2,41 @@ let pyodide;
 let queue = Promise.resolve();
 const networkFetch = self.fetch.bind(self);
 const RUNTIME_CACHE = 'awa-runtime';
+// libsndfile asks for 8 KiB at a time, and a read of a picked file costs far more than one of a disk.
+const READ_AHEAD_BYTES = 4 * 1024 * 1024;
+const PICKED = '/picked';
+/**
+ * Puts a picked file at PICKED of Python's file system without its bytes: they are fetched from the browser when Python
+ * reads them. `readError()`: why the browser refused a read (the file was changed, moved or deleted since it was
+ * picked), which Python sees as an I/O error only. `remove()` takes the file out again.
+ */
+function placeFile(file) {
+    const { FS } = pyodide, reader = new FileReaderSync();
+    let held = new Uint8Array(0), heldFrom = 0, refused;
+    const node = FS.createFile('/', PICKED.slice(1), {}, true, false);
+    Object.defineProperty(node, 'usedBytes', { get: () => file.size });
+    node.stream_ops = {
+        ...node.stream_ops,
+        read(_stream, buffer, offset, length, position) {
+            const wanted = Math.min(length, file.size - position);
+            if (wanted <= 0) return 0;
+            if (position < heldFrom || position >= heldFrom + held.length) {
+                try {
+                    held = new Uint8Array(reader.readAsArrayBuffer(file.slice(position, position + READ_AHEAD_BYTES)));
+                    heldFrom = position;
+                } catch (error) {
+                    refused = error;
+                    throw new FS.ErrnoError(29); // EIO
+                }
+            }
+            // Fewer bytes than asked for where the held part ends: the reader asks again for the rest.
+            const part = held.subarray(position - heldFrom, position - heldFrom + wanted);
+            buffer.set(part, offset);
+            return part.length;
+        },
+    };
+    return { readError: () => refused, remove: () => FS.unlink(PICKED) };
+}
 async function sha256Hex(bytes) {
     const digest = await crypto.subtle.digest('SHA-256', bytes);
     return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -98,11 +133,14 @@ self.onmessage = ({ data }) => {
             await initialization;
             let output;
             if (data.cmd === 'load') {
-                const sourceBytes = pyodide.toPy(new Uint8Array(data.bytes));
+                const placed = placeFile(data.file);
                 const load = pyodide.globals.get('load_source');
                 // `passing`: read for one answer and let go right after (a scan, a tile's picture): no track.
-                try { output = load(data.sourceId, sourceBytes, data.passing === true); }
-                finally { load.destroy(); sourceBytes.destroy(); }
+                try { output = load(data.sourceId, PICKED, data.passing === true); }
+                finally { load.destroy(); placed.remove(); }
+                // "NotReadableError: …": the page says it in its own words, as for a file it reads itself (staticSources.ts fileReadError).
+                const refused = placed.readError();
+                if (refused) { self.postMessage({ requestId: data.requestId, error: { code: 'input-error', kind: 'invalid-input', message: String(refused) } }); return; }
             } else if (data.cmd === 'export-plan') {
                 const prepare = pyodide.globals.get('prepare_export_json');
                 try { output = prepare(JSON.stringify(data.commands)); }

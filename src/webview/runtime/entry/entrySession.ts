@@ -83,6 +83,8 @@ export interface TableSessionDeps {
     /** The table's pictures, and the distribution beside the tiles (null: never chosen). */
     looks(): { pictures: boolean; distBeside: boolean | null };
     setLooks(pictures: boolean, distBeside: boolean | null): void;
+    /** Those of its slots that may come back. */
+    slotsBack(slots: Slots): Slots;
     saveSlots(slots: Slots): void;
     saveRecipe?(recipe: RecipeDocument): void;
 }
@@ -110,7 +112,7 @@ export function createTableSession(deps: TableSessionDeps) {
             if (stored.sort) chosen.sort = stored.sort;
             sets.restore(stored.sets ?? []); kept.restore(stored.kept); comparison.setBaseGroup(stored.baseGroup, stored.baseOwn);
             deps.setLooks(stored.pictures !== false, stored.distBeside ?? null);
-            if (stored.slots) { comparison.setSlots(stored.slots); deps.saveSlots(stored.slots); }
+            if (stored.slots) { const back = deps.slotsBack(stored.slots); comparison.setSlots(back); deps.saveSlots(back); }
             notes.restore(stored.notes, files);
             // A chain saved with the session is the one the comparison opens with.
             const recipe = stored.recipe;

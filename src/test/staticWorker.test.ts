@@ -47,7 +47,7 @@ function connection(selected: WorkerSource[] = []) {
     });
     return { audio, states, events, sources, sourceGeneration };
 }
-const source = (sourceId: string): WorkerSource => ({ path: `/sources/${sourceId}`, sourceId, file: { arrayBuffer: async () => new ArrayBuffer(4) } });
+const source = (sourceId: string): WorkerSource => ({ path: `/sources/${sourceId}`, sourceId, file: new File([new Uint8Array(4)], sourceId) });
 const defaultAnswer = FakeWorker.answer;
 
 test('the first Worker boots with the page and its boot report drives the Python state', () => {
@@ -99,6 +99,23 @@ test('a failed boot is replaced by the next request, which first loads the selec
     assert.deepEqual(FakeWorker.all[1].commands.map(command => `${String(command.cmd)}:${String(command.sourceId ?? command.filePath)}`),
         ['load:a.wav', 'load:b.wav', 'unload:/sources/a.wav']);
     assert.deepEqual(states.map(([state]) => state), ['starting', 'failed', 'stopped', 'starting']);
+});
+
+test('a file is handed to the Worker as it is, and a read the browser refused says that the file changed', async () => {
+    const calls: unknown[] = [];
+    FakeWorker.answer = command => { calls.push(command.file, command.bytes, command.passing); return { result: { filePath: '/sources/a.wav' } }; };
+    const { audio } = connection();
+    const { file } = source('a.wav');
+    await audio.load('a.wav', file);
+    await audio.load('a.wav', file, true);
+    assert.deepEqual(calls, [file, undefined, undefined, file, undefined, true],
+        'Rule: the Worker reads a picked file in place (docs/architecture.md). Fix: staticWorker.ts load');
+    for (const name of ['NotReadableError', 'NotFoundError']) {
+        FakeWorker.answer = () => ({ error: { code: 'input-error', kind: 'invalid-input', message: `${name}: due to permission problems` } });
+        await assert.rejects(audio.load('a.wav', file), /^Error: changed$/);
+    }
+    FakeWorker.answer = () => ({ error: { code: 'input-error', kind: 'invalid-input', message: 'Unable to read audio' } });
+    await assert.rejects(audio.load('a.wav', file), /Unable to read audio/);
 });
 
 test('a restore that a Clear overtakes is cancelled, and a cancelled Recipe does not send', async () => {

@@ -197,7 +197,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     }
     /** A listed recording that is no track, read into the Worker for one answer; `letGo` takes it out again. Inside `exclusive`. */
     async function loadPassing(at: string, file: File): Promise<string> {
-        return (await audioWorker.request({ cmd: 'load', sourceId: at.slice('/sources/'.length), passing: true }, await readBytes(file, strings.browserFileChanged))).filePath;
+        return (await audioWorker.load(at.slice('/sources/'.length), file, true)).filePath;
     }
     async function letGo(loaded: string): Promise<void> {
         await audioWorker.request({ cmd: 'unload', filePath: loaded }).catch(() => undefined);
@@ -606,9 +606,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 try {
                     const refused = inputTooLarge(file.size, limit, strings) ?? sessionFull(file.size, sources.snapshot(source => source.inputBytes), limit, strings);
                     if (refused) throw new Error(refused);
-                    const bytes = await readBytes(file, strings.browserFileChanged);
-                    if (!sourceGeneration.isCurrent(myGeneration)) throw new Error('Analysis cancelled');
-                    const loaded = await audioWorker.request({ cmd: 'load', sourceId }, bytes);
+                    const loaded = await audioWorker.load(sourceId, file);
                     if (!sourceGeneration.isCurrent(myGeneration)) throw new Error('Analysis cancelled');
                     loadedPath = loaded.filePath;
                     const result = await analysisClient.analyze(loadedPath, stft());

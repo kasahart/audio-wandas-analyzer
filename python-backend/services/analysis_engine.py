@@ -241,7 +241,7 @@ def file_version(stat: os.stat_result) -> tuple[int, int, int, int]:
     return (stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino)
 
 
-def _declared_seconds(path: Path) -> float | None:
+def header_seconds(path: Path) -> float | None:
     try:
         with path.open("rb") as stream:
             return declared_seconds(stream.read(WAV_HEAD_BYTES), os.fstat(stream.fileno()).st_size)
@@ -406,7 +406,7 @@ class AnalysisEngine:
                 source_peaks=source_peaks,
                 input_id=json.dumps([str(path), *identity]),
                 content_id=content_id,
-                declared_seconds=_declared_seconds(path),
+                declared_seconds=header_seconds(path),
                 region_subtype=region_subtype(path),
             )
             with self._lock:

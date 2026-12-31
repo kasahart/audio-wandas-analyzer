@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import tempfile
 import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -198,6 +199,16 @@ def with_cursor_lines(reply: Any) -> dict[str, Any]:
     else:
         found["maxFrequencyHz"] = float(first.xs[-1])
     return found
+
+
+_PICKED = tempfile.TemporaryDirectory()
+
+
+def picked(content: bytes) -> Path:
+    """A file with ``content``, as the browser version's Worker puts a picked file before Python for a load."""
+    path = Path(_PICKED.name) / "picked"
+    path.write_bytes(content)
+    return path
 
 
 def cursor_lines(service: Any, file_path: object, **asked: Any) -> dict[str, Any]:

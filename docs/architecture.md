@@ -60,7 +60,8 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   workspaceState と localStorage、校正の realpath と永続化、保存ダイアログと Blob/ZIP は adapter に残す。
 - Python の `command_dispatch.py` は検証と service 呼出しだけを持つ。
   `backend_server.py` は native 起動・heartbeat・NDJSON、`browser_service.py` は
-  virtual source と Web 上限を担当する。Web 配布物には native transport を含めない。
+  virtual source と Web 上限を担当する。Web の Worker は選んだファイルを複製せず、`browser/audio.worker.js` の
+  `placeFile` が Python のファイルとして見せて、wandas が読む所だけをブラウザーから取り出す。Web 配布物には native transport を含めない。
 
 - Recipe は wandas の `RecipePlan` JSON（`*.recipe.json`）。比較台の手順バーのレシピメニュー（▾）の最後の項目「レシピを開く…」は Webview 内で
   ファイルを読み、`src/shared/recipe/recipeOpen.ts` が手順バーの一本の手順にする（入力 1 つはそのまま、
