@@ -4,7 +4,7 @@
 
 **Hear, see and measure how recordings differ.** A free browser app and VS Code extension for comparing sound and vibration recordings: design variants, tests, inspection, maintenance, research. Listen and look on one timeline, and overlay spectra and other analyses to see when and at which frequencies recordings differ.
 
-**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Inspection** first), no files or install needed. Your audio never leaves your device. For long recordings and calibration, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
+**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Inspection** first), no files or install needed. Your audio never leaves your device. For long recordings and the trend over months, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
 ![The Inspection sample's twelve fans as spectrogram tiles on one color scale, with fan-09's ticks and fan-04's whine in sight; a press on fan-09's tile plays it and takes it into the comparison with the base, fan-01; Compare, in the row of buttons at the top, says above the figures that the largest difference is 25.8 dB at 3.5 kHz; the two spectrograms, laid over each other, keep the color of the band near 3.5 kHz where they differ](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
 
@@ -35,7 +35,7 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0�
 - **Reference track:** transfer function and coherence from one track to the others.
 - **Peaks and harmonics:** the spectrum at the cursor marks its peaks; click one to draw lines at its multiples (1× to 10×).
 - **Listen to one band:** the frame's height, or Alt+drag across the spectrum at the cursor, picks the only frequency band ▶ plays (made by wandas). **Without**, beside the band in the bar at the bottom, plays everything but it.
-- **Calibration** to Pa, m/s² or V, with levels in dB SPL (VS Code). **Calibrate all** (in the table's **…**) enters one channel's calibration for the recordings the table shows, at once (a `.wdf` that carries its own is left as it is).
+- **Calibration** to Pa, m/s² or V, with levels in dB SPL. **Calibrate all** (in the table's **…**) enters one channel's calibration for the recordings the table shows, at once (a `.wdf` that carries its own is left as it is).
 - **Tiles:** **Tiles** at the top shows the listed recordings as small spectrograms on one color range, to compare them by eye; click a tile to play it.
 - **Trend** at the top (VS Code): a folder of recordings named by date and time, such as one machine or one place recorded every morning, drawn as its levels over the months (LAeq and LZeq, a line per channel; LZeq alone for vibration and other quantities than sound) above a heatmap of the 1/3-octave band levels. See [change over a long time](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#5-change-over-a-long-time-sample-set-maintenance-vs-code).
 - **● Record** from a microphone, saved as a 32-bit float WAV and shown as a track.
@@ -51,7 +51,7 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0�
 | --- | --- | --- |
 | Setup | None: open the page | Python 3.11+ (3.10 also runs, without official support) |
 | Files | Short files (see [Browser limits](#browser-limits)) | Large and long files |
-| Calibration | Not available | Available |
+| Calibration | Available; kept in this browser | Available; kept with the workspace |
 | Trend over months | Not available | Available |
 | Recipes | Bundled and your own `.recipe.json`; steps that need Python packages the browser lacks do not run | Anything your Python environment can run |
 

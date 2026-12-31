@@ -1,4 +1,5 @@
 import { recordingTitles } from '../../../shared/dataset/recordingTitles';
+import { calibrateAll } from '../../../shared/calibration/calibrateAll';
 import { createIdbStore } from './idbStore';
 import { SessionRequests, OpenSources } from '../../../shared/analysis/analysisSession';
 import { createLatestAnswers } from '../../../shared/answers/latestAnswers';
@@ -25,6 +26,7 @@ import type { ComparisonTrackState, WebviewHostApi } from '../common/types';
 import { sanitizePersistedState } from '../common/stateStore';
 import type { AnalysisResult } from '../../../shared/analysis/analysisTypes';
 import type { ScanReference } from '../../../shared/analysis/entryScan';
+import { createPageCalibration, pageCalibrationDialogs } from './staticCalibration';
 import { choose } from './staticDialogs';
 import { createStaticFooter } from './staticFooter';
 import { SAMPLE_SETS, type SampleSet } from '../../../shared/samples/sampleSet';
@@ -118,6 +120,28 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const keepAnalysis = (path: string, result: ComparisonTrackState): void => {
         analyses.set(path, result, { version: { fileVersion: result.sourceVersion ?? '', calibration: String(result.analysisRevision ?? 0) } });
     };
+    /** The calibration revision the track's shown analysis is of. */
+    const shownRevision = (path: string): number => analyses.get(path)?.analysisRevision ?? 0;
+    /** Keeps a track's analysis; its calibration may have changed while it was computed, and then it is analysed again. */
+    function commitAnalysis(source: Source, result: AnalysisResult): void {
+        keepAnalysis(source.path, resultWithSource(result, source.sourceId, source.name, source.url));
+        recalibrate(source.path);
+    }
+    /** Analyses a track again where what it shows is of an older calibration than the one entered now. */
+    function recalibrate(path: string): void {
+        const source = sources.get(path);
+        if (!source || shownRevision(path) === calibration.analysisRevision(path)) return;
+        void exclusive(async () => {
+            const revision = calibration.analysisRevision(path);
+            const stands = (): boolean => sources.owns(path, source) && calibration.analysisRevision(path) === revision;
+            if (!stands() || shownRevision(path) === revision) return;
+            const result = await analysisClient.analyze(path, stft());
+            // Changed again meanwhile: that change has its own turn waiting.
+            if (!stands()) return;
+            commitAnalysis(source, result);
+            snapshot();
+        }, 'first').catch(error => { if (sources.owns(path, source)) announce(failedWith(strings.calibrationNotApplied, error), 'failed'); });
+    }
     const sources = new OpenSources<Source>(source => { URL.revokeObjectURL(source.url); analyses.delete(source.path); });
     const inboundListeners = new Set<(message: unknown) => void>();
     let loading = false;
@@ -142,6 +166,24 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     /** The listed source files keyed by the `/sources/<relative path>` each one loads under. */
     const folder = new Map<string, File>();
     const folderKeys = createFolderKeys(folder, folderStore);
+    const calibrationDialogs = pageCalibrationDialogs(document, window, strings, announce);
+    const calibration = createPageCalibration({
+        window, strings, dialogs: calibrationDialogs,
+        fileKey: path => folderKeys.identity(path) ?? path,
+        notKept: () => announce(strings.browserCalibrationNotKept, 'failed'),
+    });
+    /** The listed paths of the recording a calibration's news names (one opened twice is listed twice). */
+    const pathsOf = (key: string): string[] => Array.from(folder.keys()).filter(path => folderKeys.identity(path) === key);
+    // The page's own lifetime is the store's: neither listener is taken off.
+    calibration.onDidChangeApplied(key => {
+        for (const filePath of pathsOf(key)) emit({ type: 'entry-calibration-mark', filePath, calibrated: calibration.applied(filePath) });
+    });
+    calibration.onDidChange(({ filePath: key }) => {
+        for (const filePath of pathsOf(key)) {
+            emit({ type: 'entry-calibration-changed', filePath, calibrated: calibration.applied(filePath) });
+            recalibrate(filePath);
+        }
+    });
     const findings = createKeptFindings(folderKeys, strings.browserFileChanged);
     /** Checked tree files that are still loading, so their checkboxes stay checked until they load or fail. */
     const pendingTreePaths = new Set<string>();
@@ -260,8 +302,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             const track = sources.get(message.file);
             const loaded = track ? undefined : await loadPassing(message.file, listed);
             try {
-                const analysis = analyses.get(message.file);
-                const calibrationProfile = analysis && !('error' in analysis) ? analysis.calibrationProfile : undefined;
+                const calibrationProfile = calibration.profile(message.file);
                 return await analysisClient.requestTileAnswers(loaded ?? message.file, {
                     scale: message.scale,
                     ...(message.channel !== undefined ? { channel: message.channel } : {}),
@@ -272,6 +313,19 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 if (loaded) await letGo(loaded);
             }
         }, 'last');
+    }
+    /** What Calibrate all checks a calibration against (AnalysisClient.calibrationSurvey), of a listed recording. */
+    async function surveyListed(path: string): Promise<BackendResult<'calibration-survey'>> {
+        const listed = folder.get(path);
+        const tooLarge = listed && inputTooLarge(listed.size, limit, strings);
+        if (tooLarge) throw new Error(tooLarge);
+        return exclusive(async () => {
+            if (!listed || folder.get(path) !== listed) throw new Error(strings.entrySourceGone);
+            if (sources.get(path)) return analysisClient.calibrationSurvey(path);
+            const loaded = await loadPassing(path, listed);
+            try { return await analysisClient.calibrationSurvey(loaded); }
+            finally { await letGo(loaded); }
+        });
     }
     /**
      * The addresses tiles play listed recordings from (object URLs of their files), let go when the list is cleared.
@@ -349,11 +403,12 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 finally { await letGo(loaded); }
             });
         }
-    }({ current: filePath => {
-        const result = analyses.get(filePath);
-        return result && !('error' in result)
-            ? { calibrationProfile: result.calibrationProfile, analysisRevision: result.analysisRevision } : {};
-    } });
+    }({
+        current: filePath => ({ calibrationProfile: calibration.profile(filePath), analysisRevision: calibration.analysisRevision(filePath) }),
+        discardStale: async (filePath, error, attempted) => attempted.calibrationProfile !== undefined
+            && calibration.discardStale(filePath, error, attempted.calibrationProfile),
+        analysed: (filePath, applied, sourceContentId) => calibration.contentRead(filePath, applied.calibrationProfile, sourceContentId),
+    });
     function resultWithSource(result: AnalysisResult, sourceId: string, name: string, url: string): ComparisonTrackState {
         // A source is reported by its unique path under /sources, so the notebook can read it from there.
         return { ...result, fileName: name, audioSource: hasPlayableAudio(name) ? url : '', reportSourcePath: sourceId };
@@ -400,7 +455,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             const isCurrent = (): boolean => sourceGeneration.isCurrent(myGeneration)
                 && (owner === undefined || sources.owns(owner.path, owner))
                 && (myReanalysis === undefined || reanalysisGeneration.isCurrent(myReanalysis));
-            return { isCurrent, canPublish: isCurrent };
+            return { isCurrent, canPublish: (filePath, revision) => isCurrent() && (!sources.get(filePath) || shownRevision(filePath) === (revision ?? 0)) };
         },
         publish: emit,
         saveSettings(settings): void {
@@ -411,7 +466,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         client: analysisClient,
         lazyContext(filePath) {
             if (!sources.get(filePath)) throw new Error('Source is no longer selected; choose the file again.');
-            return {};
+            const shown = analyses.get(filePath);
+            return { calibrationProfile: shown?.calibrationProfile, analysisRevision: shownRevision(filePath) };
         },
         listed: filePath => folder.has(filePath),
         lazyFailed: (_request, reason) => announce(reason, 'failed'),
@@ -424,7 +480,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 isCurrent: () => scope.isCurrent(),
                 isSelected: source => sources.owns(source.path, source),
                 analyze: source => analysisClient.analyze(source.path, stftOptions ? { stftOptions } : {}),
-                commit: (source, result) => { keepAnalysis(source.path, resultWithSource(result, source.sourceId, source.name, source.url)); },
+                commit: commitAnalysis,
             });
             return analysesOpen();
         },
@@ -531,7 +587,22 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             return folder + '.zip';
         },
         findings: findings.ports,
+        async configureCalibration({ filePath }) {
+            const shown = analyses.get(filePath);
+            if (shown && !shown.error) await calibration.configureTrack(shown);
+        },
+        calibrateAll: filePaths => calibrateAll(filePaths.filter(path => folder.has(path)), {
+            strings, ui: calibrationDialogs, store: calibration, survey: surveyListed,
+            // A File stands for the file as it was listed: one written since can no longer be read.
+            stat: async path => {
+                const file = folder.get(path);
+                if (!file) throw new Error(strings.entrySourceGone);
+                await readBytes(file.slice(0, 1), strings.browserFileChanged);
+                return { version: folderKeys.identity(path) ?? '', mtimeMs: file.lastModified };
+            },
+        }),
         entry: {
+            calibrated: path => calibration.applied(path),
             scan: (path, stage, region, recipe, reference, offsetSeconds) => scanEntryFile(path, stage, region, recipe, reference, offsetSeconds),
             // In turn with the scans: the values they kept are in the Worker that ran them.
             // The figure service, in turn with the scans in the one Worker (which cannot cancel: a superseded draw runs out).
@@ -625,8 +696,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             commit: ({ file }, loaded) => {
                 pendingTreePaths.delete(loaded.path);
                 const url = URL.createObjectURL(file);
-                sources.set(loaded.path, { path: loaded.path, sourceId: loaded.sourceId, name: file.name, url, inputBytes: file.size, file });
-                keepAnalysis(loaded.path, resultWithSource(loaded.result, loaded.sourceId, file.name, url));
+                const source = { path: loaded.path, sourceId: loaded.sourceId, name: file.name, url, inputBytes: file.size, file };
+                sources.set(loaded.path, source);
+                commitAnalysis(source, loaded.result);
                 snapshot();
             },
             failed: ({ file, sourceId }, error) => {

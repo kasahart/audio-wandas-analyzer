@@ -22,11 +22,12 @@ import { fileCountLabel, fillTemplate, getStrings, leftOutText, type UiStrings }
 import type { AnalysisHost, AnalysisOrchestrator } from './analysisOrchestrator';
 import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import { userErrorText, type CalibrationRequestContext } from '../shared/protocol/backendProtocol';
-import { calibrationFileKey, type CalibrationChangeEvent, type CalibrationStore } from './calibrationStore';
+import type { CalibrationChangeEvent } from '../shared/calibration/calibrationStore';
+import { calibrationFileKey, type CalibrationStore } from './calibrationStore';
 import type { ExportFlows } from './exportFlows';
 import { appliedCalibration, calibratedChannels, type AppliedCalibration } from '../shared/analysis/calibrationModel';
-import { calibrateAll } from './bulkCalibration';
-import { vscodeBulkCalibrationUi } from './bulkCalibrationUi';
+import { calibrateAll } from '../shared/calibration/calibrateAll';
+import { vscodeCalibrationDialogs } from './calibrationDialogs';
 import { openSamples } from './openSamples';
 import { dropSoundFolder, PanelSounds } from './soundFiles';
 import { RecordingClaim, RecordingHost } from './recordingHost';
@@ -199,6 +200,12 @@ const defaultHost: PanelControllerHost = {
         return watcher;
     },
 };
+
+/** A replacement keeps none of size, modification and status-change time in ns, and inode all equal (a `cp -p` changes the status-change time and the inode). */
+async function fileVersion(filePath: string): Promise<{ version: string; mtimeMs: number }> {
+    const stat = await fs.stat(filePath, { bigint: true });
+    return { version: [stat.size, stat.mtimeNs, stat.ctimeNs, stat.ino].join(':'), mtimeMs: Number(stat.mtimeMs) };
+}
 
 /** The calibration revisions a panel's results are checked against, and their change events. */
 export type PanelCalibration = Pick<CalibrationStore, 'analysisRevision' | 'onDidChange' | 'configureTrack' | 'profile'>
@@ -646,7 +653,8 @@ export class PanelController implements vscode.Disposable {
                 if (!writeBulk || !undoBulk) return;
                 await calibrateAll(filePaths.filter((filePath) => session.allowsFile(filePath)), {
                     strings: this.strings(),
-                    ui: vscodeBulkCalibrationUi(),
+                    ui: vscodeCalibrationDialogs(),
+                    stat: fileVersion,
                     survey: (filePath) => this.backend.calibrationSurvey(filePath),
                     store: {
                         profile: (filePath) => this.calibration.profile(filePath),
@@ -654,7 +662,6 @@ export class PanelController implements vscode.Disposable {
                         writeBulk: (entries) => writeBulk.call(this.calibration, entries),
                         undoBulk: (bulkId) => undoBulk.call(this.calibration, bulkId),
                     },
-                    date: (ms) => new Date(ms).toLocaleString(this.host.language(), { timeZone: 'UTC' }),
                 });
             },
             panelReady: (message) => this.handlePanelReady(session, message),

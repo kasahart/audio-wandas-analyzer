@@ -4,6 +4,10 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+**New**
+
+- Browser version: **calibration.** **Cal** on a track and **Calibrate all** in the table's **…** work as in VS Code: the factor, unit and reference are asked in the page, and levels and spectra are then in dB SPL or the unit entered (an exported WAV stays as recorded). The calibration is kept in the browser for each file and is there when the file is opened again (#1471).
+
 **Changed**
 
 - Browser version: **longer recordings open.** A file may be up to 192 MiB instead of 80 MiB: about 17 minutes of 16-bit 48 kHz stereo, before about 7. The files compared may be 384 MiB in total instead of 256 MiB. A file is read where it is and no longer copied into the page's memory first (#1470).

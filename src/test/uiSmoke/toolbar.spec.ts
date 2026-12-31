@@ -7,7 +7,7 @@ import { buildUiSmokeHtml } from './buildHtml';
 import { drawnRow, hoverLane, laneOf, pointOnLane, rowFigure, ROW_SPECTROGRAM, ROW_WAVE, seenFigure } from './tracksFigures';
 import { getStrings } from '../../shared/i18n/strings';
 import { LIGHT_OWN_COLORS, LIGHT_ROLE_COLORS } from '../../shared/gui/roleColors';
-import { ADD_MENU, pressInMenu, showView, toggleTableSize, viewSwitch } from './viewSwitch';
+import { ADD_MENU, pressInMenu, showView, toggleTableSize } from './viewSwitch';
 
 
 
@@ -66,39 +66,31 @@ async function loadUi(page: Page) {
 
 
 
-test('static page CSP allows the page and calibration clicks report unsupported functionality', async ({ page }) => {
+test('static page CSP allows the page, and Cal asks in the page: the choices, a value refused where it is typed, and Esc back to the button', async ({ page }) => {
     const cspErrors: string[] = [];
     page.on('console', message => {
         if (/Content Security Policy|violates.*directive/i.test(message.text())) cspErrors.push(message.text());
     });
     await openStaticPage(page);
     await page.locator('[data-action="browser-open-wav"]').setInputFiles({ name: 'selected.wav', mimeType: 'audio/wav', buffer: tinyWav() });
+    const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
     const calibration = page.locator('[data-action="configure-calibration"]');
     await expect(calibration).toHaveCount(1);
-    await expect(calibration).toHaveCSS('opacity', '0.4');
-    const unsupported = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: { browserUnavailable: string } }).__APP_STRINGS__.browserUnavailable);
-    await expect(page.locator('span[role="status"]')).toContainText('selected.wav:');
-    const statusBefore = await page.locator('span[role="status"]').textContent();
-    await calibration.hover();
-    await expect(page.locator('#hint-footer')).toHaveText(unsupported);
-    await page.mouse.move(700, 450);
+    await expect(calibration).toHaveCSS('opacity', '1');
     await calibration.click();
-    await expect(page.locator('#hint-footer')).toHaveText(unsupported);
-    // Said beside the button pressed as well (#990).
-    const tip = page.locator('.web-unavailable-tip');
-    await expect(tip).toHaveText(unsupported);
-    const [tipBox, buttonBox] = [await tip.boundingBox(), await calibration.boundingBox()];
-    expect(tipBox && buttonBox && Math.abs(tipBox.y - (buttonBox.y + buttonBox.height)) < 12, 'Rule: the reason sits right under the button pressed. Fix: showTipUnder (runtime/web/staticFooter.ts).').toBe(true);
-    await expect(page.locator('[aria-live="polite"]', { hasText: unsupported })).toHaveCount(1);
+    const box = page.getByRole('dialog').and(page.locator('[data-web-choice]'));
+    await box.getByRole('button').first().click();
+    await box.getByRole('button', { name: strings.calModeCalibratedLabel }).first().click();
+    const field = box.getByRole('textbox');
+    await expect(field).toBeFocused();
+    await field.fill('x');
+    await field.press('Enter');
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    // Typing in the box is no shortcut of the page behind it, and the box is inside the window.
+    const at = (await box.boundingBox())!, size = page.viewportSize()!;
+    expect(at.x >= 0 && at.y >= 0 && at.x + at.width <= size.width && at.y + at.height <= size.height).toBe(true);
     await page.keyboard.press('Escape');
-    await expect(tip, 'Rule: a key takes the note away (it sits over other controls). Fix: showTipUnder\'s listeners (runtime/web/staticFooter.ts).').toHaveCount(0);
-    // Tiles works in the browser too (#993): not greyed, no "VS Code" tag, named Tiles.
-    const tiles = viewSwitch(page, 'tiles');
-    expect(await tiles.evaluate(el => getComputedStyle(el, '::after').content), 'Rule: Tiles works in the browser build, so it carries no VS Code tag. Fix: UNAVAILABLE_ACTIONS (runtime/web/staticFooter.ts).').not.toContain('VS Code');
-    expect(await tiles.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
-    await calibration.focus();
-    await expect(calibration).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.locator('span[role="status"]')).toHaveText(statusBefore!);
+    await expect(box).toHaveCount(0);
     expect(cspErrors).toEqual([]);
 });
 
@@ -130,7 +122,7 @@ test('static page: the empty view offers the sample sets, the one to start with 
     const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
     const sets = page.locator('#empty-state [data-action="open-samples"]');
     await expect(page.locator('#sample-sets-heading')).toHaveText(strings.samplesChoose);
-    // The browser offers the sets it can show (not the monitor's months, which need calibration and the trend view).
+    // The browser offers the sets it can show (not the monitor's months, which need the trend view).
     expect(await sets.evaluateAll(buttons => buttons.map(button => button.getAttribute('data-sample-set')))).toEqual(['inspect', 'start', 'designs', 'run-up', 'shaker']);
     await expect(sets.first()).toHaveClass(/is-start/);
     await expect(sets.first()).toContainText(strings.sampleStartHere);

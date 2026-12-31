@@ -34,11 +34,14 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
 - 解析結果はどの holder も `createLatestAnswers` に置く (docs/plot-layers.md)。native の folder cache (`panelSession.ts`) は
   選択解除では残し、作った条件 (STFT とディスク上の版) か校正 revision の不一致、別 folder、detach、dispose で手放す。Web (`staticHost.ts`) は `OpenSources` が
   所有する source の drop/clear 時に、その解析結果と Blob を解放する。Worker unload/terminate、許可パス、native 取消は adapter の責務。
-- `AnalysisContextPolicy.current/discardStale` は native の校正 store を注入する。
+- `AnalysisContextPolicy.current/discardStale` は校正 store を注入する（両 host）。
   lazy request の明示 revision（0 を含む）は表示済み context として優先する。analyze は現 store の
   context を使い、一致した stale profile の破棄後だけ1回再試行する。取消 token は初回と再試行で共通。
-  Web は policy なしで入力 context を使う。校正 UI/persistence を Web に追加したことにはならない。
-  校正 store（revision・変更 listener・書込み順序）は activate（`bootstrap.ts`）が1つ作り、backend の policy、
+  校正の決まり（revision・変更 listener・書込み順序・聞く順番、まとめて校正）は `src/shared/calibration/` の 1 か所で、
+  host が渡すのは保存先、録音の名前（`fileKey`）、質問の出し方（`CalibrationDialogs`）だけ。Web は `staticCalibration.ts`：
+  localStorage に、録音の名前・サイズ・更新日時を鍵にして保存し、質問はページ内の `staticDialogs.ts` で出す。
+  計算は native と同じ Python（`calibration_profile.py`、`calibration_survey.py`）が行う。
+  native の校正 store は activate（`bootstrap.ts`）が1つ作り、backend の policy、
   `PanelController`、校正コマンドへ渡す。トラックの校正ボタン（`configure-calibration`）も `parsePanelMessage` を
   通り、`PanelController` の port が表示中の結果で store を呼ぶ。校正コマンドは表示 hook で前面の Panel を追うだけで、
   Panel に別の message listener を登録せず、prototype や show メソッドも書き換えない。
@@ -101,7 +104,6 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   Web は `browserCapture.ts` がページの持つ録音の直近 12 秒を Worker へ送り（`cmd: 'live'`、録音の終わりに
   `live-end`）、Worker の `browser_service.keep_live_json` が同じ `live_answers.keep_live` を呼ぶ。録音そのものはページだけが持つ。
 
-校正設定 UI、フォルダ選択、codec の Web 対応範囲は増やしていない。
 新しい共通処理は両 host が実際に参照する。host 名による分岐で共通ファイルを膨らませない。
 
 ### 共有率の測り方と目標
@@ -423,7 +425,8 @@ src/
     targetDiscovery.ts      対象ファイル／ディレクトリの選択とツリー構築
     exportFlows.ts          WAV / PNG / CSV の書き出し
     soundFiles.ts           Python が作る音（帯域の再生、WAV の書き出し）の一時ファイル。長い音は base64 の 1 行では Node が読めない
-    calibrationStore.ts     CalibrationStore: 校正プロファイルの保存・revision・変更通知
+    calibrationStore.ts     CalibrationStore: 校正プロファイルを workspaceState に保存（決まりは shared/calibration/）
+    calibrationDialogs.ts   校正の質問を VS Code の QuickPick・入力欄・通知で出す
     calibrationPanelRuntime.ts CalibrationPanels: 前面パネルへの校正コマンド（configureCalibration）
     folderStore.ts          フォルダ単位のスキャン索引・セッションの保存
     pythonEnvironment.ts    Python 実行環境の検出と依存パッケージの確認
@@ -433,6 +436,10 @@ src/
   shared/
     analysis/
       analysisTypes.ts      共有型定義
+    calibration/
+      calibrationStore.ts   CalibrationProfileStore: 校正プロファイル・revision・変更通知・入力の質問（両 host 共通）
+      calibrateAll.ts       まとめて校正
+      calibrationDialogs.ts CalibrationDialogs: 質問の出し方として host が渡すもの
     utils/
       audioTarget.ts        Webview メッセージ判定・音声拡張子判定
       directorySelection.ts ディレクトリ選択の純粋関数

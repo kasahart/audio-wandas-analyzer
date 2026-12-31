@@ -9,7 +9,8 @@ import pytest
 import soundfile as sf
 import wandas as wd
 
-from services.analysis_engine import file_content_id
+from services.analysis_engine import AnalysisEngine, file_content_id
+from services.analysis_service import AnalysisService
 from services.backend_errors import InputError, StaleCalibrationError, UnreadableFileError
 from services.calibration_profile import resolve_calibration_profile, safe_factor_range
 from services.calibration_survey import survey_calibration_source
@@ -105,5 +106,17 @@ def test_a_file_that_cannot_be_used_is_said_so(tmp_path: Path) -> None:
 def test_dispatch_answers_calibration_survey(tmp_path: Path) -> None:
     path = _write(tmp_path / "one.wav", np.full((800, 1), 0.25))
     command = command_dispatch.validate_request({"cmd": "calibration-survey", "requestId": "s1", "filePath": str(path)})
-    result = command_dispatch.dispatch(command, None)  # type: ignore[arg-type]
+    result = command_dispatch.dispatch(command, AnalysisService(AnalysisEngine()))
     assert result["contentId"] == file_content_id(path)
+
+
+def test_the_browser_s_survey_of_a_loaded_recording_is_the_file_s(tmp_path: Path) -> None:
+    from browser_service import create_service
+
+    path = _write(tmp_path / "20260105_070000.wav", np.column_stack([np.full(800, 0.25), np.full(800, 0.5)]))
+    service = create_service()
+    loaded = service.engine.load(path.name, path, passing=True)["filePath"]
+    command = command_dispatch.validate_request({"cmd": "calibration-survey", "requestId": "s1", "filePath": loaded})
+    assert command_dispatch.dispatch(command, service) == survey_calibration_source(str(path)), (
+        "Rule: Calibrate all checks a recording by the same numbers in both versions. Fix: survey_answer"
+    )

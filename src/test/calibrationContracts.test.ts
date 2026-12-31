@@ -188,7 +188,7 @@ function loadCalibrationStoreWith(vscodeMock: unknown): typeof import('../extens
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const NodeModule = require('node:module') as { _load: (request: string, parent: unknown, isMain: boolean) => unknown };
     const originalLoad = NodeModule._load;
-    const kept = ['calibrationStore', 'notify'].map(name => {
+    const kept = ['calibrationStore', 'calibrationDialogs', 'notify'].map(name => {
         const modulePath = require.resolve(`../extension/${name}`);
         const cached = require.cache[modulePath];
         delete require.cache[modulePath];
@@ -560,7 +560,7 @@ test('a calibration that could not be saved is said to its caller, and the ones 
     const discard = (file: string) => store.discardStale(file, new BackendRequestError('stale-calibration', 'invalid-input', 'Calibration channel label mismatch'), profile);
     // The second waits in the queue behind the one that fails; the third is asked for once both are over.
     const [first, second] = await Promise.allSettled([discard(paths[0]), discard(paths[1])]);
-    const why = 'Rule: one failed save blocks no other (#1252). Fix: src/extension/calibrationStore.ts: enqueueWrite';
+    const why = 'Rule: one failed save blocks no other (#1252). Fix: src/shared/calibration/calibrationStore.ts: enqueueWrite';
     assert.equal(first.status, 'rejected', why);
     assert.equal(second.status, 'fulfilled', why);
     await discard(paths[2]);

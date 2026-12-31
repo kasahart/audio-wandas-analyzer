@@ -83,7 +83,7 @@ const ALLOWED: Sites = {
     // A calibration profile's own equality (its channels' factors and units): which profile applies, not a level identity.
     'shared/analysis/calibrationModel.ts': { 'identity': ['profilesEqual'] },
     // Which saved profile is the latest that calibrates anything: a profile's choice, not a line's calibration.
-    'extension/calibrationStore.ts': { 'every-calibrated': ['persistChannel'] },
+    'shared/calibration/calibrationStore.ts': { 'every-calibrated': ['persistChannel'] },
     // A gain (one unit's ratio) and a Δ are plain dB: 'Gain [dB]', 'Difference Δ [dB]' in each language.
     'shared/i18n/strings.ts': { 'bracket-db': ['STRINGS.en.axisDelta', 'STRINGS.en.axisGain', 'STRINGS.ja.axisDelta', 'STRINGS.ja.axisGain'] },
     // A signed difference's text ("+1.2 dB"): a Δ, not a level.
