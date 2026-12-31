@@ -9,13 +9,15 @@ export const PICTURED_FROM_PX = 1480;
  */
 const PAGE = 'body.has-bottom-controls:where(:not(:has(#selection-python-environment.is-warning)))';
 const ONE_BAR = `@media (width >= 1360px) {
-            ${PAGE} { --bottom-controls-height: 44px; --foot-height: 0px; --foot-room: 200px; --switch-room: 664px; }
+            ${PAGE} { --bottom-controls-height: 44px; --foot-height: 0px; --foot-room: 200px; --switch-room: 664px; --words-from: 272px; --findings-room: 0px; }
             ${PAGE}:has(#app-footer [data-browser-about]) { --foot-room: 320px; }
             ${PAGE} .bottom-controls { padding-right: var(--foot-room); }
             ${PAGE} #app-footer { position: fixed; right: 0; bottom: 0; z-index: 62; width: calc(var(--foot-room) - 8px); height: 43px; overflow: visible; justify-content: flex-end; border-top: 0; background: transparent; }
-            ${PAGE} :is(#hint-footer, #task-status, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: 272px; right: var(--switch-room); height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: clip; overflow-clip-margin: content-box; pointer-events: none; }
+            ${PAGE} :is(#hint-footer, #task-status, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: calc(var(--words-from) + var(--findings-room)); right: var(--switch-room); height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: clip; overflow-clip-margin: content-box; pointer-events: none; }
             /* (With the list closed, its button leads the row.) */
-            ${PAGE}:has(#directory-selection-layout.sidebar-collapsed):not(:has(.entry-screen.is-max:not([hidden]))) :is(#hint-footer, #task-status, #app-footer [data-browser-about-bar] > [role="status"]) { left: 348px; }
+            ${PAGE}:has(#directory-selection-layout.sidebar-collapsed):not(:has(.entry-screen.is-max:not([hidden]))) { --words-from: 348px; }
+            /* (A folder with findings adds its button to the row.) */
+            ${PAGE}:has(.findings-button:not([hidden])) { --findings-room: 96px; }
             /* "All is ready" is seen on the page: said to a screen reader alone. */
             ${PAGE} #app-footer [data-browser-about-bar] > [role="status"][data-tone="quiet"] { clip-path: inset(50%); }
             ${PAGE} :is(#task-status[data-state="failed"], #app-footer [data-browser-about-bar] > [role="status"][data-tone="failed"]) { color: var(--entry-flag); }

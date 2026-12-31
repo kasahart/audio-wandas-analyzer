@@ -42,6 +42,9 @@ test('the filter narrows the list by name or what an operation does', () => {
     const root = parse(stepMenuListHtml(menu, context()));
     assert.deepEqual(ops(root, '.step-menu-item'), ['wandas.audio.lowpass_filter']);
     assert.equal(stepMenuListHtml({ ...menu, filter: 'no such operation' }, context()), '');
+    // As the word is written in prose, or in wandas (#1456).
+    for (const filter of ['low-pass', 'Low pass', 'lowpass_filter', 'lowpass filter']) assert.deepEqual(ops(parse(stepMenuListHtml({ ...menu, filter }, context())), '.step-menu-item'), ['wandas.audio.lowpass_filter'], filter);
+    for (const filter of ['band-stop', 'high-pass']) assert.deepEqual(ops(parse(stepMenuListHtml({ ...menu, filter }, context())), '.step-menu-item'), [`wandas.audio.${filter.replace('-', '')}_filter`]);
 });
 
 test('the menu names an operation as its chip will, with the wandas name beside it, and finds it by either', () => {
