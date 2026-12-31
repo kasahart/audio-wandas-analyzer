@@ -846,6 +846,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
 
     if (state.entry && allSelectableFilePaths.length) {
+        findings.opened(state.rootPath);
         entryScreen.open(allSelectableFilePaths, state.rootPath, false, state.folderCsv);
     }
     const compared = createComparedTracks({

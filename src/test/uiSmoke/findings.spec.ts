@@ -4,6 +4,7 @@ import path from 'node:path';
 import { withChannel } from '../../shared/recipe/channelSelection';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { expect, test, type Page } from './canvasAudit';
+import { buildUiSmokeEntryHtml } from './buildHtml';
 import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 import { openStaticPage, tinyWav } from './staticPage';
@@ -188,6 +189,42 @@ test('a finding whose steps pick the second channel is compared on that channel'
         await stop();
     } finally { backend?.close(); rmSync(folder, { recursive: true, force: true }); }
 });
+
+/** The page as a panel opens it with a folder (`/entry100`, buildHtml.ts), and that folder's findings as the host sends them. */
+async function openedWithFindings(page: Page, language: string): Promise<void> {
+    await page.setContent(buildUiSmokeEntryHtml(['/entry100/a.wav', '/entry100/b.wav'], language), { waitUntil: 'domcontentloaded' });
+    await page.evaluate(data => { window.postMessage(data, '*'); }, { type: 'findings', folder: '/entry100', verdictsGo: 'file', file: fileOf(Array.from({ length: 120 }, (_, at) => ({ id: String(at), text: 'b is higher', recording: 'b.wav', base: 'a.wav' }))) });
+    await expect(page.locator('.findings-button')).toBeVisible();
+}
+
+test('a verdict in the folder the page opened with names that folder: the host writes in no other (#1456)', async ({ page }) => {
+    await openedWithFindings(page, 'en');
+    await page.locator('.findings-button').click();
+    await strip(page).locator('[data-verdict="accepted"]').click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; rootPath: string; folder: string }> }).__uiSmokePostedMessages.filter(({ type }) => type === 'finding-verdict').map(({ rootPath, folder }) => [rootPath, folder])),
+        { message: 'Rule: what a folder opened later tells the findings, the folder of the first state tells them too. Fix: findings.opened in comparisonRuntime.ts' }).toEqual([['/entry100', '/entry100']]);
+});
+
+for (const language of ['en', 'ja']) {
+    test(`on a wide page the hints of the top row leave the findings' button its place (${language}, #1456)`, async ({ page }) => {
+        await page.setViewportSize({ width: 1400, height: 900 });
+        await openedWithFindings(page, language);
+        const button = page.locator('.findings-button'), hint = page.locator('#hint-footer');
+        for (const width of [1360, 1400, 1480]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (const list of ['beside', 'closed']) {
+                if (await page.locator('#directory-selection-layout.sidebar-collapsed').count() !== (list === 'closed' ? 1 : 0)) await page.locator('[data-action="toggle-selection-sidebar"]:visible').first().click();
+                await expect(page.locator('#directory-selection-layout.sidebar-collapsed')).toHaveCount(list === 'closed' ? 1 : 0);
+                await page.locator('#bottom-controls [data-action="play-mode"][data-mode="follow"]').hover();
+                await expect(hint).not.toBeEmpty();
+                const [pressed, words] = [(await button.boundingBox())!, (await hint.boundingBox())!];
+                expect(Math.round(words.y), 'the words are in the top row').toBe(0);
+                expect(words.x, `${width} px, list ${list}. Rule: the words of the top row begin after its buttons. Fix: --words-from in bottomStyles.ts`).toBeGreaterThanOrEqual(pressed.x + pressed.width);
+                expect(words.width, 'and have room').toBeGreaterThan(200);
+            }
+        }
+    });
+}
 
 test('browser version: the folder\'s findings are listed, a verdict stays after a reload and is saved as a file; an unreadable file is said', async ({ page }) => {
     const folder = mkdtempSync(path.join(tmpdir(), 'findings-web-')), rec = path.join(folder, 'rec');

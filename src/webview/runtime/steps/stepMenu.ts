@@ -52,13 +52,16 @@ export function stepMenuKey(event: Pick<KeyboardEvent, 'key' | 'target' | 'isCom
     return null;
 }
 
+/** A text as the filter compares it: "band-stop", "band stop" and wandas' `bandstop_filter` are written alike. */
+const searched = (text: string): string => text.toLowerCase().replace(/[\s_\-‐‑]+/gu, '');
+
 /** The menu's list, by group, then the earlier places and the operations that cannot go here. */
 export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext): string {
     const { recipe, state, strings, lacks } = context;
     const limits = stepLimits(state);
-    const needle = menu.filter.trim().toLowerCase();
+    const needle = searched(menu.filter);
     const locale = strings.uiLocale;
-    const matches = (name: string, id: string, extra = ''): boolean => !needle || name.toLowerCase().includes(needle) || operationHint(id, locale).toLowerCase().includes(needle) || extra.toLowerCase().includes(needle);
+    const matches = (name: string, id: string, extra = ''): boolean => !needle || [name, operationHint(id, locale), extra].some(text => searched(text).includes(needle));
     const byFrame = new Map<string, AddableOperation[]>();
     const placed = menu.after ? recipeSteps(recipe, limits).find(step => step.id === menu.after) : undefined;
     const channels = placed ? placed.channels : limits.channels;
