@@ -371,6 +371,10 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         text(part('.bc-at .bc-role-tail'), at.tail);
         part('.bc-at').classList.toggle('is-playing', state.playing);
         layout();
+        // What plays may clear its time and write it anew around this: laid out while it was blank, and as wide as last
+        // seen once the frame is drawn, it would tell of no change. Observed afresh (let go of first: observing
+        // it again alone does nothing), it is measured once more then.
+        for (const item of timed) { resized?.unobserve(item); resized?.observe(item); }
     };
 
     const closeMore = (): boolean => {
@@ -433,7 +437,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
     const resized = deps.ResizeObserver ? new deps.ResizeObserver(() => layout()) : null;
     resized?.observe(element);
     // (The times are written in by what plays, not by sync: a longer one may leave no room for the rest.)
-    for (const item of all) if (['at', 'region'].includes(nameOf(item))) resized?.observe(item);
+    const timed = all.filter(item => ['at', 'region'].includes(nameOf(item)));
     sync();
 
     return {

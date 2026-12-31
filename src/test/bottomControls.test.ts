@@ -274,6 +274,37 @@ test('the region and the band placed each have a check: off, the chip keeps its 
     assert.deepEqual([check('region').hidden, p.$('[data-bc="region"]').classList.contains('is-off')], [true, false]);
 });
 
+test('a time cleared and written again around a change is measured once more: what has no room then goes to Details, not to a second line nobody sees', t => {
+    const dom = new JSDOM('<!doctype html><body></body>'), { document } = dom.window;
+    // (The bar asks which element has the focus when it moves what it holds.)
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement');
+    Object.defineProperty(globalThis, 'HTMLElement', { value: dom.window.HTMLElement, configurable: true });
+    t.after(() => { if (had) Object.defineProperty(globalThis, 'HTMLElement', had); else Reflect.deleteProperty(globalThis, 'HTMLElement'); });
+    const watched = new Set<Element>(), seen = new Set<Element>();
+    let measure = (): void => undefined;
+    class Observer {
+        constructor(told: () => void) { measure = () => { if (seen.size) { seen.clear(); told(); } }; }
+        // (A browser tells of an element it did not observe yet, or of another size than last told: here no size ever
+        // changes. Observing what is observed already does nothing.)
+        observe(element: Element): void { if (!watched.has(element)) { watched.add(element); seen.add(element); } }
+        unobserve(element: Element): void { watched.delete(element); seen.delete(element); }
+        disconnect(): void { watched.clear(); seen.clear(); }
+    }
+    let state = IDLE;
+    const controls = createBottomControls({ document, strings: STR, keys: keyRouterFor(dom.window), before: null, ResizeObserver: Observer as unknown as typeof ResizeObserver, state: () => state, act: () => undefined });
+    const row = controls.element.querySelector<HTMLElement>('[data-bc-items]')!, time = controls.element.querySelector<HTMLElement>('#playback-display')!;
+    // One line, but for a time written beside "touch plays": two.
+    Object.defineProperty(row, 'scrollHeight', { get: () => (time.textContent && row.querySelector('[data-bc="touch"]') ? 60 : 28) });
+    measure();
+    state = { ...IDLE, playing: true };
+    controls.sync();
+    time.textContent = '0:01.20';
+    assert.equal(controls.inspect().lines, 2);
+    measure();
+    assert.deepEqual([controls.inspect().lines, controls.inspect().more], [1, ['touch']], `Rule: the bar is one line; what has no room waits under Details (docs/display-rules.md R1). ${FIX} sync (observes the times afresh)`);
+    controls.dispose();
+});
+
 test('beside the band placed stand its two ways of being heard, it alone or everything but it; with none placed they are not there', () => {
     const p = page();
     const group = p.$('.bc-chip-heard'), only = p.$('[data-action="play-band-only"]'), without = p.$('[data-action="play-band-without"]');
