@@ -6,7 +6,7 @@
 
 **[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Getting started** first), no files or install needed. Your audio never leaves your device. For long recordings and calibration, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
-![The Inspection sample's twelve fans as spectrogram tiles on one color scale, with fan-09's ticks and fan-04's whine in sight; a click on fan-09's tile plays it; the row of buttons at the top goes to Compare, which overlays fan-09 (top score in the CSV) on fan-01; Overlay spectrograms keeps the color of the band near 3.5 kHz where they differ](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
+![The Inspection sample's twelve fans as spectrogram tiles on one color scale, with fan-09's ticks and fan-04's whine in sight; a press on fan-09's tile plays it and takes it into the comparison with the base, fan-01; Compare, in the row of buttons at the top, says above the figures that the largest difference is 25.8 dB at 3.5 kHz; the two spectrograms, laid over each other, keep the color of the band near 3.5 kHz where they differ](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
 
 *The demo uses the bundled synthetic samples; the scores are made-up numbers given in a CSV, as designs, conditions or measured values can be. The samples come in sets: getting started (two fan sounds, one with a high tone added), inspection (twelve fan sounds with a CSV of values; four have a sound added that imitates a whine, an imbalance, ticks or a rub), development (a gearbox run-up), a vibration test (a shaker's input and response) and, in VS Code's **Open the Samples**, maintenance (a calibrator and four months of one fan for the trend view). To do the same with your own recordings, see [what to record](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).*
 
@@ -21,13 +21,13 @@
 
 The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0–3, and **Touch plays**, which turns off the sound of a click. To zoom, use Ctrl+wheel, **+ −**, Alt+drag, or **Box zoom** and one drag; on the line plots (the spectra, the lines of Compare) a plain drag zooms. The mouse is the same on every spectrogram: a frame can also be placed in Compare and on a tile.
 
-**Tracks:** check a peak's harmonics, play from any moment, and listen to one part of the picture.
+**Tracks:** check a peak's harmonics, play from any moment, and listen to one part of the picture, or to all but one band.
 
-![Tracks: a gearbox run-up as waveform over spectrogram, its orders rising with the speed; clicking the 500 Hz peak of the spectrum below draws lines at 1× to 10× that line up with the orders; clicking a time plays from there; a dragged frame loops its width and plays only the band of its height](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.gif)
+![Tracks: a gearbox run-up as waveform over spectrogram, its orders rising with the speed; clicking the 500 Hz peak of the spectrum below draws lines at 1× to 10× that line up with the orders; clicking a time plays from there; a dragged frame loops its width and plays only the band of its height; Without, in the bar at the bottom, plays everything but that band](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.gif)
 
-**Step bar:** run the same analysis on every recording and compare each step's result.
+**Step bar:** run the same analysis on every recording, set a filter by its curve on the spectrum, and compare each step's result.
 
-![Step bar: Input → HPF 20 Hz → Average spectrum; the … of HPF 20 Hz adds A-weighting after it, whose step shows the weighted waveforms of every recording, and the average spectrum after it is recomputed](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.gif)
+![Step bar: Input → Average spectrum; ＋ adds a high-pass filter before the spectrum; from its settings, its curve is laid over the spectrum and dragged from 20 Hz to 2 kHz, and the average spectrum is computed again; pressing the filter's step shows the filtered waveforms of the recordings, with fan-09's ticks standing out](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.gif)
 
 ## Also in the box
 
