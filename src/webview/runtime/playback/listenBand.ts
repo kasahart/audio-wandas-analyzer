@@ -63,8 +63,8 @@ export function createListenBand(deps: ListenBandDeps) {
             without = less;
             sound = null;
         },
-        /** `less`: everything but it is heard, or it alone; left out, as it was. */
-        set: (next: ListenBand | null, less?: boolean): void => set(next, true, less),
+        /** `less`: everything but it is heard, or it alone; left out, as it was. `on`: whether it is listened through. */
+        set: (next: ListenBand | null, less?: boolean, on = true): void => set(next, on, less),
         /** The band between two frequencies dragged over, in either order; the answer takes it back (a double click's first press). */
         pick(x: readonly [number, number]): () => void {
             const before = band, beforeOn = through, beforeWithout = without;

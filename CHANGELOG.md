@@ -4,6 +4,10 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+**New**
+
+- **Save a comparison under a name and go back to it with one press** (#1479). **Saved** in the top row keeps what is compared now: the recordings and their roles, the base, the region, the frequency band, the time offsets and the steps. Pressing a name brings all of it back, and one **↶** undoes that. A saved comparison can be renamed and removed, and is there when the folder is opened again. If one of its recordings is not listed or is excluded, WaveGaze says which and changes nothing. Opening a folder again still starts with the whole recording; only going back to a saved comparison brings its region back. It works in VS Code and in the browser version.
+
 **Changed**
 
 - Browser version: **longer recordings open.** A file may be up to 192 MiB instead of 80 MiB: about 17 minutes of 16-bit 48 kHz stereo, before about 7. The files compared may be 384 MiB in total instead of 256 MiB. A file is read where it is and no longer copied into the page's memory first (#1470).

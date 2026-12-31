@@ -52,6 +52,10 @@ function addMenuHtml(parts: SelectionLayoutParts, folder: { text: string; hint: 
 
 const exportMenuHtml = (strings: SelectionLayoutStrings): string => topMenuHtml('export-menu', strings.toolbarExportLabel, strings.hintExportMenu, exportGroupsHtml(strings));
 
+/** The menu of the comparisons kept under a name (compare/keptComparisons.ts fills it, and shows it once a folder is listed). */
+export const KEPT_MENU_ID = 'kept-menu';
+const keptMenuHtml = (strings: SelectionLayoutStrings): string => '    <details class="tb-menu" id="' + KEPT_MENU_ID + '" hidden><summary class="tb-btn"' + hintAttr(strings.hintKeptMenu) + '>' + escapeHtml(strings.keptMenu) + ' ▾</summary><div class="tb-menu-popover" data-menu-stays></div></details>';
+
 export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: SelectionLayoutStrings): string {
     const python = parts.python;
     const folder = selectionFolderButton(Boolean(parts.rootPath) || !parts.isEmpty, strings);
@@ -66,6 +70,7 @@ export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: Select
         + addMenuHtml(parts, folder, strings)
         + (parts.record ? '    <button class="tb-btn" data-action="record-audio"' + hintAttr(parts.record === 'saves' ? strings.hintRecordSaved : strings.hintRecord) + ' aria-pressed="false">' + escapeHtml(strings.btnRecord) + '</button>' : '')
         + exportMenuHtml(strings)
+        + keptMenuHtml(strings)
         + pythonButton
         + '  </div>'
         // What a sample set just opened shows, or what to do next in it, in one line over every arrangement (sampleNote.ts).

@@ -98,8 +98,9 @@ export function attachExclusiveMenus(toolbar: HTMLElement | null): () => void {
     toolbar.addEventListener('click', function (e) {
         const target = eventTarget(e);
         const item = target && target.closest ? target.closest('.tb-menu-popover [data-action]') : null;
-        // A condition that waits in the menu for want of room is used there as in the row: the menu stays open for it.
-        if (item && !item.closest('[data-cond-over]')) {
+        // A condition that waits in the menu for want of room is used there as in the row: the menu stays open for it,
+        // as one does whose owner closes it.
+        if (item && !item.closest('[data-cond-over], [data-menu-stays]')) {
             closeAll();
         }
     });

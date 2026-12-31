@@ -18,6 +18,9 @@ export interface EntryPoolsDeps {
     channels: ReadonlyMap<string, number>;
 }
 
+/** What a base group is narrowed by: all but the value's own, and that too where the table lists conditions, so that a base is the recordings listed. */
+export const baseFiltersOf = (filters: readonly DatasetFilter[], value: ValueId, listsConditions: boolean): DatasetFilter[] => filters.filter(filter => listsConditions || filter.column !== value);
+
 export function createEntryPools(deps: EntryPoolsDeps) {
     let distribution: DatasetRow[] | null = null, filtered: DatasetRow[] | null = null;
     const left = (filters: readonly DatasetFilter[]): DatasetRow[] => filteredRows({ rows: deps.rows(), filters: [...filters], excluded: deps.excluded });
@@ -26,8 +29,7 @@ export function createEntryPools(deps: EntryPoolsDeps) {
     const distributionPool = (): DatasetRow[] => (distribution ??= left(butValue()));
     /** The recordings through every filter: those of the conditions. */
     const filteredPool = (): DatasetRow[] => (filtered ??= left(deps.filters()));
-    /** What a base group is narrowed by: all but the value's own, and that too where the table lists conditions, so that a base is the recordings listed. */
-    const baseFilters = (): DatasetFilter[] => (deps.listsConditions() ? [...deps.filters()] : butValue());
+    const baseFilters = (): DatasetFilter[] => baseFiltersOf(deps.filters(), deps.value(), deps.listsConditions());
     const unreadRows = (): DatasetRow[] => { const paths = deps.unread(); return paths.length ? datasetRows(paths, deps.rootPath(), deps.attributes(), deps.channels) : []; };
     function withUnread(read: DatasetRow[], filters: readonly DatasetFilter[]): DatasetRow[] {
         // A recording that could not be read is no row of the table, but still a member of its group: the

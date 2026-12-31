@@ -44,6 +44,7 @@ const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'runtime/compare/aheadPictures.ts': { sites: ['*:pointerdown', '*:pointerup', '*:wheel'], why: 'the small pictures drawn while the page is at rest: a press, a key or the wheel anywhere only puts that off; it acts on nothing and takes no event from a plot' },
     'runtime/compare/filterCurve.ts': { sites: ['made:pointerdown', 'made:pointermove', 'made:pointerup', 'made:pointercancel', 'made:blur'], why: 'the handles at a filter\'s cutoffs (#1435): controls that lie over the plot, each taking the pointer pressed on itself; the plot under them keeps its own gestures everywhere else' },
     'runtime/compare/stageTable.ts': { sites: ['button:click'], why: 'the button that opens and closes the table under the figure (a button, no plot)' },
+    'runtime/compare/keptComparisons.ts': { sites: ["own.querySelector('summary')?:click", 'box:click', 'box:keydown'], why: 'the menu of the comparisons kept under a name (#1479): its buttons and name fields, no plot' },
     'runtime/compare/stageStack.ts': { sites: ['document:pointerdown'], why: 'the small menus of the row over the two spectrograms laid over one another (which recording to lay over, how to read it): a press outside one closes it (the picture itself is a Figure\'s)' },
     'runtime/common/bottomControls.ts': { sites: ['element:click', 'document:pointerdown'], why: 'the bar of controls over the footer: a press on one of its buttons, and a press outside its Details menu closes the menu (no plot: it draws no data)' },
     'runtime/arrange/arrangeSwitch.ts': { sites: ['element:mousedown', 'element:click', 'group:pointerdown', 'group:pointermove', 'group:pointerup', 'group:pointercancel'], why: 'the switch at the top: a press on a stop\'s name (it keeps the focus where it was, so Space plays), and the plate under the chosen one dragged sideways to a stop (no plot: it draws no data)' },
@@ -99,6 +100,7 @@ const KEY_CONTEXTS: Record<string, { layers: readonly string[]; why: string; off
     'runtime/web/staticFooter.ts': { layers: ['popover'], why: 'Esc closes the about popover, or the note under a button the browser build does not have' },
     'runtime/steps/stepBar.ts': { layers: ['step-bar'], why: 'the step bar\'s undo / redo (Ctrl+Z / Ctrl+Y)' },
     'runtime/common/toolbarEvents.ts': { layers: ['popover'], why: 'Esc closes a toolbar menu' },
+    'runtime/compare/keptComparisons.ts': { layers: ['popover'], why: 'Enter and Esc in a name field of the kept comparisons\' menu' },
     'runtime/compare/stageStack.ts': { layers: ['popover'], why: 'Esc closes the open menu of the row over the two spectrograms, before the comparison' },
     'runtime/compare/trackStageMode.ts': { layers: ['stage', 'step-bar'], why: 'the comparison\'s keys: 1–3, B, D, Esc; Esc closes the open 「表示」 choices first', offPlots: 'the comparison\'s shared window' },
 };
