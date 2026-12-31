@@ -54,6 +54,8 @@ interface Beside {
     arrangement: string;
     /** The sets made as it was left, which go when it is come back to. */
     made: readonly string[];
+    /** The recordings that became tracks in the change made from here: they are none again on the way back. */
+    shown: string[];
 }
 
 export type KeptComparisons = ReturnType<typeof createKeptComparisons>;
@@ -72,7 +74,8 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
 
     const goTo = (stop: string): void => { if (deps.arrangement.now() !== stop) deps.arrangement.goTo(stop); };
     const bandNow = (): KeptBand | null => { const now = band.now(); return now && { low: now.low, high: now.high, ...(band.without() ? { without: true } : {}), ...(band.off() ? { off: true } : {}) }; };
-    const slotted = (place: Pick<ComparedPlace, 'slots'>): string[] => [...new Set(slotFiles(place.slots).filter((file): file is string => file !== null))];
+    /** Its recordings, those of its conditions and its base's group among them: each is compared at its track's offset. */
+    const filesOf = (place: ComparedPlace): string[] => [...new Set([...slotFiles(place.slots).filter((file): file is string => file !== null), ...place.members.flatMap(([, files]) => files)])];
     const offsetsOf = (files: readonly string[]): Array<[string, number]> => files.map(file => [file, deps.tracks.offsetOf(file)]);
     function setOffsets(offsets: Beside['offsets']): void {
         wanted = new Map(offsets.map(([file, seconds]) => [file, { seconds }]));
@@ -90,14 +93,18 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
     }
     /** The page's side of an edit of the whole comparison (stepBar.ts `whole`). */
     const beside = {
-        now: (): Beside => ({ opened: deps.entry().opened(), place: deps.entry().kept.now(true), band: bandNow(), offsets: offsetsOf(deps.selection.paths), tracks: [...deps.selection.paths], arrangement: deps.arrangement.now(), made: [] }),
+        now: (): Beside => ({ opened: deps.entry().opened(), place: deps.entry().kept.now(true), band: bandNow(), offsets: offsetsOf(deps.selection.paths), tracks: [...deps.selection.paths], arrangement: deps.arrangement.now(), made: [], shown: [] }),
         put(given: unknown, from: unknown): void {
             const target = given as Beside, here = from as Beside, entry = deps.entry();
             // (Another folder since: its recordings are not that one's.)
             if (target.opened !== entry.opened()) return;
             entry.batch(() => { here.made = entry.kept.put(target.place); entry.kept.dissolve(target.made); });
-            const gone = target.tracks.filter(file => !deps.selection.paths.includes(file));
-            if (gone.length) deps.actions.setShown(gone, true);
+            // (An offset is a track's: a recording of a condition kept with one is a track again for it.)
+            const compared = new Set(filesOf(entry.kept.now())), placed = target.offsets.flatMap(([file, seconds]) => (seconds !== 0 && compared.has(file) ? [file] : []));
+            here.shown = [...new Set([...target.tracks, ...placed])].filter(file => !deps.selection.paths.includes(file));
+            if (here.shown.length) deps.actions.setShown(here.shown, true);
+            const extra = target.shown.filter(file => deps.selection.paths.includes(file));
+            if (extra.length) deps.actions.setShown(extra, false);
             setOffsets(target.offsets);
             band.set(target.band && { low: target.band.low, high: target.band.high }, target.band?.without === true, target.band?.off !== true);
             goTo(target.arrangement);
@@ -107,15 +114,15 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
         },
     };
 
-    const viewNow = (recipe: RecipeDocument): KeptView => ({
-        region: comparison.region(), band: bandNow(), offsets: offsetsOf(slotted({ slots: [...comparison.slots()] })).filter(([, seconds]) => seconds !== 0), recipe, stage: deps.stage()?.chosenStep() ?? null,
+    const viewNow = (recipe: RecipeDocument, files: readonly string[]): KeptView => ({
+        region: comparison.region(), band: bandNow(), offsets: offsetsOf(files).filter(([, seconds]) => seconds !== 0), recipe, stage: deps.stage()?.chosenStep() ?? null,
     });
     /** Whether what is compared now is the kept one, but for the step and the recording it is read at. */
     function isNow(item: KeptComparison, place: ComparedPlace): boolean {
         const recipe = deps.steps.current();
         if (!recipe) return false;
         const said = (view: KeptView): string => JSON.stringify([view.region && [view.region.start, view.region.end], view.band && [view.band.low, view.band.high, view.band.without === true, view.band.off === true], [...view.offsets].sort(([a], [b]) => (a < b ? -1 : 1)), recipeKey(view.recipe)]);
-        return deps.entry().kept.same(item.place, place) && said(item.view) === said(viewNow(recipe));
+        return deps.entry().kept.same(item.place, place) && said(item.view) === said(viewNow(recipe, filesOf(item.place)));
     }
     const canKeep = (): boolean => deps.entry().loaded() && deps.steps.current() !== null && comparedKeys(comparison.slots()).length > 0;
 
@@ -147,7 +154,7 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
         if (why) { deps.status(fillTemplate(strings.keptRefused, { name: item.name, why }), 'failed'); return; }
         if (!stage) return;
         const step = view.stage ?? (typeof view.recipe.output === 'string' ? view.recipe.output : undefined);
-        const target: Beside = { opened: deps.entry().opened(), place, band: view.band, offsets: slotted(place).map(file => [file, view.offsets.find(([own]) => own === file)?.[1] ?? 0]), tracks: [], arrangement: COMPARE, made: [] };
+        const target: Beside = { opened: deps.entry().opened(), place, band: view.band, offsets: filesOf(place).map(file => [file, view.offsets.find(([own]) => own === file)?.[1] ?? 0]), tracks: [], arrangement: COMPARE, made: [], shown: [] };
         const said = fillTemplate(strings.keptBack, { name: item.name });
         if (isNow(item, kept.now())) {
             // (Compared so already: nothing changes but what is on show, and nothing is there to undo.)
@@ -195,7 +202,7 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
         const recipe = deps.steps.current(), name = typedNow()?.trim() ?? '';
         if (!recipe || !canKeep()) return;
         if (!name) { field('#kept-new-name')?.focus(); deps.status(strings.keptNameFirst, 'failed'); return; }
-        const own = deps.entry().kept.add(name, viewNow(recipe));
+        const own = deps.entry().kept.add(name, viewNow(recipe, filesOf(deps.entry().kept.now())));
         removed = null;
         render();
         popover()?.querySelector<HTMLElement>(`[data-action="kept-go"][data-kept="${deps.entry().kept.list().length - 1}"]`)?.focus();

@@ -1,12 +1,16 @@
 /** The table's part of a comparison kept under a name (#1479): what it holds, what of it is not here, and putting it back. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { JSDOM } from 'jsdom';
 import { conditionKey, conditionRows, setKey } from '../shared/dataset/conditions';
 import { datasetRows, filteredRows, groupOf, lineKey, type DatasetFilter, type DatasetRow, type LineKey, type ValueId } from '../shared/dataset/datasetTable';
+import { getStrings } from '../shared/i18n/strings';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
 import { createComparisonState } from '../webview/state/comparison';
 import { settledKey } from '../webview/runtime/common/entrySlots';
 import type { KeptTable, KeptView } from '../webview/runtime/common/keptComparison';
+import { KEPT_MENU_ID } from '../webview/runtime/common/selectionLayoutHtml';
+import { createKeptComparisons } from '../webview/runtime/compare/keptComparisons';
 import { createEntryKept, readKept } from '../webview/runtime/entry/entryKept';
 import { createEntrySets } from '../webview/runtime/entry/entrySets';
 
@@ -148,4 +152,53 @@ test('a name in use gets a number, a removed one goes back to its place, and the
     assert.deepEqual(readKept(JSON.parse(JSON.stringify(stored))), stored, 'an open end of a range too, which JSON has no number for');
     assert.deepEqual(readKept([null, {}, { name: 'z', place: {}, view: {} }, { ...stored[0], place: { ...stored[0].place, slots: [PATHS[0]] } }]), [], 'one with nothing compared is none');
     assert.deepEqual(readKept('x'), []);
+});
+
+test('a recording of a condition comes back at the time offset its track had, a track again if it is none by now, and is as it was after ↶', () => {
+    const { comparison, folder, kept, compare, group } = setup();
+    group({ group: 'prefix', groupPicked: true });
+    comparison.setBaseGroup('a');
+    compare(null, B);
+    const dom = new JSDOM(`<!doctype html><body><details id="${KEPT_MENU_ID}"><summary></summary><div class="tb-menu-popover"></div></details></body>`);
+    const document = dom.window.document, paths: string[] = [PATHS[3]], tracks = new Map([[PATHS[3], { id: 'b2' as never, result: {}, runtime: { offsetSeconds: 0.25 } }]]);
+    const history: { recipe: RecipeDocument; region: null; beside?: unknown }[] = [];
+    const change = (target: unknown): void => { const here = page.beside.now(); history.push({ recipe: RECIPE, region: null, beside: here }); page.beside.put(target, here); };
+    const page = createKeptComparisons({
+        document, strings: getStrings('en'), comparison, steps: { current: () => RECIPE }, band: { now: () => null, off: () => false, without: () => false, set: () => undefined },
+        selection: { paths }, tracks: { ofFile: file => tracks.get(file), indexOf: id => [...tracks.values()].findIndex(track => track.id === id), offsetOf: file => tracks.get(file)?.runtime.offsetSeconds ?? 0 },
+        actions: {
+            setOffset: (index, seconds) => { [...tracks.values()][index].runtime.offsetSeconds = seconds; },
+            setShown: (files, shown) => {
+                for (const file of files) {
+                    if (shown) { paths.push(file); tracks.set(file, { id: `again-${file}` as never, result: {}, runtime: { offsetSeconds: 0 } }); } else { paths.splice(paths.indexOf(file), 1); tracks.delete(file); }
+                }
+            },
+        },
+        entry: () => ({ kept, batch: fn => fn(), opened: () => 1, loaded: () => true, isListed: () => true, rowInfo: line => ({ label: line }) }),
+        arrangement: { now: () => 'compare', goTo: () => undefined },
+        stage: () => ({ chosenStep: () => null, open: () => undefined, whole: { whole: next => change(next.beside), wholeLast: () => history.length > 0, undoWhole: () => page.beside.put(history.pop()?.beside, page.beside.now()) } }),
+        status: () => undefined,
+    });
+    page.attach();
+    const press = (action: string): void => { document.querySelector<HTMLElement>('summary')?.click(); document.querySelector<HTMLElement>(`[data-action="${action}"]`)?.click(); };
+    press('kept-keep');
+    assert.deepEqual(kept.list()[0].view.offsets, [[PATHS[3], 0.25]], 'Rule: every recording compared is kept with its offset. Fix: filesOf in keptComparisons.ts');
+    // Another offset: no longer what was kept, and set again.
+    tracks.get(PATHS[3])!.runtime.offsetSeconds = 0.5;
+    press('kept-go');
+    assert.equal(tracks.get(PATHS[3])?.runtime.offsetSeconds, 0.25);
+    page.beside.put(history.pop()?.beside, page.beside.now());
+    assert.equal(tracks.get(PATHS[3])?.runtime.offsetSeconds, 0.5);
+    // Its track taken off: it is one again, and none after ↶.
+    paths.length = 0;
+    tracks.clear();
+    press('kept-go');
+    assert.deepEqual([paths, tracks.get(PATHS[3])?.runtime.offsetSeconds], [[PATHS[3]], 0.25]);
+    page.beside.put(history.pop()?.beside, page.beside.now());
+    assert.deepEqual(paths, []);
+    // No longer in the folder: it is not asked for.
+    folder.files = folder.files.filter(file => file !== PATHS[3]);
+    press('kept-go');
+    assert.deepEqual(paths, []);
+    dom.window.close();
 });
