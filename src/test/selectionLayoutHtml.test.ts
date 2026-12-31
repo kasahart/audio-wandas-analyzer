@@ -62,8 +62,8 @@ test('the Samples menu offers the sets the host can open: the browser version\'s
     const offered = (samples?: SelectionLayoutParts['samples']): string[] => [...selectionLayoutHtml({ ...parts, samples }, strings).matchAll(/data-action="open-samples" data-sample-set="([\w-]+)"/gu)].map(found => found[1]);
     const fix = 'Fix: sampleSetsFor in src/shared/samples/sampleSet.ts';
     assert.deepEqual(offered(), []);
-    assert.deepEqual(offered('browser'), ['inspect', 'start', 'run-up', 'shaker'], fix);
-    assert.deepEqual(offered('all'), ['inspect', 'start', 'run-up', 'shaker', 'monitor'], fix);
+    assert.deepEqual(offered('browser'), ['inspect', 'start', 'designs', 'run-up', 'shaker'], fix);
+    assert.deepEqual(offered('all'), ['inspect', 'start', 'designs', 'run-up', 'shaker', 'monitor'], fix);
 });
 
 test('selection layout offers "another" folder only while something is listed and marks an empty list', () => {

@@ -106,6 +106,7 @@ export interface UiStrings {
     /** Each sample set: who it is for, what it is, what it holds and shows (samples/sampleSet.ts SAMPLE_SETS). */
     sampleStartTag: string; sampleStartTitle: string; sampleStartText: string;
     sampleInspectTag: string; sampleInspectTitle: string; sampleInspectText: string;
+    sampleDesignsTag: string; sampleDesignsTitle: string; sampleDesignsText: string;
     sampleRunUpTag: string; sampleRunUpTitle: string; sampleRunUpText: string;
     sampleShakerTag: string; sampleShakerTitle: string; sampleShakerText: string;
     sampleMonitorTag: string; sampleMonitorTitle: string; sampleMonitorText: string;
@@ -113,7 +114,7 @@ export interface UiStrings {
      * What a sample set the user just opened shows, in one line above the tracks (samples/sampleSet.ts opening): what to
      * look at and which control set it. The maintenance set (nothing set as it opens) gives the order of what to try.
      */
-    sampleStartLook: string; sampleInspectLook: string; sampleRunUpLook: string; sampleShakerLook: string; sampleMonitorLook: string;
+    sampleStartLook: string; sampleInspectLook: string; sampleDesignsLook: string; sampleRunUpLook: string; sampleShakerLook: string; sampleMonitorLook: string;
     /** The way through a set that opens on its pictures (runtime/common/sampleTour.ts): the step and its name, what to do next, the word on the control to press, and the button to the finished comparison. */
     sampleTourStep: string; sampleTourFind: string; sampleTourListen: string; sampleTourCompare: string; sampleTourBand: string; sampleTourExport: string;
     sampleTourPick: string; sampleTourPlain: string; sampleTourHear: string; sampleTourHearBase: string; sampleTourHearRow: string; sampleTourHearBaseRow: string; sampleTourOverlay: string; sampleTourHearBand: string; sampleTourHearOther: string; sampleTourSave: string; sampleTourEnd: string;
@@ -1567,11 +1568,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleStartHere: 'Start here',
         sampleStartTag: 'Getting started', sampleStartTitle: 'Listen and look', sampleStartText: 'Two fan sounds; a high tone is added to one. Play them and compare the waveforms and spectrograms.',
         sampleInspectTag: 'Inspection', sampleInspectTitle: 'Find the ones that differ', sampleInspectText: 'Twelve fan sounds; a sound was added to four of them. Find one, listen, compare and export the result. A CSV gives values for each (score, line, build date).',
+        sampleDesignsTag: 'Design variants', sampleDesignsTitle: 'Compare A, B and C by their means', sampleDesignsText: 'Synthetic noise of three designs, three takes of each. Compare the mean of each design, with the 95 % interval of the difference.',
         sampleRunUpTag: 'Development', sampleRunUpTitle: 'Speed and resonance', sampleRunUpText: 'A gearbox speeding up from standstill. See sounds that follow the speed, and a resonance.',
         sampleShakerTag: 'Vibration test', sampleShakerTitle: 'Input and response', sampleShakerText: 'Noise into a structure and its response. See the transfer function and coherence.',
         sampleMonitorTag: 'Maintenance', sampleMonitorTitle: 'Change over months', sampleMonitorText: 'Four months of one fan and a calibrator, for Calibrate all and Trend (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa).',
         sampleStartLook: 'In the spectrum below, only fan-whine has a sharp peak at 2.8 kHz: the tone added to it. ▶ on a track plays it.',
         sampleInspectLook: 'Sorted by score, highest first: fan-09. Compare overlays it on fan-01. The peak near 3.5 kHz is the ticking added to fan-09 only.',
+        sampleDesignsLook: 'Synthetic noise: B was made 6 dB lower than A around 500 Hz, C 6 dB higher around 2 kHz, and the rest the same. The takes of a design differ by up to 1.6 dB. “Show Δ” draws the difference of the means and its 95 % interval.',
         sampleRunUpLook: 'Slanted lines on the track rise with the speed. In the spectrum below (at 4.6 s), the lines marked 2×, 3×… are multiples of the 500 Hz peak (▼); click another ▼ to move them.',
         sampleShakerLook: 'input.wav is the reference (◎). Below, beside the spectrum, the transfer function and coherence show two resonances (strong peaks): 800 Hz and 2.6 kHz.',
         sampleMonitorLook: 'Run Calibrate all (in the table\'s … menu; calibrator-1kHz-94dB.wav is the 94 dB reference), then Trend: high-pitched noise rises from mid-September and drops back on 26 October (made to imitate a bearing that wears and is replaced).',
@@ -2984,11 +2987,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleStartHere: '最初はここから',
         sampleStartTag: 'はじめて', sampleStartTitle: 'まず聴いて見る', sampleStartText: 'ファンの音 2 本。片方にだけ高い音を足してあります。再生して、波形とスペクトログラムで見比べます。',
         sampleInspectTag: '検査', sampleInspectTitle: '音を足した 4 台を見つける', sampleInspectText: 'ファン 12 台の音を絵で見比べ、聴いて、重ねて、書き出すまでを試します。1 台ごとの値（score、ライン、製造日）の CSV 付き。',
+        sampleDesignsTag: '設計案', sampleDesignsTitle: 'A・B・C、3 本ずつの平均を比べる', sampleDesignsText: '3 つの設計案の合成ノイズ、3 本ずつ。案ごとの平均と、差の 95 % 区間を見ます。',
         sampleRunUpTag: '開発', sampleRunUpTitle: '回転と共振', sampleRunUpText: '止まった状態から加速する歯車箱。回転に比例する音と共振を見ます。',
         sampleShakerTag: '振動試験', sampleShakerTitle: '入力と応答', sampleShakerText: '構造物に入れたノイズと、その応答。伝達関数とコヒーレンスを見ます。',
         sampleMonitorTag: '保全', sampleMonitorTitle: '何か月もの変化', sampleMonitorText: '1 台のファンの 4 か月分の録音と校正器。まとめて校正と推移で使います（calibrator-1kHz-94dB.wav が係数 10 Pa で 94 dB）。',
         sampleStartLook: '下のスペクトルで、2.8 kHz に鋭い山があるのは fan-whine だけです (合成で足した音)。トラックの ▶ で聴き比べられます。',
         sampleInspectLook: 'score の高い順に並べました (先頭は fan-09)。「重ねる」で fan-01 と比べています。3.5 kHz 付近の山は、fan-09 にだけ合成で足したカチカチ音です。',
+        sampleDesignsLook: '合成したノイズです。A と比べて、B は 500 Hz 付近を 6 dB 低く、C は 2 kHz 付近を 6 dB 高く作り、ほかは同じです。同じ案の 3 本にも、最大 1.6 dB の差を付けてあります。「差を表示」で、平均の差と 95 % 区間が出ます。',
         sampleRunUpLook: 'トラックの斜めの線は回転とともに上がる音です。下のスペクトル (4.6 秒) の 2×, 3×… の線は 500 Hz の山 (▼) の倍数です。別の ▼ をクリックすると、線がそちらに移ります。',
         sampleShakerLook: 'input.wav を参照 (◎) にしました。下のスペクトルの横、伝達関数とコヒーレンスに、強く響く 2 つの山 (800 Hz・2.6 kHz) が出ます。',
         sampleMonitorLook: 'まず表の「…」の「まとめて校正」(calibrator-1kHz-94dB.wav が 94 dB の基準) を実行し、次に「推移」を開きます。高い音が 9 月中旬から増え、10 月 26 日に元に戻ります (軸受の摩耗と交換をまねて合成)。',

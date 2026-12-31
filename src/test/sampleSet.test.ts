@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { channelsFromHeader } from '../shared/analysis/audioHeader';
-import { readDatasetCsv } from '../shared/dataset/datasetTable';
-import { MONITOR_FIRST_DAY, monitorWear, SAMPLE_RATE_HZ, SAMPLE_SET_IDS, START_SET, SAMPLE_SETS, sampleSet, type SampleFile } from '../shared/samples/sampleSet';
+import { conditionKey, conditionRows, makesConditions } from '../shared/dataset/conditions';
+import { datasetRows, readDatasetCsv } from '../shared/dataset/datasetTable';
+import { DESIGNS, MONITOR_FIRST_DAY, monitorWear, SAMPLE_RATE_HZ, SAMPLE_SET_IDS, START_SET, SAMPLE_SETS, sampleSet, TAKE_LEVELS_DB, type SampleFile } from '../shared/samples/sampleSet';
 
 function pcm(bytes: Uint8Array): Int16Array {
     return new Int16Array(bytes.buffer.slice(bytes.byteOffset + 44, bytes.byteOffset + bytes.byteLength));
@@ -29,7 +30,7 @@ const wav = (id: string, path: string): Int16Array => pcm(built.get(id as never)
 
 test('every sample is a mono 16-bit WAV the header reader accepts, loud enough to see and never clipped', () => {
     const audio = all.filter(sample => sample.path.endsWith('.wav'));
-    assert.equal(audio.length, 2 + 12 + 1 + 2 + 80);
+    assert.equal(audio.length, 2 + 12 + 9 + 1 + 2 + 80);
     for (const sample of audio) {
         const view = new DataView(sample.bytes.buffer, sample.bytes.byteOffset);
         assert.equal(String.fromCharCode(...sample.bytes.slice(0, 4)), 'RIFF', sample.path);
@@ -87,6 +88,49 @@ test('each faulty fan stands out of a sound one where its fault is, and the high
     const csv = readDatasetCsv(built.get('inspect')!.find(sample => sample.path === 'scores.csv')!.bytes, 'scores.csv');
     const highest = [...csv.rows].sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 4).map(row => row.filename).sort();
     assert.deepEqual(highest, ['fan-04.wav', 'fan-07.wav', 'fan-09.wav', 'fan-11.wav']);
+});
+
+test('the designs are three groups of three takes by the beginning of their names, as the set opens on (#1460)', () => {
+    const rows = datasetRows(built.get('designs')!.map(file => `/s/${file.path}`), '/s', new Map());
+    const { groups } = sampleSet('designs').opening!;
+    assert.ok(makesConditions(rows, 'prefix'));
+    assert.deepEqual([groups!.base, ...groups!.compared], ['design-A', 'design-B', 'design-C']);
+    for (const name of [groups!.base, ...groups!.compared]) assert.equal(conditionRows(conditionKey('prefix', name), rows).length, TAKE_LEVELS_DB.length, name);
+});
+
+/** The averaged level (dB) of `samples` in the third of an octave around `centreHz`: Hann windows of 1024 points, end to end. */
+function averagedLevel(samples: Int16Array, centreHz: number): number {
+    const size = 1024, first = Math.ceil(centreHz / 2 ** (1 / 6) * size / SAMPLE_RATE_HZ), last = Math.floor(centreHz * 2 ** (1 / 6) * size / SAMPLE_RATE_HZ);
+    let power = 0;
+    for (let bin = first; bin <= last; bin++) {
+        for (let start = 0; start + size <= samples.length; start += size) {
+            let re = 0, im = 0;
+            for (let n = 0; n < size; n++) {
+                const angle = 2 * Math.PI * bin * n / size, value = samples[start + n] * (1 - Math.cos(2 * Math.PI * n / size));
+                re += value * Math.cos(angle); im += value * Math.sin(angle);
+            }
+            power += re * re + im * im;
+        }
+    }
+    return 10 * Math.log10(power);
+}
+
+test('B and C differ from A by what they were made with, their 95 % interval off 0 there and over 0 elsewhere (#1460)', () => {
+    const takes = (design: string, hz: number): number[] => TAKE_LEVELS_DB.map((_, take) => averagedLevel(wav('designs', `design-${design}_${take + 1}.wav`), hz));
+    const mean = (values: number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
+    const variance = (values: number[]): number => values.reduce((sum, value) => sum + (value - mean(values)) ** 2, 0) / (values.length - 1);
+    for (const hz of [250, 500, 1000, 2000, 6000]) {
+        const base = takes('A', hz);
+        assert.ok(Math.max(...base) - Math.min(...base) > 1, `the takes of one design differ too, at ${hz} Hz`);
+        for (const design of ['B', 'C'] as const) {
+            const { centreHz, gainDb } = DESIGNS[design]!, own = takes(design, hz), difference = mean(own) - mean(base);
+            // (Student's t, 4 degrees of freedom: three takes a side.)
+            const reach = 2.776 * Math.sqrt((variance(own) + variance(base)) / 3), said = `${design} at ${hz} Hz: ${difference.toFixed(2)} ± ${reach.toFixed(2)} dB`;
+            if (hz === centreHz) assert.ok(Math.abs(difference - gainDb) < 0.7 && Math.abs(difference) > reach, `${said}, made with ${gainDb}`);
+            // (An octave away the raised range still reaches a little; two octaves away nothing is left of it.)
+            else if (Math.abs(Math.log2(hz / centreHz)) > 1.5) assert.ok(Math.abs(difference) < 0.5 && Math.abs(difference) < reach, `${said}, made the same`);
+        }
+    }
 });
 
 test('the shaker response rings at the structure\'s two resonances', () => {

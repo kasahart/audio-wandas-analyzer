@@ -7,8 +7,8 @@ export interface SampleSetText {
     look: string;
 }
 
-type Key = 'Start' | 'Inspect' | 'RunUp' | 'Shaker' | 'Monitor';
-const KEY: Record<SampleSetId, Key> = { start: 'Start', inspect: 'Inspect', 'run-up': 'RunUp', shaker: 'Shaker', monitor: 'Monitor' };
+type Key = 'Start' | 'Inspect' | 'Designs' | 'RunUp' | 'Shaker' | 'Monitor';
+const KEY: Record<SampleSetId, Key> = { start: 'Start', inspect: 'Inspect', designs: 'Designs', 'run-up': 'RunUp', shaker: 'Shaker', monitor: 'Monitor' };
 export type SampleSetStrings = { [K in `sample${Key}${'Tag' | 'Title' | 'Text' | 'Look'}`]: string };
 
 /** Who set `id` is for, what it is and what it holds, in the strings' language. */

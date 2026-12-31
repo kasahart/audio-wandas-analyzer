@@ -52,6 +52,7 @@ import { recordingTitles } from '../../../shared/dataset/recordingTitles';
 import { createEntryCompared } from './entryCompared';
 import { fileNamed, recordingAt, rowKeyAt } from './entryNamed';
 import { createEntryLines } from './entryLines';
+import { createEntryOpened, type EntryOpened } from './entryOpened';
 import { createEntrySets, createSetActions } from './entrySets';
 import { createBasePicker } from './entryBasePicker';
 import { createEntryUndo, type TakenOut } from './entryUndo';
@@ -209,7 +210,7 @@ export interface EntryScreenDeps {
     recordingColor?(filePath: string): string | undefined;
 }
 
-export interface EntryScreen extends ReportRows {
+export interface EntryScreen extends ReportRows, EntryOpened {
     /** Lists `filePaths` from the opened folder `rootPath`, below which tables name recordings by path; maximized unless told not to. */
     /** `csv`: an attribute CSV the folder brings, attached to it alone (else the CSV kept from last time comes back). */
     open(filePaths: string[], rootPath?: string, maximize?: boolean, csv?: { name: string; text: string }): void;
@@ -340,11 +341,6 @@ export interface EntryScreen extends ReportRows {
     loaded(): boolean;
     /** Sorts the table by a column (as its ▾ → ascending / descending). */
     setSort(column: DatasetScreenView['sort']['column'], descending: boolean): void;
-    /** Lists every recording by name, with `basePath` as the base and nothing compared. */
-    openPictures(basePath: string): void;
-    /** Puts `basePath` in slot 0 and `comparedPath` in slot 1, the others emptied, and opens the comparison on the chain's first
-     * step of `operation` (none: on the step it opens on by itself). `channel` (from 1): of a recording with several, that one. */
-    compareOn(basePath: string, comparedPath: string, operation: string, channel?: number | null): void;
     /** What the table currently shows, for tests. */
     snapshot(): {
         open: boolean; docked: boolean; cols: number; rows: number; visible: number; slots: (string | null)[]; focused: string | null;
@@ -1995,11 +1991,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         compareData: () => compareData(),
         loaded: () => session.loaded,
         setSort: (column, descending) => filterPop.setSort(column, descending),
-        openPictures(basePath) { choose({ ...defaultChoices(), value: chosen.value }, true); setSlots([rowKeyAt(rows, basePath, null), null, null, null]); },
-        compareOn(basePath, comparedPath, operation, channel) {
-            setSlots([rowKeyAt(rows, basePath, channel), rowKeyAt(rows, comparedPath, channel), null, null], false);
-            const recipe = steps.current(); openSlotted(recipe ? recipeChain(recipe).find(node => node.operation === operation)?.id : undefined);
-        },
+        ...createEntryOpened({
+            comparison, setSlots, listAnew: group => choose({ ...defaultChoices(), value: chosen.value, ...(group ? { group: entryLines.pick(group) } : {}) }, true), rowKey: (path, channel = null) => rowKeyAt(rows, path, channel),
+            openOn: operation => { const recipe = steps.current(); openSlotted(recipe ? recipeChain(recipe).find(node => node.operation === operation)?.id : undefined); },
+        }),
         grouped: () => chosen.group !== 'none',
         trackRole(filePath) {
             const slot = roleSlot(slots(), filePath);
