@@ -214,8 +214,7 @@ class BrowserEngine(AnalysisEngine):
         self._passing.clear()
 
     def stft_fits(self, length: int, channels: int, n_fft: int, hop_length: int, *, small_too: bool = False) -> bool:
-        free = free_memory.free_memory_bytes()
-        return free is None or stft_working_bytes(length, channels, n_fft, hop_length) <= free
+        return free_memory.has_room(stft_working_bytes(length, channels, n_fft, hop_length))
 
     def discard_spectrograms(self, file_path: str | Path) -> None:
         cached = self.get_file(file_path)

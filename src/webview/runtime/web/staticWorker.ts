@@ -64,10 +64,13 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
     const pending = new PendingBackendRequests<unknown, WorkerCommand>('browser-');
     /** The Worker being made ready to take over, and the wait before it is. */
     let fresh: Worker | undefined, renewal: ReturnType<typeof setTimeout> | undefined;
+    /** Ends the wait for an answer of `fresh`: a Worker that was terminated never gives one. */
+    let abandon: (() => void) | undefined;
 
     function keepWorker(): void {
         clearTimeout(renewal); renewal = undefined;
         fresh?.terminate(); fresh = undefined;
+        abandon?.(); abandon = undefined;
     }
     /**
      * Gives back the memory Python holds without use: a new Worker boots and reads the open sources beside the one in
@@ -81,6 +84,7 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
         const open = [...sources.values()];
         /** What `next` answers to the message `ask` posts (or, with none, its boot report). */
         const heard = (accept: (message: WorkerMessage) => boolean, ask?: () => void): Promise<void> => new Promise((resolve, reject) => {
+            abandon = (): void => reject(cancelled());
             next.onmessage = (event: MessageEvent<unknown>): void => {
                 const message = parseWorkerMessage(event.data);
                 if (!message || message.kind === 'memory') return;
@@ -99,7 +103,7 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
             if (fresh !== next || worker !== inUse || pending.size || recovery || !sourceGeneration.isCurrent(generation)
                 || sources.size !== open.length || !open.every(source => sources.owns(source.path, source))) return;
             inUse?.terminate();
-            worker = next; fresh = undefined;
+            worker = next; fresh = undefined; abandon = undefined;
             attachWorker(next);
         } catch { /* The Worker in use stays. */ } finally { if (worker !== next) { next.terminate(); if (fresh === next) fresh = undefined; } }
     }

@@ -15,6 +15,13 @@ module.exports = async function auditRenewal({ browser, origin, root }) {
     const errors = [], workers = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('worker', worker => { workers.push(worker); });
+    // What the Workers send: a report of the memory waits for a pause, so a run of answers brings one, not one each.
+    await page.addInitScript(() => {
+        const sent = window.__workerSent = { replies: 0, memory: 0 };
+        window.Worker = class extends Worker {
+            constructor(...args) { super(...args); this.addEventListener('message', ({ data }) => { if (data.memory) sent.memory++; else if (data.requestId) sent.replies++; }); }
+        };
+    });
     const served = async (name, from, to) => page.route(`**/${name}`, async route => {
         const response = await route.fetch(), text = await response.text();
         assert.ok(text.includes(from), `${name} has no "${from}" (scripts/test-browser-renewal.js sets it to 0)`);
@@ -85,7 +92,9 @@ module.exports = async function auditRenewal({ browser, origin, root }) {
         assert.deepEqual(failed, [], RULE);
         assert.ok((await messages('cursor-answers-result')).length > 0);
         assert.deepEqual(errors, []);
-        console.log(`Worker replaced for its memory (${workers.length} in all): the rows stand, and a click, a zoom, a pointer and the comparison are answered by the new one.`);
+        const sent = await page.evaluate(() => window.__workerSent);
+        assert.ok(sent.memory > 0 && sent.memory * 2 <= sent.replies, `${sent.memory} reports of the memory for ${sent.replies} answers. Rule: Python is asked for its memory once the commands pause (docs/architecture.md). Fix: browser/audio.worker.js tellMemory`);
+        console.log(`Worker replaced for its memory (${workers.length} in all, ${sent.memory} reports of it for ${sent.replies} answers): the rows stand, and a click, a zoom, a pointer and the comparison are answered by the new one.`);
     } catch (error) {
         fs.mkdirSync(path.join(root, 'test-results'), { recursive: true });
         await page.screenshot({ path: path.join(root, 'test-results/renewal-failure.png') }).catch(() => undefined);

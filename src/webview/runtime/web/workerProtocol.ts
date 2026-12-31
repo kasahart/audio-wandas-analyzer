@@ -45,7 +45,7 @@ export function parseWorkerResult(command: WorkerCommand, value: unknown): unkno
 export type WorkerMessage =
     /** Sent once when Pyodide has booted or failed to; `lacks` names the optional packages it cannot import. */
     | { kind: 'ready'; ready: boolean; lacks?: string[] }
-    /** Sent after a command where Python's memory has grown large: all it has taken (it never gives any back), and what of it is in use. */
+    /** Sent once the commands have paused, where Python's memory has grown large: all it has taken (it never gives any back), and what of it is in use. */
     | { kind: 'memory'; heapBytes: number; usedBytes: number }
     /** `{requestId, result}` or `{requestId, error}`; `wellFormed` is false when anything else sits beside them. */
     | { kind: 'reply'; requestId: string; result: unknown; error: unknown; envelope: Record<string, unknown>; wellFormed: boolean };

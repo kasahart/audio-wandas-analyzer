@@ -16,6 +16,7 @@ import numpy as np
 import soundfile as sf
 import wandas as wd
 
+from services import free_memory
 from services.answer_store import STORE
 from services.backend_errors import (
     AnalysisSettingsError,
@@ -31,7 +32,6 @@ from services.calibration_profile import (
     resolve_calibration_profile,
 )
 from services.csv_source import CsvFaultError, read_csv
-from services.free_memory import free_memory_bytes
 from services.machine_turn import LARGE_COMPUTATION
 from services.steady_read import taken
 from services.wav_length import WAV_HEAD_BYTES, declared_seconds
@@ -614,8 +614,7 @@ class AnalysisEngine:
     @staticmethod
     def _has_memory(needed: int) -> bool:
         """Whether an STFT taking ``needed`` bytes fits in the free memory, and its levels in what keeps them."""
-        free = free_memory_bytes()
-        return (free is None or needed <= free) and STORE.has_room(needed // STFT_BYTES_PER_CELL * LEVEL_BYTES)
+        return free_memory.has_room(needed) and STORE.has_room(needed // STFT_BYTES_PER_CELL * LEVEL_BYTES)
 
     @contextmanager
     def large_stft(self, length: int, channels: int, n_fft: int, hop_length: int) -> Iterator[None]:
