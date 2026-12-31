@@ -76,6 +76,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
 
     // ── The user's choices and the files open ──
     'src/webview/runtime/entry/rowNotes.ts#excluded': notAnswer('rows the user took off'),
+    'src/webview/runtime/compare/keptComparisons.ts#wanted': notAnswer('the time offsets of the comparison gone back to, by file, until its recordings are tracks again'),
     'src/webview/runtime/compare/comparedSets.ts#byLine': notAnswer('the recordings of each condition compared, by its line, made for one paint'),
     'src/webview/runtime/compare/comparedSets.ts#unread': notAnswer('the conditions\' recordings whose file could not be read, made for one paint'),
     'src/webview/runtime/entry/entryLines.ts#open': notAnswer('which conditions of the table are opened to their recordings'),
@@ -123,6 +124,8 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/common/sharedScale.ts#known': notAnswer('which recordings the folder\'s pictures take their one colour range from: the names (keys) of their extents, no value; let go with the pictures the tile panel keeps'),
     'src/webview/runtime/common/rowThumbs.ts#shown': notAnswer('the table\'s rows in view: each one\'s element and Figure (a drawing of a picture the tile panel keeps, taken off when the row leaves the view)'),
     'src/webview/runtime/common/rowThumbs.ts#wanted': notAnswer('the rows in view a picture was asked for at the table\'s last rest: rows, no answer'),
+    'src/webview/runtime/common/nameTail.ts#begun': notAnswer('how many characters the listed names with the same tail begin with alike: names, no answer; made anew with the list'),
+    'src/webview/runtime/common/bottomControls.ts#drawnWith': notAnswer('per name element of the bar, the markup it was drawn with: names, no answer; it goes with the element'),
     'src/webview/runtime/common/nameParts.ts#names': notAnswer('the names shown together (the tracks, the roles), which each is told apart from: names, no answer; made anew when they change'),
     'src/webview/runtime/tracks/trackRowsBox.ts#nameDrawnFor': notAnswer('per header name element, the name and the names it was drawn against: a key, not an answer; it goes with the element'),
     'src/webview/runtime/recording/pageRecording.ts#kept': notAnswer('the recording input chosen last in this panel, for the next take'),

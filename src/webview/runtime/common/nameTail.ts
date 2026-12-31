@@ -32,12 +32,20 @@ export function titleTail(characters: readonly string[]): number {
     return tail <= TITLE_MOST ? tail : 0;
 }
 
+/** Letters that are each a character as seen: ASCII, kana (not its combining marks), kanji and full-width forms. */
+const SINGLE = /^[ -~\u3041-\u3096\u309B-\u30FF\u4E00-\u9FFF\uFF01-\uFF9D]*$/u;
+/** Characters as seen (graphemes); most names need no segmenting, which a list of thousands would wait for. */
+const charactersOf = (name: string): readonly string[] => (SINGLE.test(name) ? name.split('') : graphemes(name));
+
 /** How many characters (as seen) every one of `names` ends with: 0 for fewer than two different names. */
 export function sharedEnd(names: Iterable<string>): number {
-    let shared: string[] | null = null;
+    return sharedEndOf(Array.from(names, charactersOf));
+}
+
+function sharedEndOf(names: ReadonlyArray<readonly string[]>): number {
+    let shared: readonly string[] | null = null;
     let different = false;
-    for (const name of names) {
-        const characters = graphemes(name);
+    for (const characters of names) {
         if (shared === null) { shared = characters; continue; }
         if (!different && (characters.length !== shared.length || characters.some((character, index) => character !== shared?.[index]))) different = true;
         let same = 0;
@@ -77,4 +85,45 @@ export function shortTailLength(characters: readonly string[], shared: number): 
     let start = characters.length - shared - 1;
     while (start > 0 && !SEPARATOR.test(characters[start - 1])) start--;
     return start > 0 ? characters.length - start : 0;
+}
+
+/** What names listed together share: how many characters every one ends with, and for the names whose tails read the same, how many they begin with. */
+export interface ListedNames { shared: number; begun: ReadonlyMap<string, number> }
+export const NO_NAMES: ListedNames = { shared: 0, begun: new Map() };
+
+/** A beginning shorter than this is drawn: its ellipsis would take as much room. */
+const BEGUN_LEAST = 4;
+
+/**
+ * Read once for a list, so each row is cut without looking at the others. Names whose tails (tailLength) differ are told
+ * apart by them. Those that end in the same tail differ before it, and a head cut at its end shows only what they begin
+ * with (section_00_…_anomaly_…, section_00_…_normal_…): what every one of them begins with gives way first (#1481).
+ */
+export function listedNames(names: Iterable<string>): ListedNames {
+    const all = Array.from(new Set(names), charactersOf), shared = sharedEndOf(all);
+    const byTail = new Map<string, { first: readonly string[]; same: number; several: boolean }>();
+    for (const characters of all) {
+        const tail = tailLength(characters, shared), key = characters.slice(characters.length - tail).join('');
+        const group = byTail.get(key);
+        if (!group) { byTail.set(key, { first: characters, same: characters.length - tail - 1, several: false }); continue; }
+        let same = 0;
+        // (Its last word stays, also of a name whose head another one goes on from: …_20260901_strong, …_20260901_noisy_strong.)
+        while (same < group.same && characters[same] === group.first[same] && same < characters.length - tail - 1) same++;
+        group.same = same;
+        group.several = true;
+    }
+    const begun = new Map<string, number>();
+    for (const [tail, { first, same, several }] of byTail) {
+        let to = several ? same : 0;
+        while (to > 0 && !SEPARATOR.test(first[to - 1])) to--;
+        if (to >= BEGUN_LEAST) begun.set(tail, to);
+    }
+    return { shared, begun };
+}
+
+/** A listed name in three: what others begin with too (gives way first, may be empty), the head after it, cut at its end, and the tail. */
+export function listedParts(name: string, listed: ListedNames): { begun: string; head: string; tail: string } {
+    const characters = charactersOf(name), tail = tailLength(characters, listed.shared), cut = characters.length - tail;
+    const ending = characters.slice(cut).join(''), from = Math.min(listed.begun.get(ending) ?? 0, cut);
+    return { begun: characters.slice(0, from).join(''), head: characters.slice(from, cut).join(''), tail: ending };
 }

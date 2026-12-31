@@ -7,6 +7,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **New**
 
 - Browser version: **calibration.** **Cal** on a track and **Calibrate all** in the table's **…** work as in VS Code: the factor, unit and reference are asked in the page, and levels and spectra are then in dB SPL or the unit entered (an exported WAV stays as recorded). The calibration is kept in the browser for each file and is there when the file is opened again (#1471).
+- **Save a comparison under a name and go back to it with one press** (#1479). **Saved** in the top row keeps what is compared now: the recordings and their roles, the base, the region, the frequency band, the time offsets and the steps. Pressing a name brings all of it back, and one **↶** undoes that. A saved comparison can be renamed and removed, and is there when the folder is opened again. If one of its recordings is not listed or is excluded, WaveGaze says which and changes nothing. Opening a folder again still starts with the whole recording; only going back to a saved comparison brings its region back. It works in VS Code and in the browser version.
 
 **Changed**
 
@@ -17,6 +18,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - Samples: a set's own scores stay attached when it is opened after another set; a CSV kept from before no longer takes their place.
 - Samples: opening another sample set after looking at one no longer brings the first set's compared recording back as a third track beside the new set's.
 - The roles in the bar at the bottom tell long names apart: a name cut short keeps the parts in which it differs from the others there, wherever they stand. `anomaly_id_00_00000000.wav` and `normal_id_00_00000000.wav` read `anomaly_id_0…` and `normal_id_00…` where both read `…_id_00_0000…`; of names that differ in two places, such as `Mic1_…_run001.wav` and `Mic2_…_run002.wav`, both stay. The extension is the first to go (#1462).
+- Table and Tiles tell apart long names that begin and end alike and differ in between: what they begin with alike is the first to go. `section_00_source_test_anomaly_20260901_080000_strong.wav` and `…_normal_…` both read `section_00_so…strong.wav`; they now read `…anomaly_…strong.wav` and `…normal_…strong.wav` (#1481).
 
 ## 0.6.0
 

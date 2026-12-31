@@ -185,6 +185,14 @@ test('a role\'s recording is named by the parts that tell it from the others in 
     assert.equal(barNameHtml('', shownNames([])), '', 'nothing chosen: no name');
 });
 
+test('a name is drawn anew only when it changes, whatever marks are in it', () => {
+    const p = page(), roles = [{ name: 'O\'Brien "left" 1.wav', playing: false }, null, null, null];
+    p.set({ roles });
+    const drawn = p.$('[data-slot="0"] .bc-role-name').firstChild;
+    p.set({ roles, playing: true });
+    assert.equal(p.$('[data-slot="0"] .bc-role-name').firstChild, drawn, `${FIX} write`);
+});
+
 test('under Details the region and the band are typed as two numbers, set by the button or Enter, and taken off (D16)', () => {
     const p = page();
     const ends = (of: string): HTMLInputElement[] => [...p.controls.element.querySelectorAll<HTMLInputElement>(`[data-stretch="${of}"] input`)];

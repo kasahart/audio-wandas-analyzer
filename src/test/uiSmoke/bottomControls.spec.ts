@@ -388,7 +388,7 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     await page.setViewportSize({ width: 390, height: 800 });
     for (const slot of [1, 2]) {
         const tail = role(page, slot).locator('.bc-role-name');
-        await expect(tail, `Rule: at 390 px a filled role shows the end of its recording's name, not only its number. ${FIX} --bc-filled, bottomStyles.ts .bc-roles`).toBeVisible();
+        await expect(tail, `Rule: at 390 px a filled role shows part of its recording's name, not only its number. ${FIX} --bc-filled, bottomStyles.ts .bc-roles`).toBeVisible();
         expect((await tail.boundingBox())!.width).toBeGreaterThan(30);
     }
     const ends = await bar(page).evaluate(element => ({ bar: element.getBoundingClientRect().right, more: element.querySelector('[data-bc-more]')!.getBoundingClientRect().right }));

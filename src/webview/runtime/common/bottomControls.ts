@@ -260,7 +260,9 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
     let refused: string | null = null;
     const pressed = (button: HTMLElement, on: boolean): void => { if (button.getAttribute('aria-pressed') !== String(on)) button.setAttribute('aria-pressed', String(on)); };
     const text = (target: HTMLElement, value: string): void => { if (target.textContent !== value) target.textContent = value; };
-    const write = (target: HTMLElement, html: string): void => { if (target.innerHTML !== html) target.innerHTML = html; };
+    /** The markup each name was drawn with: read back, a ' or " in it is written otherwise. */
+    const drawnWith = new WeakMap<HTMLElement, string>();
+    const write = (target: HTMLElement, html: string): void => { if (drawnWith.get(target) !== html) { drawnWith.set(target, html); target.innerHTML = html; } };
 
     const lines = (): number => Math.max(0, Math.round((row.scrollHeight + LINE_GAP_PX) / (LINE_PX + LINE_GAP_PX)));
     const place = (item: HTMLElement, to: HTMLElement): void => {

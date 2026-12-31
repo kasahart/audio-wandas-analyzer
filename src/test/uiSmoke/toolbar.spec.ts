@@ -162,13 +162,13 @@ test('static page: the empty view offers the sample sets, the one to start with 
     await expect(page.locator('.track-row').first()).toContainText('input');
     await settled(page);
     await csvStored(page, 'mine.csv');
-    await expect(page.locator('[data-entry-source]'), 'Rule: a set\'s scores stay with that set. Fix: storedCsv in entryRuntime.ts').not.toContainText('scores.csv');
+    await expect(page.locator('[data-entry-source]'), 'Rule: a set\'s scores stay with that set. Fix: withCsvToAttach (entrySession.ts)').not.toContainText('scores.csv');
     await expect(page.locator('.track-row'), 'Rule: a sample set opens with its own recordings, none of the set opened before it. Fix: slotsOfFolder (entrySlots.ts)').toHaveCount(2);
     await openNextSet(page, 'inspect');
     await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
     // The session stored while the shaker's set was open has the CSV kept from before: it does not take the scores' place.
     await settled(page);
-    await expect(page.locator('[data-entry-source]'), 'Rule: a CSV the folder brings wins over one carried over from before. Fix: storedCsv in entryRuntime.ts').toContainText('scores.csv (12 of ');
+    await expect(page.locator('[data-entry-source]'), 'Rule: a CSV the folder brings wins over one carried over from before. Fix: withCsvToAttach (entrySession.ts)').toContainText('scores.csv (12 of ');
     expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));
     // A CSV picked for the set is the user's: it comes back when the set is opened again.
     await page.locator('[data-entry-csv-input]').setInputFiles({ name: 'picked.csv', mimeType: 'text/csv', buffer: Buffer.from(mine.text, 'utf8') });
@@ -176,7 +176,7 @@ test('static page: the empty view offers the sample sets, the one to start with 
     await csvStored(page, 'picked.csv');
     await openNextSet(page, 'inspect');
     await settled(page);
-    await expect(page.locator('[data-entry-source]'), 'Rule: a CSV the user picked is kept over the one the folder brings. Fix: storedCsv in entryRuntime.ts').toContainText('picked.csv');
+    await expect(page.locator('[data-entry-source]'), 'Rule: a CSV the user picked is kept over the one the folder brings. Fix: withCsvToAttach (entrySession.ts)').toContainText('picked.csv');
 });
 
 test('static page: the getting-started set opens just its two fans, both as tracks, and the samples menu opens another set', async ({ page }) => {

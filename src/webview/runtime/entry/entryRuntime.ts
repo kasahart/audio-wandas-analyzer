@@ -25,7 +25,7 @@ import { HostRequests } from '../common/hostRequests';
 import { LARGE_BASE } from '../common/unaskedLimit';
 import { runnableRecipe, stepLimits } from '../steps/stepBar';
 import type { ReportRows } from '../common/reportRow';
-import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeChain, recipeKey, recipeNodes } from '../../../shared/recipe/recipeSteps';
+import { activeSlotReferenced, brokenStep, endsInEvents, isRecipeChain, recipeChain, recipeNodes } from '../../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import { baseName, isMetadataCandidate } from '../../../shared/analysis/entryMetadata';
 import { roleColorOf } from '../../../shared/gui/roleColors';
@@ -34,7 +34,7 @@ import { csvErrorText } from '../../../shared/dataset/csvDiagnostics';
 import { keyRouterFor } from '../../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
 import { createRedraw, createThrottle } from './entryRedraw';
-import { createSessionSaver, readStoredSession, SESSION_VERSION } from './entrySession';
+import { createSessionSaver, createTableSession, withCsvToAttach } from './entrySession';
 import { notListed, notListedCount, writeNotListedButton, type AttachedCsv, type NotListed } from './notListed';
 import { createRowNotes } from './rowNotes';
 import { comparedKeys, settledKey, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsOfFile, slotsOfFolder, withoutFile, withSlot } from '../common/entrySlots';
@@ -51,6 +51,8 @@ import {
 import { recordingTitles } from '../../../shared/dataset/recordingTitles';
 import { createEntryCompared } from './entryCompared';
 import { fileNamed, recordingAt, rowKeyAt } from './entryNamed';
+import { createEntryKept } from './entryKept';
+import type { KeptOfFolder } from '../common/keptComparison';
 import { createEntryLines } from './entryLines';
 import { createEntryOpened, type EntryOpened } from './entryOpened';
 import { createEntrySets, createSetActions } from './entrySets';
@@ -210,7 +212,7 @@ export interface EntryScreenDeps {
     recordingColor?(filePath: string): string | undefined;
 }
 
-export interface EntryScreen extends ReportRows, EntryOpened {
+export interface EntryScreen extends ReportRows, EntryOpened, KeptOfFolder {
     /** Lists `filePaths` from the opened folder `rootPath`, below which tables name recordings by path; maximized unless told not to. */
     /** `csv`: an attribute CSV the folder brings, attached to it alone (else the CSV kept from last time comes back). */
     open(filePaths: string[], rootPath?: string, maximize?: boolean, csv?: { name: string; text: string }): void;
@@ -578,7 +580,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     /** The focused row; until the user picks one (`picked`), the focus follows the top of the table. */
     const focus: { key: LineKey | null; picked: boolean; inSet?: string } = { key: null, picked: false };
     /** The folder's session, kept by the host: saved a moment after each change once the stored one is back. */
-    const session = createSessionSaver(window, SESSION_SAVE_MS, () => sessionOf(),
+    const session = createSessionSaver(window, SESSION_SAVE_MS, () => tableSession.now(),
         (stored, csvToSave) => deps.post({ type: 'entry-save-session', rootPath, session: stored, ...(csvToSave !== undefined ? { csv: csvToSave } : {}) }));
     /** The table's condition columns: the CSV's attributes, then the subfolder levels (as the grouping offers them). */
     const conditionColumns = (): string[] => [
@@ -587,6 +589,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     ];
     /** Whether a recording's header was read: an unreadable one is no row of the table. */
     const readable = (path: string): boolean => !headers.errors.has(path);
+    /** How many times a folder was opened: what was compared in one is not put back in another. */
+    let opening = 0;
     /** The rows are made again only when the files, their headers or the CSV change, not on every redraw. */
     let rowsDirty = true;
     const slotFiles = (): (string | null)[] => filesOfSlots(slots());
@@ -712,14 +716,15 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         };
     }
     const leftOut = (): NotListed => notListed(listing, headers, attached);
+    /** The row a key taken before is now that its file's channels are known; null: it has none. */
+    const settled = (key: LineKey): LineKey | null => (headers.isTable(subjectOf(key)) ? null : settledKey(key, byKey, headers.channels));
     /**
      * A row taken (slotted, left out, noted, focused) before its file's channels were known follows it to its ch 1
      * once they are. A channel the file no longer has (rewritten with fewer) leaves its slot and is no longer left
      * out: ch 1 is never compared in its place. Its memo stays stored, shown again if the channel comes back.
      */
     function followChannels(): void {
-        const keys = new Set(rows.map(row => row.key));
-        const settled = (key: LineKey): LineKey | null => (headers.isTable(subjectOf(key)) ? null : settledKey(key, keys, headers.channels)), settledText = (key: string): string | null => settled(lineKey(key));
+        const settledText = (key: string): string | null => settled(lineKey(key));
         comparison.setSlots(slots().map(key => (key ? settled(key) : key)));
         rowNotes.settle(settledText); entrySets.settle(settledText);
         if (focus.key) focus.key = settled(focus.key) ?? focus.key;
@@ -1054,36 +1059,32 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         closePopovers();
         deps.saveFolder?.(folder, files, saved => strings.dsBatchSaved.replace('{n}', String(batchCount(targets).recordings)).replace('{folder}', () => saved));
     }
-    function sessionOf(): Record<string, unknown> {
-        const edited = steps.edited();
-        return {
-            version: SESSION_VERSION, value: chosen.value, group: chosen.group, ...(entryLines.picked() ? { groupPicked: true } : {}), filters: chosen.filters, sort: chosen.sort, baseGroup: comparison.baseGroup(), ...(comparison.baseOwn() ? { baseOwn: true } : {}), slots: slots(), ...rowNotes.stored(),
-            ...(edited ? { recipe: edited } : {}), ...(entrySets.stored().length ? { sets: entrySets.stored() } : {}),
-            ...(pictures ? {} : { pictures: false }), ...(attached.fromBefore ? { csvFromBefore: true } : {}),
-            ...(distBeside === null ? {} : { distBeside }),
-        };
-    }
     const slotsFrom = slotsOfFolder();
     /** The stored session, as it came back at open: anything that no longer fits these files is left out. */
     function applySession(stored: Record<string, unknown> | undefined, storedCsv: { name: string; text: string } | undefined): void {
-        if (storedCsv) {
-            try { applyCsv(readDatasetCsv(new TextEncoder().encode(storedCsv.text), storedCsv.name), undefined, stored?.csvFromBefore === true); } catch { /* A CSV that no longer reads is dropped. */ }
-        }
-        const kept = readStoredSession(stored, new Set(listing));
-        if (!kept) return;
-        if (kept.value !== undefined) chosen.value = kept.value;
-        if (kept.group !== undefined) chosen.group = entryLines.pick(kept.group, kept.groupPicked === true);
-        if (kept.filters) chosen.filters = kept.filters;
-        if (kept.sort) chosen.sort = kept.sort;
-        entrySets.restore(kept.sets ?? []); comparison.setBaseGroup(kept.baseGroup, kept.baseOwn);
-        pictures = kept.pictures !== false;
-        distBeside = kept.distBeside ?? null;
-        if (kept.slots) { const back = slotsFrom.back(kept.slots); comparison.setSlots(back); deps.saveSlots(back); }
-        rowNotes.restore(kept.notes, new Set(listing));
-        // A chain saved with the session is the one the comparison opens with.
-        const recipe = kept.recipe;
-        if (recipe && recipeKey(recipe) !== recipeKey(steps.edited() ?? undefined)) { steps.restore(recipe); deps.saveRecipe?.(recipe); }
+        try { if (storedCsv) applyCsv(readDatasetCsv(new TextEncoder().encode(storedCsv.text), storedCsv.name), undefined, stored?.csvFromBefore === true); } catch { /* A CSV that no longer reads is dropped. */ }
+        tableSession.apply(stored);
     }
+    /** The comparisons kept under a name (entryKept.ts). */
+    const kept = createEntryKept({
+        comparison, sets: entrySets, excluded, rows: () => rows, through: filters => pools.through(filters), isListed: filePath => listing.includes(filePath),
+        settled: key => settled(lineKey(key)), groups: () => groupOptions().map(option => option.id),
+        table: () => ({ value: chosen.value, group: chosen.group, groupPicked: entryLines.picked(), filters: [...chosen.filters] }),
+        list(table) {
+            if (!table) { rebuild(); return; }
+            // (Grouped so already, the conditions opened in the list stay open.)
+            const { groupPicked, ...choices } = table, as = choices.group === chosen.group && groupPicked === entryLines.picked();
+            choose({ ...choices, ...(as ? {} : { group: entryLines.pick(choices.group, groupPicked) }) });
+        },
+        compare: (next, compared) => picking.restore(next, compared),
+        conditionFiles: key => entryLines.members(key).map(row => row.filePath), baseFiles: line => entryBase.resolve(line, comparison.groupBase()).members.map(fileOfKey),
+        nameOf: rowName, fileTitle, blank: strings.dsFilterBlank, changed: render,
+    });
+    const tableSession = createTableSession({
+        chosen, comparison, lines: entryLines, sets: entrySets, kept, notes: rowNotes, steps, files: () => listing, csvFromBefore: () => attached.fromBefore,
+        looks: () => ({ pictures, distBeside }), setLooks: (...next) => { [pictures, distBeside] = next; },
+        slotsBack: own => slotsFrom.back(own), saveSlots: next => deps.saveSlots(next), saveRecipe: recipe => deps.saveRecipe?.(recipe),
+    });
     const chipText = (filter: DatasetFilter): string => filterChipText(filter, columnLabel, formatColumn, text);
     /** What a compared row is measured against: the slot-0 recording, else a group's recordings. */
     const entryBase = createEntryBase({
@@ -1822,6 +1823,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     return {
         dispose() { removeKeys(); picking.cancel(); if (thumbsRest !== undefined) window.clearTimeout(thumbsRest); deps.thumbs?.([], false); conditions.dispose(); distFigure?.dispose(); },
         open(paths: string[], root = '', maximize = false, csv?: { name: string; text: string }): void {
+            opening += 1;
             headers.clear();
             filePaths = (listing = paths).filter(headers.isRecording);
             rootPath = root;
@@ -1829,7 +1831,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // count that began again at 0 would name a picture taken before the file was rewritten as the file's now.
             requests.clear();
             rowsDirty = true;
-            rowNotes.clear(); entrySets.clear();
+            rowNotes.clear(); entrySets.clear(); kept.restore([]);
             chosen.filters = [];
             chosen.tracksOnly = false;
             pictures = true;
@@ -1850,8 +1852,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // A CSV the folder brings is the folder's own: it is not kept as the CSV picked last time, so it never
             // replaces the user's kept CSV nor attaches to the next folder opened.
             brought = csv;
-            const kept = csv ?? deps.loadCsv?.();
-            try { attached.csv = kept ? readDatasetCsv(new TextEncoder().encode(kept.text), kept.name) : null; } catch { attached.csv = null; deps.saveCsv?.(undefined); }
+            const picked = csv ?? deps.loadCsv?.();
+            try { attached.csv = picked ? readDatasetCsv(new TextEncoder().encode(picked.text), picked.name) : null; } catch { attached.csv = null; deps.saveCsv?.(undefined); }
             screen.hidden = false;
             // A folder just opened keeps the table beside the tracks; the switch's Table widens it when asked.
             setMaximized(maximize);
@@ -1972,7 +1974,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 return true;
             }
             if (message.type !== 'entry-conditions') return true;
-            const publication = message as Extract<EntryPublication, { type: 'entry-conditions' }>;
+            const publication = withCsvToAttach(message as Extract<EntryPublication, { type: 'entry-conditions' }>, brought !== undefined);
             // Only the latest asking's answer counts (a folder opened again meanwhile).
             if (!requests.answering('open', publication.requestId)) return true;
             requests.settle(publication.requestId);
@@ -1980,11 +1982,9 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // At open the folder's session comes back; from then on, changes are saved.
             const loading = !session.loaded;
             if (loading) {
-                // (The CSV a folder brings wins over a stored one only carried over from before, not over one picked for it.)
-                const storedCsv = brought && publication.session?.csvFromBefore === true ? undefined : publication.csv;
-                applySession(publication.session, storedCsv);
+                applySession(publication.session, publication.csv);
                 // A CSV kept by the webview alone (before sessions) goes to the host's store with the next save.
-                if (!storedCsv && attached.csv) session.keepCsv(brought ?? deps.loadCsv?.() ?? undefined);
+                if (!publication.csv && attached.csv) session.keepCsv(brought ?? deps.loadCsv?.() ?? undefined);
                 showSlotted();
             }
             rebuild();
@@ -1992,6 +1992,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (loading) session.markLoaded();
             return true;
         },
+        kept, batch: fn => redraw.batch(fn), opened: () => opening,
         compareData: () => compareData(),
         loaded: () => session.loaded,
         setSort: (column, descending) => filterPop.setSort(column, descending),

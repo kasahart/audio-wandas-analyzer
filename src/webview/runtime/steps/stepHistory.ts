@@ -14,6 +14,8 @@ export interface StepHistory<T> {
      * takes back, R13): what it recorded is returned, and what ↷ had before it comes back; undefined with none.
      */
     retract(): T | undefined;
+    /** What ↶ goes back to, left where it is; undefined with nothing to undo. */
+    last(): T | undefined;
     canUndo(): boolean;
     canRedo(): boolean;
 }
@@ -44,6 +46,7 @@ export function createStepHistory<T>(limit = STEP_HISTORY_LIMIT): StepHistory<T>
         },
         undo: here => travel(past, future, here),
         redo: here => travel(future, past, here),
+        last: () => past.at(-1),
         canUndo: () => past.length > 0,
         canRedo: () => future.length > 0,
     };
