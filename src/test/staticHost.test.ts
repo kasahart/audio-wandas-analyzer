@@ -86,9 +86,16 @@ function harness(storage = new Map<string, string>(), language = 'en', denied = 
                 queueMicrotask(() => this.reply(command, {}, 'Source is not loaded'));
                 return;
             }
-            if (['load','unload','export-plan'].includes(String(command.cmd)) || (command.cmd === 'analyze' && firstAnalysis.has(String(command.filePath)))) {
+            if (command.cmd === 'load') {
+                // As browser/audio.worker.js: the file is read here, and a read the browser refuses is answered as text, its name first.
+                void (command.file as { arrayBuffer(): Promise<ArrayBuffer> }).arrayBuffer().then(
+                    () => this.reply(command, { filePath: `/sources/${String(command.sourceId)}` }),
+                    (error: Error) => this.reply(command, {}, String(error)));
+                return;
+            }
+            if (['unload','export-plan'].includes(String(command.cmd)) || (command.cmd === 'analyze' && firstAnalysis.has(String(command.filePath)))) {
                 if (command.cmd === 'analyze') firstAnalysis.delete(String(command.filePath));
-                queueMicrotask(() => this.reply(command, command.cmd === 'load' ? { filePath: `/sources/${String(command.sourceId)}` } : {}));
+                queueMicrotask(() => this.reply(command));
             }
         }
         reply(command: Record<string, unknown>, result: Record<string, unknown> = {}, error?: string): void {
@@ -405,7 +412,7 @@ test('a file changed or gone since it was opened says so, not the browser\'s own
     app.picker.onchange!(); await flush();
     assert.ok(app.status.includes(getStrings('en').browserFileChanged), app.status);
     assert.match(app.status, /NotReadableError\.wav \(\+1\)/u);
-    assert.match(app.status, /AbortError\.wav.*permission problems/u, 'any other failure keeps its own words');
+    assert.match(app.status, /AbortError\.wav.*permission problems/su, 'any other failure keeps its own words');
 });
 
 test('file pre-checks know the session limits without asking the Worker, so they answer while Python starts (#884)', async () => {
@@ -424,11 +431,11 @@ test('cancel during a file read clears all sources and ignores late completion',
     let finish!: (bytes: ArrayBuffer) => void;
     app.picker.files = [{ name: 'late.wav', size: 100, arrayBuffer: () => new Promise(resolve => { finish = resolve; }) }];
     app.picker.onchange!();
+    await flush();
     app.clear();
+    assert.equal(app.workers[0].terminated, true, 'the Worker reads the file, so its read ends with it');
     finish(new ArrayBuffer(100)); await flush();
-    assert.equal(app.workers.length, 1);
-    assert.equal(app.workers[0].terminated, false);
-    assert.equal(app.workers[0].commands.at(-1)!.cmd, 'clear', 'the late file is not loaded after the clear');
+    assert.deepEqual(app.workers.slice(1).flatMap(worker => worker.commands).filter(command => command.cmd === 'load'), [], 'the late file is not loaded after the clear');
     assert.equal((app.received.filter(message => message.type === 'analysis-update').at(-1)!.results as unknown[]).length, 0);
     assert.equal(app.picker.disabled, false);
 });

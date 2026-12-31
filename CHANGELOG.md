@@ -4,8 +4,13 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 ## Unreleased
 
+**Changed**
+
+- Browser version: **longer recordings open.** A file may be up to 192 MiB instead of 80 MiB: about 17 minutes of 16-bit 48 kHz stereo, before about 7. The files compared may be 384 MiB in total instead of 256 MiB. A file is read where it is and no longer copied into the page's memory first (#1470).
+
 **Fixed**
 
+- Samples: opening another sample set after looking at one no longer brings the first set's compared recording back as a third track beside the new set's.
 - The roles in the bar at the bottom tell long names apart: a name cut short keeps the parts in which it differs from the others there, wherever they stand. `anomaly_id_00_00000000.wav` and `normal_id_00_00000000.wav` read `anomaly_id_0…` and `normal_id_00…` where both read `…_id_00_0000…`; of names that differ in two places, such as `Mic1_…_run001.wav` and `Mic2_…_run002.wav`, both stay. The extension is the first to go (#1462).
 
 ## 0.6.0

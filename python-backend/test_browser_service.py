@@ -10,7 +10,7 @@ import soundfile as sf
 import wandas as wd
 
 from browser_service import BrowserService, create_service, end_live_json, keep_live_json
-from conftest import cursor_lines
+from conftest import cursor_lines, picked
 from services.answer_store import STORE
 from services.backend_errors import INTERNAL_ERROR
 from services.live_answers import LIVE_HELD_SECONDS
@@ -32,10 +32,10 @@ def test_browser_source_bounds_release_and_stale_identity(monkeypatch) -> None:
     service = create_service()
     assert isinstance(service, BrowserService)
     with pytest.raises(ValueError, match="non-empty"):
-        service.engine.load("selected.wav", b"")
+        service.engine.load("selected.wav", picked(b""))
     with pytest.raises(ValueError, match="Unable to read audio"):
-        service.engine.load("selected.wav", b"not a wav")
-    service.engine.load("selected.wav", FIXTURE.read_bytes())
+        service.engine.load("selected.wav", picked(b"not a wav"))
+    service.engine.load("selected.wav", FIXTURE)
     source = service.engine.get_file("/sources/selected.wav")
     assert service.engine.get_file(source.path.as_posix()) is source
     service.track_answers(source.path, stft_options={"nFft": 256, "overlapPercent": 75, "window": "hann"})
@@ -57,7 +57,7 @@ def test_browser_source_bounds_release_and_stale_identity(monkeypatch) -> None:
 def test_cursor_spectrum_transforms_the_stft_frame_nearest_the_cursor() -> None:
     service = create_service()
     changing_fixture = FIXTURE.with_name("changing-stereo.wav")
-    service.engine.load("selected.wav", changing_fixture.read_bytes())
+    service.engine.load("selected.wav", changing_fixture)
     path = "/sources/selected.wav"
     service.engine.get_spectrogram(path, 256, 64, "hann")
     _cached, frame, _resolved = service.engine.get_analysis(path, None)
@@ -74,14 +74,14 @@ def test_cursor_spectrum_transforms_the_stft_frame_nearest_the_cursor() -> None:
 
 def test_multiple_sources_add_failure_remove_and_recompute() -> None:
     service = create_service()
-    service.engine.load("first.wav", FIXTURE.read_bytes())
-    service.engine.load("second.wav", FIXTURE.with_name("changing-stereo.wav").read_bytes())
+    service.engine.load("first.wav", FIXTURE)
+    service.engine.load("second.wav", FIXTURE.with_name("changing-stereo.wav"))
     first = service.engine.get_file("/sources/first.wav")
     second = service.engine.get_file("/sources/second.wav")
     with pytest.raises(ValueError, match="Unable to read audio"):
-        service.engine.load("bad.wav", b"not a wav")
+        service.engine.load("bad.wav", picked(b"not a wav"))
     with pytest.raises(ValueError, match="already loaded"):
-        service.engine.load("first.wav", FIXTURE.read_bytes())
+        service.engine.load("first.wav", FIXTURE)
     assert service.engine.get_file(first.path) is first
     service.engine.get_spectrogram(first.path, 256, 64, "hann")
     service.engine.cache_limit_bytes = first.frame_nbytes + second.frame_nbytes
@@ -93,14 +93,14 @@ def test_multiple_sources_add_failure_remove_and_recompute() -> None:
     with pytest.raises(ValueError, match="no longer selected"):
         service.engine.get_file(first.path)
     assert service.engine.get_file(second.path) is second
-    service.engine.load("third.wav", FIXTURE.read_bytes())
+    service.engine.load("third.wav", FIXTURE)
     assert service.engine.get_file("/sources/third.wav").frame.n_samples == 8000
 
 
 def test_eviction_drops_pair_spectra_of_other_sources_before_the_one_in_use() -> None:
     engine = create_service().engine
-    engine.load("first.wav", FIXTURE.read_bytes())
-    engine.load("second.wav", FIXTURE.with_name("changing-stereo.wav").read_bytes())
+    engine.load("first.wav", FIXTURE)
+    engine.load("second.wav", FIXTURE.with_name("changing-stereo.wav"))
     first = engine.get_file("/sources/first.wav")
     second = engine.get_file("/sources/second.wav")
     pair_rows = np.zeros((3, 256))
@@ -122,23 +122,22 @@ def test_aggregate_bounds_reject_before_decode_and_preserve_sources(monkeypatch)
     import browser_service as browser
 
     service = create_service()
-    payload = FIXTURE.read_bytes()
     for index in range(8):
-        service.engine.load(f"source-{index}.wav", payload)
+        service.engine.load(f"source-{index}.wav", FIXTURE)
     with pytest.raises(ValueError, match="8 files"):
-        service.engine.load("ninth.wav", payload)
+        service.engine.load("ninth.wav", FIXTURE)
     service.engine.discard("/sources/source-0.wav")
-    monkeypatch.setattr(browser, "MAX_TOTAL_INPUT_BYTES", len(payload) * 7)
+    monkeypatch.setattr(browser, "MAX_TOTAL_INPUT_BYTES", FIXTURE.stat().st_size * 7)
     with pytest.raises(ValueError, match="total input"):
-        service.engine.load("over-input.wav", payload)
-    monkeypatch.setattr(browser, "MAX_TOTAL_INPUT_BYTES", len(payload) * 9)
+        service.engine.load("over-input.wav", FIXTURE)
+    monkeypatch.setattr(browser, "MAX_TOTAL_INPUT_BYTES", FIXTURE.stat().st_size * 9)
     monkeypatch.setattr(browser, "MAX_TOTAL_DECODED_BYTES", 7 * 8000 * 2 * 4)
     with pytest.raises(ValueError, match="decoded audio"):
-        service.engine.load("over-decoded.wav", payload)
+        service.engine.load("over-decoded.wav", FIXTURE)
     monkeypatch.setattr(browser, "MAX_TOTAL_DECODED_BYTES", 9 * 8000 * 2 * 4)
     monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", 1)
     with pytest.raises(ValueError, match="memory budget"):
-        service.engine.load("over-working.wav", payload)
+        service.engine.load("over-working.wav", FIXTURE)
     assert len(service.engine._files) == 7
     assert service.engine.get_file("/sources/source-1.wav").frame.n_samples == 8000
 
@@ -150,8 +149,8 @@ def test_export_plan_is_bounded_and_releases_only_recomputable_detail(monkeypatc
 
     service = create_service()
     monkeypatch.setattr(browser, "service", service)
-    service.engine.load("first.wav", FIXTURE.read_bytes())
-    service.engine.load("second.wav", FIXTURE.with_name("changing-stereo.wav").read_bytes())
+    service.engine.load("first.wav", FIXTURE)
+    service.engine.load("second.wav", FIXTURE.with_name("changing-stereo.wav"))
     first = service.engine.get_file("/sources/first.wav")
     service.engine.get_spectrogram(first.path, 256, 64, "hann")
     commands = [
@@ -180,7 +179,7 @@ def test_auto_stft_valid_high_rate_wav_matches_native(tmp_path) -> None:
     file_path = tmp_path / "auto-96k.wav"
     sf.write(file_path, samples, rate, subtype="PCM_16")
     browser = create_service()
-    browser.engine.load("auto-96k.wav", file_path.read_bytes())
+    browser.engine.load("auto-96k.wav", file_path)
     native = AnalysisService(AnalysisEngine())
     assert resolve_stft_params(len(samples), None) == (2048, 2134, "hann")
     browser_result = browser.track_answers("/sources/auto-96k.wav")
@@ -199,7 +198,7 @@ def test_expected_browser_input_rejection_has_no_traceback(monkeypatch, payload)
     import browser_service
 
     monkeypatch.setattr(browser_service, "service", create_service())
-    message = _input_error(browser_service.load_source("bad.wav", payload))
+    message = _input_error(browser_service.load_source("bad.wav", str(picked(payload))))
     assert message
     assert "Traceback" not in message
     assert "\n" not in message
@@ -214,7 +213,7 @@ def test_browser_unexpected_load_failure_is_not_hidden(monkeypatch) -> None:
 
     monkeypatch.setattr(browser_service, "service", create_service())
     monkeypatch.setattr(browser_service.service.engine, "load", fail)
-    reply = json.loads(browser_service.load_source("selected.wav", FIXTURE.read_bytes()))
+    reply = json.loads(browser_service.load_source("selected.wav", str(FIXTURE)))
     assert reply == {
         "error": {"code": "internal-error", "kind": "analysis-failed", "message": "unexpected internal failure"}
     }
@@ -224,9 +223,9 @@ def test_release_all_sources_lets_the_same_identity_load_again() -> None:
     import browser_service
 
     browser_service.release_all_sources()
-    assert "filePath" in json.loads(browser_service.load_source("selected.wav", FIXTURE.read_bytes()))
+    assert "filePath" in json.loads(browser_service.load_source("selected.wav", str(FIXTURE)))
     assert json.loads(browser_service.release_all_sources()) == {}
-    assert "filePath" in json.loads(browser_service.load_source("selected.wav", FIXTURE.read_bytes()))
+    assert "filePath" in json.loads(browser_service.load_source("selected.wav", str(FIXTURE)))
     browser_service.release_all_sources()
 
 
@@ -238,11 +237,11 @@ def test_browser_internal_errors_log_the_traceback(monkeypatch, capsys) -> None:
 
     monkeypatch.setattr(browser_service, "service", create_service())
     monkeypatch.setattr(browser_service.service.engine, "load", fail)
-    browser_service.load_source("selected.wav", FIXTURE.read_bytes())
+    browser_service.load_source("selected.wav", str(FIXTURE))
     assert "Traceback" in capsys.readouterr().err
 
     monkeypatch.undo()
-    _input_error(browser_service.load_source("bad.wav", b"not a wav"))
+    _input_error(browser_service.load_source("bad.wav", str(picked(b"not a wav"))))
     assert capsys.readouterr().err == "", "input errors are expected and stay quiet"
 
 
@@ -262,16 +261,16 @@ def test_browser_limits_are_published_from_the_python_constants() -> None:
     limits = browser.browser_limits()
     assert first_violation(DEFINITIONS["BrowserLimits"], limits) is None
     assert limits == {
-        "maxInputBytes": 80 * 1024 * 1024,
+        "maxInputBytes": 192 * 1024 * 1024,
         "maxChannels": 8,
         "minSampleRateHz": 1000,
         "maxSampleRateHz": 96000,
         "maxSources": 8,
-        "maxTotalInputBytes": 256 * 1024 * 1024,
+        "maxTotalInputBytes": 384 * 1024 * 1024,
         "maxExportBytes": 64 * 1024 * 1024,
     }
-    with pytest.raises(ValueError, match="up to 80 MiB"):
-        browser.create_service().engine.load("selected.wav", b"")
+    with pytest.raises(ValueError, match="up to 192 MiB"):
+        browser.create_service().engine.load("selected.wav", picked(b""))
 
 
 @pytest.mark.parametrize(("channels", "sample_bytes"), [(1, 2), (2, 2), (8, 4)])
@@ -285,26 +284,28 @@ def test_the_largest_file_loads_and_shows_its_spectrogram_on_its_own(channels: i
     payload = browser.MAX_INPUT_BYTES
     length = payload // sample_bytes // channels
     frame = length * channels * 4
-    assert engine.estimated_bytes(payload * 2 + frame * 8) <= browser.MAX_ESTIMATED_BYTES
+    assert frame <= browser.MAX_TOTAL_DECODED_BYTES
+    assert engine.estimated_bytes(frame * browser.LOAD_BYTES_PER_DECODED) <= browser.MAX_ESTIMATED_BYTES
     n_fft, hop_length, _ = resolve_stft_params(length, None)
-    # Once loaded, the payload counts as session input and the frame as retained detail.
+    # Once loaded, the frame counts as retained detail.
     stft = browser.stft_working_bytes(length, channels, n_fft, hop_length)
-    assert engine.estimated_bytes(0) + payload + frame * 2 + stft <= browser.MAX_ESTIMATED_BYTES
+    assert engine.estimated_bytes(0) + frame * 2 + stft <= browser.MAX_ESTIMATED_BYTES
 
 
 def test_a_file_that_loads_but_cannot_draw_its_spectrogram_is_refused_as_too_large(monkeypatch) -> None:
     import browser_service as browser
 
-    # #1025: a 16-bit file of eight channels at the size limit passes the decode estimate, but its default STFT does
-    # not fit; it is refused when it is opened, not drawn with "lower the overlap" the person never set.
+    # #1025: a file that passes the decode estimate, but whose default STFT does not fit, is refused when it is opened,
+    # not drawn with "lower the overlap" the person never set.
     engine = create_service().engine
-    channels, length = 8, browser.MAX_INPUT_BYTES // 2 // 8
+    channels, length = 8, browser.MAX_TOTAL_DECODED_BYTES // 4 // 8
+    decoded = engine.estimated_bytes(browser.MAX_TOTAL_DECODED_BYTES * browser.LOAD_BYTES_PER_DECODED)
+    monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", decoded)
     monkeypatch.setattr(
-        browser.wd, "inspect", lambda payload, file_type: {"frames": length, "channels": channels, "samplerate": 48000}
+        browser.wd, "inspect", lambda file, file_type: {"frames": length, "channels": channels, "samplerate": 48000}
     )
-    payload = b"\0" * browser.MAX_INPUT_BYTES
     with pytest.raises(ValueError, match="File is too large") as refused:
-        engine.load("eight.wav", payload)
+        engine.load("eight.wav", FIXTURE)
     assert not engine.is_loaded("/sources/eight.wav"), (
         "Rule: a browser file whose default spectrogram is over the memory estimate is refused when it is opened "
         "(see python-backend/browser_service.py BrowserEngine.load). Fix: keep the default-STFT check in load()."
@@ -316,45 +317,48 @@ def test_an_over_budget_file_alone_is_told_it_is_too_large(monkeypatch) -> None:
     import browser_service as browser
 
     engine = create_service().engine
+    monkeypatch.setattr(browser, "MAX_TOTAL_DECODED_BYTES", 1)
+    with pytest.raises(ValueError, match="File is too large"):
+        engine.load("selected.wav", FIXTURE)
+    monkeypatch.undo()
     monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", engine.estimated_bytes(0))
     with pytest.raises(ValueError, match="File is too large"):
-        engine.load("selected.wav", FIXTURE.read_bytes())
+        engine.load("selected.wav", FIXTURE)
     monkeypatch.undo()
-    engine.load("selected.wav", FIXTURE.read_bytes())
+    engine.load("selected.wav", FIXTURE)
     monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", engine.estimated_bytes(0))
     with pytest.raises(ValueError, match="remove another track"):
-        engine.load("other.wav", FIXTURE.read_bytes())
+        engine.load("other.wav", FIXTURE)
 
 
-def test_estimated_bytes_counts_session_inputs_and_retained_detail() -> None:
+def test_estimated_bytes_counts_retained_detail() -> None:
     import browser_service as browser
 
     engine = create_service().engine
     baseline = browser.PYODIDE_BASELINE_BYTES + browser.DISPLAY_EXPORT_RESERVE
     assert engine.estimated_bytes(0) == baseline
-    payload = FIXTURE.read_bytes()
-    engine.load("selected.wav", payload)
+    engine.load("selected.wav", FIXTURE)
     assert engine.is_loaded("/sources/selected.wav")
     assert not engine.is_loaded("/sources/other.wav")
-    assert engine.estimated_bytes(10) == baseline + len(payload) + engine.cache_bytes * 2 + 10
+    assert engine.estimated_bytes(10) == baseline + engine.cache_bytes * 2 + 10
 
 
 @pytest.mark.parametrize("source_id", ["/etc/a.wav", "a/../b.wav", "a//b.wav", "a/./b.wav"])
 def test_source_identity_rejects_paths_outside_sources(source_id: str) -> None:
     with pytest.raises(ValueError, match="Invalid source identity"):
-        create_service().engine.load(source_id, FIXTURE.read_bytes())
+        create_service().engine.load(source_id, FIXTURE)
 
 
 def test_folder_sources_keep_their_relative_path() -> None:
     service = create_service()
-    assert service.engine.load("rec/day1/A.WAV", FIXTURE.read_bytes()) == {"filePath": "/sources/rec/day1/A.WAV"}
+    assert service.engine.load("rec/day1/A.WAV", FIXTURE) == {"filePath": "/sources/rec/day1/A.WAV"}
     assert service.engine.get_file("/sources/rec/day1/A.WAV").path.name == "A.WAV"
 
 
 @pytest.mark.parametrize("source_id", ["a.txt", "a/", "a.m4a"])
 def test_load_rejects_types_wandas_cannot_read(source_id: str) -> None:
     with pytest.raises(ValueError, match="Unsupported file type"):
-        create_service().engine.load(source_id, FIXTURE.read_bytes())
+        create_service().engine.load(source_id, FIXTURE)
 
 
 def _encoded(extension: str, data: np.ndarray, rate: int) -> bytes:
@@ -392,7 +396,7 @@ def test_load_accepts_every_format_wandas_reads(extension: str) -> None:
     service = create_service()
     payload = _encoded(extension, data, rate)
 
-    path = service.engine.load(f"folder/tone{extension}", payload)["filePath"]
+    path = service.engine.load(f"folder/tone{extension}", picked(payload))["filePath"]
 
     frame = service.engine.get_file(path).frame
     assert frame.sampling_rate == rate
@@ -411,7 +415,7 @@ def test_browser_flags_clipping_only_for_sources_with_a_full_scale(
     amplitude = 1.0 if extension == ".wav" else np.sqrt(2)
     data = np.column_stack([amplitude * np.sin(2 * np.pi * 80 * time)] * 2)
     service = create_service()
-    path = service.engine.load(f"tone{extension}", _encoded(extension, data, rate))["filePath"]
+    path = service.engine.load(f"tone{extension}", picked(_encoded(extension, data, rate)))["filePath"]
 
     channels = service.analyze(path)["channels"]
 
@@ -440,7 +444,7 @@ def test_unreadable_csv_is_an_input_error_on_one_line(monkeypatch, payload, reas
 
     monkeypatch.setattr(browser_service, "service", create_service())
     data = payload if isinstance(payload, bytes) else payload.encode()
-    message = _input_error(browser_service.load_source("bad.csv", data))
+    message = _input_error(browser_service.load_source("bad.csv", str(picked(data))))
     assert reason in message
     assert "\n" not in message
     assert not browser_service.service.engine._files
@@ -456,7 +460,7 @@ def test_csv_is_bounded_before_it_is_parsed(monkeypatch) -> None:
     monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", 1)
     monkeypatch.setattr(browser.wd, "read", unexpected_read)
     with pytest.raises(ValueError, match="memory budget"):
-        service.engine.load("big.csv", b"time,x\n0,0\n")
+        service.engine.load("big.csv", picked(b"time,x\n0,0\n"))
 
 
 def test_the_page_s_newest_seconds_become_the_strip_s_answers_and_go_when_the_take_ends() -> None:
@@ -489,19 +493,18 @@ def test_a_file_read_for_one_answer_is_no_track_and_needs_no_room_among_them() -
     import browser_service as browser
 
     service = create_service()
-    payload = FIXTURE.read_bytes()
     for index in range(browser.MAX_SOURCES):
-        service.engine.load(f"track-{index}.wav", payload)
+        service.engine.load(f"track-{index}.wav", FIXTURE)
     with pytest.raises(ValueError, match="session limit"):
-        service.engine.load("one-more.wav", payload)
-    path = service.engine.load("tile.wav", payload, passing=True)["filePath"]
+        service.engine.load("one-more.wav", FIXTURE)
+    path = service.engine.load("tile.wav", FIXTURE, passing=True)["filePath"]
     answers = service.tile_answers(path)
     assert answers["image"]
     service.engine.discard(path)
     # Let go, it leaves no place behind: the tracks are still full, and a passing read may come again.
     with pytest.raises(ValueError, match="session limit"):
-        service.engine.load("one-more.wav", payload)
-    service.engine.load("tile.wav", payload, passing=True)
+        service.engine.load("one-more.wav", FIXTURE)
+    service.engine.load("tile.wav", FIXTURE, passing=True)
 
 
 def test_a_tile_s_stft_is_held_to_the_browser_budget_as_a_track_s_is(monkeypatch) -> None:
@@ -511,7 +514,7 @@ def test_a_tile_s_stft_is_held_to_the_browser_budget_as_a_track_s_is(monkeypatch
     service = create_service()
     # A picture kept already (another test's of the same fixture) is not made again.
     STORE.clear()
-    path = service.engine.load("tile.wav", FIXTURE.read_bytes(), passing=True)["filePath"]
+    path = service.engine.load("tile.wav", FIXTURE, passing=True)["filePath"]
     # The fixture is short, so the budget is lowered until no STFT of it fits beside what is loaded.
     monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", service.engine.estimated_bytes(0) + 1)
     with pytest.raises(ValueError, match="memory budget"):
@@ -530,7 +533,7 @@ def test_a_region_is_written_and_counted_in_the_form_that_keeps_its_source_s_val
     sf.write(encoded, samples, 8000, format="WAV", subtype=source_format)
     service = create_service()
     monkeypatch.setattr(browser, "service", service)
-    service.engine.load("a.wav", encoded.getvalue())
+    service.engine.load("a.wav", picked(encoded.getvalue()))
     command = {"cmd": "export-wav-loop", "filePath": "/sources/a.wav", "startNorm": 0.0, "endNorm": 1.0}
     payload = base64.b64decode(service.export_wav_loop("/sources/a.wav", start_norm=0.0, end_norm=1.0)["wavBase64"])
     assert sf.info(io.BytesIO(payload)).subtype == written, rule

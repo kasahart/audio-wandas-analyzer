@@ -77,6 +77,24 @@ export function restoredSlots(saved: readonly unknown[], listed: (filePath: stri
     return more.length + numbered.length > LARGE_BASE ? numbered : [...numbered, ...new Set(more)];
 }
 
+const slashed = (path: string): string => path.replaceAll('\\', '/');
+
+/**
+ * The slots that may come back at open: any listed one, or, where a sample set just opened as `folder`, only its own.
+ * Those of the set opened before it would show their recordings as tracks beside the new set's.
+ */
+export function slotsOfFolder(): { folder: string | null; back(kept: Readonly<Slots>): Slots } {
+    return {
+        folder: null,
+        back(kept) {
+            if (this.folder === null) return [...kept];
+            // Windows paths come with "\\" in VS Code.
+            const inside = `${slashed(this.folder)}/`;
+            return restoredSlots(kept, path => slashed(path).startsWith(inside));
+        },
+    };
+}
+
 /**
  * The tracks a change of slots shows and takes off: a file that comes into a slot is shown, one that leaves every
  * slot is taken off (once per slot it comes into or left, as the slots say it).
