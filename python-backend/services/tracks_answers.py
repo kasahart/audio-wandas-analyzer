@@ -33,6 +33,7 @@ from frames.level_identity import LevelIdentity, level_identity
 from frames.level_spread import LevelSpread
 from frames.stage_view import floored_db
 from services.answer_store import EXTENTS, STORE
+from services.file_samples import FileSamples
 
 if TYPE_CHECKING:
     from typing_extensions import NotRequired
@@ -76,7 +77,8 @@ class SignalData:
     (calibrated where the profile says so). Sample ``n`` is ``start + n / rate`` seconds into the recording."""
 
     rate: float
-    values: np.ndarray
+    #: Every sample, or a long recording's outline and the way to its file (services/file_samples.py).
+    values: np.ndarray | FileSamples
     identity: LevelIdentity
     #: The unit the samples are in ("" where it has none, "Pa" once calibrated).
     unit: str
@@ -87,16 +89,22 @@ class SignalData:
 
     @property
     def size(self) -> int:
-        """The bytes of its arrays, wherever they are."""
-        return int(self.values.nbytes)
+        """The bytes of its samples, wherever they are."""
+        return int(self.values.size) * int(self.values.dtype.itemsize)
 
     @property
     def nbytes(self) -> int:
         """What it takes of memory."""
-        return 0 if self.on_disk else self.size
+        return 0 if self.on_disk else int(self.values.nbytes)
 
     def to_disk(self, hold: Hold) -> SignalData | None:
-        return _on_disk(self, hold)
+        if not isinstance(self.values, FileSamples):
+            return _on_disk(self, hold)
+        outline = self.values.outline
+        held = hold(outline.view(np.uint8))
+        if held is None:
+            return None
+        return replace(self, values=self.values.with_outline(held.view(outline.dtype)), on_disk=True)
 
 
 @dataclass(frozen=True)
@@ -159,7 +167,7 @@ _OnDisk = TypeVar("_OnDisk", SignalData, ImageData)
 
 def _on_disk(data: _OnDisk, hold: Hold) -> _OnDisk | None:
     """``data`` with its values where ``hold`` keeps them (services/disk_arrays.py); None where it has no room."""
-    held = hold(data.values)
+    held = hold(cast(np.ndarray, data.values))
     return None if held is None else replace(data, values=held, on_disk=True)
 
 
@@ -435,6 +443,16 @@ def kept(key: str) -> bool:
     return STORE.has(key)
 
 
+def signal_kept(key: str) -> bool:
+    """Whether the store holds a channel's samples under ``key`` and can still answer them: those left in a file that
+    has been written or let go since are dropped here, to be made again."""
+    held = STORE.get(key)
+    if isinstance(held, SignalData) and isinstance(held.values, FileSamples) and held.values.recording.changed():
+        STORE.drop(key)
+        return False
+    return held is not None
+
+
 # --- A recording's extents: what the rows' linked scales count (Link scales) ---------------------------------------
 #
 # A row's lane shares its automatic scale with the other rows by naming their answers (the spec's ``scaleWith``), and
@@ -518,7 +536,7 @@ def keep_track_image_extent(
 
 
 def keep_track_signal(
-    key: str, rate: float, values: np.ndarray, identity: LevelIdentity, unit: str, start: float = 0.0
+    key: str, rate: float, values: np.ndarray | FileSamples, identity: LevelIdentity, unit: str, start: float = 0.0
 ) -> bool:
     return _keep(key, SignalData(rate=rate, values=values, identity=identity, unit=unit, start=start))
 

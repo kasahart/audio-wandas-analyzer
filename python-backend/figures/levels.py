@@ -6,6 +6,7 @@ rules cannot drift apart. The value is frames/analysis_spec.py's (the answers' e
 too, services/tracks_answers.py).
 """
 
+from frames.analysis_spec import SAMPLE_BLOCK as SAMPLE_BLOCK
 from frames.analysis_spec import SILENT_DB as SILENT_DB
 
 #: The lowest level there is (wandas' silence is −240 dB re 1; −300 dB stands in for NaN and −inf only): an averaged

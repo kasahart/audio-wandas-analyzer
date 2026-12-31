@@ -13,6 +13,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **Changed**
 
 - Browser version: **longer recordings open.** A file may be up to 192 MiB instead of 80 MiB: about 17 minutes of 16-bit 48 kHz stereo, before about 7. The files compared may be 384 MiB in total instead of 256 MiB. A file is read where it is and no longer copied into the page's memory first (#1470).
+- **Long recordings take far less memory**, in VS Code and in the browser version: a long WAV, AIFF or FLAC stays in its file, only an outline of its waveform is kept, and what is zoomed into, read or played is read from the file, with the same values. CSV, MP3 and OGG are kept in memory whole, as before (#1472).
 
 **Fixed**
 

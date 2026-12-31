@@ -529,6 +529,39 @@ const server = http.createServer((req,res) => {
             worker.postMessage({cmd:'load',requestId:'changed',sourceId:'changing.wav',file:input.files[0]}); input.remove();
         }));
         assert.match(refusal??'',/^NotReadableError:/,'a file written after it was picked (browser/audio.worker.js placeFile)');
+        // A long recording stays in its file (browser/audio.worker.js placedFiles): its end is the file's own samples, a
+        // file written after it was loaded is refused at the next answer, and the source let go takes its file with it.
+        const longPath=path.join(root,'test-results/long.wav'), longCount=9_000_000;
+        const longSamples=new Int16Array(longCount).map((_,at)=>(at*7919)%40009-20004);
+        const longHeader=Buffer.alloc(44); longHeader.write('RIFF',0); longHeader.writeUInt32LE(36+longCount*2,4); longHeader.write('WAVEfmt ',8);
+        longHeader.writeUInt32LE(16,16); longHeader.writeUInt16LE(1,20); longHeader.writeUInt16LE(1,22); longHeader.writeUInt32LE(48000,24);
+        longHeader.writeUInt32LE(96000,28); longHeader.writeUInt16LE(2,32); longHeader.writeUInt16LE(16,34); longHeader.write('data',36); longHeader.writeUInt32LE(longCount*2,40);
+        fs.writeFileSync(longPath,Buffer.concat([longHeader,Buffer.from(longSamples.buffer)]));
+        await page.evaluate(()=>{const input=document.createElement('input');input.type='file';input.id='long';document.body.append(input);});
+        await page.setInputFiles('#long',longPath);
+        await page.evaluate(()=>{
+            const worker=window.__longWorker=new Worker('./audio.worker.js',{type:'module'}), waiting=new Map(); let asked=0;
+            worker.onmessage=({data})=>waiting.get(data.requestId)?.(data);
+            window.__askLong=command=>new Promise(resolve=>{const requestId=String(++asked);waiting.set(requestId,resolve);worker.postMessage({...command,requestId});});
+            window.__loadLong=()=>window.__askLong({cmd:'load',sourceId:'long.wav',file:document.getElementById('long').files[0]});
+        });
+        const askLong=command=>page.evaluate(asked=>window.__askLong(asked),command);
+        const longFile='/sources/long.wav', longEnd={cmd:'export-wav-loop',filePath:longFile,startNorm:1-1000/longCount,endNorm:1};
+        const endsAsItsFile=async()=>{
+            const wav=Buffer.from((await askLong(longEnd)).result.wavBase64,'base64');
+            assert.deepEqual(wav.subarray(-2000),Buffer.from(longSamples.buffer).subarray(-2000),'the last samples of a long recording, read from its file');
+        };
+        assert.deepEqual((await page.evaluate(()=>window.__loadLong())).result,{filePath:longFile});
+        await endsAsItsFile();
+        assert.equal((await askLong({cmd:'track-answers',filePath:longFile,scale:'log'})).result.channels.length,1);
+        await askLong({cmd:'unload',filePath:longFile});
+        assert.ok((await askLong(longEnd)).error,'a source let go answers no more');
+        await page.evaluate(()=>window.__loadLong());
+        await endsAsItsFile();
+        fs.appendFileSync(longPath,Buffer.alloc(2));
+        assert.match((await askLong({...longEnd,startNorm:0,endNorm:.1})).error?.message??'',/^NotReadableError:/,'a long recording written after it was loaded');
+        await page.evaluate(()=>{window.__longWorker.terminate();document.getElementById('long').remove();});
+        fs.rmSync(longPath);
         // Playwright hands buffers over 50 MB only as files, so the oversized pick is a sparse file one byte past the limit.
         const oversized=path.join(root,'test-results/oversized.wav'); fs.mkdirSync(path.dirname(oversized),{recursive:true}); fs.writeFileSync(oversized,''); fs.truncateSync(oversized,192*1024*1024+1);
         await picker.setInputFiles(oversized);

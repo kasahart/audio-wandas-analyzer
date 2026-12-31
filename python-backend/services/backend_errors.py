@@ -62,6 +62,10 @@ class StaleSourceError(InputError):
     code = STALE_SOURCE
 
 
+class ChangedWhileReadError(StaleSourceError):
+    """A recording read from its file in parts was written meanwhile: the answer would be of two versions of it."""
+
+
 class AnalysisSettingsError(InputError):
     """The analysis settings do not fit this file, e.g. an STFT window longer than the audio."""
 

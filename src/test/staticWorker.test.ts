@@ -113,6 +113,8 @@ test('a file is handed to the Worker as it is, and a read the browser refused sa
     for (const name of ['NotReadableError', 'NotFoundError']) {
         FakeWorker.answer = () => ({ error: { code: 'input-error', kind: 'invalid-input', message: `${name}: due to permission problems` } });
         await assert.rejects(audio.load('a.wav', file), /^Error: changed$/);
+        // A long recording is read from its file at each answer, so any of them can be refused.
+        await assert.rejects(audio.request({ cmd: 'analyze', filePath: '/sources/a.wav' }), /^Error: changed$/);
     }
     FakeWorker.answer = () => ({ error: { code: 'input-error', kind: 'invalid-input', message: 'Unable to read audio' } });
     await assert.rejects(audio.load('a.wav', file), /Unable to read audio/);
