@@ -48,7 +48,7 @@ spectrum = RecipePlan.load("my-analysis.recipe.json").apply(wd.read("fan-09.wav"
 - **同じ機械や場所を、何か月も追う**（VS Code 版）：日時の付いた録音のフォルダから、レベルと 1/3 オクターブ帯域の移り変わりを描きます。
 - **入力と応答を測る**：チャンネルや録音のあいだの伝達関数とコヒーレンス。
 - **実際の単位で読む**（VS Code 版）：Pa、m/s²、V に校正し、dB SPL などで表示します。
-- **プログラムやほかの人の指摘を確かめる**：指摘ごとに比較が開き、採用するかどうかの判断を残せます。
+- **プログラムやほかの人の指摘を確かめる**：指摘ごとに比較が開き、採用するかどうかの判断を残せます（[書き方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md#プログラムや同僚の指摘を-1-件ずつ見る)）。
 - **結果を渡す**：図、数値、条件、手順を 1 つのフォルダにまとめて書き出します。
 
 操作ごとの説明は [使い方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/user-guide.ja.md) にあります。

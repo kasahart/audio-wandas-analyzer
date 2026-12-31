@@ -48,7 +48,7 @@ spectrum = RecipePlan.load("my-analysis.recipe.json").apply(wd.read("fan-09.wav"
 - **Follow one machine or place over months** (VS Code): its levels and 1/3-octave bands, drawn from a folder of dated recordings.
 - **Measure input and response:** transfer function and coherence between channels or recordings.
 - **Read real units** (VS Code): calibrate to Pa, m/s² or V and get dB SPL.
-- **Check what a program or a colleague noticed:** each finding opens the comparison it is about, and you record whether you agree.
+- **Check what a program or a colleague noticed:** each finding opens the comparison it is about, and you record whether you agree ([how to write them](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#look-at-the-findings-of-a-program-or-a-colleague)).
 - **Hand over the result:** the figure, the values, the conditions and the steps in one folder.
 
 How each control works: [User guide](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/user-guide.md).
