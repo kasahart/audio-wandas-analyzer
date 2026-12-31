@@ -46,7 +46,7 @@ function staticWorkerInit(detail: 'spectrogram' | 'none' = 'spectrogram'): strin
                     : command.cmd === 'live' ? { fromSeconds: command.startFrame / command.rate, toSeconds: command.startFrame / command.rate + command.bytes.byteLength / 4 / command.channels / command.rate,
                         windowSeconds: 10, channels: Array.from({ length: command.channels }, (_, index) => ({ signal: 'live-signal-' + index, image: 'live-image-' + index })) }
                     // A row's answers (the keys its Figure is drawn from): with detail 'none', a valid answer with no channel.
-                    : command.cmd === 'track-answers' && ${detail === 'none'} ? { filePath: command.filePath, channels: [], sampleRateHz: 16000, durationSeconds: 2, windowSize: 1024, hopSize: 256, windowed: false, calibrationSignature: '', analysisRevision: 1, sourceVersion: command.sourceVersion ?? '', stftSignature: '' }
+                    : command.cmd === 'track-answers' && ${detail === 'none'} ? { filePath: command.filePath, channels: [], sampleRateHz: 16000, durationSeconds: 2, windowSize: 1024, hopSize: 256, windowed: false, calibrationSignature: '', analysisRevision: command.analysisRevision ?? 0, sourceVersion: command.sourceVersion ?? '', stftSignature: '' }
                     : command.cmd === 'scan' ? { ok: true, input: { id: 'i', fs: 16000, channels: [0], durationS: 2, unit: 'FS', ref: 1, levelReferenceLabel: 'dBFS', calibrationStatus: 'uncalibrated', fullScale: true },
                         stage: { frame: 'NOctFrame', kind: 'bar', xs: [25], values: [-40] }, specVersion: 1, wandasVersion: '0.9.0', elapsedMs: 1 }
                     : { ...fixtures.find(entry => entry.command === command.cmd)?.response, filePath: command.filePath,

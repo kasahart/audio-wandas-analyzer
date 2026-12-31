@@ -60,6 +60,19 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.24);
         }
         .tb-menu-popover .tb-btn { width: 100%; text-align: left; }
+        .tb-menu[hidden] { display: none; }
+        /* The comparisons kept under a name: each its name over what it is of, with its two buttons beside it. */
+        #kept-menu > .tb-menu-popover { width: min(420px, 90vw); max-width: none; box-sizing: border-box; }
+        .kept-row { display: flex; align-items: center; gap: 4px; }
+        .tb-menu-popover .kept-row > .tb-btn:not(.kept-go) { width: auto; flex: none; text-align: center; }
+        .tb-menu-popover .kept-go { flex: 1; width: auto; min-width: 0; display: flex; flex-direction: column; align-items: stretch; }
+        .kept-title, .kept-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .kept-title { font-weight: 600; }
+        .kept-what { color: var(--muted); }
+        .kept-what.is-missing { color: var(--warn-text, var(--text)); white-space: normal; overflow-wrap: anywhere; }
+        .kept-go[aria-disabled="true"] > .kept-title { opacity: 0.6; }
+        .kept-name { flex: 1; min-width: 0; box-sizing: border-box; height: 28px; padding: 0 8px; border: 1px solid var(--ctl-line); border-radius: 3px; background: var(--surface); color: var(--text); font: 12px var(--font-ui); }
+        .kept-new { padding-top: 8px; border-top: 1px solid var(--line); }
         #cursor-display { font-size: 12px; font-family: var(--font-mono); color: var(--muted); min-width: 80px; }
         /* The plots' readout (R7) keeps its room in the toolbar whether shown or not (hidden only from sight), so a hover
            never wraps the toolbar and moves the plots under the pointer: the toolbar wraps by its basis, never by its

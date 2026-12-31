@@ -115,6 +115,7 @@ import { createTrendPanel, type TrendPanel } from './trend/trendPanel';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
 import { createPageSampleOpening, type PageSampleOpening } from './common/pageSampleOpening';
+import { createKeptComparisons } from './compare/keptComparisons';
 import { createPageFindings } from './findings/pageFindings';
 import type { ComparisonBootstrap, PersistedWebviewState, TrackId } from './common/types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
@@ -675,11 +676,17 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     const findings = createPageFindings({ document, strings: STR, messaging, tracks, comparison, steps, saving, status: taskStatus, compareShown: () => compareView.shown(), entryScreen: () => entryScreen, stageMode: () => stageMode, takeOff: filePaths => trackActions.setShown(filePaths, false), redraw: scheduleRender });
     findings.mount();
+    const keptComparisons = createKeptComparisons({
+        document, strings: STR, comparison, steps, band: listenBand, selection, tracks, actions: trackActions,
+        entry: () => entryScreen, stage: () => stageMode, status: taskStatus,
+        arrangement: { now: () => arrangements.now(), goTo: stop => arrangements.goTo(stop as ArrangeStop) },
+    });
+    const removeKeptKeys = keptComparisons.attach();
     const entryScreen = createEntryScreen({
         // Not in the Web version, which has no trend view: the table then never works its narrowing out.
         setListWidth: width => { const sidebar = document.getElementById('selection-sidebar'); if (sidebar) sidebar.style.width = `${width}px`; },
         ...(browserHost ? {} : { narrowedChanged: () => trendPanel?.narrowedChanged() }),
-        painted: () => { tilePanel?.rowsChanged(); chosenRecording.followTable(); arrangementSeen(); bottom.controls?.sync(); }, tileColumns: () => tilePanel?.columns() ?? null,
+        painted: () => { keptComparisons.sync(); tilePanel?.rowsChanged(); chosenRecording.followTable(); arrangementSeen(); bottom.controls?.sync(); }, tileColumns: () => tilePanel?.columns() ?? null,
         // The table's small pictures: in the Web version too, whose Worker takes them behind all other work (staticHost.ts tileEntryFile), so that a comparison waits for one picture at most.
         thumbs: (...args: Parameters<TilePanel['thumbs']>) => tilePanel?.thumbs(...args),
         ...(browserHost ? { distributionDots: true } : { pictureTouched: (row: ThumbRow) => (layout.touchPlays ? tilePanel?.playPicture(row) : undefined) }), tileGrouped: () => tilePanel?.grouped() ?? false, tileBeside: (key: string, step: -1 | 1) => tilePanel?.beside(key, step) ?? null, closeTileLarge: () => tilePanel?.closeLarge() ?? false,
@@ -857,6 +864,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     stageMode = createTrackStageMode({
         document,
         window,
+        beside: keptComparisons.beside,
         comparedChanged: line => chosenRecording.choose(fileOfKey(line), 'compare', line),
         lengthOf: filePath => { const own = tracks.ofFile(filePath)?.result; return own && !own.error ? { seconds: own.durationSeconds, rate: own.sampleRateHz } : undefined; },
         offsets: tracks.offsets,
@@ -1045,7 +1053,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // shown: their disposers (the clean-up promise of attachPlotInteraction and keyRouter) are held here.
         let releasePage = (): void => undefined;
         const holdForPage = (dispose: () => void): void => { const before = releasePage; releasePage = () => { before(); dispose(); }; };
-        holdForPage(() => { arrange.ahead?.dispose(); arrange.travel?.dispose(); arrange.switcher?.dispose(); });
+        holdForPage(() => { arrange.ahead?.dispose(); arrange.travel?.dispose(); arrange.switcher?.dispose(); removeKeptKeys(); });
         holdForPage(() => bottom.controls?.dispose());
         if (isSelectionMode) {
             sources.attach();
@@ -1323,7 +1331,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             regionInView.keepTimes(false);
             cursorPlace.showNow();
         },
-        updated() { entryScreen.tracksChanged(); scheduleRender(); cursorAnswers.schedule('immediate'); testBridge.publishAfterFrame(); },
+        updated() { keptComparisons.settle(); entryScreen.tracksChanged(); scheduleRender(); cursorAnswers.schedule('immediate'); testBridge.publishAfterFrame(); },
     });
     messaging.onMessage(function (msg) {
         if (!msg) {
@@ -1338,7 +1346,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (msg.type === 'directory-selection') {
             // Another folder (or the list cleared): an opening still on its way, and its note, were for the one before.
             sampleOpening.close();
-            if (msg.entry || !msg.filePaths.length) findings.opened(msg.rootPath);
+            if (msg.entry || !msg.filePaths.length) { findings.opened(msg.rootPath); keptComparisons.opened(); }
             hostResults.listed(msg.filePaths, msg.rootLabel ?? msg.rootPath, !!msg.entry);
             // A folder opens on the entry table; files listed beside it (added, dropped) join its "added files" group.
             if (msg.entry && msg.filePaths.length) entryScreen.open(msg.filePaths, msg.rootPath, false, msg.csv);

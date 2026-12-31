@@ -34,11 +34,14 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
 - 解析結果はどの holder も `createLatestAnswers` に置く (docs/plot-layers.md)。native の folder cache (`panelSession.ts`) は
   選択解除では残し、作った条件 (STFT とディスク上の版) か校正 revision の不一致、別 folder、detach、dispose で手放す。Web (`staticHost.ts`) は `OpenSources` が
   所有する source の drop/clear 時に、その解析結果と Blob を解放する。Worker unload/terminate、許可パス、native 取消は adapter の責務。
-- `AnalysisContextPolicy.current/discardStale` は native の校正 store を注入する。
+- `AnalysisContextPolicy.current/discardStale` は校正 store を注入する（両 host）。
   lazy request の明示 revision（0 を含む）は表示済み context として優先する。analyze は現 store の
   context を使い、一致した stale profile の破棄後だけ1回再試行する。取消 token は初回と再試行で共通。
-  Web は policy なしで入力 context を使う。校正 UI/persistence を Web に追加したことにはならない。
-  校正 store（revision・変更 listener・書込み順序）は activate（`bootstrap.ts`）が1つ作り、backend の policy、
+  校正の決まり（revision・変更 listener・書込み順序・聞く順番、まとめて校正）は `src/shared/calibration/` の 1 か所で、
+  host が渡すのは保存先、録音の名前（`fileKey`）、質問の出し方（`CalibrationDialogs`）だけ。Web は `staticCalibration.ts`：
+  localStorage に、録音の名前・サイズ・更新日時を鍵にして保存し、質問はページ内の `staticDialogs.ts` で出す。
+  計算は native と同じ Python（`calibration_profile.py`、`calibration_survey.py`）が行う。
+  native の校正 store は activate（`bootstrap.ts`）が1つ作り、backend の policy、
   `PanelController`、校正コマンドへ渡す。トラックの校正ボタン（`configure-calibration`）も `parsePanelMessage` を
   通り、`PanelController` の port が表示中の結果で store を呼ぶ。校正コマンドは表示 hook で前面の Panel を追うだけで、
   Panel に別の message listener を登録せず、prototype や show メソッドも書き換えない。
@@ -60,7 +63,8 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   workspaceState と localStorage、校正の realpath と永続化、保存ダイアログと Blob/ZIP は adapter に残す。
 - Python の `command_dispatch.py` は検証と service 呼出しだけを持つ。
   `backend_server.py` は native 起動・heartbeat・NDJSON、`browser_service.py` は
-  virtual source と Web 上限を担当する。Web 配布物には native transport を含めない。
+  virtual source と Web 上限を担当する。Web の Worker は選んだファイルを複製せず、`browser/audio.worker.js` の
+  `placeFile` が Python のファイルとして見せて、wandas が読む所だけをブラウザーから取り出す。Web 配布物には native transport を含めない。
 
 - Recipe は wandas の `RecipePlan` JSON（`*.recipe.json`）。比較台の手順バーのレシピメニュー（▾）の最後の項目「レシピを開く…」は Webview 内で
   ファイルを読み、`src/shared/recipe/recipeOpen.ts` が手順バーの一本の手順にする（入力 1 つはそのまま、
@@ -100,7 +104,6 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   Web は `browserCapture.ts` がページの持つ録音の直近 12 秒を Worker へ送り（`cmd: 'live'`、録音の終わりに
   `live-end`）、Worker の `browser_service.keep_live_json` が同じ `live_answers.keep_live` を呼ぶ。録音そのものはページだけが持つ。
 
-校正設定 UI、フォルダ選択、codec の Web 対応範囲は増やしていない。
 新しい共通処理は両 host が実際に参照する。host 名による分岐で共通ファイルを膨らませない。
 
 ### 共有率の測り方と目標
@@ -283,6 +286,8 @@ flowchart LR
 
 入口の表でスロット（0 が基準、1–3 が比較）に入れた録音が Tracks になり、Enter で比較台が開きます。フォルダを開き直して戻ってきたスロットの録音も、同じく Tracks になります（`entryRuntime.ts` の `showSlotted`。多くて 4 ファイル）。比較台は、手順バーで選んだ手順の絵を録音ごとに取り寄せ（`compare-scan`。scan は「Recipe の 1 つの手順を 1 つのファイルにかける」だけ）、重ねて描きます。重ね描き、基準の群の中央値、Δ は図のサービス（[python-backend/figures/](../python-backend/figures/)）が 1 枚の絵として作り、画面はそれを描くだけです。基準はスロット 0 の録音、無ければ比較中の録音と同じ群の録音です（`entryBase.ts`）。スロットには条件（録音の組）も入ります。スロットが持つのは条件のキー（群の分け方と名前。`src/shared/dataset/conditions.ts`）だけで、どの録音かは、そのつど表の絞り込みから引きます（`entryLines.ts`）。条件の録音は Tracks にはならず、比較台が 1 本ずつ `compare-scan` を頼み、平均は図のサービスが作ります（`comparedSets.ts`）。30 本を超える基準の群は、ボタンを押すまで解析しません。トラックに時間オフセットがあれば、`compare-scan` にその秒を付け（`placedSpec`）、scan が共通の時間軸の上の絵を返します（[display-rules.md](display-rules.md) の R6）。どの図がどの経路で描かれているかは [figure-list.md](figure-list.md) にあります。
 
+名前を付けて残した比べ方（上の行の「比べ方」）は、フォルダごとのセッションに入ります（`entrySession.ts` の `kept`）。役割、基準、群の分け方は `runtime/entry/entryKept.ts`、メニューと、区間・帯・時間のずれ・手順を戻すのは `runtime/compare/keptComparisons.ts` が持ちます。戻すのは手順バーの履歴の 1 回分で、↶ と ↷ は役割や帯も一緒に動かします。録音が足りないときは何も変えません（[design-spec.md](design-spec.md) の D20）。
+
 ### 7.4 手順バー（PR 5）
 
 対象: [src/webview/runtime/steps/stepBar.ts](../src/webview/runtime/steps/stepBar.ts) / [src/shared/recipe/recipeSteps.ts](../src/shared/recipe/recipeSteps.ts)
@@ -422,7 +427,8 @@ src/
     targetDiscovery.ts      対象ファイル／ディレクトリの選択とツリー構築
     exportFlows.ts          WAV / PNG / CSV の書き出し
     soundFiles.ts           Python が作る音（帯域の再生、WAV の書き出し）の一時ファイル。長い音は base64 の 1 行では Node が読めない
-    calibrationStore.ts     CalibrationStore: 校正プロファイルの保存・revision・変更通知
+    calibrationStore.ts     CalibrationStore: 校正プロファイルを workspaceState に保存（決まりは shared/calibration/）
+    calibrationDialogs.ts   校正の質問を VS Code の QuickPick・入力欄・通知で出す
     calibrationPanelRuntime.ts CalibrationPanels: 前面パネルへの校正コマンド（configureCalibration）
     folderStore.ts          フォルダ単位のスキャン索引・セッションの保存
     pythonEnvironment.ts    Python 実行環境の検出と依存パッケージの確認
@@ -432,6 +438,10 @@ src/
   shared/
     analysis/
       analysisTypes.ts      共有型定義
+    calibration/
+      calibrationStore.ts   CalibrationProfileStore: 校正プロファイル・revision・変更通知・入力の質問（両 host 共通）
+      calibrateAll.ts       まとめて校正
+      calibrationDialogs.ts CalibrationDialogs: 質問の出し方として host が渡すもの
     utils/
       audioTarget.ts        Webview メッセージ判定・音声拡張子判定
       directorySelection.ts ディレクトリ選択の純粋関数

@@ -391,9 +391,9 @@ def test_scan_keeps_only_frames_that_were_already_open(tmp_path: Path) -> None:
 
 def test_browser_scan_names_sources_by_content_and_keeps_them(tmp_path: Path) -> None:
     service = create_service()
-    payload = (Path(_write(tmp_path / "tone.wav", [_sine(1000, 0.5)]))).read_bytes()
-    service.engine.load("a/tone.wav", payload)
-    service.engine.load("b/tone.wav", payload)
+    recording = Path(_write(tmp_path / "tone.wav", [_sine(1000, 0.5)]))
+    service.engine.load("a/tone.wav", recording)
+    service.engine.load("b/tone.wav", recording)
 
     first = _scan(service, "/sources/a/tone.wav")
     second = _scan(service, "/sources/b/tone.wav")

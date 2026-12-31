@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { backendRequired, testPython } from '../helpers/python';
 import type { AppliedCalibration } from '../../shared/analysis/calibrationModel';
 import { buildUiSmokeEntryHtml } from './buildHtml';
@@ -199,3 +199,24 @@ export async function openStepsView(page: Page, files: ScannedFile[], view: Reco
     }, { scan, view, files });
     return first;
 }
+
+/** Each name as it is seen: the characters inside its boxes, before the ellipsis of a box that is cut. */
+export const charactersSeen = (names: Locator): Promise<string[]> => names.evaluateAll(names => names.map(name => {
+    const pen = document.createElement('canvas').getContext('2d')!;
+    const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
+    let said = '';
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        const box = text.parentElement!.closest('span')!, inside = box.getBoundingClientRect(), whole = name.getBoundingClientRect(), style = getComputedStyle(box);
+        pen.font = style.font;
+        const ellipsis = box.scrollWidth > box.clientWidth ? pen.measureText('…').width : 0, atStart = style.direction === 'rtl';
+        const left = Math.max(inside.left + (atStart ? ellipsis : 0), whole.left), right = Math.min(inside.right - (atStart ? 0 : ellipsis), whole.right);
+        const range = document.createRange();
+        said += [...text.textContent!].map((character, at) => {
+            range.setStart(text, at);
+            range.setEnd(text, at + 1);
+            const { left: from, right: to } = range.getBoundingClientRect();
+            return from >= left - 0.5 && to <= right + 0.5 ? character : '';
+        }).join('');
+    }
+    return said;
+}));

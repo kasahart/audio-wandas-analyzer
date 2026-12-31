@@ -2,11 +2,11 @@
 
 **English** | [日本語](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.ja.md)
 
-**Two recordings sound different. Where, and by how much?**
+**Where do two recordings differ, and by how much? Hear it in your browser, and hand over the answer with its evidence.**
 
-Open a folder of sound or vibration recordings and see them all as pictures. Pick the one that catches your eye and compare it with your base: WaveGaze names the frequency where they differ most, gives the difference in dB, and plays you just that band of each.
+For anyone who compares recordings and has to explain the difference to someone else. Open a folder of sound or vibration recordings and see them all as pictures. Pick the one that catches your eye and compare it with your base: WaveGaze names the frequency where they differ most, gives the difference in dB, and plays you just that band of each. Then export the figure, the values and the conditions together.
 
-**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)** with the built-in samples. Free, nothing to install, and your audio never leaves your device. For long recordings and calibrated levels there is the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
+**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)** with the built-in samples. Free, nothing to install, and your audio never leaves your device. For long or many recordings there is the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
 ![The Inspection sample's twelve fans as spectrogram tiles on one color scale, with fan-09's ticks and fan-04's whine in sight; a press on fan-09's tile plays it and takes it into the comparison with the base, fan-01; Compare, in the row of buttons at the top, says above the figures that the largest difference is 25.8 dB at 3.5 kHz; the two spectrograms, laid over each other, keep the color of the band near 3.5 kHz where they differ](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
 
@@ -28,13 +28,19 @@ Recorded each design, setting or day several times? Group the recordings by fold
 
 *The sample **Design variants**: B was made 6 dB lower than A around 500 Hz, and the rest the same.*
 
-### Build the analysis by hand, then run it in Python
+### Hand over the difference with its evidence
+
+**Export this result** makes one folder. Its first page has the largest difference, the figure, the recordings compared, the region, the steps, and whether the levels were calibrated. It opens in any browser, so whoever receives it does not need WaveGaze. A CSV with every value of the figure's lines and a file of the conditions for a script or an AI agent are in it too. The recordings themselves are not.
+
+![The first page of an exported folder, headed Largest Δ at 3.5 kHz: fan-09.wav is 25.8 dB higher than fan-01.wav; below it a note that the recordings are not calibrated, the figure of the average spectra, a table of the recordings compared, and the region, steps and calibration](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-report.png)
+
+### Carry the steps on in Python
 
 Add a filter, drag its curve on the spectrum, and every recording is computed again. Each step stays in view, and you can look at the result of any of them.
 
 ![Step bar: Input → Average spectrum; ＋ adds a high-pass filter before the spectrum; from its settings, its curve is laid over the spectrum and dragged from 20 Hz to 2 kHz, and the average spectrum is computed again; pressing the filter's step shows the filtered waveforms of the recordings, with fan-09's ticks standing out](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.gif)
 
-The steps are a [wandas](https://github.com/kasahart/wandas) method chain. Save them as a recipe and the same steps run without WaveGaze, in a notebook or over a whole folder of files:
+All the computing is done by [wandas](https://github.com/kasahart/wandas), a Python library. Save the steps you settled on as a recipe and the same steps run without WaveGaze, in a notebook or over a whole folder of files:
 
 ```python
 import wandas as wd
@@ -47,9 +53,8 @@ spectrum = RecipePlan.load("my-analysis.recipe.json").apply(wd.read("fan-09.wav"
 
 - **Follow one machine or place over months** (VS Code): its levels and 1/3-octave bands, drawn from a folder of dated recordings.
 - **Measure input and response:** transfer function and coherence between channels or recordings.
-- **Read real units** (VS Code): calibrate to Pa, m/s² or V and get dB SPL.
+- **Read real units:** calibrate to Pa, m/s² or V and get dB SPL.
 - **Check what a program or a colleague noticed:** each finding opens the comparison it is about, and you record whether you agree ([how to write them](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#look-at-the-findings-of-a-program-or-a-colleague)).
-- **Hand over the result:** the figure, the values, the conditions and the steps in one folder.
 
 How each control works: [User guide](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/user-guide.md).
 
@@ -74,7 +79,7 @@ All of them are synthetic, so you know what was put in and can check that you fi
 | --- | --- | --- |
 | Setup | None: open the page | Python 3.11+ (3.10 also runs, without official support) |
 | Files | Short files (see [Browser limits](#browser-limits)) | Large and long files |
-| Calibration | Not available | Available |
+| Calibration | Available; kept in this browser | Available; kept with the workspace |
 | Trend over months | Not available | Available |
 | Recipes | Bundled and your own `.recipe.json`; steps that need Python packages the browser lacks do not run | Anything your Python environment can run |
 
@@ -127,9 +132,9 @@ Audio is analyzed on your device and is not uploaded. Display settings are remem
 | Limit | Browser version |
 | --- | --- |
 | Formats | WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AU, SND, CAF, W64, RF64, CSV |
-| Per file | Up to 80 MiB; tried with mono and stereo files |
+| Per file | Up to 192 MiB; tried with mono and stereo files |
 | Sample rate | 1–96 kHz |
-| Comparison | Up to 8 tracks, 256 MiB of input files and about 17 minutes of 48 kHz stereo audio in total |
+| Comparison | Up to 8 tracks, 384 MiB of input files and about 17 minutes of 48 kHz stereo audio in total |
 | WAV export | Uncalibrated audio, 16-bit PCM of a file of 16 bits or less, else 32-bit float; up to 64 MiB in total |
 <!-- browser-limits:end -->
 

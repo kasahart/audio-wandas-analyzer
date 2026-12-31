@@ -2,11 +2,11 @@
 
 [English](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.md) | **日本語**
 
-**この 2 つの音、どこが、どれだけ違う？**
+**2 つの録音の、どこがどれだけ違うか。ブラウザーで聴いて確かめ、根拠ごと渡せます。**
 
-音や振動の録音をフォルダごと開くと、全部が絵で並びます。気になる 1 本を選んで基準と重ねると、いちばん違う周波数と、その差が dB で出ます。そして、その帯だけを聴き比べられます。
+録音を比べて、違いを人に説明する人のためのツールです。音や振動の録音をフォルダごと開くと、全部が絵で並びます。気になる 1 本を選んで基準と重ねると、いちばん違う周波数と、その差が dB で出ます。その帯だけを聴き比べて納得したら、図、数値、条件をまとめて書き出せます。
 
-**[▶ ブラウザーで試す](https://kasahart.github.io/audio-wandas-analyzer/)**：サンプル付き、無料、インストール不要。音声は端末の外に出ません。長い録音や校正したレベルには、[VS Code 拡張](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer) があります。
+**[▶ ブラウザーで試す](https://kasahart.github.io/audio-wandas-analyzer/)**：サンプル付き、無料、インストール不要。音声は端末の外に出ません。録音が長いときや多いときは、[VS Code 拡張](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer) があります。
 
 ![サンプル「検査」の 12 台をスペクトログラムのタイルで同じ色の範囲に並べ、fan-09 のカチカチと fan-04 のうなりが見える → fan-09 のタイルを押すと鳴り、基準の fan-01 と比べる相手になる → 上のボタンの列で「重ねる」へ移ると、最大の差が 3.5 kHz で 25.8 dB と図の上に出る → 2 本のスペクトログラムを重ねた図では、違いのある 3.5 kHz 付近だけ色が残る](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.ja.gif)
 
@@ -28,13 +28,19 @@
 
 *サンプル **設計案**：B は、A より 500 Hz 付近を 6 dB 低く作り、ほかは同じにしてあります。*
 
-### 手で組んだ解析を、そのまま Python で動かす
+### 違いを、根拠ごと渡す
+
+**この結果を書き出す** を押すと、1 つのフォルダができます。最初のページには、最大の差、図、比べた録音、区間、手順、校正したかどうかが載ります。ふつうのブラウザーで開けるので、受け取る人に WaveGaze は要りません。図の線のすべての値の CSV と、スクリプトや AI が読める条件のファイルも入ります。録音そのものは入りません。
+
+![書き出したフォルダの最初のページ。見出しは「最大の差 3.5 kHz：fan-09.wav が fan-01.wav より 25.8 dB 高い」。その下に、未校正という注意、平均スペクトルの図、比べた録音の表、区間・手順・校正の説明が続く](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-report.ja.png)
+
+### 決めた手順を、Python で続ける
 
 フィルタを足し、スペクトルの上で曲線をドラッグすると、全部の録音が計算し直されます。手順は 1 段ずつ見えていて、どの段の結果も確かめられます。
 
 ![手順バー: 入力 → 平均スペクトル。＋ でハイパスフィルタを平均スペクトルの前に足す → 設定から、フィルタの曲線をスペクトルに重ね、20 Hz から 2 kHz までドラッグすると、平均スペクトルが計算し直される → フィルタの段を押すと、フィルタ後の波形が録音ごとに重なり、fan-09 のカチカチが見える](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.ja.gif)
 
-手順の中身は [wandas](https://github.com/kasahart/wandas) のメソッドチェーンです。レシピとして保存すれば、同じ手順が WaveGaze なしで動きます。Notebook の中でも、フォルダいっぱいのファイルにも使えます。
+計算はすべて、Python ライブラリの [wandas](https://github.com/kasahart/wandas) が行います。画面で決めた手順をレシピとして保存すれば、同じ手順が WaveGaze なしで動きます。Notebook の中でも、フォルダいっぱいのファイルにも使えます。
 
 ```python
 import wandas as wd
@@ -47,9 +53,8 @@ spectrum = RecipePlan.load("my-analysis.recipe.json").apply(wd.read("fan-09.wav"
 
 - **同じ機械や場所を、何か月も追う**（VS Code 版）：日時の付いた録音のフォルダから、レベルと 1/3 オクターブ帯域の移り変わりを描きます。
 - **入力と応答を測る**：チャンネルや録音のあいだの伝達関数とコヒーレンス。
-- **実際の単位で読む**（VS Code 版）：Pa、m/s²、V に校正し、dB SPL などで表示します。
+- **実際の単位で読む**：Pa、m/s²、V に校正し、dB SPL などで表示します。
 - **プログラムやほかの人の指摘を確かめる**：指摘ごとに比較が開き、採用するかどうかの判断を残せます（[書き方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md#プログラムや同僚の指摘を-1-件ずつ見る)）。
-- **結果を渡す**：図、数値、条件、手順を 1 つのフォルダにまとめて書き出します。
 
 操作ごとの説明は [使い方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/user-guide.ja.md) にあります。
 
@@ -74,7 +79,7 @@ spectrum = RecipePlan.load("my-analysis.recipe.json").apply(wd.read("fan-09.wav"
 | --- | --- | --- |
 | 準備 | 不要（ページを開くだけ） | Python 3.11+（3.10 でも動きますが、正式な対応ではありません） |
 | ファイル | 短いファイル（[ブラウザー版の制限](#ブラウザー版の制限)） | 大きく長いファイル |
-| 校正 | 未対応 | 対応 |
+| 校正 | 対応（このブラウザーに保存） | 対応（ワークスペースに保存） |
 | 何か月もの推移 | 未対応 | 対応 |
 | レシピ | 同梱レシピと手元の `.recipe.json`。ブラウザーにない Python パッケージを使う処理は実行できません | Python 環境で動くものすべて |
 
@@ -127,9 +132,9 @@ pip install "wandas[psychoacoustic,effects]>=0.18.0,<0.19.0" "numpy>=2.0.2" "sci
 | 制限 | ブラウザー版 |
 | --- | --- |
 | 形式 | WAV、FLAC、OGG、OGA、Opus、MP3、AIFF、AU、SND、CAF、W64、RF64、CSV |
-| 1 ファイル | 80 MiB まで（動作を確かめたのはモノラルとステレオ） |
+| 1 ファイル | 192 MiB まで（動作を確かめたのはモノラルとステレオ） |
 | サンプリング周波数 | 1–96 kHz |
-| 比較 | 最大 8 トラック、入力ファイルの合計 256 MiB・48 kHz ステレオで合計約 17 分まで |
+| 比較 | 最大 8 トラック、入力ファイルの合計 384 MiB・48 kHz ステレオで合計約 17 分まで |
 | WAV 出力 | 校正を適用しない音声（16 bit のファイルは 16 bit PCM、ほかは 32 bit float）、合計 64 MiB まで |
 <!-- browser-limits:end -->
 

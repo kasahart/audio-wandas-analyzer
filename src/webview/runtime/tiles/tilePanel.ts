@@ -30,7 +30,7 @@ import { createSharedScale } from '../common/sharedScale';
 import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tileOneLine, tilePlace, tileWindow, type TileChoice, type TileSection, type TileSize, type TileSizeName } from '../common/tileLayout';
 import { createRowThumbs, type RowThumbs, type ThumbPlace, type ThumbRow } from '../common/rowThumbs';
 import { graphemes } from '../../../shared/utils/graphemes';
-import { HEAD_LEAST, sharedEnd, tailLength } from '../common/nameTail';
+import { HEAD_LEAST, listedNames, listedParts, type ListedNames } from '../common/nameTail';
 
 /** How long the tiles' room rests at a width before their pictures are asked for at it (a window's edge dragged); until then they are stretched. */
 const RESIZE_REST_MS = 150;
@@ -906,41 +906,39 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (deps.after) resting = deps.after(ask, RESIZE_REST_MS); else ask();
     };
 
-    /** How many characters the tiles' names all end with (nameTail.ts), kept for the tiles' list as it is. */
-    let sharedOf: { tiles: readonly TileRow[]; shared: number } | null = null;
-    const sharedNow = (): number => {
-        if (sharedOf?.tiles !== tiles) sharedOf = { tiles, shared: sharedEnd(new Set(tiles.map(tile => tile.name))) };
-        return sharedOf.shared;
+    /** What the tiles' names share (nameTail.ts), kept for the tiles' list as it is. */
+    let listedLast: { tiles: readonly TileRow[]; listed: ListedNames } | null = null;
+    const listedNow = (): ListedNames => {
+        if (listedLast?.tiles !== tiles) listedLast = { tiles, listed: listedNames(tiles.map(tile => tile.name)) };
+        return listedLast.listed;
     };
-    /** The shared end the captions on screen were written with: another list (a filter) can change it under them. */
-    let captionedShared = 0;
+    /** What the captions on screen were written with: another list (a filter) can change it under them. */
+    let captionedWith = '';
     /**
      * A tile's name as the folder table writes it (#943): its head gives way to an ellipsis, its tail stays in sight
      * from where the tiles' names differ (a date), not the end every one of them has (_080000.wav).
      */
     const nameParts = (name: string): HTMLElement => {
-        const shared = sharedNow();
         const made = document.createElement('span');
         made.className = 'entry-tile-name';
         made.title = name;
-        const characters = graphemes(name);
-        const cut = characters.length - tailLength(characters, shared);
-        if (cut <= HEAD_LEAST) { made.textContent = name; return made; }
+        const { begun, head, tail } = listedParts(name, listedNow());
+        if (graphemes(begun + head).length <= HEAD_LEAST) { made.textContent = name; return made; }
         made.classList.add('is-split');
-        const head = document.createElement('span');
-        head.className = 'entry-tile-name-head';
-        head.textContent = characters.slice(0, cut).join('');
-        const tail = document.createElement('span');
-        tail.className = 'entry-tile-name-tail';
-        tail.textContent = characters.slice(cut).join('');
-        // The halves are separate boxes, which a screen reader would read with a pause inside the name: it reads the
+        // The parts are separate boxes, which a screen reader would read with a pause inside the name: it reads the
         // whole name instead (as the folder table's name does).
-        head.setAttribute('aria-hidden', 'true');
-        tail.setAttribute('aria-hidden', 'true');
+        for (const [part, text] of [['begun', begun], ['head', head], ['tail', tail]]) {
+            if (!text) continue;
+            const box = document.createElement('span');
+            box.className = `entry-tile-name-${part}`;
+            box.textContent = text;
+            box.setAttribute('aria-hidden', 'true');
+            made.append(box);
+        }
         const full = document.createElement('span');
         full.className = 'entry-nm-full';
         full.textContent = name;
-        made.append(head, tail, full);
+        made.append(full);
         return made;
     };
     /** Writes a tile's caption: the slot it is in (the table's badge), its name, that it has a memo, and its value. */
@@ -1011,8 +1009,9 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         if (following !== null) { const index = following; following = null; follow(index); }
         const { first, last } = tileWindow(box.scrollTop, box.clientHeight, tiles.length, layout);
         // Names listed together that now end alike otherwise (a filter took one off): the kept tiles' captions follow.
-        const renamed = sharedNow() !== captionedShared;
-        captionedShared = sharedNow();
+        const { shared, begun } = listedNow(), captionsWith = JSON.stringify([shared, ...begun]);
+        const renamed = captionsWith !== captionedWith;
+        captionedWith = captionsWith;
         const wanted = new Map(tiles.slice(first, last).map((row, offset) => [row.key, { row, index: first + offset }] as const));
         for (const [key, tile] of [...shown]) {
             const now = wanted.get(key);

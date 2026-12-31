@@ -94,6 +94,11 @@ export interface UiStrings {
     browserFolderOpened: string;
     browserDropNoWav: string;
     browserUnavailable: string;
+    /** A calibration is applied but could not be stored in the browser. */
+    browserCalibrationNotKept: string;
+    calibrationNotApplied: string;
+    dialogOk: string;
+    dialogDismiss: string;
 
     panelTitle: string;
     emptyAllExcluded: string;
@@ -1545,6 +1550,37 @@ export interface UiStrings {
     addMenu: string;
     hintAddMenu: string;
     hintExportMenu: string;
+    /** The comparisons kept under a name (runtime/compare/keptComparisons.ts). */
+    keptMenu: string;
+    hintKeptMenu: string;
+    keptNone: string;
+    keptKeepNow: string;
+    keptNothing: string;
+    keptKeep: string;
+    hintKeptKeep: string;
+    keptNameFirst: string;
+    keptKept: string;
+    keptBack: string;
+    keptRefused: string;
+    keptGone: string;
+    keptExcluded: string;
+    keptFewer: string;
+    keptMore: string;
+    keptOf: string;
+    keptProposed: string;
+    keptAnd: string;
+    keptOthers: string;
+    keptBand: string;
+    keptWithout: string;
+    keptUndo: string;
+    hintKeptUndo: string;
+    keptRename: string;
+    keptRenameField: string;
+    keptRenameSave: string;
+    keptRemove: string;
+    keptRemoveOf: string;
+    keptRemoved: string;
+    keptPutBack: string;
     exportOfTracks: string;
     exportOfCompare: string;
     exportOfTable: string;
@@ -1632,10 +1668,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         emptyAdd: 'Choose recordings',
         browserAbout: 'ⓘ About the browser version',
         browserAboutPrivacy: 'Audio is processed in this browser and never uploaded.',
-        browserAboutFileLimits: 'Each file: up to 80 MiB.',
-        browserAboutSessionLimits: 'Comparison: up to 8 tracks, 256 MiB of input and about 17 min of 48 kHz stereo in total.',
+        browserAboutFileLimits: 'Each file: up to 192 MiB.',
+        browserAboutSessionLimits: 'Comparison: up to 8 tracks, 384 MiB of input and about 17 min of 48 kHz stereo in total.',
         browserAboutRecipes: 'Bundled recipes run on the loaded tracks.',
-        browserAboutUnsupported: 'Not available here: WDF, calibration configuration, vscode.dev.',
+        browserAboutUnsupported: 'Not available here: WDF, the trend view, vscode.dev.',
         btnRecord: '● Record',
         hintRecord: 'Record from a microphone: when you stop, the recording joins the table\'s "Added files", is shown as a track and is downloaded as WAV',
         hintRecordSaved: 'Record from a microphone: when you stop, the recording is saved as WAV in the opened folder (or where you choose when none is open), joins the table\'s "Added files" and is shown as a track',
@@ -1700,6 +1736,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExported: 'Selected regions exported as WAV.',
         browserFolderOpened: 'Opened a folder with {count} audio or CSV files. Press a recording in the list to compare it; ＋ adds one more.',
         browserDropNoWav: 'Drop audio or CSV files to add them as tracks; use Open Folder for folders.',
+        calibrationNotApplied: 'The calibration could not be applied to the track: {error}',
+        browserCalibrationNotKept: 'The browser did not store the calibration: it lasts until this page is closed.',
+        dialogOk: 'OK',
+        dialogDismiss: 'Close',
         browserUnavailable: 'Only in the VS Code version: not available in the browser.',
 
         btnOpenAnotherFolder: 'Open another folder',
@@ -2968,6 +3008,36 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         addMenu: '＋ Add',
         hintAddMenu: 'Recordings, another folder, a CSV of values for the recordings, or a sample set',
         hintExportMenu: 'What is written out: this arrangement\'s figures and sound, and the table',
+        keptMenu: 'Saved',
+        hintKeptMenu: 'Save what is compared under a name, with its region, band and steps, and go back to it with one press',
+        keptNone: 'No comparison saved yet',
+        keptKeepNow: 'Save what is compared now as',
+        keptNothing: 'Compare a recording to save it here',
+        keptKeep: 'Save',
+        hintKeptKeep: 'Saves the recordings, the base, the region, the band and the steps under this name, for this folder',
+        keptNameFirst: 'Type a name first',
+        keptKept: 'Saved as “{name}”',
+        keptBack: 'Back to “{name}” (Ctrl+Z undoes it)',
+        keptRefused: 'Cannot go back to “{name}”, nothing was changed. {why}',
+        keptGone: 'Not listed now: {names}.',
+        keptExcluded: 'Excluded now: {names}.',
+        keptFewer: 'No longer in it: {names}.',
+        keptMore: 'New in it: {n}.',
+        keptOf: '{compared} against {base}',
+        keptProposed: '{compared} vs {base}',
+        keptAnd: ', ',
+        keptOthers: ' and {n} more',
+        keptBand: 'Band {band}',
+        keptWithout: 'without {band}',
+        keptUndo: 'Back to before “{name}”',
+        hintKeptUndo: 'Puts back what was compared before, with its region, band and steps',
+        keptRename: 'Rename',
+        keptRenameField: 'Name of “{name}”',
+        keptRenameSave: 'Save',
+        keptRemove: 'Remove it from this list; the recordings stay',
+        keptRemoveOf: 'Remove “{name}”',
+        keptRemoved: 'Removed “{name}”',
+        keptPutBack: 'Put “{name}” back',
         exportOfTracks: 'The tracks shown',
         exportOfCompare: 'This comparison',
         exportOfTable: 'The table of recordings',
@@ -3051,10 +3121,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         emptyAdd: '録音を選ぶ',
         browserAbout: 'ⓘ ブラウザー版について',
         browserAboutPrivacy: '音声はこのブラウザー内で処理され、外部には送信されません。',
-        browserAboutFileLimits: '1ファイル: 80 MiBまで',
-        browserAboutSessionLimits: '比較: 最大8トラック・入力合計256 MiB・48 kHzステレオで合計約17分まで',
+        browserAboutFileLimits: '1ファイル: 192 MiBまで',
+        browserAboutSessionLimits: '比較: 最大8トラック・入力合計384 MiB・48 kHzステレオで合計約17分まで',
         browserAboutRecipes: '同梱レシピは読み込んだトラックに対して実行できます。',
-        browserAboutUnsupported: '未対応: WDF・校正設定・vscode.dev',
+        browserAboutUnsupported: '未対応: WDF・推移・vscode.dev',
         btnRecord: '● 録音',
         hintRecord: 'マイクから録音。止めると表の「追加したファイル」に入り、すぐトラックとして表示され、WAV としてダウンロードもされる',
         hintRecordSaved: 'マイクから録音。止めると WAV として開いているフォルダ（開いていなければ選んだ場所）に保存され、表の「追加したファイル」に入り、すぐトラックとして表示される',
@@ -3119,6 +3189,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExported: '選択区間を WAV で書き出しました。',
         browserFolderOpened: '音声か CSV のファイルを{count}件含むフォルダを開きました。一覧の録音を押すと比較相手になり、＋ で足せます。',
         browserDropNoWav: 'ドロップできるのは音声ファイルとCSVです。フォルダは「フォルダを開く」から開いてください。',
+        calibrationNotApplied: '校正をトラックに適用できませんでした：{error}',
+        browserCalibrationNotKept: 'ブラウザーに校正を保存できませんでした。このページを閉じるまで有効です。',
+        dialogOk: 'OK',
+        dialogDismiss: '閉じる',
         browserUnavailable: 'VS Code 版だけの機能です（ブラウザー版では使えません）。',
 
         btnOpenAnotherFolder: '別のフォルダを開く',
@@ -4387,6 +4461,36 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         addMenu: '＋ 追加',
         hintAddMenu: '録音、別のフォルダ、録音の数値の CSV、サンプルを読み込む',
         hintExportMenu: 'この並べ方の図と音、録音の表をファイルに書き出す',
+        keptMenu: '比べ方',
+        hintKeptMenu: '比べる録音、区間、帯、手順を名前で残し、ひと押しで戻す',
+        keptNone: '残した比べ方はまだありません',
+        keptKeepNow: '今の比べ方を残す名前',
+        keptNothing: '録音を比べると、ここに残せます',
+        keptKeep: '残す',
+        hintKeptKeep: '比べる録音、基準、区間、帯、手順を、この名前でこのフォルダに残す',
+        keptNameFirst: '先に名前を入れてください',
+        keptKept: '「{name}」として残しました',
+        keptBack: '「{name}」に戻しました（Ctrl+Z で取り消し）',
+        keptRefused: '「{name}」には戻せません。何も変えていません。{why}',
+        keptGone: '今の一覧にありません: {names}。',
+        keptExcluded: '今は除外しています: {names}。',
+        keptFewer: '今は入っていない録音: {names}。',
+        keptMore: '増えた録音: {n} 本。',
+        keptOf: '{compared} と基準 {base}',
+        keptProposed: '{compared} と {base}',
+        keptAnd: '、',
+        keptOthers: ' ほか {n}',
+        keptBand: '帯 {band}',
+        keptWithout: '{band} を除く',
+        keptUndo: '「{name}」に戻す前へ',
+        hintKeptUndo: '前に比べていた録音、区間、帯、手順に戻す',
+        keptRename: '名前を変える',
+        keptRenameField: '「{name}」の名前を変える',
+        keptRenameSave: '保存',
+        keptRemove: 'この一覧から削除する。録音は消えない',
+        keptRemoveOf: '「{name}」を削除',
+        keptRemoved: '「{name}」を削除しました',
+        keptPutBack: '削除した「{name}」を戻す',
         exportOfTracks: '並べている録音',
         exportOfCompare: 'この比較',
         exportOfTable: '録音の表',

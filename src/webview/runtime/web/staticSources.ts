@@ -12,10 +12,12 @@ export interface SourceToLoad { file: File; sourceId: string }
 
 /** A picked file's bytes. The browser refuses one written, moved or deleted since with a text of its own ("permission problems"): `changed` is said instead. */
 export async function readBytes(file: Pick<Blob, 'arrayBuffer'>, changed: string): Promise<ArrayBuffer> {
-    try { return await file.arrayBuffer(); } catch (error) {
-        const { name } = error as { name?: string };
-        throw name === 'NotReadableError' || name === 'NotFoundError' ? new Error(changed) : error;
-    }
+    try { return await file.arrayBuffer(); } catch (error) { throw fileReadError(error, (error as { name?: string }).name, changed); }
+}
+
+/** What is said of a read the browser refused with the DOMException `name`: `changed` for a file that is not as it was picked, else `error`. */
+export function fileReadError(error: unknown, name: string | undefined, changed: string): unknown {
+    return name === 'NotReadableError' || name === 'NotFoundError' ? new Error(changed) : error;
 }
 
 /** The parts of a File System Access handle the folder picker walks. */

@@ -18,7 +18,7 @@ import { cutBadgeHtml } from '../common/cutBadge';
 import { withMinus } from '../../../shared/utils/numberText';
 import { summarizeAudioCandidates } from '../../../shared/dataset/asdData';
 import { graphemes } from '../../../shared/utils/graphemes';
-import { HEAD_LEAST, sharedEnd, shortTailLength, tailLength } from '../common/nameTail';
+import { HEAD_LEAST, listedNames, listedParts, NO_NAMES, shortTailLength, tailLength, type ListedNames } from '../common/nameTail';
 import { faultText } from '../common/fileFaults';
 import type { NotListed } from './notListed';
 import { groupOf, infoNumber, middleEllipsis, rowTitle, valueOf, type ColumnId, type DatasetFilter, type DatasetRow, type GroupId, type InfoId, type LineKey, type SortColumn, type Unmatched, type ValueId } from '../../../shared/dataset/datasetTable';
@@ -337,19 +337,24 @@ export function formatValue(number: number | null): string {
     return number === null ? '—' : withMinus(String(+number.toPrecision(6)));
 }
 
-/** How many characters every name of the rows ends with (nameTail.ts), kept for the rows' list as it is (it is long). */
-let sharedLast: { rows: readonly DatasetRow[]; shared: number } | null = null;
-const sharedEndOf = (rows: readonly DatasetRow[]): number => {
-    if (sharedLast?.rows !== rows) sharedLast = { rows, shared: sharedEnd(new Set(rows.map(rowTitle))) };
-    return sharedLast.shared;
+/** What the names of the rows share (nameTail.ts), kept for the rows' list as it is (it is long). */
+let listedLast: { rows: readonly DatasetRow[]; listed: ListedNames } | null = null;
+const listedOf = (rows: readonly DatasetRow[]): ListedNames => {
+    if (listedLast?.rows !== rows) listedLast = { rows, listed: listedNames(rows.map(rowTitle)) };
+    return listedLast.listed;
 };
 
 /**
  * A file's name cut in its middle when the column is narrow (the head takes the ellipsis); the full path is its
- * tooltip. Its tail, always in sight, is where the names listed differ (`shared`: how many characters they all end
- * with, nameTail.ts), so recordings named by their date stay told apart (#943); at least the run number and extension.
+ * tooltip. Its tail, always in sight, is where the names listed differ (`listed`, nameTail.ts), so recordings named by
+ * their date stay told apart (#943); at least the run number and extension. Names that end in the same tail give up
+ * first what they begin with alike (#1481).
  */
-export function nameHtml(name: string, title: string, shared = 0): string {
+export function nameHtml(name: string, title: string, listed: ListedNames = NO_NAMES): string {
+    const { shared } = listed, parts = listedParts(name, listed);
+    if (parts.begun) {
+        return `<span class="entry-nm is-split" title="${escapeHtml(title)}"><span class="entry-nm-begun" aria-hidden="true">${escapeHtml(parts.begun)}</span><span class="entry-nm-head" aria-hidden="true">${escapeHtml(parts.head)}</span><span class="entry-nm-tail" aria-hidden="true">${escapeHtml(parts.tail)}</span><span class="entry-nm-full">${escapeHtml(name)}</span></span>`;
+    }
     const short = middleEllipsis(name, 48);
     const attrs = `title="${escapeHtml(title)}"`;
     // Counted in characters as seen (graphemes): the halves are separate boxes, so a cut inside an emoji or between a
@@ -421,7 +426,7 @@ function conditionRowHtml(row: DatasetRow, view: DatasetScreenView, strings: Ent
 export function datasetRowsHtml(view: DatasetScreenView, first: number, last: number, rowHeight: number, strings: EntryStrings): string {
     const spacer = (rows: number): string => (rows > 0 ? `<tr class="entry-spacer-row" aria-hidden="true" style="height:${rows * rowHeight}px"></tr>` : '');
     const lines = tableLines(view);
-    const shared = sharedEndOf(view.rows), focusedAt = focusedLine(lines, view.focused, view.focusedInSet);
+    const listed = listedOf(view.rows), focusedAt = focusedLine(lines, view.focused, view.focusedInSet);
     const rows = lines.slice(first, last).map((line, index) => {
         const row = line, focused = first + index === focusedAt;
         if (row.condition) return conditionRowHtml(row, view, strings);
@@ -440,7 +445,7 @@ export function datasetRowsHtml(view: DatasetScreenView, first: number, last: nu
             + (view.mode === 'excluded' ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" tabindex="${focused ? 0 : -1}" aria-checked="${taken}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}">${taken ? '×' : '＋'}</td>`)
             + (view.pictures ? '<td class="entry-thumb-cell"></td>' : '')
             // (Named by the recording alone, not by the controls beside it.)
-            + `<td class="entry-name" aria-label="${escapeHtml(rowTitle(row))}"><span class="entry-ncell">${leadHtml(row, view, focused, strings)}${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, shared)}${view.findingsOf?.(row.filePath) ?? ''}${cutBadgeHtml(row.info?.durationS, row.info?.declaredS, strings)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
+            + `<td class="entry-name" aria-label="${escapeHtml(rowTitle(row))}"><span class="entry-ncell">${leadHtml(row, view, focused, strings)}${nameHtml(rowTitle(row), `${row.filePath}${(row.channels ?? 1) > 1 ? ` · ch ${row.ch} / ${row.channels}` : ''}`, listed)}${view.findingsOf?.(row.filePath) ?? ''}${cutBadgeHtml(row.info?.durationS, row.info?.declaredS, strings)}<span class="entry-rowtools">${toolsHtml(row, view, strings)}</span></span></td>`
             + `<td class="entry-num entry-col-ch${(row.channels ?? 1) > 1 ? '' : ' is-single'}">${row.channels === undefined ? '—' : row.ch}</td>${info}${group}`
             + `${view.columns.value ? `<td class="entry-num entry-col-value">${formatValue(valueOf(row, view.value))}</td>` : ''}<td></td></tr>`;
     }).join('');

@@ -147,9 +147,9 @@ export interface ComparisonSessionPorts {
     entry?: EntryScanPorts;
     /** The folder's findings file (#1412). */
     findings?: FindingsPorts;
-    /** A track's calibration button; the Web version has no calibration and routes it to `unsupported`. */
+    /** A track's calibration button; a host without it says so (`unsupported`). */
     configureCalibration?(message: ConfigureCalibrationMessage): Promise<void>;
-    /** The folder table's Calibrate all; the Web version has no calibration and routes it to `unsupported`. */
+    /** The folder table's Calibrate all; a host without it says so (`unsupported`). */
     calibrateAll?(filePaths: string[]): Promise<void>;
     /**
      * One step of a recording (the VS Code version records through the backend; the browser version records in the

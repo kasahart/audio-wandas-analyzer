@@ -3,7 +3,8 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { roleName } from '../shared/gui/roleNames';
-import { bottomControlsHtml, createBottomControls, roleNameParts, typedStretch, type BottomControlsAction, type BottomControlsState } from '../webview/runtime/common/bottomControls';
+import { shownNames } from '../webview/runtime/common/nameParts';
+import { barNameHtml, bottomControlsHtml, createBottomControls, typedStretch, type BottomControlsAction, type BottomControlsState } from '../webview/runtime/common/bottomControls';
 import { keyRouterFor } from '../webview/shell/keyRouter';
 
 const STR = getStrings('en');
@@ -73,7 +74,8 @@ test('the bar shows what the screens say: what plays, the loop, follow, touch pl
     // The roles: a filled one names its recording (the end that tells it from the others kept whole), an empty one its role.
     p.set({ waiting: false, roles: [{ name: 'fan_1500rpm_20260901_080000.wav', playing: false }, { name: 'fan_1500rpm_20260902_080000.wav', playing: true }, null, null] });
     assert.deepEqual(p.controls.inspect().roles, ['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav', null, null]);
-    assert.equal(p.$('[data-slot="0"] .bc-role-tail').textContent, '20260901_080000.wav', 'the date, where the two names differ, stays in sight');
+    assert.equal(p.$('[data-slot="0"] .bc-role-name').textContent, 'fan_1500rpm_20260901_080000.wav');
+    assert.equal(p.$('[data-slot="0"] .bc-name-keep').textContent, '0901', 'the date, where the two names differ, stays in sight');
     assert.equal(p.$('[data-slot="0"]').getAttribute('aria-label'), '0 Base: fan_1500rpm_20260901_080000.wav');
     assert.equal(p.$('[data-slot="0"]').getAttribute('aria-pressed'), 'false');
     assert.equal(p.$('[data-slot="1"]').getAttribute('aria-pressed'), 'true', 'the role whose recording plays says so');
@@ -161,9 +163,34 @@ test('Esc closes Details; Space and Enter on a focused control of the bar are th
     assert.equal(p.window.document.getElementById('bottom-controls'), null);
 });
 
-test('a role\'s recording is named by the end that tells it from the others, the head cut first', () => {
-    assert.deepEqual(roleNameParts('fan_1500rpm_20260901_080000.wav', ['fan_1500rpm_20260902_080000.wav']), { head: 'fan_1500rpm_', tail: '20260901_080000.wav' });
-    assert.deepEqual(roleNameParts('a.wav', []), { head: '', tail: 'a.wav' });
+test('a role\'s recording is named by the parts that tell it from the others in the bar, wherever in the name they stand (#1462)', () => {
+    const rule = 'Rule: names in the bar are told apart when cut (docs/design-spec.md, D21). Fix: nameParts in src/webview/runtime/common/nameParts.ts, barNameHtml in bottomControls.ts';
+    const cut = (name: string, ...others: string[]): string => barNameHtml(name, shownNames([name, ...others]))
+        .replace(/<span class="bc-name-(keep|gap|ext)(?: is-long)?">(.*?)<\/span>/gu, (_whole, kind: string, text: string) => (kind === 'keep' ? `[${text}]` : kind === 'gap' ? text : `<${text}>`));
+    for (const [names, expected] of [
+        [['anomaly_id_00_00000000.wav', 'normal_id_00_00000000.wav'], '[anomaly]_id_00_00000000<.wav>'],
+        [['line1_fan_normal_run_01.wav', 'line1_fan_anomaly_run_01.wav'], 'line1_fan_[normal]_run_01<.wav>'],
+        [['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav'], 'fan_1500rpm_2026[0901]_080000<.wav>'],
+        // Two ways of differing: both parts.
+        [['Mic1_front_left_run001.wav', 'Mic1_front_left_run002.wav', 'Mic2_front_left_run001.wav'], '[Mic1]_front_left_ru[n001]<.wav>'],
+        // A recording and its .wdf: the extension.
+        [['fan_01.wav', 'fan_01.wdf'], '[fan_01.wav]'],
+        [['a.wav'], '[a]<.wav>'],
+    ] as const) assert.equal(cut(names[0], ...names.slice(1)), expected, rule);
+    // The parts of two differences too wide together: a first word of more than four characters may give its end up, and only it.
+    const long = (name: string, ...others: string[]): string[] => [...barNameHtml(name, shownNames([name, ...others])).matchAll(/is-long">(.*?)</gu)].map(found => found[1]);
+    assert.deepEqual(long('fan_1500rpm_20260901.wav', 'fan_3000rpm_20260914.wav'), ['1500rpm'], rule);
+    assert.deepEqual(long('Mic1_front_run001.wav', 'Mic2_front_run002.wav'), [], rule);
+    assert.equal(cut('<i>.wav'), '[&lt;i&gt;]<.wav>', 'a name is text');
+    assert.equal(barNameHtml('', shownNames([])), '', 'nothing chosen: no name');
+});
+
+test('a name is drawn anew only when it changes, whatever marks are in it', () => {
+    const p = page(), roles = [{ name: 'O\'Brien "left" 1.wav', playing: false }, null, null, null];
+    p.set({ roles });
+    const drawn = p.$('[data-slot="0"] .bc-role-name').firstChild;
+    p.set({ roles, playing: true });
+    assert.equal(p.$('[data-slot="0"] .bc-role-name').firstChild, drawn, `${FIX} write`);
 });
 
 test('under Details the region and the band are typed as two numbers, set by the button or Enter, and taken off (D16)', () => {

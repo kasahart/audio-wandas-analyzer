@@ -9,15 +9,17 @@ export const PICTURED_FROM_PX = 1480;
  */
 const PAGE = 'body.has-bottom-controls:where(:not(:has(#selection-python-environment.is-warning)))';
 const ONE_BAR = `@media (width >= 1360px) {
-            ${PAGE} { --bottom-controls-height: 44px; --foot-height: 0px; --foot-room: 200px; --switch-room: 664px; --words-from: 272px; --findings-room: 0px; }
+            ${PAGE} { --bottom-controls-height: 44px; --foot-height: 0px; --foot-room: 200px; --switch-room: 664px; --words-from: 272px; --findings-room: 0px; --kept-room: 0px; }
             ${PAGE}:has(#app-footer [data-browser-about]) { --foot-room: 320px; }
             ${PAGE} .bottom-controls { padding-right: var(--foot-room); }
             ${PAGE} #app-footer { position: fixed; right: 0; bottom: 0; z-index: 62; width: calc(var(--foot-room) - 8px); height: 43px; overflow: visible; justify-content: flex-end; border-top: 0; background: transparent; }
-            ${PAGE} :is(#hint-footer, #task-status, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: calc(var(--words-from) + var(--findings-room)); right: var(--switch-room); height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: clip; overflow-clip-margin: content-box; pointer-events: none; }
+            ${PAGE} :is(#hint-footer, #task-status, #app-footer [data-browser-about-bar] > [role="status"]) { position: fixed; top: var(--recording-bar-height); left: calc(var(--words-from) + var(--findings-room) + var(--kept-room)); right: var(--switch-room); height: 44px; padding: 6px 0; line-height: 16px; font-size: 12px; color: var(--muted); white-space: normal; align-content: safe center; overflow: clip; overflow-clip-margin: content-box; pointer-events: none; }
             /* (With the list closed, its button leads the row.) */
             ${PAGE}:has(#directory-selection-layout.sidebar-collapsed):not(:has(.entry-screen.is-max:not([hidden]))) { --words-from: 348px; }
             /* (A folder with findings adds its button to the row.) */
             ${PAGE}:has(.findings-button:not([hidden])) { --findings-room: 96px; }
+            /* (And one listed at all, the menu of the comparisons kept.) */
+            ${PAGE}:has(#kept-menu:not([hidden])) { --kept-room: 51px; }
             /* "All is ready" is seen on the page: said to a screen reader alone. */
             ${PAGE} #app-footer [data-browser-about-bar] > [role="status"][data-tone="quiet"] { clip-path: inset(50%); }
             ${PAGE} :is(#task-status[data-state="failed"], #app-footer [data-browser-about-bar] > [role="status"][data-tone="failed"]) { color: var(--entry-flag); }
@@ -67,19 +69,24 @@ export function bottomStyles(): string {
         .bottom-controls .bc-role.slot-2 { border-left-color: var(--entry-slot-2); }
         .bottom-controls .bc-role.slot-3 { border-left-color: var(--entry-slot-3); }
         .bc-role > b { flex: none; font-variant-numeric: tabular-nums; }
-        .bc-role-name { flex: 1 1 auto; min-width: 0; display: flex; overflow: hidden; }
-        /* Cut at its start, so what stays is the part next to the name's end. */
-        .bc-role-head { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; white-space: nowrap; }
-        .bc-role-head:empty { display: none; }
-        .bc-role-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bc-role-name { flex: 1 1 auto; }
+        /* A long name keeps the parts that tell it from the other names of the bar (barNameHtml): its extension goes first, then what stands between those parts. */
+        .bc-name { min-width: 0; display: flex; overflow: hidden; white-space: pre; }
+        .bc-name-keep { flex: none; }
+        .bc-name-gap, .bc-name-ext { overflow: hidden; text-overflow: ellipsis; }
+        .bc-name-keep.is-long { flex: 0 1 auto; min-width: 3ch; overflow: hidden; }
+        .bc-name-gap { flex: 0 1000 auto; min-width: 1em; }
+        .bc-name-ext { flex: 0 1000000 auto; min-width: 0; }
+        /* Several such parts, and no room for them all: the last of them (the run number) stays, as in a track's header. One alone is cut at its end. */
+        .bc-name:has(> .bc-name-keep ~ .bc-name-keep) { justify-content: flex-end; }
+        .bc-name:has(> .bc-name-keep ~ .bc-name-keep)::after { content: ''; margin-right: auto; }
         .bottom-controls .bc-role.is-empty { flex: 0 1 100px; background: transparent; color: var(--muted); }
         .bottom-controls .bc-role[aria-pressed="true"] { background: var(--ctl-hover); box-shadow: var(--on-line); font-weight: 700; }
-        /* A narrow chip keeps the end that tells its recording from the others, and gives up the head before it. */
-        @container (max-width: 130px) { .bc-role-head { display: none; } }
+        @container (max-width: 130px) { .bc-name-ext { display: none; } }
         @container (max-width: 54px) { .bc-role-name { display: none; } }
         /* What ▶ is of, and where it is. The position's room is kept while nothing plays, so a start never moves what stands beside it. */
         .bc-at { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; font-size: 12px; white-space: nowrap; }
-        .bc-at-name { display: inline-flex; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+        .bc-at-name { flex: 0 1 auto; }
         .bc-at.is-playing > .bc-at-name { font-weight: 700; }
         .bc-at > #playback-display { flex: none; font-family: var(--font-mono); color: var(--muted); }
         /* The region and the band every ▶ plays. Quiet while none is set; set, the frame's own colour stands at its edge, as a role's does. */

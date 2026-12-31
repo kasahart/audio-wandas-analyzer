@@ -4,8 +4,8 @@ What to prepare so that what the samples show works on your recordings too. Each
 
 ## First: how to open, and the browser version or the VS Code version
 
-- **Browser version:** **＋ Add** at the top of the screen opens a folder (**Open Folder**, then **Open another folder**) or files (**Add files**). Up to 80 MiB per file and up to 8 tracks to compare (details: [Browser limits](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.md#browser-limits) in the README). Calibration (4) and the trend view (5) are not available in the browser version.
-- **VS Code version:** right-click a folder or file in VS Code's Explorer and open it with Audio Analyzer, or open it from the Audio Analyzer view. Use this version for long recordings, calibration and the trend view.
+- **Browser version:** **＋ Add** at the top of the screen opens a folder (**Open Folder**, then **Open another folder**) or files (**Add files**). Up to 192 MiB per file and up to 8 tracks to compare (details: [Browser limits](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.md#browser-limits) in the README). The trend view (5) is not available in the browser version.
+- **VS Code version:** right-click a folder or file in VS Code's Explorer and open it with Audio Analyzer, or open it from the Audio Analyzer view. Use this version for long recordings and the trend view.
 - **Formats:** WAV, FLAC, OGG, Opus, MP3, AIFF, CAF, W64, RF64 and more (not .m4a). When the values themselves are compared, as in calibration or transfer functions, use WAV or FLAC rather than a compressed format such as MP3 that changes the sound.
 - **CSV time signals:** the first row names the columns, the first column is the time (seconds, evenly spaced), and each further column is one channel. A CSV of any other kind in the folder is no row of the table: **Not listed** above the table (beside the tracks: in the list's **…**) names it, with why.
 
@@ -67,7 +67,7 @@ What to prepare so that what the samples show works on your recordings too. Each
 - **Other calibrators (159.2 Hz for vibration, for example):** the same formula, with P = the calibrator's RMS value, such as 10 m/s².
 - **Without a calibrator:** if you know the voltage that full scale 1.0 stands for (the recorder's specification) and the microphone's or sensor's sensitivity (V per Pa, V per m/s²), the factor is that voltage ÷ the sensitivity. Watch for mV versus V.
 - **Entering it:** **Cal** on the track takes the factor, the unit (`Pa`, `m/s^2`, `V`) and the reference (the value taken as 0 dB), in the same unit: `0.00002` (20 µPa) for dB SPL, `0.000001` (1 µm/s²) for vibration, `1` (1 V) for voltage. For many recordings made the same way, **Calibrate all** in the **…** of the row above the table enters it for the recordings the table shows, at once.
-- **Where it is kept:** a calibration is not written into the recording. It is kept for the folder (workspace) open in VS Code: open another folder and the same recording is uncalibrated there; open the first one again and it is as it was.
+- **Where it is kept:** a calibration is not written into the recording. It is kept for the folder (workspace) open in VS Code: open another folder and the same recording is uncalibrated there; open the first one again and it is as it was. The browser version keeps it in the browser, for the file itself (its name, size and time of last change), so it is there whichever folder the file is opened from. Another browser or computer does not have it, a file changed since is uncalibrated, and clearing the site's data removes it.
 - **One sound, two numbers:** a sine of 1 Pa (94 dB) reads 97 dB as a track's **Max**, about 97 dB in an FFT or a spectrogram, and 94 dB in 1/3-octave bands and in Trend. The first two are the height of the wave (its amplitude), the last two its average size (RMS); the amplitude is 3 dB above the RMS.
 
 ## 5. Change over a long time (sample set: Maintenance, VS Code)

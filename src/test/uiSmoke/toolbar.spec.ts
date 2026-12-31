@@ -7,7 +7,7 @@ import { buildUiSmokeHtml } from './buildHtml';
 import { drawnRow, hoverLane, laneOf, pointOnLane, rowFigure, ROW_SPECTROGRAM, ROW_WAVE, seenFigure } from './tracksFigures';
 import { getStrings } from '../../shared/i18n/strings';
 import { LIGHT_OWN_COLORS, LIGHT_ROLE_COLORS } from '../../shared/gui/roleColors';
-import { ADD_MENU, pressInMenu, showView, toggleTableSize, viewSwitch } from './viewSwitch';
+import { ADD_MENU, pressInMenu, showView, toggleTableSize } from './viewSwitch';
 
 
 
@@ -26,6 +26,19 @@ async function folderListed(page: Page) {
     await leaveEntryTable(page);
     expect(await settled(page), 'the page kept working after the folder was listed, so its rows may still move. Find what it is waiting for or keeps asking for: '
         + 'a wait from outside the page belongs in installSettleTracker (canvasAudit.ts), and an answer of the stand-in Worker the page does not take is asked again for ever').toBe(true);
+}
+
+/** The browser host has stored a folder's session with this CSV (IndexedDB, idbStore.ts): what the next folder opened may find. */
+async function csvStored(page: Page, name: string) {
+    await expect.poll(() => page.evaluate(() => new Promise<unknown[]>((resolve, reject) => {
+        const opening = indexedDB.open('audio-wandas-analyzer', 1);
+        opening.onerror = () => reject(new Error(String(opening.error)));
+        opening.onsuccess = () => {
+            const all = opening.result.transaction('entry').objectStore('entry').getAll();
+            all.onerror = () => reject(new Error(String(all.error)));
+            all.onsuccess = () => { opening.result.close(); resolve(all.result.map((item: { name?: unknown } | null) => item?.name)); };
+        };
+    })), `the table's session was not stored with ${name}`).toContain(name);
 }
 
 /**
@@ -66,39 +79,31 @@ async function loadUi(page: Page) {
 
 
 
-test('static page CSP allows the page and calibration clicks report unsupported functionality', async ({ page }) => {
+test('static page CSP allows the page, and Cal asks in the page: the choices, a value refused where it is typed, and Esc back to the button', async ({ page }) => {
     const cspErrors: string[] = [];
     page.on('console', message => {
         if (/Content Security Policy|violates.*directive/i.test(message.text())) cspErrors.push(message.text());
     });
     await openStaticPage(page);
     await page.locator('[data-action="browser-open-wav"]').setInputFiles({ name: 'selected.wav', mimeType: 'audio/wav', buffer: tinyWav() });
+    const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
     const calibration = page.locator('[data-action="configure-calibration"]');
     await expect(calibration).toHaveCount(1);
-    await expect(calibration).toHaveCSS('opacity', '0.4');
-    const unsupported = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: { browserUnavailable: string } }).__APP_STRINGS__.browserUnavailable);
-    await expect(page.locator('span[role="status"]')).toContainText('selected.wav:');
-    const statusBefore = await page.locator('span[role="status"]').textContent();
-    await calibration.hover();
-    await expect(page.locator('#hint-footer')).toHaveText(unsupported);
-    await page.mouse.move(700, 450);
+    await expect(calibration).toHaveCSS('opacity', '1');
     await calibration.click();
-    await expect(page.locator('#hint-footer')).toHaveText(unsupported);
-    // Said beside the button pressed as well (#990).
-    const tip = page.locator('.web-unavailable-tip');
-    await expect(tip).toHaveText(unsupported);
-    const [tipBox, buttonBox] = [await tip.boundingBox(), await calibration.boundingBox()];
-    expect(tipBox && buttonBox && Math.abs(tipBox.y - (buttonBox.y + buttonBox.height)) < 12, 'Rule: the reason sits right under the button pressed. Fix: showTipUnder (runtime/web/staticFooter.ts).').toBe(true);
-    await expect(page.locator('[aria-live="polite"]', { hasText: unsupported })).toHaveCount(1);
+    const box = page.getByRole('dialog').and(page.locator('[data-web-choice]'));
+    await box.getByRole('button').first().click();
+    await box.getByRole('button', { name: strings.calModeCalibratedLabel }).first().click();
+    const field = box.getByRole('textbox');
+    await expect(field).toBeFocused();
+    await field.fill('x');
+    await field.press('Enter');
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    // Typing in the box is no shortcut of the page behind it, and the box is inside the window.
+    const at = (await box.boundingBox())!, size = page.viewportSize()!;
+    expect(at.x >= 0 && at.y >= 0 && at.x + at.width <= size.width && at.y + at.height <= size.height).toBe(true);
     await page.keyboard.press('Escape');
-    await expect(tip, 'Rule: a key takes the note away (it sits over other controls). Fix: showTipUnder\'s listeners (runtime/web/staticFooter.ts).').toHaveCount(0);
-    // Tiles works in the browser too (#993): not greyed, no "VS Code" tag, named Tiles.
-    const tiles = viewSwitch(page, 'tiles');
-    expect(await tiles.evaluate(el => getComputedStyle(el, '::after').content), 'Rule: Tiles works in the browser build, so it carries no VS Code tag. Fix: UNAVAILABLE_ACTIONS (runtime/web/staticFooter.ts).').not.toContain('VS Code');
-    expect(await tiles.evaluate(el => getComputedStyle(el).opacity)).toBe('1');
-    await calibration.focus();
-    await expect(calibration).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.locator('span[role="status"]')).toHaveText(statusBefore!);
+    await expect(box).toHaveCount(0);
     expect(cspErrors).toEqual([]);
 });
 
@@ -130,7 +135,7 @@ test('static page: the empty view offers the sample sets, the one to start with 
     const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
     const sets = page.locator('#empty-state [data-action="open-samples"]');
     await expect(page.locator('#sample-sets-heading')).toHaveText(strings.samplesChoose);
-    // The browser offers the sets it can show (not the monitor's months, which need calibration and the trend view).
+    // The browser offers the sets it can show (not the monitor's months, which need the trend view).
     expect(await sets.evaluateAll(buttons => buttons.map(button => button.getAttribute('data-sample-set')))).toEqual(['inspect', 'start', 'designs', 'run-up', 'shaker']);
     await expect(sets.first()).toHaveClass(/is-start/);
     await expect(sets.first()).toContainText(strings.sampleStartHere);
@@ -147,14 +152,31 @@ test('static page: the empty view offers the sample sets, the one to start with 
     await expect(page.locator('#entry-screen')).not.toContainText('run-up.wav');
     await expect(sets.first()).toBeHidden();
     await expect(guide).toBeHidden();
-    // Another set, then back: the inspection set's scores come back with it.
+    // Another set, then back: the inspection set's scores come back with it. Its first recording is compared by now, and
+    // the table's choices are stored: neither brings it back beside the next set's.
+    await expect(page.locator('.track-row')).toHaveCount(1);
+    await settled(page);
     await openNextSet(page, 'shaker');
     await expect(page.locator('[data-entry-source]')).not.toContainText('scores.csv');
     await expect(page.locator('.track-row')).toHaveCount(2);
     await expect(page.locator('.track-row').first()).toContainText('input');
+    await settled(page);
+    await csvStored(page, 'mine.csv');
+    await expect(page.locator('[data-entry-source]'), 'Rule: a set\'s scores stay with that set. Fix: withCsvToAttach (entrySession.ts)').not.toContainText('scores.csv');
+    await expect(page.locator('.track-row'), 'Rule: a sample set opens with its own recordings, none of the set opened before it. Fix: slotsOfFolder (entrySlots.ts)').toHaveCount(2);
     await openNextSet(page, 'inspect');
     await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
+    // The session stored while the shaker's set was open has the CSV kept from before: it does not take the scores' place.
+    await settled(page);
+    await expect(page.locator('[data-entry-source]'), 'Rule: a CSV the folder brings wins over one carried over from before. Fix: withCsvToAttach (entrySession.ts)').toContainText('scores.csv (12 of ');
     expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));
+    // A CSV picked for the set is the user's: it comes back when the set is opened again.
+    await page.locator('[data-entry-csv-input]').setInputFiles({ name: 'picked.csv', mimeType: 'text/csv', buffer: Buffer.from(mine.text, 'utf8') });
+    await expect(page.locator('[data-entry-source]')).toContainText('picked.csv');
+    await csvStored(page, 'picked.csv');
+    await openNextSet(page, 'inspect');
+    await settled(page);
+    await expect(page.locator('[data-entry-source]'), 'Rule: a CSV the user picked is kept over the one the folder brings. Fix: withCsvToAttach (entrySession.ts)').toContainText('picked.csv');
 });
 
 test('static page: the getting-started set opens just its two fans, both as tracks, and the samples menu opens another set', async ({ page }) => {

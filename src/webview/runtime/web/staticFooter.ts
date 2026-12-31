@@ -4,9 +4,6 @@ import { setHint } from '../common/hintFooter';
 import { keyRouterFor } from '../../shell/keyRouter';
 import type { PythonState } from './staticWorker';
 
-/** Actions the browser version cannot run: greyed out, and a press says why instead of acting. */
-const UNAVAILABLE_ACTIONS = '[data-action="configure-calibration"], [data-action="entry-calibrate-all"]';
-
 /** The Web version's footer controls, beside the runtime's hint text and version. */
 export interface StaticFooter {
     /** Holds the hidden file inputs and the host's other in-page parts (the drop outline). */
@@ -80,13 +77,11 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
     status.style.cssText = 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-    // Web-only rules: room for the Python dot in the footer, and greyed-out actions the browser version cannot run.
+    // Web-only rules: the status line while the entry table covers the window, and the Python dot's pulse.
     const webStyles = document.createElement('style');
     // The lane view's status line ("3 tracks; add more") means nothing while the entry table covers the window;
     // docked beside the lanes, the lanes are on screen and their status stays.
     webStyles.textContent = 'body:has(#entry-screen.is-max:not([hidden])) #app-footer [role="status"] { visibility: hidden; }'
-        + ` ${UNAVAILABLE_ACTIONS} { opacity: 0.4; cursor: not-allowed; }`
-        + ' .web-unavailable-tip { position: fixed; z-index: 80; max-width: 280px; padding: 4px 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); font-family: var(--font-ui); font-size: 12px; pointer-events: none; }'
         + ' @keyframes python-dot-pulse { 50% { opacity: 0.3; } }';
     bar.append(pick, folderPick, status, about, webStyles);
     // The Web controls stand before the version (written there for the help, which shows it: not seen in the row).
@@ -125,63 +120,21 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     }
     const announce = (value: string, tone: 'quiet' | 'said' | 'failed' = 'said'): void => { status.setAttribute('data-tone', tone); status.textContent = value; };
     const showInFooter = (value: string): void => { const footer = document.getElementById('hint-footer'); if (footer) footer.textContent = value; };
-    // Window listeners run around the runtime's document ones: the capture-phase click stops the action first,
-    // and the bubble-phase mouseover replaces the hint the runtime has just shown.
-    const unavailableTarget = (event: Event): Element | null | undefined => (event.target as Element | null)?.closest?.(UNAVAILABLE_ACTIONS);
     // The footer is aria-hidden, so a visually hidden live region carries the same message to screen readers.
     const unavailableAnnouncer = document.createElement('span');
     unavailableAnnouncer.setAttribute('aria-live', 'polite');
     unavailableAnnouncer.style.cssText = pythonState.style.cssText;
     bar.append(unavailableAnnouncer);
-    // A press says why right under the button pressed, for a few seconds (the footer says it too).
-    let tip: HTMLElement | null = null;
-    let tipTimer: ReturnType<typeof setTimeout> | undefined;
-    const hideTip = (): void => { tip?.remove(); tip = null; if (tipTimer !== undefined) clearTimeout(tipTimer); tipTimer = undefined; };
-    const showTipUnder = (target: Element): void => {
-        hideTip();
-        const box = target.getBoundingClientRect();
-        tip = document.createElement('div');
-        tip.className = 'web-unavailable-tip';
-        tip.setAttribute('aria-hidden', 'true');
-        tip.textContent = strings.browserUnavailable;
-        document.body.append(tip);
-        // Measured once shown: under the button, or above it when the window ends first; never past the right edge.
-        const size = tip.getBoundingClientRect();
-        tip.style.left = Math.max(4, Math.min(box.left, window.innerWidth - size.width - 4)) + 'px';
-        tip.style.top = (box.bottom + 4 + size.height <= window.innerHeight - 4 ? box.bottom + 4 : Math.max(4, box.top - size.height - 4)) + 'px';
-        tipTimer = setTimeout(hideTip, 4000);
-    };
     const reportUnavailable = (): void => {
         showInFooter(strings.browserUnavailable);
         unavailableAnnouncer.textContent = strings.browserUnavailable;
     };
-    window.addEventListener('click', event => {
-        const target = unavailableTarget(event);
-        if (!target) return;
-        event.stopPropagation(); event.preventDefault();
-        reportUnavailable();
-        showTipUnder(target);
-    }, true);
-    window.addEventListener('mouseover', event => { if (unavailableTarget(event)) showInFooter(strings.browserUnavailable); });
-    // The runtime builds these buttons, so they are marked unavailable for assistive technology when they gain focus.
-    window.addEventListener('focusin', event => {
-        const target = unavailableTarget(event);
-        if (!target) return;
-        target.setAttribute('aria-disabled', 'true');
-        target.setAttribute('aria-description', strings.browserUnavailable);
-    });
     window.addEventListener('pointerdown', event => {
         if (about.open && !about.contains(event.target as Node)) about.open = false;
     });
-    // The note sits at fixed coordinates: any press elsewhere (also on a control that stops the event), Esc,
-    // a scroll or a resize takes it away rather than leave it over other controls.
-    window.addEventListener('pointerdown', event => { if (tip && !unavailableTarget(event)) hideTip(); }, true);
-    window.addEventListener('scroll', () => { if (tip) hideTip(); }, { capture: true, passive: true });
-    window.addEventListener('resize', hideTip);
     const removeKeys = keyRouterFor(window).add({
         layer: 'popover',
         keydown(event) {
-            if (event.key === 'Escape' && tip && !about.open) { hideTip(); return true; }
             if (!about.open || event.key !== 'Escape') return false;
             about.open = false;
             aboutToggle.focus();

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Locator, type Page } from './canvasAudit';
+import { expect, settled, test, type Locator, type Page } from './canvasAudit';
 import { buildUiSmokeHtml } from './buildHtml';
-import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
+import { charactersSeen, entry100Results, openEntry, type ScannedFile } from './entryHelpers';
 import { getStrings } from '../../shared/i18n/strings';
 
 /**
@@ -387,8 +387,8 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     // At the narrowest width a filled role still names its recording: the playing position gives its room first.
     await page.setViewportSize({ width: 390, height: 800 });
     for (const slot of [1, 2]) {
-        const tail = role(page, slot).locator('.bc-role-tail');
-        await expect(tail, `Rule: at 390 px a filled role shows the end of its recording's name, not only its number. ${FIX} --bc-filled, bottomStyles.ts .bc-roles`).toBeVisible();
+        const tail = role(page, slot).locator('.bc-role-name');
+        await expect(tail, `Rule: at 390 px a filled role shows part of its recording's name, not only its number. ${FIX} --bc-filled, bottomStyles.ts .bc-roles`).toBeVisible();
         expect((await tail.boundingBox())!.width).toBeGreaterThan(30);
     }
     const ends = await bar(page).evaluate(element => ({ bar: element.getBoundingClientRect().right, more: element.querySelector('[data-bc-more]')!.getBoundingClientRect().right }));
@@ -465,3 +465,30 @@ test('a recording given a role from the bar in Tracks, its row not ticked, is a 
         expect(asked, 'Rule: a role given by hand shows its recording as a track, from the bar as in the table. Fix: roleAtHand in playback/bottomBar.ts').toContain(line!.split('#')[0]);
     }
 });
+
+for (const { names, widths, differs } of [
+    { names: ['anomaly_id_00_00000000.wav', 'normal_id_00_00000000.wav'], widths: [1920, 1400, 1200, 900, 700, 390], differs: [/^anom/u, /^norm/u] },
+    { names: ['line1_fan_anomaly_run_20260901_080000.wav', 'line1_fan_normal_run_20260901_080000.wav'], widths: [1920, 1400, 1200, 900, 700, 390], differs: [/anom/u, /norm/u] },
+    { names: ['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav', 'fan_1500rpm_20260903_080000.wav'], widths: [1920, 1400, 1200, 900, 700], differs: [/901/u, /902/u, /903/u] },
+    { names: ['Mic1_front_left_run001.wav', 'Mic1_front_left_run002.wav', 'Mic2_front_left_run001.wav', 'Mic2_front_left_run002.wav'], widths: [1920, 1400, 1200, 900, 700], differs: [/1.*01/u, /1.*02/u, /2.*01/u, /2.*02/u] },
+    { names: ['anomaly_id_00_00000000.wav', 'anomaly_id_02_00000001.wav', 'normal_id_00_00000000.wav', 'normal_id_02_00000001.wav'], widths: [1920, 1400, 1200], differs: [/^an.*0/u, /^an.*1/u, /^no.*0/u, /^no.*1/u] },
+]) {
+    test(`the filled roles tell long names apart at the usual widths of a page: ${names.length}, ${names[0]} (#1462)`, async ({ page }) => {
+        await openEntry(page, names.map(name => ({ filePath: `/m/${name}`, result: { input: { channels: [{}], durationS: 2, fs: 16000 } } })), { docked: true });
+        const rows = page.locator('[data-entry-rows] tr.entry-row');
+        await rows.nth(0).locator('.entry-nm').click();
+        await page.keyboard.press('0');
+        for (let index = 1; index < names.length; index++) await rows.nth(index).locator('.entry-nm').click({ modifiers: ['Control'] });
+        const chips = bar(page).locator('.bc-role:not(.is-empty) .bc-role-name');
+        await expect(chips).toHaveText(names);
+        for (const width of widths) {
+            await page.setViewportSize({ width, height: 900 });
+            await settled(page);
+            await expect(chips.last()).toBeVisible();
+            const seen = await charactersSeen(chips);
+            const rule = `Rule: a filled role keeps the parts of its name that tell it from the others, at ${width} px (docs/design-spec.md, D21). Fix: barNameHtml in bottomControls.ts, .bc-name in bottomStyles.ts`;
+            expect(new Set(seen).size, `${rule}: ${JSON.stringify(seen)}`).toBe(names.length);
+            seen.forEach((name, index) => expect(name, `${rule}: ${JSON.stringify(seen)}`).toMatch(differs[index]));
+        }
+    });
+}

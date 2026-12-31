@@ -76,6 +76,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
 
     // ── The user's choices and the files open ──
     'src/webview/runtime/entry/rowNotes.ts#excluded': notAnswer('rows the user took off'),
+    'src/webview/runtime/compare/keptComparisons.ts#wanted': notAnswer('the time offsets of the comparison gone back to, by file, until its recordings are tracks again'),
     'src/webview/runtime/compare/comparedSets.ts#byLine': notAnswer('the recordings of each condition compared, by its line, made for one paint'),
     'src/webview/runtime/compare/comparedSets.ts#unread': notAnswer('the conditions\' recordings whose file could not be read, made for one paint'),
     'src/webview/runtime/entry/entryLines.ts#open': notAnswer('which conditions of the table are opened to their recordings'),
@@ -123,7 +124,9 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/common/sharedScale.ts#known': notAnswer('which recordings the folder\'s pictures take their one colour range from: the names (keys) of their extents, no value; let go with the pictures the tile panel keeps'),
     'src/webview/runtime/common/rowThumbs.ts#shown': notAnswer('the table\'s rows in view: each one\'s element and Figure (a drawing of a picture the tile panel keeps, taken off when the row leaves the view)'),
     'src/webview/runtime/common/rowThumbs.ts#wanted': notAnswer('the rows in view a picture was asked for at the table\'s last rest: rows, no answer'),
-    'src/webview/runtime/tracks/trackLaneHtml.ts#names': notAnswer('the names of the tracks shown, each header\'s name is told apart from: names, no answer; made anew when they change'),
+    'src/webview/runtime/common/nameTail.ts#begun': notAnswer('how many characters the listed names with the same tail begin with alike: names, no answer; made anew with the list'),
+    'src/webview/runtime/common/bottomControls.ts#drawnWith': notAnswer('per name element of the bar, the markup it was drawn with: names, no answer; it goes with the element'),
+    'src/webview/runtime/common/nameParts.ts#names': notAnswer('the names shown together (the tracks, the roles), which each is told apart from: names, no answer; made anew when they change'),
     'src/webview/runtime/tracks/trackRowsBox.ts#nameDrawnFor': notAnswer('per header name element, the name and the names it was drawn against: a key, not an answer; it goes with the element'),
     'src/webview/runtime/recording/pageRecording.ts#kept': notAnswer('the recording input chosen last in this panel, for the next take'),
     'src/extension/panelController.ts#recordings': notAnswer('each panel\'s recording host, so a take still open is dropped when its panel closes'),
@@ -140,10 +143,10 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/extension/analysisOrchestrator.ts#results': notAnswer('one analysis batch\'s results, returned at its end (the batch is the call)'),
     'src/extension/backendIpc.ts#lines': notAnswer('the lines of one reply being read off the pipe'),
     'src/extension/calibrationPanelRuntime.ts#tracked': notAnswer('the panels whose calibration events are already listened to'),
-    'src/extension/calibrationStore.ts#analysisRevisions': notAnswer('each file\'s calibration revision counter: the version part of the track cache\'s key, not an answer'),
-    'src/extension/calibrationStore.ts#listeners': notAnswer('calibration change listeners'),
-    'src/extension/calibrationStore.ts#readContent': notAnswer('per file, the content id its last analysis or scan read (a fact of the file on disk, for the folder table\'s calibrated mark), not an answer'),
-    'src/extension/calibrationStore.ts#appliedListeners': notAnswer('listeners told when a file\'s calibrated mark changes'),
+    'src/shared/calibration/calibrationStore.ts#analysisRevisions': notAnswer('each file\'s calibration revision counter: the version part of the track cache\'s key, not an answer'),
+    'src/shared/calibration/calibrationStore.ts#listeners': notAnswer('calibration change listeners'),
+    'src/shared/calibration/calibrationStore.ts#readContent': notAnswer('per file, the content id its last analysis or scan read (a fact of the file on disk, for the folder table\'s calibrated mark), not an answer'),
+    'src/shared/calibration/calibrationStore.ts#appliedListeners': notAnswer('listeners told when a file\'s calibrated mark changes'),
     'src/extension/exportFlows.ts#errors': notAnswer('one export\'s errors, shown at its end'),
     'src/extension/folderStore.ts#cache': notAnswer('the folder\'s saved settings (workspace storage), the user\'s choices'),
     'src/extension/folderStore.ts#writing': notAnswer('writes of the saved settings on their way, one per folder'),
@@ -194,6 +197,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
 export const NOT_ANSWER_WRITES: Record<string, Listed> = {
     'src/webview/panels/ComparisonPanel.ts#ComparisonPanel.testSnapshot': notAnswer('the test bridge\'s last snapshot, read by the tests only'),
     'src/webview/panels/ComparisonPanel.ts#panel.webview.options': notAnswer('the webview\'s resource roots: the folders of the files analysed, so their audio can be played (no answer kept)'),
+    'src/webview/runtime/web/staticCalibration.ts#let ofThePage': notAnswer('the calibrations the user entered, while the browser\'s storage takes none (settings, not an answer)'),
     'src/webview/runtime/tiles/tileMaking.ts#let todo': notAnswer('how many tiles the last count left to make: whether Make the rest is offered, set again by each count (a count of tiles, no answer of a file)'),
     'src/webview/runtime/tracks/spectrogramSettingsPopover.ts#let reported': notAnswer('the display range last told to the host, so the same one is not told twice (settings, not an answer)'),
     'src/webview/runtime/tracks/spectrogramSettingsStore.ts#this.current.display': notAnswer('the spectrogram\'s display range as the user set it (settings)'),
@@ -202,9 +206,9 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
     'src/webview/panels/ComparisonPanel.ts#ComparisonPanel.resultsByPanel.set': inLayer('host side: the panel is given its store of analyses (LATEST_ANSWERS)'),
     'src/webview/runtime/web/staticHost.ts#regions.add': notAnswer('regions of a download in progress'),
     'src/extension/analysisOrchestrator.ts#results.push': notAnswer('one batch\'s results, returned at its end'),
-    'src/extension/calibrationStore.ts#next[key]': notAnswer('the calibration profiles being written (the user\'s settings, not an answer)'),
-    'src/extension/calibrationStore.ts#latest.channels[channelIndex]': notAnswer('a channel\'s calibration as the user set it (settings)'),
-    'src/extension/calibrationStore.ts#this.readContent.set': notAnswer('the content id a calibration write confirmed (a fact of the file on disk, for the folder table\'s calibrated mark), not an answer'),
+    'src/shared/calibration/calibrationStore.ts#next[key]': notAnswer('the calibration profiles being written (the user\'s settings, not an answer)'),
+    'src/shared/calibration/calibrationStore.ts#latest.channels[channelIndex]': notAnswer('a channel\'s calibration as the user set it (settings)'),
+    'src/shared/calibration/calibrationStore.ts#this.readContent.set': notAnswer('the content id a calibration write confirmed (a fact of the file on disk, for the folder table\'s calibrated mark), not an answer'),
 };
 
 /** answerKey calls that name no file, each with where its versions are instead (answerStoreBoundary.test.ts). */
