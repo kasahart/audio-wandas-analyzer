@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-    comparedKeys, settledKey, addedSlot, recordingColor, restoredSlots, roleKey, roleSlot, slotFiles, slotsOfFile, trackChanges, withoutFile, withSlot,
+    comparedKeys, settledKey, addedSlot, recordingColor, restoredSlots, roleKey, roleSlot, slotFiles, slotsOfFile, slotsOfFolder, trackChanges, withoutFile, withSlot,
 } from '../webview/runtime/common/entrySlots';
 import { emptySlots } from '../webview/state/comparison';
 import { ownColor, ROLE_COLORS } from '../shared/gui/roleColors';
@@ -67,4 +67,14 @@ test('a recording beside the table is drawn in its role\'s colour, else its trac
     assert.equal(recordingColor(slots, '/c.wav', undefined), ROLE_COLORS[3]);
     assert.equal(recordingColor(slots, '/b.wav', '#123456'), '#123456', 'no role: the track\'s own colour');
     assert.equal(recordingColor(slots, '/b.wav', undefined), ownColor(0), 'not a track either: an own colour, never a role\'s');
+});
+
+test('after a sample set opened as a folder, only its own recordings come back in the slots, whichever way its paths are written', () => {
+    const from = slotsOfFolder();
+    assert.deepEqual(from.back([lineKey('/samples-a/x.wav'), null, null, null]), ['/samples-a/x.wav', null, null, null], 'no set opened: every slot stays');
+    for (const [folder, own, other] of [['/samples/start', '/samples/start/plain.wav', '/samples/start-2/fan.wav'], ['C:\\samples\\start', 'C:\\samples\\start\\plain.wav', 'C:\\samples\\inspect\\fan.wav']]) {
+        from.folder = folder;
+        assert.deepEqual(from.back([lineKey(own), lineKey(other), null, null]), [own, null, null, null],
+            'Rule: a set keeps its own slots, on Windows too, and takes none of the set opened before it. Fix: slotsOfFolder (entrySlots.ts)');
+    }
 });
