@@ -2,48 +2,71 @@
 
 **English** | [日本語](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.ja.md)
 
-**Hear, see and measure how recordings differ.** A free browser app and VS Code extension for comparing sound and vibration recordings: design variants, tests, inspection, maintenance, research. Listen and look on one timeline, and overlay spectra and other analyses to see when and at which frequencies recordings differ.
+**Two recordings sound different. Where, and by how much?**
 
-**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Inspection** first), no files or install needed. Your audio never leaves your device. For long recordings and calibration, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
+Open a folder of sound or vibration recordings and see them all as pictures. Press the one that catches your eye: WaveGaze names the frequency where it differs most from your base, gives the difference in dB, and plays you just that band of each.
+
+**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)** with the built-in samples. Free, nothing to install, and your audio never leaves your device. For long recordings and calibrated levels there is the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
 ![The Inspection sample's twelve fans as spectrogram tiles on one color scale, with fan-09's ticks and fan-04's whine in sight; a press on fan-09's tile plays it and takes it into the comparison with the base, fan-01; Compare, in the row of buttons at the top, says above the figures that the largest difference is 25.8 dB at 3.5 kHz; the two spectrograms, laid over each other, keep the color of the band near 3.5 kHz where they differ](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
 
-*The demo uses the bundled synthetic samples; the scores are made-up numbers given in a CSV, as designs, conditions or measured values can be. The samples come in sets: inspection (twelve fan sounds with a CSV of values; four have a sound added that imitates a whine, an imbalance, ticks or a rub), getting started (two fan sounds, one with a high tone added), design variants (synthetic noise of designs A, B and C, three takes each), development (a gearbox run-up), a vibration test (a shaker's input and response) and, in VS Code's **Open the Samples**, maintenance (a calibrator and four months of one fan for the trend view). To do the same with your own recordings, see [what to record](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).*
+*Twelve synthetic fan sounds, from pictures to a number: 25.8 dB at 3.5 kHz. The recordings are not calibrated, so a different recording gain would be part of that difference.*
 
-## How it works
+## What you can do with it
 
-1. **Open** files or a whole folder. Every file is listed in a table; press one to show it as a track, **＋** to add another.
-2. **Change the arrangement.** The row of buttons at the top right goes between the arrangements of the same recordings: **Table, Tiles, Distribution** to find one, **Tracks, Compare** to examine it, **Trend** to follow it over time (keys `[` and `]`).
-3. **Listen and look.** In Tracks each recording shows its waveform over its spectrogram on one timeline, with the spectrum at the cursor below. Click a track to play it from there. Drag on it to place a **frame**: its width is the loop, its height on the spectrogram is the band you hear; click inside it to play it.
-4. **Compare.** Press a recording to compare it, **＋** to add more, and pick the base over the list (keys `0`–`3` do the same). With several recordings of each condition, set **Group** to the folder or a CSV column to compare the conditions by their means. The first line of Compare gives the point where the two differ most in the frequency range shown, such as *Largest Δ at 3.5 kHz: fan-09 is 25.8 dB higher than fan-01*, and **▶** beside it plays only the band there of either recording. Below it, their results are drawn over each other, one color per role: blue for the base; yellow, purple and magenta for the others. On a spectrum, the two spectrograms are laid over each other above the lines, with the frequencies whose average levels hardly differ drawn faint.
-5. **Analyze as a chain.** Compare's button **Steps: …** names the steps behind the figure; press it to open the step bar, a [wandas](https://github.com/kasahart/wandas) method chain such as *Input → LPF 2000 Hz → Average spectrum*. **＋** adds a wandas operation at the end, and a step's **…** adds one right after it; click a step to see its result for every recording.
-6. **Take it with you.** From **Export** at the top, take PNG, CSV, WAV or a Markdown / notebook report. **Save this recipe…** in the step bar's **Recipe** menu saves the chain as a `.recipe.json` that wandas can run on its own. To hand a comparison to someone, use Compare's **Export this result**: the figure, the values, the conditions and the chain together. (The chain run by itself also uses the first and last 0.15 s of each recording, which Compare leaves out, so its numbers can differ.)
+### Hear exactly the part you see
 
-The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0–3, and **Touch plays**, which turns off the sound of a click. To zoom, use Ctrl+wheel, **+ −**, Alt+drag, or **Box zoom** and one drag; on the line plots (the spectra, the lines of Compare) a plain drag zooms. The mouse is the same on every spectrogram: a frame can also be placed in Compare and on a tile.
-
-**Tracks:** check a peak's harmonics, play from any moment, and listen to one part of the picture, or to all but one band.
+Drag a frame on the spectrogram. Its width loops, and its height is the only band you hear. Or turn it round and listen to everything **without** that band. Click a peak, and lines at its multiples show which other peaks fall on them.
 
 ![Tracks: a gearbox run-up as waveform over spectrogram, its orders rising with the speed; clicking the 500 Hz peak of the spectrum below draws lines at 1× to 10× that line up with the orders; clicking a time plays from there; a dragged frame loops its width and plays only the band of its height; Without, in the bar at the bottom, plays everything but that band](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-tracks.gif)
 
-**Step bar:** run the same analysis on every recording, set a filter by its curve on the spectrum, and compare each step's result.
+### See a difference next to the spread between takes
+
+Recorded each design, setting or day several times? Group the recordings by folder, by file name or by a column of a CSV. WaveGaze draws the mean of each group with its takes behind it, and the difference of the means with its 95 % interval.
+
+![Compare with three designs of three takes each: the thick lines are the means of designs A, B and C, the thin lines their takes; B dips near 500 Hz and C rises near 2 kHz; below, the difference of B from A reaches about −6 dB near 500 Hz, where its 95 % interval leaves 0, and stays around 0 elsewhere](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-groups.png)
+
+*The sample **Design variants**: B was made 6 dB lower than A around 500 Hz, and the rest the same.*
+
+### Build the analysis by hand, then run it in Python
+
+Add a filter, drag its curve on the spectrum, and every recording is computed again. Each step stays in view, and you can look at the result of any of them.
 
 ![Step bar: Input → Average spectrum; ＋ adds a high-pass filter before the spectrum; from its settings, its curve is laid over the spectrum and dragged from 20 Hz to 2 kHz, and the average spectrum is computed again; pressing the filter's step shows the filtered waveforms of the recordings, with fan-09's ticks standing out](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.gif)
 
-## Also in the box
+The steps are a [wandas](https://github.com/kasahart/wandas) method chain. Save them as a recipe and the same steps run without WaveGaze, in a notebook or over a whole folder of files:
 
-- **Many files:** the table lists each file's length, sample rate and calibration to sort, filter and group, and takes an attribute CSV (designs, conditions, measured values, scores…) to narrow the list; **Distribution** shows how a column's values spread by group, each recording as a small picture at its value, and Alt+drag on it picks a range. Nothing is analyzed until you pick the recordings to compare.
-- **Reference track:** transfer function and coherence from one track to the others.
-- **Peaks and harmonics:** the spectrum at the cursor marks its peaks; click one to draw lines at its multiples (1× to 10×).
-- **Listen to one band:** the frame's height, or Alt+drag across the spectrum at the cursor, picks the only frequency band ▶ plays (made by wandas). **Without**, beside the band in the bar at the bottom, plays everything but it.
-- **Calibration** to Pa, m/s² or V, with levels in dB SPL (VS Code). **Calibrate all** (in the table's **…**) enters one channel's calibration for the recordings the table shows, at once (a `.wdf` that carries its own is left as it is).
-- **Tiles:** **Tiles** at the top shows the listed recordings as small spectrograms on one color range, to compare them by eye; click a tile to play it.
-- **Trend** at the top (VS Code): a folder of recordings named by date and time, such as one machine or one place recorded every morning, drawn as its levels over the months (LAeq and LZeq, a line per channel; LZeq alone for vibration and other quantities than sound) above a heatmap of the 1/3-octave band levels. See [change over a long time](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#5-change-over-a-long-time-sample-set-maintenance-vs-code).
-- **● Record** from a microphone, saved as a 32-bit float WAV and shown as a track.
-- **Bundled recipes**, including loudness and roughness.
-- **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (first column = time, in seconds, ms, µs or as a date and time; UTF-8 or Shift_JIS; commas, semicolons or tabs; lines above the names are skipped). Playback covers WAV, FLAC, OGG, OGA, Opus and MP3. The VS Code version also opens a wandas `.wdf` time signal with the calibration saved in it (needs `pip install "wandas[io]"`).
-- English and Japanese, following your VS Code or browser language. Press **? Help** for the keys.
+```python
+import wandas as wd
+from wandas.pipeline import RecipePlan
 
-**[▶ Try the samples in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: choose **Inspection**, and a line at the top says the next step from the twelve pictures to an exported comparison.
+spectrum = RecipePlan.load("my-analysis.recipe.json").apply(wd.read("fan-09.wav"))
+```
+
+### And also
+
+- **Follow one machine or place over months** (VS Code): its levels and 1/3-octave bands, drawn from a folder of dated recordings.
+- **Measure input and response:** transfer function and coherence between channels or recordings.
+- **Read real units** (VS Code): calibrate to Pa, m/s² or V and get dB SPL.
+- **Check what a program or a colleague noticed:** each finding opens the comparison it is about, and you record whether you agree.
+- **Hand over the result:** the figure, the values, the conditions and the steps in one folder.
+
+How each control works: [User guide](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/user-guide.md).
+
+## Pick a sample and try
+
+All of them are synthetic, so you know what was put in and can check that you find it.
+
+| Sample | What you try |
+| --- | --- |
+| **Inspection** (start here) | A sound was added to four of twelve fans. Find them by eye, listen, compare, export; a line at the top says the next step |
+| **Getting started** | Two fan sounds, one with a high tone added: listen and look |
+| **Design variants** | Designs A, B and C, three takes each, compared by their means |
+| **Development** | A gearbox speeding up: sounds that follow the speed, and a resonance |
+| **Vibration test** | A shaker's input and the response: transfer function and coherence |
+| **Maintenance** (VS Code) | Four months of one fan and a calibrator: calibration and the trend |
+
+**[▶ Open the samples in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**. Ready for your own? [What to record, and how to name it](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).
 
 ## Browser or VS Code
 
@@ -54,6 +77,8 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0�
 | Calibration | Not available | Available |
 | Trend over months | Not available | Available |
 | Recipes | Bundled and your own `.recipe.json`; steps that need Python packages the browser lacks do not run | Anything your Python environment can run |
+
+**Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (M4A is not supported). Which of them play, and how a CSV is read: [User guide](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/user-guide.md#more-functions). The app is in English and Japanese.
 
 ## Get started in VS Code
 
