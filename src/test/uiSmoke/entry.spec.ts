@@ -5,7 +5,7 @@ import { getStrings } from '../../shared/i18n/strings';
 
 import { FLAG_COLOR } from '../../shared/gui/roleColors';
 import type { AppliedCalibration } from '../../shared/analysis/calibrationModel';
-import { answerProbe, calibratedAt, entry100Metadata, entry100Results, openEntry, openStepsView, pickCsv, type ScannedFile } from './entryHelpers';
+import { answerProbe, calibratedAt, charactersSeen, entry100Metadata, entry100Results, openEntry, openStepsView, pickCsv, type ScannedFile } from './entryHelpers';
 import { MORE_MENU, pressInMenu, toggleTableSize } from './viewSwitch';
 import { paramWords } from '../../webview/runtime/steps/stepLabels';
 import { pressStepTool } from './stepTools';
@@ -1223,4 +1223,22 @@ test('Calibrate all hands the host the recordings listed now: excluded ones left
     await expect(button, 'Rule: Calibrate all never acts on the excluded or unmatched lists (Codex review on #908). Fix: entryRuntime.ts render disables it outside mode all').toBeDisabled();
     await page.locator('[data-action="entry-view-excluded"]').click();
     await expect(button).toBeEnabled();
+});
+
+test('names that begin and end alike are told apart in the table and the tiles at the usual widths of a page (#1481)', async ({ page }) => {
+    const names = ['section_00_source_test_anomaly_20260901_080000_strong.wav', 'section_00_source_test_normal_20260901_080000_strong.wav', 'readme_of_the_measurement.wav'];
+    await openEntry(page, names.map(name => ({ filePath: `/m/${name}`, result: { input: { channels: [{}], durationS: 2, fs: 16000 } } })), { docked: true });
+    const rule = (width: number): string => `Rule: names listed together stay told apart, at ${width} px (docs/design-spec.md, D21). Fix: listedNames in nameTail.ts, .entry-nm-begun in entryTableStyles.ts, .entry-tile-name-begun in tilesStyles.ts`;
+    const told = async (seen: Locator): Promise<string> => (await charactersSeen(seen)).join('\n');
+    const table = page.locator('[data-entry-rows] .entry-nm:not(:has-text("readme"))'), tiles = page.locator('.entry-tile-name:not(:has-text("readme"))');
+    for (const [arrangement, seen] of [['table', table], ['tiles', tiles]] as const) {
+        await page.setViewportSize({ width: 1400, height: 900 });
+        await page.locator(`#arrange-switch [data-stop="${arrangement}"]`).click();
+        await expect(seen).toHaveCount(2);
+        for (const width of [1920, 1400, 1200, 900]) {
+            await page.setViewportSize({ width, height: 900 });
+            await settled(page);
+            expect(await told(seen), rule(width)).toMatch(/anom[\s\S]*\n[\s\S]*norm/u);
+        }
+    }
 });

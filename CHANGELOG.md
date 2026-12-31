@@ -7,6 +7,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **Fixed**
 
 - The roles in the bar at the bottom tell long names apart: a name cut short keeps the parts in which it differs from the others there, wherever they stand. `anomaly_id_00_00000000.wav` and `normal_id_00_00000000.wav` read `anomaly_id_0…` and `normal_id_00…` where both read `…_id_00_0000…`; of names that differ in two places, such as `Mic1_…_run001.wav` and `Mic2_…_run002.wav`, both stay. The extension is the first to go (#1462).
+- Table and Tiles tell apart long names that begin and end alike and differ in between: what they begin with alike is the first to go. `section_00_source_test_anomaly_20260901_080000_strong.wav` and `…_normal_…` both read `section_00_so…strong.wav`; they now read `…anomaly_…strong.wav` and `…normal_…strong.wav` (#1481).
 
 ## 0.6.0
 
