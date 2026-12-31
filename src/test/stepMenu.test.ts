@@ -116,6 +116,9 @@ test('the menu says that a filter goes in before the region on screen; with a st
     const region = strings.stepGoesBefore.replace('{step}', stepLabel(slice, strings, { regionRange: { start: 0.5, end: 1.5 } }));
     assert.equal(says(start, welch.id), region);
     assert.equal(says(start, slice.id), region);
+    for (const filter of ['highpass_filter', 'lowpass_filter', 'bandpass_filter', 'bandstop_filter', 'a_weighting']) {
+        assert.equal(placeOfNew(start, `wandas.audio.${filter}`, slice.id), null, `Rule: a filter goes before the region's cut (docs/display-rules/R06.md). Fix: FILTERS_BEFORE_REGION in recipeSteps.ts, for ${filter}`);
+    }
     assert.notEqual(says(start, slice.id, true), region, 'a place chosen after the region');
     assert.equal(says(start, welch.id, true), region, 'the spectrum takes no filter after it: the menu moves it, before the region');
     const { recipe, id } = withStep(start, slice.id, catalogOperation('wandas.audio.normalize')!);

@@ -379,6 +379,7 @@ export interface UiStrings {
     stepHighpass: string;
     stepLowpass: string;
     stepBandpass: string;
+    stepBandstop: string;
     stepAverageFft: string;
     stepNeedChannels: string;
     stepNeedChannelsRemove: string;
@@ -1905,6 +1906,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepHighpass: 'HPF',
         stepLowpass: 'LPF',
         stepBandpass: 'BPF',
+        stepBandstop: 'BSF',
         stepAverageFft: '{name} {n}',
         stepNeedChannels: 'Needs two channels, and a file here has only one. Set its reference to the base recording (…), or remove it.',
         stepNeedChannelsRemove: 'Needs two channels, and a file here has only one. Remove it.',
@@ -3299,6 +3301,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepHighpass: 'ハイパス',
         stepLowpass: 'ローパス',
         stepBandpass: 'バンドパス',
+        stepBandstop: 'バンドストップ',
         stepAverageFft: '{name}（FFT {n} 点）',
         stepNeedChannels: '2 チャンネルが必要ですが、1 チャンネルのファイルがあります。… で参照を「基準の録音」にするか、この手順を削除してください',
         stepNeedChannelsRemove: '2 チャンネルが必要ですが、1 チャンネルのファイルがあります。この手順を削除してください',

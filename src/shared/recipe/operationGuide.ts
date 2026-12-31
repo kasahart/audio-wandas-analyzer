@@ -9,7 +9,7 @@ export type OperationGroup = 'filter' | 'prepare' | 'time' | 'frequency' | 'othe
 export const OPERATION_GROUPS: readonly OperationGroup[] = ['filter', 'prepare', 'time', 'frequency', 'other'];
 
 const GROUP_OF: Readonly<Record<string, OperationGroup>> = {
-    highpass_filter: 'filter', lowpass_filter: 'filter', bandpass_filter: 'filter', a_weighting: 'filter', hpss_harmonic: 'filter', hpss_percussive: 'filter',
+    highpass_filter: 'filter', lowpass_filter: 'filter', bandpass_filter: 'filter', bandstop_filter: 'filter', a_weighting: 'filter', hpss_harmonic: 'filter', hpss_percussive: 'filter',
     normalize: 'prepare', remove_dc: 'prepare', trim: 'prepare', time_slice: 'prepare', fix_length: 'prepare', fade: 'prepare', resampling: 'prepare',
     get_channel: 'prepare', remove_channel: 'prepare', rename_channels: 'prepare', with_calibration: 'prepare', with_source_time_offset: 'prepare',
     channel_difference: 'prepare', abs: 'prepare', power: 'prepare', sum: 'prepare', mean: 'prepare', astype: 'prepare', index: 'prepare', select_pair: 'prepare',
@@ -26,7 +26,7 @@ export function operationGroup(id: string): OperationGroup {
 
 const HINTS: Readonly<Record<'en' | 'ja', Readonly<Record<string, string>>>> = {
     en: {
-        highpass_filter: 'remove what is below a frequency', lowpass_filter: 'remove what is above a frequency', bandpass_filter: 'keep one band',
+        highpass_filter: 'remove what is below a frequency', lowpass_filter: 'remove what is above a frequency', bandpass_filter: 'keep one band', bandstop_filter: 'remove one band',
         a_weighting: 'weight by the ear\'s sensitivity', hpss_harmonic: 'keep the tonal part', hpss_percussive: 'keep the impulsive part',
         normalize: 'scale the peak to 1', remove_dc: 'subtract the mean', trim: 'keep a time range', time_slice: 'keep a time range',
         fix_length: 'pad or cut to a length', fade: 'smooth both ends', resampling: 'change the sampling rate', get_channel: 'keep one channel',
@@ -42,7 +42,7 @@ const HINTS: Readonly<Record<'en' | 'ja', Readonly<Record<string, string>>>> = {
         to_spectral_envelope: 'smooth spectral envelope', absolute: 'magnitude', get_frame_at: 'the spectrum at one time', to_channel_frame: 'back to a time signal (inverse STFT)',
     },
     ja: {
-        highpass_filter: '低い音を消す', lowpass_filter: '高い音を消す', bandpass_filter: '帯域だけ残す', a_weighting: '耳の感度で重み付け',
+        highpass_filter: '低い音を消す', lowpass_filter: '高い音を消す', bandpass_filter: '帯域だけ残す', bandstop_filter: '帯域だけ消す', a_weighting: '耳の感度で重み付け',
         hpss_harmonic: '音の調波成分だけ残す', hpss_percussive: '打撃的な成分だけ残す',
         normalize: '最大値を 1 に', remove_dc: '平均値を引く', trim: '時間範囲を残す', time_slice: '時間範囲を残す', fix_length: '長さをそろえる',
         fade: '両端をなめらかに', resampling: 'サンプリング周波数を変える', get_channel: '1 チャネルだけ残す', remove_channel: 'チャネルを外す',
