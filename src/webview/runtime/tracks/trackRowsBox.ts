@@ -9,7 +9,8 @@ import { buttonMatching } from '../common/domAdapter';
 import { isPythonEnvError } from '../common/pythonEnvironmentLabels';
 import type { ComparisonTrackState, TrackId } from '../common/types';
 import { channelMetricSummaryHtml } from './calibrationDecorations';
-import { channelLaneHtml, shownNames, trackNameHtml, trackRowHtml, type ShownNames } from './trackLaneHtml';
+import { shownNames, type ShownNames } from '../common/nameParts';
+import { channelLaneHtml, trackNameHtml, trackRowHtml } from './trackLaneHtml';
 import type { TrackRecord, TrackStore } from './trackStore';
 
 export interface TrackRowsBoxDeps {

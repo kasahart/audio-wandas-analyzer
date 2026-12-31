@@ -69,19 +69,24 @@ export function bottomStyles(): string {
         .bottom-controls .bc-role.slot-2 { border-left-color: var(--entry-slot-2); }
         .bottom-controls .bc-role.slot-3 { border-left-color: var(--entry-slot-3); }
         .bc-role > b { flex: none; font-variant-numeric: tabular-nums; }
-        .bc-role-name { flex: 1 1 auto; min-width: 0; display: flex; overflow: hidden; }
-        /* Cut at its start, so what stays is the part next to the name's end. */
-        .bc-role-head { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; direction: rtl; white-space: nowrap; }
-        .bc-role-head:empty { display: none; }
-        .bc-role-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .bc-role-name { flex: 1 1 auto; }
+        /* A long name keeps the parts that tell it from the other names of the bar (barNameHtml): its extension goes first, then what stands between those parts. */
+        .bc-name { min-width: 0; display: flex; overflow: hidden; white-space: pre; }
+        .bc-name-keep { flex: none; }
+        .bc-name-gap, .bc-name-ext { overflow: hidden; text-overflow: ellipsis; }
+        .bc-name-keep.is-long { flex: 0 1 auto; min-width: 3ch; overflow: hidden; }
+        .bc-name-gap { flex: 0 1000 auto; min-width: 1em; }
+        .bc-name-ext { flex: 0 1000000 auto; min-width: 0; }
+        /* Several such parts, and no room for them all: the last of them (the run number) stays, as in a track's header. One alone is cut at its end. */
+        .bc-name:has(> .bc-name-keep ~ .bc-name-keep) { justify-content: flex-end; }
+        .bc-name:has(> .bc-name-keep ~ .bc-name-keep)::after { content: ''; margin-right: auto; }
         .bottom-controls .bc-role.is-empty { flex: 0 1 100px; background: transparent; color: var(--muted); }
         .bottom-controls .bc-role[aria-pressed="true"] { background: var(--ctl-hover); box-shadow: var(--on-line); font-weight: 700; }
-        /* A narrow chip keeps the end that tells its recording from the others, and gives up the head before it. */
-        @container (max-width: 130px) { .bc-role-head { display: none; } }
+        @container (max-width: 130px) { .bc-name-ext { display: none; } }
         @container (max-width: 54px) { .bc-role-name { display: none; } }
         /* What ▶ is of, and where it is. The position's room is kept while nothing plays, so a start never moves what stands beside it. */
         .bc-at { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; font-size: 12px; white-space: nowrap; }
-        .bc-at-name { display: inline-flex; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+        .bc-at-name { flex: 0 1 auto; }
         .bc-at.is-playing > .bc-at-name { font-weight: 700; }
         .bc-at > #playback-display { flex: none; font-family: var(--font-mono); color: var(--muted); }
         /* The region and the band every ▶ plays. Quiet while none is set; set, the frame's own colour stands at its edge, as a role's does. */

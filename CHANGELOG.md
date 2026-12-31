@@ -8,6 +8,10 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 - **Save a comparison under a name and go back to it with one press** (#1479). **Saved** in the top row keeps what is compared now: the recordings and their roles, the base, the region, the frequency band, the time offsets and the steps. Pressing a name brings all of it back, and one **↶** undoes that. A saved comparison can be renamed and removed, and is there when the folder is opened again. If one of its recordings is not listed or is excluded, WaveGaze says which and changes nothing. Opening a folder again still starts with the whole recording; only going back to a saved comparison brings its region back. It works in VS Code and in the browser version.
 
+**Fixed**
+
+- The roles in the bar at the bottom tell long names apart: a name cut short keeps the parts in which it differs from the others there, wherever they stand. `anomaly_id_00_00000000.wav` and `normal_id_00_00000000.wav` read `anomaly_id_0…` and `normal_id_00…` where both read `…_id_00_0000…`; of names that differ in two places, such as `Mic1_…_run001.wav` and `Mic2_…_run002.wav`, both stay. The extension is the first to go (#1462).
+
 ## 0.6.0
 
 **New**
