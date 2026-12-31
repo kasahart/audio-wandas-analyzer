@@ -245,7 +245,7 @@ test('the browser version keeps a comparison with its folder too', async ({ page
         await menu(page).locator('[data-action="kept-keep"]').click();
         await page.keyboard.press('Escape');
         await press(page, 'c.wav', '1');
-        await expect.poll(() => savedInBrowser(page), 'the folder\'s session is saved a moment after the change').toContain('"name":"mine"');
+        await expect.poll(() => savedInBrowser(page), 'the folder\'s session is saved a moment after the change: the name, and what was compared after it').toMatch(/"slots":\["[^"]*a\.wav","[^"]*c\.wav".*"name":"mine"/u);
         await page.reload();
         await open();
         await openMenu(page);
