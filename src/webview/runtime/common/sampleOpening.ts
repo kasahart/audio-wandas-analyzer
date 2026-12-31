@@ -34,12 +34,14 @@ export interface SampleOpeningDeps {
     tableReady(): boolean;
     /** Sorts the table by the value it shows, highest first (as the value column's ▾ → descending). */
     sortByValue(): void;
+    /** Shows every recording's picture, by name, with `basePath` as the base and nothing compared. */
+    openPictures(basePath: string): void;
     /** Puts `basePath` in slot 0 and `comparedPath` in slot 1 alone, and opens the comparison on the chain's step of `operation` (its first step where the chain has none). */
     compare(basePath: string, comparedPath: string, operation: string): void;
     /** Where the user's own input is listened for. */
     events: Pick<Document, 'addEventListener' | 'removeEventListener'>;
     /** The opening showed all it set out to: the set's note, which says what is on screen, holds from now on. */
-    shown?(set: SampleOpeningMessage['set']): void;
+    shown?(message: SampleOpeningMessage): void;
     now(): number;
 }
 
@@ -80,16 +82,25 @@ export function createSampleOpening(deps: SampleOpeningDeps): SampleOpening {
     /** Ends the opening: `done` when it showed all it set out to, and the set's note may say so. */
     function end(done: boolean): void {
         if (!opening) return;
-        const { set } = opening.message;
+        const { message } = opening;
         opening = null;
         listen(false);
-        if (done) deps.shown?.(set);
+        if (done) deps.shown?.(message);
     }
     const cancel = (): void => end(false);
     const finish = (): void => end(true);
     function progress(): void {
         if (!opening) return;
         const { message } = opening;
+        if (message.tour) {
+            // The pictures need no track: they and what to do with them are there while Python still starts.
+            if (!deps.tableReady()) return;
+            deps.openPictures(message.tour.basePath);
+            finish();
+            return;
+        }
+        // An order of the table and a comparison need no track either: the comparison says itself what it still reads.
+        if (message.compare && !message.spectrum && !message.harmonics && message.reference === undefined && message.cursorSeconds === undefined) opening.step = 'table';
         if (opening.step !== 'tracks' && deps.now() - opening.since > SAMPLE_OPENING_GIVE_UP_MS) { cancel(); return; }
         if (opening.step === 'tracks') {
             const tracks = message.tracks.map(path => deps.track(path));

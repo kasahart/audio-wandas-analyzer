@@ -201,6 +201,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'help-close',
     'open-samples',
     'sample-note-close',
+    'sample-answer',
     'findings-show',
     'finding-open',
     'finding-previous',
@@ -544,10 +545,17 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'sample-note-close',
-        label: 'A sample set just opened from the samples says in one line above the tracks what it shows and which control set it; its ✕ takes the line off (another set or folder, or a reload, does too)',
+        label: 'A sample set just opened from the samples says in one line under the top row what it shows and which control set it; its ✕ takes the line off (another set or folder, or a reload, does too)',
         entryPoints: ['results-toolbar'],
         triggers: ['sample-note-close'],
         regressionLayers: ['ui-smoke'],
+    },
+    {
+        id: 'sample-tour',
+        label: 'The Inspection set opens on its twelve pictures, and the line says the next step alone (find a picture that differs, listen to it against the base, compare, listen to the band of the largest difference, export) with the control for it outlined; doing the step in that control moves it on, and Show the answer opens the finished comparison',
+        entryPoints: ['results-toolbar'],
+        triggers: ['sample-answer'],
+        regressionLayers: ['node:test', 'ui-smoke'],
     },
     {
         id: 'findings',

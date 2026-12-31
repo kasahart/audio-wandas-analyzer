@@ -7,7 +7,7 @@ export function entryScreenStyles(): string {
             position: relative; flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface);
             color: var(--text); font-family: var(--font-ui); font-size: 13px; }
         /* Maximized, the same table covers the window; in the side panel it fills the panel. */
-        .entry-screen.is-max { position: fixed; inset: calc(var(--recording-bar-height) + var(--top-row-height)) 0 calc(var(--foot-height) + var(--bottom-controls-height)) 0; z-index: 50; }
+        .entry-screen.is-max { position: fixed; inset: calc(var(--recording-bar-height) + var(--top-row-height) + var(--sample-note-height)) 0 calc(var(--foot-height) + var(--bottom-controls-height)) 0; z-index: 50; }
         .entry-screen[hidden] { display: none; }
         #entry-dock { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
         /* The side plots need the whole window; in the side panel the table is the name, channel, group and value. */

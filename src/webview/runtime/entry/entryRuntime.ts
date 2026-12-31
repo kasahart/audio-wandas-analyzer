@@ -340,8 +340,9 @@ export interface EntryScreen extends ReportRows {
     loaded(): boolean;
     /** Sorts the table by a column (as its ▾ → ascending / descending). */
     setSort(column: DatasetScreenView['sort']['column'], descending: boolean): void;
-    /**
-     * Puts `basePath` in slot 0 and `comparedPath` in slot 1, the others emptied, and opens the comparison on the chain's first
+    /** Lists every recording by name, with `basePath` as the base and nothing compared. */
+    openPictures(basePath: string): void;
+    /** Puts `basePath` in slot 0 and `comparedPath` in slot 1, the others emptied, and opens the comparison on the chain's first
      * step of `operation` (none: on the step it opens on by itself). `channel` (from 1): of a recording with several, that one. */
     compareOn(basePath: string, comparedPath: string, operation: string, channel?: number | null): void;
     /** What the table currently shows, for tests. */
@@ -1994,10 +1995,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         compareData: () => compareData(),
         loaded: () => session.loaded,
         setSort: (column, descending) => filterPop.setSort(column, descending),
+        openPictures(basePath) { choose({ ...defaultChoices(), value: chosen.value }, true); setSlots([rowKeyAt(rows, basePath, null), null, null, null]); },
         compareOn(basePath, comparedPath, operation, channel) {
             setSlots([rowKeyAt(rows, basePath, channel), rowKeyAt(rows, comparedPath, channel), null, null], false);
-            const recipe = steps.current();
-            openSlotted(recipe ? recipeChain(recipe).find(node => node.operation === operation)?.id : undefined);
+            const recipe = steps.current(); openSlotted(recipe ? recipeChain(recipe).find(node => node.operation === operation)?.id : undefined);
         },
         grouped: () => chosen.group !== 'none',
         trackRole(filePath) {
@@ -2058,8 +2059,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         pickCsv: () => csvInput.click(),
         exportTable: () => actions['entry-export-csv'](screen),
         exportNotes: () => actions['entry-export-notes'](screen),
-        narrowed,
-        tileRows,
+        narrowed, tileRows,
         valueColumn: () => chosen.value,
         tileTools(key) {
             const row = byKey.get(tileLine(lineKey(key)));

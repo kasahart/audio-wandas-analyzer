@@ -3,7 +3,7 @@ import type { UiStrings } from '../../../shared/i18n/strings';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hintAttr } from '../common/hintFooter';
 import { panelToggleHtml, spectrumMaximizeHtml, type PanelCollapseStrings } from '../common/panelCollapse';
-import { sampleSetsFor, type SamplesOffered } from '../../../shared/samples/sampleSet';
+import { sampleSetsFor, START_SET, type SamplesOffered } from '../../../shared/samples/sampleSet';
 import { sampleSetText, type SampleSetStrings } from '../../../shared/samples/sampleSetText';
 
 export interface ResultsPaneParts {
@@ -26,7 +26,7 @@ export type ResultsPaneStrings = Pick<UiStrings,
     | 'ariaSpecZoomOut' | 'ariaSpecZoomIn' | 'ariaSpecZoomReset' | 'btnSpecZoomReset'
     | 'hintSpecZoomOut' | 'hintSpecZoomIn' | 'hintSpecZoomReset' | 'btnSpectrumSettingsTitle' | 'btnAnalysisSettings' | 'hintSpectrumHeightResizer' | 'hintWheelGestures' | 'hintSpectrumPlot'
     | 'hintSpectrumFft' | 'hintSpectrumOctave1' | 'hintSpectrumOctave3' | 'btnPeakMarks' | 'hintPeakMarks' | 'btnHarmonicsClear' | 'hintHarmonicsClear' | 'hintHoldClear'
-    | 'pairSectionTitle' | 'pairFigureName' | 'hintPairDivider' | 'hintPairPlot' | 'samplesChoose' | 'sampleStartHere' | 'ownDataGuide' | 'ownDataGuideUrl' | 'sampleNoteLabel' | 'sampleNoteClose' | 'emptyAdd'> & SampleSetStrings & PanelCollapseStrings;
+    | 'pairSectionTitle' | 'pairFigureName' | 'hintPairDivider' | 'hintPairPlot' | 'samplesChoose' | 'sampleStartHere' | 'ownDataGuide' | 'ownDataGuideUrl' | 'emptyAdd'> & SampleSetStrings & PanelCollapseStrings;
 
 function spectrumBandsButtons(selected: SpectrumBandsSetting, strings: ResultsPaneStrings): string {
     const state = (bands: SpectrumBandsSetting) => (bands === selected ? ' is-active" aria-pressed="true"' : '" aria-pressed="false"');
@@ -39,7 +39,7 @@ function spectrumBandsButtons(selected: SpectrumBandsSetting, strings: ResultsPa
 function samplesHtml(offered: SamplesOffered, strings: ResultsPaneStrings): string {
     const sets = sampleSetsFor(offered).map(set => {
         const words = sampleSetText(set.id, strings);
-        const start = set.id === 'start';
+        const start = set.id === START_SET;
         return '<button type="button" class="sample-set' + (start ? ' is-start' : '') + '" data-action="open-samples" data-sample-set="' + escapeHtml(set.id) + '">'
             + '<span class="sample-set-tag">' + escapeHtml(words.tag) + (start ? ' · ' + escapeHtml(strings.sampleStartHere) : '') + '</span>'
             + '<span class="sample-set-title">' + escapeHtml(words.title) + '</span>'
@@ -51,9 +51,6 @@ function samplesHtml(offered: SamplesOffered, strings: ResultsPaneStrings): stri
 
 export function resultsPaneHtml(parts: ResultsPaneParts, strings: ResultsPaneStrings): string {
     return '<div id="toolbar" role="toolbar" aria-label="' + escapeHtml(strings.ariaToolbar) + '">' + parts.toolbarHtml + '</div>'
-        // What a sample set just opened shows, in one line (filled by the page when the host says which set it opened).
-        + '<div id="sample-note" role="status" hidden><span class="sample-note-label">' + escapeHtml(strings.sampleNoteLabel) + '</span><span class="sample-note-text"></span>'
-        + '<button type="button" class="sample-note-close" data-action="sample-note-close" aria-label="' + escapeHtml(strings.sampleNoteClose) + '"' + hintAttr(strings.sampleNoteClose) + '>✕</button></div>'
         + '<div id="tracks-wrapper">'
         + '  <div id="ruler-row"><div id="ruler-spacer"></div><div id="ruler-axis-spacer" style="width:' + parts.axisWidth + 'px;flex:none"></div><canvas id="ruler-canvas"' + hintAttr(strings.hintWheelGestures) + '></canvas></div>'
         + '  <div id="stacked-wrap">' + parts.tracksHtml + '</div>'

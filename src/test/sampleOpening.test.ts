@@ -28,13 +28,14 @@ function harness() {
         harmonicsNear: (id, hz) => { if (picture !== 'waiting') calls.push(`harmonics ${id} ${hz} ${picture}`); return picture; },
         tableReady: () => tableReady,
         sortByValue: () => calls.push('sort'),
+        openPictures: base => calls.push(`pictures ${base}`),
         compare: (base, compared, operation) => calls.push(`compare ${base} ${compared} ${operation}`),
         events: {
             addEventListener: (type: string, listener: (event: Event) => void) => { listeners.set(type, listener); },
             removeEventListener: (type: string) => { listeners.delete(type); },
         },
         now: () => now,
-        shown: set => { said.push(set); },
+        shown: message => { said.push(message.set); },
     };
     return {
         opening: createSampleOpening(deps), calls, tracks, listeners, before,
@@ -159,27 +160,47 @@ test('the reference is set on its track; no peak near the frequency draws no har
 test('the table is sorted and the comparison opened only once the table settled on the folder (its stored session would overwrite them)', () => {
     const h = harness();
     h.opening.begin({ type: 'sample-opening', set: 'inspect', tracks: ['/s/fan-01.wav'], sortByValue: 'descending', compare: { basePath: '/s/fan-01.wav', comparedPath: '/s/fan-09.wav', operation: 'wandas.audio.welch' } });
-    h.tracks.set('/s/fan-01.wav', { id: 'a', channels: 1 });
     h.opening.progress();
     assert.deepEqual(h.calls, ['show /s/fan-01.wav'], 'nothing is set in the table before its session came back');
     assert.equal(h.opening.pending(), true);
     assert.deepEqual(h.said, [], 'the line "highest first: fan-09" is not true of a table still in the files\' order. Fix: sampleOpening.ts end, shown');
     h.setTableReady(true);
     h.opening.progress();
-    assert.deepEqual(h.calls, ['show /s/fan-01.wav', 'sort', 'compare /s/fan-01.wav /s/fan-09.wav wandas.audio.welch']);
+    assert.deepEqual(h.calls, ['show /s/fan-01.wav', 'sort', 'compare /s/fan-01.wav /s/fan-09.wav wandas.audio.welch'], 'with no track in yet: a press on Show the answer is answered while Python starts');
     assert.equal(h.opening.pending(), false);
     assert.deepEqual(h.said, ['inspect']);
     h.opening.progress();
     assert.equal(h.calls.length, 3, 'once');
 });
 
-test('the inspection opens on the fan its scores flag most, against a sound fan (its CSV\'s first column of numbers is the score)', () => {
+test('a set with a way through it opens on its pictures as soon as the table settled, with no track in yet, and says so once', () => {
+    const h = harness();
+    h.opening.begin(sampleOpeningMessage(sampleSet('inspect'), file => `/s/${file}`));
+    assert.deepEqual(h.calls, ['show /s/fan-01.wav']);
+    h.setTableReady(true);
+    h.opening.progress();
+    h.opening.progress();
+    assert.deepEqual(h.calls, ['show /s/fan-01.wav', 'pictures /s/fan-01.wav'], 'Python may still be starting: the pictures need no track');
+    assert.deepEqual(h.said, ['inspect']);
+    assert.equal(h.opening.pending(), false);
+});
+
+test('the inspection\'s way names the fans a sound was added to, and its base is none of them', () => {
+    const { tour } = sampleSet('inspect');
+    const message = sampleOpeningMessage(sampleSet('inspect'), file => `/s/${file}`).tour!;
+    assert.equal(tour!.added.length, 4);
+    assert.ok(!tour!.added.includes(tour!.base));
+    assert.deepEqual(message.addedPaths, tour!.added.map(file => `/s/${file}`));
+    assert.equal(message.answer.compare!.comparedPath, `/s/${tour!.answer.opening.compare!.compared}`);
+});
+
+test('the inspection\'s answer is the fan its scores flag most, against a sound fan (its CSV\'s first column of numbers is the score)', () => {
     const set = sampleSet('inspect');
     const csv = new TextDecoder().decode(set.files().find(file => file.path === 'scores.csv')!.bytes).trim().split('\n');
     assert.equal(csv[0].split(',').slice(1).find(column => column !== 'line' && column !== 'built'), 'score');
     const scores = csv.slice(1).map(line => line.split(',')).map(([file, score]) => ({ file, score: Number(score) }));
     const top = scores.reduce((best, row) => (row.score > best.score ? row : best));
-    const compare = set.opening!.compare!;
+    const compare = set.tour!.answer.opening.compare!;
     assert.equal(compare.compared, top.file, 'Fix: compare the fan with the highest score in SAMPLE_SETS (samples/sampleSet.ts)');
     assert.ok(scores.find(row => row.file === compare.base)!.score < 0.2, 'the base is a fan the scores call sound');
 });
@@ -187,13 +208,13 @@ test('the inspection opens on the fan its scores flag most, against a sound fan 
 test('each set\'s opening names only its own recordings, and the message a host sends from it reads as one', () => {
     for (const set of SAMPLE_SETS) {
         const names = new Set(set.files().map(file => file.path));
-        const opening = set.opening;
-        for (const file of opening?.compare ? [opening.compare.base, opening.compare.compared] : []) {
+        const opening = set.tour?.answer.opening ?? set.opening, firstTracks = set.tour?.answer.tracks ?? set.firstTracks;
+        for (const file of [...set.firstTracks, ...(set.tour ? [set.tour.base, ...set.tour.added] : []), ...(opening?.compare ? [opening.compare.base, opening.compare.compared] : [])]) {
             assert.ok(names.has(file), `${set.id}: ${file} is not one of its recordings. Fix: name a file of the set in SAMPLE_SETS (samples/sampleSet.ts)`);
         }
-        for (const file of [...set.firstTracks, ...(opening?.reference ? [opening.reference] : []), ...(opening?.harmonics ? [opening.harmonics.file] : [])]) {
+        for (const file of [...firstTracks, ...(opening?.reference ? [opening.reference] : []), ...(opening?.harmonics ? [opening.harmonics.file] : [])]) {
             assert.ok(names.has(file), `${set.id}: ${file} is not one of its recordings. Fix: name a file of the set in SAMPLE_SETS (samples/sampleSet.ts)`);
-            assert.ok(set.firstTracks.includes(file), `${set.id}: ${file} must be one of its first tracks to be set as it opens`);
+            assert.ok(firstTracks.includes(file), `${set.id}: ${file} must be one of its first tracks to be set as it opens`);
         }
         const message = sampleOpeningMessage(set, file => `/x/${file}`);
         assert.equal(message.set, set.id);
@@ -207,4 +228,5 @@ test('each set\'s opening names only its own recordings, and the message a host 
     assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'start', tracks: [], cursorSeconds: Number.NaN }), false);
     assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'start', tracks: [], compare: { basePath: '/a' } }), false);
     assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'start', tracks: [], sortByValue: 'ascending' }), false);
+    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'inspect', tracks: [], tour: { basePath: '/a', addedPaths: [], answer: null } }), false);
 });

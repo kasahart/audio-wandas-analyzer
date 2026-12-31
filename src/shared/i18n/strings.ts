@@ -114,6 +114,10 @@ export interface UiStrings {
      * look at and which control set it. The maintenance set (nothing set as it opens) gives the order of what to try.
      */
     sampleStartLook: string; sampleInspectLook: string; sampleRunUpLook: string; sampleShakerLook: string; sampleMonitorLook: string;
+    /** The way through a set that opens on its pictures (runtime/common/sampleTour.ts): the step and its name, what to do next, the word on the control to press, and the button to the finished comparison. */
+    sampleTourStep: string; sampleTourFind: string; sampleTourListen: string; sampleTourCompare: string; sampleTourBand: string; sampleTourExport: string;
+    sampleTourPick: string; sampleTourPlain: string; sampleTourHear: string; sampleTourHearBase: string; sampleTourHearRow: string; sampleTourHearBaseRow: string; sampleTourOverlay: string; sampleTourHearBand: string; sampleTourHearOther: string; sampleTourSave: string; sampleTourEnd: string;
+    sampleTourNext: string; sampleTourAnswer: string;
     /** The one-line note's label, and its ✕ (it goes until another sample set or folder, or a reload). */
     sampleNoteLabel: string; sampleNoteClose: string;
     /** The folder's findings (#1412): runtime/findings. */
@@ -1562,7 +1566,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesChoose: 'Try with samples: pick an example',
         sampleStartHere: 'Start here',
         sampleStartTag: 'Getting started', sampleStartTitle: 'Listen and look', sampleStartText: 'Two fan sounds; a high tone is added to one. Play them and compare the waveforms and spectrograms.',
-        sampleInspectTag: 'Inspection', sampleInspectTitle: 'Line up many recordings', sampleInspectText: 'Twelve fan sounds and a CSV with values for each (score, line, build date). Sort by a value and compare.',
+        sampleInspectTag: 'Inspection', sampleInspectTitle: 'Find the ones that differ', sampleInspectText: 'Twelve fan sounds; a sound was added to four of them. Find one, listen, compare and export the result. A CSV gives values for each (score, line, build date).',
         sampleRunUpTag: 'Development', sampleRunUpTitle: 'Speed and resonance', sampleRunUpText: 'A gearbox speeding up from standstill. See sounds that follow the speed, and a resonance.',
         sampleShakerTag: 'Vibration test', sampleShakerTitle: 'Input and response', sampleShakerText: 'Noise into a structure and its response. See the transfer function and coherence.',
         sampleMonitorTag: 'Maintenance', sampleMonitorTitle: 'Change over months', sampleMonitorText: 'Four months of one fan and a calibrator, for Calibrate all and Trend (calibrator-1kHz-94dB.wav reads 94 dB with a factor of 10 Pa).',
@@ -1572,6 +1576,18 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleShakerLook: 'input.wav is the reference (◎). Below, beside the spectrum, the transfer function and coherence show two resonances (strong peaks): 800 Hz and 2.6 kHz.',
         sampleMonitorLook: 'Run Calibrate all (in the table\'s … menu; calibrator-1kHz-94dB.wav is the 94 dB reference), then Trend: high-pitched noise rises from mid-September and drops back on 26 October (made to imitate a bearing that wears and is replaced).',
         sampleNoteLabel: 'In this sample', sampleNoteClose: 'Close',
+        sampleTourStep: '{n} / 5 {name}', sampleTourFind: 'Find', sampleTourListen: 'Listen', sampleTourCompare: 'Compare', sampleTourBand: 'Listen to the band', sampleTourExport: 'Export',
+        sampleTourPick: 'A sound was added to four of these twelve fan sounds. Press a picture that looks different from {base}.',
+        sampleTourPlain: 'Nothing was added to {name}. Press a picture with a row of dots, a thin horizontal line or a haze.',
+        sampleTourHear: 'Press {slot} {name} at the bottom to listen to it.',
+        sampleTourHearBase: 'Now the base, to hear what differs: press 0 {base} at the bottom.',
+        sampleTourHearRow: 'Press ▶ at {name} to listen to it.', sampleTourHearBaseRow: 'Now the base, to hear what differs: press ▶ at {base}.',
+        sampleTourOverlay: 'Press “{button}” to overlay {name} on {base}.',
+        sampleTourHearBand: 'The line above the figures says where the two differ most. Listen to that band alone: ▶ {role}, then ▶ {base}.',
+        sampleTourHearOther: 'Now the same band of the other one: ▶ {role}.',
+        sampleTourSave: 'Press “{button}” to save the figures, the values and the settings together.',
+        sampleTourEnd: 'That is the whole way. Your own recordings are compared in the same steps: open them from “{add}”.',
+        sampleTourNext: 'Next', sampleTourAnswer: 'Show the answer',
         findings: 'Findings',
         hintFindings: 'The findings in this folder\'s wavegaze-findings.json: show or hide them',
         findingCount: 'Finding {n} / {all}',
@@ -2967,7 +2983,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         samplesChoose: 'サンプルで試す：見たい例を選んでください',
         sampleStartHere: '最初はここから',
         sampleStartTag: 'はじめて', sampleStartTitle: 'まず聴いて見る', sampleStartText: 'ファンの音 2 本。片方にだけ高い音を足してあります。再生して、波形とスペクトログラムで見比べます。',
-        sampleInspectTag: '検査', sampleInspectTitle: 'たくさん並べて比べる', sampleInspectText: 'ファン 12 台の音と、1 台ごとの値（score、ライン、製造日）の CSV。値の順に並べて聴き比べます。',
+        sampleInspectTag: '検査', sampleInspectTitle: '音を足した 4 台を見つける', sampleInspectText: 'ファン 12 台の音を絵で見比べ、聴いて、重ねて、書き出すまでを試します。1 台ごとの値（score、ライン、製造日）の CSV 付き。',
         sampleRunUpTag: '開発', sampleRunUpTitle: '回転と共振', sampleRunUpText: '止まった状態から加速する歯車箱。回転に比例する音と共振を見ます。',
         sampleShakerTag: '振動試験', sampleShakerTitle: '入力と応答', sampleShakerText: '構造物に入れたノイズと、その応答。伝達関数とコヒーレンスを見ます。',
         sampleMonitorTag: '保全', sampleMonitorTitle: '何か月もの変化', sampleMonitorText: '1 台のファンの 4 か月分の録音と校正器。まとめて校正と推移で使います（calibrator-1kHz-94dB.wav が係数 10 Pa で 94 dB）。',
@@ -2977,6 +2993,18 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleShakerLook: 'input.wav を参照 (◎) にしました。下のスペクトルの横、伝達関数とコヒーレンスに、強く響く 2 つの山 (800 Hz・2.6 kHz) が出ます。',
         sampleMonitorLook: 'まず表の「…」の「まとめて校正」(calibrator-1kHz-94dB.wav が 94 dB の基準) を実行し、次に「推移」を開きます。高い音が 9 月中旬から増え、10 月 26 日に元に戻ります (軸受の摩耗と交換をまねて合成)。',
         sampleNoteLabel: 'ポイント', sampleNoteClose: '閉じる',
+        sampleTourStep: '{n} / 5 {name}', sampleTourFind: '見つける', sampleTourListen: '聴く', sampleTourCompare: '比べる', sampleTourBand: '帯を聴く', sampleTourExport: '書き出す',
+        sampleTourPick: 'ファンの音 12 本のうち 4 本に、合成で音を足してあります。{base} と違って見える絵を 1 つ押してください。',
+        sampleTourPlain: '{name} には何も足していません。点の列、細い横線、もやのどれかが見える絵を押してください。',
+        sampleTourHear: '下の「{slot} {name}」を押して、聴いてください。',
+        sampleTourHearBase: '次は基準の音です。下の「0 {base}」を押して、違いを聴いてください。',
+        sampleTourHearRow: '{name} の ▶ を押して、聴いてください。', sampleTourHearBaseRow: '次は基準の音です。{base} の ▶ を押して、違いを聴いてください。',
+        sampleTourOverlay: '「{button}」を押して、{name} を {base} に重ねてください。',
+        sampleTourHearBand: '図の上の文が、差のいちばん大きい所です。その帯だけを「▶ {role}」と「▶ {base}」で聴き比べてください。',
+        sampleTourHearOther: '同じ帯を、もう片方の「▶ {role}」でも聴いてください。',
+        sampleTourSave: '「{button}」を押すと、図、数値、設定をまとめて保存できます。',
+        sampleTourEnd: 'これで一周です。自分の録音も「{add}」から開けば、同じ順で比べられます。',
+        sampleTourNext: '次', sampleTourAnswer: '答えを見る',
         findings: '指摘',
         hintFindings: 'このフォルダの wavegaze-findings.json にある指摘を出す・しまう',
         findingCount: '指摘 {n} / {all}',

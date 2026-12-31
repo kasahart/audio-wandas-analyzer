@@ -28,11 +28,20 @@ export function emptyStyles(narrow: number): string {
         #directory-selection-layout.is-empty #empty-state .empty-add { display: block; padding: 0 20px; height: 36px; font-size: 13px; font-weight: 600; background: var(--accent); color: var(--accent-ink); }
         #directory-selection-layout:not(.is-empty) #empty-state .sample-sets, #directory-selection-layout:not(.is-empty) #empty-state .own-data-guide { display: none; }
         #empty-state .own-data-guide { font-size: 12px; color: var(--muted); }
-        /* A sample set just opened says in one line what it shows (sampleSetText look), until its ✕ or another set or folder. */
+        /* A sample set just opened says in one line what it shows (sampleSetText look) or what to do next (sampleTour.ts), until its ✕ or another set or folder. */
         #sample-note { background: var(--track-bg); flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 5px 10px; padding-inline: var(--page-side); color: var(--text); font-size: 12px; line-height: 1.45; }
-        #sample-note[hidden] { display: none; }
-        #sample-note .sample-note-label { flex: none; font-weight: 600; color: var(--accent-text); }
-        #sample-note .sample-note-text { flex: 1; min-width: 0; }
+        #sample-note[hidden], #sample-note [hidden] { display: none; }
+        #sample-note > [role="status"] { flex: 1; min-width: 0; }
+        #sample-note.is-tour { min-height: 40px; box-sizing: border-box; border-bottom: 1px solid var(--line); align-items: center; font-size: 13px; }
+        #sample-note .sample-note-label { font-weight: 600; color: var(--accent-text); margin-inline-end: 4px; }
+        /* The control the next step is done with: a still outline and the word. */
+        [data-next] { outline: 2px solid var(--accent-text) !important; outline-offset: 1px; }
+        /* (The pictures reach the window's edges: the outline goes inside them.) */
+        .entry-tiles[data-next] { outline-offset: -2px; }
+        [data-next]:focus-visible { outline: 3px solid var(--focus) !important; }
+        [data-next]::before { content: attr(data-next); flex: none; margin-inline-end: 5px; padding: 1px 5px; border-radius: 3px; background: var(--accent-text); color: var(--surface); font: 600 12px/1.3 var(--font-ui); }
+        /* (Among the pictures it takes no height, or they would lie lower than the window of tiles is reckoned from; it stays as they scroll, beside the axis' numbers.) */
+        .entry-tiles[data-next]::before { display: block; position: sticky; top: 0; z-index: 3; box-sizing: border-box; width: max-content; height: 18px; margin: 0 0 -18px -8px; padding: 1px 3px; pointer-events: none; }
         #sample-note .sample-note-close { flex: none; min-width: 28px; min-height: 28px; margin: -5px -6px -5px 0; padding: 0 4px; border: 1px solid var(--ctl-line); border-radius: 6px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
         #sample-note .sample-note-close:hover, #sample-note .sample-note-close:focus-visible { color: var(--text); }
         #audio-host { display: none; }

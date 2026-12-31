@@ -5,7 +5,7 @@
  * selectionSync.ts's.
  */
 import { isCondition } from '../../../shared/dataset/conditions';
-import { SAMPLE_SET_IDS, type SampleSetId } from '../../../shared/samples/sampleSet';
+import { SAMPLE_SET_IDS, START_SET, type SampleSetId } from '../../../shared/samples/sampleSet';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import type { PythonEnvironmentState } from '../common/types';
 import { eventTarget, requiredElementById } from '../common/domAdapter';
@@ -168,7 +168,7 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
             return true;
         }
         if (action === 'open-samples') {
-            const set = SAMPLE_SET_IDS.find(id => id === sampleSet) ?? 'start';
+            const set = SAMPLE_SET_IDS.find(id => id === sampleSet) ?? START_SET;
             deps.openSamples(set);
             return true;
         }

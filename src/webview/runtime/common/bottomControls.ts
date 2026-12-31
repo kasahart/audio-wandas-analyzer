@@ -163,6 +163,8 @@ export interface BottomControlsDeps {
     before: HTMLElement | null;
     state(): BottomControlsState;
     act(action: BottomControlsAction): void;
+    /** Told at each `sync`: what plays, what is compared or the arrangement may have changed. */
+    synced?(): void;
 }
 
 export interface BottomControls {
@@ -288,6 +290,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
     };
 
     const sync = (): void => {
+        deps.synced?.();
         const state = deps.state();
         const key = JSON.stringify(state);
         if (key === last) return;

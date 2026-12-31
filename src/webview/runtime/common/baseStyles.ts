@@ -14,6 +14,8 @@ export function baseStyles(): string {
             --top-row-height: 45px;
             /* The bar of a recording under way, over everything (recordingSession.ts sets it on the page's body). */
             --recording-bar-height: 0px;
+            /* The line on a sample set under the top row, as sampleNote.ts measures it. */
+            --sample-note-height: 0px;
             --bottom-controls-height: 0px;
             --font-ui: var(--vscode-font-family, "Aptos", "Segoe UI", sans-serif);
             --font-mono: var(--vscode-editor-font-family, "Cascadia Mono", "SFMono-Regular", Consolas, monospace);
