@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conclusionHtml, conclusionOf, type Compared } from '../webview/runtime/compare/conclusionLine';
+import { conclusionHtml, conclusionOf, nameCuts, type Compared } from '../webview/runtime/compare/conclusionLine';
 import { getStrings } from '../shared/i18n/strings';
 
 const en = getStrings('en'), ja = getStrings('ja');
@@ -22,13 +22,36 @@ test('a recording\'s name is text, whatever is in it, and keeps its role\'s colo
 
 test('a long name is cut in its middle: the end that tells it from the other recordings stays in sight', () => {
     const html = conclusionHtml(en, peak, { ...of, compared: { name: 'anomaly_id_00_00000007.wav', slot: 1 }, base: { name: 'normal_id_00_00000012.wav', heard: true } });
-    assert.match(html, /<span class="stage-conclusion-head">anomaly_id_00_<\/span><span class="stage-conclusion-tail">00000007\.wav<\/span>/);
-    assert.match(html, /<span class="stage-conclusion-head">normal_id_00_<\/span><span class="stage-conclusion-tail">00000012\.wav<\/span>/);
+    assert.match(html, /<span class="stage-conclusion-head">anomaly_id_00_<\/span><span class="stage-conclusion-tail"><span class="stage-conclusion-lead"><bdi dir="ltr">000000<\/bdi><\/span><span class="stage-conclusion-differs">07\.wav<\/span><\/span>/);
+    assert.match(html, /<span class="stage-conclusion-head">normal_id_00_<\/span><span class="stage-conclusion-tail"><span class="stage-conclusion-lead"><bdi dir="ltr">000000<\/bdi><\/span><span class="stage-conclusion-differs">12\.wav<\/span><\/span>/);
     assert.equal(words(html), 'Largest Δ at 3.5 kHz: anomaly_id_00_00000007.wav is 25.8 dB higher than normal_id_00_00000012.wav', 'the whole name is in the sentence');
-    const alike = conclusionHtml(en, peak, { ...of, compared: { name: 'anomaly_id_00_00000007.wav', slot: 1 }, base: { name: 'normal_id_00_00000007.wav', heard: true } });
-    assert.match(alike, /head">anomaly_id_00_<.*head">normal_id_00_</, 'names that differ at their start keep it, never cut inside the word that differs');
-    const dated = conclusionHtml(en, peak, { ...of, compared: { name: 'fan_1500rpm_20260901_080000.wav', slot: 1 }, base: { name: 'fan_1500rpm_20260902_080000.wav', heard: true } });
-    assert.match(dated, /tail">20260901_080000\.wav<.*tail">20260902_080000\.wav</, 'names told apart by their date keep it');
+});
+
+test('a long name is cut so that the first character that differs from the other name is the last to go (#1457)', () => {
+    const cut = (name: string, other: string): string => { const { kept, differs } = nameCuts(name, other); return `${name.slice(0, kept)}|${name.slice(kept, differs)}|${name.slice(differs)}`; };
+    const rule = 'Rule: the first line keeps the part in which two names differ (docs/design-spec.md, D03). Fix: nameCuts in src/webview/runtime/compare/conclusionLine.ts';
+    for (const [name, other, expected] of [
+        // The ends are the same: the word of the first difference, wherever it stands.
+        ['anomaly_id_00_00000000.wav', 'normal_id_00_00000000.wav', '||anomaly_id_00_00000000.wav'],
+        ['line1_fan_anomaly_run_00000000.wav', 'line1_fan_normal_run_00000000.wav', 'line1_fan_||anomaly_run_00000000.wav'],
+        ['fan_1500rpm_20260901_080000.wav', 'fan_3000rpm_20260901_080000.wav', 'fan_||1500rpm_20260901_080000.wav'],
+        ['fan_new_00000000.wav', 'fan_00000000.wav', 'fan_||new_00000000.wav'],
+        // The ends differ: they stay, and in them the difference longest.
+        ['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav', 'fan_1500rpm_|2026090|1_080000.wav'],
+        ['line-A / fan-01.wav', 'line-A / fan-12.wav', '|line-A / fan-|01.wav'],
+        ['line-A / fan-01.wav', 'line-B / fan-01.wav', '|line-|A / fan-01.wav'],
+        ['machine_fan_run_9_a.wav', 'machine_fan_run_10_a.wav', 'machine_fan_r|un_|9_a.wav'],
+        ['machine_fan_run_10_a.wav', 'machine_fan_run_9_a.wav', 'machine_fan_ru|n_|10_a.wav'],
+        // A name too short for a head is not cut at its end either.
+        ['fan-01.wav', 'fan-12.wav', '|fan-|01.wav'],
+        // One character before the difference stays: an ellipsis is no shorter.
+        ['a1.wav', 'a2.wav', '||a1.wav'],
+        ['fan.wav', 'fan.wav', '||fan.wav'],
+    ]) assert.equal(cut(name, other), expected, rule);
+    // The other name is cut at the same difference, so what is seen of the two is never the same.
+    for (const [one, two] of [['anomaly_00000000.wav', 'normal_00000000.wav'], ['rec_0009_x.wav', 'rec_0010_x.wav'], ['a_0001.wav', 'a_0001_copy.wav']]) {
+        assert.notEqual(one.slice(nameCuts(one, two).differs)[0], two.slice(nameCuts(two, one).differs)[0], `${rule}: ${one}, ${two}`);
+    }
 });
 
 test('what the sentence is of: the step, the region, the range it was looked for in, and that a recording gain is in the difference of recordings not calibrated (#1404)', () => {

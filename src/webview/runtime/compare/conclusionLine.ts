@@ -36,20 +36,54 @@ export function conclusionLineHtml(strings: Strings, reportHint: string): string
         + `<button type="button" class="tb-btn" data-action="stage-conclusion-report" data-hint="${escapeHtml(reportHint)}" aria-description="${escapeHtml(reportHint)}">${escapeHtml(strings.stageConclusionHandOver)}</button></div></section>`;
 }
 
-/** How much of a long name stays in sight at its end: where it differs from the other's, if that is whole words of it; else its last word (the run number) and the extension, and its head says the rest. */
+/** How much of a long name stays in sight at its end: where it differs from the other's, if that is whole words of it; else its last word (the run number) and the extension. */
 function endOf(characters: readonly string[], text: string, other: string): number {
     const tail = tailLength(characters, sharedEnd(new Set([text, other])));
     const before = characters[characters.length - tail - 1];
     return /[_\-\s.]/u.test(before) ? tail : tailLength(characters, /\.\w{1,5}$/u.exec(text)?.[0].length ?? 0);
 }
 
-/** A long name gives way in its middle; on a narrow page its role stands for it (`data-role`, compareStyles.ts). */
+const isLong = (characters: readonly string[]): boolean => characters.length > NAME_TAIL + HEAD_LEAST;
+const firstDifference = (one: readonly string[], two: readonly string[]): number => {
+    const at = one.findIndex((character, index) => character !== two[index]);
+    return at < 0 ? Math.max(0, one.length - 1) : at;
+};
+
+/**
+ * Where a name is cut: what stands before `kept` gives way first, then what stands before `differs`, and from there on
+ * it is cut at its end. So the first character that is not the other name's is the last to go (#1457). `kept` is the
+ * name's end, or the word of the first difference where both names end the same (anomaly_id_00.wav, normal_id_00.wav).
+ */
+export function nameCuts(text: string, other: string): { kept: number; differs: number } {
+    const characters = graphemes(text), others = graphemes(other);
+    const kept = isLong(characters) ? characters.length - endOf(characters, text, other) : 0;
+    if (text === other) return { kept, differs: kept };
+    // (An ellipsis takes the room of two characters: fewer before a cut stay with what follows.)
+    const cut = (from: number, at: number): number => (at - from < 2 ? from : at);
+    const otherKept = isLong(others) ? others.length - endOf(others, other, text) : 0;
+    const end = characters.slice(kept), otherEnd = others.slice(otherKept);
+    const differs = firstDifference(characters, others);
+    // (An end that only goes further back into the same characters tells nothing apart.)
+    if (sharedEnd([text, other]) < Math.min(end.length, otherEnd.length)) {
+        // The first difference of the names where both ends hold it (run_9, run_10: the ends begin at other characters); else the ends' own.
+        return { kept, differs: cut(kept, differs >= Math.max(kept, otherKept) ? differs : kept + firstDifference(end, otherEnd)) };
+    }
+    let word = differs;
+    while (word > 0 && !/[_\-\s.]/u.test(characters[word - 1])) word--;
+    word = cut(0, word);
+    return { kept: word, differs: cut(word, differs) };
+}
+
+/** A long name gives way around the part that tells it from the other; on a narrow page its role stands for it (`data-role`, compareStyles.ts). */
 function nameHtml(strings: Strings, text: string, slot: number, other: string, colour?: string): string {
     const characters = graphemes(text);
     // (The base group's median is no recording's name: its words stay.)
-    const cut = text !== strings.stageConclusionGroup && text !== strings.stageConclusionGroupMean && characters.length > NAME_TAIL + HEAD_LEAST ? characters.length - endOf(characters, text, other) : 0;
-    const head = characters.slice(0, cut).join('');
-    return `<b class="stage-conclusion-name" data-slot="${slot}"${hasNumber(slot) || !colour ? '' : ` style="box-shadow: inset 0 -3px 0 ${escapeHtml(colour)}"`} data-role="${escapeHtml(roleName(slot, strings))}" title="${escapeHtml(text)}">${head ? `<span class="stage-conclusion-head">${escapeHtml(head)}</span>` : ''}<span class="stage-conclusion-tail">${escapeHtml(characters.slice(cut).join(''))}</span></b>`;
+    const { kept, differs } = text !== strings.stageConclusionGroup && text !== strings.stageConclusionGroupMean ? nameCuts(text, other) : { kept: 0, differs: 0 };
+    const part = (from: number, to?: number): string => escapeHtml(characters.slice(from, to).join(''));
+    const head = kept ? `<span class="stage-conclusion-head">${part(0, kept)}</span>` : '';
+    // (bdi: the lead is cut at its start by its direction, which must not reorder its characters.)
+    const tail = differs > kept ? `<span class="stage-conclusion-lead"><bdi dir="ltr">${part(kept, differs)}</bdi></span><span class="stage-conclusion-differs">${part(differs)}</span>` : part(kept);
+    return `<b class="stage-conclusion-name" data-slot="${slot}"${hasNumber(slot) || !colour ? '' : ` style="box-shadow: inset 0 -3px 0 ${escapeHtml(colour)}"`} data-role="${escapeHtml(roleName(slot, strings))}" title="${escapeHtml(text)}">${head}<span class="stage-conclusion-tail">${tail}</span></b>`;
 }
 
 /** The sentence, each recording's name in its role's colour; empty with no peak a sentence can be made of. */
