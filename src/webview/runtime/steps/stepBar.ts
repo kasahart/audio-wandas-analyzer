@@ -64,8 +64,8 @@ export interface StepBar {
      * The whole comparison changed at once (a kept one gone back to), as one edit: ↶ and ↷ over it put back what the
      * bar does not hold too (`deps.whole`). The events the steps leave out are of their own region: none comes back.
      */
-    whole(next: WholeSnapshot, said: string): void;
-    /** Whether the last edit was such a change, for ↶ outside the bar; and that ↶. */
+    whole(next: WholeSnapshot): void;
+    /** Whether the last edit was such a change, for ↶ outside the bar; and that ↶, whose presser says so. */
     wholeLast(): boolean;
     undoWhole(): void;
     /** What the step on screen is of, in words (a PNG's strip): the steps that run up to it, and the region. */
@@ -769,7 +769,7 @@ export function createStepBar(deps: {
             const now = settled();
             if (now && shownFilter() && recipeKey(now.recipe) !== recipeKey(state.recipe ?? undefined)) emit(now.recipe);
         },
-        whole(next, said) {
+        whole(next) {
             const here = wholeNow();
             if (!here) return;
             emitted += 1;
@@ -777,10 +777,10 @@ export function createStepBar(deps: {
             open = null;
             listed = false;
             arrive({ ...next, origin: null }, here);
-            footer(said);
+            footer('');
         },
         wholeLast: () => edits.last()?.beside !== undefined,
-        undoWhole() { if (edits.last()?.beside !== undefined) undo(); },
+        undoWhole() { if (edits.last()?.beside !== undefined) travel('undo', ''); },
         conditions() {
             if (!state.recipe) return '';
             const done = doneSteps(state.recipe);

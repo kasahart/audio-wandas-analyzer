@@ -156,7 +156,7 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
             comparison.setGroupBase(place.groupBase);
             comparison.setCompared(place.compared);
         } else {
-            stage.whole.whole({ recipe: view.recipe, region: view.region, ...(step === undefined ? {} : { stage: step }), beside: target }, said);
+            stage.whole.whole({ recipe: view.recipe, region: view.region, ...(step === undefined ? {} : { stage: step }), beside: target });
             went = item.name;
         }
         close();

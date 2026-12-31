@@ -386,7 +386,8 @@ test('an edit of the whole comparison is one undo, puts back what the bar does n
     bar.set({ recipe: entry, sampleRate: 16000 });
     assert.equal(bar.wholeLast(), false);
     const step = recipeSteps(entry)[0].id, kept = { ...withBypass(entry, step, true), 'wavegaze.excluded': { 'node-1|/a.wav#*': [2] } } as RecipeDocument;
-    bar.whole({ recipe: kept, region: { start: 0, end: 0.5 }, stage: step, beside: 'kept' }, 'said');
+    bar.whole({ recipe: kept, region: { start: 0, end: 0.5 }, stage: step, beside: 'kept' });
+    assert.equal(dom.window.document.getElementById('hint-footer')?.textContent, '', 'who asked for the change says it, once');
     assert.deepEqual(put, [['kept', 'before']]);
     assert.deepEqual(page, { recipe: kept, region: { start: 0, end: 0.5 }, stage: step, beside: 'kept' }, 'Rule: the kept steps come back as they were kept. Fix: whole in stepBar.ts');
     assert.equal(bar.wholeLast(), true);
