@@ -18,7 +18,7 @@ export interface SampleOpeningPage {
     compareView: { shown(): boolean; showTracks(): void };
     trackActions: { select(filePaths: readonly string[], replace: boolean): void };
     entryScreen: { tracksChanged(): void; loaded(): boolean; slotsOnlyIn(folder: string): void; setSort(column: 'value', descending: boolean): void; openPictures: SampleOpeningDeps['openPictures']; compareOn: SampleOpeningDeps['compare']; compareGroups: SampleOpeningDeps['compareGroups']; rowInfo(line: string): { label: string } };
-    comparison: Pick<ComparisonState, 'slots' | 'compared'>;
+    comparison: Pick<ComparisonState, 'slots' | 'compared' | 'quietly'>;
     arrangements: { now(): string; goTo(stop: 'tiles'): void };
     /** The recording that sounds, a track's or a tile's, and the band it sounds through. */
     sounds: { soundingFile(): string | null };
@@ -87,14 +87,15 @@ export function createPageSampleOpening({ document, strings, compareView, trackA
         shown: message => { if (message.tour) tour.begin(message.tour); else note.show(sampleSetText(message.set, strings).look); },
     });
     const close = (): void => { opening.cancel(); tour.end(); note.show(null); };
-    const begin = (message: SampleOpeningMessage): void => { close();
+    // (What a set shows by itself is no edit of the user's.)
+    const begin = (message: SampleOpeningMessage): void => comparison.quietly(() => { close();
         const [first] = message.tracks;
         if (first) entryScreen.slotsOnlyIn(first.replace(/[\\/][^\\/]*$/, ''));
         opening.begin(message);
-    };
+    });
     return {
         ...opening, begin, close,
-        progress() { opening.progress(); tour.sync(); },
+        progress() { comparison.quietly(() => opening.progress()); tour.sync(); },
         sync: () => tour.sync(),
         exported: () => tour.exported(),
         answer() { const answer = tour.answer(); if (answer) begin(answer); },

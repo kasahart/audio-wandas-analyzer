@@ -52,3 +52,12 @@ test('an edit retracted is as if never made: ↶ does not go back to it and ↷ 
     assert.equal(history.canUndo(), false, 'the retracted edit is no step to undo');
     assert.equal(history.redo('a'), 'b', 'what ↷ had before the edit comes back');
 });
+
+test('once what it was of is gone, there is nothing to undo or redo', () => {
+    const history = createStepHistory<string>();
+    history.record('a');
+    history.record('b');
+    history.undo('c');
+    history.forget();
+    assert.deepEqual([history.canUndo(), history.canRedo(), history.retract()], [false, false, undefined]);
+});

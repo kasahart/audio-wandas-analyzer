@@ -275,7 +275,7 @@ export const GUI_TRIGGERABILITY_SCOPED_SHORTCUTS = [
     'Delete (step chip)',
     'Drag (step chip)',
     'M (step chip)',
-    'Ctrl+Z / Ctrl+Shift+Z (step bar)',
+    'Ctrl+Z / Ctrl+Shift+Z',
     'Click (event line)',
     'Click (on a line of the cursor spectrum)',
     'Enter (operation filter)',
@@ -365,7 +365,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         id: 'step-bar',
         label: 'See every step of the scan Recipe in the step bar, add any wandas operation (listed by what it does; one that fits an earlier place goes there) with ＋ at the end or after a step from its …, and in a step\'s … remove it, bypass it (it stays in place but is skipped), move it (or drag it), change its settings (a cross-channel step\'s reference: a channel or the base slot; a filter\'s cutoff in its field, or by the handle on its curve over the spectrum, dragged or moved with the arrow keys), undo and redo (↶ ↷), set the comparison\'s region with its chip, and press a step (or the input; in a short row, from the list of the steps) to see its result; a step that cannot run is marked ⚠ with why and left out',
         entryPoints: ['results-toolbar', 'dialog', 'keyboard'],
-        triggers: ['step-list', 'step-list-pick', 'step-settings', 'step-apply', 'step-add', 'step-insert', 'step-filter-spectrum', 'step-add-op', 'step-remove', 'step-earlier', 'step-later', 'step-bypass', 'step-reference', 'step-undo', 'step-redo', 'step-region-clear', 'Delete (step chip)', 'Drag (step chip)', 'M (step chip)', 'Ctrl+Z / Ctrl+Shift+Z (step bar)', 'Enter (operation filter)'],
+        triggers: ['step-list', 'step-list-pick', 'step-settings', 'step-apply', 'step-add', 'step-insert', 'step-filter-spectrum', 'step-add-op', 'step-remove', 'step-earlier', 'step-later', 'step-bypass', 'step-reference', 'step-undo', 'step-redo', 'step-region-clear', 'Delete (step chip)', 'Drag (step chip)', 'M (step chip)', 'Ctrl+Z / Ctrl+Shift+Z', 'Enter (operation filter)'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

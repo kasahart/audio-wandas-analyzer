@@ -327,8 +327,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // Holding a step shows the picture on screen without it (the step before it, when it is the one on screen).
         canHold: step => !!holdSpec(step),
         onStepHold: step => { state.heldStep = step; deps.rerender(); },
-        onRegionSet: next => { wholeZoom(); comparison.setRegion(next); deps.rerender(); },
-        ...(deps.beside ? { whole: { put: (target: unknown, here: unknown) => deps.beside?.put(target, here), now() { const recipe = deps.recipe()?.recipe; return recipe ? { recipe, region: comparison.region(), ...(state.stage === null ? {} : { stage: state.stage }), beside: deps.beside?.now() } : null; } } } : {}),
+        // (The bar's own edit, which its ↶ has already.)
+        onRegionSet: next => { wholeZoom(); comparison.quietly(() => comparison.setRegion(next)); deps.rerender(); },
+        ...(deps.beside ? { whole: { put: (target: unknown, here: unknown) => deps.beside?.put(target, here), settle: () => deps.beside?.settle?.(), pending: () => deps.beside?.pending?.() ?? false, anywhere: () => deps.beside?.anywhere?.() ?? false, shown: () => state.on && deps.inFront(), now() { const recipe = deps.recipe()?.recipe; return recipe ? { recipe, region: comparison.region(), ...(state.stage === null ? {} : { stage: state.stage }), beside: deps.beside?.now() } : null; } } } : {}),
         onInputSelect: () => { state.stage = INPUT_STAGE; wholeZoom(); deps.rerender(); },
         presets: true,
         onFilter: () => filterCurve.paint(),

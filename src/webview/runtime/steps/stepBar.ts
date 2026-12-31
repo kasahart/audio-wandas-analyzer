@@ -40,7 +40,7 @@ export { STEP_TAP_MS } from './stepGestures';
 /** What the comparison hands on of its step bar. */
 export interface WholeEdits {
     /** The whole comparison changed as one edit, whether it is shown or not. */
-    readonly whole: Pick<StepBar, 'whole' | 'wholeLast' | 'undoWhole'>;
+    readonly whole: Pick<StepBar, 'whole' | 'wholeLast' | 'undoWhole' | 'snapshot' | 'noticed' | 'forget'>;
     /** The step chosen to be shown; null: the chain's end. */
     chosenStep(): string | null;
 }
@@ -68,6 +68,15 @@ export interface StepBar {
     /** Whether the last edit was such a change, for ↶ outside the bar; and that ↶, whose presser says so. */
     wholeLast(): boolean;
     undoWhole(): void;
+    /** The whole comparison now, for `noticed` once it has changed; null: no steps are known yet. */
+    snapshot(): WholeSnapshot | null;
+    /**
+     * What is compared was changed outside the bar, from `before`, whose `beside` holds what was changed alone: one edit
+     * for ↶, which says `what` (its name). Returns how to take the edit out as if never made, while it is still the last one.
+     */
+    noticed(before: WholeSnapshot, what: string): () => boolean;
+    /** Another folder: there is nothing to undo. */
+    forget(): void;
     /** What the step on screen is of, in words (a PNG's strip): the steps that run up to it, and the region. */
     conditions(): string;
     /** The steps that run up to the one on screen, in words. */
@@ -96,6 +105,9 @@ export interface WholeSnapshot { recipe: RecipeDocument; region: RegionRange | n
 
 /** The room a cutoff's handle takes over and under its row (px). */
 const HANDLE_PX = 18;
+
+/** Fields whose typing the browser undoes itself; a list, a tick or a slider has none of its own. */
+const OWN_UNDO = 'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"]), textarea, [contenteditable]';
 
 /** What names one control of the bar, the same before and after it is drawn anew. */
 const FOCUS_ATTRIBUTE = /^data-(action|step|step-hold|after|preset|op|mode)$/u;
@@ -135,9 +147,11 @@ export function createStepBar(deps: {
     onFilter?(): void;
     /**
      * Comparison only: the whole comparison as it is now, on any screen (null: no steps are known yet), and `target`
-     * put back over it: `here` is what `now` gave, for what the way back needs to know.
+     * put back over it: `here` is what `now` gave, for what the way back needs to know; what it answers is said too.
+     * `settle`: a change still on its way (`pending`) is `noticed` now. `anywhere`: the undo keys are the bar's on the
+     * screen in front, though the bar is not on it. `shown`: the bar is on it (under the wide table it is laid out all the same).
      */
-    whole?: { now(): WholeSnapshot | null; put(target: unknown, here: unknown): void };
+    whole?: { now(): WholeSnapshot | null; put(target: unknown, here: unknown): string | void; settle?(): void; pending?(): boolean; anywhere?(): boolean; shown?(): boolean };
     /** A notice that stays a moment (the footer is the pointer's): what an edit did besides what was asked. */
     notify?(text: string): void;
 }): StepBar {
@@ -169,7 +183,7 @@ export function createStepBar(deps: {
 
     // ---- undo / redo: every edit from the bar keeps what was there before (the Recipe and the region).
     // The step the panes showed is kept too, so ↶ after a preset puts back the step that was on screen.
-    type Snapshot = { recipe: RecipeDocument; region: RegionRange | null; origin?: Origin | null; stage?: string; /** The edit made from here, or undone to come here, changed the whole comparison: what it held beside these. */ beside?: unknown };
+    type Snapshot = { recipe: RecipeDocument; region: RegionRange | null; origin?: Origin | null; stage?: string; /** The edit made from here, or undone to come here, changed the whole comparison: what it held beside these. */ beside?: unknown; /** That edit was `whole`. */ whole?: true; /** The name of what the edit changed outside the bar. */ what?: string };
     const edits = createStepHistory<Snapshot>();
     const now = (): Snapshot | null => (state.recipe ? { recipe: state.recipe, region: state.regionRange ?? null, origin, stage: state.stage } : null);
     function applySnapshot(next: Snapshot): void {
@@ -195,10 +209,13 @@ export function createStepBar(deps: {
     }
     /** How many edits, undos and redos were made: an edit is taken back only while it is the last of them (edit's take-back). */
     let emitted = 0;
-    function emit(recipe: RecipeDocument, region: RegionRange | null = state.regionRange ?? null): void {
+    /** `recorded` false: who makes the edit keeps what was there before (`noticed`). */
+    function emit(recipe: RecipeDocument, given?: RegionRange | null, recorded = true): void {
+        if (recorded) deps.whole?.settle?.();
+        const region = given === undefined ? state.regionRange ?? null : given;
         emitted += 1;
         const here = now();
-        if (here) edits.record(here);
+        if (here && recorded) edits.record(here);
         // Events found another way are other events: the ones left out come back (↶ puts the edit and them back).
         const lapse = exclusionsLapse(state.recipe, state.regionRange ?? null, recipe, region);
         applySnapshot({ recipe: lapse ? withoutExclusions(recipe) : recipe, region });
@@ -215,22 +232,30 @@ export function createStepBar(deps: {
         return { ...fresh, origin };
     }
     function travel(way: 'undo' | 'redo', said: string): void {
-        const here = now(), target = edits[way](here);
-        if (!target) return;
+        deps.whole?.settle?.();
+        const here = deps.whole ? wholeNow() : now(), target = edits[way](here);
+        if (!here || !target) return;
         emitted += 1;
         open = null;
-        if (here && target.beside !== undefined) Object.assign(here, wholeNow());
-        arrive(target, here);
-        footer(said);
+        if (target.beside === undefined) delete here.beside;
+        else Object.assign(here, { whole: target.whole, what: target.what });
+        const more = arrive(target, here);
+        const text = [said && target.what ? fillTemplate(strings.stepTravelled, { said, what: target.what }) : said, ...(more ? [more] : [])].join(' ');
+        footer(text);
+        // (On another screen what was undone may be out of sight.)
+        if (text && (more || !(deps.whole?.shown?.() ?? inFront(element)))) deps.notify?.(text);
     }
-    function arrive(target: Snapshot, here: Snapshot | null): void {
-        const before = state.stage;
+    function arrive(target: Snapshot, here: Snapshot | null): string | void {
+        const before = state.stage, moved = !sameRegion(target.region, state.regionRange ?? null);
         applySnapshot(target);
-        if (target.beside !== undefined) deps.whole?.put(target.beside, here?.beside);
+        const said = target.beside === undefined ? undefined : deps.whole?.put(target.beside, here?.beside);
+        // (Another recording or band leaves the step on show, and its zoom, as they are.)
+        if (target.what !== undefined && !moved) return said;
         // The step on show in the state gone back to comes back with it (else its last): a view left on another step
         // (a ⚠ one pressed to read why, say) would draw that step's result and not the picture that was there.
         const shown = target.stage ?? (before !== undefined && typeof target.recipe.output === 'string' ? target.recipe.output : undefined);
-        if (shown !== undefined && (shown !== before || target.beside !== undefined)) show(shown);
+        if (shown !== undefined && (shown !== before || target.whole)) show(shown);
+        return said;
     }
     const undo = (): void => travel('undo', strings.stepUndone);
     const redo = (): void => travel('redo', strings.stepRedone);
@@ -459,24 +484,24 @@ export function createStepBar(deps: {
     /** The same region, exactly: both are the seconds the app holds, and a smaller difference can be another sample. */
     const sameRegion = (one: RegionRange | null, other: RegionRange | null): boolean => (one && other ? one.start === other.start && one.end === other.end : one === other);
     /** The region set or taken away (null) on another screen, as an edit ↶ takes back; false when there is nothing to change. */
-    function importRegion(range: RegionRange | null): boolean {
+    function importRegion(range: RegionRange | null, recorded = true): boolean {
         if (!state.recipe || !deps.onRegionSet) return false;
-        if (!range) { if (!state.regionRange) return false; clearRegion(); return true; }
+        if (!range) { if (!state.regionRange) return false; clearRegion(recorded); return true; }
         const slice = recipeSteps(state.recipe, limits()).find(step => step.operation === TIME_SLICE);
         const operation = catalogOperation(TIME_SLICE);
         const placed = slice ? { recipe: state.recipe } : operation ? withStep(state.recipe, null, operation) : null;
         if (!placed) return false;
         // A region a chain has set aside is in use again, as a new one is.
-        emit(slice?.bypassed ? withBypass(placed.recipe, slice.id, false) : placed.recipe, range);
+        emit(slice?.bypassed ? withBypass(placed.recipe, slice.id, false) : placed.recipe, range, recorded);
         footer(strings.stepRegionImported);
         return true;
     }
-    function clearRegion(): void {
+    function clearRegion(recorded = true): void {
         if (!state.recipe || !state.regionRange) return;
         open = null;
         // A bypassed region goes with it: the next region starts in use.
         const slice = recipeSteps(state.recipe, limits()).find(step => step.operation === TIME_SLICE);
-        emit(slice?.bypassed ? withBypass(state.recipe, slice.id, false) : state.recipe, null);
+        emit(slice?.bypassed ? withBypass(state.recipe, slice.id, false) : state.recipe, null, recorded);
         footer(strings.stepRegionCleared);
     }
     /** Adds an operation from ＋'s menu: at ＋, or at the earlier place the menu named (`after`). */
@@ -673,7 +698,8 @@ export function createStepBar(deps: {
         else if ((event.key === 'm' || event.key === 'M') && body && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); event.stopPropagation(); bypass(body.getAttribute('data-step-hold') ?? ''); }
     });
     // Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) undo and redo the bar's edits: with the focus in the bar, or nowhere in
-    // particular while this bar is the one in front (the comparison's over the table's; folded away, it still is).
+    // particular while this bar is the one in front (the comparison's over the table's; folded away, it still is), and
+    // on the other screens, where what is compared is changed too.
     const inFront = (bar: HTMLElement): boolean => (bar.closest('.track-stage') ?? bar).getClientRects().length > 0;
     const removeKeys = keyRouterFor(view).add({
         layer: 'step-bar',
@@ -684,7 +710,7 @@ export function createStepBar(deps: {
             const active = document.activeElement as HTMLElement | null;
             const inBar = !!active && element.contains(active);
             if (!inBar) {
-                if (!element.isConnected || !inFront(element) || (active && active !== document.body && active.closest('input, select, textarea, [contenteditable]'))) return false;
+                if (!element.isConnected || !(inFront(element) || deps.whole?.anywhere?.()) || (active && active !== document.body && active.closest(OWN_UNDO))) return false;
                 const front = document.querySelector<HTMLElement>('[data-step-bar="compare"]');
                 if (deps.mode === 'entry' && front && inFront(front)) return false;
             } else if (active?.closest('input, select, textarea')) return false;
@@ -745,7 +771,7 @@ export function createStepBar(deps: {
             if (sameRegion(before, region)) { set(next); return false; }
             // (Until the chain is there the bar keeps the region it had: the edit is made once there is one to edit.)
             set({ ...next, regionRange: before });
-            return importRegion(region);
+            return importRegion(region, !deps.whole?.pending?.());
         },
         close,
         opened,
@@ -770,17 +796,40 @@ export function createStepBar(deps: {
             if (now && shownFilter() && recipeKey(now.recipe) !== recipeKey(state.recipe ?? undefined)) emit(now.recipe);
         },
         whole(next) {
+            deps.whole?.settle?.();
             const here = wholeNow();
             if (!here) return;
             emitted += 1;
-            edits.record(here);
+            edits.record(Object.assign(here, { whole: true as const }));
             open = null;
             listed = false;
-            arrive({ ...next, origin: null }, here);
+            arrive({ ...next, origin: null, whole: true }, here);
             footer('');
         },
-        wholeLast: () => edits.last()?.beside !== undefined,
-        undoWhole() { if (edits.last()?.beside !== undefined) travel('undo', ''); },
+        wholeLast: () => edits.last()?.whole === true,
+        undoWhole() { if (edits.last()?.whole) travel('undo', ''); },
+        snapshot() {
+            const fresh = deps.whole?.now();
+            return fresh ? { ...fresh, origin } : null;
+        },
+        noticed(before, what) {
+            const fresh = deps.whole?.now();
+            if (!fresh) return () => false;
+            state = { ...state, recipe: fresh.recipe, stage: fresh.stage, ...(state.recipe ? {} : { regionRange: before.region }) };
+            if (!sameRegion(state.regionRange ?? null, fresh.region)) importRegion(fresh.region, false);
+            emitted += 1;
+            edits.record({ ...before, what });
+            render();
+            const mine = emitted;
+            return () => {
+                if (emitted !== mine) return false;
+                emitted += 1;
+                edits.retract();
+                render();
+                return true;
+            };
+        },
+        forget() { edits.forget(); render(); },
         conditions() {
             if (!state.recipe) return '';
             const done = doneSteps(state.recipe);

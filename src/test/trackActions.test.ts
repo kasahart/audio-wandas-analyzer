@@ -14,7 +14,7 @@ function mount() {
     const opened = [recording('/a.wav'), recording('/b.wav', { sampleRateHz: 48000 }), recording('/a.wav')];
     const store = new TrackStore(opened, () => ({ offsetSeconds: 0, hidden: false }));
     const { document } = new JSDOM('<!doctype html><body><div id="stacked-wrap"><p id="track-row-0"></p><p id="track-row-1"></p><p id="track-row-2"></p></div></body>').window;
-    const chosen = new Set(['/a.wav', '/b.wav']), calls: string[] = [];
+    const chosen = new Set(['/a.wav', '/b.wav']), calls: string[] = [], changes: boolean[] = [];
     const say = (what: string) => () => { calls.push(what); };
     const tracks = createTrackLookup(store, say('out of date'));
     const actions = createTrackActions({
@@ -23,10 +23,10 @@ function mount() {
         ask: none => { calls.push(none ? 'ask none' : 'ask'); }, count: () => undefined, leaving: record => { calls.push('leaves ' + record.result.filePath); },
         // (A host may answer at once with the tracks left: the one released is off by then.)
         release: path => { calls.push(`release ${path}, ${store.activeIds().length} left`); }, gone: path => { calls.push('gone ' + path); },
-        changed: say('table'), offsetChanged: say('offset'), syncShown: say('shown'), redraw: () => undefined, askAtCursor: say('cursor'), announce: text => { calls.push(text); }, say: text => { calls.push(text); },
+        changing: goingOn => { changes.push(goingOn === true); }, changed: say('table'), offsetChanged: say('offset'), syncShown: say('shown'), redraw: () => undefined, askAtCursor: say('cursor'), announce: text => { calls.push(text); }, say: text => { calls.push(text); },
     });
     const rows = () => [...document.querySelectorAll('p')].map(row => row.id.slice(-1)).join('');
-    return { store, tracks, actions, chosen, calls, rows, ids: store.activeIds() };
+    return { store, tracks, actions, chosen, calls, changes, rows, ids: store.activeIds() };
 }
 
 test('a track is found by its place, its row or its file; an answer of another version of the file is of none', () => {
@@ -58,7 +58,7 @@ test('after the host\'s new results the tracks answer with them: the analysis at
 });
 
 test('the offsets are by file, none of 0', () => {
-    const { tracks, actions, calls } = mount();
+    const { tracks, actions, calls, changes } = mount();
     actions.moveBy(1, 0.01);
     assert.deepEqual([...tracks.offsets()], [['/b.wav', 0.01]]);
     assert.deepEqual(calls, ['offset', 'cursor']);
@@ -67,6 +67,7 @@ test('the offsets are by file, none of 0', () => {
     calls.length = 0;
     actions.setOffset(0, 2, false);
     assert.deepEqual([tracks.offsetOf('/a.wav'), tracks.offsetOf('/none.wav'), calls], [2, 0, ['offset']], 'while it is dragged no spectrum is asked');
+    assert.deepEqual(changes, [false, false, true], 'each is a change for ↶, the drag one that goes on');
 });
 
 test('a track moves one place among those shown, over a hidden one', () => {

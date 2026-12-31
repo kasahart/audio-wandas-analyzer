@@ -57,7 +57,7 @@ import { createEntryLines } from './entryLines';
 import { createEntryOpened, type EntryOpened } from './entryOpened';
 import { createEntrySets, createSetActions } from './entrySets';
 import { createBasePicker } from './entryBasePicker';
-import { createEntryUndo, type TakenOut } from './entryUndo';
+import { createLeftOut } from './entryUndo';
 import { createEntryPools } from './entryPools';
 import { createEntryBaseField } from './entryBaseField';
 import { createEntryAtFigure, type EntryAtFigure } from './entryAtFigure';
@@ -725,7 +725,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      */
     function followChannels(): void {
         const settledText = (key: string): string | null => settled(lineKey(key));
-        comparison.setSlots(slots().map(key => (key ? settled(key) : key)));
+        comparison.quietly(() => comparison.setSlots(slots().map(key => (key ? settled(key) : key))));
         rowNotes.settle(settledText); entrySets.settle(settledText);
         if (focus.key) focus.key = settled(focus.key) ?? focus.key;
     }
@@ -758,7 +758,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const groups = groupOptions();
         if (!groups.some(option => option.id === chosen.group)) chosen.group = groups.find(option => option.id.startsWith('csv:') && !attached.csv?.numeric[option.id.slice(4)])?.id ?? 'none';
         if (chosen.mode === 'unmatched' && !notListedCount(leftOut())) chosen.mode = 'all';
-        dropGone(groups.map(option => option.id));
+        comparison.quietly(() => dropGone(groups.map(option => option.id)));
         const onTracks = chosen.tracksOnly ? comparedFiles() : null;
         shownRows = chosen.mode === 'excluded' ? visibleRows({ rows: rows.filter(row => excluded.has(row.key)), group: chosen.group, value: chosen.value, filters: [], sort: chosen.sort, excluded: new Set() })
             : visibleRows({ rows, group: chosen.group, value: chosen.value, filters: chosen.filters, sort: chosen.sort, excluded }).filter(row => !onTracks || onTracks.has(row.filePath));
@@ -843,7 +843,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         excludedButton.textContent = strings.dsExcluded.replace('{n}', String(excluded.size));
         excludedButton.setAttribute('aria-pressed', String(chosen.mode === 'excluded'));
         // Brought back another way, or another folder opened: nothing left to undo.
-        if (undoBar.now()?.keys.some(key => !excluded.has(key))) undoBar.close();
+        takenOut.sync();
         // Calibrate all acts on the recordings of the table itself: not on the excluded or unmatched lists.
         query<HTMLButtonElement>('[data-action="entry-calibrate-all"]').disabled = chosen.mode !== 'all';
         const source = document.querySelector('[data-entry-source]');
@@ -1287,17 +1287,16 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const beside = neighbourOf(listed, inTiles ? listed.findIndex(item => item.filePath === file) : focusedLine(listed, focus.key, focus.inSet), gone), next = beside?.key ?? null;
         // The one compared gone, what comes after it is compared in its place, as with ↓, but it is not one passed by (undone, it is back there).
         const back = { key: focus.key, inSet: focus.inSet }, now = slots()[comparison.compared()] ?? null, compared = now && gone.has(now) ? now : null;
-        for (const key of gone) excluded.add(key);
+        takenOut.leaveOut({ keys: [...gone], focus: back, compared });
         Object.assign(focus, { key: next, inSet: beside?.inSet });
-        offerUndo([...gone], back, compared);
         rebuild();
         picking.handOver(gone, next, inTiles);
     }
-    const undoBar = createEntryUndo(query<HTMLElement>('[data-entry-undo]'), strings);
-    function offerUndo(keys: string[], focusBack: TakenOut['focus'], compared: LineKey | null = null): void {
+    const takenOut = createLeftOut({
+        bar: query<HTMLElement>('[data-entry-undo]'), strings, excluded, chosen, changing: () => comparison.changing(), settled: key => settled(lineKey(key)), rebuild,
         // One channel's row of a file is named with its channel: the file's other rows are still there.
-        undoBar.offer({ keys, focus: focusBack, compared }, keys.length === 1 ? rowName(keys[0]) : keys.length ? fileTitle(fileOfKey(keys[0])) : '');
-    }
+        nameOf: keys => (keys.length === 1 ? rowName(keys[0]) : keys.length ? fileTitle(fileOfKey(keys[0])) : ''),
+    });
     function moveFocus(step: number): void {
         const listed = listedRows(); if (!listed.length) return;
         const index = focusedLine(listed, focus.key, focus.inSet);
@@ -1483,7 +1482,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         columnLabel, numericColumn, formatColumn, choose, after: fn => redraw.after(fn), renderPopovers: () => renderPopovers(),
         announce: message => deps.announce(message), shownCount: () => shownRows.length, through: filters => pools.through(filters), makeSet: (name, of) => setActions.make(name, of),
     });
-    const setActions = createSetActions({ sets: entrySets, strings, picking, rowName, rebuild, focusRow: key => focusRow(lineKey(key)), focusList: () => focusList(), announce: message => deps.announce(message) });
+    const setActions = createSetActions({ sets: entrySets, changing: () => comparison.changing(), strings, picking, rowName, rebuild, focusRow: key => focusRow(lineKey(key)), focusList: () => focusList(), announce: message => deps.announce(message) });
     const basePicker = createBasePicker({
         screen, text, rows: () => rows.filter(row => !excluded.has(row.key)), renderPopovers, chosen: (of, name) => setActions.makeBase(name, of),
         now: () => { const base = slots()[0] ?? picking.baseCondition(); return !base ? [] : isCondition(base) ? entryLines.members(base).map(row => row.key) : [base]; },
@@ -1622,25 +1621,19 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (popovers.slotMenu) { popovers.slotMenu = null; renderPopovers(); }
             // (The picked row's own: the pick goes on to its neighbour, as with Delete, and ▶ plays no recording taken out.)
             if (deps.tileColumns?.() != null || (chosen.mode === 'all' && ((focus.picked && key === focus.key) || key === slots()[comparison.compared()]))) { Object.assign(focus, { key, inSet: target.closest('tr')?.dataset.inSet }); excludeFocused(); return; }
-            excluded.add(key); offerUndo([key], { key: focus.key, inSet: focus.inSet }); rebuild(); picking.handOver(new Set([key]), null, false);
+            takenOut.leaveOut({ keys: [key], focus: { key: focus.key, inSet: focus.inSet }, compared: null }); rebuild(); picking.handOver(new Set([key]), null, false);
         }),
         'entry-undo-exclude': () => {
-            const undoable = undoBar.now(); if (!undoable) return;
-            const { keys, compared, focus: back } = undoable;
-            for (const key of keys) excluded.delete(key);
-            Object.assign(focus, back);
-            undoBar.close();
-            if (!excluded.size) chosen.mode = 'all';
+            const back = takenOut.takeBack(); if (!back) return;
+            Object.assign(focus, back.focus);
             rebuild();
-            picking.takeBack(compared);
+            picking.takeBack(back.compared);
             focusList();
         },
         // Under a tile the button is the tile's: every row of the recording comes back (as every row of it went).
         'entry-row-restore': withKey(key => {
             const file = deps.tileColumns?.() != null ? byKey.get(key)?.filePath : undefined;
-            for (const row of file === undefined ? [] : rows) if (row.filePath === file) excluded.delete(row.key);
-            excluded.delete(key);
-            if (!excluded.size) chosen.mode = 'all';
+            takenOut.restore([key, ...rows.filter(row => row.filePath === file).map(row => row.key)]);
             rebuild();
         }),
         'entry-batch': () => openBatch(),
@@ -1701,6 +1694,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         }
         if (target === groupSelect) {
             const before = entryBase.text();
+            // (What is compared may go with the grouping it is of: ↶ puts both back.)
+            comparison.changing();
             if (setOf(comparison.baseGroup() ?? '') === null) comparison.setBaseGroup(null);
             choose({ group: entryLines.pick(groupSelect.value as GroupId) });
             baseField.regrouped(before);
@@ -1839,10 +1834,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             tracks.pending = null;
             chosen.mode = 'all';
             filterPop.close(); basePicker.close(); popovers.slotMenu = null; popovers.memoKey = null;
-            comparison.setBaseGroup(null);
+            comparison.quietly(() => comparison.setBaseGroup(null));
             session.reset();
             slotsFrom.folder = null;
-            comparison.setSlots(restoredSlots(deps.loadSlots() ?? [], path => listing.includes(path)));
+            comparison.quietly(() => comparison.setSlots(restoredSlots(deps.loadSlots() ?? [], path => listing.includes(path))));
             focus.key = null; focus.picked = false;
             const savedRecipe = deps.loadRecipe?.();
             steps.restore(isRecipeChain(savedRecipe) ? savedRecipe : null);
@@ -1982,7 +1977,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // At open the folder's session comes back; from then on, changes are saved.
             const loading = !session.loaded;
             if (loading) {
-                applySession(publication.session, publication.csv);
+                comparison.quietly(() => applySession(publication.session, publication.csv));
                 // A CSV kept by the webview alone (before sessions) goes to the host's store with the next save.
                 if (!publication.csv && attached.csv) session.keepCsv(brought ?? deps.loadCsv?.() ?? undefined);
                 showSlotted();
@@ -1992,7 +1987,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (loading) session.markLoaded();
             return true;
         },
-        kept, batch: fn => redraw.batch(fn), opened: () => opening,
+        kept, batch: fn => redraw.batch(fn), opened: () => opening, leftOut: takenOut,
         compareData: () => compareData(),
         loaded: () => session.loaded,
         setSort: (column, descending) => filterPop.setSort(column, descending),

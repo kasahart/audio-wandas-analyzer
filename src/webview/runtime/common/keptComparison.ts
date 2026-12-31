@@ -5,7 +5,16 @@ import type { Region } from '../../state/comparison';
 import type { HeardBand } from '../playback/bandAudio';
 
 /** What a change of the whole comparison holds beside its steps and region (compare/keptComparisons.ts), and how it is put back. */
-export interface BesideSteps { now(): unknown; put(target: unknown, here: unknown): void }
+export interface BesideSteps {
+    now(): unknown;
+    /** What it answers is said with the undo. */
+    put(target: unknown, here: unknown): string | void;
+    /** The changes made outside the step bar (compare/comparedEdits.ts): one on its way is an edit now; whether one is. */
+    settle?(): void;
+    pending?(): boolean;
+    /** Whether the undo keys are the comparison's on the screen in front. */
+    anywhere?(): boolean;
+}
 
 /** What the folder's table hands who goes back to a kept comparison. */
 export interface KeptOfFolder {
@@ -14,6 +23,8 @@ export interface KeptOfFolder {
     batch<T>(fn: () => T): T;
     /** Which opening of a folder this is. */
     opened(): number;
+    /** The rows left out of the list, and those left out in their place. */
+    readonly leftOut: { now(): string[]; put(keys: readonly string[]): void };
 }
 
 /** What the table's groups are made by. */

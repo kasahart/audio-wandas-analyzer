@@ -286,6 +286,8 @@ flowchart LR
 
 名前を付けて残した比べ方（上の行の「比べ方」）は、フォルダごとのセッションに入ります（`entrySession.ts` の `kept`）。役割、基準、群の分け方は `runtime/entry/entryKept.ts`、メニューと、区間・帯・時間のずれ・手順を戻すのは `runtime/compare/keptComparisons.ts` が持ちます。戻すのは手順バーの履歴の 1 回分で、↶ と ↷ は役割や帯も一緒に動かします。録音が足りないときは何も変えません（[design-spec.md](design-spec.md) の D20）。
 
+比べる録音、基準、区間、帯、時間のずれ、除外を手で変えたときも、同じ履歴に 1 回分ずつ入ります。変える側は、変える前に `state/comparison.ts` の `changing` を呼びます（役割、基準、区間は `comparison` が自分で呼びます）。`runtime/compare/comparedEdits.ts` が、1 回の操作の前と後を比べて、変わったものだけを手順バーの履歴に渡します（`stepBar.ts` の `noticed`）。アプリが自分で変えるときは `quietly` の中で変えます。決まりは [display-rules/R06.md](display-rules/R06.md) の「区間は一つ」にあります。
+
 ### 7.4 手順バー（PR 5）
 
 対象: [src/webview/runtime/steps/stepBar.ts](../src/webview/runtime/steps/stepBar.ts) / [src/shared/recipe/recipeSteps.ts](../src/shared/recipe/recipeSteps.ts)
