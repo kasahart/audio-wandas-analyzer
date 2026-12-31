@@ -12,11 +12,13 @@ import type { SampleNote } from './sampleNote';
 export type TourStep = 'find' | 'plain' | 'hear' | 'hear-base' | 'overlay' | 'band' | 'band-other' | 'export' | 'end';
 
 /** A line compared; `filePath` null: a group of recordings, which is no recording to hear and may hold any of them. */
-export interface TourLine { filePath: string | null; name: string; slot: number }
+export interface TourLine { filePath: string | null; key: string; name: string; slot: number }
 
 /** What the page shows and plays now. */
 export interface TourPage {
     arrangement: string;
+    /** Whether a press on a role's button at the bottom plays it here (else it only goes to it). */
+    rolePlays: boolean;
     /** What is compared now, and the base; null: none. */
     compared: TourLine | null;
     base: TourLine | null;
@@ -115,8 +117,8 @@ export function createSampleTour(deps: SampleTourDeps): SampleTourGuide {
         const text: Record<TourStep, () => string> = {
             find: () => fillTemplate(strings.sampleTourPick, words),
             plain: () => fillTemplate(strings.sampleTourPlain, words),
-            hear: () => fillTemplate(strings.sampleTourHear, words),
-            'hear-base': () => fillTemplate(strings.sampleTourHearBase, words),
+            hear: () => fillTemplate(page.rolePlays ? strings.sampleTourHear : strings.sampleTourHearRow, words),
+            'hear-base': () => fillTemplate(page.rolePlays ? strings.sampleTourHearBase : strings.sampleTourHearBaseRow, words),
             overlay: () => fillTemplate(strings.sampleTourOverlay, { ...words, button: overTable ? strings.entryOpen : strings.arrangeCompare }),
             band: () => fillTemplate(strings.sampleTourHearBand, { role, base: strings.entryBase }),
             'band-other': () => fillTemplate(strings.sampleTourHearOther, { role: inBand.compared ? strings.entryBase : role }),
@@ -127,11 +129,13 @@ export function createSampleTour(deps: SampleTourDeps): SampleTourGuide {
         const label = fillTemplate(strings.sampleTourStep, { n: String(NUMBER[step]), name: names[NUMBER[step] - 1] }), line = text[step]();
         if (said !== label + line) { said = label + line; note.show(line, { label, answer: NUMBER[step] < 4 }); }
         const stop = (name: string): string => `[data-action="arrange-stop"][data-stop="${name}"]`, chip = (slot: number): string => `[data-action="role-chip"][data-slot="${slot}"]`;
+        // Where the role's button does not play, the recording's own ▶ does; with that ▶ out of the page, the role's button goes to it.
+        const listenTo = (line: TourLine | null, slot: number): HTMLElement | null => (page.rolePlays || !line ? null : shown(`[data-action="entry-row-play"][data-key="${CSS.escape(line.key)}"]`, `.track-row[data-file-path="${CSS.escape(line.filePath ?? '')}"] [data-action="toggle-playback"]`)) ?? shown(chip(slot));
         const control: Record<TourStep, () => HTMLElement | null> = {
             find: () => shown(arrangement === 'tiles' ? '[data-entry-tiles]' : stop('tiles')),
             plain: () => shown(arrangement === 'tiles' ? '[data-entry-tiles]' : stop('tiles')),
-            hear: () => shown(chip(compared?.slot ?? 1)),
-            'hear-base': () => shown(chip(0)),
+            hear: () => listenTo(compared, compared?.slot ?? 1),
+            'hear-base': () => listenTo(base, 0),
             overlay: () => overTable ?? shown(stop('compare')),
             band: () => shown('[data-action="stage-delta-listen"]:not([aria-disabled="true"])'),
             'band-other': () => shown(inBand.compared ? '[data-action="stage-delta-listen-base"]' : '[data-action="stage-delta-listen"]:not([aria-disabled="true"])'),

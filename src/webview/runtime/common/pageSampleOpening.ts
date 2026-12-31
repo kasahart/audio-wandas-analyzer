@@ -26,7 +26,7 @@ export interface SampleOpeningPage {
     selection: { has(filePath: string): boolean };
     store: { activeIds(): readonly TrackId[]; require(id: TrackId): { result: TrackResult } };
     tracks: { ofFile(filePath: string): { id: TrackId; result: TrackResult } | null | undefined };
-    layout: { readonly spectrumCollapsed: boolean; setSpectrumCollapsed(collapsed: boolean): void };
+    layout: { readonly touchPlays: boolean; readonly spectrumCollapsed: boolean; setSpectrumCollapsed(collapsed: boolean): void };
     pair: { readonly reference: { trackId: TrackId; channelIndex: number } | null; setReference(reference: { trackId: TrackId; channelIndex: number }): void };
     moveCursor: SampleOpeningDeps['moveCursor'];
     spectrum: { harmonicsNear(trackId: string, nearHz: number, cursor: number): ReturnType<SampleOpeningDeps['harmonicsNear']> };
@@ -49,12 +49,12 @@ export interface PageSampleOpening extends SampleOpening {
 export function createPageSampleOpening({ document, strings, compareView, trackActions, entryScreen, selection, store, tracks, layout, pair, moveCursor, spectrum, view, note, comparison, arrangements, sounds, band }: SampleOpeningPage): PageSampleOpening {
     const lineAt = (slot: number): TourLine | null => {
         const line = comparison.slots()[slot];
-        return line ? { filePath: isCondition(line) ? null : fileOfKey(line), name: entryScreen.rowInfo(line).label, slot } : null;
+        return line ? { filePath: isCondition(line) ? null : fileOfKey(line), key: line, name: entryScreen.rowInfo(line).label, slot } : null;
     };
     const tour = createSampleTour({
         document, strings, note, requestAnimationFrame: run => { requestAnimationFrame(run); },
         page: () => ({
-            arrangement: arrangements.now(), compared: lineAt(comparison.compared()), base: lineAt(0),
+            arrangement: arrangements.now(), rolePlays: layout.touchPlays && ['tiles', 'compare', 'tracks'].includes(arrangements.now()), compared: lineAt(comparison.compared()), base: lineAt(0),
             sounding: sounds.soundingFile(), band: band.heard() !== null,
         }),
     });

@@ -116,7 +116,7 @@ export interface UiStrings {
     sampleStartLook: string; sampleInspectLook: string; sampleRunUpLook: string; sampleShakerLook: string; sampleMonitorLook: string;
     /** The way through a set that opens on its pictures (runtime/common/sampleTour.ts): the step and its name, what to do next, the word on the control to press, and the button to the finished comparison. */
     sampleTourStep: string; sampleTourFind: string; sampleTourListen: string; sampleTourCompare: string; sampleTourBand: string; sampleTourExport: string;
-    sampleTourPick: string; sampleTourPlain: string; sampleTourHear: string; sampleTourHearBase: string; sampleTourOverlay: string; sampleTourHearBand: string; sampleTourHearOther: string; sampleTourSave: string; sampleTourEnd: string;
+    sampleTourPick: string; sampleTourPlain: string; sampleTourHear: string; sampleTourHearBase: string; sampleTourHearRow: string; sampleTourHearBaseRow: string; sampleTourOverlay: string; sampleTourHearBand: string; sampleTourHearOther: string; sampleTourSave: string; sampleTourEnd: string;
     sampleTourNext: string; sampleTourAnswer: string;
     /** The one-line note's label, and its ✕ (it goes until another sample set or folder, or a reload). */
     sampleNoteLabel: string; sampleNoteClose: string;
@@ -1581,6 +1581,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleTourPlain: 'Nothing was added to {name}. Press a picture with a row of dots, a thin horizontal line or a haze.',
         sampleTourHear: 'Press {slot} {name} at the bottom to listen to it.',
         sampleTourHearBase: 'Now the base, to hear what differs: press 0 {base} at the bottom.',
+        sampleTourHearRow: 'Press ▶ at {name} to listen to it.', sampleTourHearBaseRow: 'Now the base, to hear what differs: press ▶ at {base}.',
         sampleTourOverlay: 'Press “{button}” to overlay {name} on {base}.',
         sampleTourHearBand: 'The line above the figures says where the two differ most. Listen to that band alone: ▶ {role}, then ▶ {base}.',
         sampleTourHearOther: 'Now the same band of the other one: ▶ {role}.',
@@ -2997,6 +2998,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleTourPlain: '{name} には何も足していません。点の列、細い横線、もやのどれかが見える絵を押してください。',
         sampleTourHear: '下の「{slot} {name}」を押して、聴いてください。',
         sampleTourHearBase: '次は基準の音です。下の「0 {base}」を押して、違いを聴いてください。',
+        sampleTourHearRow: '{name} の ▶ を押して、聴いてください。', sampleTourHearBaseRow: '次は基準の音です。{base} の ▶ を押して、違いを聴いてください。',
         sampleTourOverlay: '「{button}」を押して、{name} を {base} に重ねてください。',
         sampleTourHearBand: '図の上の文が、差のいちばん大きい所です。その帯だけを「▶ {role}」と「▶ {base}」で聴き比べてください。',
         sampleTourHearOther: '同じ帯を、もう片方の「▶ {role}」でも聴いてください。',

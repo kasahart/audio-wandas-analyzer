@@ -29,12 +29,12 @@ test('each step follows from what is done, in any order it was done', () => {
 const strings = getStrings('en');
 const ANSWER: SampleOpeningMessage = { type: 'sample-opening', set: 'inspect', tracks: ['/s/fan-09.wav'] };
 const TOUR = { basePath: '/s/fan-01.wav', addedPaths: ['/s/fan-09.wav'], answer: ANSWER };
-const fan = (n: string, slot: number) => ({ filePath: `/s/fan-${n}.wav`, name: `fan-${n}`, slot });
+const fan = (n: string, slot: number) => ({ filePath: `/s/fan-${n}.wav`, key: `/s/fan-${n}.wav`, name: `fan-${n}`, slot });
 
 function harness() {
     const { document } = new JSDOM('<div data-entry-tiles></div><button data-action="role-chip" data-slot="0"></button><button data-action="role-chip" data-slot="1"></button><button data-action="arrange-stop" data-stop="compare"></button>').window;
     for (const item of document.querySelectorAll('*')) Object.defineProperty(item, 'getClientRects', { value: () => [{}] });
-    const page: TourPage = { arrangement: 'tiles', compared: null, base: fan('01', 0), sounding: null, band: false };
+    const page: TourPage = { arrangement: 'tiles', rolePlays: true, compared: null, base: fan('01', 0), sounding: null, band: false };
     const said: { text: string; label?: string; answer?: boolean }[] = [];
     const tour = createSampleTour({
         document, strings, page: () => ({ ...page }), requestAnimationFrame: run => run(),
@@ -90,7 +90,7 @@ test('the base sounding as another picture is picked is not heard against it yet
 test('a group picked is taken as found and heard, and ending takes the mark off for good', () => {
     const h = harness();
     h.tour.begin(TOUR);
-    h.set({ compared: { filePath: null, name: 'line A', slot: 1 }, sounding: '/s/fan-01.wav' });
+    h.set({ compared: { filePath: null, key: 'g', name: 'line A', slot: 1 }, sounding: '/s/fan-01.wav' });
     assert.deepEqual(h.marked(), ['0']);
     assert.equal(h.tour.answer(), ANSWER);
     h.tour.end();

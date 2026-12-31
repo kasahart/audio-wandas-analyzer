@@ -316,6 +316,21 @@ for (const width of [1400, 390]) {
     });
 }
 
+test('static page: where a role\'s button does not play (Touch plays off, the table), the line leads to the recording\'s own ▶ (#1398)', async ({ page }) => {
+    await openStaticPage(page);
+    const { note, next, tile } = await openInspection(page);
+    await page.locator('[data-bc="touch"]').click();
+    await tile('fan-04').locator('[data-tile-caption]').click();
+    await expect(note.locator('.sample-note-text')).toHaveText('Press ▶ at fan-04.wav to listen to it.');
+    await expect(next).toHaveAttribute('data-action', 'entry-row-play');
+    await next.click();
+    await expect(note.locator('.sample-note-text'), 'Fix: common/sampleTour.ts listenTo').toContainText('press ▶ at fan-01.wav');
+    await showView(page, 'table');
+    await expect(next).toHaveAttribute('data-action', 'entry-row-play');
+    await next.click();
+    await expect(note.locator('.sample-note-label')).toHaveText(/^3 \/ 5/);
+});
+
 test('static page: ✕ ends the way through the inspection for good, and the folder opened again does not start it (#1398)', async ({ page }) => {
     await openStaticPage(page);
     const { note, next, tile } = await openInspection(page);
