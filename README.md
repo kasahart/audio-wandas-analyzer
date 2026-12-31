@@ -4,11 +4,11 @@
 
 **Hear, see and measure how recordings differ.** A free browser app and VS Code extension for comparing sound and vibration recordings: design variants, tests, inspection, maintenance, research. Listen and look on one timeline, and overlay spectra and other analyses to see when and at which frequencies recordings differ.
 
-**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Getting started** first), no files or install needed. Your audio never leaves your device. For long recordings and calibration, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
+**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: pick a sample set (**Inspection** first), no files or install needed. Your audio never leaves your device. For long recordings and calibration, install the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
 ![The Inspection sample's twelve fans as spectrogram tiles on one color scale, with fan-09's ticks and fan-04's whine in sight; a press on fan-09's tile plays it and takes it into the comparison with the base, fan-01; Compare, in the row of buttons at the top, says above the figures that the largest difference is 25.8 dB at 3.5 kHz; the two spectrograms, laid over each other, keep the color of the band near 3.5 kHz where they differ](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
 
-*The demo uses the bundled synthetic samples; the scores are made-up numbers given in a CSV, as designs, conditions or measured values can be. The samples come in sets: getting started (two fan sounds, one with a high tone added), inspection (twelve fan sounds with a CSV of values; four have a sound added that imitates a whine, an imbalance, ticks or a rub), development (a gearbox run-up), a vibration test (a shaker's input and response) and, in VS Code's **Open the Samples**, maintenance (a calibrator and four months of one fan for the trend view). To do the same with your own recordings, see [what to record](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).*
+*The demo uses the bundled synthetic samples; the scores are made-up numbers given in a CSV, as designs, conditions or measured values can be. The samples come in sets: inspection (twelve fan sounds with a CSV of values; four have a sound added that imitates a whine, an imbalance, ticks or a rub), getting started (two fan sounds, one with a high tone added), development (a gearbox run-up), a vibration test (a shaker's input and response) and, in VS Code's **Open the Samples**, maintenance (a calibrator and four months of one fan for the trend view). To do the same with your own recordings, see [what to record](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).*
 
 ## How it works
 
@@ -43,7 +43,7 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0�
 - **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (first column = time, in seconds, ms, µs or as a date and time; UTF-8 or Shift_JIS; commas, semicolons or tabs; lines above the names are skipped). Playback covers WAV, FLAC, OGG, OGA, Opus and MP3. The VS Code version also opens a wandas `.wdf` time signal with the calibration saved in it (needs `pip install "wandas[io]"`).
 - English and Japanese, following your VS Code or browser language. Press **? Help** for the keys.
 
-**[▶ Try the samples in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: choose **Getting started** to compare two fan sounds.
+**[▶ Try the samples in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**: choose **Inspection**, and a line at the top says the next step from the twelve pictures to an exported comparison.
 
 ## Browser or VS Code
 

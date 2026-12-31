@@ -359,11 +359,13 @@ test('Open the samples with the inspection set opens it with its scores CSV atta
             assert.equal(csv?.name, 'scores.csv');
             assert.match(csv?.text ?? '', /^filename,score,line,built\n/);
             assert.doesNotMatch(harness.state.informations[0], /Pick a CSV/);
-            // It opens sorted by score, its top fan compared with a sound one, both named by their paths there (#1015).
+            // It opens on its pictures, and "Show the answer" sorted by score with its top fan compared: all named by their paths there (#1015, #1398).
             const folder = join(parent, 'audio-analyzer-samples', 'inspect');
-            const opening = harness.state.openedOpenings[0];
-            assert.equal(opening?.sortByValue, 'descending');
-            assert.deepEqual(opening?.compare, { basePath: join(folder, 'fan-01.wav'), comparedPath: join(folder, 'fan-09.wav'), operation: 'wandas.audio.welch' });
+            const tour = harness.state.openedOpenings[0]?.tour;
+            assert.equal(tour?.basePath, join(folder, 'fan-01.wav'));
+            assert.deepEqual(tour?.addedPaths, ['04', '07', '09', '11'].map(fan => join(folder, `fan-${fan}.wav`)));
+            assert.equal(tour?.answer.sortByValue, 'descending');
+            assert.deepEqual(tour?.answer.compare, { basePath: join(folder, 'fan-01.wav'), comparedPath: join(folder, 'fan-09.wav'), operation: 'wandas.audio.welch' });
         } finally { harness.restore(); }
     } finally {
         rmSync(parent, { recursive: true, force: true });

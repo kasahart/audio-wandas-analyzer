@@ -1,4 +1,4 @@
-import { SAMPLE_SET_IDS, type SampleSet, type SampleSetId } from './sampleSet';
+import { SAMPLE_SET_IDS, type SampleOpening, type SampleSet, type SampleSetId } from './sampleSet';
 
 /**
  * What a host tells the page once the user opened a sample set from the samples' choice: the tracks to show and what
@@ -16,15 +16,24 @@ export interface SampleOpeningMessage {
     reference?: string;
     sortByValue?: 'descending';
     compare?: { basePath: string; comparedPath: string; operation: string };
+    /** The set opens on its pictures and leads from there (SampleTour): the base, the recordings a sound was added to, and the opening "Show the answer" asks for. */
+    tour?: { basePath: string; addedPaths: string[]; answer: SampleOpeningMessage };
 }
 
 /** The message for `set`, its files' names turned into paths by `pathOf` (every set has one: its note at least). */
 export function sampleOpeningMessage(set: SampleSet, pathOf: (file: string) => string): SampleOpeningMessage {
-    const opening = set.opening;
+    const { tour } = set;
+    return {
+        ...openingMessage(set.id, set.firstTracks, set.opening, pathOf),
+        ...(tour ? { tour: { basePath: pathOf(tour.base), addedPaths: tour.added.map(pathOf), answer: openingMessage(set.id, tour.answer.tracks, tour.answer.opening, pathOf) } } : {}),
+    };
+}
+
+function openingMessage(set: SampleSetId, tracks: readonly string[], opening: SampleOpening | undefined, pathOf: (file: string) => string): SampleOpeningMessage {
     return {
         type: 'sample-opening',
-        set: set.id,
-        tracks: set.firstTracks.map(pathOf),
+        set,
+        tracks: tracks.map(pathOf),
         ...(opening?.spectrum ? { spectrum: true as const } : {}),
         ...(opening?.cursorSeconds !== undefined ? { cursorSeconds: opening.cursorSeconds } : {}),
         ...(opening?.harmonics ? { harmonics: { filePath: pathOf(opening.harmonics.file), nearHz: opening.harmonics.nearHz } } : {}),
@@ -40,6 +49,7 @@ export function isSampleOpeningMessage(value: unknown): value is SampleOpeningMe
     const message = value as Record<string, unknown>;
     const harmonics = message.harmonics as Record<string, unknown> | undefined;
     const compare = message.compare as Record<string, unknown> | undefined;
+    const tour = message.tour as Record<string, unknown> | undefined;
     const finite = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x);
     return message.type === 'sample-opening'
         && (SAMPLE_SET_IDS as readonly unknown[]).includes(message.set)
@@ -50,5 +60,7 @@ export function isSampleOpeningMessage(value: unknown): value is SampleOpeningMe
         && (message.reference === undefined || typeof message.reference === 'string')
         && (message.sortByValue === undefined || message.sortByValue === 'descending')
         && (compare === undefined || (typeof compare === 'object' && compare !== null
-            && typeof compare.basePath === 'string' && typeof compare.comparedPath === 'string' && typeof compare.operation === 'string'));
+            && typeof compare.basePath === 'string' && typeof compare.comparedPath === 'string' && typeof compare.operation === 'string'))
+        && (tour === undefined || (typeof tour === 'object' && tour !== null && typeof tour.basePath === 'string'
+            && Array.isArray(tour.addedPaths) && tour.addedPaths.every(path => typeof path === 'string') && isSampleOpeningMessage(tour.answer)));
 }

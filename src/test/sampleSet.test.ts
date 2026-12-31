@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { channelsFromHeader } from '../shared/analysis/audioHeader';
 import { readDatasetCsv } from '../shared/dataset/datasetTable';
-import { MONITOR_FIRST_DAY, monitorWear, SAMPLE_RATE_HZ, SAMPLE_SET_IDS, SAMPLE_SETS, sampleSet, type SampleFile } from '../shared/samples/sampleSet';
+import { MONITOR_FIRST_DAY, monitorWear, SAMPLE_RATE_HZ, SAMPLE_SET_IDS, START_SET, SAMPLE_SETS, sampleSet, type SampleFile } from '../shared/samples/sampleSet';
 
 function pcm(bytes: Uint8Array): Int16Array {
     return new Int16Array(bytes.buffer.slice(bytes.byteOffset + 44, bytes.byteOffset + bytes.byteLength));
@@ -44,7 +44,8 @@ test('every sample is a mono 16-bit WAV the header reader accepts, loud enough t
 
 test('the sets are offered in order, the one to start with first; each browser set is small and starts with tracks it holds', () => {
     assert.deepEqual(SAMPLE_SETS.map(set => set.id), [...SAMPLE_SET_IDS]);
-    assert.equal(SAMPLE_SETS[0].id, 'start');
+    assert.equal(SAMPLE_SETS[0].id, START_SET);
+    assert.equal(START_SET, 'inspect', 'the set that leads through the app comes first (#1398)');
     for (const set of SAMPLE_SETS) {
         const files = built.get(set.id)!;
         assert.equal(new Set(files.map(file => file.path)).size, files.length, `${set.id}: no two files share a path`);
@@ -54,7 +55,7 @@ test('the sets are offered in order, the one to start with first; each browser s
         // Small enough to build on the page at once.
         assert.ok(files.reduce((sum, sample) => sum + sample.bytes.byteLength, 0) < 2 * 1024 ** 2, set.id);
     }
-    // The first set is the least to take in: two recordings, nothing else.
+    // The least to take in: two recordings, nothing else.
     assert.deepEqual(built.get('start')!.map(file => file.path), ['fan-plain.wav', 'fan-whine.wav']);
     assert.equal(sampleSet('monitor').browser, false);
 });

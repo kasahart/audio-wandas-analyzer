@@ -4,11 +4,11 @@
 
 **録音を聴いて、見て、どこがどれだけ違うかを確かめる。** 音や振動の録音を比べるための、無料のブラウザーアプリと VS Code 拡張です。設計案の比較、試験、検査、保全、研究などに使えます。同じ時間軸で聴いて見比べ、スペクトルなどの解析結果を重ねて、違いが出る時刻と周波数を確かめられます。
 
-**[▶ ブラウザーで試す](https://kasahart.github.io/audio-wandas-analyzer/)**：サンプルのセットを選ぶだけ（最初は **はじめて**）。ファイルもインストールも要りません。音声は端末の外に出ません。長い録音や校正には [VS Code 拡張](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer) を使います。
+**[▶ ブラウザーで試す](https://kasahart.github.io/audio-wandas-analyzer/)**：サンプルのセットを選ぶだけ（最初は **検査**）。ファイルもインストールも要りません。音声は端末の外に出ません。長い録音や校正には [VS Code 拡張](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer) を使います。
 
 ![サンプル「検査」の 12 台をスペクトログラムのタイルで同じ色の範囲に並べ、fan-09 のカチカチと fan-04 のうなりが見える → fan-09 のタイルを押すと鳴り、基準の fan-01 と比べる相手になる → 上のボタンの列で「重ねる」へ移ると、最大の差が 3.5 kHz で 25.8 dB と図の上に出る → 2 本のスペクトログラムを重ねた図では、違いのある 3.5 kHz 付近だけ色が残る](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.ja.gif)
 
-*デモは同梱の合成サンプルです。score は例として決めた数で、CSV で渡しています。設計案、条件、測定値なども同じように渡せます。サンプルはセットに分かれています：はじめて（ファンの音 2 本、片方に高い音を足したもの）、検査（ファン 12 台の音と値の CSV。4 台には、うなり、アンバランス、カチカチ音、こすれをまねた音を足してあります）、開発（ギアボックスの回転上昇）、振動試験（加振器の入力と応答）、VS Code 版の **サンプルを開く** だけの保全（校正器の音と 1 台のファンの 4 か月分、推移で見る）。自分の録音で同じことをするには、[揃え方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md) を見てください。*
+*デモは同梱の合成サンプルです。score は例として決めた数で、CSV で渡しています。設計案、条件、測定値なども同じように渡せます。サンプルはセットに分かれています：検査（ファン 12 台の音と値の CSV。4 台には、うなり、アンバランス、カチカチ音、こすれをまねた音を足してあります）、はじめて（ファンの音 2 本、片方に高い音を足したもの）、開発（ギアボックスの回転上昇）、振動試験（加振器の入力と応答）、VS Code 版の **サンプルを開く** だけの保全（校正器の音と 1 台のファンの 4 か月分、推移で見る）。自分の録音で同じことをするには、[揃え方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md) を見てください。*
 
 ## 使い方
 
@@ -43,7 +43,7 @@
 - **形式**：WAV、FLAC、OGG、OGA、Opus、MP3、AIFF、AIF、AU、SND、CAF、W64、RF64、CSV（1 列目が時刻。秒、ms、µs、日時のどれでも。UTF-8 か Shift_JIS。区切りはコンマ、セミコロン、タブ。列名より上の行は読み飛ばす）。再生は WAV、FLAC、OGG、OGA、Opus、MP3。VS Code 版は wandas の `.wdf`（時間信号）も、保存されている校正ごと開けます（`pip install "wandas[io]"` が必要）。
 - 表示は VS Code やブラウザーの言語に合わせて日本語 / 英語。キー操作は **? ヘルプ** から。
 
-**[▶ ブラウザーでサンプルを試す](https://kasahart.github.io/audio-wandas-analyzer/)**：**はじめて** を選ぶと、ファンの音 2 本を比べられます。
+**[▶ ブラウザーでサンプルを試す](https://kasahart.github.io/audio-wandas-analyzer/)**：**検査** を選ぶと、12 枚の絵から比較の書き出しまで、次にすることが上の 1 行に出ます。
 
 ## ブラウザー版と VS Code 版
 

@@ -17,7 +17,7 @@ export function trackStyles(narrow: number, headerWidth: number): string {
         @media (max-height: 620px) {
             body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) { overflow: hidden auto; }
             body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) > #tracks-wrapper { min-height: ${TRACKS_MIN_VISIBLE}px; }
-            body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) > :is(#selection-toolbar, #toolbar, #sample-note) { flex-shrink: 0; }
+            body:not(.is-stage-view) :is(#app, #selection-results-pane):has(> #spectrum-section:not(.is-collapsed, .is-maximized)) > :is(#selection-toolbar, #toolbar) { flex-shrink: 0; }
         }
 
         .track-row { display: flex; border-bottom: 1px solid var(--line); flex-shrink: 0; position: relative; }

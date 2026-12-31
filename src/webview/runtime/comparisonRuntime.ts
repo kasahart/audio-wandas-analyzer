@@ -114,8 +114,7 @@ import { createTilePanel, type TilePanel } from './tiles/tilePanel';
 import { createTrendPanel, type TrendPanel } from './trend/trendPanel';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
-import type { SampleOpening } from './common/sampleOpening';
-import { createPageSampleOpening } from './common/pageSampleOpening';
+import { createPageSampleOpening, type PageSampleOpening } from './common/pageSampleOpening';
 import { createPageFindings } from './findings/pageFindings';
 import type { ComparisonBootstrap, PersistedWebviewState, TrackId } from './common/types';
 export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
@@ -238,7 +237,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // (The page as wide as it is now, before the list is offered by it.)
     layout.setPageWidth(window.innerWidth);
     sources.offer();
-    const sampleNote = createSampleNote(document);
+    const sampleNote = createSampleNote(document, STR.sampleNoteLabel);
     const pageLayout = createPageLayout({
         document, window, strings: STR, layout,
         redraw: scheduleRender,
@@ -434,7 +433,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
     });
     /** A sample set's opening on its way (made below, with the messages): the cursor spectrum's picture may be what it waits for. */
-    let pendingSampleOpening: SampleOpening | null = null;
+    let pendingSampleOpening: PageSampleOpening | null = null;
     const listenBand = createListenBand({
         audio: bandAudio,
         changing: next => listenedFrame.bandChanging(next),
@@ -812,7 +811,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     bottom.controls = createBottomControls({
         document, strings: STR, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}),
-        keys: keyRouterFor(window), before: document.getElementById('app-footer'), state: bottomBar.state, act: bottomBar.act,
+        keys: keyRouterFor(window), before: document.getElementById('app-footer'), state: bottomBar.state, act: bottomBar.act, synced: () => pendingSampleOpening?.sync(),
     });
     arrange.travel = createArrangeTravel({
         document, window, keys: keyRouterFor(window), rows: arrangements.rows, chosen: chosenRecording.file, compared: chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), beside: entryScreen.distributionWith('tiles') } : DEFAULT_TILES), tableBeside: () => entryScreen.distributionWith('table'), column: () => entryScreen.valueColumn(), overlaid: () => layout.stackSpectrograms, offset: file => tracks.offsets().get(file) ?? 0,
@@ -923,7 +922,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         ...createComparisonReport({
             strings: STR, comparison, entry: entryScreen, offsets: compared.offsets,
             runRecipe: () => comparedRecipes()?.runRecipe,
-            save: (folder, files, done) => { saving.sayOnceSaved(messaging.saveReportFolder(folder, files), saved => done.replace('{name}', () => saved)); },
+            save: (folder, files, done) => { saving.sayOnceSaved(messaging.saveReportFolder(folder, files), saved => { pendingSampleOpening?.exported(); return done.replace('{name}', () => saved); }); },
             saveFile: (name, json, done) => { saving.save({ name, json }, done); },
             nothing: () => { taskStatus(STR.recipeSaveNoData, 'failed'); },
         }),
@@ -1197,7 +1196,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'listen-band-clear': () => listenBand.set(null),
             'zoom-drag': zoomDrag.toggle,
             'touch-plays': () => layout.setTouchPlays(!layout.touchPlays),
-            'sample-note-close': () => sampleNote.show(null),
+            'sample-note-close': () => pendingSampleOpening?.close(),
+            'sample-answer': () => pendingSampleOpening?.answer(),
             'zoom-to-selection': rowsWindow.toSelection,
             'save-recipe': () => recipeFiles.save(),
             'export-png': () => exports.png(),
@@ -1308,7 +1308,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }),
     });
     /** A sample set just opened shows what it was made to show (sampleOpening.ts), with the controls' own setters. */
-    const sampleOpening = createPageSampleOpening({ document, strings: STR, compareView, trackActions, entryScreen, selection, store: trackStore, tracks, layout, pair: pairPanel, moveCursor: cursorPlace.settleAt, spectrum: spectrumPanel, view: viewState, note: sampleNote });
+    const sampleOpening = createPageSampleOpening({ document, strings: STR, compareView, trackActions, entryScreen, selection, store: trackStore, tracks, layout, pair: pairPanel, moveCursor: cursorPlace.settleAt, spectrum: spectrumPanel, view: viewState, note: sampleNote, comparison, arrangements, sounds, band: listenBand });
     pendingSampleOpening = sampleOpening;
     const hostResults = createHostResults({
         strings: STR, store: trackStore, selection, sources, announce, redraw: scheduleRender, busy: spectrogram.setBusy,
@@ -1330,7 +1330,6 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             return;
         }
         if (msg.type === 'sample-opening') {
-            sampleNote.show(null);
             sampleOpening.begin(msg);
             return;
         }
@@ -1338,8 +1337,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         queueMicrotask(() => sampleOpening.progress());
         if (msg.type === 'directory-selection') {
             // Another folder (or the list cleared): an opening still on its way, and its note, were for the one before.
-            sampleOpening.cancel();
-            sampleNote.show(null);
+            sampleOpening.close();
             if (msg.entry || !msg.filePaths.length) findings.opened(msg.rootPath);
             hostResults.listed(msg.filePaths, msg.rootLabel ?? msg.rootPath, !!msg.entry);
             // A folder opens on the entry table; files listed beside it (added, dropped) join its "added files" group.

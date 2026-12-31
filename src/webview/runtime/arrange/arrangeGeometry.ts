@@ -75,8 +75,8 @@ export function createArrangeGeometry(document: Document, tilesNow: () => TilesN
         return laid(under) ? under.getBoundingClientRect().top : view?.innerHeight ?? 0;
     };
     const entry = (stop: ArrangeStop): HTMLElement | null => { const screen = find('.entry-screen.is-max'); return laid(screen) && screen.dataset.stop === stop ? screen : null; };
-    /** Where the row at the top (the file buttons, the switch) ends. */
-    const topRow = (): number => { const row = find('#selection-toolbar'); return laid(row) ? row.getBoundingClientRect().bottom : 0; };
+    /** Where the row at the top (the file buttons, the switch) ends, with the line on a sample set under it. */
+    const topRow = (): number => { const note = find('#sample-note'), row = laid(note) ? note : find('#selection-toolbar'); return laid(row) ? row.getBoundingClientRect().bottom : 0; };
     /** The end of the row of conditions, by arrangement, as last seen at a window's width. */
     const bars = new Map<string, number>();
     const barOf = (stop: ArrangeStop): number => {

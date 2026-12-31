@@ -144,7 +144,7 @@ test('the buttons over the list do what they name, a sample set not known is the
     document.querySelector<HTMLElement>('[data-action="open-samples"][data-sample-set="monitor"]')!.click();
     panel.act('open-samples', 'nothing');
     for (const action of ['entry-pick-csv', 'record-audio', 'open-file']) document.querySelector<HTMLElement>(`[data-action="${action}"]`)!.click();
-    assert.deepEqual(done, ['samples monitor', 'samples start', 'csv', 'record', 'open-file']);
+    assert.deepEqual(done, ['samples monitor', 'samples inspect', 'csv', 'record', 'open-file']);
     assert.equal(panel.act('something-else'), false);
 });
 

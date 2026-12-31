@@ -1,4 +1,4 @@
-import { expect, settled, test, type Page } from './canvasAudit';
+import { expect, settled, test, type Locator, type Page } from './canvasAudit';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -131,18 +131,16 @@ test('static page: the empty view offers the sample sets, the one to start with 
     const sets = page.locator('#empty-state [data-action="open-samples"]');
     await expect(page.locator('#sample-sets-heading')).toHaveText(strings.samplesChoose);
     // The browser offers the sets it can show (not the monitor's months, which need calibration and the trend view).
-    expect(await sets.evaluateAll(buttons => buttons.map(button => button.getAttribute('data-sample-set')))).toEqual(['start', 'inspect', 'run-up', 'shaker']);
+    expect(await sets.evaluateAll(buttons => buttons.map(button => button.getAttribute('data-sample-set')))).toEqual(['inspect', 'start', 'run-up', 'shaker']);
     await expect(sets.first()).toHaveClass(/is-start/);
     await expect(sets.first()).toContainText(strings.sampleStartHere);
-    await expect(sets.first()).toContainText(strings.sampleStartTitle);
+    await expect(sets.first()).toContainText(strings.sampleInspectTitle);
     // Beside them, the guide to what to record so the same works on one's own recordings.
     const guide = page.locator('#empty-state a.own-data-guide');
     await expect(guide).toHaveText(strings.ownDataGuide);
     await expect(guide).toHaveAttribute('href', strings.ownDataGuideUrl);
     await expect(guide).toBeVisible();
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
-    await expect(page.locator('.track-row')).toHaveCount(3);
-    await expect(page.locator('.track-row').first()).toContainText('fan-01');
     // The folder is listed on the entry table with its scores attached: every recording has its CSV row.
     await expect(page.locator('#entry-screen')).toBeVisible();
     await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
@@ -159,7 +157,7 @@ test('static page: the empty view offers the sample sets, the one to start with 
     expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));
 });
 
-test('static page: the first sample set opens just its two fans, both as tracks, and the samples menu opens another set', async ({ page }) => {
+test('static page: the getting-started set opens just its two fans, both as tracks, and the samples menu opens another set', async ({ page }) => {
     await openStaticPage(page);
     await page.locator('#empty-state [data-sample-set="start"]').click();
     await expect(page.locator('.track-row')).toHaveCount(2);
@@ -244,13 +242,14 @@ test('static page: a sample set just opened says in one line what it shows; its 
     await expect(note, `another folder or file takes it off. ${fix}`).toBeHidden();
 });
 
-test('static page: the inspection set opens sorted by score, its top fan compared with a sound one on the averaged spectrum (#1015)', async ({ page }) => {
+test('static page: Show the answer opens the inspection sorted by score, its top fan compared with fan-01 on the averaged spectrum (#1015, #1398)', async ({ page }) => {
     await openStaticPage(page);
     // The chain the Pages build ships (the stand-in serves an empty one): the averaged spectrum is its last step.
     await page.route('http://awa.test/recipes/**', route => route.fulfill({ contentType: 'application/json', body: readFileSync(join(process.cwd(), 'python-backend/recipes/entry-scan.recipe.json'), 'utf8') }));
-    const fix = 'Fix: SAMPLE_SETS inspect opening (samples/sampleSet.ts) is applied by runtime/common/sampleOpening.ts after the table\'s session came back (entryRuntime.ts loaded / setSort / compareOn)';
+    const fix = 'Fix: SAMPLE_SETS inspect tour.answer (samples/sampleSet.ts) is applied by runtime/common/sampleOpening.ts after the table\'s session came back (entryRuntime.ts loaded / setSort / compareOn)';
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
     await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
+    await page.locator('[data-action="sample-answer"]').click();
     const rows = page.locator('#entry-dock tr.entry-row[data-file-path]');
     await expect.poll(() => rows.first().getAttribute('data-file-path'), { message: `the table is sorted by score, highest (fan-09) first. ${fix}` }).toMatch(/fan-09\.wav$/);
     await expect(page.locator('.track-stage'), `the comparison opens. ${fix}`).toBeVisible();
@@ -262,14 +261,79 @@ test('static page: the inspection set opens sorted by score, its top fan compare
     await expect(slotOf('fan-01.wav')).toHaveText('0');
     await expect(slotOf('fan-09.wav')).toHaveText('1');
     await expect(page.locator('#sample-note .sample-note-text'), 'the line says the order now on screen').toContainText('fan-09');
+    await expect(page.locator('[data-action="sample-answer"]')).toBeHidden();
+    await expect(page.locator('[data-next]'), 'the way is over: no control is marked').toHaveCount(0);
 });
 
-test('static page: while Python starts, the line on a sample set is not there yet: the table is still in the files\' order', async ({ page }) => {
-    await openStaticPage(page, 'window.__pythonStarting = true;');
+/** The inspection set just opened, on its pictures. */
+async function openInspection(page: Page): Promise<{ note: Locator; next: Locator; tile: (fan: string) => Locator; strings: Record<string, string> }> {
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
-    await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
-    await expect(page.locator('#entry-dock tr.entry-row[data-file-path]').first()).toHaveAttribute('data-file-path', /fan-01\.wav$/);
-    await expect(page.locator('#sample-note'), 'Rule: the line says what is on screen. Fix: pageSampleOpening.ts shown (sampleOpening.ts end)').toBeHidden();
+    const note = page.locator('#sample-note');
+    await expect(note.locator('.sample-note-label')).toHaveText(/^1 \/ 5/);
+    return {
+        note, next: page.locator('[data-next]'),
+        tile: fan => page.locator(`[data-entry-tiles] .entry-tile[data-key$="${fan}.wav"]`),
+        strings: await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__),
+    };
+}
+
+for (const width of [1400, 390]) {
+    test(`static page: the inspection opens on its twelve pictures at once and the line leads on, each step done in the app's own control (${width} px, #1398)`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 850 });
+        await openStaticPage(page);
+        const { note, next, tile } = await openInspection(page);
+        const label = note.locator('.sample-note-label'), text = note.locator('.sample-note-text');
+        const fix = 'Fix: common/sampleTour.ts tourStep, and the control it marks';
+        await expect(page.locator('[data-entry-tiles] .entry-tile').first()).toHaveAttribute('data-key', /fan-01\.wav$/);
+        await expect(tile('fan-01')).toHaveClass(/slot-0/);
+        await expect(page.locator('[data-entry-tiles] .entry-tile.has-slot'), 'nothing is compared yet').toHaveCount(1);
+        await expect(next, `the pictures are what to press. ${fix}`).toHaveAttribute('data-entry-tiles', '');
+        // The line is over nothing and under nothing: the table over the window starts below it.
+        const [line, screen] = [await note.boundingBox(), await page.locator('#entry-screen').boundingBox()];
+        expect(screen!.y, 'Fix: --sample-note-height (sampleNote.ts) moves .entry-screen.is-max').toBeGreaterThanOrEqual(line!.y + line!.height - 1);
+
+        // A fan with nothing added is said to be one, with what to look for.
+        await tile('fan-02').locator('[data-tile-caption]').click();
+        await expect(text).toContainText('Nothing was added to fan-02');
+        await expect(label).toHaveText(/^1 \/ 5/);
+        // (Only the tiles near the window's are in the page.)
+        await page.locator('[data-entry-tiles]').hover();
+        await expect(async () => {
+            if (!await tile('fan-04').count()) await page.mouse.wheel(0, 150);
+            await expect(tile('fan-04')).toBeAttached({ timeout: 300 });
+        }).toPass();
+        await tile('fan-04').locator('[data-tile-caption]').click();
+        await expect(label, `picked: listen. ${fix}`).toHaveText(/^[23] \/ 5/);
+        // Leaving the pictures and coming back leaves the step as it is.
+        const said = await text.textContent();
+        await showView(page, 'tracks');
+        await expect(label).toHaveText(/^[23] \/ 5/);
+        await showView(page, 'tiles');
+        await expect(text).toHaveText(said!);
+        await showView(page, 'compare');
+        await expect(label, `in the comparison: the band. ${fix}`).toHaveText(/^4 \/ 5/);
+        await expect(note.locator('[data-action="sample-answer"]')).toBeHidden();
+    });
+}
+
+test('static page: ✕ ends the way through the inspection for good, and the folder opened again does not start it (#1398)', async ({ page }) => {
+    await openStaticPage(page);
+    const { note, next, tile } = await openInspection(page);
+    await note.locator('[data-action="sample-note-close"]').click();
+    await expect(note).toBeHidden();
+    await expect(next).toHaveCount(0);
+    await tile('fan-04').locator('[data-tile-caption]').click();
+    await expect(tile('fan-04')).toHaveClass(/slot-1/);
+    await settled(page);
+    await expect(note, 'Rule: closed, the line does not come back by itself. Fix: pageSampleOpening.ts close').toBeHidden();
+    await expect(next).toHaveCount(0);
+});
+
+test('static page: while Python starts, the inspection\'s pictures page and its line are there already (#1398)', async ({ page }) => {
+    await openStaticPage(page, 'window.__pythonStarting = true;');
+    const { note, tile } = await openInspection(page);
+    await expect(note).toBeVisible();
+    await expect(tile('fan-12')).toBeAttached();
 });
 
 test('static page prompts in the empty results pane and keeps limits behind the About disclosure', async ({ page }) => {

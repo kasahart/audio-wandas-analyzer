@@ -68,6 +68,10 @@ export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: Select
         + exportMenuHtml(strings)
         + pythonButton
         + '  </div>'
+        // What a sample set just opened shows, or what to do next in it, in one line over every arrangement (sampleNote.ts).
+        + '  <div id="sample-note" hidden><div role="status"><span class="sample-note-label">' + escapeHtml(strings.sampleNoteLabel) + '</span> <span class="sample-note-text"></span></div>'
+        + '<button type="button" class="tb-btn" data-action="sample-answer" hidden>' + escapeHtml(strings.sampleTourAnswer) + '</button>'
+        + '<button type="button" class="sample-note-close" data-action="sample-note-close" aria-label="' + escapeHtml(strings.sampleNoteClose) + '"' + hintAttr(strings.sampleNoteClose) + '>✕</button></div>'
         + '  <div id="selection-body">'
         + '    <div id="selection-sidebar">'
         + '      ' + panelToggleHtml('sidebar', Boolean(parts.sidebarCollapsed), strings)

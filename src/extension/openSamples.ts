@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { fillTemplate, getStrings, type UiStrings } from '../shared/i18n/strings';
-import { sampleSet, SAMPLE_SETS, type SampleSet, type SampleSetId } from '../shared/samples/sampleSet';
+import { sampleSet, SAMPLE_SETS, START_SET, type SampleSet, type SampleSetId } from '../shared/samples/sampleSet';
 import { sampleOpeningMessage, type SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
 import { sampleSetText } from '../shared/samples/sampleSetText';
 import { writeSampleFolder } from './sampleFolder';
@@ -12,7 +12,7 @@ async function pickSampleSet(strings: UiStrings): Promise<SampleSet | undefined>
     const choice = await pickItem(SAMPLE_SETS.map(set => {
         const words = sampleSetText(set.id, strings);
         // Named by the tag the README and the guide use; typing the title or a word of the text finds it too.
-        return { label: words.tag, description: words.title + (set.id === 'start' ? ` · ${strings.sampleStartHere}` : ''), detail: words.text, set };
+        return { label: words.tag, description: words.title + (set.id === START_SET ? ` · ${strings.sampleStartHere}` : ''), detail: words.text, set };
     }), { placeHolder: strings.samplesPickSet, matchOnDescription: true, matchOnDetail: true });
     return choice?.set;
 }

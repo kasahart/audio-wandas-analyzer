@@ -2,12 +2,12 @@
  * Synthetic recordings to try the app with when no audio is at hand. They tell one story, a fan factory, split into
  * sets by what one wants to do, so a first look opens only what that needs:
  *
- * - `start`: a normal fan and one with a bearing whine. Two tracks: play, waveform, spectrogram, and a line that
- *   only one of them has.
  * - `inspect`: twelve fans off the line, three seconds each. Eight are normal; four have a fault of their own kind (a
  *   bearing whine, a loose part that ticks, a blade that rubs, an imbalance). `scores.csv` gives each fan an
- *   anomaly score, as an inspection system would: sort the table by it, put a normal fan in the base slot and a
- *   suspect beside it, and the comparison shows what differs.
+ *   anomaly score, as an inspection system would. The set to begin with: it opens on the twelve pictures and leads
+ *   from finding one that differs to exporting the comparison (SampleTour).
+ * - `start`: a normal fan and one with a bearing whine. Two tracks: play, waveform, spectrogram, and a line that
+ *   only one of them has.
  * - `run-up`: a gearbox speeding up. Its gear-mesh orders climb across the spectrogram and ring up a fixed
  *   resonance on the way; the cursor spectrum's peaks and harmonics show the orders.
  * - `shaker`: white noise into a structure (`input.wav`) and what a sensor on it picked up (`response.wav`): make
@@ -152,11 +152,12 @@ function fanRecording(index: number): Uint8Array {
     return wavBytes((FANS[index].fault ?? fanSound)(fan));
 }
 
+const fanName = (index: number): string => `fan-${String(index + 1).padStart(2, '0')}.wav`;
+
 /** The twelve fans and `scores.csv`, with a row for every fan. */
 function fanFiles(): SampleFile[] {
-    const name = (index: number): string => `fan-${String(index + 1).padStart(2, '0')}.wav`;
-    const files = FANS.map((_, index) => ({ path: name(index), bytes: fanRecording(index) }));
-    const csv = ['filename,score,line,built', ...FANS.map(({ score, line, built }, index) => `${name(index)},${score},${line},${built}`)].join('\n') + '\n';
+    const files = FANS.map((_, index) => ({ path: fanName(index), bytes: fanRecording(index) }));
+    const csv = ['filename,score,line,built', ...FANS.map(({ score, line, built }, index) => `${fanName(index)},${score},${line},${built}`)].join('\n') + '\n';
     return [...files, { path: 'scores.csv', bytes: new TextEncoder().encode(csv) }];
 }
 
@@ -263,8 +264,10 @@ function monitor(): SampleFile[] {
 }
 
 /** The sets, in the order they are offered. */
-export const SAMPLE_SET_IDS = ['start', 'inspect', 'run-up', 'shaker', 'monitor'] as const;
+export const SAMPLE_SET_IDS = ['inspect', 'start', 'run-up', 'shaker', 'monitor'] as const;
 export type SampleSetId = typeof SAMPLE_SET_IDS[number];
+/** The set marked as the one to start with, the first offered. */
+export const START_SET: SampleSetId = 'inspect';
 
 /**
  * What a set shows the moment the user opens it from the samples' choice, besides its first tracks: what its
@@ -287,6 +290,17 @@ export interface SampleOpening {
     compare?: { base: string; compared: string; operation: string };
 }
 
+/**
+ * A set that opens on its pictures in Tiles with nothing compared yet, and leads through finding what differs
+ * (runtime/common/sampleTour.ts): the base, the recordings a sound was added to, and the finished comparison "Show the
+ * answer" goes to.
+ */
+export interface SampleTour {
+    base: string;
+    added: readonly string[];
+    answer: { tracks: readonly string[]; opening: SampleOpening };
+}
+
 /** What a set holds and how it opens. */
 export interface SampleSet {
     id: SampleSetId;
@@ -296,22 +310,26 @@ export interface SampleSet {
     firstTracks: readonly string[];
     /** What it shows as it opens; none: just its first tracks. */
     opening?: SampleOpening;
+    /** It opens on its pictures instead, and leads from there. */
+    tour?: SampleTour;
     /** Its files, built when asked (in the order a folder lists them). */
     files(): SampleFile[];
 }
 
 export const SAMPLE_SETS: readonly SampleSet[] = [
-    // The cursor spectrum shows the whine's line on one fan only (it is there for the whole recording).
-    { id: 'start', browser: true, firstTracks: ['fan-plain.wav', 'fan-whine.wav'], opening: { spectrum: true, cursorSeconds: FAN_SECONDS / 2 }, files: () => [{ path: 'fan-plain.wav', bytes: fanRecording(0) }, { path: 'fan-whine.wav', bytes: fanRecording(3) }] },
-    // The first view already compares a sound fan with two faulty ones.
-    // Sorted by score, the fan the inspection flagged most (fan-09, ticks) heads the table; its averaged spectrum
-    // against fan-01 shows what the score heard. There is no group of only sound fans (both lines have a faulty
-    // one), so the base is a sound fan itself, not a group's median.
+    // It opens on the twelve pictures, by name, with a fan nothing was added to as the base. The answer is sorted by
+    // score: the fan with the highest (fan-09, ticks) heads the table, its averaged spectrum over fan-01's. There is
+    // no group without an added sound (both lines have one), so the base is a fan itself, not a group's median.
     {
-        id: 'inspect', browser: true, firstTracks: ['fan-01.wav', 'fan-04.wav', 'fan-09.wav'],
-        opening: { sortByValue: 'descending', compare: { base: 'fan-01.wav', compared: 'fan-09.wav', operation: 'wandas.audio.welch' } },
+        id: 'inspect', browser: true, firstTracks: [fanName(0)],
+        tour: {
+            base: fanName(0), added: FANS.flatMap((fan, index) => (fan.fault ? [fanName(index)] : [])),
+            answer: { tracks: [fanName(0), fanName(3), fanName(8)], opening: { sortByValue: 'descending', compare: { base: fanName(0), compared: fanName(8), operation: 'wandas.audio.welch' } } },
+        },
         files: fanFiles,
     },
+    // The cursor spectrum shows the whine's line on one fan only (it is there for the whole recording).
+    { id: 'start', browser: true, firstTracks: ['fan-plain.wav', 'fan-whine.wav'], opening: { spectrum: true, cursorSeconds: FAN_SECONDS / 2 }, files: () => [{ path: 'fan-plain.wav', bytes: fanRecording(0) }, { path: 'fan-whine.wav', bytes: fanRecording(3) }] },
     // The harmonic lines from the first mesh order fall on the orders above it: one gear makes them all.
     {
         id: 'run-up', browser: true, firstTracks: ['run-up.wav'],
