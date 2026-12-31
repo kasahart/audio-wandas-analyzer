@@ -260,6 +260,8 @@ flowchart LR
     Tracks の行の波形は 256 サンプルごとの最小・最大の輪郭だけを持ち（`services/file_samples.py`）、描く・読む・鳴らす・書き出すときに、
     その範囲を wandas がファイルから読む。読んだ値はいつもサンプルそのもので、輪郭から推定しない。1 つの答えの途中でファイルが
     書き換わったら、一度だけ読み直す（`services/steady_read.py`）
+  - 推移の表の行（`services/summary_index.py`）と、まとめて校正する前の確認も同じ決まりで読む。長い録音のレベルと帯域は、
+    wandas が全チャンネルを一度に、少しずつ読みながら計算する
   - 短い録音と、範囲だけを速く読めない形式（CSV、MP3、OGG、Opus、AU、CAF、WDF）は、全体をメモリに持つ
 - `AnalysisService`: 初期要約、Tracks の行・カーソルスペクトル・ペアの図の答えの取り置き、領域のピーク、WAV 区間書き出し、Recipe を処理する
 

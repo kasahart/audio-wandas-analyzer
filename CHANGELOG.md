@@ -43,7 +43,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Changed**
 
-- **wandas 0.18** does the computing; `0.18.0` or later, below `0.19`, is needed. An environment with 0.17 is offered the update when the extension starts (#1448). Two kinds of numbers move, the rest stay:
+- **wandas 0.19** does the computing; `0.19.0` or later, below `0.20`, is needed. An environment with an earlier one is offered the update when the extension starts (#1448, #1474). Two kinds of numbers move, the rest stay (in a recording of over a minute some levels are rounded otherwise, by at most 0.0001 dB):
   - A CSV whose times were rounded when written gets the sampling rate they were rounded from: 48 kHz times written with 5 decimals are read as 48000 Hz, no longer as 47999.996 Hz.
   - A recording at a measured sampling rate, such as 44100.12345 Hz, is resampled by a ratio of 8 significant digits. This concerns a transfer function between recordings of different rates, and loudness and sharpness above 48 kHz; the time moves by at most 36 µs in an hour. With whole-hertz rates up to 65,536 Hz, and between common rates such as 96 and 44.1 kHz, the values are the same.
 - **The arrangements stand under what each is for**: Find (Table, Tiles, Distribution), Examine (Tracks, Compare), Follow (Trend). **[** and **]** step through them in this order (#1399).
@@ -53,6 +53,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - **Compare: a filter added from ＋ is applied before the region is cut out** (#1418), high-pass, low-pass, band-pass and A-weighting. It used to be applied to the short piece, whose cut edges it then answered. **The values near a low cutoff change**: with 20 machine recordings the averaged spectrum moves by up to 15.9 dB for a 20 Hz high-pass over 0.2 s, 5.4 dB over 1 s, and by 0.1 dB or less for filters at 500 Hz and above over 0.2 s. A step placed after the region on purpose, and a saved recipe, keep their order.
 - Browser version: the table shows each recording's small spectrogram at the left of its row, as the VS Code version does; **Pictures** turns them off. They are made behind everything else, so a comparison waits for one picture at most (#1428).
 - Trend: recordings calibrated in a unit other than Pa (vibration in m/s², a voltage) are drawn as LZeq only. Their A-weighted level is no longer shown, as A-weighting follows the ear's sensitivity to sound. Recordings calibrated in Pa, and those without a calibration, have LAeq and LZeq as before; no level is computed differently (#1411).
+- Trend: a recording's levels are made in about a third of the time, and a long WAV, AIFF or FLAC is read part by part, so it takes no more memory than a short one: 7 minutes of 48 kHz stereo took 10 s instead of 31 s, and 300 MiB instead of 785 MiB. The levels already made stay valid (#1474).
 
 **Fixed**
 
