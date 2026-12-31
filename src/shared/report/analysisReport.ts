@@ -3,7 +3,7 @@
 import type { AnalysisResultWithError, ChannelSummary } from '../analysis/analysisTypes';
 import { levelText, withMinus } from '../utils/numberText';
 import { isWdfFile } from '../utils/audioTarget';
-import { channelLabel, channelsForResult, formatMeasuredLevel, formatMeasurementNumber, formatReportDuration } from '../utils/format';
+import { channelLabel, channelsForResult, formatMeasuredLevel, formatMeasurementNumber, formatReportDuration, uiNumber } from '../utils/format';
 
 export interface ReportTrack {
     result: AnalysisResultWithError & { reportSourcePath?: string };
@@ -40,7 +40,14 @@ function pythonString(value: string): string {
     return JSON.stringify(value);
 }
 
-const CLIPPING_WORDS = { none: 'None', possible: '1 or 2', clipped: '3 or more', over: 'Peak above 1.0 FS' } as const;
+const CLIPPING_WORDS = { none: 'None', possible: '1 or 2', clipped: '3 or more' } as const;
+
+/** A float file's peak can be beyond full scale: its count is of the samples beyond it, and says so. */
+function samplesAtFullScale(channel: ChannelSummary): string {
+    return channel.clipping === 'over'
+        ? uiNumber(channel.clippingSampleCount ?? 0, 'en') + ' beyond 1.0 FS'
+        : CLIPPING_WORDS[channel.clipping ?? 'none'];
+}
 
 export function buildMarkdownReport(tracks: readonly ReportTrack[], loop: ReportLoopRegion | undefined, generatedAt: Date): string {
     const now = generatedAt.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
@@ -102,7 +109,7 @@ export function buildMarkdownReport(tracks: readonly ReportTrack[], loop: Report
                     // An absolute level named by its reference as wandas names it (never wandas' bare levelUnit "dB"), uncalibrated said so.
                     + ' | ' + formatReportDb(channel.peakLevelDb, (measurement.levelReferenceLabel || channel.sourceLevelReferenceLabel || '(reference unknown)') + (measurement.calibrationStatus === 'uncalibrated' ? ' (uncalibrated)' : ''))
                     + ' | ' + (fullScale ? formatMeasurementNumber(channel.rawPeakFullScale) + ' FS' : '—')
-                    + ' | ' + (fullScale ? CLIPPING_WORDS[channel.clipping ?? 'none'] : '—') + ' |');
+                    + ' | ' + (fullScale ? samplesAtFullScale(channel) : '—') + ' |');
             });
         });
         lines.push('');

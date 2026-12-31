@@ -1,8 +1,8 @@
 import { t, type ChartContract } from '../model';
 
 const PANEL = 'src/test/trendPanel.test.ts';
-const SPREAD = 'the band pictures switch to each recording\'s difference from the usual: the usual is said in words beside them, and the farthest recordings are listed, farthest first (#954)';
-const PICK = 'pressing a recording of the list marks its column on the trend and draws its difference from usual band by band, 0 being the usual (#954)';
+const SPREAD = 'the band pictures switch to each recording\'s difference from the median: the median is said in words beside them, and the farthest recordings are listed, farthest first (#954)';
+const PICK = 'pressing a recording of the list marks its column on the trend and draws its difference from the median band by band, 0 being the median (#954)';
 const SMOKE = t('src/test/uiSmoke/trend.spec.ts', 'the trend view counts before it reads, reads on Update, and draws the levels over the time in each name');
 const PY = 'python-backend/test_summary_trend.py';
 

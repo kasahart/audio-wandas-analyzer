@@ -41,6 +41,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - *Select Environment* marks the environment in use as Current whichever way its path is written, lists the system's Python when that one is in use, and no longer offers to install packages into a Python managed by the operating system (#1390).
 - The search in **＋** finds a step with or without a hyphen, a space or an underscore: "band-stop", "high-pass" and "low pass" found nothing (#1456).
 - Table: a recording listed both under a group made from a filter and under its own condition shows its small spectrogram on both lines; the first had an empty place (#1432).
+- The Markdown report says how many samples of a float file are beyond full scale, "1,398 beyond 1.0 FS" in the column *Samples at full scale*; it said only "Peak above 1.0 FS" (#1459).
 
 ## 0.5.0
 
