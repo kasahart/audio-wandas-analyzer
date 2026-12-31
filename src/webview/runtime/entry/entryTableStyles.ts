@@ -96,6 +96,8 @@ export function entryTableStyles(): string {
         .entry-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
         /* The name gives way in its middle: the head takes the ellipsis, the end (…run009.wav) stays in sight. */
         .entry-nm.is-split { display: inline-flex; }
+        /* What names with the same end begin with alike goes before the head does (listedNames, nameTail.ts). */
+        .entry-nm-begun { flex: 0 1000 auto; overflow: hidden; text-overflow: ellipsis; min-width: 1em; }
         .entry-nm-head { overflow: hidden; text-overflow: ellipsis; min-width: 1.5em; }
         .entry-nm-tail { flex: none; }
         .entry-nm-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

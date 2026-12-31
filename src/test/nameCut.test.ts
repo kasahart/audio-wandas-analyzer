@@ -3,7 +3,7 @@ import test from 'node:test';
 import { middleEllipsis } from '../shared/dataset/datasetTable';
 import { graphemes } from '../shared/utils/graphemes';
 import { nameHtml } from '../webview/runtime/entry/entryTableHtml';
-import { sharedEnd, shortTailLength, tailLength } from '../webview/runtime/common/nameTail';
+import { listedNames, sharedEnd, shortTailLength, tailLength } from '../webview/runtime/common/nameTail';
 import { fittedText } from '../webview/runtime/common/exportDownloads';
 import { fitted } from '../webview/figure/pngLegend';
 
@@ -76,7 +76,7 @@ test('the folder table and the tiles keep in sight where the names listed differ
     const names = ['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav', 'fan_3000rpm_20260914_080000.wav'];
     const shared = sharedEnd(names);
     assert.equal(shared, '_080000.wav'.length);
-    const tails = names.map(name => /entry-nm-tail" aria-hidden="true">([^<]*)</u.exec(nameHtml(name, '/m/x', shared))?.[1]);
+    const tails = names.map(name => /entry-nm-tail" aria-hidden="true">([^<]*)</u.exec(nameHtml(name, '/m/x', listedNames(names)))?.[1]);
     assert.deepEqual(tails, ['20260901_080000.wav', '20260902_080000.wav', '20260914_080000.wav'], 'Rule: names listed together stay told apart (#943). Fix: src/webview/runtime/common/nameTail.ts tailLength, from the word of the last difference');
     // Run numbers, or a name alone: the run number and the extension, as before (#841).
     assert.equal(tailLength(graphemes('L1_900rpm_run001.wav'), sharedEnd(['L1_900rpm_run001.wav', 'L1_900rpm_run002.wav'])), 'run001.wav'.length);
@@ -92,11 +92,31 @@ test('the folder table and the tiles keep in sight where the names listed differ
 
 test('a short name is cut before the part that tells it from the others, never at its end ("fan-…" for each)', () => {
     const names = Array.from({ length: 12 }, (_, index) => `fan-${String(index + 1).padStart(2, '0')}.wav`);
-    const shared = sharedEnd(names);
     const rule = 'Rule: names listed together stay told apart in a narrow column (#943). Fix: src/webview/runtime/common/nameTail.ts shortTailLength';
-    const tails = names.map(name => /entry-nm-tail" aria-hidden="true">([^<]*)</u.exec(nameHtml(name, '/m/x', shared))?.[1]);
+    const tails = names.map(name => /entry-nm-tail" aria-hidden="true">([^<]*)</u.exec(nameHtml(name, '/m/x', listedNames(names)))?.[1]);
     assert.deepEqual(tails, names.map(name => name.slice(4)), rule);
     // Nothing before the part that differs, or nothing known of the others: the name whole.
     assert.equal(shortTailLength(graphemes('01.wav'), sharedEnd(['01.wav', '02.wav'])), 0);
     assert.equal(nameHtml('fan-01.wav', '/m/x'), '<span class="entry-nm" title="/m/x">fan-01.wav</span>');
+});
+
+test('listed names that end alike and differ before that give up first what they begin with alike (#1481)', () => {
+    const rule = 'Rule: names listed together stay told apart (docs/design-spec.md, D21). Fix: listedNames in src/webview/runtime/common/nameTail.ts';
+    const parts = (names: string[]): string[] => {
+        const listed = listedNames(names);
+        return names.map(name => [...nameHtml(name, '/m/x', listed).matchAll(/entry-nm-(?:begun|head|tail)" aria-hidden="true">([^<]*)</gu)].map(found => found[1]).join('|'));
+    };
+    const pair = ['section_00_source_test_anomaly_20260901_080000_strong.wav', 'section_00_source_test_normal_20260901_080000_strong.wav'];
+    assert.deepEqual(parts(pair), ['section_00_source_test_|anomaly_20260901_080000_|strong.wav', 'section_00_source_test_|normal_20260901_080000_|strong.wav'], rule);
+    // A name of another kind in the list changes nothing: its tail is its own.
+    assert.deepEqual(parts([...pair, 'readme_of_the_measurement.wav']).slice(0, 2), parts(pair), rule);
+    // Told apart by their tails, or from their first word on: as before.
+    assert.deepEqual(parts(['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav']), ['fan_1500rpm_|20260901_080000.wav', 'fan_1500rpm_|20260902_080000.wav']);
+    assert.deepEqual(parts(['anomaly_run_20260901_080000_strong.wav', 'normal_run_20260901_080000_strong.wav']), ['anomaly_run_20260901_080000_|strong.wav', 'normal_run_20260901_080000_|strong.wav']);
+    // One name's head begins the other's: its last word stays.
+    assert.deepEqual(parts(['line1_motor_20260901_strong.wav', 'line1_motor_20260901_noisy_strong.wav', 'line1_motor_20260902.flac']).slice(0, 2), ['line1_motor_|20260901_|strong.wav', 'line1_motor_|20260901_noisy_|strong.wav'], rule);
+    assert.deepEqual(parts(['pump_A_test_strong.wav', 'pump_A_test_retake_strong.wav', 'notes.flac']).slice(0, 2), ['pump_A_|test_|strong.wav', 'pump_A_|test_retake_|strong.wav'], rule);
+    // Characters as seen are not split.
+    const marks = ['計測_前方マイク_ガギ_前半_20260901_080000_終わり.wav', '計測_前方マイク_ガギ_後半_20260901_080000_終わり.wav'].map(name => name.normalize('NFD'));
+    for (const text of parts(marks)) for (const part of text.split('|')) assert.ok(!/^\p{M}/u.test(part), text);
 });
