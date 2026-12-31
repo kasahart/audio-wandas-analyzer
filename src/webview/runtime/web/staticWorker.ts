@@ -1,16 +1,16 @@
 import type { AnalysisCancellationSignal } from '../../../shared/analysis/analysisClient';
 import type { SessionRequests } from '../../../shared/analysis/analysisSession';
 import { BackendProtocolError, PendingBackendRequests, rejectPendingRequests, settleBackendRequest } from '../../../shared/protocol/backendProtocol';
-import { readBytes } from './staticSources';
+import { fileReadError } from './staticSources';
 import { parseWorkerMessage, parseWorkerResult, type WorkerCommand, type WorkerRequest, type WorkerResult } from './workerProtocol';
 
 export type PythonState = 'starting' | 'ready' | 'failed' | 'stopped';
 
-/** A selected track as the Worker holds it: loaded under `/sources/<sourceId>` from the file's bytes. */
+/** A selected track as the Worker holds it: loaded under `/sources/<sourceId>`, read in place from the file. */
 export interface WorkerSource {
     path: string;
     sourceId: string;
-    file: { arrayBuffer(): Promise<ArrayBuffer> };
+    file: File;
 }
 
 export interface WorkerConnectionDeps<S extends WorkerSource> {
@@ -37,6 +37,8 @@ export interface WorkerConnection {
     start(): void;
     /** Sends `command` once the selected sources are back in a Worker (after a reset they are loaded again first). */
     request<K extends WorkerCommand>(command: WorkerRequest<K>, bytes?: ArrayBuffer, forcedRequestId?: string, cancellation?: AnalysisCancellationSignal): Promise<WorkerResult<K>>;
+    /** Loads a picked file: the Worker reads it in place, so its bytes are never copied whole. `passing`: for one answer, no track. */
+    load(sourceId: string, file: File, passing?: boolean): Promise<WorkerResult<'load'>>;
     /** Stops every Worker and rejects what is waiting with `reason`. */
     reset(reason: Error): void;
     /** Drops every source: an idle Worker only releases them, so Pyodide boots once per page. */
@@ -118,6 +120,10 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
             target.postMessage({ ...command, requestId, bytes }, bytes ? [bytes] : []);
         });
     }
+    /** A load whose file the browser refused to read says so in the page's words; the Worker answers the DOMException as text, its name first. */
+    async function reading(loading: Promise<WorkerResult<'load'>>): Promise<WorkerResult<'load'>> {
+        try { return await loading; } catch (error) { throw fileReadError(error, error instanceof Error ? error.message.split(':')[0] : undefined, deps.fileChangedReason); }
+    }
     async function request<K extends WorkerCommand>(
         command: WorkerRequest<K>, bytes?: ArrayBuffer, forcedRequestId?: string, cancellation?: AnalysisCancellationSignal,
     ): Promise<WorkerResult<K>> {
@@ -127,10 +133,10 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
             const generation = sourceGeneration.current;
             const restoring = (async () => {
                 for (const source of sources.values()) {
-                    const sourceBytes = await readBytes(source.file, deps.fileChangedReason);
                     if (!sourceGeneration.isCurrent(generation) || !sources.owns(source.path, source)) throw cancelled();
-                    await send({ cmd: 'load', sourceId: source.sourceId }, sourceBytes);
+                    await reading(send({ cmd: 'load', sourceId: source.sourceId, file: source.file }));
                 }
+                if (!sourceGeneration.isCurrent(generation)) throw cancelled();
             })();
             recovery = restoring;
             void restoring.finally(() => { if (recovery === restoring) recovery = undefined; }).catch(() => {});
@@ -152,6 +158,7 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
     return {
         start: () => { worker = startWorker(); },
         request,
+        load: (sourceId, file, passing) => reading(request({ cmd: 'load', sourceId, file, ...(passing ? { passing } : {}) })),
         reset,
         clear,
         isWaiting: requestId => pending.has(requestId) || recovery !== undefined,

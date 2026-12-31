@@ -105,6 +105,7 @@ const replyOf = (fixtureIndex, replies, requestId) => {
 function nativeResultsFor(fixture) {
 const native = spawnSync(python.command, [...python.args, '-c', `
 import sys,json
+from pathlib import Path
 sys.path.insert(0,'python-backend')
 from services.analysis_engine import AnalysisEngine
 from services.analysis_service import AnalysisService
@@ -112,8 +113,7 @@ from backend_server import dispatch
 from browser_service import _service
 service=_service()
 packet=json.loads(sys.stdin.read())
-payload=open(packet['fixture'],'rb').read()
-service.engine.load('selected.wav',payload)
+service.engine.load('selected.wav',Path(packet['fixture']))
 commands=packet['commands']
 # MoSQITo prints resampling warnings to stdout, which carries only the JSON result here.
 out=sys.stdout
@@ -276,7 +276,7 @@ const server = http.createServer((req,res) => {
             try {
                 const all=[];
                 for (const fixture of fixtures) {
-                    await run({cmd:'load',sourceId:'selected.wav',bytes:new Uint8Array(fixture.bytes).buffer});
+                    await run({cmd:'load',sourceId:'selected.wav',file:new File([new Uint8Array(fixture.bytes)],'selected.wav')});
                     const results=[];
                     const list=fixture.commands || commands;
                     const replyOf=requestId=>results[list.findIndex(command=>command.requestId===requestId)];
@@ -514,10 +514,23 @@ const server = http.createServer((req,res) => {
             return lane.xLog ? low*Math.pow(high/low,part) : low+part*(high-low);
         });
         assert.ok(Math.abs(peakHz-880)<80,`2.5s cursor should select the later 880Hz section, got ${peakHz}`);
+        // A picked file is read when it is loaded, not when it is picked: one written since is refused by the browser,
+        // in the middle of Python's read, and the Worker answers the refusal the page has words for (staticSources.ts fileReadError).
+        const changing=path.join(root,'test-results/changing.wav'); fs.mkdirSync(path.dirname(changing),{recursive:true}); fs.writeFileSync(changing,bytes);
+        await page.evaluate(()=>{const input=document.createElement('input');input.type='file';input.id='changing';document.body.append(input);});
+        await page.setInputFiles('#changing',changing);
+        fs.writeFileSync(changing,Buffer.concat([bytes,Buffer.alloc(2)]));
+        const refusal=await page.evaluate(()=>new Promise(resolve=>{
+            const worker=new Worker('./audio.worker.js',{type:'module'});
+            worker.onmessage=({data})=>{ if(data.requestId==='changed') { worker.terminate(); resolve(data.error?.message); } };
+            const input=document.getElementById('changing');
+            worker.postMessage({cmd:'load',requestId:'changed',sourceId:'changing.wav',file:input.files[0]}); input.remove();
+        }));
+        assert.match(refusal??'',/^NotReadableError:/,'a file written after it was picked (browser/audio.worker.js placeFile)');
         // Playwright hands buffers over 50 MB only as files, so the oversized pick is a sparse file one byte past the limit.
-        const oversized=path.join(root,'test-results/oversized.wav'); fs.mkdirSync(path.dirname(oversized),{recursive:true}); fs.writeFileSync(oversized,''); fs.truncateSync(oversized,80*1024*1024+1);
+        const oversized=path.join(root,'test-results/oversized.wav'); fs.mkdirSync(path.dirname(oversized),{recursive:true}); fs.writeFileSync(oversized,''); fs.truncateSync(oversized,192*1024*1024+1);
         await picker.setInputFiles(oversized);
-        await status.filter({hasText:S.browserInputTooLarge.replace('{mib}','80')}).waitFor();
+        await status.filter({hasText:S.browserInputTooLarge.replace('{mib}','192')}).waitFor();
         assert.equal(await page.locator('.track-row').count(),1);
         // A header-level limit answers on one line: length is bounded only by the memory budget, the rate by 96 kHz.
         const fastWav=Buffer.from(bytes);

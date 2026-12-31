@@ -38,13 +38,13 @@ def test_a_track_of_a_file_cut_to_half_says_both_lengths(tmp_path: Path, version
         ("half", whole[: start + 2 * RATE], (1.0, 2.0)),
         ("piped", _said(0x7FFFFFFF, whole), (2.0, None)),
     ):
+        path = tmp_path / f"{name}.wav"
+        path.write_bytes(content)
         if version == "browser":
             service: AnalysisService = create_service()
-            service.engine.load(f"{name}.wav", content)  # type: ignore[attr-defined]
+            service.engine.load(f"{name}.wav", path)  # type: ignore[attr-defined]
             result = service.analyze(f"/sources/{name}.wav")
         else:
-            path = tmp_path / f"{name}.wav"
-            path.write_bytes(content)
             result = AnalysisService(AnalysisEngine()).analyze(path)
         assert (result["durationSeconds"], result.get("declaredSeconds")) == expected, f"{name}: {RULE}"
 

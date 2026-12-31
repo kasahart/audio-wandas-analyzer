@@ -69,8 +69,8 @@ module.exports = async function auditAuto96k({browser,origin,root,compare}) {
                 worker.postMessage({...command,requestId});
             });
             try {
-                const bytes=await (await fetch('./auto-96k-fixture.wav')).arrayBuffer();
-                await run({cmd:'load',sourceId:'calibrated.wav',bytes});
+                const file=new File([await (await fetch('./auto-96k-fixture.wav')).blob()],'calibrated.wav');
+                await run({cmd:'load',sourceId:'calibrated.wav',file});
                 return await run({cmd:'track-answers',filePath:'/sources/calibrated.wav',calibrationProfile:profile});
             } finally {worker.terminate();}
         },expected.profile);

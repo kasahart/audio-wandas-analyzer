@@ -46,7 +46,7 @@ def test_known_tones_keep_physical_frequency_in_live_fft_and_cached_stft(tmp_pat
     # The Web prototype supports two channels; verify the third tone with the desktop engine below.
     sf.write(audio, samples[:, :2], rate, subtype="PCM_16")
     browser = create_service()
-    browser.engine.load(audio.name, audio.read_bytes())
+    browser.engine.load(audio.name, audio)
     native = AnalysisService(AnalysisEngine())
     options = {"nFft": n_fft, "overlapPercent": 75, "window": "hann"}
     for service, path in [(native, audio), (browser, Path("/sources/tones.wav"))]:
@@ -338,14 +338,14 @@ def test_browser_pair_spectrum_does_not_reuse_a_reloaded_response(tmp_path: Path
     signal = rng.standard_normal(rate * 2) * 0.1
     for name, data in [("reference.wav", signal), ("response.wav", signal)]:
         _write_pair_wav(tmp_path / name, [data], rate)
-        browser.engine.load(name, (tmp_path / name).read_bytes())
+        browser.engine.load(name, tmp_path / name)
     reference = {"filePath": "/sources/reference.wav", "channelIndex": 0, "offsetSeconds": 0.0}
     response = {"filePath": "/sources/response.wav", "channelIndex": 0, "offsetSeconds": 0.0}
     first = pair_lines(browser, reference, [response], stft_options=_PAIR_OPTIONS)
     # Same name and byte length, different samples.
     _write_pair_wav(tmp_path / "response.wav", [rng.standard_normal(rate * 2) * 0.1], rate)
     browser.engine.discard("/sources/response.wav")
-    browser.engine.load("response.wav", (tmp_path / "response.wav").read_bytes())
+    browser.engine.load("response.wav", tmp_path / "response.wav")
 
     second = pair_lines(browser, reference, [response], stft_options=_PAIR_OPTIONS)
 
@@ -590,7 +590,7 @@ def test_browser_pair_spectrum_refuses_work_beyond_the_memory_budget(tmp_path: P
     for rate, name in [(96000, "fine.wav"), (48000, "reference.wav"), (48000, "response.wav")]:
         audio = tmp_path / name
         _write_pair_wav(audio, np.random.default_rng(rate).standard_normal((1, rate * 30)) * 0.1, rate)
-        browser.engine.load(name, audio.read_bytes())
+        browser.engine.load(name, audio)
         sources.append({"filePath": f"/sources/{name}", "channelIndex": 0, "offsetSeconds": 0.0})
 
     with pytest.raises(ValueError, match="memory budget"):
