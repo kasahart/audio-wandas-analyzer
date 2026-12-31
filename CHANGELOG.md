@@ -2,6 +2,12 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**Fixed**
+
+- The roles in the bar at the bottom tell long names apart: a name cut short keeps the parts in which it differs from the others there, wherever they stand. `anomaly_id_00_00000000.wav` and `normal_id_00_00000000.wav` read `anomaly_id_0…` and `normal_id_00…` where both read `…_id_00_0000…`; of names that differ in two places, such as `Mic1_…_run001.wav` and `Mic2_…_run002.wav`, both stay. The extension is the first to go (#1462).
+
 ## 0.6.0
 
 **New**

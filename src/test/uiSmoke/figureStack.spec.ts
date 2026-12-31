@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
-import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
+import { backendRequired, charactersSeen, openEntry, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 
 /**
@@ -394,26 +394,8 @@ for (const language of ['en', 'ja'] as const) for (const theme of ['light', 'dar
     });
 }
 
-/** Each name of the first line as it is seen: the characters inside its boxes, before the ellipsis of a box that is cut. */
-const namesSeen = (page: Page): Promise<string[]> => page.locator('.stage-conclusion-name').evaluateAll(names => names.map(name => {
-    const pen = document.createElement('canvas').getContext('2d')!;
-    const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
-    let said = '';
-    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-        const box = text.parentElement!.closest('span')!, inside = box.getBoundingClientRect(), whole = name.getBoundingClientRect(), style = getComputedStyle(box);
-        pen.font = style.font;
-        const ellipsis = box.scrollWidth > box.clientWidth ? pen.measureText('…').width : 0, atStart = style.direction === 'rtl';
-        const left = Math.max(inside.left + (atStart ? ellipsis : 0), whole.left), right = Math.min(inside.right - (atStart ? 0 : ellipsis), whole.right);
-        const range = document.createRange();
-        said += [...text.textContent!].map((character, at) => {
-            range.setStart(text, at);
-            range.setEnd(text, at + 1);
-            const { left: from, right: to } = range.getBoundingClientRect();
-            return from >= left - 0.5 && to <= right + 0.5 ? character : '';
-        }).join('');
-    }
-    return said;
-}));
+/** Each name of the first line as it is seen. */
+const namesSeen = (page: Page): Promise<string[]> => charactersSeen(page.locator('.stage-conclusion-name'));
 
 for (const [base, compared, differs] of [['anomaly_id_00_00000000.wav', 'normal_id_00_00000000.wav', ['anom', 'norm']], ['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav', ['1_08', '2_08']]] as const) {
     test(`the comparison's first line tells two long names apart at the usual widths of a page: ${compared} (#1457)`, async ({ page }) => {

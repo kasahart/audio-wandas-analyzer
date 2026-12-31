@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import { recordingTitles } from '../shared/dataset/recordingTitles';
 import { datasetRows, rowTitle, visibleRows } from '../shared/dataset/datasetTable';
 import { nameHtml } from '../webview/runtime/entry/entryTableHtml';
-import { shownNames, trackNameHtml } from '../webview/runtime/tracks/trackLaneHtml';
-import { roleNameParts } from '../webview/runtime/common/bottomControls';
+import { shownNames } from '../webview/runtime/common/nameParts';
+import { trackNameHtml } from '../webview/runtime/tracks/trackLaneHtml';
+import { barNameHtml } from '../webview/runtime/common/bottomControls';
 
 const titles = (...paths: string[]): Array<string | undefined> => { const of = recordingTitles(paths); return paths.map(path => of.get(path)); };
 
@@ -30,7 +31,8 @@ test('a name cut short keeps the folder that tells it from the other (R6)', () =
     const [one, other] = ['a-long-building-name-line-A / fan-01.wav', 'a-long-building-name-line-B / fan-01.wav'];
     const tail = (html: string): string => /entry-nm-tail" aria-hidden="true">(.*?)</u.exec(html)?.[1] ?? '';
     assert.ok(tail(nameHtml(one, '/x')).includes('line-A / fan-01.wav'), 'the folder table');
-    assert.ok(roleNameParts(one, [other]).tail.includes('line-A / fan-01.wav'), 'the bottom bar');
+    const barKept = [...barNameHtml(one, shownNames([one, other])).matchAll(/bc-name-keep">(.*?)</gu)].map(found => found[1]).join('|');
+    assert.match(barKept, /A.*01/u, 'the bottom bar keeps the folder and the run number');
     const kept = [...trackNameHtml(one, '/x', shownNames([other])).matchAll(/track-name-keep" aria-hidden="true">(.*?)</gu)].map(found => found[1]).join('|');
     assert.match(kept, /A.*fan-01|A.*-01/u, 'a track header keeps the folder and the run number');
 });
