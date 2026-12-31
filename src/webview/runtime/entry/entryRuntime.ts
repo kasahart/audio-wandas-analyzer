@@ -1980,9 +1980,11 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // At open the folder's session comes back; from then on, changes are saved.
             const loading = !session.loaded;
             if (loading) {
-                applySession(publication.session, publication.csv);
+                // (The CSV a folder brings wins over a stored one only carried over from before, not over one picked for it.)
+                const storedCsv = brought && publication.session?.csvFromBefore === true ? undefined : publication.csv;
+                applySession(publication.session, storedCsv);
                 // A CSV kept by the webview alone (before sessions) goes to the host's store with the next save.
-                if (!publication.csv && attached.csv) session.keepCsv(brought ?? deps.loadCsv?.() ?? undefined);
+                if (!storedCsv && attached.csv) session.keepCsv(brought ?? deps.loadCsv?.() ?? undefined);
                 showSlotted();
             }
             rebuild();

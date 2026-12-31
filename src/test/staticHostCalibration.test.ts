@@ -194,3 +194,42 @@ test('the store sees what another tab saved, never writes over it, and takes unr
     assert.equal(one.profile('a'), undefined);
     assert.equal(one.profile('b')?.channels[0].factor, 4);
 });
+
+test('a calibration entered in another tab is applied here too: the track is analysed again under it, and its mark follows', async () => {
+    const app = page();
+    app.open(['a.wav']);
+    await app.show('a.wav');
+    await app.calibrate('a.wav', '40');
+    await until(() => app.profileOf('a.wav')?.channels[0].factor === 40, 'the first calibration');
+    const { localStorage, StorageEvent } = app.document.defaultView!;
+    /** What a browser does in this tab when another one writes the calibrations. */
+    const elsewhere = (next: string): void => {
+        const oldValue = localStorage.getItem(CALIBRATION_PROFILES_KEY);
+        localStorage.setItem(CALIBRATION_PROFILES_KEY, next);
+        app.window.dispatchEvent(new StorageEvent('storage', { key: CALIBRATION_PROFILES_KEY, oldValue, newValue: next }));
+    };
+    const rule = 'Rule: one page shows a recording under one calibration. Fix: the storage listener in staticCalibration.ts';
+    elsewhere(JSON.stringify(app.stored()).replace('"factor":40', '"factor":50'));
+    await until(() => app.profileOf('a.wav')?.channels[0].factor === 50, 'the other tab\'s calibration');
+    assert.equal(app.result('a.wav')!.analysisRevision, 2, rule);
+    elsewhere('{}');
+    await until(() => app.result('a.wav')!.analysisRevision === 3, 'the calibration taken off in the other tab');
+    assert.equal(app.profileOf('a.wav'), undefined, rule);
+    assert.deepEqual(app.received.filter(message => message.type === 'entry-calibration-changed').at(-1)!.calibrated, [], rule);
+});
+
+test('two tabs that save calibrations at the same time keep both', async () => {
+    const { window } = new JSDOM('', { url: 'http://localhost/' });
+    let last: Promise<unknown> = Promise.resolve();
+    // The browser's own lock, shared by its tabs.
+    Object.defineProperty(window.navigator, 'locks', { value: { request: (_name: string, write: () => Promise<void>) => (last = last.then(write)) } });
+    const tab = () => createPageCalibration({ window: window as unknown as Window, strings, fileKey: path => path, dialogs: {} as never, notKept: () => assert.fail('the storage takes them') });
+    const next = (factor: number): CalibrationProfile => ({ schemaVersion: 1, channels: [{ channelIndex: 0, expectedLabel: 'ch0', status: 'calibrated', source: 'manual', factor, unit: 'Pa', referenceValue: 2e-5 }] });
+    let checked = (): void => undefined;
+    const first = tab().writeBulk([{ filePath: 'a', expected: undefined, next: next(2), unchanged: () => new Promise(resolve => { checked = () => resolve(true); }) }]);
+    const second = tab().writeBulk([{ filePath: 'b', expected: undefined, next: next(3) }]);
+    await turn();
+    checked();
+    await Promise.all([first, second]);
+    assert.deepEqual(Object.keys(JSON.parse(window.localStorage.getItem(CALIBRATION_PROFILES_KEY)!)).sort(), ['a', 'b'], 'Rule: a save never drops another tab\'s. Fix: exclusive in staticCalibration.ts');
+});

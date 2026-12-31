@@ -28,6 +28,19 @@ async function folderListed(page: Page) {
         + 'a wait from outside the page belongs in installSettleTracker (canvasAudit.ts), and an answer of the stand-in Worker the page does not take is asked again for ever').toBe(true);
 }
 
+/** The browser host has stored a folder's session with this CSV (IndexedDB, idbStore.ts): what the next folder opened may find. */
+async function csvStored(page: Page, name: string) {
+    await expect.poll(() => page.evaluate(() => new Promise<unknown[]>((resolve, reject) => {
+        const opening = indexedDB.open('audio-wandas-analyzer', 1);
+        opening.onerror = () => reject(new Error(String(opening.error)));
+        opening.onsuccess = () => {
+            const all = opening.result.transaction('entry').objectStore('entry').getAll();
+            all.onerror = () => reject(new Error(String(all.error)));
+            all.onsuccess = () => { opening.result.close(); resolve(all.result.map((item: { name?: unknown } | null) => item?.name)); };
+        };
+    })), `the table's session was not stored with ${name}`).toContain(name);
+}
+
 /**
  * The recordings asked for are read. Until then the browser host answers another file with "Preparing…" and opens
  * nothing (staticHost.ts `loading`), so a press made earlier is lost. Its file button is off for just as long. Call this
@@ -148,10 +161,22 @@ test('static page: the empty view offers the sample sets, the one to start with 
     await expect(page.locator('.track-row')).toHaveCount(2);
     await expect(page.locator('.track-row').first()).toContainText('input');
     await settled(page);
+    await csvStored(page, 'mine.csv');
+    await expect(page.locator('[data-entry-source]'), 'Rule: a set\'s scores stay with that set. Fix: storedCsv in entryRuntime.ts').not.toContainText('scores.csv');
     await expect(page.locator('.track-row'), 'Rule: a sample set opens with its own recordings, none of the set opened before it. Fix: slotsOfFolder (entrySlots.ts)').toHaveCount(2);
     await openNextSet(page, 'inspect');
     await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
+    // The session stored while the shaker's set was open has the CSV kept from before: it does not take the scores' place.
+    await settled(page);
+    await expect(page.locator('[data-entry-source]'), 'Rule: a CSV the folder brings wins over one carried over from before. Fix: storedCsv in entryRuntime.ts').toContainText('scores.csv (12 of ');
     expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));
+    // A CSV picked for the set is the user's: it comes back when the set is opened again.
+    await page.locator('[data-entry-csv-input]').setInputFiles({ name: 'picked.csv', mimeType: 'text/csv', buffer: Buffer.from(mine.text, 'utf8') });
+    await expect(page.locator('[data-entry-source]')).toContainText('picked.csv');
+    await csvStored(page, 'picked.csv');
+    await openNextSet(page, 'inspect');
+    await settled(page);
+    await expect(page.locator('[data-entry-source]'), 'Rule: a CSV the user picked is kept over the one the folder brings. Fix: storedCsv in entryRuntime.ts').toContainText('picked.csv');
 });
 
 test('static page: the getting-started set opens just its two fans, both as tracks, and the samples menu opens another set', async ({ page }) => {

@@ -45,7 +45,7 @@ export function createPageCalibration({ window, strings, fileKey, dialogs, notKe
 }): CalibrationProfileStore {
     let held: { text: string | null; profiles: Record<string, CalibrationProfile> } = { text: null, profiles: {} };
     let ofThePage: Record<string, CalibrationProfile> | undefined;
-    return new CalibrationProfileStore({
+    const store = new CalibrationProfileStore({
         profiles() {
             if (ofThePage) return ofThePage;
             let text: string | null = null;
@@ -62,8 +62,22 @@ export function createPageCalibration({ window, strings, fileKey, dialogs, notKe
                 notKept();
             }
         },
+        // The page's other tabs save the whole map too: one tab's read, check and save are not mixed with another's.
+        exclusive: async write => {
+            // (Absent on a page that is not served securely; there the tabs only read the storage anew at each save.)
+            const locks = (window.navigator as Partial<Navigator> | undefined)?.locks;
+            await (locks ? locks.request(CALIBRATION_PROFILES_KEY, write) : write());
+        },
         fileKey,
         strings: () => strings,
         dialogs,
     });
+    // Another tab calibrated: what this page shows of those recordings is analysed again, as after its own.
+    window.addEventListener('storage', ({ key, oldValue, newValue }) => {
+        if (ofThePage) return;
+        // (No key: the whole storage was cleared.)
+        if (key === null) store.changedElsewhere(held.profiles, {});
+        else if (key === CALIBRATION_PROFILES_KEY) store.changedElsewhere(parseProfiles(oldValue), parseProfiles(newValue));
+    });
+    return store;
 }

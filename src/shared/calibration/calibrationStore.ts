@@ -51,6 +51,8 @@ export interface CalibrationStoreHost {
     /** The stored profiles by {@link fileKey}, as they are now. */
     profiles(): Record<string, CalibrationProfile>;
     save(profiles: Record<string, CalibrationProfile>): PromiseLike<void>;
+    /** Runs one read, check and save with no other page's between them, where other pages keep profiles in the same place. */
+    exclusive?(write: () => Promise<void>): Promise<void>;
     /** The one name of a recording, whichever of its paths is given. */
     fileKey(filePath: string): string;
     strings(): UiStrings;
@@ -398,6 +400,17 @@ export class CalibrationProfileStore {
         return outcome;
     }
 
+    /**
+     * Another page changed the stored profiles from `before` to `after`: as after a write here, each recording whose
+     * values changed gets a new revision and is analysed again. One only bound to its content (bindContent) keeps both.
+     */
+    changedElsewhere(before: Record<string, CalibrationProfile>, after: Record<string, CalibrationProfile>): void {
+        const changed = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(key => !sameProfile(before[key], after[key]));
+        const boundOnly = (key: string): boolean => !!before[key] && !!after[key] && sameExceptBinding(after[key], before[key]);
+        this.notify(changed.filter(key => !boundOnly(key)));
+        for (const key of changed.filter(boundOnly)) for (const listener of this.appliedListeners) listener(key);
+    }
+
     private notify(keys: readonly string[]): void {
         for (const key of keys) {
             const analysisRevision = this.bumpAnalysisRevision(key);
@@ -410,7 +423,7 @@ export class CalibrationProfileStore {
     /** Runs one write after the ones before it (one at a time, whichever way they were asked for). */
     private async enqueueWrite(write: () => Promise<void>): Promise<void> {
         const previous = this.writeQueue ?? Promise.resolve();
-        const operation = previous.catch(() => undefined).then(write);
+        const operation = previous.catch(() => undefined).then(() => (this.host.exclusive ? this.host.exclusive(write) : write()));
         this.writeQueue = operation;
         try {
             await operation;
