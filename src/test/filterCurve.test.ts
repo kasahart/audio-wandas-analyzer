@@ -52,3 +52,9 @@ test('a handle\'s place is a cutoff the filter can have: three digits, within th
     assert.ok(low > 980 && low < 1000, `${low}`);
     assert.ok(high > 100 && high < 103, `${high}`);
 });
+
+test('a cutoff typed so close to its neighbour or to an end that a handle has no room stays where it is, and the filter stays one', () => {
+    assert.equal(cutoffAt(band(7990, 7995), 'high_cutoff', 7900), 7995);
+    assert.equal(cutoffAt(band(0.1, 0.5), 'low_cutoff', 0.2), 0.1);
+    assert.equal(cutoffAt(band(7990, 7995), 'low_cutoff', 5000), 5000, 'the other one has room');
+});

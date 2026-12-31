@@ -53,6 +53,8 @@ export function cutoffAt(filter: OpenFilter, name: string, hz: number): number {
     const nyquist = filter.of.sampleRate / 2, at = filter.cutoffs.findIndex(cutoff => cutoff.name === name);
     const least = at > 0 ? filter.cutoffs[at - 1].hz * APART : Math.min(1, nyquist / 1000);
     const most = at < filter.cutoffs.length - 1 ? filter.cutoffs[at + 1].hz / APART : nyquist * 0.999;
+    // (Typed closer to its neighbour or to an end than a handle goes: there is no room, and it stays.)
+    if (least > most) return filter.cutoffs[at].hz;
     const rounded = threeDigits(hz);
     // (A limit is not rounded past itself: 22050 × 0.999 to three digits could be over it.)
     return rounded < least ? Number(least.toPrecision(5)) : rounded > most ? Number(most.toPrecision(5)) : rounded;

@@ -723,7 +723,7 @@ export function createStepBar(deps: {
             if (!form) return;
             const bar = element.getBoundingClientRect(), height = form.offsetHeight;
             const covers = row !== null && row + HANDLE_PX > bar.bottom && row - HANDLE_PX < bar.bottom + height;
-            // Under the row, or over it where the window ends too soon; in a window with room for neither, at its foot.
+            // Under the row, or over it (and over a part of the bar) where the window ends too soon; in a window with room for neither, at its foot.
             const under = (row ?? 0) + HANDLE_PX, over = (row ?? 0) - HANDLE_PX - height, last = (view?.innerHeight || Infinity) - height;
             const top = covers ? `${(under <= last ? under : over >= 0 ? over : last) - bar.top}px` : '';
             if (form.style.top !== top) form.style.top = top;
