@@ -28,7 +28,7 @@ test('a stored session keeps what still fits the folder\'s files and drops the r
     assert.deepEqual(kept.notes, { memo: [['/d/a.wav', 'loud'], ['/gone.wav', 'x']], excluded: ['/d/b.wav', '/gone.wav'] }, 'what was typed on a file not here now is read too. Fix: entrySession.ts readStoredSession');
     assert.equal(kept.recipe, recipe);
     const bare = readStoredSession({ version: 1, sort: { column: 'size' }, recipe: { schema: 'x' } }, files);
-    assert.deepEqual(bare, { baseGroup: null, notes: { memo: [], excluded: [] } }, 'nothing stored is nothing kept');
+    assert.deepEqual(bare, { baseGroup: null, notes: { memo: [], excluded: [] }, kept: [] }, 'nothing stored is nothing kept');
 });
 
 test('a range open at one end and a sort by a file\'s information come back after the store wrote them as JSON', () => {

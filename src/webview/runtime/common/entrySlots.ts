@@ -94,7 +94,7 @@ export function trackChanges(before: readonly (string | null)[], after: readonly
  * other spelling (a file of one channel is keyed by its path, of more by `#ch1`); null when the file is read and
  * no longer has that channel (rewritten with fewer): the channel is gone, and no other stands for it.
  */
-export function settledKey(key: LineKey, keys: ReadonlySet<string>, channels: ReadonlyMap<string, number>): LineKey | null {
+export function settledKey(key: LineKey, keys: { has(key: string): boolean }, channels: ReadonlyMap<string, number>): LineKey | null {
     if (keys.has(key) || isCondition(key)) return key;
     const file = fileOfKey(key);
     if (!channels.has(file)) return key;

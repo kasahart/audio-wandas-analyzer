@@ -2,6 +2,12 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**New**
+
+- **Save a comparison under a name and go back to it with one press** (#1479). **Saved** in the top row keeps what is compared now: the recordings and their roles, the base, the region, the frequency band, the time offsets and the steps. Pressing a name brings all of it back, and one **↶** undoes that. A saved comparison can be renamed and removed, and is there when the folder is opened again. If one of its recordings is not listed or is excluded, WaveGaze says which and changes nothing. Opening a folder again still starts with the whole recording; only going back to a saved comparison brings its region back. It works in VS Code and in the browser version.
+
 ## 0.6.0
 
 **New**

@@ -37,6 +37,14 @@ export { invalidReason, stepChipLabel } from './stepLabels';
 
 export { STEP_TAP_MS } from './stepGestures';
 
+/** What the comparison hands on of its step bar. */
+export interface WholeEdits {
+    /** The whole comparison changed as one edit, whether it is shown or not. */
+    readonly whole: Pick<StepBar, 'whole' | 'wholeLast' | 'undoWhole'>;
+    /** The step chosen to be shown; null: the chain's end. */
+    chosenStep(): string | null;
+}
+
 export interface StepBar {
     element: HTMLElement;
     set(state: StepBarState): void;
@@ -52,6 +60,14 @@ export interface StepBar {
      * back as if never made (no ↷ for it), while it is still the last edit: a double click's second press (R13).
      */
     edit(recipe: RecipeDocument, said: string, region?: RegionRange | null, file?: string): () => void;
+    /**
+     * The whole comparison changed at once (a kept one gone back to), as one edit: ↶ and ↷ over it put back what the
+     * bar does not hold too (`deps.whole`). The events the steps leave out are of their own region: none comes back.
+     */
+    whole(next: WholeSnapshot, said: string): void;
+    /** Whether the last edit was such a change, for ↶ outside the bar; and that ↶. */
+    wholeLast(): boolean;
+    undoWhole(): void;
     /** What the step on screen is of, in words (a PNG's strip): the steps that run up to it, and the region. */
     conditions(): string;
     /** The steps that run up to the one on screen, in words. */
@@ -74,6 +90,9 @@ export interface StepBar {
     /** Takes off its key context (keyRouter's clean-up promise), for an owner that tears the bar down. */
     dispose(): void;
 }
+
+/** The steps, the region and the step on show, with what an edit of the whole comparison changes beside them. */
+export interface WholeSnapshot { recipe: RecipeDocument; region: RegionRange | null; stage?: string; beside: unknown }
 
 /** The room a cutoff's handle takes over and under its row (px). */
 const HANDLE_PX = 18;
@@ -114,6 +133,11 @@ export function createStepBar(deps: {
     onOpened?(held: boolean): void;
     /** Comparison only: a filter's settings opened, closed or changed in the form (`filter()`), for its curve over the spectrum. */
     onFilter?(): void;
+    /**
+     * Comparison only: the whole comparison as it is now, on any screen (null: no steps are known yet), and `target`
+     * put back over it: `here` is what `now` gave, for what the way back needs to know.
+     */
+    whole?: { now(): WholeSnapshot | null; put(target: unknown, here: unknown): void };
     /** A notice that stays a moment (the footer is the pointer's): what an edit did besides what was asked. */
     notify?(text: string): void;
 }): StepBar {
@@ -145,7 +169,7 @@ export function createStepBar(deps: {
 
     // ---- undo / redo: every edit from the bar keeps what was there before (the Recipe and the region).
     // The step the panes showed is kept too, so ↶ after a preset puts back the step that was on screen.
-    type Snapshot = { recipe: RecipeDocument; region: RegionRange | null; origin?: Origin | null; stage?: string };
+    type Snapshot = { recipe: RecipeDocument; region: RegionRange | null; origin?: Origin | null; stage?: string; /** The edit made from here, or undone to come here, changed the whole comparison: what it held beside these. */ beside?: unknown };
     const edits = createStepHistory<Snapshot>();
     const now = (): Snapshot | null => (state.recipe ? { recipe: state.recipe, region: state.regionRange ?? null, origin, stage: state.stage } : null);
     function applySnapshot(next: Snapshot): void {
@@ -183,20 +207,33 @@ export function createStepBar(deps: {
             deps.notify?.(strings.stageEventsBack);
         }
     }
-    function travel(target: Snapshot | undefined, said: string): void {
+    /** The whole comparison now, which another screen may have changed since the bar was handed it. */
+    function wholeNow(): Snapshot | null {
+        const fresh = deps.whole?.now();
+        if (!fresh) return null;
+        state = { ...state, recipe: fresh.recipe, regionRange: fresh.region, stage: fresh.stage };
+        return { ...fresh, origin };
+    }
+    function travel(way: 'undo' | 'redo', said: string): void {
+        const here = now(), target = edits[way](here);
         if (!target) return;
         emitted += 1;
         open = null;
+        if (here && target.beside !== undefined) Object.assign(here, wholeNow());
+        arrive(target, here);
+        footer(said);
+    }
+    function arrive(target: Snapshot, here: Snapshot | null): void {
         const before = state.stage;
         applySnapshot(target);
+        if (target.beside !== undefined) deps.whole?.put(target.beside, here?.beside);
         // The step on show in the state gone back to comes back with it (else its last): a view left on another step
         // (a ⚠ one pressed to read why, say) would draw that step's result and not the picture that was there.
         const shown = target.stage ?? (before !== undefined && typeof target.recipe.output === 'string' ? target.recipe.output : undefined);
-        if (shown !== undefined && shown !== before) show(shown);
-        footer(said);
+        if (shown !== undefined && (shown !== before || target.beside !== undefined)) show(shown);
     }
-    const undo = (): void => travel(edits.undo(now()), strings.stepUndone);
-    const redo = (): void => travel(edits.redo(now()), strings.stepRedone);
+    const undo = (): void => travel('undo', strings.stepUndone);
+    const redo = (): void => travel('redo', strings.stepRedone);
     /** The chain's steps in the order they run. */
     const all = (recipe: RecipeDocument): RecipeStep[] => orderedSteps(stepFlow(recipe, state));
     const chipsContext = (recipe: RecipeDocument): StepChipsContext => ({ recipe, state, strings, mode: deps.mode, open, menu, listed, regionSettable: !!deps.onRegionSet, inputSelectable: !!deps.onInputSelect, canUndo: edits.canUndo(), canRedo: edits.canRedo(), ...(deps.presets ? { preset: { label: presetLabel(), open: presetOpen } } : {}) });
@@ -732,6 +769,18 @@ export function createStepBar(deps: {
             const now = settled();
             if (now && shownFilter() && recipeKey(now.recipe) !== recipeKey(state.recipe ?? undefined)) emit(now.recipe);
         },
+        whole(next, said) {
+            const here = wholeNow();
+            if (!here) return;
+            emitted += 1;
+            edits.record(here);
+            open = null;
+            listed = false;
+            arrive({ ...next, origin: null }, here);
+            footer(said);
+        },
+        wholeLast: () => edits.last()?.beside !== undefined,
+        undoWhole() { if (edits.last()?.beside !== undefined) undo(); },
         conditions() {
             if (!state.recipe) return '';
             const done = doneSteps(state.recipe);

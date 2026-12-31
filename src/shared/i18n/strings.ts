@@ -1545,6 +1545,37 @@ export interface UiStrings {
     addMenu: string;
     hintAddMenu: string;
     hintExportMenu: string;
+    /** The comparisons kept under a name (runtime/compare/keptComparisons.ts). */
+    keptMenu: string;
+    hintKeptMenu: string;
+    keptNone: string;
+    keptKeepNow: string;
+    keptNothing: string;
+    keptKeep: string;
+    hintKeptKeep: string;
+    keptNameFirst: string;
+    keptKept: string;
+    keptBack: string;
+    keptRefused: string;
+    keptGone: string;
+    keptExcluded: string;
+    keptFewer: string;
+    keptMore: string;
+    keptOf: string;
+    keptProposed: string;
+    keptAnd: string;
+    keptOthers: string;
+    keptBand: string;
+    keptWithout: string;
+    keptUndo: string;
+    hintKeptUndo: string;
+    keptRename: string;
+    keptRenameField: string;
+    keptRenameSave: string;
+    keptRemove: string;
+    keptRemoveOf: string;
+    keptRemoved: string;
+    keptPutBack: string;
     exportOfTracks: string;
     exportOfCompare: string;
     exportOfTable: string;
@@ -2968,6 +2999,36 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         addMenu: '＋ Add',
         hintAddMenu: 'Recordings, another folder, a CSV of values for the recordings, or a sample set',
         hintExportMenu: 'What is written out: this arrangement\'s figures and sound, and the table',
+        keptMenu: 'Saved',
+        hintKeptMenu: 'Save what is compared under a name, with its region, band and steps, and go back to it with one press',
+        keptNone: 'No comparison saved yet',
+        keptKeepNow: 'Save what is compared now as',
+        keptNothing: 'Compare a recording to save it here',
+        keptKeep: 'Save',
+        hintKeptKeep: 'Saves the recordings, the base, the region, the band and the steps under this name, for this folder',
+        keptNameFirst: 'Type a name first',
+        keptKept: 'Saved as “{name}”',
+        keptBack: 'Back to “{name}” (Ctrl+Z undoes it)',
+        keptRefused: 'Cannot go back to “{name}”, nothing was changed. {why}',
+        keptGone: 'Not listed now: {names}.',
+        keptExcluded: 'Excluded now: {names}.',
+        keptFewer: 'No longer in it: {names}.',
+        keptMore: 'New in it: {n}.',
+        keptOf: '{compared} against {base}',
+        keptProposed: '{compared} vs {base}',
+        keptAnd: ', ',
+        keptOthers: ' and {n} more',
+        keptBand: 'Band {band}',
+        keptWithout: 'without {band}',
+        keptUndo: 'Back to before “{name}”',
+        hintKeptUndo: 'Puts back what was compared before, with its region, band and steps',
+        keptRename: 'Rename',
+        keptRenameField: 'Name of “{name}”',
+        keptRenameSave: 'Save',
+        keptRemove: 'Remove it from this list; the recordings stay',
+        keptRemoveOf: 'Remove “{name}”',
+        keptRemoved: 'Removed “{name}”',
+        keptPutBack: 'Put “{name}” back',
         exportOfTracks: 'The tracks shown',
         exportOfCompare: 'This comparison',
         exportOfTable: 'The table of recordings',
@@ -4387,6 +4448,36 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         addMenu: '＋ 追加',
         hintAddMenu: '録音、別のフォルダ、録音の数値の CSV、サンプルを読み込む',
         hintExportMenu: 'この並べ方の図と音、録音の表をファイルに書き出す',
+        keptMenu: '比べ方',
+        hintKeptMenu: '比べる録音、区間、帯、手順を名前で残し、ひと押しで戻す',
+        keptNone: '残した比べ方はまだありません',
+        keptKeepNow: '今の比べ方を残す名前',
+        keptNothing: '録音を比べると、ここに残せます',
+        keptKeep: '残す',
+        hintKeptKeep: '比べる録音、基準、区間、帯、手順を、この名前でこのフォルダに残す',
+        keptNameFirst: '先に名前を入れてください',
+        keptKept: '「{name}」として残しました',
+        keptBack: '「{name}」に戻しました（Ctrl+Z で取り消し）',
+        keptRefused: '「{name}」には戻せません。何も変えていません。{why}',
+        keptGone: '今の一覧にありません: {names}。',
+        keptExcluded: '今は除外しています: {names}。',
+        keptFewer: '今は入っていない録音: {names}。',
+        keptMore: '増えた録音: {n} 本。',
+        keptOf: '{compared} と基準 {base}',
+        keptProposed: '{compared} と {base}',
+        keptAnd: '、',
+        keptOthers: ' ほか {n}',
+        keptBand: '帯 {band}',
+        keptWithout: '{band} を除く',
+        keptUndo: '「{name}」に戻す前へ',
+        hintKeptUndo: '前に比べていた録音、区間、帯、手順に戻す',
+        keptRename: '名前を変える',
+        keptRenameField: '「{name}」の名前を変える',
+        keptRenameSave: '保存',
+        keptRemove: 'この一覧から削除する。録音は消えない',
+        keptRemoveOf: '「{name}」を削除',
+        keptRemoved: '「{name}」を削除しました',
+        keptPutBack: '削除した「{name}」を戻す',
         exportOfTracks: '並べている録音',
         exportOfCompare: 'この比較',
         exportOfTable: '録音の表',

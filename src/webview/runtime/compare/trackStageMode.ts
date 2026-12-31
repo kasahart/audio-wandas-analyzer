@@ -33,8 +33,9 @@ import { SKIPPED_ENDS_S, eventsInRegion, eventsKey, eventsPart, excludedOf, left
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import type { PictureGestures } from '../../screens/pictureFrame';
 import { barFilterCurve } from './filterCurve';
-import { createStepBar, invalidReason, runnableRecipe, stepChipLabel, stepLimits, INPUT_STAGE } from '../steps/stepBar';
+import { createStepBar, invalidReason, runnableRecipe, stepChipLabel, stepLimits, INPUT_STAGE, type WholeEdits } from '../steps/stepBar';
 import { createStageSource, linesOnFiles, type StageSpec } from './stageSource';
+import type { BesideSteps } from '../common/keptComparison';
 import { pictureSummary } from '../common/pictureSummary';
 import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, spreadOfGroup, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
@@ -228,6 +229,7 @@ export interface TrackStageDeps {
     stackKept?: { on(): boolean; set(on: boolean): void };
     /** Whether the bar of steps is open, kept with the page's settings; absent: open, for as long as this one lives. */
     stepsKept?: { open(): boolean; set(open: boolean): void };
+    beside?: BesideSteps;
     /** A short notice that stays a moment (the task status): what an edit did besides what was asked. */
     notify?(text: string): void;
     /** The task status while something asked for runs (the report's files measured), until the next notice. */
@@ -238,7 +240,7 @@ export interface TrackStageDeps {
     saveFile?(file: ExportedFile, done: string): void;
 }
 
-export interface TrackStageMode {
+export interface TrackStageMode extends WholeEdits {
     /** The step bar, the layout controls and the overlaid plot, shown above the tracks while the mode is on. */
     root: HTMLElement;
     /** The step bar alone (kept for tests). */
@@ -326,6 +328,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         canHold: step => !!holdSpec(step),
         onStepHold: step => { state.heldStep = step; deps.rerender(); },
         onRegionSet: next => { wholeZoom(); comparison.setRegion(next); deps.rerender(); },
+        ...(deps.beside ? { whole: { put: (target: unknown, here: unknown) => deps.beside?.put(target, here), now() { const recipe = deps.recipe()?.recipe; return recipe ? { recipe, region: comparison.region(), ...(state.stage === null ? {} : { stage: state.stage }), beside: deps.beside?.now() } : null; } } } : {}),
         onInputSelect: () => { state.stage = INPUT_STAGE; wholeZoom(); deps.rerender(); },
         presets: true,
         onFilter: () => filterCurve.paint(),
@@ -1304,6 +1307,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     return {
         root,
         bar: stepBar.element,
+        whole: stepBar, chosenStep: () => state.stage,
         report,
         exportFigure,
         active: () => state.on,

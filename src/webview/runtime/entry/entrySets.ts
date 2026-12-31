@@ -45,7 +45,7 @@ export function createEntrySets(deps: EntrySetsDeps) {
             return [...listed, ...own.filter(row => !read.has(row.filePath))];
         },
         /** Makes a set of these rows and says its key: of a set of the very same rows and name, that one; of another by that name, the name with a number. */
-        make(name: string, rows: readonly DatasetRow[]): string {
+        make(name: string, rows: ReadonlyArray<Pick<DatasetRow, 'key'>>): string {
             const own = rows.map(row => row.key), same = (key: string): boolean => sets.get(key)?.rows.join('\n') === own.join('\n');
             let free = name;
             for (let n = 2; sets.has(setKey(free)) && !same(setKey(free)); n += 1) free = `${name} (${n})`;

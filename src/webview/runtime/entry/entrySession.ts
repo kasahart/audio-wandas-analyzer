@@ -5,13 +5,16 @@
  * typed or marked on a file not there this time (a drive not mounted, a file being replaced) is set aside, not dropped.
  */
 import { INFO_COLUMNS, type DatasetFilter, type GroupId, type ValueId } from '../../../shared/dataset/datasetTable';
-import { readStoredSets, type StoredSet } from './entrySets';
-import type { StoredNotes } from './rowNotes';
-import { isRecipeChain } from '../../../shared/recipe/recipeSteps';
+import type { createEntryLines } from './entryLines';
+import { readStoredSets, type createEntrySets, type StoredSet } from './entrySets';
+import { readFilter, readKept, type EntryKept } from './entryKept';
+import type { KeptComparison } from '../common/keptComparison';
+import type { RowNotes, StoredNotes } from './rowNotes';
+import { isRecipeChain, recipeKey } from '../../../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { DatasetScreenView } from './entryTableHtml';
 import { restoredSlots } from '../common/entrySlots';
-import type { Slots } from '../../state/comparison';
+import type { ComparisonState, Slots } from '../../state/comparison';
 
 export const SESSION_VERSION = 1;
 
@@ -36,24 +39,11 @@ export interface StoredSession {
     /** Every memo and row left out, those of files not listed now among them (rowNotes.ts sets these aside). */
     notes: StoredNotes;
     recipe?: RecipeDocument;
+    /** The comparisons kept under a name, whether or not their recordings are listed now. */
+    kept: KeptComparison[];
 }
 
 const SORT_COLUMNS: ReadonlyArray<DatasetScreenView['sort']['column']> = ['name', 'ch', ...INFO_COLUMNS, 'group', 'value'];
-
-/**
- * A stored filter, or null when it is not one. A range open at one end (only "from" or only "to" typed) is kept
- * with ±Infinity, which JSON stores as null: it comes back as the open end it was.
- */
-function readFilter(stored: unknown): DatasetFilter | null {
-    const filter = stored as { column?: unknown; kind?: unknown; values?: unknown; low?: unknown; high?: unknown } | null | undefined;
-    if (!filter || typeof filter.column !== 'string') return null;
-    if (filter.kind === 'values') return Array.isArray(filter.values) ? stored as DatasetFilter : null;
-    if (filter.kind !== 'range') return null;
-    const end = (value: unknown, open: number): number | null => (value === null ? open : typeof value === 'number' ? value : null);
-    const low = end(filter.low, -Infinity), high = end(filter.high, Infinity);
-    if (low === null || high === null || (low === -Infinity && high === Infinity)) return null;
-    return { ...(stored as DatasetFilter), low, high } as DatasetFilter;
-}
 
 /** A session as it came back from the host, of the folder's `files`; null when there is none of this version. */
 export function readStoredSession(session: Record<string, unknown> | undefined, files: ReadonlySet<string>): StoredSession | null {
@@ -63,7 +53,7 @@ export function readStoredSession(session: Record<string, unknown> | undefined, 
         memo: items(session['memo']).filter((item): item is [string, string] => Array.isArray(item) && typeof item[0] === 'string' && typeof item[1] === 'string').map(([key, note]) => [key, note]),
         excluded: items(session['excluded']).filter((key): key is string => typeof key === 'string'),
     };
-    const stored: StoredSession = { baseGroup: typeof session['baseGroup'] === 'string' ? session['baseGroup'] : null, notes };
+    const stored: StoredSession = { baseGroup: typeof session['baseGroup'] === 'string' ? session['baseGroup'] : null, notes, kept: readKept(session['kept']) };
     const sets = readStoredSets(session['sets']);
     if (sets.length) stored.sets = sets;
     if (session['baseOwn'] === true) stored.baseOwn = true;
@@ -78,6 +68,55 @@ export function readStoredSession(session: Record<string, unknown> | undefined, 
     if (typeof session['pictures'] === 'boolean') stored.pictures = session['pictures'];
     if (typeof session['distBeside'] === 'boolean') stored.distBeside = session['distBeside'];
     return stored;
+}
+
+export interface TableSessionDeps {
+    chosen: { value: ValueId; group: GroupId; filters: DatasetFilter[]; sort: DatasetScreenView['sort'] };
+    comparison: Pick<ComparisonState, 'slots' | 'setSlots' | 'baseGroup' | 'baseOwn' | 'setBaseGroup'>;
+    lines: Pick<ReturnType<typeof createEntryLines>, 'picked' | 'pick'>;
+    sets: Pick<ReturnType<typeof createEntrySets>, 'stored' | 'restore'>;
+    kept: Pick<EntryKept, 'list' | 'restore'>;
+    notes: Pick<RowNotes, 'stored' | 'restore'>;
+    steps: { edited(): RecipeDocument | null; restore(recipe: RecipeDocument): void };
+    files(): readonly string[];
+    csvFromBefore(): boolean;
+    /** The table's pictures, and the distribution beside the tiles (null: never chosen). */
+    looks(): { pictures: boolean; distBeside: boolean | null };
+    setLooks(pictures: boolean, distBeside: boolean | null): void;
+    saveSlots(slots: Slots): void;
+    saveRecipe?(recipe: RecipeDocument): void;
+}
+
+/** What the table shows as its stored session, and a stored one put on the table again. */
+export function createTableSession(deps: TableSessionDeps) {
+    const { chosen, comparison, lines, sets, kept, notes, steps } = deps;
+    return {
+        now(): Record<string, unknown> {
+            const edited = steps.edited(), { pictures, distBeside } = deps.looks();
+            return {
+                version: SESSION_VERSION, value: chosen.value, group: chosen.group, ...(lines.picked() ? { groupPicked: true } : {}), filters: chosen.filters, sort: chosen.sort, baseGroup: comparison.baseGroup(), ...(comparison.baseOwn() ? { baseOwn: true } : {}), slots: comparison.slots(), ...notes.stored(),
+                ...(edited ? { recipe: edited } : {}), ...(sets.stored().length ? { sets: sets.stored() } : {}), ...(kept.list().length ? { kept: kept.list() } : {}),
+                ...(pictures ? {} : { pictures: false }), ...(deps.csvFromBefore() ? { csvFromBefore: true } : {}),
+                ...(distBeside === null ? {} : { distBeside }),
+            };
+        },
+        /** Anything that no longer fits the folder's files is left out. */
+        apply(session: Record<string, unknown> | undefined): void {
+            const files = new Set(deps.files()), stored = readStoredSession(session, files);
+            if (!stored) return;
+            if (stored.value !== undefined) chosen.value = stored.value;
+            if (stored.group !== undefined) chosen.group = lines.pick(stored.group, stored.groupPicked === true);
+            if (stored.filters) chosen.filters = stored.filters;
+            if (stored.sort) chosen.sort = stored.sort;
+            sets.restore(stored.sets ?? []); kept.restore(stored.kept); comparison.setBaseGroup(stored.baseGroup, stored.baseOwn);
+            deps.setLooks(stored.pictures !== false, stored.distBeside ?? null);
+            if (stored.slots) { comparison.setSlots(stored.slots); deps.saveSlots(stored.slots); }
+            notes.restore(stored.notes, files);
+            // A chain saved with the session is the one the comparison opens with.
+            const recipe = stored.recipe;
+            if (recipe && recipeKey(recipe) !== recipeKey(steps.edited() ?? undefined)) { steps.restore(recipe); deps.saveRecipe?.(recipe); }
+        },
+    };
 }
 
 export interface SessionSaver {

@@ -372,3 +372,38 @@ test('a filter shown by its own waveform offers the spectrum after it, keeping i
     dom.window.document.body.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
     assert.equal(bar.filter(), null);
 });
+
+test('an edit of the whole comparison is one undo, puts back what the bar does not hold, and brings no event back', () => {
+    const dom = new JSDOM('<!doctype html><body><div id="hint-footer"></div></body>', { pretendToBeVisual: true });
+    // What another screen holds: the bar has not been handed the region set there since it was last drawn.
+    let page = { recipe: entry, region: { start: 1, end: 2 } as { start: number; end: number } | null, stage: undefined as string | undefined, beside: 'before' };
+    const put: Array<[unknown, unknown]> = [];
+    const bar = createStepBar({
+        document: dom.window.document, strings, mode: 'compare', onChange: recipe => { page = { ...page, recipe }; }, onRegionSet: region => { page = { ...page, region }; }, onStepShown: stage => { page = { ...page, stage }; },
+        whole: { now: () => page, put: (target, here) => { put.push([target, here]); page = { ...page, beside: String(target) }; } },
+    });
+    dom.window.document.body.append(bar.element);
+    bar.set({ recipe: entry, sampleRate: 16000 });
+    assert.equal(bar.wholeLast(), false);
+    const step = recipeSteps(entry)[0].id, kept = { ...withBypass(entry, step, true), 'wavegaze.excluded': { 'node-1|/a.wav#*': [2] } } as RecipeDocument;
+    bar.whole({ recipe: kept, region: { start: 0, end: 0.5 }, stage: step, beside: 'kept' }, 'said');
+    assert.deepEqual(put, [['kept', 'before']]);
+    assert.deepEqual(page, { recipe: kept, region: { start: 0, end: 0.5 }, stage: step, beside: 'kept' }, 'Rule: the kept steps come back as they were kept. Fix: whole in stepBar.ts');
+    assert.equal(bar.wholeLast(), true);
+    // A step edited since is its own undo.
+    bar.edit(entry, 'edited');
+    assert.equal(bar.wholeLast(), false);
+    const press = (action: string): void => bar.element.querySelector<HTMLElement>(`[data-action="${action}"]`)?.click();
+    press('step-undo');
+    assert.equal(put.length, 1, 'the undo of a step puts back no more than the step');
+    assert.equal(page.recipe, kept);
+    press('step-undo');
+    assert.deepEqual(put.at(-1), ['before', 'kept']);
+    assert.deepEqual([page.recipe, page.region, page.beside], [entry, { start: 1, end: 2 }, 'before'], 'the region set on another screen too');
+    press('step-redo');
+    assert.deepEqual(put.at(-1), ['kept', 'before']);
+    assert.deepEqual([page.recipe, page.region, page.stage], [kept, { start: 0, end: 0.5 }, step]);
+    bar.undoWhole();
+    assert.equal(page.beside, 'before');
+    bar.dispose();
+});
