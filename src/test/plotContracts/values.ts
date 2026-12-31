@@ -10,7 +10,7 @@
  */
 export const VALUE_HELPERS: readonly string[] = [
     ...['withMinus', 'frequencyText', 'secondsText', 'amountText', 'tableValueText', 'quefrencyText', 'lagText', 'offsetText', 'levelText', 'signedNumberText', 'signedText', 'significant', 'stepText', 'spacingDecimals', 'fieldDecimals', 'exactFieldText'].map(name => `src/shared/utils/numberText.ts:${name}`),
-    ...['formatMeasurementNumber', 'formatMeasuredLevel', 'formatClockTime', 'formatReportDuration', 'uiNumber'].map(name => `src/shared/utils/format.ts:${name}`),
+    ...['formatMeasurementNumber', 'formatMeasuredLevel', 'formatClockTime', 'formatReportDuration', 'uiNumber', 'uiDate'].map(name => `src/shared/utils/format.ts:${name}`),
     ...['niceStep', 'niceTicks', 'niceRange', 'niceRangeOnStep', 'heatmapDbRange', 'widened', 'roundOff'].map(name => `src/shared/utils/ticks.ts:${name}`),
     'src/shared/utils/csv.ts:csvNumber',
     'src/webview/runtime/entry/entryTableHtml.ts:formatValue',
@@ -75,6 +75,10 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/tracks/offsetInlineEditor.ts:openOffsetEditor': 'the offset field\'s starting text, the user\'s own setting in milliseconds',
     'src/webview/runtime/common/separatorKeys.ts:syncHandle': 'a splitter\'s aria-valuenow / min / max in pixels, for assistive technology: a layout position, not a value',
     'src/webview/runtime/tracks/spectrogramSettingsPopover.ts:syncFromSettings': 'the STFT and display settings fields\' text, the user\'s own settings',
+    'src/webview/runtime/web/staticDialogs.ts:showProgress': 'how many of a long task\'s recordings are done, at its start',
+    'src/webview/runtime/web/staticDialogs.ts:step': 'how many of a long task\'s recordings are done',
+    'src/shared/calibration/calibrateAll.ts:askValues': 'when the recording whose calibration is offered first was made, in Calibrate all\'s question',
+    'src/shared/calibration/calibrateAll.ts:calibrateAll': 'the span of recording times Calibrate all\'s confirmation names',
     'src/shared/analysis/calibrationModel.ts:validateCalibrationFactorInput': 'the calibration form\'s own error message about the factor typed',
     'src/webview/runtime/common/plotInteraction.ts:notePlotWindow': 'a plot\'s data-plot-window attribute for the plot contract test, not shown',
     'src/webview/runtime/compare/trackStageMode.ts:paintNow': 'the comparison\'s words around its Figure (how many events each recording found, counts in data attributes for tests, a step\'s reason): the figure\'s own numbers are the figure service\'s and the Figure\'s (docs/figure-list.md)',

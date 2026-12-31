@@ -34,7 +34,7 @@ import { csvErrorText } from '../../../shared/dataset/csvDiagnostics';
 import { keyRouterFor } from '../../shell/keyRouter';
 import { createHeaderProbe, readCost } from './entryHeaders';
 import { createRedraw, createThrottle } from './entryRedraw';
-import { createSessionSaver, createTableSession } from './entrySession';
+import { createSessionSaver, createTableSession, withCsvToAttach } from './entrySession';
 import { notListed, notListedCount, writeNotListedButton, type AttachedCsv, type NotListed } from './notListed';
 import { createRowNotes } from './rowNotes';
 import { comparedKeys, settledKey, restoredSlots, roleKey, roleSlot, slotFiles as filesOfSlots, slotsOfFile, slotsOfFolder, withoutFile, withSlot } from '../common/entrySlots';
@@ -1969,7 +1969,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 return true;
             }
             if (message.type !== 'entry-conditions') return true;
-            const publication = message as Extract<EntryPublication, { type: 'entry-conditions' }>;
+            const publication = withCsvToAttach(message as Extract<EntryPublication, { type: 'entry-conditions' }>, brought !== undefined);
             // Only the latest asking's answer counts (a folder opened again meanwhile).
             if (!requests.answering('open', publication.requestId)) return true;
             requests.settle(publication.requestId);

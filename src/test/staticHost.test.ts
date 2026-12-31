@@ -530,29 +530,6 @@ test('Save as recipe builds the Recipe in the Worker and downloads it as a .reci
     assert.equal(app.status, app.browser.__APP_STRINGS__.recipeSavedPrefix + 'octave-3.recipe.json');
 });
 
-test('static calibration requests explain the unavailable operation and reject malformed messages', async () => {
-    const app = harness();
-    await app.load();
-    const message = { type: 'configure-calibration', trackIndex: 0, filePath: app.sourcePath,
-        channels: [{ channelIndex: 0, label: 'Channel 1' }] };
-    app.host.postMessage({ ...message, channels: [] });
-    assert.equal(app.footer, '');
-    app.host.postMessage(message);
-    assert.equal(app.footer, app.browser.__APP_STRINGS__.browserUnavailable);
-});
-
-test('the browser lets the spectrum kind buttons through to the runtime', () => {
-    const app = harness();
-    const click = app.windowListeners.get('click') as unknown as (event: unknown) => void;
-    for (const action of ['spectrum-octave-1', 'spectrum-octave-3', 'spectrum-fft']) {
-        const calls: string[] = [];
-        const target = { closest: (selector: string) => selector.includes('[data-action="' + action + '"]') ? target : null };
-        click({ target, stopPropagation: () => calls.push('stop'), preventDefault: () => calls.push('prevent') });
-        assert.deepEqual(calls, [], action);
-    }
-    assert.equal(app.footer, '');
-});
-
 test('an opened folder lists its WAV files and checked files load as tracks under their tree paths', async () => {
     const app = harness();
     const folderPicker = app.elements.find(element => element.tag === 'input' && 'webkitdirectory' in element.attributes)!;

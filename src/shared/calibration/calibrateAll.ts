@@ -1,35 +1,25 @@
-import * as fs from 'fs/promises';
-import * as path from 'path';
 import {
     calibratedCount, channelChoices, fileCalibratedCount, latestCalibrated, planBulkCalibration, isSurveyed, recordingTime, recordingTimeText,
     type BulkChannel, type BulkPlan, type BulkSurvey, type BulkValues,
-} from '../shared/analysis/bulkCalibration';
-import { defaultReferenceOf, validateCalibrationValueInput } from '../shared/analysis/calibrationModel';
-import { fillTemplate, type UiStrings } from '../shared/i18n/strings';
-import { userErrorText } from '../shared/protocol/backendProtocol';
-import type { CalibrationProfile } from '../shared/analysis/analysisTypes';
+} from '../analysis/bulkCalibration';
+import { defaultReferenceOf, validateCalibrationValueInput } from '../analysis/calibrationModel';
+import { fillTemplate, type UiStrings } from '../i18n/strings';
+import { uiDate } from '../utils/format';
+import { userErrorText } from '../protocol/backendProtocol';
+import type { CalibrationProfile } from '../analysis/analysisTypes';
+import { baseName } from '../analysis/entryMetadata';
+import type { CalibrationDialogs } from './calibrationDialogs';
 import type { CalibrationBulkEntry, CalibrationBulkOutcome } from './calibrationStore';
 
 /**
  * Calibrate all (the folder table's button, #900): reads the listed recordings through the backend, asks for one
  * channel's calibration and writes it to every recording the rules give (shared/analysis/bulkCalibration.ts) in one
- * save. What it asks and tells goes through {@link BulkCalibrationUi}, so the whole sequence runs in a test.
+ * save. What it asks and tells goes through {@link CalibrationDialogs}, so the whole sequence runs in a test.
  */
-
-export interface BulkCalibrationUi {
-    /** Runs `work` under a cancellable progress notification; `step` advances it by one recording of `total`. */
-    progress<T>(title: string, total: number, work: (step: () => void, cancelled: () => boolean) => Promise<T>): Promise<T | undefined>;
-    pick<T>(items: Array<{ label: string; description?: string; detail?: string; value: T }>, placeHolder: string): Promise<T | undefined>;
-    input(options: { title: string; prompt: string; value: string; validate: (value: string) => string | undefined }): Promise<string | undefined>;
-    /** A modal question with one action: true when it was pressed. */
-    confirm(message: string, detail: string, action: string): Promise<boolean>;
-    /** Says `message`; with `action`, resolves true when that button was pressed. */
-    info(message: string, action?: string): Promise<boolean>;
-}
 
 export interface BulkCalibrationDeps {
     strings: UiStrings;
-    ui: BulkCalibrationUi;
+    ui: CalibrationDialogs;
     /** `timeInName`: the time the file's name says it was recorded, when it says one (shared/analysis/bulkCalibration.ts `recordingTime`). */
     survey: (filePath: string) => Promise<{ contentId: string; timeInName?: number; channels: Array<{ label: string; peak: number; factorMin: number; factorMax: number; embedded?: boolean }> }>;
     store: {
@@ -38,24 +28,15 @@ export interface BulkCalibrationDeps {
         writeBulk(entries: readonly CalibrationBulkEntry[]): Promise<CalibrationBulkOutcome>;
         undoBulk(bulkId: number): Promise<CalibrationBulkOutcome>;
     };
-    /** The file on disk now: a version that any rewrite changes (size, times in ns, inode), and its modification time. */
-    stat?: (filePath: string) => Promise<{ version: string; mtimeMs: number }>;
-    /** How an instant is written for the person (their locale), in UTC: recording times are wall-clock digits held as UTC. */
+    /** The file as it is now: a version that any rewrite changes, and its modification time. */
+    stat: (filePath: string) => Promise<{ version: string; mtimeMs: number }>;
+    /** How an instant is written; left out, in the UI's language, in UTC (recording times are wall-clock digits held as UTC). */
     date?: (ms: number) => string;
 }
 
 const SURVEY_CONCURRENCY = 4;
 
-const defaultDate = (ms: number): string => new Date(ms).toLocaleString(undefined, { timeZone: 'UTC' });
-
-/** A replacement keeps none of size, modification and status-change time in ns, and inode all equal (a `cp -p` changes the status-change time and the inode). */
-async function fileVersion(filePath: string): Promise<{ version: string; mtimeMs: number }> {
-    const stat = await fs.stat(filePath, { bigint: true });
-    return { version: [stat.size, stat.mtimeNs, stat.ctimeNs, stat.ino].join(':'), mtimeMs: Number(stat.mtimeMs) };
-}
-
 async function surveyAll(filePaths: readonly string[], deps: BulkCalibrationDeps, step: () => void, cancelled: () => boolean): Promise<BulkSurvey[] | undefined> {
-    const stat = deps.stat ?? fileVersion;
     const surveys: BulkSurvey[] = new Array<BulkSurvey>(filePaths.length);
     let next = 0;
     const worker = async (): Promise<void> => {
@@ -63,9 +44,9 @@ async function surveyAll(filePaths: readonly string[], deps: BulkCalibrationDeps
             const index = next++;
             const filePath = filePaths[index];
             try {
-                const before = await stat(filePath);
+                const before = await deps.stat(filePath);
                 const read = await deps.survey(filePath);
-                const after = await stat(filePath);
+                const after = await deps.stat(filePath);
                 // Written to while it was read: its content id may be of neither version.
                 if (after.version !== before.version) throw new Error(deps.strings.bulkCalChangedWhileRead);
                 surveys[index] = { filePath, contentId: read.contentId, channels: read.channels, version: before.version, time: recordingTime(read.timeInName, before.mtimeMs) };
@@ -85,11 +66,11 @@ function channelName(strings: UiStrings, channel: BulkChannel): string {
 
 async function askValues(deps: BulkCalibrationDeps, channel: BulkChannel, surveys: readonly BulkSurvey[]): Promise<BulkValues | undefined> {
     const { strings, ui } = deps;
-    const date = deps.date ?? defaultDate;
+    const date = deps.date ?? (ms => uiDate(ms, strings.uiLocale));
     const latest = latestCalibrated(surveys, filePath => deps.store.profile(filePath), channel);
     const title = fillTemplate(strings.bulkCalTitle, { channel: channelName(strings, channel) });
     const from = latest
-        ? fillTemplate(strings.bulkCalPrefillFrom, { file: path.basename(latest.filePath), date: recordingTimeText(latest.time, date) })
+        ? fillTemplate(strings.bulkCalPrefillFrom, { file: baseName(latest.filePath), date: recordingTimeText(latest.time, date) })
         // A .wdf that holds its own calibration of the channel is not a starting value (Calibrate all leaves it as it
         // is), but the list is not uncalibrated either: say so (#944).
         : surveys.some(file => isSurveyed(file) && file.channels[channel.channelIndex]?.label === channel.label && file.channels[channel.channelIndex]?.embedded)
@@ -131,7 +112,7 @@ function planLines(strings: UiStrings, plan: BulkPlan, date: (ms: number) => str
  */
 export async function calibrateAll(filePaths: readonly string[], deps: BulkCalibrationDeps): Promise<void> {
     const { strings, ui } = deps;
-    const date = deps.date ?? defaultDate;
+    const date = deps.date ?? (ms => uiDate(ms, strings.uiLocale));
     const files = [...new Set(filePaths)];
     if (files.length === 0) { await ui.info(strings.bulkCalNoFiles); return; }
 
@@ -180,14 +161,13 @@ export async function calibrateAll(filePaths: readonly string[], deps: BulkCalib
 
     // Each recording is checked again inside the store's write, after any save queued before it: its file must be
     // the one read (else the content id written would be of other sound) and its calibration the one planned.
-    const stat = deps.stat ?? fileVersion;
     const outcome = await deps.store.writeBulk(plan.writes.map(write => ({
         filePath: write.filePath,
         expected: write.expected,
         next: write.next,
         expectedRevision: revisions.get(write.filePath),
         contentRead: write.contentId,
-        unchanged: async () => (await stat(write.filePath).catch(() => undefined))?.version === write.version,
+        unchanged: async () => (await deps.stat(write.filePath).catch(() => undefined))?.version === write.version,
     })));
     let changed = 0;
     changed += outcome.changed.length;

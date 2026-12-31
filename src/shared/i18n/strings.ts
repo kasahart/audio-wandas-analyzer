@@ -94,6 +94,11 @@ export interface UiStrings {
     browserFolderOpened: string;
     browserDropNoWav: string;
     browserUnavailable: string;
+    /** A calibration is applied but could not be stored in the browser. */
+    browserCalibrationNotKept: string;
+    calibrationNotApplied: string;
+    dialogOk: string;
+    dialogDismiss: string;
 
     panelTitle: string;
     emptyAllExcluded: string;
@@ -1674,7 +1679,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserAboutFileLimits: 'Each file: up to 192 MiB.',
         browserAboutSessionLimits: 'Comparison: up to 8 tracks, 384 MiB of input and about 17 min of 48 kHz stereo in total.',
         browserAboutRecipes: 'Bundled recipes run on the loaded tracks.',
-        browserAboutUnsupported: 'Not available here: WDF, calibration configuration, vscode.dev.',
+        browserAboutUnsupported: 'Not available here: WDF, the trend view, vscode.dev.',
         btnRecord: '● Record',
         hintRecord: 'Record from a microphone: when you stop, the recording joins the table\'s "Added files", is shown as a track and is downloaded as WAV',
         hintRecordSaved: 'Record from a microphone: when you stop, the recording is saved as WAV in the opened folder (or where you choose when none is open), joins the table\'s "Added files" and is shown as a track',
@@ -1739,6 +1744,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExported: 'Selected regions exported as WAV.',
         browserFolderOpened: 'Opened a folder with {count} audio or CSV files. Press a recording in the list to compare it; ＋ adds one more.',
         browserDropNoWav: 'Drop audio or CSV files to add them as tracks; use Open Folder for folders.',
+        calibrationNotApplied: 'The calibration could not be applied to the track: {error}',
+        browserCalibrationNotKept: 'The browser did not store the calibration: it lasts until this page is closed.',
+        dialogOk: 'OK',
+        dialogDismiss: 'Close',
         browserUnavailable: 'Only in the VS Code version: not available in the browser.',
 
         btnOpenAnotherFolder: 'Open another folder',
@@ -3130,7 +3139,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserAboutFileLimits: '1ファイル: 192 MiBまで',
         browserAboutSessionLimits: '比較: 最大8トラック・入力合計384 MiB・48 kHzステレオで合計約17分まで',
         browserAboutRecipes: '同梱レシピは読み込んだトラックに対して実行できます。',
-        browserAboutUnsupported: '未対応: WDF・校正設定・vscode.dev',
+        browserAboutUnsupported: '未対応: WDF・推移・vscode.dev',
         btnRecord: '● 録音',
         hintRecord: 'マイクから録音。止めると表の「追加したファイル」に入り、すぐトラックとして表示され、WAV としてダウンロードもされる',
         hintRecordSaved: 'マイクから録音。止めると WAV として開いているフォルダ（開いていなければ選んだ場所）に保存され、表の「追加したファイル」に入り、すぐトラックとして表示される',
@@ -3195,6 +3204,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExported: '選択区間を WAV で書き出しました。',
         browserFolderOpened: '音声か CSV のファイルを{count}件含むフォルダを開きました。一覧の録音を押すと比較相手になり、＋ で足せます。',
         browserDropNoWav: 'ドロップできるのは音声ファイルとCSVです。フォルダは「フォルダを開く」から開いてください。',
+        calibrationNotApplied: '校正をトラックに適用できませんでした：{error}',
+        browserCalibrationNotKept: 'ブラウザーに校正を保存できませんでした。このページを閉じるまで有効です。',
+        dialogOk: 'OK',
+        dialogDismiss: '閉じる',
         browserUnavailable: 'VS Code 版だけの機能です（ブラウザー版では使えません）。',
 
         btnOpenAnotherFolder: '別のフォルダを開く',

@@ -343,7 +343,7 @@ export interface SampleTour {
 /** What a set holds and how it opens. */
 export interface SampleSet {
     id: SampleSetId;
-    /** Whether the browser version offers it: the monitor's set needs calibration and the trend view (VS Code). */
+    /** Whether the browser version offers it: the monitor's set needs the trend view (VS Code). */
     browser: boolean;
     /** The recordings that start as tracks when the set opens. */
     firstTracks: readonly string[];

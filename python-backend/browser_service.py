@@ -253,6 +253,13 @@ class BrowserService(AnalysisService):
         self.engine.discard_spectrograms(file_path)
         return {}
 
+    def calibration_survey(self, file_path: str) -> dict[str, object]:
+        # The recording is in the engine (the page loads it for this), not on a disk to read it from.
+        from services.calibration_survey import survey_answer
+
+        cached = self.engine.get_file(file_path)
+        return survey_answer(cached.frame, cached.source_peaks, cached.content_id, cached.path.name)
+
     def pair_rows(  # type: ignore[no-untyped-def]
         self,
         reference: Mapping[str, object],

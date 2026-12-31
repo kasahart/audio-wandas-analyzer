@@ -8,7 +8,7 @@ const strings = getStrings('en');
 
 function page() {
     const dom = new JSDOM('<!doctype html><body><div id="app-footer"><div id="hint-footer"></div><span id="app-version">v1</span></div>'
-        + '<button data-action="configure-calibration" id="calibrate">Calibrate</button><main id="outside"></main></body>');
+        + '<main id="outside"></main></body>');
     const window = dom.window as unknown as Window;
     const footer = createStaticFooter(dom.window.document, window, strings);
     return { dom, document: dom.window.document, footer };
@@ -77,24 +77,9 @@ test('About closes on Escape, giving focus back to its toggle, and on a press ou
     assert.equal(about.open, false);
 });
 
-test('an action the browser cannot run is stopped and explained in the footer and to screen readers', () => {
-    const { dom, document, footer } = page();
-    const calibrate = document.getElementById('calibrate')!;
-    let reached = false;
-    calibrate.addEventListener('click', () => { reached = true; });
-    calibrate.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true, cancelable: true }));
-    assert.equal(reached, false);
-    assert.equal(document.getElementById('hint-footer')?.textContent, strings.browserUnavailable);
-    assert.ok(Array.from(footer.bar.querySelectorAll('[aria-live="polite"]')).some(region => region.textContent === strings.browserUnavailable));
-    // Said beside the button pressed too, not only in the footer far away (#990); a press elsewhere takes it away.
-    const tip = document.querySelector('.web-unavailable-tip');
-    assert.equal(tip?.textContent, strings.browserUnavailable, 'Rule: an unavailable action says why beside the button. Fix: showTipUnder (runtime/web/staticFooter.ts).');
-    document.body.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
-    assert.equal(document.querySelector('.web-unavailable-tip'), null);
-    calibrate.dispatchEvent(new dom.window.FocusEvent('focusin', { bubbles: true }));
-    assert.equal(calibrate.getAttribute('aria-disabled'), 'true');
-    assert.equal(calibrate.getAttribute('aria-description'), strings.browserUnavailable);
-    document.getElementById('hint-footer')!.textContent = '';
+test('a request the browser version cannot answer is said in the footer and to screen readers', () => {
+    const { document, footer } = page();
     footer.reportUnavailable();
     assert.equal(document.getElementById('hint-footer')?.textContent, strings.browserUnavailable);
+    assert.ok(Array.from(footer.bar.querySelectorAll('[aria-live="polite"]')).some(region => region.textContent === strings.browserUnavailable));
 });
