@@ -143,7 +143,12 @@ test('the band, a time offset dragged and the region are each one undo in Tracks
     await expect(bar, RULE).toContainText('1–1.5 kHz');
     await expect.poll(() => compared(page)).toEqual([a, b]);
 
-    // The folder opened again: what is there is not taken back by an undo of before.
+    // Compare has the region by now; another folder takes it away by itself, which is nothing to undo either.
+    await showView(page, 'compare');
+    await expect(page.locator('.track-stage-bar .step-chip', { hasText: STR.stepRegion })).toHaveCount(1);
     await page.evaluate(files => window.dispatchEvent(new MessageEvent('message', { data: { type: 'directory-selection', filePaths: files, rootPath: '/other', entry: true } })), scanned!.map(file => file.filePath));
     await expect(page.locator('[data-action="step-undo"]')).toBeDisabled();
+    await expect(page.locator('.track-stage-bar .step-chip', { hasText: STR.stepRegion })).toHaveCount(0);
+    await settled(page);
+    await expect(page.locator('[data-action="step-undo"]'), RULE).toBeDisabled();
 });

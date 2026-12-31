@@ -148,10 +148,10 @@ export function createStepBar(deps: {
     /**
      * Comparison only: the whole comparison as it is now, on any screen (null: no steps are known yet), and `target`
      * put back over it: `here` is what `now` gave, for what the way back needs to know; what it answers is said too.
-     * `settle`: a change still on its way (`pending`) is `noticed` now. `anywhere`: the undo keys are the bar's on the
+     * `settle`: a change still on its way is `noticed` now. `missed`: the region was set by hand before there were steps to keep it with, once. `anywhere`: the undo keys are the bar's on the
      * screen in front, though the bar is not on it. `shown`: the bar is on it (under the wide table it is laid out all the same).
      */
-    whole?: { now(): WholeSnapshot | null; put(target: unknown, here: unknown): string | void; settle?(): void; pending?(): boolean; anywhere?(): boolean; shown?(): boolean };
+    whole?: { now(): WholeSnapshot | null; put(target: unknown, here: unknown): string | void; settle?(): void; missed?(): boolean; anywhere?(): boolean; shown?(): boolean };
     /** A notice that stays a moment (the footer is the pointer's): what an edit did besides what was asked. */
     notify?(text: string): void;
 }): StepBar {
@@ -771,7 +771,8 @@ export function createStepBar(deps: {
             if (sameRegion(before, region)) { set(next); return false; }
             // (Until the chain is there the bar keeps the region it had: the edit is made once there is one to edit.)
             set({ ...next, regionRange: before });
-            return importRegion(region, !deps.whole?.pending?.());
+            // (One the app took away itself, with the folder it was of, is no edit; the user's own was `noticed`, or will be.)
+            return importRegion(region, !deps.whole || deps.whole.missed?.() === true);
         },
         close,
         opened,

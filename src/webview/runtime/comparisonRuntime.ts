@@ -868,7 +868,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     stageMode = createTrackStageMode({
         document,
         window,
-        beside: { ...keptComparisons.beside, settle: comparedEdits.settle, pending: comparedEdits.pending, anywhere: () => !pageLayout.covered() },
+        beside: { ...keptComparisons.beside, settle: comparedEdits.settle, missed: comparedEdits.missed, anywhere: () => !pageLayout.covered() },
         comparedChanged: line => chosenRecording.choose(fileOfKey(line), 'compare', line),
         lengthOf: filePath => { const own = tracks.ofFile(filePath)?.result; return own && !own.error ? { seconds: own.durationSeconds, rate: own.sampleRateHz } : undefined; },
         offsets: tracks.offsets,

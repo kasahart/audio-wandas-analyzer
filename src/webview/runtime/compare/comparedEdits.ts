@@ -32,6 +32,8 @@ export function createComparedEdits(deps: ComparedEditsDeps) {
     const { window, comparison } = deps;
     /** The page before the first change of the gesture; `goingOn`: its drag is not let go yet. */
     let pending: { before: WholeSnapshot; at: number; goingOn: boolean } | null = null;
+    /** The region was set while no steps were known: the bar takes it as an edit once they are (stepBar.ts `follow`). */
+    let missed = false;
     let timer: number | undefined;
     let last: { before: WholeSnapshot; at: number; takeOut: () => boolean } | null = null;
     const now = (): number => window.performance.now();
@@ -66,7 +68,7 @@ export function createComparedEdits(deps: ComparedEditsDeps) {
     comparison.onChanging(goingOn => {
         if (!pending) {
             const before = deps.stage()?.whole.snapshot();
-            if (!before) return;
+            if (!before) { missed = true; return; }
             pending = { before, at: now(), goingOn };
         }
         Object.assign(pending, { at: now(), goingOn });
@@ -80,8 +82,9 @@ export function createComparedEdits(deps: ComparedEditsDeps) {
     return {
         settle,
         pending: (): boolean => pending !== null,
+        missed: (): boolean => { const was = missed; missed = false; return was; },
         /** Another folder: nothing of the one before is to be undone. */
-        forget(): void { pending = last = null; deps.stage()?.whole.forget(); },
+        forget(): void { pending = last = null; missed = false; deps.stage()?.whole.forget(); },
         dispose(): void {
             window.clearTimeout(timer);
             window.removeEventListener('mousedown', pressed, true);

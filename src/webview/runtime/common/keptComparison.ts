@@ -9,9 +9,9 @@ export interface BesideSteps {
     now(): unknown;
     /** What it answers is said with the undo. */
     put(target: unknown, here: unknown): string | void;
-    /** The changes made outside the step bar (compare/comparedEdits.ts): one on its way is an edit now; whether one is. */
+    /** The changes made outside the step bar (compare/comparedEdits.ts): one on its way is an edit now; whether the region was set before there were steps to keep it with (told once). */
     settle?(): void;
-    pending?(): boolean;
+    missed?(): boolean;
     /** Whether the undo keys are the comparison's on the screen in front. */
     anywhere?(): boolean;
 }

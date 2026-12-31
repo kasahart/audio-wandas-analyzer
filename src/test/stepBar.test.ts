@@ -413,10 +413,10 @@ test('a change of what is compared made outside the bar is one undo that says wh
     const dom = new JSDOM('<!doctype html><body><div id="hint-footer"></div><select id="list"></select><input id="field"></body>', { pretendToBeVisual: true });
     const document = dom.window.document, said: string[] = [], put: Array<[unknown, unknown]> = [], shown: string[] = [];
     let page = { recipe: entry, region: null as { start: number; end: number } | null, stage: undefined as string | undefined, beside: 'a' };
-    let anywhere = true;
+    let anywhere = true, missed = false;
     const bar = createStepBar({
         document, strings, mode: 'compare', onChange: recipe => { page = { ...page, recipe }; }, onRegionSet: region => { page = { ...page, region }; }, onStepShown: stage => { shown.push(stage); }, notify: text => said.push(text),
-        whole: { now: () => page, put: (target, here) => { put.push([target, here]); page = { ...page, beside: String(target) }; return target === 'gone' ? 'x is not here.' : undefined; }, anywhere: () => anywhere },
+        whole: { now: () => page, put: (target, here) => { put.push([target, here]); page = { ...page, beside: String(target) }; return target === 'gone' ? 'x is not here.' : undefined; }, anywhere: () => anywhere, missed: () => missed },
     });
     document.body.append(bar.element);
     bar.set({ recipe: entry, sampleRate: 16000 });
@@ -455,7 +455,16 @@ test('a change of what is compared made outside the bar is one undo that says wh
     change('e', 'recordings');
     key(document.body);
     assert.equal(said.at(-1), 'Undone: recordings x is not here.');
+    // A region the app takes away with its folder, seen by the bar later, is no edit; one set by hand before there were steps is.
+    page = { ...page, region: { start: 0, end: 1 } };
+    bar.follow({ recipe: entry, sampleRate: 16000, regionRange: page.region });
     bar.forget();
-    assert.equal(bar.element.querySelector<HTMLButtonElement>('[data-action="step-undo"]')?.disabled, true);
+    const none = (): boolean | undefined => bar.element.querySelector<HTMLButtonElement>('[data-action="step-undo"]')?.disabled;
+    assert.equal(none(), true);
+    bar.follow({ recipe: page.recipe, sampleRate: 16000, regionRange: null });
+    assert.deepEqual([page.region, none()], [null, true], 'Rule: another folder has nothing to undo (R06). Fix: follow in stepBar.ts');
+    missed = true;
+    bar.follow({ recipe: page.recipe, sampleRate: 16000, regionRange: { start: 0, end: 1 } });
+    assert.equal(none(), false);
     bar.dispose();
 });
