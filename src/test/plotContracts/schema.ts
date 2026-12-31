@@ -128,6 +128,7 @@ export const SCHEMA_FIELDS: Readonly<Record<string, readonly string[] | string>>
     'CalibrationSurveyResult.channels.factorMin': 'Calibrate all (#900): the extension checks an entered factor against it (calibration_survey.py) and writes calibrations; never sent to the webview, on no chart',
     'CalibrationSurveyResult.channels.factorMax': 'Calibrate all (#900): the extension checks an entered factor against it (calibration_survey.py) and writes calibrations; never sent to the webview, on no chart',
     'CalibrationSurveyResult.timeInName': 'Calibrate all (#944): the time the file name says it was recorded, for the dates in the extension\'s prompts (bulkCalibration.ts recordingTime); never sent to the webview, on no chart',
+    'FilterResponseResult.gainDb': 'the gain of the filter whose settings are open, at the plot\'s columns: a curve over the comparison\'s spectra while a cutoff is set (compare/filterCurve.ts), no value of a recording and none written as a number',
     'RegionPeakResult.peak': 'the largest sample of the compared channels over the region, from every sample: where a new trigger\'s level starts (half of it); a setting\'s default, on no chart',
     'StageView.pair.output': 'a step\'s description (stage_view.py `describe`): which pair, power or event it is of, what the figure\'s spec is made of; not a number a chart shows',
     'StageView.pair.input': 'a step\'s description (stage_view.py `describe`): which pair, power or event it is of, what the figure\'s spec is made of; not a number a chart shows',

@@ -5,6 +5,7 @@ import { createRecipeFiles } from './compare/recipeFiles';
 import { createComparisonState } from '../state/comparison';
 import { createStepsState } from '../state/steps';
 import { createRegionPeaks } from './common/regionPeak';
+import { createFilterResponses } from './common/filterResponses';
 import { followSystemTheme } from './common/systemTheme';
 import { createBandAudio, soundsIn, wavUrl } from './playback/bandAudio';
 import { createSourcesPanel } from './entry/sourcesPanel';
@@ -344,6 +345,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     /** The steps view's full data, which the peak of what it compares is read from (R7): never what is drawn. */
     const regionPeaks = createRegionPeaks(message => messaging.post(message));
+    /** The curve of the filter whose settings are open in the comparison (wandas' own values). */
+    const filterResponses = createFilterResponses(message => messaging.post(message), () => stageMode?.filterCurve());
     /** What every Figure of the bottom panel is made with: the page's answers and words. */
     const tracksFigure = (deps: Pick<TracksFigureDeps, 'host' | 'readout' | 'empty' | 'ranged' | 'read' | 'drawn' | 'letGo' | 'picked' | 'banded' | 'guideLabel'>, label: string, hints: { plot: string; axis: string }): TracksFigureScreen =>
         createTracksFigureScreen({
@@ -575,7 +578,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     messaging.onMessage(function (msg) {
         // A read of a file changed since its track was analysed stops the track's lanes as any lane answer does.
         if (msg && 'trackIndex' in msg && 'staleSource' in msg && msg.staleSource) tracks.ofAnswer(msg.trackIndex, msg);
-        if (msg && regionPeaks.handle(msg)) testBridge.publishAfterFrame();
+        if (msg && (regionPeaks.handle(msg) || filterResponses.handle(msg))) testBridge.publishAfterFrame();
         if (msg && bandAudio.handle(msg)) testBridge.publishAfterFrame();
     });
     messaging.onMessage(msg => { if (msg) takeSpectrum(msg); });
@@ -898,6 +901,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // A file's pictures are of its version and calibration (the track's analysis; the host's word of a change): a change asks them again.
         basis: stageBasis(() => undefined, tracks.analysisOf, path => entryScreen.compareData().fileEpoch?.(path) ?? ''),
         peak: compared.peak,
+        filterGains: filterResponses.gains,
         stepFailed: (step, reason) => entryScreen.stepFailed(step, reason),
         channels: compared.channels,
         rerender: () => scheduleRender(),

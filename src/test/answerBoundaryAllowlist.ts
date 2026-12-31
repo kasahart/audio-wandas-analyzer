@@ -55,6 +55,9 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/arrange/arrangeTravel.ts#texts': notAnswer('names cut to the width they are drawn in (at most 2000)'),
     'src/webview/runtime/arrange/arrangeTravel.ts#rows': notAnswer('the recordings as the arrangements place them during a move, with the second sheet of a track in the docked list'),
     'src/webview/runtime/arrange/arrangeGeometry.ts#docks': notAnswer('where the list docked beside the tracks stood when it was last on the page, at each of its widths'),
+    'src/webview/runtime/compare/filterCurve.ts#handles': notAnswer('the handles on the page, one per cutoff of the filter whose settings are open'),
+    'src/webview/runtime/compare/filterCurve.ts#at': notAnswer('how high each handle stands on the curve on screen: the drawing kept until the next curve is in'),
+    'src/webview/runtime/steps/stepBar.ts#typed': notAnswer('what is typed in the open form, put back into the form drawn anew'),
     'src/webview/runtime/compare/aheadPictures.ts#UNANSWERED': notAnswer('the types of message that no answer names'),
     'src/webview/runtime/compare/aheadPictures.ts#STREAMED': notAnswer('the types of answer that come in parts'),
     'src/webview/runtime/compare/aheadPictures.ts#others': notAnswer('the requests of the rest of the page on their way by id, with when each was posted: the page is at rest while there is none'),
@@ -205,6 +208,7 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
 /** answerKey calls that name no file, each with where its versions are instead (answerStoreBoundary.test.ts). */
 export const FILELESS_KEYS: Record<string, Listed> = {
     'src/webview/runtime/common/regionPeak.ts#key': inLayer('the request as sent: each track\'s file, its sourceVersion and its calibration signature (a region\'s peak over several recordings)'),
+    'src/webview/runtime/common/filterResponses.ts#key': inLayer('the request as sent: the filter\'s settings, the sampling rate and the frequencies (a filter\'s curve is of no file)'),
     'src/webview/runtime/compare/pairSpectrumPanel.ts#pairKey': inLayer('the request as sent: each file\'s sourceVersion, plus each channel\'s calibration signature'),
 };
 

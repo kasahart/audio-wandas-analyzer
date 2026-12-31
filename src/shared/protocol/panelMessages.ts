@@ -23,6 +23,7 @@ import {
     isReleaseTrackDetailMessage,
     isRequestPairSpectrumMessage,
     isRequestRegionPeakMessage,
+    isRequestFilterResponseMessage,
     isRequestBandAudioMessage,
     isReleaseBandAudioMessage,
     isRequestSpectrumSliceMessage,
@@ -35,6 +36,7 @@ import {
     type ExportWavLoopMessage,
     type PairSpectrumRequest,
     type RegionPeakRequest,
+    type FilterResponseRequest,
     type BandAudioRequest,
     type BandAudioRelease,
     type SelectPythonEnvironmentMessage,
@@ -89,6 +91,7 @@ export type PanelMessage =
     | SpectrumSliceRequest
     | PairSpectrumRequest
     | RegionPeakRequest
+    | FilterResponseRequest
     | BandAudioRequest
     | BandAudioRelease
     | ExportWavLoopMessage
@@ -232,6 +235,7 @@ export function parsePanelMessage(value: unknown): PanelMessage | undefined {
         case 'request-spectrum-slice': return isRequestSpectrumSliceMessage(value) ? value : undefined;
         case 'request-pair-spectrum': return isRequestPairSpectrumMessage(value) ? value : undefined;
         case 'request-region-peak': return isRequestRegionPeakMessage(value) ? value : undefined;
+        case 'request-filter-response': return isRequestFilterResponseMessage(value) ? value : undefined;
         case 'request-band-audio': return isRequestBandAudioMessage(value) ? value : undefined;
         case 'release-band-audio': return isReleaseBandAudioMessage(value) ? value : undefined;
         case 'export-wav-loop': return isExportWavLoopMessage(value) ? value : undefined;

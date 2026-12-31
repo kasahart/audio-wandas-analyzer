@@ -61,6 +61,8 @@ import type {
     SummaryTrendResult,
     RegionPeakPayload,
     RegionPeakResult,
+    FilterResponsePayload,
+    FilterResponseResult,
     ReleaseTrackDetailPayload,
     ScanPayload,
     ScanResult,
@@ -95,6 +97,8 @@ export type {
     PairAnswersResult,
     RegionPeakPayload,
     RegionPeakResult,
+    FilterResponsePayload,
+    FilterResponseResult,
     ReleaseTrackDetailPayload,
     ScanPayload,
     ScanResult,
@@ -121,6 +125,7 @@ export interface BackendCommandMap {
     // track (python-backend/services/tile_answers.py).
     'tile-answers': { payload: TileAnswersPayload; result: TileAnswersResult };
     'region-peak': { payload: RegionPeakPayload; result: RegionPeakResult };
+    'filter-response': { payload: FilterResponsePayload; result: FilterResponseResult };
     'export-wav-loop': { payload: ExportWavLoopPayload; result: ExportWavLoopResult };
     // A stretch of a recording through one frequency band, to listen to (AnalysisService.band_audio).
     'band-audio': { payload: BandAudioPayload; result: BandAudioResult };
@@ -169,6 +174,7 @@ export const BACKEND_COMMANDS = [
     'tile-answers',
     'pair-answers',
     'region-peak',
+    'filter-response',
     'export-wav-loop',
     'band-audio',
     'build-recipe',
@@ -348,6 +354,7 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'track-answers': (value: unknown): value is TrackAnswersResult => schemaViolation('TrackAnswersResult', value) === null,
     'tile-answers': (value: unknown): value is TileAnswersResult => schemaViolation('TileAnswersResult', value) === null,
     'region-peak': (value: unknown): value is RegionPeakResult => schemaViolation('RegionPeakResult', value) === null,
+    'filter-response': (value: unknown): value is FilterResponseResult => schemaViolation('FilterResponseResult', value) === null,
     'export-wav-loop': isExportWavLoopResult,
     'band-audio': (value: unknown): value is BandAudioResult => schemaViolation('BandAudioResult', value) === null,
     'build-recipe': isBuildRecipeResult,

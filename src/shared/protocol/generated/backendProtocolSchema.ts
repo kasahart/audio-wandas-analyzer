@@ -400,6 +400,71 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "FilterResponsePayload": {
+            "type": "object",
+            "required": [
+                "operation",
+                "params",
+                "sampleRate",
+                "frequencies"
+            ],
+            "properties": {
+                "operation": {
+                    "type": "string",
+                    "enum": [
+                        "wandas.audio.highpass_filter",
+                        "wandas.audio.lowpass_filter",
+                        "wandas.audio.bandpass_filter",
+                        "wandas.audio.bandstop_filter"
+                    ]
+                },
+                "params": {
+                    "type": "object",
+                    "properties": {
+                        "cutoff": {
+                            "type": "number"
+                        },
+                        "low_cutoff": {
+                            "type": "number"
+                        },
+                        "high_cutoff": {
+                            "type": "number"
+                        },
+                        "order": {
+                            "type": "integer"
+                        }
+                    },
+                    "additionalProperties": false
+                },
+                "sampleRate": {
+                    "type": "number"
+                },
+                "frequencies": {
+                    "type": "array",
+                    "items": {
+                        "type": "number",
+                        "x-place": true
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
+        "FilterResponseResult": {
+            "type": "object",
+            "required": [
+                "gainDb"
+            ],
+            "properties": {
+                "gainDb": {
+                    "type": "array",
+                    "items": {
+                        "type": "number",
+                        "x-whole": true
+                    }
+                }
+            },
+            "additionalProperties": false
+        },
         "CursorAnswersPayload": {
             "type": "object",
             "required": [
@@ -4786,6 +4851,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "payload": "RegionPeakPayload",
             "result": "RegionPeakResult"
         },
+        "filter-response": {
+            "payload": "FilterResponsePayload",
+            "result": "FilterResponseResult"
+        },
         "band-audio": {
             "payload": "BandAudioPayload",
             "result": "BandAudioResult"
@@ -4904,7 +4973,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'tile-answers' | 'pair-answers' | 'region-peak' | 'band-audio' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'tile-plan' | 'tile-start' | 'tile-status' | 'tile-stop' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'tile-answers' | 'pair-answers' | 'region-peak' | 'filter-response' | 'band-audio' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'tile-plan' | 'tile-start' | 'tile-status' | 'tile-stop' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
 
 export interface StftOptions {
     nFft: number;
@@ -5003,6 +5072,22 @@ export interface RegionPeakPayload {
 
 export interface RegionPeakResult {
     peak: number;
+}
+
+export interface FilterResponsePayload {
+    operation: "wandas.audio.highpass_filter" | "wandas.audio.lowpass_filter" | "wandas.audio.bandpass_filter" | "wandas.audio.bandstop_filter";
+    params: {
+    cutoff?: number;
+    low_cutoff?: number;
+    high_cutoff?: number;
+    order?: number;
+};
+    sampleRate: number;
+    frequencies: number[];
+}
+
+export interface FilterResponseResult {
+    gainDb: number[];
 }
 
 export interface CursorAnswersPayload {

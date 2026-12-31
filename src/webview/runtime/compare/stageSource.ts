@@ -5,6 +5,7 @@
  */
 import type { ComparePublication, CompareScanMessage } from '../../../shared/analysis/entryScan';
 import type { ScanResult, StageView } from '../../../shared/protocol/backendProtocol';
+import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import { recipeKey } from '../../../shared/recipe/recipeSteps';
 import { answerKey, createAnswerStore, createLatestAnswers, pictureIdentity, type AnswerKey } from '../common/answerStore';
 import type { Answer, AnswerIdentity } from '../common/answerTypes';
@@ -221,5 +222,21 @@ export function createStageSource(prefix: string, post: (message: CompareScanMes
             changed();
             return true;
         },
+    };
+}
+
+/** A stage source asked by lines (a channel row's key or a file's path), as the source of their files (#1027). */
+export function linesOnFiles(files: StageSource): StageSource {
+    return {
+        drawing: () => files.drawing(),
+        ensure: (spec, lines) => files.ensure(spec, [...new Set(lines.map(fileOfKey))]),
+        view: (spec, line) => files.view(spec, fileOfKey(line)),
+        result: (spec, line) => files.result(spec, fileOfKey(line)),
+        failure: (spec, line) => files.failure(spec, fileOfKey(line)),
+        forget: (spec, line) => files.forget(spec, fileOfKey(line)),
+        forgetData: keys => files.forgetData(keys),
+        answer: (spec, line) => files.answer(spec, fileOfKey(line)),
+        previous: (spec, line) => files.previous(spec, fileOfKey(line)),
+        handle: message => files.handle(message),
     };
 }

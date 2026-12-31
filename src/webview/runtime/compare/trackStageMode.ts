@@ -32,8 +32,9 @@ import { settledStep, settles, SETTLING_S } from '../../../shared/recipe/settled
 import { SKIPPED_ENDS_S, eventsInRegion, eventsKey, eventsPart, excludedOf, leftOutElsewhere, pairedStretch, withDroppedEvents, withEventExcluded, type EventDrop } from '../../../shared/recipe/eventExclusion';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import type { PictureGestures } from '../../screens/pictureFrame';
+import { barFilterCurve } from './filterCurve';
 import { createStepBar, invalidReason, runnableRecipe, stepChipLabel, stepLimits, INPUT_STAGE } from '../steps/stepBar';
-import { createStageSource, type StageSource, type StageSpec } from './stageSource';
+import { createStageSource, linesOnFiles, type StageSpec } from './stageSource';
 import { pictureSummary } from '../common/pictureSummary';
 import { chosenStage, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, spreadOfGroup, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
@@ -56,6 +57,7 @@ import { regionLabel } from './compareBasics';
 import { baseName } from '../../../shared/analysis/entryMetadata';
 import { INPUT_FRAME } from '../../../shared/recipe/recipeCatalog';
 import type { RegionPeak } from '../common/regionPeak';
+import type { FilterResponses } from '../common/filterResponses';
 import type { FigureAnswers } from '../../answers/figureRequests';
 import { figureKey } from '../../answers/figureKeys';
 import { createTriggerLanesScreen } from '../../screens/triggerLanes';
@@ -195,6 +197,8 @@ export interface TrackStageDeps {
      * the step bar can add a trigger (StepBarState.peak), never on a repaint.
      */
     peak?(region: EntryRegion | null): RegionPeak | undefined;
+    /** A filter's gain (dB) at each frequency, for its curve (common/filterResponses.ts); without it no curve is drawn. */
+    filterGains?: FilterResponses['gains'];
     /**
      * A step failed on a file (the scan names it): its chip is marked ⚠ with wandas' reason, as when the entry
      * table's scan fails there, so the plot says why rather than drawing nothing.
@@ -244,6 +248,8 @@ export interface TrackStageMode {
     paint(): void;
     handle(message: { type: string }): boolean;
     attach(surface: HTMLElement): void;
+    /** The curve of the filter whose settings are open came in: painted again. */
+    filterCurve(): void;
     /** Takes off its key context, its plots' gestures and its step bar's keys (the clean-up promise of keyRouter and attachPlotInteraction). */
     dispose(): void;
     /** The track's role: 0 the base, 1–3 a numbered slot; undefined for a track not slotted. */
@@ -322,6 +328,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         onRegionSet: next => { wholeZoom(); comparison.setRegion(next); deps.rerender(); },
         onInputSelect: () => { state.stage = INPUT_STAGE; wholeZoom(); deps.rerender(); },
         presets: true,
+        onFilter: () => filterCurve.paint(),
         ...(deps.openRecipe ? { openRecipe: () => deps.openRecipe?.() } : {}),
         ...(deps.saveRecipe ? { saveRecipe: () => { const recipe = deps.recipe()?.recipe; deps.saveRecipe?.(...written(), recipe ? runnableRecipe(recipe, limits()) : null); } } : {}),
     });
@@ -392,7 +399,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             deps.rerender();
         };
     };
+    // The curve of the filter whose settings are open, over the spectra: the handles are the form's own.
+    const filterCurve = barFilterCurve(document, stepBar, strings, (of, frequencies) => deps.filterGains?.(of, frequencies));
     const overlayScreen = createCompareOverlayScreen({
+        over: filterCurve,
         document, place: 'compare', host: query<HTMLElement>('[data-stage-figure]'), readout: query<HTMLElement>('.track-stage-controls [data-plot-readout]'), headlineHost: query<HTMLElement>('[data-stage-figure-headline]'),
         headlineButton: { element: query<HTMLElement>('[data-action="stage-delta-listen"]'), listen: strings.hintStageDeltaListen, none: strings.hintStageDeltaNoBand },
         headlineChanged: () => syncDeltaListen(),
@@ -1364,24 +1374,9 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 invalidSteps: stepBar.element.querySelectorAll('.step-chip.is-invalid').length,
             };
         },
+        filterCurve: () => filterCurve.paint(),
         dispose() { releaseTitles(); removeKeys(); removeViewKeys(); document.removeEventListener('pointerdown', outsideView, true); overlayScreen.hide(); lanesScreen.hide(); stack.dispose(); stepBar.dispose(); },
         // The plots are the Figure's own (its gestures are attached to its canvas): nothing is attached to the tracks' surface.
         attach() { /* nothing of the tracks' surface is the comparison's */ },
-    };
-}
-
-/** A stage source asked by lines (a channel row's key or a file's path), as the source of their files (#1027). */
-function linesOnFiles(files: StageSource): StageSource {
-    return {
-        drawing: () => files.drawing(),
-        ensure: (spec, lines) => files.ensure(spec, [...new Set(lines.map(fileOfKey))]),
-        view: (spec, line) => files.view(spec, fileOfKey(line)),
-        result: (spec, line) => files.result(spec, fileOfKey(line)),
-        failure: (spec, line) => files.failure(spec, fileOfKey(line)),
-        forget: (spec, line) => files.forget(spec, fileOfKey(line)),
-        forgetData: keys => files.forgetData(keys),
-        answer: (spec, line) => files.answer(spec, fileOfKey(line)),
-        previous: (spec, line) => files.previous(spec, fileOfKey(line)),
-        handle: message => files.handle(message),
     };
 }

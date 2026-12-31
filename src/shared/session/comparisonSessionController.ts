@@ -19,7 +19,7 @@ import type { SummaryRequestMessage, SummaryResultMessage, SummaryValues } from 
 import type { TileBuildRequestMessage, TileBuildResultMessage, TileBuildValues, TileRequestMessage, TileResultMessage } from '../protocol/tileMessages';
 import type { TileAnswersResult } from '../protocol/generated/backendProtocolSchema';
 import type { SampleSetId } from '../samples/sampleSet';
-import type { AnalyzeSelectedFilesMessage, ConfigureCalibrationMessage, ExportReportOptionsMessage, ExportWavLoopMessage, PairSpectrumRequest, RegionPeakRequest, BandAudioRequest, SelectionTargetKind } from '../utils/audioTarget';
+import type { AnalyzeSelectedFilesMessage, ConfigureCalibrationMessage, ExportReportOptionsMessage, ExportWavLoopMessage, PairSpectrumRequest, FilterResponseRequest, RegionPeakRequest, BandAudioRequest, SelectionTargetKind } from '../utils/audioTarget';
 import { exportWavRegions, reportArtifact, type ReportFormat, type WavExportSink, type WavExportSource } from '../utils/exportArtifact';
 
 type LazyPublication = Awaited<ReturnType<typeof executeLazyAnalysis>> | ReturnType<typeof lazyAnalysisError>;
@@ -33,6 +33,7 @@ export type SessionPublication =
     | DistributiveOmit<LazyPublication, 'analysisRevision'>
     | PairSpectrumPublication
     | RegionPeakPublication
+    | FilterResponsePublication
     | BandAudioPublication
     | EntryPublication
     | EntryProbePublication
@@ -55,6 +56,11 @@ export type PairSpectrumPublication =
 export type RegionPeakPublication =
     | { type: 'region-peak-result'; requestId: string; peak: number }
     | { type: 'region-peak-error'; requestId: string; error: string };
+
+/** A filter's gain (dB) at each frequency asked for, or why it has none. */
+export type FilterResponsePublication =
+    | { type: 'filter-response-result'; requestId: string; gainDb: number[] }
+    | { type: 'filter-response-error'; requestId: string; error: string };
 
 /** A stretch of a recording through a frequency band as a WAV (AnalysisService.band_audio), or why it could not be made. */
 export type BandAudioPublication =
@@ -100,7 +106,7 @@ export interface ComparisonSessionPorts {
     saveViewSettings?(settings: ViewSettings): void | PromiseLike<void>;
     /** STFT options for lazy requests: the persisted explicit settings, or undefined in auto mode. */
     stftOptions(): StftOptions | undefined;
-    client: LazyAnalysisBackend & Pick<AnalysisClient, 'buildRecipe' | 'requestBandAudio'>;
+    client: LazyAnalysisBackend & Pick<AnalysisClient, 'buildRecipe' | 'requestBandAudio' | 'requestFilterResponse'>;
     /** Displayed calibration context for `filePath`; undefined ignores the request, throwing reports it. */
     lazyContext(filePath: string): CalibrationRequestContext | undefined;
     /** Whether the open folder lists that recording: a tile of it is listened to without being a track. Left out: none is. */
@@ -234,6 +240,7 @@ export class ComparisonSessionController {
                     await this.lazy(message, scope); return;
                 case 'request-pair-spectrum': await this.pair(message, scope); return;
                 case 'request-region-peak': await this.regionPeak(message, scope); return;
+                case 'request-filter-response': await this.filterResponse(message, scope); return;
                 case 'request-band-audio': await this.bandAudio(message, scope); return;
                 case 'release-band-audio': this.ports.releaseBandAudio?.(message.requestId); return;
                 case 'release-track-detail': { const pending = this.ports.releaseTrackDetail(message.filePath); if (thenable(pending)) await pending; } return;
@@ -531,6 +538,19 @@ export class ComparisonSessionController {
             const pending = this.ports.publish({ type: 'region-peak-error', requestId: request.requestId, error: this.reasonOf(error) });
             if (thenable(pending)) await pending;
         }
+    }
+
+    /** A filter's curve, of its settings alone: every ask is answered (the page has one on its way at a time). */
+    private async filterResponse({ type: _type, requestId, ...ask }: FilterResponseRequest, scope: SessionScope): Promise<void> {
+        let answer: FilterResponsePublication;
+        try {
+            answer = { type: 'filter-response-result', requestId, gainDb: (await this.ports.client.requestFilterResponse(ask, requestId)).gainDb };
+        } catch (error) {
+            answer = { type: 'filter-response-error', requestId, error: this.reasonOf(error) };
+        }
+        if (!scope.isCurrent()) return;
+        const pending = this.ports.publish(answer);
+        if (thenable(pending)) await pending;
     }
 
     /**

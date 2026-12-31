@@ -680,6 +680,11 @@ export interface UiStrings {
     stepBypassEnd: string;
     stepEarlier: string;
     stepEarlierHint: string;
+    stepFilterSpectrum: string;
+    stepFilterSpectrumHint: string;
+    /** A cutoff's handle on the filter's curve; {step} the filter, {cutoff} which of its cutoffs. */
+    filterHandle: string;
+    hintFilterHandle: string;
     stepLater: string;
     stepLaterHint: string;
     stepInsertAfter: string;
@@ -2183,6 +2188,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepBypassEnd: 'Stop skipping',
         stepEarlier: 'Earlier',
         stepEarlierHint: 'Move this step one place earlier',
+        stepFilterSpectrum: 'Set on the spectrum',
+        stepFilterSpectrumHint: 'Shows the spectrum with this filter\'s curve over it. Drag the handle on the curve to move the cutoff.',
+        filterHandle: '{step}: {cutoff}',
+        hintFilterHandle: 'Drag, or ← →: moves the cutoff. PageUp / PageDown: 1/3 octave. The result is computed once, when you let go. Esc: puts it back.',
         stepLater: 'Later',
         stepLaterHint: 'Move this step one place later',
         stepInsertAfter: 'Add a step after this',
@@ -3584,6 +3593,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepBypassEnd: '飛ばすのをやめる',
         stepEarlier: '前へ',
         stepEarlierHint: 'この手順を 1 つ前へ移す',
+        stepFilterSpectrum: 'スペクトルの上で決める',
+        stepFilterSpectrumHint: 'スペクトルを出し、このフィルタの曲線を重ねます。曲線の上のつまみをドラッグすると、カットオフが動きます',
+        filterHandle: '{step}：{cutoff}',
+        hintFilterHandle: 'ドラッグか ← →：カットオフを動かす。PageUp / PageDown：1/3 オクターブ。計算は離したときに 1 回。Esc：元に戻す',
         stepLater: '後へ',
         stepLaterHint: 'この手順を 1 つ後へ移す',
         stepInsertAfter: 'この後に手順を足す',

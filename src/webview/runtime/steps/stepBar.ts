@@ -18,7 +18,8 @@ import { addableOperations, CROSS_CHANNEL, PAIRED_ON_ADD, recipeKey, SLOT_REFERA
 import { catalogOperation, INPUT_FRAME } from '../../../shared/recipe/recipeCatalog';
 import { keyRouterFor } from '../../shell/keyRouter';
 import { currentStepId, frameAfter, INPUT_STAGE, orderedSteps, removable, shownStep, startValues, stepFlow, stepLimits, type RegionRange, type StepBarState } from './stepBarModel';
-import { stepLabel, stepNamed } from './stepLabels';
+import { cutoffAt, hasCurve, isSpectrum, openFilter, type OpenFilter } from './filterStep';
+import { fieldNumber, stepLabel, stepNamed } from './stepLabels';
 import { secondsSpanText } from '../../../shared/utils/numberText';
 import { createStepHistory } from './stepHistory';
 import { stepChipsHtml, stepListHtml, stepListKey, type StepChipsContext } from './stepChips';
@@ -57,9 +58,25 @@ export interface StepBar {
     chain(): string;
     /** Whether a step's settings, a menu or the list of steps is open: Esc then closes that, and is no key of the screen. */
     opened(): boolean;
+    /**
+     * The filter whose settings are open, as its form stands (what is typed or dragged and not run yet counts); null:
+     * none is, its values make no filter, or it is not among the steps that run up to the one on screen.
+     */
+    filter(): OpenFilter | null;
+    /** A cutoff of that filter put at a frequency: its field takes the nearest value it can have, and nothing is run. */
+    moveCutoff(name: string, hz: number): void;
+    /** A cutoff moved and not let go put back: its field takes this value as it is, with no rounding. */
+    restoreCutoff(name: string, hz: number): void;
+    /** Runs what the open form says, as Apply does, and leaves it open; nothing where it says what already runs. */
+    settle(): void;
+    /** The row the cutoffs' handles stand on (client px; null: none is drawn): an open form that would lie over it stands under it, or over it where there is no room. */
+    keepClear(row: number | null): void;
     /** Takes off its key context (keyRouter's clean-up promise), for an owner that tears the bar down. */
     dispose(): void;
 }
+
+/** The room a cutoff's handle takes over and under its row (px). */
+const HANDLE_PX = 18;
 
 /** What names one control of the bar, the same before and after it is drawn anew. */
 const FOCUS_ATTRIBUTE = /^data-(action|step|step-hold|after|preset|op|mode)$/u;
@@ -95,6 +112,8 @@ export function createStepBar(deps: {
     saveRecipe?(): void;
     /** The bar is drawn anew, with a form or a menu open or none: before that is put in its place. `held`: the keyboard was in the bar. */
     onOpened?(held: boolean): void;
+    /** Comparison only: a filter's settings opened, closed or changed in the form (`filter()`), for its curve over the spectrum. */
+    onFilter?(): void;
     /** A notice that stays a moment (the footer is the pointer's): what an edit did besides what was asked. */
     notify?(text: string): void;
 }): StepBar {
@@ -120,6 +139,8 @@ export function createStepBar(deps: {
         const view = document.defaultView;
         return new Set(view && '__AWA_RUNTIME_LACKS__' in view ? view.__AWA_RUNTIME_LACKS__ as readonly string[] | undefined : undefined);
     };
+    /** A cutoff's handle on the filter's curve (compare/filterCurve.ts): it is the open form's, though it stands on the plot. */
+    const onCurve = (target: EventTarget | null): boolean => !!(target as Element | null)?.closest?.('[data-filter-handle]');
     const footer = (text: string): void => { document.getElementById('hint-footer')?.replaceChildren(text); };
 
     // ---- undo / redo: every edit from the bar keeps what was there before (the Recipe and the region).
@@ -188,12 +209,19 @@ export function createStepBar(deps: {
     const chipsHtml = (): string => (state.recipe ? stepChipsHtml(chipsContext(state.recipe)) : '');
     /** The steps in the order they stand on the bar. */
     const onBar = (recipe: RecipeDocument): RecipeStep[] => all(recipe).filter(step => shownStep(step, state));
+    /** For a filter whose curve the step on screen does not show (its own waveform, say): the last spectrum made after it. */
+    function spectrumFor(filter: RecipeStep): string | undefined {
+        if (!deps.onFilter || !state.recipe || !hasCurve(filter) || filter.bypassed) return undefined;
+        const run = all(state.recipe), after = run.slice(run.findIndex(step => step.id === filter.id) + 1).filter(step => isSpectrum(step));
+        const shown = currentStepId(state.recipe, state, deps.mode);
+        return after.some(step => step.id === shown) ? undefined : after.at(-1)?.id;
+    }
     const formHtml = (step: RecipeStep): string => {
         const steps = state.recipe ? onBar(state.recipe) : [];
         // A region not set is no chip, but it stands in the chain: a step added after the one before it goes after it, and
         // so runs over the region once one is set.
         const next = state.recipe ? all(state.recipe)[all(state.recipe).findIndex(item => item.id === step.id) + 1] : undefined;
-        return stepFormHtml(step, state, strings, { first: steps[0]?.id === step.id, last: steps[steps.length - 1]?.id === step.id, insertAfter: next && !shownStep(next, state) ? next.id : step.id });
+        return stepFormHtml(step, state, strings, { first: steps[0]?.id === step.id, last: steps[steps.length - 1]?.id === step.id, insertAfter: next && !shownStep(next, state) ? next.id : step.id, spectrum: spectrumFor(step) });
     };
     function menuContext(recipe: RecipeDocument): StepMenuContext {
         return { recipe, state, strings, lacks: lacks(), regionSettable: !!deps.onRegionSet };
@@ -212,6 +240,7 @@ export function createStepBar(deps: {
         // The compare view repaints on every frame of playback and hands the bar the same chain each time: rebuilding
         // it then would replace a step between its press and its release, and the click would be lost (#960).
         if (drawn && drawn.html === html && drawn.first === element.firstChild && element.firstChild) return;
+        const curved = !!form && hasCurve(form) || !!element.querySelector('[data-step-form]');
         // Nor under a press or a drag: it is drawn at the release.
         if (gripped()) { drawLate = true; return; }
         drawLate = false;
@@ -225,6 +254,7 @@ export function createStepBar(deps: {
         if (listed) place('[data-action="step-list"]', '[data-step-list-menu]');
         if (presetOpen) place('[data-action="step-preset-open"]', '[data-step-preset-menu]');
         if (menu) place(menuUnder ? `[data-step-id="${CSS.escape(menuUnder)}"]` : '[data-action="step-add"]', '[data-step-menu]');
+        if (curved) deps.onFilter?.();
     }
     /**
      * The row is one line at any width (D04): where every chip does not fit, the step on screen and the one before it
@@ -258,7 +288,35 @@ export function createStepBar(deps: {
     const draft = (): RecipeDocument | null => stepFormDraft(formElement(), state.recipe, limits());
     const lengthOf = (): number | undefined => regionLength(state);
     const regionDraft = (): RegionRange | null => regionFormDraft(element, lengthOf(), state.earliestS);
-    const checkForm = (): void => checkStepForm(formElement(), { recipe: state.recipe, state, strings, footer });
+    const checkForm = (): void => { checkStepForm(formElement(), { recipe: state.recipe, state, strings, footer }); deps.onFilter?.(); };
+    /** What was typed into the open form and not applied yet, for the form drawn anew: put back by the function returned. */
+    function typedFields(): () => void {
+        const fields = (): Array<HTMLInputElement | HTMLSelectElement> => [...element.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-step-form] :is([data-step-param], [data-step-region-param])')];
+        const nameOf = (field: HTMLElement): string | undefined => field.dataset.stepParam ?? field.dataset.stepRegionParam;
+        const typed = new Map(fields().map(field => [nameOf(field), { value: field.value, checked: 'checked' in field && field.checked }]));
+        return () => {
+            for (const field of fields()) {
+                const was = typed.get(nameOf(field));
+                if (!was || (field.value === was.value && (!('checked' in field) || field.checked === was.checked))) continue;
+                field.value = was.value;
+                if ('checked' in field) field.checked = was.checked;
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        };
+    }
+    /** The Recipe the open form gives, when every value of it can run; null otherwise. */
+    function settled(): { recipe: RecipeDocument; step: RecipeStep } | null {
+        const next = draft();
+        // (An emptied field is not a value: one wandas fills itself is.)
+        if (!next || Array.from(element.querySelectorAll<HTMLInputElement>('[data-step-form] input[data-step-param]:not([data-step-nullable]):not([type="checkbox"])')).some(input => input.value.trim() === '')) return null;
+        const step = recipeSteps(next, limits()).find(item => item.id === open);
+        return step && step.invalid === undefined ? { recipe: next, step } : null;
+    }
+    const shownFilter = (): OpenFilter | null => {
+        if (!open || !state.recipe || !doneSteps(state.recipe).some(step => step.id === open)) return null;
+        const now = settled();
+        return now && openFilter(now.step);
+    };
     function apply(): void {
         const form = formElement();
         const stepId = form?.getAttribute('data-step-form');
@@ -318,19 +376,11 @@ export function createStepBar(deps: {
         const between = every.slice(place(first) + 1, place(second)).find(item => item.operation === TIME_SLICE);
         const swapped = movedStep(state.recipe, second, every[place(first) - 1]?.id ?? null);
         // What was typed and not applied yet stays in the form.
-        const fields = (): Array<HTMLInputElement | HTMLSelectElement> => [...element.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-step-form] :is([data-step-param], [data-step-region-param])')];
-        const nameOf = (field: HTMLElement): string | undefined => field.dataset.stepParam ?? field.dataset.stepRegionParam;
-        const typed = new Map(fields().map(field => [nameOf(field), { value: field.value, checked: 'checked' in field && field.checked }]));
+        const restore = typedFields();
         emit(between ? movedStep(swapped, first, between.id) : swapped);
         show(stepId);
         render();
-        for (const field of fields()) {
-            const was = typed.get(nameOf(field));
-            if (!was || (field.value === was.value && (!('checked' in field) || field.checked === was.checked))) continue;
-            field.value = was.value;
-            if ('checked' in field) field.checked = was.checked;
-            field.dispatchEvent(new Event('input', { bubbles: true }));
-        }
+        restore();
         footer(strings.stepMoved.replace('{op}', stepNamed(steps[at].name, strings)));
         const press = (action: string): HTMLButtonElement | null => element.querySelector(`[data-step-form] [data-action="${action}"]`);
         const again = press(by < 0 ? 'step-earlier' : 'step-later');
@@ -480,7 +530,7 @@ export function createStepBar(deps: {
         if (!open && !menu) return false;
         // The keyboard goes back to what opened it, where the form or the menu held it.
         const from = open ?? menuUnder;
-        const held = !!element.querySelector('[data-step-form], [data-step-menu]')?.contains(document.activeElement);
+        const held = !!element.querySelector('[data-step-form], [data-step-menu]')?.contains(document.activeElement) || onCurve(document.activeElement);
         const back = from ? `[data-action="step-settings"][data-step="${CSS.escape(from)}"]` : '[data-action="step-add"]';
         open = null;
         menu = null;
@@ -537,6 +587,13 @@ export function createStepBar(deps: {
         else if (action === 'step-add-op') add(named('data-op'), target.hasAttribute('data-after') ? target.getAttribute('data-after') || null : undefined);
         else if (action === 'step-earlier') shift(named('data-step'), -1);
         else if (action === 'step-later') shift(named('data-step'), 1);
+        else if (action === 'step-filter-spectrum') {
+            const restore = typedFields();
+            show(named('data-step'));
+            render();
+            restore();
+            element.querySelector<HTMLElement>('[data-step-form] [data-step-param]')?.focus();
+        }
         else if (action === 'step-bypass') bypass(named('data-step'));
         else if (action === 'step-region-clear') clearRegion();
         else if (action === 'step-undo') undo();
@@ -611,7 +668,13 @@ export function createStepBar(deps: {
     });
     element.addEventListener('change', event => { if (!(event.target as HTMLElement).matches('[data-step-menu-filter]')) checkForm(); });
     // A click anywhere else drops the draft and the menu, like Esc.
-    const pressedOutside = (event: Event): void => { if ((open || menu || presetOpen || listed) && !element.contains(event.target as Node)) close(); };
+    function putCutoff(name: string, hz: number): void {
+        const field = formElement()?.querySelector<HTMLInputElement>(`input[data-step-param="${CSS.escape(name)}"]`);
+        if (!field) return;
+        field.value = fieldNumber(hz);
+        checkForm();
+    }
+    const pressedOutside = (event: Event): void => { if ((open || menu || presetOpen || listed) && !element.contains(event.target as Node) && !onCurve(event.target)) close(); };
     document.addEventListener('pointerdown', pressedOutside, true);
     // The row is fitted again as its width changes (jsdom has no layout, nor this).
     const observer = typeof view.ResizeObserver === 'function' ? new view.ResizeObserver(fit) : null;
@@ -649,6 +712,26 @@ export function createStepBar(deps: {
         },
         close,
         opened,
+        filter: shownFilter,
+        moveCutoff(name, hz) {
+            const now = shownFilter();
+            if (now) putCutoff(name, cutoffAt(now, name, hz));
+        },
+        restoreCutoff: putCutoff,
+        keepClear(row) {
+            const form = formElement();
+            if (!form) return;
+            const bar = element.getBoundingClientRect(), height = form.offsetHeight;
+            const covers = row !== null && row + HANDLE_PX > bar.bottom && row - HANDLE_PX < bar.bottom + height;
+            // Under the row, or over it (and over a part of the bar) where the window ends too soon; in a window with room for neither, at its foot.
+            const under = (row ?? 0) + HANDLE_PX, over = (row ?? 0) - HANDLE_PX - height, last = (view?.innerHeight || Infinity) - height;
+            const top = covers ? `${(under <= last ? under : over >= 0 ? over : last) - bar.top}px` : '';
+            if (form.style.top !== top) form.style.top = top;
+        },
+        settle() {
+            const now = settled();
+            if (now && shownFilter() && recipeKey(now.recipe) !== recipeKey(state.recipe ?? undefined)) emit(now.recipe);
+        },
         conditions() {
             if (!state.recipe) return '';
             const done = doneSteps(state.recipe);

@@ -97,9 +97,9 @@ def test_a_region_after_filters_is_the_whole_recording_filtered_then_cut(
 
 def test_every_filter_of_wandas_is_read_over_the_region_and_its_surroundings() -> None:
     filters = {(operation, version) for operation, version in VERSIONS.items() if operation.endswith("_filter")}
-    assert filters == set(cut_region._FILTERS), (
+    assert filters == set(cut_region.FILTERS), (
         "Rule: a filter before a region's cut reads the sound around the region, not the whole recording (#1418)."
-        " Fix: _FILTERS (services/cut_region.py), and FILTERS_BEFORE_REGION (src/shared/recipe/recipeSteps.ts)"
+        " Fix: FILTERS (services/cut_region.py), and FILTERS_BEFORE_REGION (src/shared/recipe/recipeSteps.ts)"
     )
 
 

@@ -134,6 +134,8 @@ export interface CompareOverlayDeps {
     hint?: (where: 'plot' | 'picture' | 'axis' | 'colour' | null) => void;
     /** What a drag and a click on a recording's spectrogram do (the frame, the sound). */
     gestures: PictureGestures;
+    /** The page's own layer over the Figure (the curve of a filter whose settings are open): laid over each Figure made, and taken off with it. */
+    over?: { attach(figure: Figure, host: HTMLElement): void; paint(): void; detach(): void };
     /** Watches the host's size, so the Figure is drawn again at a new size. */
     ResizeObserver?: typeof ResizeObserver;
     /**
@@ -423,6 +425,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         });
         pictures.attach(made);
         marks.attach(made);
+        deps.over?.attach(made, deps.host);
         made.on('view', view => {
             const specified = view.x?.some(end => end !== null) || view.lanes?.some(lane => lane.y.some(end => end !== null) || lane.colour?.some(end => end !== null));
             range = specified ? { view, under: deps.freshZoom() } : null;
@@ -556,6 +559,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             const marked = place();
             figure.show(lastSpec, viewFor(lastSpec));
             marks.paint();
+            deps.over?.paint();
             if (next.deltaSaid && base.length && compare.length) {
                 const named = new Set([...base, ...compare.slice(0, 1).flat()]);
                 headline.show(compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.spread ? { spread: next.spread } : {}), ...(next.bandOf ? { bandOf: next.bandOf } : {}), ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) }), viewNow());
@@ -583,6 +587,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             pngs.drop();
             pictures.detach();
             marks.detach();
+            deps.over?.detach();
             figure?.dispose();
             figure = null;
             counted = null;

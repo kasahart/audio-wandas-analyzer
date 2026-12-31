@@ -392,6 +392,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 const isListed = (): boolean => myList === listGeneration;
                 return { isCurrent: isListed, canPublish: isListed };
             }
+            // A filter's curve is of its settings alone: no recording taken off makes it stale.
+            if (message.type === 'request-filter-response') return { isCurrent: () => true, canPublish: () => true };
             const myGeneration = sourceGeneration.current;
             const myReanalysis = message.type === 'request-reanalyze' ? reanalysisGeneration.advance() : undefined;
             const owner = 'filePath' in message ? sources.get(message.filePath) : undefined;

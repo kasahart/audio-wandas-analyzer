@@ -19,7 +19,7 @@ from wandas.processing.filters import BandPassFilter, BandStopFilter, HighPassFi
 #: float32 sound holds.
 LEFT_OF_AN_ANSWER = 1e-12
 #: The filters read over the region and its surroundings, with the Recipe version whose kernel `sos` describes.
-_FILTERS = {
+FILTERS = {
     ("wandas.audio.highpass_filter", 2): HighPassFilter,
     ("wandas.audio.lowpass_filter", 2): LowPassFilter,
     ("wandas.audio.bandpass_filter", 2): BandPassFilter,
@@ -52,7 +52,7 @@ def surroundings(steps: Sequence[tuple[str, int, Mapping[str, Any]]], rate: floa
             # Its poles are double: their answer falls a little later than a single one's, so twice the time is given.
             one = _dies_after(math.exp(-2 * math.pi * _A_LOWEST_HZ / rate))
             samples = None if one is None else 2 * one
-        elif made := _FILTERS.get((operation, version)):
+        elif made := FILTERS.get((operation, version)):
             sections = made(rate, **params).sos
             samples = _dies_after(max(float(np.abs(np.roots(section[3:])).max(initial=0.0)) for section in sections))
         else:
