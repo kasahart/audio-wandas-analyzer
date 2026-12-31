@@ -36,7 +36,7 @@ from services.tracks_answers import SignalData, signal_kept
 from transport.command_dispatch import dispatch, validate_request
 
 RATE = 8000
-CHUNK = 4096
+CHUNK = 4096  # of so few channels: RecordingFile.chunk
 COUNT = 5 * CHUNK + 1_003  # neither whole chunks nor whole blocks of 256
 
 
@@ -321,13 +321,31 @@ def test_the_chunks_read_last_stay_within_their_budget(monkeypatch: pytest.Monke
 
     chunks = file_samples._Chunks(3 * 2 * CHUNK * 4)
     monkeypatch.setattr(file_samples, "_CHUNKS", chunks)
-    recording = RecordingFile(read, COUNT, lambda: False)
+    recording = RecordingFile(read, COUNT, lambda: False, 2 * 4)
     for channel in (0, 1):
         np.testing.assert_array_equal(recording.samples(channel, 10, 20), samples[channel, 10:20])
     assert reads == [(0, CHUNK)]  # a chunk is read once, for every channel
     for at in range(5):
         recording.samples(0, at * CHUNK, at * CHUNK + 1)
     assert chunks._bytes <= 3 * 2 * CHUNK * 4 and len(chunks._items) == 3
+
+
+@pytest.mark.parametrize("channels", [48, 1_024])
+def test_a_recording_of_many_channels_is_not_read_again_for_every_sample(channels: int) -> None:
+    count, reads = 300_000, []
+
+    def read(first: int, after: int) -> np.ndarray:
+        reads.append(after - first)
+        return np.broadcast_to(np.arange(first, after, dtype=np.float64), (channels, after - first))
+
+    recording = RecordingFile(read, count, lambda: False, channels * 8)
+    maker = OutlineMaker(count, np.dtype(np.float64))
+    maker.add(np.arange(count, dtype=np.float64))
+    values = FileSamples(recording, channels - 1, maker.done())
+    assert [values[index] for index in range(1_000, 1_300)] == list(range(1_000, 1_300))
+    rule = "Rule: the chunks read last fit in their budget together (file_samples.py). Fix: RecordingFile.chunk"
+    assert len(reads) <= 2, f"{len(reads)} reads for 300 neighbouring samples. {rule}"
+    assert 8 * recording.chunk * channels * 8 <= file_samples.CHUNKS_BUDGET_BYTES, rule
 
 
 def test_the_browser_leaves_a_long_recording_in_its_file_until_its_source_is_let_go(

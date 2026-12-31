@@ -20,6 +20,7 @@ import numpy as np
 from frames.analysis_spec import SAMPLE_BLOCK
 
 #: Samples (a channel) read from the file at a time for a small range: a pointer's next read is mostly in it already.
+#: Fewer of a recording with many channels (``RecordingFile.chunk``), so that the budget below holds eight chunks.
 CHUNK_SAMPLES = 1 << 17
 
 #: What the chunks read last may take together, of every recording.
@@ -63,30 +64,30 @@ class RecordingFile:
     """One recording's samples in its file, shared by its channels. ``read`` answers a stretch of all of them, and
     raises where the file is no longer the one opened; ``changed`` says so beforehand."""
 
-    def __init__(self, read: Read, count: int, changed: Callable[[], bool]) -> None:
+    def __init__(self, read: Read, count: int, changed: Callable[[], bool], sample_bytes: int) -> None:
+        """``sample_bytes``: what one sample of every channel takes together."""
         self._read = read
         self.count = count
+        self.chunk = min(CHUNK_SAMPLES, max(SAMPLE_BLOCK, CHUNKS_BUDGET_BYTES // 8 // sample_bytes))
         self.changed = changed
         self._id = next(_RECORDINGS)
 
     def samples(self, channel: int, first: int, after: int) -> np.ndarray:
         """The channel's samples ``first`` … ``after`` (not in)."""
-        low, high = first // CHUNK_SAMPLES, (after - 1) // CHUNK_SAMPLES + 1
-        if after - first > 4 * CHUNK_SAMPLES:
+        chunk = self.chunk
+        low, high = first // chunk, (after - 1) // chunk + 1
+        if after - first > 4 * chunk:
             # A long stretch is asked once (a picture of it): it would only push the chunks out.
             return np.array(self._read(first, after)[channel])
         parts = [_CHUNKS.get((self._id, at)) for at in range(low, high)]
         if any(part is None for part in parts):
-            start = low * CHUNK_SAMPLES
-            read = self._read(start, min(self.count, high * CHUNK_SAMPLES))
-            parts = [
-                np.array(read[:, begin : begin + CHUNK_SAMPLES]) for begin in range(0, read.shape[1], CHUNK_SAMPLES)
-            ]
+            read = self._read(low * chunk, min(self.count, high * chunk))
+            parts = [np.array(read[:, begin : begin + chunk]) for begin in range(0, read.shape[1], chunk)]
             for at, part in zip(range(low, high), parts, strict=True):
                 _CHUNKS.put((self._id, at), part)
         rows = [part[channel] for part in parts if part is not None]
         whole = rows[0] if len(rows) == 1 else np.concatenate(rows)
-        return whole[first - low * CHUNK_SAMPLES : after - low * CHUNK_SAMPLES]
+        return whole[first - low * chunk : after - low * chunk]
 
 
 def _outline_type(dtype: np.dtype) -> np.dtype:
@@ -172,11 +173,12 @@ class FileSamples:
         found[highest] = rows["highest"][highest]
         found[lowest] = rows["lowest"][lowest]
         others = np.flatnonzero(~(lowest | highest))
-        chunks = places[others] // CHUNK_SAMPLES
+        size = self.recording.chunk
+        chunks = places[others] // size
         for chunk in np.unique(chunks):
             of = others[chunks == chunk]
-            first = int(chunk) * CHUNK_SAMPLES
-            samples = self.recording.samples(self.channel, first, min(self.size, first + CHUNK_SAMPLES))
+            first = int(chunk) * size
+            samples = self.recording.samples(self.channel, first, min(self.size, first + size))
             found[of] = samples[places[of] - first]
         return found
 

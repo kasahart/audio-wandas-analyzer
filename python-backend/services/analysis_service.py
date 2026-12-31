@@ -274,7 +274,7 @@ def band_window_starts(n_samples: int, window_size: int) -> list[int]:
     return sorted({round(float(at)) for at in np.linspace(0, last, BAND_EXTENT_MAX_WINDOWS)})
 
 
-def _recording_file(cached: CachedAnalysis, frame: wd.ChannelFrame) -> RecordingFile:
+def _recording_file(cached: CachedAnalysis, frame: wd.ChannelFrame, dtype: np.dtype) -> RecordingFile:
     """The samples of ``frame`` (a recording left in its file, calibrated) as a waveform reads them, a stretch at a
     time; refused once the file is another."""
     changed, name, channels = cached.changed or (lambda: False), cached.path.name, int(frame.n_channels)
@@ -285,7 +285,7 @@ def _recording_file(cached: CachedAnalysis, frame: wd.ChannelFrame) -> Recording
             raise ChangedWhileReadError(f"{name} changed on disk since it was analysed; analyse it again")
         return samples
 
-    return RecordingFile(read, int(frame.n_samples), changed)
+    return RecordingFile(read, int(frame.n_samples), changed, channels * dtype.itemsize)
 
 
 def _analysis_revision(value: object) -> int:
@@ -834,8 +834,9 @@ class AnalysisService:
                 keep_track_signal_extent(signal_extent_keys[index], extent, identities[index], units[index])
             values: dict[int, np.ndarray | FileSamples] = {**signals}
             if outlines:
-                recording = _recording_file(cached, frame)
-                values = {index: FileSamples(recording, index, made.done()) for index, made in outlines.items()}
+                made = {index: maker.done() for index, maker in outlines.items()}
+                recording = _recording_file(cached, frame, next(iter(made.values())).dtype["lowest"])
+                values = {index: FileSamples(recording, index, outline) for index, outline in made.items()}
             for index, signal in values.items():
                 keep_track_signal(signal_keys[index], rate, signal, identities[index], units[index])
             del signals, values
