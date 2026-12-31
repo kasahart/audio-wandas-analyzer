@@ -36,7 +36,7 @@ export interface CursorSpectrumPanelDeps {
     /** The panel is not on the page now (the comparison is open): its header names the cursor. */
     hidden(): boolean;
     /** The band every ▶ plays through, drawn on the figure; null: none. */
-    listenBand(): { low: number; high: number } | null;
+    listenBand(): { low: number; high: number; without?: boolean } | null;
     /** An Alt+drag across the figure picks that band; the answer takes it back. */
     banded(x: readonly [number, number]): () => void;
     /** The figure's box takes the height the layout gives it. */

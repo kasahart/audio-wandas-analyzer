@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createBandAudio, soundsIn } from '../webview/runtime/playback/bandAudio';
+import { getStrings } from '../shared/i18n/strings';
+import { isRequestBandAudioMessage } from '../shared/utils/audioTarget';
+import { createBandAudio, heardBandText, soundsIn } from '../webview/runtime/playback/bandAudio';
 
 test('a recording\'s clip is kept for the same ask, and made again once the recording holds other samples (R1)', async () => {
     const rule = 'Rule: a sound is of the recording as it is now (docs/display-rules.md R1). Fix: drop() in src/webview/runtime/playback/bandAudio.ts, and its call on entry-source-changed (comparisonRuntime.ts).';
@@ -20,6 +22,21 @@ test('a recording\'s clip is kept for the same ask, and made again once the reco
     clips.drop('/a.wav');
     assert.equal(await hear(), 'blob:2', rule);
     assert.deepEqual([asked.length, revoked], [2, ['blob:1']], rule);
+});
+
+test('the sound without the band is another clip than the band alone, and only its ask says so', async () => {
+    const rule = 'Rule: the band alone and everything but it are two sounds (docs/display-rules.md R1). Fix: clip() in src/webview/runtime/playback/bandAudio.ts.';
+    const posted: Array<{ requestId: string; without?: boolean }> = [];
+    const clips = createBandAudio(message => { posted.push(message); }, () => 'blob:', () => undefined, () => false);
+    const ask = (band: { low: number; high: number; without?: boolean }): void => { clips.clip({ filePath: '/a.wav', sourceVersion: undefined, startNorm: 0, endNorm: 1, band }).catch(() => undefined); };
+    ask({ low: 100, high: 200 });
+    ask({ low: 100, high: 200, without: true });
+    ask({ low: 100, high: 200, without: true });
+    assert.deepEqual(posted.map(message => message.without), [undefined, true], rule);
+    assert.ok(posted.every(isRequestBandAudioMessage), 'the host takes both');
+    assert.equal(isRequestBandAudioMessage({ ...posted[1], without: 1 }), false);
+    assert.equal(heardBandText({ low: 100, high: 200, without: true }, getStrings('ja').bandWithout), '100–200 Hz 以外');
+    clips.clear();
 });
 
 test('a clip that is the host\'s file is played at its address, and the host is told once the page is done with it (#1224)', async () => {

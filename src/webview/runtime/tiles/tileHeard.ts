@@ -4,7 +4,7 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
 import type { PictureGestures } from '../../screens/pictureFrame';
 import type { ComparisonState } from '../../state/comparison';
-import type { BandClip, BandClipAsk, ListenBand } from '../playback/bandAudio';
+import type { BandClip, BandClipAsk, HeardBand, ListenBand } from '../playback/bandAudio';
 import { endMargin } from '../playback/playback';
 import type { ListenBandState } from '../playback/listenBand';
 import type { LoopRegion } from '../common/types';
@@ -22,7 +22,7 @@ export interface TileFrame {
     band(): ListenBand | null;
     /** The parts of it listened through: null where none is placed, or it is switched off. */
     heardRegion(filePath: string): { start: number; end: number } | null;
-    heardBand(): ListenBand | null;
+    heardBand(): HeardBand | null;
     /** Places it as a drag on that recording's tile gives it; null: that part stays as it is. */
     place(filePath: string, region: { start: number; end: number } | null, band: readonly [number, number] | null): void;
     /** A recording's stretch through the band (bandAudio.ts). */
@@ -81,7 +81,7 @@ export interface TileHeardDeps<Row extends Heard> {
 
 export function createTileHeard<Row extends Heard>({ strings, frame, lengthOf, typed, longest }: TileHeardDeps<Row>) {
     /** The band a tile is heard through. */
-    const bandOf = (): ListenBand | null => frame?.heardBand() ?? null;
+    const bandOf = (): HeardBand | null => frame?.heardBand() ?? null;
 
     /**
      * The time a tile's sound plays: the page's frame where one is listened through, else the range typed for all tiles

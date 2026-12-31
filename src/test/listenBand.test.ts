@@ -68,3 +68,31 @@ test('switched off, the band stays placed and is not heard; another band is hear
     band.set(placed);
     assert.equal(band.off(), false);
 });
+
+test('everything but the band is heard while it is chosen: kept while the band moves or is off, gone with it, undone with it', () => {
+    const rule = 'Rule: the band alone or everything but it, kept as the band moves (docs/display-rules.md R1). Fix: src/webview/runtime/playback/listenBand.ts';
+    const { band, said } = mount();
+    band.listenWithout(true);
+    assert.equal(band.without(), false, 'none placed: nothing to leave out');
+    band.set({ low: 100, high: 200 });
+    said.length = 0;
+    band.listenWithout(true);
+    assert.deepEqual([band.now(), band.heard()], [{ low: 100, high: 200 }, { low: 100, high: 200, without: true }], rule);
+    assert.deepEqual(said, [], 'the band is the same one: what plays is not stopped');
+    const back = band.pick([300, 400]);
+    assert.deepEqual(band.heard(), { low: 300, high: 400, without: true }, rule);
+    band.listenWithout(false);
+    back();
+    assert.deepEqual(band.heard(), { low: 100, high: 200, without: true }, `${rule} (an undo puts the choice back)`);
+    band.listenThrough(false);
+    assert.deepEqual([band.heard(), band.without()], [null, true]);
+    band.listenWithout(false);
+    assert.deepEqual(band.heard(), { low: 100, high: 200 }, 'chosen while the band is switched off: it is on again');
+    band.listenWithout(true);
+    band.set({ low: 100, high: 200 }, false);
+    assert.deepEqual(band.heard(), { low: 100, high: 200 }, 'asked for alone: alone, the same band too');
+    band.listenWithout(true);
+    band.set(null);
+    band.set({ low: 100, high: 200 });
+    assert.deepEqual(band.heard(), { low: 100, high: 200 }, 'a band taken off takes the choice with it');
+});

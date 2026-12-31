@@ -111,6 +111,8 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'play-region-open',
     'play-region-through',
     'play-band-through',
+    'play-band-only',
+    'play-band-without',
     'play-band-set',
     'play-band-clear',
     'play-band-open',
@@ -702,9 +704,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'controls-at-hand',
-        label: 'The bar of controls over the footer, the same in every arrangement that has recordings: Play / Stop (what sounds stops; else the picked row or tile, the track last played, the recording compared, as Space), how it plays in words (Repeat: round the frame\'s loop, and the loop last taken away comes back; Play through: the loop is switched off; Follow: the view keeps the cursor in the middle, F), Touch plays, the roles 0–3 as chips of number and recording (a filled one goes to its recording and, with Touch plays on, plays it: in Tracks and Compare after going to it, among the tiles in place of going; an empty one gives the role to the recording chosen), what ▶ is of and the region and the band it is heard through (a press opens their two numbers, × takes one off, its check switches it off and on while it stays placed, A both), and Details (stop and go back to the start, Tiles\' play the next one after, and what the bar has no room for); a choice an arrangement does not offer is dimmed and says why when pressed',
+        label: 'The bar of controls over the footer, the same in every arrangement that has recordings: Play / Stop (what sounds stops; else the picked row or tile, the track last played, the recording compared, as Space), how it plays in words (Repeat: round the frame\'s loop, and the loop last taken away comes back; Play through: the loop is switched off; Follow: the view keeps the cursor in the middle, F), Touch plays, the roles 0–3 as chips of number and recording (a filled one goes to its recording and, with Touch plays on, plays it: in Tracks and Compare after going to it, among the tiles in place of going; an empty one gives the role to the recording chosen), what ▶ is of and the region and the band it is heard through (a press opens their two numbers, × takes one off, its check switches it off and on while it stays placed, A both; beside the band, whether it alone or everything but it is heard), and Details (stop and go back to the start, Tiles\' play the next one after, and what the bar has no room for); a choice an arrangement does not offer is dimmed and says why when pressed',
         entryPoints: ['results-toolbar', 'keyboard'],
-        triggers: ['play-chosen', 'play-mode', 'role-chip', 'play-stop-back', 'play-region-set', 'play-region-clear', 'play-region-open', 'play-band-set', 'play-band-clear', 'play-band-open', 'play-region-through', 'play-band-through', 'touch-plays', 'entry-tiles-chain', 'Space', 'F', 'A'],
+        triggers: ['play-chosen', 'play-mode', 'role-chip', 'play-stop-back', 'play-region-set', 'play-region-clear', 'play-region-open', 'play-band-set', 'play-band-clear', 'play-band-open', 'play-region-through', 'play-band-through', 'play-band-only', 'play-band-without', 'touch-plays', 'entry-tiles-chain', 'Space', 'F', 'A'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

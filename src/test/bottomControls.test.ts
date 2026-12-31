@@ -10,7 +10,7 @@ const STR = getStrings('en');
 const RULE = 'Rule: play and stop, how it plays, "touch plays" and the roles are at hand in one bar over the footer, the same in every arrangement, and shown nowhere else (docs/display-rules.md R1).';
 const FIX = 'Fix: src/webview/runtime/common/bottomControls.ts';
 
-const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, through: { region: true, band: true }, event: null, bandSaid: null, at: null, earliest: 0, held: false };
+const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, through: { region: true, band: true }, without: false, event: null, bandSaid: null, at: null, earliest: 0, held: false };
 
 function page(start: Partial<BottomControlsState> = {}) {
     const dom = new JSDOM('<!doctype html><body><div id="app"></div><footer id="app-footer"></footer></body>');
@@ -272,4 +272,19 @@ test('the region and the band placed each have a check: off, the chip keeps its 
     // An event sounding is heard over its own stretch: there is nothing to switch.
     p.set({ event: { from: 1, to: 2 } });
     assert.deepEqual([check('region').hidden, p.$('[data-bc="region"]').classList.contains('is-off')], [true, false]);
+});
+
+test('beside the band placed stand its two ways of being heard, it alone or everything but it; with none placed they are not there', () => {
+    const p = page();
+    const group = p.$('.bc-chip-heard'), only = p.$('[data-action="play-band-only"]'), without = p.$('[data-action="play-band-without"]');
+    const rule = 'Rule: the band alone or everything but it is chosen in the bar, where a band is placed (docs/display-rules.md R1). Fix: src/webview/runtime/common/bottomControls.ts chipHtml / sync';
+    p.controls.sync();
+    assert.equal(group.hidden, true, rule);
+    p.set({ band: { from: 1000, to: 2000 } });
+    assert.deepEqual([group.hidden, only.getAttribute('aria-pressed'), without.getAttribute('aria-pressed')], [false, 'true', 'false'], rule);
+    p.set({ without: true });
+    assert.deepEqual([only.getAttribute('aria-pressed'), without.getAttribute('aria-pressed')], ['false', 'true'], rule);
+    without.click();
+    only.click();
+    assert.deepEqual(p.at.acts, [{ kind: 'without', on: true }, { kind: 'without', on: false }], rule);
 });

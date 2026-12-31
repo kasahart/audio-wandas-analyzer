@@ -78,10 +78,10 @@ test('the frame over a spectrogram is outlined in the theme\'s ink on its halo; 
 test('the frame over a spectrogram is one box: all outside it is dimmed, nothing is tinted, and its corners say what it spans where that fits (R17)', () => {
     const fix = 'Rule: docs/display-rules.md R17 (鳴る所は 1 つの枠). Fix: src/webview/runtime/common/canvasOverlays.ts paintListened.';
     const box = { left: 50, right: 150, top: 10, bottom: 60 }, words = { time: '1–2 s', band: '1–2 kHz' };
-    const drawn = (size: typeof box): { dimmed: unknown[][]; said: unknown[] } => {
+    const drawn = (size: typeof box, without = false): { dimmed: unknown[][]; said: unknown[] } => {
         const { ctx, calls } = recordingContext();
         (ctx as unknown as { measureText(text: string): { width: number } }).measureText = text => ({ width: 6 * text.length });
-        paintListened(ctx, 200, 80, size, 1, words);
+        paintListened(ctx, 200, 80, size, 1, words, without);
         const outside = levelLoopOutside(), dimmed: unknown[][] = [];
         let fill: unknown = null;
         for (const [name, args] of calls) { if (name === 'set:fillStyle') fill = args[0]; else if (name === 'fillRect' && fill === outside) dimmed.push(args); }
@@ -90,6 +90,8 @@ test('the frame over a spectrogram is one box: all outside it is dimmed, nothing
     const seen = drawn(box);
     assert.deepEqual(seen.dimmed, [[0, 0, 200, 10], [0, 60, 200, 20], [0, 10, 50, 50], [150, 10, 50, 50]], fix);
     assert.deepEqual(seen.said, [words.band, words.time], fix);
+    // Everything but the band is heard: the box itself is dimmed, and the time beside it, not what is over and under it.
+    assert.deepEqual(drawn(box, true).dimmed, [[0, 0, 50, 80], [150, 0, 50, 80], [50, 10, 100, 50]], fix);
     assert.deepEqual(drawn({ ...box, bottom: 30 }).said, [], `${fix} (a low box says nothing)`);
     assert.deepEqual(drawn({ ...box, right: 80 }).said, [], `${fix} (nor a narrow one)`);
 });

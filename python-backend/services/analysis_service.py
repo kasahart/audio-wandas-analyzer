@@ -1241,20 +1241,22 @@ class AnalysisService:
         end_norm: float,
         low_hz: float,
         high_hz: float,
+        without: bool = False,
         source_version: object = None,
         wav_path: str | None = None,
     ) -> BandAudioResult:
         """A stretch of the recording (the file's 0..1) as it sounds through one frequency band, for listening: the
         file's own samples, uncalibrated as it plays them, through wandas' Butterworth band-pass filter (zero phase).
         A band reaching under BAND_LOWEST_HZ is a low-pass filter, one reaching the Nyquist frequency a high-pass;
-        one holding neither edge keeps the recording as it is."""
+        one holding neither edge keeps the recording as it is. ``without``: everything but the band, through the
+        filters that take away what those keep (band-stop, high-pass, low-pass)."""
         cached = self.engine.get_file(file_path)
         if source_version is not None and source_version != cached.version:
             raise StaleSourceError(f"{cached.path.name} changed on disk since it was analysed; analyse it again")
         rate = float(cached.frame.sampling_rate)
         low, high = sorted((float(low_hz), float(high_hz)))
         nyquist = rate / 2
-        if low >= nyquist * BAND_TOP_OF_NYQUIST:
+        if low >= nyquist * BAND_TOP_OF_NYQUIST and not without:
             raise InputError(f"The band starts at {low:g} Hz, above what {cached.path.name} holds ({nyquist:g} Hz)")
         start_sample, end_sample = sample_range(start_norm, end_norm, cached.frame.n_samples)
         count = end_sample - start_sample
@@ -1262,7 +1264,18 @@ class AnalysisService:
             raise InputError("The stretch to listen to holds no sample of the recording")
         frame = cached.frame[:, start_sample:end_sample]
         has_low, has_high = low >= BAND_LOWEST_HZ, high < nyquist * BAND_TOP_OF_NYQUIST
-        if has_low and has_high:
+        if without:
+            if low >= nyquist * BAND_TOP_OF_NYQUIST:
+                pass  # The recording holds nothing of the band: without it, it is as it is.
+            elif has_low and has_high:
+                frame = frame.band_stop_filter(low_cutoff=low, high_cutoff=high)
+            elif has_high:
+                frame = frame.high_pass_filter(cutoff=high)
+            elif has_low:
+                frame = frame.low_pass_filter(cutoff=low)
+            else:
+                raise InputError(f"The band is all {cached.path.name} holds: without it there is nothing to hear")
+        elif has_low and has_high:
             frame = frame.band_pass_filter(low_cutoff=low, high_cutoff=high)
         elif has_high:
             frame = frame.low_pass_filter(cutoff=high)
