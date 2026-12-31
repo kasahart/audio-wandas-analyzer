@@ -4,7 +4,7 @@
 
 **この 2 つの音、どこが、どれだけ違う？**
 
-音や振動の録音をフォルダごと開くと、全部が絵で並びます。気になる 1 本を押せば、基準といちばん違う周波数と、その差が dB で出ます。そして、その帯だけを聴き比べられます。
+音や振動の録音をフォルダごと開くと、全部が絵で並びます。気になる 1 本を選んで基準と重ねると、いちばん違う周波数と、その差が dB で出ます。そして、その帯だけを聴き比べられます。
 
 **[▶ ブラウザーで試す](https://kasahart.github.io/audio-wandas-analyzer/)**：サンプル付き、無料、インストール不要。音声は端末の外に出ません。長い録音や校正したレベルには、[VS Code 拡張](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer) があります。
 

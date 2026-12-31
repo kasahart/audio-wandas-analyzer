@@ -4,7 +4,7 @@
 
 **Two recordings sound different. Where, and by how much?**
 
-Open a folder of sound or vibration recordings and see them all as pictures. Press the one that catches your eye: WaveGaze names the frequency where it differs most from your base, gives the difference in dB, and plays you just that band of each.
+Open a folder of sound or vibration recordings and see them all as pictures. Pick the one that catches your eye and compare it with your base: WaveGaze names the frequency where they differ most, gives the difference in dB, and plays you just that band of each.
 
 **[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)** with the built-in samples. Free, nothing to install, and your audio never leaves your device. For long recordings and calibrated levels there is the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
