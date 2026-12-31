@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import type { ChannelSummary } from '../shared/analysis/analysisTypes';
 import test from 'node:test';
-import { channelLaneHtml, shownNames, trackNameHtml, trackRowHtml, type ChannelLaneSpec, type TrackRowSpec, type TrackRowStrings } from '../webview/runtime/tracks/trackLaneHtml';
+import { shownNames } from '../webview/runtime/common/nameParts';
+import { channelLaneHtml, trackNameHtml, trackRowHtml, type ChannelLaneSpec, type TrackRowSpec, type TrackRowStrings } from '../webview/runtime/tracks/trackLaneHtml';
 
 const base: ChannelLaneSpec = {
     trackId: 't1',
@@ -161,7 +162,7 @@ test('each name shown is split into its characters once, however many headers ar
     Object.defineProperty(Intl, 'Segmenter', { configurable: true, writable: true, value: class { segment(text: string) { split.push(text); return new Segmenter(undefined, { granularity: 'grapheme' }).segment(text); } } });
     try { assert.deepEqual(headers(), drawn); } finally { Object.defineProperty(Intl, 'Segmenter', { configurable: true, writable: true, value: Segmenter }); }
     const counts = names.map(name => split.filter(text => text === name.replace('.wav', '')).length);
-    assert.deepEqual([...new Set(counts)], [1], 'Rule: opening N tracks splits N names. Fix: take the characters from ShownNames in src/webview/runtime/tracks/trackLaneHtml.ts');
+    assert.deepEqual([...new Set(counts)], [1], 'Rule: opening N tracks splits N names. Fix: take the characters from ShownNames in src/webview/runtime/common/nameParts.ts');
     // Its own name among those shown changes nothing, nor does another track of the same file.
     assert.equal(trackNameHtml(names[0], '/m/' + names[0], shownNames(names.slice(1))), drawn[0]);
 });
