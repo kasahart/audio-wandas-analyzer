@@ -47,7 +47,8 @@ test('an Alt+drag on the cursor spectrum picks the band every ▶ plays through,
     await expect(page.locator(BAND)).toContainText('Hz');
 
     // ▶ asks the backend for the stretch through the band and plays it.
-    await page.evaluate(() => { (document.getElementById('track-audio-0') as HTMLAudioElement).muted = true; });
+    // Slowly: the sound is 2 s long and has to last through every switch below, on a slow machine too (a new source starts at the default rate).
+    await page.evaluate(() => { const audio = document.getElementById('track-audio-0') as HTMLAudioElement; audio.muted = true; audio.defaultPlaybackRate = audio.playbackRate = 0.1; });
     await page.locator('[data-action="toggle-playback"]').first().click();
     await expect.poll(async () => (await posted(page)).filter(message => message.type === 'request-band-audio').length).toBe(1);
     const ask = (await posted(page)).find(message => message.type === 'request-band-audio')!;
