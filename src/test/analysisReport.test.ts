@@ -75,20 +75,20 @@ test('notebook loads a .wdf with wd.load, and a factor entered is of the values 
     ].join('\n'));
 });
 
-test('measurements: a source without a full scale reports neither a full-scale peak nor clipping', () => {
+test('measurements: a source without a full scale reports neither a full-scale peak nor clipping, and a float file over it says how many samples are beyond', () => {
     const measurement = {
         calibrationStatus: 'uncalibrated' as const, calibrationSource: 'default' as const, factor: 1, linearUnit: '',
         referenceValue: 1, referenceUnit: '', levelUnit: 'dB', levelReferenceLabel: 'dB re 1 input unit',
     };
-    const measured = (fileName: string, rawPeakFullScale: number, clipping: 'clipped' | 'over' | null): ReportTrack => {
+    const measured = (fileName: string, rawPeakFullScale: number, clipping: 'clipped' | 'over' | null, clippingSampleCount: number): ReportTrack => {
         const base = track(fileName, 0);
         const own = { ...measurement, levelReferenceLabel: clipping !== null ? 'dBFS' : 'dB re 1 input unit' };
-        base.result.channels = [{ label: 'ch', peakAbsolute: rawPeakFullScale, peakLevelDb: 0, rawPeakFullScale, fullScale: clipping !== null, sourceUnit: clipping !== null ? 'FS' : '', sourceLevelReferenceLabel: clipping !== null ? 'dBFS' : 'dB re 1 input unit', clipping, measurement: own }];
+        base.result.channels = [{ label: 'ch', peakAbsolute: rawPeakFullScale, peakLevelDb: 0, rawPeakFullScale, fullScale: clipping !== null, sourceUnit: clipping !== null ? 'FS' : '', sourceLevelReferenceLabel: clipping !== null ? 'dBFS' : 'dB re 1 input unit', clipping, clippingSampleCount, measurement: own }];
         return base;
     };
-    const report = buildMarkdownReport([measured('full.wav', 1, 'clipped'), measured('float.wav', 1.5, 'over'), measured('vib.csv', 1.414, null)], undefined, new Date());
+    const report = buildMarkdownReport([measured('full.wav', 1, 'clipped', 5), measured('float.wav', 1.5, 'over', 1398), measured('vib.csv', 1.414, null, 0)], undefined, new Date());
     assert.match(report, /\| full\.wav \| Channel 1 \(ch\) \| 1\.00  \| 0\.0 dBFS \(uncalibrated\) \| 1\.00 FS \| 3 or more \|/);
-    assert.match(report, /float\.wav .* 1\.50 FS \| Peak above 1\.0 FS \|/);
+    assert.match(report, /float\.wav .* 1\.50 FS \| 1,398 beyond 1\.0 FS \|/, 'Rule: a count the backend made is written, with what it counts (docs/design-spec.md D18). Fix: analysisReport.ts samplesAtFullScale');
     assert.match(report, /\| vib\.csv \| Channel 1 \(ch\) \| 1\.41  \| 0\.0 dB re 1 input unit \(uncalibrated\) \| — \| — \|/);
 });
 

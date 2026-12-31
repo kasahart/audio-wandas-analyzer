@@ -643,7 +643,7 @@ def test_recordings_at_one_time_are_each_marked_in_their_own_column_and_keep_no_
 
 def test_a_recording_of_a_lower_sample_rate_leaves_the_others_their_usual_in_its_missing_bands(tmp_path: Path) -> None:
     """Rule: a band's usual is the median of the recordings that have that band (docs/display-rules/R02.md: 推移の
-    「ふだんとの差」), so an 8 kHz recording among 32 kHz ones does not leave every recording without a difference
+    「中央値との差」), so an 8 kHz recording among 32 kHz ones does not leave every recording without a difference
     above 4 kHz. Fix: services/summary_trend.py _spread (combine_ops.median_of_present)."""
     rng = np.random.default_rng(3)
     names = [f"m_202603{day:02d}_060000.wav" for day in range(1, 8)]

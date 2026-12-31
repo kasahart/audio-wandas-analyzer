@@ -209,7 +209,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     if (process.env.AWA_TREND_SHOT) await page.locator('[data-trend]').screenshot({ path: process.env.AWA_TREND_SHOT });
     await page.mouse.move(0, 0);
 
-    // The band pictures as each recording's difference from the usual (#954): the usual said in words, the lanes
+    // The band pictures as each recording's difference from the median (#954): the median said in words, the lanes
     // coloured about 0 dB, the five timed recordings listed farthest first; and back to the levels.
     // Zoomed in a band lane first (time and frequency): the switch keeps the zoom, and every lane it names is one the
     // figure service draws (a refused request fails the end of this test).
@@ -223,7 +223,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await page.locator('[data-action="trend-bands-spread"]').click();
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && now.failure === null && now.lanes[2]?.range?.x; }, { message: 'Fix: src/webview/screens/trendFigure.ts movedView — the switch keeps the zoom and names only lanes drawn' }).toEqual(zoomed);
     const usual = page.locator('[data-trend-usual]');
-    await expect(usual, 'Rule: the screen says what the usual is (#954). Fix: src/webview/runtime/trend/trendPanel.ts usualText').toHaveText(STR.trendUsual.replace('{n}', '5'));
+    await expect(usual, 'Rule: the screen says what the median is of (#954). Fix: src/webview/runtime/trend/trendPanel.ts usualText').toHaveText(STR.trendUsual.replace('{n}', '5'));
     await expect(page.locator('[data-entry-cond-items] [data-action="trend-bands-level"]'), 'Rule: a switch pressed stays where it was pressed, not moved into the "…" menu. Fix: entryTableHtml.ts data-trend-usual stands outside the row').toBeVisible();
     await expect.poll(async () => (await seen(page)).lanes.slice(2).map(lane => (lane as unknown as { image?: { palette: string } }).image?.palette), { timeout: 30_000, message: 'Fix: src/webview/figure/figure.ts paletteOf — a Δ image is coloured about zero' }).toEqual(['signed', 'signed']);
     for (const lane of (await seen(page)).lanes.slice(2)) {
@@ -236,7 +236,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await expect(rows).toHaveCount(10);
     const distances = (await page.locator('[data-trend-far] section').first().locator('td.num').allTextContents()).map(text => Number.parseFloat(text));
     expect(distances, 'farthest first').toEqual([...distances].sort((a, b) => b - a));
-    // A row pressed (#954): its recording's column is marked down every lane, and its difference from the usual is
+    // A row pressed (#954): its recording's column is marked down every lane, and its difference from the median is
     // drawn a bar a band under the trend, the title saying what 0 is. The lanes are still zoomed: where its
     // column is outside the zoom, the zoom moves to it (as wide as it was), so the line is always seen.
     const marked = async (): Promise<number | undefined> => { const now = (await seen(page)) as Seen & { followed: { x: number; px: number } | null }; return now.waiting ? undefined : now.followed?.px; };
