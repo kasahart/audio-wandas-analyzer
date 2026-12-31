@@ -246,19 +246,26 @@ export function paintLoopRegion(
 /**
  * What is listened to, on a spectrogram lane where the loop and the band cross: one box, all that is outside it
  * dimmed (over it and under it too), and at two of its corners what it spans (`words`), where they fit in it. `box`:
- * its edges in the lane's own pixels, `ratio` of them to a CSS pixel.
+ * its edges in the lane's own pixels, `ratio` of them to a CSS pixel. `without`: everything but the band is heard: what is
+ * dimmed is the box itself and all beside it, and over and under it nothing.
  */
 export function paintListened(
-    ctx: CanvasRenderingContext2D, W: number, H: number, box: { left: number; right: number; top: number; bottom: number }, ratio: number, words: { time: string; band: string } | null,
+    ctx: CanvasRenderingContext2D, W: number, H: number, box: { left: number; right: number; top: number; bottom: number }, ratio: number, words: { time: string; band: string } | null, without = false,
 ): void {
     const left = Math.max(0, Math.min(W, box.left)), right = Math.max(left, Math.min(W, box.right));
     const top = Math.max(0, Math.min(H, box.top)), bottom = Math.max(top, Math.min(H, box.bottom));
     ctx.save();
     ctx.fillStyle = levelLoopOutside();
-    ctx.fillRect(0, 0, W, top);
-    ctx.fillRect(0, bottom, W, H - bottom);
-    ctx.fillRect(0, top, left, bottom - top);
-    ctx.fillRect(right, top, W - right, bottom - top);
+    if (without) {
+        ctx.fillRect(0, 0, left, H);
+        ctx.fillRect(right, 0, W - right, H);
+        ctx.fillRect(left, top, right - left, bottom - top);
+    } else {
+        ctx.fillRect(0, 0, W, top);
+        ctx.fillRect(0, bottom, W, H - bottom);
+        ctx.fillRect(0, top, left, bottom - top);
+        ctx.fillRect(right, top, W - right, bottom - top);
+    }
     ctx.restore();
     paintFrameOutline(ctx, box, ratio);
     if (!words) return;

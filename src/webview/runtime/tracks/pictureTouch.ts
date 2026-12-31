@@ -12,7 +12,7 @@ import type { ComparisonState } from '../../state/comparison';
 import { drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintFrameOutline, paintListened, paintLoopRegion, paintOverPlots } from '../common/canvasOverlays';
 import type { LayoutSettings } from '../common/layoutSettings';
 import type { LoopRegion, TrackId } from '../common/types';
-import { bandText } from '../playback/bandAudio';
+import { heardBandText } from '../playback/bandAudio';
 import type { ListenBandState } from '../playback/listenBand';
 import type { PlaybackController } from '../playback/playbackController';
 import type { LaneViewState } from './laneViewState';
@@ -25,7 +25,7 @@ export interface PictureTouchDeps {
     view: Pick<LaneViewState, 'cursor' | 'loop'>;
     comparison: Pick<ComparisonState, 'region' | 'setRegion'>;
     region: Pick<RegionInView, 'secondsAt' | 'normAt' | 'setLoop' | 'off' | 'show'>;
-    band: Pick<ListenBandState, 'now' | 'off'>;
+    band: Pick<ListenBandState, 'now' | 'off' | 'heard'>;
     playback: Pick<PlaybackController, 'soundsFrom' | 'stop' | 'playFrom' | 'trackId' | 'waitingTrackId'>;
     /** The track that sounds, or whose sound is being made. */
     sounding(): TrackId | null;
@@ -44,12 +44,12 @@ export function createPictureTouch(deps: PictureTouchDeps) {
     const { strings, view, comparison, region, band, playback } = deps;
     /** What the frame spans, as its corners say it: `stretch` in the seconds of the axis under it, and the band. */
     function frameWords(stretch: { start: number; end: number } | null = comparison.region()): { time: string; band: string } | null {
-        const heard = band.now();
-        return stretch && heard ? { time: secondsSpanText(stretch.start, stretch.end), band: bandText(heard) } : null;
+        const heard = band.heard() ?? band.now();
+        return stretch && heard ? { time: secondsSpanText(stretch.start, stretch.end), band: heardBandText(heard, strings.bandWithout) } : null;
     }
     /**
      * The frame on a spectrogram's lane, the same on every arrangement (R17): what is heard as one box, all outside it
-     * dimmed. A side it has not (a band with no loop is of the whole time), or one out of view, is past the plot's own edge.
+     * dimmed; where everything but the band is heard, the time outside the loop and the band's part inside it. A side it has not (a band with no loop is of the whole time), or one out of view, is past the plot's own edge.
      * A part switched off limits nothing that is heard: the frame as placed is then a dashed outline over what is.
      * `loopAlone` paints the loop where no band is heard.
      */
@@ -61,7 +61,7 @@ export function createPictureTouch(deps: PictureTouchDeps) {
         });
         const timeOff = box.left !== null && region.off(), bandOff = box.top !== null && band.off();
         const heard = { ...box, ...(timeOff ? { left: null, right: null } : {}), ...(bandOff ? { top: null, bottom: null } : {}) };
-        if (heard.top !== null && heard.bottom !== null) paintListened(ctx, width, height, edges(heard), ratio, heard.left === null ? null : words);
+        if (heard.top !== null && heard.bottom !== null) paintListened(ctx, width, height, edges(heard), ratio, heard.left === null ? null : words, band.heard()?.without === true);
         else if (heard.left !== null) loopAlone();
         if (timeOff || bandOff) paintFrameOutline(ctx, edges(box), ratio, true);
     }

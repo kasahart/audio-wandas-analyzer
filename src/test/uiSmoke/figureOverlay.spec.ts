@@ -305,12 +305,29 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await page.evaluate(message => window.postMessage(message, '*'), { ...made, type: 'band-audio-result', requestId: ask.requestId });
     await expect(button, fix).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
     await expect(page.locator('[data-stage-legend] [data-action="compare-play"][aria-pressed="true"]')).toHaveCount(1);
+    // Everything but the band: the compared recording goes on with it, the Δ and its band are as they were, and the headline's button is no longer of what sounds; pressed, it asks for the band alone.
+    const said = [await line.textContent(), await page.locator('[data-stage-figure-headline]').textContent()];
+    await page.locator('[data-action="play-band-without"]').click();
+    await expect.poll(async () => (await asks()).length, { message: fix }).toBe(2);
+    const less = (await asks())[1] as Ask & { without?: boolean };
+    expect([less.filePath, less.lowHz, less.highHz, less.without]).toEqual([ask.filePath, band.low, band.high, true]);
+    const rest = await backend!.request({ cmd: 'band-audio', filePath: less.filePath, startNorm: less.startNorm, endNorm: less.endNorm, lowHz: less.lowHz, highHz: less.highHz, without: true });
+    await page.evaluate(message => window.postMessage(message, '*'), { ...rest, type: 'band-audio-result', requestId: less.requestId });
+    await expect(button, 'Rule: docs/display-rules.md R1. Fix: listeningTo in src/webview/runtime/compare/trackStageMode.ts').toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-stage-legend] [data-action="compare-play"][aria-pressed="true"]')).toHaveCount(1);
+    expect([await line.textContent(), await page.locator('[data-stage-figure-headline]').textContent()], 'Rule: only what is heard changes, the comparison\'s numbers stay (docs/display-rules.md R1)').toEqual(said);
+    await button.click();
+    await expect.poll(async () => (await asks()).length, { message: fix }).toBe(3);
+    const alone = (await asks())[2] as Ask & { without?: boolean };
+    expect([alone.lowHz, alone.highHz, alone.without], 'Fix: lineThrough in src/webview/runtime/tracks/pressedPlay.ts').toEqual([band.low, band.high, undefined]);
+    await page.evaluate(message => window.postMessage(message, '*'), { ...made, type: 'band-audio-result', requestId: alone.requestId });
+    await expect(button, fix).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
     // Again: it stops; the band stays until its × gives the whole sound back.
     await button.click();
     await expect(button, fix).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('[data-stage-legend] [data-action="compare-play"][aria-pressed="true"]')).toHaveCount(0);
     await expect(chip).toBeVisible();
-    expect((await asks()).length, 'stopping asks for nothing').toBe(1);
+    expect((await asks()).length, 'stopping asks for nothing').toBe(3);
     // Without a mouse: Shift+Tab from the comparison's controls reaches it, the footer says what it does, Space plays the band, Enter stops it.
     await page.locator('[data-action="stage-diff"]').focus();
     await expect(async () => { await page.keyboard.press('Shift+Tab'); await expect(button).toBeFocused({ timeout: 50 }); }).toPass({ intervals: [0], timeout: 10_000 });
@@ -328,8 +345,8 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await expect(base).toBeFocused();
     await expect(page.locator('#hint-footer'), 'Rule: the footer says what the button in focus does. Fix: attachFocusHint for the base\'s button (comparisonRuntime.ts)').toHaveText(/base recording from its start through the same band/u);
     await base.click();
-    await expect.poll(async () => (await asks()).length, { message: fix }).toBe(2);
-    const second = (await asks())[1];
+    await expect.poll(async () => (await asks()).length, { message: fix }).toBe(4);
+    const second = (await asks())[3];
     expect([second.filePath, second.lowHz, second.highHz], fix).toEqual([files![0].filePath, band.low, band.high]);
     const madeOfBase = await backend!.request({ cmd: 'band-audio', filePath: second.filePath, startNorm: second.startNorm, endNorm: second.endNorm, lowHz: second.lowHz, highHz: second.highHz });
     await page.evaluate(message => window.postMessage(message, '*'), { ...madeOfBase, type: 'band-audio-result', requestId: second.requestId });
@@ -353,7 +370,7 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await button.click({ force: true });
     await expect(page.locator('#hint-footer'), 'the press says why nothing plays').toHaveText(/not over frequency/u);
     await expect(chip).toBeHidden();
-    expect((await asks()).length, 'no band: nothing more is asked').toBe(2);
+    expect((await asks()).length, 'no band: nothing more is asked').toBe(4);
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 

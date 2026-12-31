@@ -75,13 +75,36 @@ test('an Alt+drag on the cursor spectrum picks the band every ▶ plays through,
     await expect.poll(async () => (await sound()).src, goesOn).toMatch(/^blob:/);
     await expect.poll(async () => (await sound()).paused, goesOn).toBe(false);
 
+    // Everything but the band: that sound is asked for while the band's plays on, takes its place, and the cursor spectrum shades what is heard.
+    const without = page.locator('[data-action="play-band-without"]'), only = page.locator('[data-action="play-band-only"]');
+    const other = 'Rule: with a band placed, everything but it can be heard; only what is heard changes (docs/display-rules.md R1). Fix: listenWithout (runtime/playback/listenBand.ts), act (runtime/playback/bottomBar.ts).';
+    const bandClip = (await sound()).src;
+    const numbers = async (): Promise<unknown> => { const lane = laneOf(await seenFigure(page)); return [lane.range, lane.guides]; };
+    await expect.poll(async () => laneOf(await seenFigure(page)).guides.filter(guide => guide.id?.startsWith('listen:')).length, 'switched on again, the band is drawn').toBe(2);
+    const drawn = await numbers();
+    await expect(only).toHaveAttribute('aria-pressed', 'true');
+    await without.click();
+    await expect(without).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => (await posted(page)).filter(message => message.type === 'request-band-audio').length).toBe(3);
+    const lessAsk = (await posted(page)).filter(message => message.type === 'request-band-audio')[2];
+    expect([lessAsk.lowHz, lessAsk.highHz, lessAsk.without], other).toEqual([...edges, true]);
+    expect((await sound()).paused, goesOn).toBe(false);
+    expect(await answerBandAsks(page)).toBe(1);
+    await expect.poll(async () => { const now = await sound(); return now.src !== bandClip && now.src?.startsWith('blob:') && !now.paused && now.at > 0.2; }, { message: goesOn }).toBe(true);
+    await expect.poll(async () => laneOf(await seenFigure(page)).spans?.length, { message: `${other} Shade: figures/service.py.` }).toBe(2);
+    expect(await numbers(), other).toEqual(drawn);
+    await expect(page.locator(BAND)).toHaveText(words!);
+    await page.locator('[data-action="play-band-only"]').click();
+    await expect.poll(async () => laneOf(await seenFigure(page)).spans?.length).toBe(1);
+    expect(await answerBandAsks(page)).toBe(1);
+
     // Its ×: playback stops, the band goes, and the next ▶ plays the recording itself.
     await page.locator('[data-action="play-band-clear"]').click();
     await expect(page.locator(BAND)).toBeHidden();
     await expect.poll(async () => laneOf(await seenFigure(page)).guides.filter(guide => guide.id?.startsWith('listen:')).length).toBe(0);
     await page.locator('[data-action="toggle-playback"]').first().click();
     await expect.poll(() => page.evaluate(() => (document.getElementById('track-audio-0') as HTMLAudioElement).getAttribute('src'))).toBe(recording);
-    expect((await posted(page)).filter(message => message.type === 'request-band-audio').length, 'no band: nothing is asked of the backend').toBe(2);
+    expect((await posted(page)).filter(message => message.type === 'request-band-audio').length, 'no band: nothing is asked of the backend').toBe(4);
 });
 
 test('a plain drag on the cursor spectrum is its box zoom and picks no band: only a track\'s row places what is listened to with a plain drag (R13)', async ({ page }) => {

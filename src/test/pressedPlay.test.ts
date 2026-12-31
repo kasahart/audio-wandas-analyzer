@@ -7,13 +7,13 @@ type Heard = { path: string; start: number; end: number };
 /** One track, /a.wav, 2 s into the shared 10 s; /b.wav is none. */
 function mount(withTiles = true) {
     const calls: string[] = [];
-    const page = { sounds: null as string | null, heard: null as Heard | null, band: null as { low: number; high: number } | null, tableOpen: false, tiles: false, tile: null as string | null, hidden: false };
+    const page = { sounds: null as string | null, heard: null as Heard | null, band: null as { low: number; high: number; without?: boolean } | null, tableOpen: false, tiles: false, tile: null as string | null, hidden: false };
     const say = (what: string) => (id: unknown) => { calls.push(`${what} ${String(id)}`); };
     const play = createPressedPlay({
         sounds: { player: { waitingTrackId: null, playingTrackId: () => (page.sounds ? 'one' : null), toggle: say('toggle'), toggleFromStart: say('start'), listenFromStart: say('listen'), stop: say('stop') }, playingFile: () => page.sounds, globalNorm: (_index: number, seconds: number) => seconds / 10, playInstead: (id: string, at: number) => { calls.push(`instead ${id} ${at}`); } },
         tracks: { ofFile: (path: string) => (path === '/a.wav' ? { id: 'one', runtime: { hidden: page.hidden } } : undefined), indexOf: () => 0, offsets: () => new Map([['/a.wav', 2]]) },
         region: { event: () => page.heard, show: () => { calls.push('region'); }, hear: (event: Heard, at: { start: number; end: number }) => { calls.push(`hear ${at.start}-${at.end}`); } },
-        band: { heard: () => page.band, set: (band: { low: number }) => { calls.push(`band ${band.low}`); } },
+        band: { heard: () => page.band, set: (band: { low: number }, less?: boolean) => { calls.push(`band ${band.low}${less === false ? '' : ' as it was'}`); } },
         tableOpen: () => page.tableOpen, redraw: () => undefined,
         tiles: () => (withTiles ? { shown: page.tiles, playing: () => page.tile, play: say('tile'), stopSound: () => { calls.push('tile stops'); }, playPicture: say('picture') } : undefined),
     } as unknown as PressedPlayDeps);
@@ -56,7 +56,10 @@ test('a line through a band sets it, unless it plays through that band already',
     page.sounds = '/a.wav';
     page.band = { low: 100, high: 200 };
     play.lineThrough('/a.wav', { low: 100, high: 200 });
-    assert.deepEqual(calls, ['toggle one']);
+    assert.deepEqual(calls.splice(0), ['toggle one']);
+    page.band = { low: 100, high: 200, without: true };
+    play.lineThrough('/a.wav', { low: 100, high: 200 });
+    assert.deepEqual(calls, ['band 100', 'toggle one'], 'everything but the band sounds: the press asks for the band alone');
 });
 
 test('a recording of the table plays as its track, by its tile in the tiles, and by its picture where it is no track', () => {

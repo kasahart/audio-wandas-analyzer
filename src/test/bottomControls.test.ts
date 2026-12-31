@@ -10,7 +10,7 @@ const STR = getStrings('en');
 const RULE = 'Rule: play and stop, how it plays, "touch plays" and the roles are at hand in one bar over the footer, the same in every arrangement, and shown nowhere else (docs/display-rules.md R1).';
 const FIX = 'Fix: src/webview/runtime/common/bottomControls.ts';
 
-const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, through: { region: true, band: true }, event: null, bandSaid: null, at: null, earliest: 0, held: false };
+const IDLE: BottomControlsState = { shown: true, playing: false, waiting: false, loop: false, follow: false, loopRefused: null, touchPlays: true, roles: [null, null, null, null], chain: null, region: null, band: null, through: { region: true, band: true }, without: false, event: null, bandSaid: null, at: null, earliest: 0, held: false };
 
 function page(start: Partial<BottomControlsState> = {}) {
     const dom = new JSDOM('<!doctype html><body><div id="app"></div><footer id="app-footer"></footer></body>');
@@ -272,4 +272,50 @@ test('the region and the band placed each have a check: off, the chip keeps its 
     // An event sounding is heard over its own stretch: there is nothing to switch.
     p.set({ event: { from: 1, to: 2 } });
     assert.deepEqual([check('region').hidden, p.$('[data-bc="region"]').classList.contains('is-off')], [true, false]);
+});
+
+test('a time cleared and written again around a change is measured once more: what has no room then goes to Details, not to a second line nobody sees', t => {
+    const dom = new JSDOM('<!doctype html><body></body>'), { document } = dom.window;
+    // (The bar asks which element has the focus when it moves what it holds.)
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement');
+    Object.defineProperty(globalThis, 'HTMLElement', { value: dom.window.HTMLElement, configurable: true });
+    t.after(() => { if (had) Object.defineProperty(globalThis, 'HTMLElement', had); else Reflect.deleteProperty(globalThis, 'HTMLElement'); });
+    const watched = new Set<Element>(), seen = new Set<Element>();
+    let measure = (): void => undefined;
+    class Observer {
+        constructor(told: () => void) { measure = () => { if (seen.size) { seen.clear(); told(); } }; }
+        // (A browser tells of an element it did not observe yet, or of another size than last told: here no size ever
+        // changes. Observing what is observed already does nothing.)
+        observe(element: Element): void { if (!watched.has(element)) { watched.add(element); seen.add(element); } }
+        unobserve(element: Element): void { watched.delete(element); seen.delete(element); }
+        disconnect(): void { watched.clear(); seen.clear(); }
+    }
+    let state = IDLE;
+    const controls = createBottomControls({ document, strings: STR, keys: keyRouterFor(dom.window), before: null, ResizeObserver: Observer as unknown as typeof ResizeObserver, state: () => state, act: () => undefined });
+    const row = controls.element.querySelector<HTMLElement>('[data-bc-items]')!, time = controls.element.querySelector<HTMLElement>('#playback-display')!;
+    // One line, but for a time written beside "touch plays": two.
+    Object.defineProperty(row, 'scrollHeight', { get: () => (time.textContent && row.querySelector('[data-bc="touch"]') ? 60 : 28) });
+    measure();
+    state = { ...IDLE, playing: true };
+    controls.sync();
+    time.textContent = '0:01.20';
+    assert.equal(controls.inspect().lines, 2);
+    measure();
+    assert.deepEqual([controls.inspect().lines, controls.inspect().more], [1, ['touch']], `Rule: the bar is one line; what has no room waits under Details (docs/display-rules.md R1). ${FIX} sync (observes the times afresh)`);
+    controls.dispose();
+});
+
+test('beside the band placed stand its two ways of being heard, it alone or everything but it; with none placed they are not there', () => {
+    const p = page();
+    const group = p.$('.bc-chip-heard'), only = p.$('[data-action="play-band-only"]'), without = p.$('[data-action="play-band-without"]');
+    const rule = 'Rule: the band alone or everything but it is chosen in the bar, where a band is placed (docs/display-rules.md R1). Fix: src/webview/runtime/common/bottomControls.ts chipHtml / sync';
+    p.controls.sync();
+    assert.equal(group.hidden, true, rule);
+    p.set({ band: { from: 1000, to: 2000 } });
+    assert.deepEqual([group.hidden, only.getAttribute('aria-pressed'), without.getAttribute('aria-pressed')], [false, 'true', 'false'], rule);
+    p.set({ without: true });
+    assert.deepEqual([only.getAttribute('aria-pressed'), without.getAttribute('aria-pressed')], ['false', 'true'], rule);
+    without.click();
+    only.click();
+    assert.deepEqual(p.at.acts, [{ kind: 'without', on: true }, { kind: 'without', on: false }], rule);
 });

@@ -643,6 +643,8 @@ DEFINITIONS: dict[str, Schema] = {
             "endNorm": _NUMBER,
             "lowHz": _NUMBER,
             "highHz": _NUMBER,
+            # Everything but the band, in place of the band alone.
+            "without": {"type": "boolean"},
             "wavPath": {"type": "string"},
         },
     },
@@ -904,10 +906,11 @@ DEFINITIONS: dict[str, Schema] = {
             "peaks": {"type": "boolean"},
             # The band a lane's recordings are listened to through (the ▶ band): on a lines lane shaded, with a
             # guide line at each edge; on an image lane a guide line across at each edge (figures/spec.py ListenSpec).
+            # ``without``: everything but the band is what is heard, and what a lines lane shades.
             "listen": {
                 "type": "object",
                 "required": ["low", "high"],
-                "properties": {"low": _NUMBER, "high": _NUMBER},
+                "properties": {"low": _NUMBER, "high": _NUMBER, "without": {"type": "boolean"}},
             },
             # A lines lane over time: how much of the start its answers leave out (s; their calculation had not
             # settled). The axis begins there all the same, and that stretch is shaded (``spans``).

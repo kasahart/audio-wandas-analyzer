@@ -148,3 +148,21 @@ test('the region and the band are switched off and on again as they were, each a
     bar.act({ kind: 'stretch', of: 'band', ends: { from: 1000, to: 2000 } });
     assert.deepEqual(heard(), both);
 });
+
+test('the band alone or everything but it: what plays goes on from its place, the band placed stays, and A leaves the choice', () => {
+    const rule = 'Rule: with a band placed, everything but it can be heard, and only what is heard changes (docs/display-rules.md R1). Fix: src/webview/runtime/playback/bottomBar.ts act';
+    const { bar, calls, comparison, band, heard } = mount();
+    const placed = { low: 1000, high: 2000 };
+    bar.act({ kind: 'stretch', of: 'band', ends: { from: 1000, to: 2000 } });
+    assert.equal(bar.state().without, false);
+    const region = comparison.region();
+    bar.act({ kind: 'without', on: true });
+    assert.deepEqual([heard(), band(), comparison.region()], [[true, { ...placed, without: true }], placed, region], rule);
+    assert.deepEqual(calls, ['playback goes on', 'tile goes on'], rule);
+    bar.act({ kind: 'flip' });
+    assert.deepEqual([heard()[1], bar.state().without], [null, true], 'A: the sound as recorded, to compare with');
+    bar.act({ kind: 'flip' });
+    assert.deepEqual(heard()[1], { ...placed, without: true }, rule);
+    bar.act({ kind: 'without', on: false });
+    assert.deepEqual(heard()[1], placed);
+});

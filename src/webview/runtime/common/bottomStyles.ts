@@ -94,6 +94,11 @@ export function bottomStyles(): string {
         .bc-chip.is-off .bc-chip-said { text-decoration: line-through; }
         .bc-chip-said { font-family: var(--font-mono); }
         .bc-chip.is-set .bc-chip-whole, .bc-chip:not(.is-set) .bc-chip-said { display: none !important; }
+        .bc-chip-heard { display: inline-flex; }
+        .bc-chip-heard[hidden] { display: none; }
+        .bottom-controls .bc-chip-heard > button { height: 28px; margin: -1px 0; padding: 0 7px; border-width: 0 0 0 1px; border-color: var(--line); border-radius: 0; color: var(--muted); }
+        .bottom-controls .bc-chip-heard > button[aria-pressed="true"] { color: var(--text); font-weight: 700; box-shadow: var(--on-line); }
+        .bc-chip.is-off .bc-chip-heard > button[aria-pressed="true"] { color: inherit; font-weight: inherit; box-shadow: none; }
         .bottom-controls .bc-chip > .bc-chip-x { padding: 0; border-left: 1px solid var(--line); border-radius: 0 5px 5px 0; }
         .bottom-controls [hidden] { display: none; }
         .bc-more { position: relative; flex: none; }
