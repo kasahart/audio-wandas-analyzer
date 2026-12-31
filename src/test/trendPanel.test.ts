@@ -343,16 +343,16 @@ test('another folder opened during a reading, then its table\'s narrowing change
     r.trend.dispose();
 });
 
-test('the band pictures switch to each recording\'s difference from the usual: the usual is said in words beside them, and the farthest recordings are listed, farthest first (#954)', async () => {
+test('the band pictures switch to each recording\'s difference from the median: the median is said in words beside them, and the farthest recordings are listed, farthest first (#954)', async () => {
     const far = (path: string, distance: number, band: number, difference: number) => ({ path, time: `${path.slice(2, 10)} 06:00:00`, distance, band, difference, at: 0 });
     const spread = { key: 'spread-1', usualOf: 6, farthest: [far('m_20260306.wav', 12.04, 1250, 12.3), far('m_20260301.wav', 0.41, 31.5, -0.62)] };
     const image: TrendImage = { key: 'bands-1', channel: 0, bands: 3, unit: '', ref: 1, label: 'dBFS', calibrated: false, count: 6, spread };
     // What a row writes: the backend's numbers, to a tenth of a dB, the band in Hz or kHz.
     assert.deepEqual(farCells(spread.farthest[0]), ['m_20260306.wav', '20260306 06:00:00', '12.0 dB', '1.25 kHz +12.3 dB'], `${FIX}: farCells`);
     assert.deepEqual(farCells(spread.farthest[1]).slice(2), ['0.4 dB', '31.5 Hz −0.6 dB']);
-    // Rule (Taro, #954): the screen says what the usual is.
+    // Rule (Taro, #954): the screen says what the median is of.
     assert.equal(usualText(STR, [image]), 'Median: for each band, over the 6 recordings shown (of those that have the band). Red: above the median; blue: below; grey: no recording, or no level in that band.');
-    assert.equal(usualText(STR, [{ ...image, spread: { usualOf: 2, farthest: [] } }]), '', 'no differences kept, no usual to say');
+    assert.equal(usualText(STR, [{ ...image, spread: { usualOf: 2, farthest: [] } }]), '', 'no differences kept, no median to say');
     assert.match(usualText(STR, [image, { ...image, channel: 1, spread: { ...spread, usualOf: 4 } }]), /over the ch1: 6 \/ ch2: 4 recordings/u, `${FIX}: usualText names the channel of each count where they differ`);
     // The switch keeps the zoom: the same images, as their differences, are in the same places.
     assert.deepEqual(trendImages([image], 'spread').map(item => item.of), trendImages([image]).map(item => item.of), 'Fix: src/webview/screens/trendFigure.ts trendImages `of`');
@@ -382,11 +382,11 @@ test('the band pictures switch to each recording\'s difference from the usual: t
     p.trend.dispose();
 });
 
-test('pressing a recording of the list marks its column on the trend and draws its difference from usual band by band, 0 being the usual (#954)', async () => {
+test('pressing a recording of the list marks its column on the trend and draws its difference from the median band by band, 0 being the median (#954)', async () => {
     const far = (path: string, at: number, key?: string) => ({ path, time: '2026-03-06 06:00:00', distance: 12, band: 1250, difference: 12, at, ...(key ? { key } : {}) });
     const spread = { key: 'spread-1', usualKey: 'usual-1', usualOf: 6, farthest: [far('m_20260306.wav', 1772776800, 'rec-6'), far('m_20260301.wav', 1772344800, 'rec-1'), far('m_20260302.wav', 1772431200), far('old/m_20260306.wav', 1772863200)] };
     const image: TrendImage = { key: 'bands-1', channel: 0, bands: 3, unit: '', ref: 1, label: 'dBFS', calibrated: true, count: 6, spread };
-    // The bars are the figure service's Δ of the recording's kept band levels and the usual's: no number is made here.
+    // The bars are the figure service's Δ of the recording's kept band levels and the median's: no number is made here.
     const spec = trendDiffSpec(spread.farthest[0], spread, true);
     assert.deepEqual(spec?.lanes.map(lane => [lane.kind, lane.lines.map(item => [item.id, item.of])]), [['lines', [[TREND_DIFF_LINE, { delta: { compare: 'rec-6', base: ['usual-1'] } }]]]], 'Fix: src/webview/screens/trendFigure.ts trendDiffSpec');
     assert.deepEqual(spec?.keys.map(key => [key.key, key.calibrated]), [['rec-6', true], ['usual-1', true]]);
