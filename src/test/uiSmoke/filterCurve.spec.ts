@@ -161,6 +161,11 @@ test('the settings stand clear of the handles, over one spectrum and over a lane
         await openSettings(page);
         const form = (await page.locator('[data-step-form]').boundingBox())!, at = await middle(page);
         expect(form.y, 'under the row the handles move along').toBeGreaterThan(at.y + 10);
+        // (Too low a window for the settings under the row: they stand over it.)
+        await page.setViewportSize({ width: 1400, height: Math.round(at.y + form.height) });
+        await expect.poll(async () => { const low = (await page.locator('[data-step-form]').boundingBox())!, row = (await middle(page)).y; return low.y > row + 10 || low.y + low.height < row - 10; }).toBe(true);
+        await page.setViewportSize({ width: 1400, height: 900 });
+        await expect.poll(async () => (await page.locator('[data-step-form]').boundingBox())!.y > (await middle(page)).y + 10).toBe(true);
         await expect(page.locator(HANDLE), 'one handle, whatever the lanes').toHaveCount(1);
     }
 });
