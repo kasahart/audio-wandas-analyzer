@@ -14,10 +14,13 @@ import soundfile as sf
 import wandas as wd
 
 from services.analysis_engine import (
+    PART_SAMPLES,
     AnalysisEngine,
     CachedAnalysis,
     file_content_id,
     header_seconds,
+    held_or_open,
+    left_in_file,
     read_samples,
     region_subtype,
     source_dtype,
@@ -25,7 +28,6 @@ from services.analysis_engine import (
 from services.analysis_service import AnalysisService, pair_overlap, pair_stft_params
 from services.analyzer import resolve_stft_params, sample_range
 from services.backend_errors import INTERNAL_ERROR, InputError, MemoryBudgetError, UnreadableFileError, error_payload
-from services.calibration_profile import finite_source_channel_peaks
 from services.live_answers import LIVE_HELD_SECONDS, keep_live, let_go
 from transport.command_dispatch import dispatch, validate_request
 
@@ -96,8 +98,8 @@ class BrowserEngine(AnalysisEngine):
         self._passing: set[Path] = set()
 
     def load(self, source_id: str, file: Path, passing: bool = False) -> dict[str, object]:
-        """Reads the samples of ``file``, which is needed no more afterwards (the Worker's placeFile), and keeps them
-        as the source ``source_id``."""
+        """Reads ``file`` as the source ``source_id``. Its samples are kept and the file is needed no more, or, of a
+        long recording, left in it (``leftInFile``: the Worker keeps the file in place until the source is let go)."""
         size = file.stat().st_size
         if not 0 < size <= MAX_INPUT_BYTES:
             raise InputError(f"Select a non-empty file up to {_mib(MAX_INPUT_BYTES)}")
@@ -141,7 +143,11 @@ class BrowserEngine(AnalysisEngine):
             raise InputError("Invalid source identity")
         if path in self._files:
             raise InputError("Source identity is already loaded")
-        frame_bytes = length * channels * dtype.itemsize
+        whole_bytes = length * channels * dtype.itemsize
+        in_file = left_in_file(file, whole_bytes, suffix)
+        # Left in the file, they take room a part at a time only.
+        frame_bytes = 0 if in_file else whole_bytes
+        part_bytes = min(whole_bytes, PART_SAMPLES * dtype.itemsize) if in_file else frame_bytes
         tracks = [entry for at, entry in self._files.items() if at not in self._passing]
         input_bytes = sum(entry.identity[1] for entry in tracks) + size
         decoded_bytes = sum(entry.frame_nbytes for entry in self._files.values()) + frame_bytes
@@ -153,7 +159,7 @@ class BrowserEngine(AnalysisEngine):
             if not self._files:
                 raise MemoryBudgetError(self._load_budget_message())
             raise MemoryBudgetError(f"Browser session exceeds {_mib(MAX_TOTAL_DECODED_BYTES)} decoded audio budget")
-        if self.estimated_bytes(frame_bytes * LOAD_BYTES_PER_DECODED) > MAX_ESTIMATED_BYTES:
+        if self.estimated_bytes(part_bytes * LOAD_BYTES_PER_DECODED) > MAX_ESTIMATED_BYTES:
             raise MemoryBudgetError(self._load_budget_message())
         # A track opens on its spectrogram at the default STFT: a file that loads but cannot draw it would be told to
         # "lower the overlap" it never set (#1025). Refused here instead, as a file too large for the browser.
@@ -163,23 +169,26 @@ class BrowserEngine(AnalysisEngine):
             if self.estimated_bytes(drawn) > MAX_ESTIMATED_BYTES:
                 raise MemoryBudgetError(self._load_budget_message())
         if frame is None:
-            frame = wd.read(file, file_type=suffix, source_name=source_id, dtype=dtype).cache()
-        source_peaks = finite_source_channel_peaks(frame)
-        self._files[path] = CachedAnalysis(
+            frame = wd.read(file, file_type=suffix, source_name=source_id, dtype=dtype)
+        read = held_or_open(file, frame, dtype, suffix)
+        self._files[path] = cached = CachedAnalysis(
             path=path,
-            frame=frame,
+            frame=read.frame,
             identity=(next(self._loads), size),
-            frame_nbytes=int(np.prod(frame.shape)) * dtype.itemsize,
-            source_peaks=source_peaks,
+            frame_nbytes=read.nbytes,
+            source_peaks=read.peaks,
             input_id=(content_id := file_content_id(file)),
             content_id=content_id,
             declared_seconds=header_seconds(file),
             region_subtype=region_subtype(file, suffix),
         )
+        if read.in_file:
+            # A picked file does not change (the browser refuses to read one that did); it goes with its source.
+            cached.changed = lambda: self._files.get(path) is not cached
         if passing:
             self._passing.add(path)
         # POSIX on every host (the Pyodide FS is POSIX; str() of a WindowsPath would give backslashes).
-        return {"filePath": path.as_posix()}
+        return {"filePath": path.as_posix(), **({"leftInFile": True} if read.in_file else {})}
 
     def is_loaded(self, file_path: str | Path) -> bool:
         return Path(file_path) in self._files

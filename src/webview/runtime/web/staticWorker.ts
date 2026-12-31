@@ -120,9 +120,9 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
             target.postMessage({ ...command, requestId, bytes }, bytes ? [bytes] : []);
         });
     }
-    /** A load whose file the browser refused to read says so in the page's words; the Worker answers the DOMException as text, its name first. */
-    async function reading(loading: Promise<WorkerResult<'load'>>): Promise<WorkerResult<'load'>> {
-        try { return await loading; } catch (error) { throw fileReadError(error, error instanceof Error ? error.message.split(':')[0] : undefined, deps.fileChangedReason); }
+    /** A reply made of a file the browser refused to read (a load, or any answer of a long recording read from its file) says so in the page's words; the Worker answers the DOMException as text, its name first. */
+    async function reading<T>(answering: Promise<T>): Promise<T> {
+        try { return await answering; } catch (error) { throw fileReadError(error, error instanceof Error ? error.message.split(':')[0] : undefined, deps.fileChangedReason); }
     }
     async function request<K extends WorkerCommand>(
         command: WorkerRequest<K>, bytes?: ArrayBuffer, forcedRequestId?: string, cancellation?: AnalysisCancellationSignal,
@@ -143,7 +143,7 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
         }
         if (recovery) await recovery;
         if (cancellation?.isCancellationRequested) throw new Error('Recipe execution cancelled');
-        return send(command, bytes, forcedRequestId);
+        return reading(send(command, bytes, forcedRequestId));
     }
     function clear(): void {
         // Python cannot interrupt a running command, so work still in flight is cancelled by restarting the Worker.
@@ -158,7 +158,7 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
     return {
         start: () => { worker = startWorker(); },
         request,
-        load: (sourceId, file, passing) => reading(request({ cmd: 'load', sourceId, file, ...(passing ? { passing } : {}) })),
+        load: (sourceId, file, passing) => request({ cmd: 'load', sourceId, file, ...(passing ? { passing } : {}) }),
         reset,
         clear,
         isWaiting: requestId => pending.has(requestId) || recovery !== undefined,

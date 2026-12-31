@@ -19,7 +19,7 @@ from typing import Any
 
 import numpy as np
 
-from figures.levels import FLOOR_DB, SILENT_DB
+from figures.levels import FLOOR_DB, SAMPLE_BLOCK, SILENT_DB
 
 
 @dataclass(frozen=True, eq=False)
@@ -518,12 +518,36 @@ def band_extremes(samples: np.ndarray, buckets: int) -> tuple[np.ndarray, np.nda
     return lowest, highest
 
 
+def _extremes_of_blocks(values: Any, first: int, after: int, buckets: int) -> np.ndarray:
+    """The places of each bucket's lowest and highest sample among ``values[first:after]``, the buckets cut where a
+    block begins (``SAMPLE_BLOCK``), the same for samples in memory and for those left in their file
+    (services/file_samples.py), so a waveform is drawn alike wherever its samples are. The samples before the
+    first whole block and after the last are a bucket each."""
+    low, high = -(-first // SAMPLE_BLOCK), after // SAMPLE_BLOCK
+    outline = getattr(values, "outline", None)
+    if outline is not None:
+        blocks = outline[low:high]
+        lowest, highest = blocks["lowest"], blocks["highest"]
+        lowest_at, highest_at = blocks["lowest_at"].astype(np.int64), blocks["highest_at"].astype(np.int64)
+    else:
+        samples = np.asarray(values[low * SAMPLE_BLOCK : high * SAMPLE_BLOCK])
+        lowest_at, highest_at = band_extremes(samples, high - low)
+        lowest, highest = samples[lowest_at], samples[highest_at]
+        lowest_at, highest_at = lowest_at % SAMPLE_BLOCK, highest_at % SAMPLE_BLOCK
+    down, up = band_extremes(lowest, buckets)[0], band_extremes(highest, buckets)[1]
+    found = [(low + down) * SAMPLE_BLOCK + lowest_at[down], (low + up) * SAMPLE_BLOCK + highest_at[up]]
+    for begin, end in ((first, low * SAMPLE_BLOCK), (high * SAMPLE_BLOCK, after)):
+        if end > begin:
+            found += [begin + places for places in band_extremes(np.asarray(values[begin:end]), 1)]
+    return np.unique(np.concatenate(found))
+
+
 def drawn_band(start: float, rate: float, values: np.ndarray, x_range: tuple[float, float], width: float) -> Drawn:
     """The points of a time signal (sample n at ``start + n * (1 / rate)``) to draw across ``x_range`` in a frame
     ``width`` CSS px wide (計算ウ): of the samples inside the range (both ends in), ``BAND_BUCKETS_PER_PX`` buckets a
     pixel, each its lowest and its highest sample at that sample's own time; fewer samples than two per bucket are
-    all kept. The sample outside each end is kept too (the line reaches the frame's edges), as ``drawn_line`` keeps
-    it."""
+    all kept, and long buckets are cut at blocks (``SAMPLE_BLOCK``). The sample outside each end is kept too (the
+    line reaches the frame's edges), as ``drawn_line`` keeps it."""
     n = int(len(values))
     step = 1.0 / rate if rate > 0 else 0.0
     if not n or step <= 0:
@@ -534,10 +558,13 @@ def drawn_band(start: float, rate: float, values: np.ndarray, x_range: tuple[flo
     if after - first <= 2 * buckets:
         picked = np.arange(first, after)
     else:
-        lowest_at, highest_at = band_extremes(np.asarray(values)[first:after], buckets)
-        picked = first + np.union1d(lowest_at, highest_at)
+        if (after - first) // buckets > 2 * SAMPLE_BLOCK:
+            picked = _extremes_of_blocks(values, first, after, buckets)
+        else:
+            lowest_at, highest_at = band_extremes(np.asarray(values[first:after]), buckets)
+            picked = first + np.union1d(lowest_at, highest_at)
     picked = np.union1d(picked, [index for index in (first - 1, after) if 0 <= index < n]).astype(np.int64)
-    return Drawn(start + picked * step, np.asarray(values)[picked].astype(np.float64))
+    return Drawn(start + picked * step, np.asarray(values[picked]).astype(np.float64))
 
 
 # --- A bins lane (a distribution): its placement (配置). Nothing is thinned: bars are counts, a row is one point ------

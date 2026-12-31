@@ -64,7 +64,8 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
 - Python の `command_dispatch.py` は検証と service 呼出しだけを持つ。
   `backend_server.py` は native 起動・heartbeat・NDJSON、`browser_service.py` は
   virtual source と Web 上限を担当する。Web の Worker は選んだファイルを複製せず、`browser/audio.worker.js` の
-  `placeFile` が Python のファイルとして見せて、wandas が読む所だけをブラウザーから取り出す。Web 配布物には native transport を含めない。
+  `placeFile` が Python のファイルとして見せて、wandas が読む所だけをブラウザーから取り出す（長い録音のファイルは、
+  閉じるまで見せたままにする）。Web 配布物には native transport を含めない。
 
 - Recipe は wandas の `RecipePlan` JSON（`*.recipe.json`）。比較台の手順バーのレシピメニュー（▾）の最後の項目「レシピを開く…」は Webview 内で
   ファイルを読み、`src/shared/recipe/recipeOpen.ts` が手順バーの一本の手順にする（入力 1 つはそのまま、
@@ -251,6 +252,11 @@ flowchart LR
 責務:
 
 - `AnalysisEngine`: `wandas.read()` で読み込んだ frame と設定別 STFT をメモリ上限付き LRU キャッシュに保持する。ファイル更新時はキャッシュを無効化する
+  - サンプルが 32 MiB を超える WAV・RF64・W64・AIFF・FLAC は、サンプルをメモリに持たず、ファイルを開いた frame だけを持つ（`left_in_file`）。
+    Tracks の行の波形は 256 サンプルごとの最小・最大の輪郭だけを持ち（`services/file_samples.py`）、描く・読む・鳴らす・書き出すときに、
+    その範囲を wandas がファイルから読む。読んだ値はいつもサンプルそのもので、輪郭から推定しない。1 つの答えの途中でファイルが
+    書き換わったら、一度だけ読み直す（`services/steady_read.py`）
+  - 短い録音と、範囲だけを速く読めない形式（CSV、MP3、OGG、Opus、AU、CAF、WDF）は、全体をメモリに持つ
 - `AnalysisService`: 初期要約、Tracks の行・カーソルスペクトル・ペアの図の答えの取り置き、領域のピーク、WAV 区間書き出し、Recipe を処理する
 
 ### 7. ComparisonPanel

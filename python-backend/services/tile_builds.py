@@ -23,6 +23,7 @@ from functools import partial
 from typing import TYPE_CHECKING, TypedDict
 
 from services.backend_errors import InputError
+from services.steady_read import steady
 from services.tile_store import TileStore, asked_of, source_of
 from services.tracks_answers import XScale
 from services.worker_processes import run_each
@@ -121,14 +122,15 @@ def _make_task(item: TileItem, scale: XScale, stft_options: Mapping[str, object]
     if not isinstance(_WORKER, AnalysisService):
         _WORKER = AnalysisService(AnalysisEngine(WORKER_CACHE_BYTES))
     try:
-        _WORKER.tile_answers(
-            item["filePath"],
-            channel=int(item["channel"]),
-            scale=scale,
-            stft_options=stft_options,
-            calibration_profile=item.get("calibrationProfile"),
-            store_path=store_path,
-        )
+        with steady():
+            _WORKER.tile_answers(
+                item["filePath"],
+                channel=int(item["channel"]),
+                scale=scale,
+                stft_options=stft_options,
+                calibration_profile=item.get("calibrationProfile"),
+                store_path=store_path,
+            )
         # Made is not enough: the screen's path only tries to keep a picture, so look that it is in the file now.
         return _kept(store_path, item, scale, stft_options)
     except Exception:  # noqa: BLE001 - a recording that cannot be made into a tile is counted, not a failed making

@@ -108,6 +108,8 @@ Audio is analyzed on your device and is not uploaded. Display settings are remem
 | WAV export | Uncalibrated audio, 16-bit PCM of a file of 16 bits or less, else 32-bit float; up to 64 MiB in total |
 <!-- browser-limits:end -->
 
+A long WAV, RF64, W64, AIFF or FLAC (samples over 32 MiB in memory: about 90 seconds of 48 kHz stereo) stays in its file: only an outline of its waveform is kept in memory, and what you zoom into, read or play is read from the file, with the same values. CSV, MP3, OGG, Opus, AU, CAF and `.wdf` cannot be read a part at a time and are kept in memory whole, so prefer WAV or FLAC for long recordings.
+
 Use a desktop browser for the full set of mouse controls. Exported notebooks refer to the audio by file name, so place copies of the audio beside the notebook.
 
 ## Links

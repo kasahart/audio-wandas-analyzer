@@ -28,7 +28,14 @@ from services.analyzer import (
     stft_signature,
     zoom_window_spectrogram,
 )
-from services.backend_errors import AnalysisSettingsError, InputError, MemoryBudgetError, StaleSourceError
+from services.backend_errors import (
+    AnalysisSettingsError,
+    ChangedWhileReadError,
+    InputError,
+    MemoryBudgetError,
+    StaleSourceError,
+)
+from services.file_samples import FileSamples, OutlineMaker, RecordingFile
 from services.timeline import at_base_sample, common_span, sample_time
 
 if TYPE_CHECKING:
@@ -265,6 +272,20 @@ def band_window_starts(n_samples: int, window_size: int) -> list[int]:
     if len(starts) <= BAND_EXTENT_MAX_WINDOWS:
         return starts
     return sorted({round(float(at)) for at in np.linspace(0, last, BAND_EXTENT_MAX_WINDOWS)})
+
+
+def _recording_file(cached: CachedAnalysis, frame: wd.ChannelFrame) -> RecordingFile:
+    """The samples of ``frame`` (a recording left in its file, calibrated) as a waveform reads them, a stretch at a
+    time; refused once the file is another."""
+    changed, name, channels = cached.changed or (lambda: False), cached.path.name, int(frame.n_channels)
+
+    def read(first: int, after: int) -> np.ndarray:
+        samples = channels_first(frame[:, first:after].data, channels, after - first)
+        if changed():
+            raise ChangedWhileReadError(f"{name} changed on disk since it was analysed; analyse it again")
+        return samples
+
+    return RecordingFile(read, int(frame.n_samples), changed)
 
 
 def _analysis_revision(value: object) -> int:
@@ -762,6 +783,7 @@ class AnalysisService:
             kept,
             level_extent,
             level_extent_on_log_axis,
+            signal_kept,
             track_image_extent_key,
             track_image_key,
             track_signal_extent_key,
@@ -788,25 +810,35 @@ class AnalysisService:
             track_signal_extent_key(cached.input_id, resolved.signature, index) for index in range(channel_count)
         ]
         extents_lacking = not all(extent_kept(key) for key in signal_extent_keys)
-        if extents_lacking or (not extents and not all(kept(key) for key in signal_keys)):
-            lacking = [] if extents else [index for index, key in enumerate(signal_keys) if not kept(key)]
+        lacking = [] if extents else [index for index, key in enumerate(signal_keys) if not signal_kept(key)]
+        if extents_lacking or lacking:
             # An array for each channel, so the store can let one go without the others.
             signals: dict[int, np.ndarray] = {}
+            # (A long recording's samples stay in its file: an outline of each channel's is kept.)
+            outlines: dict[int, OutlineMaker] = {}
             bounds: list[list[float]] = [[] for _ in range(channel_count)]
             for part_first, part in sample_parts(frame):
                 for index, samples in enumerate(part):
                     if samples.size:
                         bounds[index] += [float(np.fmin.reduce(samples)), float(np.fmax.reduce(samples))]
-                    if index in lacking:
+                    if index in lacking and cached.changed is not None:
+                        if index not in outlines:
+                            outlines[index] = OutlineMaker(count, part.dtype)
+                        outlines[index].add(samples)
+                    elif index in lacking:
                         if index not in signals:
                             signals[index] = np.empty(count, dtype=part.dtype)
                         signals[index][part_first : part_first + samples.size] = samples
             for index in range(channel_count):
                 extent = np.array(bounds[index])
                 keep_track_signal_extent(signal_extent_keys[index], extent, identities[index], units[index])
-            for index, signal in signals.items():
+            values: dict[int, np.ndarray | FileSamples] = {**signals}
+            if outlines:
+                recording = _recording_file(cached, frame)
+                values = {index: FileSamples(recording, index, made.done()) for index, made in outlines.items()}
+            for index, signal in values.items():
                 keep_track_signal(signal_keys[index], rate, signal, identities[index], units[index])
-            del signals
+            del signals, values
 
         image_keys: list[str] = []
         image_extent_keys: list[str] = []
@@ -990,7 +1022,7 @@ class AnalysisService:
                 "level": {"unit": unit, "ref": ref, "label": label},
                 "unit": units[index],
             }
-            if not extents and kept(signal_keys[index]):
+            if not extents and signal_kept(signal_keys[index]):
                 channel["signal"] = signal_keys[index]
             if not extents and image_keys and kept(image_keys[index]):
                 channel["image"] = image_keys[index]

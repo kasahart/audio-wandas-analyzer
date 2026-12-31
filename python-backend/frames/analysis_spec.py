@@ -19,3 +19,7 @@ MIN_LEVEL_DB = -300.0
 # A level (or a gain) in dB at or below this is silence: no value to draw, to read or to put in a range
 # (docs/display-rules.md R2, R7, R9). The figure service reads it through figures/levels.py.
 SILENT_DB = -250.0
+# Samples of a block, counted from a recording's first: what the outline of a recording left in its file is made of
+# (services/file_samples.py), and where a waveform's long buckets are cut, wherever its samples are
+# (figures/thinning.py).
+SAMPLE_BLOCK = 256
