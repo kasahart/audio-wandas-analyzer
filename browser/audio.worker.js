@@ -5,6 +5,8 @@ const RUNTIME_CACHE = 'awa-runtime';
 // libsndfile asks for 8 KiB at a time, and a read of a picked file costs far more than one of a disk.
 const READ_AHEAD_BYTES = 4 * 1024 * 1024;
 const PICKED = '/picked';
+// The page replaces a Worker with 1 GiB unused (staticWorker.ts RENEW_UNUSED_BYTES), so a smaller memory is not told.
+const TOLD_HEAP_BYTES = 1024 * 1024 * 1024;
 let picks = 0;
 /** The files of the sources whose samples are left in them (load_source's `leftInFile`), by the source's path. */
 const placedFiles = new Map();
@@ -138,6 +140,15 @@ initialization.then(() => {
     try { lacks = JSON.parse(pyodide.runPython('import json; from services import optional_packages; json.dumps(optional_packages.lacking())')); } catch { /* an older cached runtime: nothing reported */ }
     self.postMessage({ ready: true, lacks });
 }, () => self.postMessage({ ready: false }));
+/** After a command that left Python's memory large: how large, and what of it is in use (staticWorker.ts renew). WebAssembly memory only grows. */
+function tellMemory() {
+    const heapBytes = pyodide?._module.HEAPU8.length ?? 0;
+    if (heapBytes < TOLD_HEAP_BYTES) return;
+    try {
+        const usedBytes = pyodide.runPython('import gc; gc.collect(); from services.free_memory import wasm_used_bytes; wasm_used_bytes()');
+        self.postMessage({ memory: { heapBytes, usedBytes } });
+    } catch { /* A Python that cannot say is kept. */ }
+}
 self.onmessage = ({ data }) => {
     queue = queue.then(async () => {
         try {
@@ -195,6 +206,8 @@ self.onmessage = ({ data }) => {
             }
         } catch (error) {
             self.postMessage({ requestId: data.requestId, error: { code: 'internal-error', kind: 'analysis-failed', message: String(error).slice(-1200) } });
+        } finally {
+            tellMemory();
         }
     });
 };

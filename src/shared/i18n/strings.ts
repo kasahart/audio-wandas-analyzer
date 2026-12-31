@@ -78,6 +78,7 @@ export interface UiStrings {
     browserAboutRecording: string;
     browserPreparing: string;
     browserInputTooLarge: string;
+    browserCsvTooLarge: string;
     browserAggregateLimit: string;
     browserReady: string;
     browserWorkerFailed: string;
@@ -1676,8 +1677,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         emptyAdd: 'Choose recordings',
         browserAbout: 'ⓘ About the browser version',
         browserAboutPrivacy: 'Audio is processed in this browser and never uploaded.',
-        browserAboutFileLimits: 'Each file: up to 192 MiB.',
-        browserAboutSessionLimits: 'Comparison: up to 8 tracks, 384 MiB of input and about 17 min of 48 kHz stereo in total.',
+        browserAboutFileLimits: 'Each file: up to 2 GiB (CSV: 48 MiB).',
+        browserAboutSessionLimits: 'Comparison: up to 8 tracks. A step over a whole recording, such as a filter: about 20 min of 48 kHz stereo; choose a region of a longer one.',
         browserAboutRecipes: 'Bundled recipes run on the loaded tracks.',
         browserAboutUnsupported: 'Not available here: WDF, the trend view, vscode.dev.',
         btnRecord: '● Record',
@@ -1728,7 +1729,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingLiveName: 'Recording ch {channel}',
         browserAboutRecording: 'Recording: from a microphone the browser allows, with echo removal, noise removal and automatic gain off, at the device\'s sample rate, as 32-bit float WAV.',
         browserInputTooLarge: 'Each file must be {mib} MiB or smaller.',
-        browserAggregateLimit: 'Browser session limit: up to {count} files / {mib} MiB total input. Remove a track first.',
+        browserCsvTooLarge: 'Each CSV file must be {mib} MiB or smaller.',
+        browserAggregateLimit: 'Browser session limit: up to {count} files. Remove a track first.',
         browserPreparing: 'Preparing local Python Worker / adding files…',
         browserReady: 'waveform ready. {count} tracks; add more files to compare. No automatic playback.',
         browserWorkerFailed: 'Audio Worker failed; select the files again.',
@@ -3136,8 +3138,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         emptyAdd: '録音を選ぶ',
         browserAbout: 'ⓘ ブラウザー版について',
         browserAboutPrivacy: '音声はこのブラウザー内で処理され、外部には送信されません。',
-        browserAboutFileLimits: '1ファイル: 192 MiBまで',
-        browserAboutSessionLimits: '比較: 最大8トラック・入力合計384 MiB・48 kHzステレオで合計約17分まで',
+        browserAboutFileLimits: '1ファイル: 2 GiBまで（CSVは48 MiBまで）',
+        browserAboutSessionLimits: '比較: 最大8トラック。フィルタなど録音全体にかける手順は、48 kHzステレオで約20分まで（より長い録音は区間を選ぶ）',
         browserAboutRecipes: '同梱レシピは読み込んだトラックに対して実行できます。',
         browserAboutUnsupported: '未対応: WDF・推移・vscode.dev',
         btnRecord: '● 録音',
@@ -3188,7 +3190,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingLiveName: '録音 ch {channel}',
         browserAboutRecording: '録音: ブラウザーが許可したマイクから、エコー除去・雑音除去・自動音量を切り、装置のサンプリング周波数のまま、32 ビット浮動小数の WAV で録ります。',
         browserInputTooLarge: '1ファイル{mib} MiB以下を選択してください。',
-        browserAggregateLimit: 'ブラウザー上限はファイル{count}件・入力合計{mib} MiBです。先にトラックを外してください。',
+        browserCsvTooLarge: 'CSVは1ファイル{mib} MiB以下を選択してください。',
+        browserAggregateLimit: 'ブラウザーで比べられるのは{count}件までです。先にトラックを外してください。',
         browserPreparing: 'ローカルPython Workerを準備・ファイルを追加しています…',
         browserReady: '波形の準備完了。{count}トラック。ファイルを追加して比較できます。自動再生は行いません。',
         browserWorkerFailed: '音声Workerで障害が発生しました。ファイルを選択し直してください。',

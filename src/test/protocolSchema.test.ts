@@ -101,7 +101,7 @@ test('error payloads, notifications and Worker limits come from the schema', () 
     assert.deepEqual(parseBackendNotification({ type: 'ready' }), { type: 'ready' });
     assert.deepEqual(parseBackendNotification({ type: 'started', requestId: 'r1' }), { type: 'started', requestId: 'r1' });
     assert.equal(parseBackendNotification({ type: 'started' }), null);
-    const limits = { maxInputBytes: 1, maxSources: 1, maxTotalInputBytes: 1, maxExportBytes: 1 };
+    const limits = { maxInputBytes: 1, maxCsvBytes: 1, maxRecordingBytes: 1, maxSources: 1, maxExportBytes: 1 };
     assert.equal(schemaViolation('BrowserLimits', limits), null);
     assert.equal(schemaViolation('BrowserLimits', { ...limits, maxSources: 0 }), 'maxSources');
     assert.equal(schemaViolation('BrowserLimits', { ...limits, maxExportBytes: 2 ** 53 }), 'maxExportBytes');

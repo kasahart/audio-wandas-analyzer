@@ -2,7 +2,7 @@ import type { AnalysisCancellationSignal } from '../../../shared/analysis/analys
 import type { SessionRequests } from '../../../shared/analysis/analysisSession';
 import { BackendProtocolError, PendingBackendRequests, rejectPendingRequests, settleBackendRequest } from '../../../shared/protocol/backendProtocol';
 import { fileReadError } from './staticSources';
-import { parseWorkerMessage, parseWorkerResult, type WorkerCommand, type WorkerRequest, type WorkerResult } from './workerProtocol';
+import { parseWorkerMessage, parseWorkerResult, type WorkerCommand, type WorkerMessage, type WorkerRequest, type WorkerResult } from './workerProtocol';
 
 export type PythonState = 'starting' | 'ready' | 'failed' | 'stopped';
 
@@ -50,6 +50,10 @@ export interface WorkerConnection {
 }
 
 const WORKER_URL = './audio.worker.js';
+/** Memory Python holds without use (WebAssembly memory only grows) for which a new Worker is worth its start. */
+export const RENEW_UNUSED_BYTES = 1024 * 1024 * 1024;
+/** How long nothing is asked before the Worker is replaced for its memory. */
+export const RENEW_IDLE_MS = 5000;
 const cancelled = (): Error => new Error('Analysis cancelled');
 
 export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConnectionDeps<S>): WorkerConnection {
@@ -58,9 +62,51 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
     let recovery: Promise<void> | undefined;
     let bootFailed = false;
     const pending = new PendingBackendRequests<unknown, WorkerCommand>('browser-');
+    /** The Worker being made ready to take over, and the wait before it is. */
+    let fresh: Worker | undefined, renewal: ReturnType<typeof setTimeout> | undefined;
+
+    function keepWorker(): void {
+        clearTimeout(renewal); renewal = undefined;
+        fresh?.terminate(); fresh = undefined;
+    }
+    /**
+     * Gives back the memory Python holds without use: a new Worker boots and reads the open sources beside the one in
+     * use, and takes over once it has them all. Anything asked meanwhile, and any failure, keeps the one in use. An
+     * answer's key and a source's version are of the file's content, so what the page shows stands; an answer the
+     * new Worker has not made yet is asked again, as one let go for its room is.
+     */
+    async function renew(): Promise<void> {
+        const inUse = worker, next = new Worker(WORKER_URL, { type: 'module' }), generation = sourceGeneration.current;
+        fresh = next;
+        const open = [...sources.values()];
+        /** What `next` answers to the message `ask` posts (or, with none, its boot report). */
+        const heard = (accept: (message: WorkerMessage) => boolean, ask?: () => void): Promise<void> => new Promise((resolve, reject) => {
+            next.onmessage = (event: MessageEvent<unknown>): void => {
+                const message = parseWorkerMessage(event.data);
+                if (!message || message.kind === 'memory') return;
+                if (accept(message)) resolve(); else reject(new Error('The new Worker is not used'));
+            };
+            next.onerror = (): void => reject(new Error('The new Worker is not used'));
+            ask?.();
+        });
+        try {
+            await heard(message => message.kind === 'ready' && message.ready);
+            for (const { sourceId, file, path } of open) {
+                if (fresh !== next) return;
+                await heard(message => message.kind === 'reply' && message.error === undefined && (message.result as { filePath?: string }).filePath === path,
+                    () => next.postMessage({ cmd: 'load', requestId: 'renew', sourceId, file }));
+            }
+            if (fresh !== next || worker !== inUse || pending.size || recovery || !sourceGeneration.isCurrent(generation)
+                || sources.size !== open.length || !open.every(source => sources.owns(source.path, source))) return;
+            inUse?.terminate();
+            worker = next; fresh = undefined;
+            attachWorker(next);
+        } catch { /* The Worker in use stays. */ } finally { if (worker !== next) { next.terminate(); if (fresh === next) fresh = undefined; } }
+    }
 
     function reset(reason: Error): void {
         deps.cancelReanalysis();
+        keepWorker();
         worker?.terminate(); worker = undefined;
         deps.showState('stopped');
         recovery = undefined;
@@ -83,6 +129,12 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
                 bootFailed = !message.ready;
                 if (message.lacks) deps.reportLacks(message.lacks);
                 deps.showState(message.ready ? 'ready' : 'failed');
+                return;
+            }
+            if (message.kind === 'memory') {
+                clearTimeout(renewal);
+                renewal = message.heapBytes - message.usedBytes < RENEW_UNUSED_BYTES ? undefined
+                    : setTimeout(() => { renewal = undefined; if (!pending.size && !recovery && worker === activeWorker) void renew(); }, RENEW_IDLE_MS);
                 return;
             }
             // A Worker reply is `{requestId, result}` or `{requestId, error}`; `result` holds no envelope keys.
@@ -114,6 +166,7 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
             if (!startsAWorker(command.cmd)) throw new Error('No selected source; choose the file again.');
             worker = startWorker();
         }
+        keepWorker();
         const target = worker;
         const requestId = forcedRequestId ?? pending.nextId();
         return pending.dispatch(command.cmd, requestId, response => parseWorkerResult(command.cmd, response), () => {

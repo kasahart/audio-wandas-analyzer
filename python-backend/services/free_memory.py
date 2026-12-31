@@ -3,9 +3,27 @@
 from __future__ import annotations
 
 import ctypes
+import gc
 import os
 import sys
 from pathlib import Path
+
+#: The browser version's Python has a memory of its own (WebAssembly): 4 GiB at the very most, less what lies unused
+#: between the parts in use. What it may use of it: a high-pass over 20 min of 48 kHz stereo, repeated, made the memory
+#: 1.5 times as large as what was in use (issue #1473), which leaves this just inside the 4 GiB.
+WASM_USE_BYTES = 2560 * 1024 * 1024
+
+#: Whether memory is always asked for, however small a computation is: there is little of it.
+MEMORY_IS_SHORT = sys.platform == "emscripten"
+
+
+def has_room(needed: int) -> bool:
+    """Whether ``needed`` bytes are free, once what Python holds without use is given back if they are not."""
+    free = free_memory_bytes()
+    if free is not None and needed > free:
+        gc.collect()
+        free = free_memory_bytes()
+    return free is None or needed <= free
 
 
 def _linux(meminfo: str) -> int | None:
@@ -70,12 +88,30 @@ def _windows() -> int | None:
     return int(status.ullAvailPageFile) if kernel.GlobalMemoryStatusEx(ctypes.byref(status)) else None
 
 
+class _Mallinfo(ctypes.Structure):
+    """``mallinfo`` of the C library: ``uordblks`` is what is in use."""
+
+    _fields_ = [
+        (name, ctypes.c_size_t)
+        for name in ("arena", "ordblks", "smblks", "hblks", "hblkhd", "usmblks", "fsmblks", "uordblks", "fordblks")
+    ] + [("keepcost", ctypes.c_size_t)]
+
+
+def wasm_used_bytes() -> int:
+    """What of the browser's Python memory is in use now."""
+    mallinfo = ctypes.CDLL(None).mallinfo
+    mallinfo.restype = _Mallinfo
+    return int(mallinfo().uordblks)
+
+
 def free_memory_bytes() -> int | None:
     """The memory still free, with the swap space (a process that uses it is slow, not ended); None where the system
     does not say. macOS makes swap space as it goes and does not say how much is left: all the memory it has."""
     try:
         if sys.platform == "win32":
             return _windows()
+        if sys.platform == "emscripten":
+            return max(0, WASM_USE_BYTES - wasm_used_bytes())
         if sys.platform == "linux":
             free = _linux(Path("/proc/meminfo").read_text(encoding="ascii"))
             left = _left_of_groups(Path("/sys/fs/cgroup"), _membership())

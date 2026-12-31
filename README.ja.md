@@ -102,9 +102,10 @@ pip install "wandas[psychoacoustic,effects]>=0.18.0,<0.19.0" "numpy>=2.0.2" "sci
 | 制限 | ブラウザー版 |
 | --- | --- |
 | 形式 | WAV、FLAC、OGG、OGA、Opus、MP3、AIFF、AU、SND、CAF、W64、RF64、CSV |
-| 1 ファイル | 192 MiB まで（動作を確かめたのはモノラルとステレオ） |
+| 1 ファイル | WAV・RF64・W64・AIFF・FLAC は 2 GiB まで、CSV は 48 MiB まで。ほかの形式は全体を読むので、メモリに入る長さまで（48 kHz ステレオで約 30 分） |
+| フィルタなど、録音全体にかける手順 | 48 kHz ステレオで約 20 分まで。より長い録音は区間を選ぶ |
 | サンプリング周波数 | 1–96 kHz |
-| 比較 | 最大 8 トラック、入力ファイルの合計 384 MiB・48 kHz ステレオで合計約 17 分まで |
+| 比較 | 最大 8 トラック |
 | WAV 出力 | 校正を適用しない音声（16 bit のファイルは 16 bit PCM、ほかは 32 bit float）、合計 64 MiB まで |
 <!-- browser-limits:end -->
 

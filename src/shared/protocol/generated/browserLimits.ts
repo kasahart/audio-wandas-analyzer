@@ -4,11 +4,12 @@ import type { BrowserLimits } from './backendProtocolSchema';
 
 /** The browser session limits, known to the page before Python starts (the Worker enforces the same constants). */
 export const BROWSER_LIMITS: BrowserLimits = {
-    maxInputBytes: 201326592,
+    maxInputBytes: 2147483648,
+    maxCsvBytes: 50331648,
+    maxRecordingBytes: 201326592,
     maxChannels: 8,
     minSampleRateHz: 1000,
     maxSampleRateHz: 96000,
     maxSources: 8,
-    maxTotalInputBytes: 402653184,
     maxExportBytes: 67108864,
 };

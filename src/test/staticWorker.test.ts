@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { SessionRequests } from '../shared/analysis/analysisSession';
-import { createWorkerConnection, type PythonState, type WorkerSource } from '../webview/runtime/web/staticWorker';
+import { createWorkerConnection, RENEW_IDLE_MS, RENEW_UNUSED_BYTES, type PythonState, type WorkerSource } from '../webview/runtime/web/staticWorker';
 
 const LIVE = { fromSeconds: 0, toSeconds: 1, windowSeconds: 10, channels: [] };
 /** A command that needs no selected file (the recording strip's), so it reaches a Worker with nothing loaded. */
@@ -174,3 +174,56 @@ test('a crashed Worker is reset, its requests reject and the host is told; an ol
     FakeWorker.answer = defaultAnswer;
 });
 
+
+const RENEWAL = 'Rule: a Worker is replaced for its unused memory with nothing lost (docs/architecture.md). Fix: staticWorker.ts renew';
+/** A connection with a.wav and b.wav open whose Worker said how large its memory is, and the wait before a renewal over. */
+async function grown(t: TestContext, unusedBytes: number) {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    FakeWorker.answer = defaultAnswer;
+    const made = connection([source('a.wav'), source('b.wav')]);
+    made.audio.start();
+    const [old] = FakeWorker.all;
+    old.send({ ready: true });
+    await made.audio.request(live);
+    old.send({ memory: { heapBytes: unusedBytes + 300, usedBytes: 300 } });
+    t.mock.timers.tick(RENEW_IDLE_MS - 1);
+    assert.equal(FakeWorker.all.length, 1, 'not before the page has been still for a while');
+    t.mock.timers.tick(1);
+    return { ...made, old, fresh: FakeWorker.all.at(1) };
+}
+
+test('a Worker that holds much memory without use is replaced once another has every open file', async t => {
+    const { audio, old, fresh, states, events } = await grown(t, RENEW_UNUSED_BYTES);
+    assert.ok(fresh, RENEWAL);
+    fresh.send({ ready: true, lacks: [] });
+    assert.equal(old.terminated, false, `the one in use answers until the other is ready. ${RENEWAL}`);
+    await flush();
+    assert.deepEqual(fresh.commands.map(command => `${String(command.cmd)}:${String(command.sourceId)}`), ['load:a.wav', 'load:b.wav']);
+    assert.deepEqual([old.terminated, fresh.terminated], [true, false], RENEWAL);
+    assert.deepEqual(await audio.request({ cmd: 'unload', filePath: '/sources/a.wav' }), {});
+    assert.equal(fresh.commands.at(-1)?.cmd, 'unload', 'the new Worker is asked from now on');
+    assert.deepEqual([states.map(([state]) => state), events], [['starting', 'ready'], []], `nothing of it is shown. ${RENEWAL}`);
+});
+
+test('anything asked meanwhile, a file that cannot be read again and a failed boot keep the Worker in use', async t => {
+    const asked = await grown(t, RENEW_UNUSED_BYTES);
+    await asked.audio.request(live);
+    assert.deepEqual([asked.old.terminated, asked.fresh?.terminated], [false, true], RENEWAL);
+    t.mock.timers.reset();
+    const unreadable = await grown(t, RENEW_UNUSED_BYTES);
+    FakeWorker.answer = command => (command.sourceId === 'b.wav' ? { error: { code: 'input-error', kind: 'invalid-input', message: 'NotReadableError: changed' } } : defaultAnswer(command, unreadable.old));
+    unreadable.fresh?.send({ ready: true });
+    await flush();
+    assert.deepEqual([unreadable.old.terminated, unreadable.fresh?.terminated], [false, true], RENEWAL);
+    t.mock.timers.reset();
+    const failed = await grown(t, RENEW_UNUSED_BYTES);
+    failed.fresh?.send({ ready: false });
+    await flush();
+    assert.deepEqual([failed.old.terminated, failed.fresh?.terminated], [false, true], RENEWAL);
+    assert.deepEqual(await failed.audio.request(live), LIVE);
+    FakeWorker.answer = defaultAnswer;
+});
+
+test('a Worker with less memory unused is kept', async t => {
+    assert.equal((await grown(t, RENEW_UNUSED_BYTES - 1)).fresh, undefined, RENEWAL);
+});

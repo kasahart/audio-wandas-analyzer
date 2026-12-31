@@ -45,6 +45,8 @@ export function parseWorkerResult(command: WorkerCommand, value: unknown): unkno
 export type WorkerMessage =
     /** Sent once when Pyodide has booted or failed to; `lacks` names the optional packages it cannot import. */
     | { kind: 'ready'; ready: boolean; lacks?: string[] }
+    /** Sent after a command where Python's memory has grown large: all it has taken (it never gives any back), and what of it is in use. */
+    | { kind: 'memory'; heapBytes: number; usedBytes: number }
     /** `{requestId, result}` or `{requestId, error}`; `wellFormed` is false when anything else sits beside them. */
     | { kind: 'reply'; requestId: string; result: unknown; error: unknown; envelope: Record<string, unknown>; wellFormed: boolean };
 
@@ -55,6 +57,11 @@ export function parseWorkerMessage(data: unknown): WorkerMessage | undefined {
         if (typeof data['ready'] !== 'boolean') return undefined;
         const lacks = data['lacks'];
         return { kind: 'ready', ready: data['ready'], ...(Array.isArray(lacks) ? { lacks: lacks.filter((name): name is string => typeof name === 'string') } : {}) };
+    }
+    if (data['memory'] !== undefined) {
+        const memory = data['memory'];
+        return isJsonObject(memory) && Number.isFinite(memory['heapBytes']) && Number.isFinite(memory['usedBytes'])
+            ? { kind: 'memory', heapBytes: Number(memory['heapBytes']), usedBytes: Number(memory['usedBytes']) } : undefined;
     }
     const requestId = data['requestId'];
     if (typeof requestId !== 'string') return undefined;
