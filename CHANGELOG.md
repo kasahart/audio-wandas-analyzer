@@ -41,6 +41,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - The search in **＋** finds a step with or without a hyphen, a space or an underscore: "band-stop", "high-pass" and "low pass" found nothing (#1456).
 - Table: a recording listed both under a group made from a filter and under its own condition shows its small spectrogram on both lines; the first had an empty place (#1432).
 - Compare: two long names that differ only at their start, such as `anomaly_id_00_00000000.wav` and `normal_id_00_00000000.wav`, are told apart in the first line; both read `…00000000.wav`. Each name now keeps the part in which it differs from the other, and has more room while the list is open (#1457).
+- The Markdown report says how many samples of a float file are beyond full scale, "1,398 beyond 1.0 FS" in the column *Samples at full scale*; it said only "Peak above 1.0 FS" (#1459).
 
 ## 0.5.0
 
