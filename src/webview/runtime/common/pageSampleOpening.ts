@@ -17,7 +17,7 @@ export interface SampleOpeningPage {
     strings: UiStrings;
     compareView: { shown(): boolean; showTracks(): void };
     trackActions: { select(filePaths: readonly string[], replace: boolean): void };
-    entryScreen: { tracksChanged(): void; loaded(): boolean; setSort(column: 'value', descending: boolean): void; openPictures: SampleOpeningDeps['openPictures']; compareOn: SampleOpeningDeps['compare']; rowInfo(line: string): { label: string } };
+    entryScreen: { tracksChanged(): void; loaded(): boolean; setSort(column: 'value', descending: boolean): void; openPictures: SampleOpeningDeps['openPictures']; compareOn: SampleOpeningDeps['compare']; compareGroups: SampleOpeningDeps['compareGroups']; rowInfo(line: string): { label: string } };
     comparison: Pick<ComparisonState, 'slots' | 'compared'>;
     arrangements: { now(): string; goTo(stop: 'tiles'): void };
     /** The recording that sounds, a track's or a tile's, and the band it sounds through. */
@@ -79,6 +79,7 @@ export function createPageSampleOpening({ document, strings, compareView, trackA
         sortByValue: () => entryScreen.setSort('value', true),
         openPictures: basePath => { entryScreen.openPictures(basePath); arrangements.goTo('tiles'); },
         compare: (basePath, comparedPath, operation) => entryScreen.compareOn(basePath, comparedPath, operation),
+        compareGroups: (base, compared, operation) => entryScreen.compareGroups(base, compared, operation),
         events: document,
         now: () => Date.now(),
         // The line says what is on screen (the order of the table, its first recording, the peak to look at), so it comes

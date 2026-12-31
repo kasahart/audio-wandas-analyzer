@@ -16,6 +16,8 @@ export interface SampleOpeningMessage {
     reference?: string;
     sortByValue?: 'descending';
     compare?: { basePath: string; comparedPath: string; operation: string };
+    /** Groups by the beginning of the recordings' names: names, not paths. */
+    groups?: { base: string; compared: string[]; operation: string };
     /** The set opens on its pictures and leads from there (SampleTour): the base, the recordings a sound was added to, and the opening "Show the answer" asks for. */
     tour?: { basePath: string; addedPaths: string[]; answer: SampleOpeningMessage };
 }
@@ -40,6 +42,7 @@ function openingMessage(set: SampleSetId, tracks: readonly string[], opening: Sa
         ...(opening?.reference ? { reference: pathOf(opening.reference) } : {}),
         ...(opening?.sortByValue ? { sortByValue: opening.sortByValue } : {}),
         ...(opening?.compare ? { compare: { basePath: pathOf(opening.compare.base), comparedPath: pathOf(opening.compare.compared), operation: opening.compare.operation } } : {}),
+        ...(opening?.groups ? { groups: { ...opening.groups, compared: [...opening.groups.compared] } } : {}),
     };
 }
 
@@ -49,6 +52,7 @@ export function isSampleOpeningMessage(value: unknown): value is SampleOpeningMe
     const message = value as Record<string, unknown>;
     const harmonics = message.harmonics as Record<string, unknown> | undefined;
     const compare = message.compare as Record<string, unknown> | undefined;
+    const groups = message.groups as Record<string, unknown> | undefined;
     const tour = message.tour as Record<string, unknown> | undefined;
     const finite = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x);
     return message.type === 'sample-opening'
@@ -61,6 +65,8 @@ export function isSampleOpeningMessage(value: unknown): value is SampleOpeningMe
         && (message.sortByValue === undefined || message.sortByValue === 'descending')
         && (compare === undefined || (typeof compare === 'object' && compare !== null
             && typeof compare.basePath === 'string' && typeof compare.comparedPath === 'string' && typeof compare.operation === 'string'))
+        && (groups === undefined || (typeof groups === 'object' && groups !== null && typeof groups.base === 'string'
+            && Array.isArray(groups.compared) && groups.compared.every(name => typeof name === 'string') && typeof groups.operation === 'string'))
         && (tour === undefined || (typeof tour === 'object' && tour !== null && typeof tour.basePath === 'string'
             && Array.isArray(tour.addedPaths) && tour.addedPaths.every(path => typeof path === 'string') && isSampleOpeningMessage(tour.answer)));
 }

@@ -351,7 +351,7 @@ test('clicking every selection-toolbar button produces the expected GUI-side rea
     // The samples are in the same menu (#1093): it names the set, and the host asks where to write it.
     const samples = toolbar.locator('#add-menu');
     await samples.locator('summary').click();
-    await expect(samples.locator('[data-action="open-samples"]')).toHaveCount(5);
+    await expect(samples.locator('[data-action="open-samples"]')).toHaveCount(6);
     await samples.locator('[data-sample-set="monitor"]').click();
     await expect(samples.locator('.tb-menu-popover')).toBeHidden();
 

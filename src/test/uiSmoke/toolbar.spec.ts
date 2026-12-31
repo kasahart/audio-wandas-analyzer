@@ -131,7 +131,7 @@ test('static page: the empty view offers the sample sets, the one to start with 
     const sets = page.locator('#empty-state [data-action="open-samples"]');
     await expect(page.locator('#sample-sets-heading')).toHaveText(strings.samplesChoose);
     // The browser offers the sets it can show (not the monitor's months, which need calibration and the trend view).
-    expect(await sets.evaluateAll(buttons => buttons.map(button => button.getAttribute('data-sample-set')))).toEqual(['inspect', 'start', 'run-up', 'shaker']);
+    expect(await sets.evaluateAll(buttons => buttons.map(button => button.getAttribute('data-sample-set')))).toEqual(['inspect', 'start', 'designs', 'run-up', 'shaker']);
     await expect(sets.first()).toHaveClass(/is-start/);
     await expect(sets.first()).toContainText(strings.sampleStartHere);
     await expect(sets.first()).toContainText(strings.sampleInspectTitle);
@@ -263,6 +263,25 @@ test('static page: Show the answer opens the inspection sorted by score, its top
     await expect(page.locator('#sample-note .sample-note-text'), 'the line says the order now on screen').toContainText('fan-09');
     await expect(page.locator('[data-action="sample-answer"]')).toBeHidden();
     await expect(page.locator('[data-next]'), 'the way is over: no control is marked').toHaveCount(0);
+});
+
+test('static page: the designs open listed as groups, B and C compared with A as the base; once (#1460)', async ({ page }) => {
+    await openStaticPage(page);
+    const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
+    const fix = 'Fix: SAMPLE_SETS designs opening.groups (samples/sampleSet.ts) is applied by entry/entryOpened.ts compareGroups()';
+    await page.locator('#empty-state [data-sample-set="designs"]').click();
+    const groups = page.locator('#entry-dock [data-entry-rows] tr.is-condition');
+    await expect(groups.locator('.entry-nm'), fix).toHaveText(['design-A', 'design-B', 'design-C']);
+    await expect(groups.locator('.entry-condition-n')).toHaveText(Array(3).fill(strings.conditionCount.replace('{n}', '3')));
+    await expect(page.locator('#entry-dock [data-entry-rows] tr.entry-row:not(.is-condition)'), `closed: the groups alone are listed. ${fix}`).toHaveCount(0);
+    await expect(page.locator('[data-action="entry-base"]'), fix).toHaveValue('group:design-A');
+    for (const slot of [0, 1, 2]) await expect(groups.nth(slot).locator('[data-action="entry-row-slotmenu"]'), fix).toHaveText(String(slot));
+    await expect(page.locator('.track-stage'), `the comparison opens. ${fix}`).toBeVisible();
+    await expect(page.locator('#sample-note .sample-note-text')).toHaveText(strings.sampleDesignsLook);
+    // What the user changes stays theirs.
+    await page.locator('[data-action="entry-base"]').selectOption('group:design-B');
+    await settled(page);
+    await expect(page.locator('[data-action="entry-base"]'), 'the opening is applied once').toHaveValue('group:design-B');
 });
 
 /** The inspection set just opened, on its pictures. */

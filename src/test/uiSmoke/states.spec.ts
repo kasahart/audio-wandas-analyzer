@@ -96,14 +96,22 @@ for (const [width, height] of [[1400, 900], [390, 800]]) {
         await openStaticPage(page);
         const word = page.locator('[data-python-loading]');
         await expect(word).toBeVisible();
-        const over = await word.evaluate(element => {
-            const box = element.getBoundingClientRect();
-            return [...document.querySelectorAll('button, select, input, summary, a[href], #bottom-controls, #arrange-switch')].filter(other => {
-                const at = other.getBoundingClientRect();
-                return other.checkVisibility() && at.width > 0 && at.left < box.right && at.right > box.left && at.top < box.bottom && at.bottom > box.top;
-            }).map(other => other.outerHTML.slice(0, 80));
-        });
-        expect(over, 'Rule: a passing word covers no control and not the bottom row. Fix: staticFooter.ts pythonLoading').toEqual([]);
+        // (What the page's own scrolling keeps out of sight lies under nothing: only the part of a control in sight counts, at both ends of the scroll.)
+        for (const end of ['top', 'bottom'] as const) {
+            const over = await word.evaluate((element, to) => {
+                const box = element.getBoundingClientRect(), scroller = document.getElementById('tracks-wrapper')!;
+                scroller.scrollTop = to === 'top' ? 0 : scroller.scrollHeight;
+                const seen = scroller.getBoundingClientRect();
+                return [...document.querySelectorAll('button, select, input, summary, a[href], #bottom-controls, #arrange-switch')].filter(other => {
+                    const at = other.getBoundingClientRect(), inside = scroller.contains(other);
+                    const top = inside ? Math.max(at.top, seen.top) : at.top, bottom = inside ? Math.min(at.bottom, seen.bottom) : at.bottom;
+                    return other.checkVisibility() && at.width > 0 && bottom > top && at.left < box.right && at.right > box.left && top < box.bottom && bottom > box.top;
+                }).map(other => other.outerHTML.slice(0, 80));
+            }, end);
+            expect(over, `Rule: a passing word covers no control and not the bottom row (scrolled to the ${end}). Fix: staticFooter.ts pythonLoading`).toEqual([]);
+        }
+        await expect(page.locator('#empty-state .own-data-guide'), 'the end of the empty page is reached by scrolling').toBeInViewport({ ratio: 1 });
+        await page.locator('#tracks-wrapper').evaluate(element => { element.scrollTop = 0; });
         const add = page.locator('#empty-state .empty-add');
         await expect(add).toBeVisible();
         const chooser = page.waitForEvent('filechooser');

@@ -38,6 +38,8 @@ export interface SampleOpeningDeps {
     openPictures(basePath: string): void;
     /** Puts `basePath` in slot 0 and `comparedPath` in slot 1 alone, and opens the comparison on the chain's step of `operation` (its first step where the chain has none). */
     compare(basePath: string, comparedPath: string, operation: string): void;
+    /** Groups by the beginning of the names, takes the group `base` as the base and compares the groups `compared`, on the chain's step of `operation`. */
+    compareGroups(base: string, compared: readonly string[], operation: string): void;
     /** Where the user's own input is listened for. */
     events: Pick<Document, 'addEventListener' | 'removeEventListener'>;
     /** The opening showed all it set out to: the set's note, which says what is on screen, holds from now on. */
@@ -100,7 +102,7 @@ export function createSampleOpening(deps: SampleOpeningDeps): SampleOpening {
             return;
         }
         // An order of the table and a comparison need no track either: the comparison says itself what it still reads.
-        if (message.compare && !message.spectrum && !message.harmonics && message.reference === undefined && message.cursorSeconds === undefined) opening.step = 'table';
+        if ((message.compare || message.groups) && !message.spectrum && !message.harmonics && message.reference === undefined && message.cursorSeconds === undefined) opening.step = 'table';
         if (opening.step !== 'tracks' && deps.now() - opening.since > SAMPLE_OPENING_GIVE_UP_MS) { cancel(); return; }
         if (opening.step === 'tracks') {
             const tracks = message.tracks.map(path => deps.track(path));
@@ -117,10 +119,11 @@ export function createSampleOpening(deps: SampleOpeningDeps): SampleOpening {
             opening.step = 'table';
         }
         if (opening.step === 'table') {
-            if (message.sortByValue || message.compare) {
+            if (message.sortByValue || message.compare || message.groups) {
                 if (!deps.tableReady()) return;
                 if (message.sortByValue) deps.sortByValue();
                 if (message.compare) deps.compare(message.compare.basePath, message.compare.comparedPath, message.compare.operation);
+                if (message.groups) deps.compareGroups(message.groups.base, message.groups.compared, message.groups.operation);
             }
             if (!message.harmonics) { finish(); return; }
             opening.step = 'harmonics';

@@ -1,5 +1,5 @@
 /**
- * Synthetic recordings to try the app with when no audio is at hand. They tell one story, a fan factory, split into
+ * Synthetic recordings to try the app with when no audio is at hand. They come in
  * sets by what one wants to do, so a first look opens only what that needs:
  *
  * - `inspect`: twelve fans off the line, three seconds each. Eight are normal; four have a fault of their own kind (a
@@ -8,6 +8,8 @@
  *   from finding one that differs to exporting the comparison (SampleTour).
  * - `start`: a normal fan and one with a bearing whine. Two tracks: play, waveform, spectrogram, and a line that
  *   only one of them has.
+ * - `designs`: noise of three designs, three takes each, named by the design. B and C each differ from A in one range of
+ *   frequencies by more than the takes of one design do, and nowhere else: conditions of several recordings, compared.
  * - `run-up`: a gearbox speeding up. Its gear-mesh orders climb across the spectrogram and ring up a fixed
  *   resonance on the way; the cursor spectrum's peaks and harmonics show the orders.
  * - `shaker`: white noise into a structure (`input.wav`) and what a sensor on it picked up (`response.wav`): make
@@ -161,6 +163,41 @@ function fanFiles(): SampleFile[] {
     return [...files, { path: 'scores.csv', bytes: new TextEncoder().encode(csv) }];
 }
 
+/** A level raised or lowered by `gainDb` around `centreHz` (RBJ peaking biquad), the rest of `input` as it was. */
+function peaking(input: Float64Array, centreHz: number, q: number, gainDb: number): Float64Array {
+    const w = 2 * Math.PI * centreHz / SAMPLE_RATE_HZ, gain = 10 ** (gainDb / 40), alpha = Math.sin(w) / (2 * q);
+    const a0 = 1 + alpha / gain, middle = -2 * Math.cos(w) / a0;
+    const [b0, b2, a2] = [(1 + alpha * gain) / a0, (1 - alpha * gain) / a0, (1 - alpha / gain) / a0];
+    const out = new Float64Array(input.length);
+    let [x1, x2, y1, y2] = [0, 0, 0, 0];
+    input.forEach((x, n) => {
+        const y = b0 * x + middle * x1 + b2 * x2 - middle * y1 - a2 * y2;
+        out[n] = y;
+        [x2, x1, y2, y1] = [x1, x, y1, y];
+    });
+    return out;
+}
+
+/** What each design was made with: the range in which its level differs from design A's (none: A itself). */
+export const DESIGNS: Readonly<Record<'A' | 'B' | 'C', { centreHz: number; gainDb: number } | null>> = {
+    A: null, B: { centreHz: 500, gainDb: -6 }, C: { centreHz: 2000, gainDb: 6 },
+};
+/** The level of the three takes of a design (dB): the same three for each, so the designs' means differ by the above alone. */
+export const TAKE_LEVELS_DB = [-0.8, 0, 0.8] as const;
+const DESIGN_SECONDS = 6;
+/** The part of a design's file names before the first "_", which the table groups them by. */
+const designName = (design: string): string => `design-${design}`;
+
+/** Three takes of each design: every take a noise of its own. */
+function designFiles(): SampleFile[] {
+    return Object.entries(DESIGNS).flatMap(([design, made], at) => TAKE_LEVELS_DB.map((_, take) => {
+        // (Which take is the highest is another one in each design.)
+        const level = 10 ** (TAKE_LEVELS_DB[(take + at) % TAKE_LEVELS_DB.length] / 20);
+        const sound = lowPass(whiteNoise(SAMPLE_RATE_HZ * DESIGN_SECONDS, 301 + 10 * at + take), 700).map(value => 0.6 * level * value);
+        return { path: `${designName(design)}_${take + 1}.wav`, bytes: wavBytes(made ? peaking(sound, made.centreHz, 1.4, made.gainDb) : sound) };
+    }));
+}
+
 /** A gearbox (23 teeth) speeding up from 6 to 40 turns a second; its mesh orders pass a resonance at 1.25 kHz. */
 const RUN_UP_SECONDS = 8;
 /** The gearbox's speed at `t` s into the run-up (turns per second): from 6 to 40, faster and faster. */
@@ -264,7 +301,7 @@ function monitor(): SampleFile[] {
 }
 
 /** The sets, in the order they are offered. */
-export const SAMPLE_SET_IDS = ['inspect', 'start', 'run-up', 'shaker', 'monitor'] as const;
+export const SAMPLE_SET_IDS = ['inspect', 'start', 'designs', 'run-up', 'shaker', 'monitor'] as const;
 export type SampleSetId = typeof SAMPLE_SET_IDS[number];
 /** The set marked as the one to start with, the first offered. */
 export const START_SET: SampleSetId = 'inspect';
@@ -288,6 +325,8 @@ export interface SampleOpening {
     sortByValue?: 'descending';
     /** Opens the comparison on the chain's step of this operation, with `base` in slot 0 (base) and `compared` in slot 1. */
     compare?: { base: string; compared: string; operation: string };
+    /** Groups the recordings by the beginning of their names and opens the comparison on that step, with the group `base` as the base and the groups `compared` compared. */
+    groups?: { base: string; compared: readonly string[]; operation: string };
 }
 
 /**
@@ -330,6 +369,13 @@ export const SAMPLE_SETS: readonly SampleSet[] = [
     },
     // The cursor spectrum shows the whine's line on one fan only (it is there for the whole recording).
     { id: 'start', browser: true, firstTracks: ['fan-plain.wav', 'fan-whine.wav'], opening: { spectrum: true, cursorSeconds: FAN_SECONDS / 2 }, files: () => [{ path: 'fan-plain.wav', bytes: fanRecording(0) }, { path: 'fan-whine.wav', bytes: fanRecording(3) }] },
+    // The three designs as groups, B and C against A: the mean of each one's takes and the 95 % interval of the difference.
+    // (A take of the base is the only track: one of another design would be drawn as a line of its own.)
+    {
+        id: 'designs', browser: true, firstTracks: [`${designName('A')}_1.wav`],
+        opening: { groups: { base: designName('A'), compared: [designName('B'), designName('C')], operation: 'wandas.audio.welch' } },
+        files: designFiles,
+    },
     // The harmonic lines from the first mesh order fall on the orders above it: one gear makes them all.
     {
         id: 'run-up', browser: true, firstTracks: ['run-up.wav'],

@@ -30,6 +30,7 @@ function harness() {
         sortByValue: () => calls.push('sort'),
         openPictures: base => calls.push(`pictures ${base}`),
         compare: (base, compared, operation) => calls.push(`compare ${base} ${compared} ${operation}`),
+        compareGroups: (base, compared, operation) => calls.push(`groups ${base} ${compared.join(',')} ${operation}`),
         events: {
             addEventListener: (type: string, listener: (event: Event) => void) => { listeners.set(type, listener); },
             removeEventListener: (type: string) => { listeners.delete(type); },
@@ -173,6 +174,19 @@ test('the table is sorted and the comparison opened only once the table settled 
     assert.equal(h.calls.length, 3, 'once');
 });
 
+test('a set of groups is listed and compared by them once the table settled, with no track in yet, and once', () => {
+    const h = harness();
+    h.opening.begin(sampleOpeningMessage(sampleSet('designs'), file => `/s/${file}`));
+    h.opening.progress();
+    assert.deepEqual(h.calls, ['show /s/design-A_1.wav']);
+    h.setTableReady(true);
+    h.opening.progress();
+    h.opening.progress();
+    assert.deepEqual(h.calls, ['show /s/design-A_1.wav', 'groups design-A design-B,design-C wandas.audio.welch']);
+    assert.deepEqual(h.said, ['designs']);
+    assert.equal(h.opening.pending(), false);
+});
+
 test('a set with a way through it opens on its pictures as soon as the table settled, with no track in yet, and says so once', () => {
     const h = harness();
     h.opening.begin(sampleOpeningMessage(sampleSet('inspect'), file => `/s/${file}`));
@@ -227,6 +241,7 @@ test('each set\'s opening names only its own recordings, and the message a host 
     assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'other', tracks: [] }), false, 'a set the page has no words for');
     assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'start', tracks: [], cursorSeconds: Number.NaN }), false);
     assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'start', tracks: [], compare: { basePath: '/a' } }), false);
+    assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'designs', tracks: [], groups: { base: 'design-A', compared: 'design-B', operation: 'x' } }), false);
     assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'start', tracks: [], sortByValue: 'ascending' }), false);
     assert.equal(isSampleOpeningMessage({ type: 'sample-opening', set: 'inspect', tracks: [], tour: { basePath: '/a', addedPaths: [], answer: null } }), false);
 });
