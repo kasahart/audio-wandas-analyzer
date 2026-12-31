@@ -18,6 +18,7 @@ function mountBar(mode: 'entry' | 'compare' = 'compare', presets = false) {
     const globals = globalThis as unknown as Record<string, unknown>;
     globals['CSS'] = { escape: (text: string) => text.replace(/["\\]/g, '\\$&') };
     globals['HTMLInputElement'] = dom.window.HTMLInputElement;
+    globals['Event'] = dom.window.Event;
     const errors: string[] = [];
     dom.window.addEventListener('error', event => errors.push(event.message));
     const changes: RecipeDocument[] = [];
@@ -289,4 +290,85 @@ test('a filter added from ＋ goes before the region\'s cut, with a region on sc
             other.bar.dispose();
         }
     }
+});
+
+/** The bar with its high-pass filter's settings open, the average spectrum after it on screen. */
+function mountFilter() {
+    const mounted = mountBar(), { bar } = mounted;
+    const [filter, spectrum] = ['wandas.audio.highpass_filter', 'wandas.audio.welch'].map(operation => recipeSteps(entry).find(step => step.operation === operation)!.id);
+    const show = (recipe: RecipeDocument, stage: string): void => bar.set({ recipe, stage, sampleRate: 16000, channels: 1 });
+    const gear = (): void => bar.element.querySelector<HTMLElement>(`[data-action="step-settings"][data-step="${filter}"]`)!.click();
+    const cutoff = (recipe: RecipeDocument | undefined): unknown => recipeSteps(recipe!).find(step => step.id === filter)?.params.cutoff;
+    return { ...mounted, filter, spectrum, show, gear, cutoff };
+}
+const onFilter = (document: Document, told: () => void) => createStepBar({ document, strings, mode: 'compare', onChange: () => undefined, onStepShown: () => undefined, onFilter: told });
+
+test('a cutoff moved by its handle, by the keys or in the field gives the same step: the field follows, and it runs once, when let go (#1435)', () => {
+    const { bar, changes, show, gear, spectrum, cutoff, type } = mountFilter();
+    show(entry, spectrum);
+    assert.equal(bar.filter(), null, 'no settings are open');
+    gear();
+    assert.deepEqual(bar.filter()?.cutoffs, [{ name: 'cutoff', hz: 20 }]);
+    for (const hz of [80, 90, 123.456]) bar.moveCutoff('cutoff', hz);
+    assert.equal(bar.element.querySelector<HTMLInputElement>('[data-step-param="cutoff"]')?.value, '123');
+    assert.equal(changes.length, 0, 'nothing runs while it moves');
+    bar.settle();
+    assert.deepEqual(changes.map(cutoff), [123]);
+    assert.deepEqual(bar.filter()?.cutoffs, [{ name: 'cutoff', hz: 123 }], 'the settings stay open');
+    bar.settle();
+    assert.equal(changes.length, 1, 'let go where it was, nothing runs');
+    // Typed: the curve follows before Apply, and Apply gives the same Recipe as the handle.
+    const byHandle = JSON.stringify(changes[0]);
+    bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')!.click();
+    gear();
+    type('[data-step-param="cutoff"]', '123');
+    assert.equal(bar.filter()?.cutoffs[0].hz, 123);
+    bar.element.querySelector<HTMLElement>('[data-action="step-apply"]')!.click();
+    assert.equal(JSON.stringify(changes.at(-1)), byHandle);
+    assert.equal(bar.filter(), null, 'Apply closes the settings');
+});
+
+test('a filter has a curve only while its settings make one and what is on screen went through it (#1435)', () => {
+    const { bar, show, gear, spectrum, filter, type } = mountFilter();
+    show(entry, spectrum);
+    gear();
+    for (const typed of ['', '0', '8000']) { type('[data-step-param="cutoff"]', typed); assert.equal(bar.filter(), null, `"${typed}"`); }
+    bar.moveCutoff('cutoff', 100);
+    assert.equal(bar.element.querySelector<HTMLInputElement>('[data-step-param="cutoff"]')?.value, '8000', 'a value that makes no filter is the form\'s to put right');
+    bar.close();
+    show(withBypass(entry, filter, true), spectrum);
+    gear();
+    assert.equal(bar.filter(), null, 'a step skipped does nothing to the spectrum');
+    bar.close();
+    show(entry, 'node-input');
+    gear();
+    assert.equal(bar.filter(), null, 'the recording as it comes in went through no filter');
+});
+
+test('a filter shown by its own waveform offers the spectrum after it, keeping its settings open with what was typed (#1435)', () => {
+    const { dom, spectrum, filter } = mountFilter();
+    let told = 0;
+    const bar = onFilter(dom.window.document, () => { told += 1; });
+    dom.window.document.body.append(bar.element);
+    bar.set({ recipe: entry, stage: filter, sampleRate: 16000, channels: 1 });
+    bar.element.querySelector<HTMLElement>(`[data-action="step-settings"][data-step="${filter}"]`)!.click();
+    const field = (): HTMLInputElement => bar.element.querySelector<HTMLInputElement>('[data-step-param="cutoff"]')!;
+    field().value = '50';
+    field().dispatchEvent(new dom.window.Event('input', { bubbles: true }));
+    const offered = bar.element.querySelector<HTMLElement>('[data-action="step-filter-spectrum"]');
+    assert.equal(offered?.dataset.step, spectrum);
+    told = 0;
+    offered?.click();
+    assert.ok(told > 0, 'the curve is drawn');
+    assert.equal(field().value, '50');
+    assert.deepEqual(bar.filter()?.cutoffs, [{ name: 'cutoff', hz: 50 }]);
+    assert.equal(bar.element.querySelector('[data-action="step-filter-spectrum"]'), null, 'it is on screen now');
+    // A press on a handle, which stands on the plot, is no press outside the settings; one anywhere else is.
+    const handle = dom.window.document.createElement('div');
+    handle.dataset.filterHandle = 'cutoff';
+    dom.window.document.body.append(handle);
+    handle.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
+    assert.ok(bar.filter());
+    dom.window.document.body.dispatchEvent(new dom.window.Event('pointerdown', { bubbles: true }));
+    assert.equal(bar.filter(), null);
 });

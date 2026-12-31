@@ -310,6 +310,34 @@ DEFINITIONS: dict[str, Schema] = {
         "properties": {"sources": {"type": "array", "items": {"$ref": "#/$defs/RegionPeakSource"}}},
     },
     "RegionPeakResult": {"type": "object", "required": ["peak"], "properties": {"peak": _NUMBER}},
+    # The curve of a filter step drawn over the comparison's spectrum while its settings are open: the filter's gain at
+    # each frequency asked for, of the settings as they stand in the form (no sound is read, nothing is filtered).
+    "FilterResponsePayload": {
+        "type": "object",
+        "required": ["operation", "params", "sampleRate", "frequencies"],
+        "properties": {
+            "operation": {
+                "type": "string",
+                "enum": [
+                    "wandas.audio.highpass_filter",
+                    "wandas.audio.lowpass_filter",
+                    "wandas.audio.bandpass_filter",
+                ],
+            },
+            "params": {
+                "type": "object",
+                "properties": {
+                    "cutoff": _NUMBER,
+                    "low_cutoff": _NUMBER,
+                    "high_cutoff": _NUMBER,
+                    "order": {"type": "integer"},
+                },
+            },
+            "sampleRate": _NUMBER,
+            "frequencies": _PLACES,
+        },
+    },
+    "FilterResponseResult": {"type": "object", "required": ["gainDb"], "properties": {"gainDb": _WHOLE_LINE}},
     # Averages the reference against each response over their overlap on the global timeline,
     # narrowed to [startSeconds, endSeconds] when given.
     # The cursor spectrum's answers kept for the figure service (tracks_answers.py): the request names the file, the
@@ -2116,6 +2144,7 @@ COMMANDS: dict[str, dict[str, str]] = {
     "tile-answers": {"payload": "TileAnswersPayload", "result": "TileAnswersResult"},
     "pair-answers": {"payload": "PairAnswersPayload", "result": "PairAnswersResult"},
     "region-peak": {"payload": "RegionPeakPayload", "result": "RegionPeakResult"},
+    "filter-response": {"payload": "FilterResponsePayload", "result": "FilterResponseResult"},
     "band-audio": {"payload": "BandAudioPayload", "result": "BandAudioResult"},
     "export-wav-loop": {"payload": "ExportWavLoopPayload", "result": "ExportWavLoopResult"},
     "release-track-detail": {"payload": "ReleaseTrackDetailPayload", "result": "ReleaseTrackDetailResult"},

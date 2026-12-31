@@ -61,6 +61,17 @@ export function compareStyles(narrow: number): string {
         .track-stage-figure { flex: 1 1 0; width: 100%; min-height: 0; position: relative; overflow: hidden; }
         .track-stage-figure > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
         .track-stage-figure[hidden] { display: none; }
+        /* The curve of the filter whose settings are open, and a handle at each cutoff (compare/filterCurve.ts). */
+        .track-stage-figure > .filter-curve-layer { z-index: 2; color: var(--text); pointer-events: none; }
+        .filter-curve-layer[hidden] { display: none; }
+        .filter-handle { position: absolute; z-index: 3; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; cursor: ew-resize; touch-action: none; user-select: none; }
+        .filter-handle::before { content: ''; position: absolute; inset: 7px; box-sizing: border-box; border: 2px solid var(--text); border-radius: 50%; background: var(--bg); }
+        .filter-handle:hover::before, .filter-handle:focus-visible::before { inset: 5px; }
+        .filter-handle:focus { outline: none; }
+        .filter-handle:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+        .filter-handle.is-outside::before { border-style: dashed; }
+        .filter-handle > span { position: absolute; left: 26px; top: 5px; padding: 0 4px; border-radius: 3px; background: var(--bg); color: var(--text); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .filter-handle.is-left > span { left: auto; right: 26px; }
         /* The table under a comparison of conditions: its rows whole up to a few, the rest scrolled; the names stay in sight as the bands scroll. */
         .stage-table { flex: 0 0 auto; padding: 4px 0 2px; font-size: 12px; min-width: 0; }
         /* The plot keeps a height to be read at: in a low window the comparison scrolls rather than squeeze it. */

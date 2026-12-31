@@ -1,11 +1,11 @@
 import type { CalibrationProfile, StftOptions } from './analysisTypes';
 import type {
     AnalyzePayload, BackendCommand, BuildRecipePayload, BuildRecipeResult, BackendPayload, ScanPayload, ScanResult, BackendResult, RecordCommand, SummaryCommand, TileBuildCommand,
-    CalibrationRequestContext, CursorAnswersResult, PairAnswersResult, RegionPeakResult, TrackAnswersResult,
+    CalibrationRequestContext, CursorAnswersResult, PairAnswersResult, FilterResponseResult, RegionPeakResult, TrackAnswersResult,
     ExportWavLoopResult, BandAudioResult,
 } from '../protocol/backendProtocol';
 import type { FigureCommand } from '../protocol/figureMessages';
-import type { PairSourceRef, PairSpectrumRequest, RegionPeakSourceRef, BandAudioRequest, SpectrumSliceRequest, TrackDetailRequest } from '../utils/audioTarget';
+import type { PairSourceRef, PairSpectrumRequest, FilterResponseRequest, RegionPeakSourceRef, BandAudioRequest, SpectrumSliceRequest, TrackDetailRequest } from '../utils/audioTarget';
 
 export type AnalyzeOptions = Omit<AnalyzePayload, 'filePath'>;
 
@@ -185,6 +185,11 @@ export abstract class AnalysisClient {
                 ...ref, ...versionPayload(sourceVersion), ...this.calibrationPayload(this.requestContext(ref.filePath, contexts.get(ref.filePath) ?? {})),
             })),
         }, requestId);
+    }
+
+    /** A filter's gain at each frequency asked for (the backend's `filter-response`): of its settings alone, no recording is read. */
+    async requestFilterResponse(request: Omit<FilterResponseRequest, 'type' | 'requestId'>, requestId: string): Promise<FilterResponseResult> {
+        return this.request('filter-response', request, requestId);
     }
 
     /** A stretch of a recording through one frequency band, as a WAV to play (the backend's `band-audio`), written to `wavPath` when one is named. */

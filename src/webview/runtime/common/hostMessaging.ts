@@ -2,7 +2,7 @@ import type { PanelMessage, SaveFileResultMessage } from '../../../shared/protoc
 import type {
     AnalysisUpdateMessage,
 } from '../../../shared/analysis/analysisTypes';
-import type { BandAudioPublication, PairSpectrumPublication, RegionPeakPublication } from '../../../shared/session/comparisonSessionController';
+import type { BandAudioPublication, FilterResponsePublication, PairSpectrumPublication, RegionPeakPublication } from '../../../shared/session/comparisonSessionController';
 import { isEntryConditionTable, type ComparePublication, type EntryProbePublication, type EntryPublication, type SaveReportFolderMessage } from '../../../shared/analysis/entryScan';
 import type { FindingsMessage, FindingVerdictResultMessage } from '../../../shared/findings/findingsMessages';
 import { parseBackendResult } from '../../../shared/protocol/backendProtocol';
@@ -80,6 +80,7 @@ export type HostInboundMessage =
     })
     | PairSpectrumPublication
     | RegionPeakPublication
+    | FilterResponsePublication
     | BandAudioPublication
     | { type: 'python-environment-state'; pythonCommand: string; status: string; tooltip: string; packagesMissing?: boolean }
     | {
@@ -202,6 +203,10 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
         case 'region-peak-result':
             return hasString(value, 'requestId') && hasNumber(value, 'peak');
         case 'region-peak-error':
+            return hasString(value, 'requestId') && hasString(value, 'error');
+        case 'filter-response-result':
+            return hasString(value, 'requestId') && Array.isArray(value.gainDb) && value.gainDb.every(gain => typeof gain === 'number' && Number.isFinite(gain));
+        case 'filter-response-error':
             return hasString(value, 'requestId') && hasString(value, 'error');
         case 'band-audio-result':
             return hasString(value, 'requestId') && (hasString(value, 'wavBase64') || hasString(value, 'url')) && hasNumber(value, 'sampleRate')

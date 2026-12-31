@@ -155,6 +155,14 @@ def handle_region_peak(service: AnalysisService, command: Command) -> Mapping[st
     return service.region_peak(command["sources"])
 
 
+def handle_filter_response(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    from services.filter_response import filter_response
+
+    return filter_response(
+        str(command["operation"]), command["params"], float(command["sampleRate"]), command["frequencies"]
+    )
+
+
 def handle_band_audio(service: AnalysisService, command: Command) -> Mapping[str, object]:
     return service.band_audio(
         str(command["filePath"]),
@@ -397,6 +405,7 @@ COMMANDS: dict[str, CommandHandler] = {
     "tile-answers": handle_tile_answers,
     "pair-answers": handle_pair_answers,
     "region-peak": handle_region_peak,
+    "filter-response": handle_filter_response,
     "export-wav-loop": handle_export_wav_loop,
     "band-audio": handle_band_audio,
     "build-recipe": handle_build_recipe,

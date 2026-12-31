@@ -14,7 +14,13 @@ import { channelText, fieldNumber, fromShown, invalidReason, paramWords } from '
 const FORM_FIELDS = 4;
 
 /** Where a step stands on the bar: nothing before or after it to pass, and the step a new one goes after. */
-export interface StepPlace { first: boolean; last: boolean; insertAfter: string }
+export interface StepPlace {
+    first: boolean;
+    last: boolean;
+    insertAfter: string;
+    /** A filter whose curve the step on screen does not show: the spectrum after it that does, to be put on screen. */
+    spectrum?: string;
+}
 
 /**
  * What else is done to a step, under its settings: skipped, moved a place earlier or later (what a drag of its chip
@@ -27,7 +33,8 @@ function toolsHtml(step: RecipeStep, place: StepPlace, strings: StepBarStrings):
         ? tool('data-action="step-bypass"', step.bypassed ? strings.stepBypassEnd : strings.stepBypassStart, step.bypassed ? strings.stepBypassOff : strings.stepBypass)
             + tool('data-action="step-earlier"', strings.stepEarlier, strings.stepEarlierHint, place.first ? ' disabled' : '') + tool('data-action="step-later"', strings.stepLater, strings.stepLaterHint, place.last ? ' disabled' : '')
         : '';
-    return `<div class="step-form-tools">${own}${tool('data-action="step-insert"', strings.stepInsertAfter, strings.stepMenuTitle, ` data-after="${escapeHtml(place.insertAfter)}"`)}</div>`;
+    const curve = place.spectrum === undefined ? '' : `<button type="button" data-action="step-filter-spectrum" data-step="${escapeHtml(place.spectrum)}" ${hintAttr(strings.stepFilterSpectrumHint)}>${escapeHtml(strings.stepFilterSpectrum)}</button>`;
+    return `<div class="step-form-tools">${curve}${own}${tool('data-action="step-insert"', strings.stepInsertAfter, strings.stepMenuTitle, ` data-after="${escapeHtml(place.insertAfter)}"`)}</div>`;
 }
 
 /** The form of `step`: the region chip's (start, end), or the step's fields, its reference and Remove / Apply. */

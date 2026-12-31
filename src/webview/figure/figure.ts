@@ -595,6 +595,14 @@ export class FigureExportDropped extends Error {
     }
 }
 
+/** Where a lane of levels over frequency is (canvas CSS px): its plot, a frequency's place across and back, and its axis's px per dB. */
+export interface LevelPlot {
+    frame: { left: number; top: number; width: number; height: number };
+    px(hz: number): number;
+    at(px: number): number;
+    pixelsPerDb: number;
+}
+
 export interface Figure {
     readonly figureId: string;
     readonly canvas: HTMLCanvasElement;
@@ -643,6 +651,8 @@ export interface Figure {
     acrossAt(lane: string, x: number): number | null;
     /** Where a frequency is on a lane as drawn, on whichever of its axes is of frequencies (canvas CSS px, beyond the plot too); null: neither is, or it is not drawn. */
     frequencyAt(lane: string, hz: number): { axis: 'x' | 'y'; px: number } | null;
+    /** A lane of levels over frequency as drawn, for a curve of the screen's own laid over it; null: the lane is no such, or not drawn. */
+    levelPlot(lane: string): LevelPlot | null;
     /**
      * A press on the screen's own handle for its frame on that lane (a control beside it): the drag from there moves the
      * whole frame, as one begun inside it does. A press let go where it was does nothing here (the click is the control's).
@@ -2924,6 +2934,11 @@ export function createFigure(options: FigureOptions): Figure {
             if (!lane) return null;
             if (!lane.lane.image) return lane.lane.axis.x === 'frequency' ? { axis: 'x', px: xPx(lane, hz) } : null;
             return (lane.lane.axis.y ?? 'frequency') === 'frequency' ? { axis: 'y', px: upPx(lane, hz) } : null;
+        },
+        levelPlot(id) {
+            const lane = laneViews().find(item => item.id === id);
+            if (lane?.lane.kind !== 'lines' || lane.lane.axis.quantity !== 'level' || lane.lane.axis.x !== 'frequency' || (lane.lane.axis.of ?? 'level') !== 'level') return null;
+            return { frame: lane.frame, px: hz => xPx(lane, hz), at: px => lane.x.at((px - lane.frame.left) / lane.frame.width), pixelsPerDb: lane.y.pixelsPerUnit };
         },
         grabFrame(id, event) {
             const lane = laneViews().find(item => item.id === id);

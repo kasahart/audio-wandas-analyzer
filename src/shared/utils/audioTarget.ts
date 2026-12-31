@@ -1,3 +1,6 @@
+import type { FilterResponsePayload } from '../protocol/generated/backendProtocolSchema';
+import { schemaViolation } from '../protocol/schemaValidation';
+
 /** Mirrors `wandas.supported_formats()` of the pinned wandas; test_typescript_extension_list_matches_wandas in python-backend/test_browser_service.py keeps them equal. */
 export const SUPPORTED_AUDIO_FILE_EXTENSIONS = new Set(['.wav', '.flac', '.ogg', '.oga', '.opus', '.mp3', '.aiff', '.aif', '.au', '.snd', '.caf', '.rf64', '.w64', '.csv']);
 /** The same extensions without the leading dot, as VS Code open-dialog filters expect. */
@@ -264,6 +267,27 @@ export interface RegionPeakRequest {
     type: 'request-region-peak';
     requestId: string;
     sources: RegionPeakSourceRef[];
+}
+
+/** A filter step whose curve can be drawn: its operation, and its settings as wandas names them. */
+export interface FilterCurveOf {
+    operation: FilterResponsePayload['operation'];
+    params: FilterResponsePayload['params'];
+    sampleRate: number;
+}
+
+/** The gain (dB) of a filter with these settings at each of these frequencies (the backend's `filter-response`). */
+export interface FilterResponseRequest extends FilterCurveOf {
+    type: 'request-filter-response';
+    requestId: string;
+    frequencies: number[];
+}
+
+export function isRequestFilterResponseMessage(message: unknown): message is FilterResponseRequest {
+    if (!message || typeof message !== 'object') return false;
+    const { type, requestId, ...payload } = message as Record<string, unknown>;
+    return type === 'request-filter-response' && typeof requestId === 'string' && requestId.length > 0
+        && schemaViolation('FilterResponsePayload', payload) === null;
 }
 
 /**

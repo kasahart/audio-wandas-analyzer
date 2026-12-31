@@ -66,6 +66,8 @@ const commands = [
 const pairSource = (channelIndex, offsetSeconds) => ({ filePath: '/sources/selected.wav', channelIndex, offsetSeconds });
 // A region's peak names its files inside the payload too: the largest |sample| of every channel over the stretch.
 commands.push({ cmd: 'region-peak', requestId: 'region-peak', sources: [{ filePath: '/sources/selected.wav', channels: [], startNorm: 0.21, endNorm: 0.63 }] });
+// A filter's curve is of no recording: the band a step names, at frequencies from 0 Hz to half the rate.
+commands.push({ cmd: 'filter-response', requestId: 'filter-response', operation: 'wandas.audio.bandpass_filter', params: { low_cutoff: 100, high_cutoff: 1000, order: 4 }, sampleRate: 16000, frequencies: [0, 50, 100, 400, 1000, 3000, 8000] });
 commands.push(withStft({ cmd: 'pair-answers', requestId: 'pair-parity',
     reference: pairSource(0, 0), responses: [pairSource(1, 0), pairSource(1, 0.05)] }, { nFft: 256, overlapPercent: 75, window: 'hann' }));
 /**
@@ -151,7 +153,7 @@ for c in commands:
         for source in [c['reference'],*c['responses']]:
             source['filePath']=packet['fixture']
         continue
-    if c['cmd'].startswith('figure-'):
+    if c['cmd'].startswith('figure-') or c['cmd']=='filter-response':
         continue
     if c['cmd']=='region-peak':
         for source in c['sources']:

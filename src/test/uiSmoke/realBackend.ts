@@ -119,7 +119,7 @@ export async function bridgeComparison(page: Page, backend: RealBackend, entryRe
         (window as unknown as { __uiSmokeRealFigures: boolean }).__uiSmokeRealFigures = true;
         // The page has not answered what it asked until the backend has (canvasAudit.ts settled()).
         (window as unknown as { __settle?: { awaitHost(types: readonly string[]): void } }).__settle?.awaitHost(types);
-    }, ['compare-scan', 'figure-request', ...(rows ? ['request-track-detail'] : [])]);
+    }, ['compare-scan', 'figure-request', 'request-filter-response', ...(rows ? ['request-track-detail'] : [])]);
     let seen = 0;
     let stopped = false;
     const failures: string[] = [];
@@ -149,6 +149,10 @@ export async function bridgeComparison(page: Page, backend: RealBackend, entryRe
             if (stopped) return;
             if (command === 'figure-release') await page.evaluate(id => (window as unknown as { __settle?: { answered(requestId: string): void } }).__settle?.answered(id), requestId);
             else await close(requestId, reply as { type: string; requestId: string });
+        } else if (message.type === 'request-filter-response') {
+            const { type: _type, requestId, ...asked } = message;
+            const { gainDb } = await backend.request({ cmd: 'filter-response', ...asked });
+            if (!stopped) await close(requestId, { type: 'filter-response-result', requestId, gainDb });
         } else if (message.type === 'request-track-detail') {
             const { requestId, analysisId, settingsSignature, trackIndex, filePath, answers, startNorm, endNorm, spectrogram, extents } = message;
             const identity = { requestId, analysisId, settingsSignature, trackIndex, filePath };
@@ -170,7 +174,7 @@ export async function bridgeComparison(page: Page, backend: RealBackend, entryRe
         while (!stopped && !page.isClosed()) {
             const posted = await page.evaluate(from => (window as unknown as { __uiSmokePostedMessages: Posted[] }).__uiSmokePostedMessages.slice(from), seen).catch(() => [] as Posted[]);
             seen += posted.length;
-            for (const message of posted) if (message.type === 'compare-scan' || message.type === 'figure-request' || (rows && message.type === 'request-track-detail' && message.answers)) pending.push(answer(message).catch((error: unknown) => { failures.push(String(error)); }));
+            for (const message of posted) if (message.type === 'compare-scan' || message.type === 'figure-request' || message.type === 'request-filter-response' || (rows && message.type === 'request-track-detail' && message.answers)) pending.push(answer(message).catch((error: unknown) => { failures.push(String(error)); }));
             await new Promise(resolve => setTimeout(resolve, 30));
         }
     };

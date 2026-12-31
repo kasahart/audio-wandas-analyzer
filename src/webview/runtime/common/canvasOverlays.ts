@@ -1,3 +1,4 @@
+import type { LevelPlot } from '../../figure/index';
 import { PLOT_TEXT_PX } from '../../figure/ticks';
 import { levelColorsAreLight, levelInk } from '../../shell/levelColours';
 import { type NormalizedRange } from './waveformInteraction';
@@ -328,4 +329,38 @@ export function paintHeldSpan(
     ctx.fillStyle = plateText;
     ctx.fillText(words, x + pad, plate / 2);
     ctx.restore();
+}
+
+/**
+ * A filter's curve on the layer over a figure (compare/filterCurve.ts), what it takes away shaded: 0 dB `top` px under
+ * the top of each plot, falling at that plot's own dB per pixel. The gains are the backend's.
+ */
+export function paintGainCurve(layer: HTMLCanvasElement, size: { clientWidth: number; clientHeight: number }, plots: readonly LevelPlot[], curve: { across: readonly number[]; gains: readonly number[] } | null, top: number): void {
+    const view = layer.ownerDocument.defaultView, ratio = view?.devicePixelRatio ?? 1;
+    layer.width = Math.round(size.clientWidth * ratio);
+    layer.height = Math.round(size.clientHeight * ratio);
+    const ctx = layer.getContext('2d');
+    if (!ctx || !view || !curve?.across.length) return;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.fillStyle = ctx.strokeStyle = view.getComputedStyle(layer).color;
+    ctx.lineWidth = 1.75;
+    for (const plot of plots) {
+        const { frame, pixelsPerDb } = plot;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(frame.left, frame.top, frame.width, frame.height);
+        ctx.clip();
+        const line = new Path2D();
+        // (Far below the plot the line needs no true place: a canvas path is not taken past its own limits.)
+        curve.across.forEach((hz, index) => line[index ? 'lineTo' : 'moveTo'](plot.px(hz), Math.min(frame.top + top - curve.gains[index] * pixelsPerDb, frame.top + frame.height * 2)));
+        const removed = new Path2D(line);
+        removed.lineTo(plot.px(curve.across[curve.across.length - 1]), frame.top);
+        removed.lineTo(plot.px(curve.across[0]), frame.top);
+        removed.closePath();
+        ctx.globalAlpha = 0.1;
+        ctx.fill(removed);
+        ctx.globalAlpha = 1;
+        ctx.stroke(line);
+        ctx.restore();
+    }
 }

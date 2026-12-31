@@ -5,4 +5,4 @@
  * lines, a spectrogram's in 比較解析), which are no plots of their own; and the layer the recordings are drawn on while they go from one arrangement to
  * another (runtime/arrange/arrangeTravel.ts): copies of pictures already drawn, there for the length of the motion, with no axis and no reading.
  */
-export const PLOT_LAYERS: readonly string[] = ['.track-row-layer', '.picture-frame-layer', 'canvas.arrange-travel'];
+export const PLOT_LAYERS: readonly string[] = ['.track-row-layer', '.picture-frame-layer', '.filter-curve-layer', 'canvas.arrange-travel'];
