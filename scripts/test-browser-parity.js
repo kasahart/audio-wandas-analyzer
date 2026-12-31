@@ -563,9 +563,9 @@ const server = http.createServer((req,res) => {
         await page.evaluate(()=>{window.__longWorker.terminate();document.getElementById('long').remove();});
         fs.rmSync(longPath);
         // Playwright hands buffers over 50 MB only as files, so the oversized pick is a sparse file one byte past the limit.
-        const oversized=path.join(root,'test-results/oversized.wav'); fs.mkdirSync(path.dirname(oversized),{recursive:true}); fs.writeFileSync(oversized,''); fs.truncateSync(oversized,192*1024*1024+1);
+        const oversized=path.join(root,'test-results/oversized.wav'); fs.mkdirSync(path.dirname(oversized),{recursive:true}); fs.writeFileSync(oversized,''); fs.truncateSync(oversized,2048*1024*1024+1);
         await picker.setInputFiles(oversized);
-        await status.filter({hasText:S.browserInputTooLarge.replace('{mib}','192')}).waitFor();
+        await status.filter({hasText:S.browserInputTooLarge.replace('{mib}','2048')}).waitFor();
         assert.equal(await page.locator('.track-row').count(),1);
         // A header-level limit answers on one line: length is bounded only by the memory budget, the rate by 96 kHz.
         const fastWav=Buffer.from(bytes);
@@ -735,6 +735,7 @@ const server = http.createServer((req,res) => {
         // The whole path a user takes, in one test: open a folder, slots, compare, add a step, export (issue #849).
         await require('./test-browser-journey')({browser,origin,root});
         await require('./test-browser-calibration')({browser,origin,root});
+        await require('./test-browser-renewal')({browser,origin,root});
         assert.ok(errors.every(message=>message.includes('intentional-worker-failure')),errors.join('\n'));
         console.log('Subpath, settings, non-unit-duration cursor, invalid/oversized/long WAV, initialization/Worker failure recovery, repeated source switching/Blob cleanup, 390px touch viewport passed.');
         console.log(`Browser Worker/native WAV, waveform, STFT, real-time cursor, range/export parity: ${numbers} numeric comparisons passed. UI load/clear, no autoplay passed.`);

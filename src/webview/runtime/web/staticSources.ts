@@ -114,16 +114,15 @@ export function listingRoot(paths: string[]): { rootPath: string; rootLabel: str
 
 const mib = (bytes: number): string => String(bytes / (1024 * 1024));
 
-/** Why a file of `size` bytes cannot be loaded or scanned at all, or undefined. */
-export function inputTooLarge(size: number, limits: BrowserLimits, strings: UiStrings): string | undefined {
-    return size > limits.maxInputBytes ? strings.browserInputTooLarge.replace('{mib}', mib(limits.maxInputBytes)) : undefined;
+/** Why a file cannot be loaded or scanned at all for its size, or undefined. Whether what is made of it fits in the memory, Python tells before it is computed. */
+export function inputTooLarge(file: Pick<File, 'name' | 'size'>, limits: BrowserLimits, strings: UiStrings): string | undefined {
+    if (/\.csv$/i.test(file.name) && file.size > limits.maxCsvBytes) return strings.browserCsvTooLarge.replace('{mib}', mib(limits.maxCsvBytes));
+    return file.size > limits.maxInputBytes ? strings.browserInputTooLarge.replace('{mib}', mib(limits.maxInputBytes)) : undefined;
 }
 
-/** Why a file cannot join the loaded tracks (their count and total input), or undefined. */
-export function sessionFull(size: number, loadedBytes: number[], limits: BrowserLimits, strings: UiStrings): string | undefined {
-    return loadedBytes.length >= limits.maxSources || loadedBytes.reduce((sum, bytes) => sum + bytes, size) > limits.maxTotalInputBytes
-        ? strings.browserAggregateLimit.replace('{count}', String(limits.maxSources)).replace('{mib}', mib(limits.maxTotalInputBytes))
-        : undefined;
+/** Why no file can join the `loaded` tracks, or undefined. */
+export function sessionFull(loaded: number, limits: BrowserLimits, strings: UiStrings): string | undefined {
+    return loaded >= limits.maxSources ? strings.browserAggregateLimit.replace('{count}', String(limits.maxSources)) : undefined;
 }
 
 /** Failures of one load batch; files that fail for the same reason (the session limit, for many at once) are told once, with their count. */

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import contextvars
 import functools
+import gc
 import hashlib
 import json
 import math
@@ -62,7 +63,7 @@ from services.analyzer import has_full_scale
 from services.backend_errors import InputError, MemoryBudgetError, lasting_failure
 from services.calibration_profile import CalibrationStatus, resolve_calibration_profile
 from services.cut_region import region_from_surroundings
-from services.free_memory import free_memory_bytes
+from services.free_memory import MEMORY_IS_SHORT, free_memory_bytes
 from services.machine_turn import LARGE_COMPUTATION
 from services.stage_combine import STORE, stage_data
 from services.timeline import (
@@ -168,13 +169,14 @@ class MisfitError(InputError):
 
 
 #: What computing the steps before the slice takes at most for each sample of the recording: 14 bytes measured (a
-#: high-pass over 60 min stereo at 48 kHz, 4.5 GiB beside the recording). Without such steps the region alone is
+#: high-pass over 60 min stereo at 48 kHz, 4.5 GiB beside the recording), and the recording's own 4, which are read for
+#: it (a long one is left in its file: analysis_engine.left_in_file). Without such steps the region alone is
 #: computed and kept: its float32 samples, twice for a moment.
-STEP_BYTES_PER_SAMPLE = 14
+STEP_BYTES_PER_SAMPLE = 18
 SLICE_BYTES_PER_SAMPLE = 8
 
-#: Steps that take less than this (26 minutes of stereo at 48 kHz) are computed without asking how much memory is
-#: free, beside any other.
+#: Steps that take less than this (20 minutes of stereo at 48 kHz) are computed without asking how much memory is
+#: free, beside any other (but where memory is short: the browser version).
 SMALL_STEPS_BYTES = 2 << 30
 
 
@@ -183,11 +185,14 @@ def _room_for_steps(needed: int) -> Iterator[None]:
     """Around computing a long recording's steps: raises MemoryBudgetError before anything is computed where the free
     memory is not enough (issue #1264): the system ends a process that takes more than there is. One at a time, since
     each is held to the memory free now."""
-    if needed <= SMALL_STEPS_BYTES:
+    if needed <= SMALL_STEPS_BYTES and not MEMORY_IS_SHORT:
         yield
         return
     with LARGE_COMPUTATION.taken():
         free = free_memory_bytes()
+        if free is not None and needed > free:
+            gc.collect()  # what earlier answers left behind
+            free = free_memory_bytes()
         if free is not None and needed > free:
             raise MemoryBudgetError(
                 f"The steps of this recording need about {needed / 2**30:.1f} GiB of memory;"

@@ -280,7 +280,7 @@ def test_an_stft_that_does_not_fit_in_the_memory_is_refused_before_it_is_compute
         return (count // round(256 * (1 - overlap / 100)) + 2) * 129 * channels * per_cell
 
     monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
-    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: needs(60))
+    monkeypatch.setattr("services.free_memory.free_memory_bytes", lambda: needs(60))
     computed: list[int] = []
     compute = analysis_engine.compute_spectrogram
 
@@ -302,17 +302,17 @@ def test_an_stft_that_does_not_fit_in_the_memory_is_refused_before_it_is_compute
     assert "noLevels" not in fits and "image" in cast(list[dict[str, object]], fits["channels"])[0]
     # One that is small enough to be computed without asking is recommended only where it fits too.
     monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", needs(60))
-    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: needs(55))
+    monkeypatch.setattr("services.free_memory.free_memory_bytes", lambda: needs(55))
     named = answers(75).get("fittingOverlapPercent")
     assert isinstance(named, int) and needs(named) <= needs(55), rule
     monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
     # The automatic settings name none: they are what "use the default analysis" would say.
-    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: 1000)
+    monkeypatch.setattr("services.free_memory.free_memory_bytes", lambda: 1000)
     automatic = dict(service.track_answers(SOUND, scale="log"))
     assert "noLevels" not in automatic and "fittingOverlapPercent" not in automatic, rule
     assert all("image" not in channel for channel in cast(list[dict[str, object]], automatic["channels"])), rule
     # The memory would do, and nothing could keep the levels.
-    monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda: None)
+    monkeypatch.setattr("services.free_memory.free_memory_bytes", lambda: None)
     monkeypatch.setattr(type(STORE), "has_room", lambda _store, _nbytes: False)
     unkept = answers(67)
     assert all("image" not in channel for channel in cast(list[dict[str, object]], unkept["channels"])), rule
@@ -329,7 +329,7 @@ def test_the_default_analysis_is_recommended_only_where_it_fits(
     default = (count // hop + 2) * (n_fft // 2 + 1) * analysis_engine.STFT_BYTES_PER_CELL
     monkeypatch.setattr(analysis_engine, "SMALL_STFT_BYTES", 0)
     for free, said in ((default, "no-memory"), (default - 1, None)):
-        monkeypatch.setattr(analysis_engine, "free_memory_bytes", lambda free=free: free)
+        monkeypatch.setattr("services.free_memory.free_memory_bytes", lambda free=free: free)
         options = {"nFft": 256, "overlapPercent": 50, "window": "hann"}
         refused = dict(service.track_answers(path, stft_options=options))
         assert (refused.get("noLevels"), "fittingOverlapPercent" in refused) == (said, False), (

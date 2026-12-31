@@ -135,7 +135,7 @@ function harness(storage = new Map<string, string>(), language = 'en', denied = 
         URL: { createObjectURL: () => `blob:fixture-${++blobId}`, revokeObjectURL: (url: string) => { revoked.push(url); } },
         setTimeout,
         // Small limits, so the pre-check tests need no large file.
-        limits: { maxInputBytes: 16 * 1024 * 1024, maxSources: 8, maxTotalInputBytes: 64 * 1024 * 1024, maxExportBytes: 32 * 1024 * 1024 },
+        limits: { maxInputBytes: 16 * 1024 * 1024, maxCsvBytes: 16 * 1024 * 1024, maxRecordingBytes: 16 * 1024 * 1024, maxSources: 8, maxExportBytes: 32 * 1024 * 1024 },
     } as unknown as StaticHostDeps);
     const host = browser.__AWA_HOST__!;
     host.onMessage!(message => received.push(message as Record<string, unknown>));
@@ -399,7 +399,7 @@ test('invalid additions preserve existing tracks, batch continues and count cap 
     app.picker.files = [{ name: 'ninth.wav', size: 100, arrayBuffer: async () => { reads++; return new ArrayBuffer(100); } }];
     app.picker.onchange!(); await flush();
     assert.equal(reads, 0);
-    assert.match(app.status, /up to 8 files \/ 64 MiB total input/);
+    assert.match(app.status, /up to 8 files\. Remove a track/);
     assert.equal((app.received.filter(message => message.type === 'analysis-update').at(-1)!.results as unknown[]).length, 8);
     assert.equal(app.revoked.length, 0);
 });

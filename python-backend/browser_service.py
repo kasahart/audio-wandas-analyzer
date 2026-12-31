@@ -13,6 +13,7 @@ import numpy as np
 import soundfile as sf
 import wandas as wd
 
+from services import free_memory
 from services.analysis_engine import (
     PART_SAMPLES,
     AnalysisEngine,
@@ -35,29 +36,24 @@ MIB = 1024 * 1024
 # Browser session limits. This module is the single source; browser_limits() names the user-facing subset, which
 # scripts/check-single-sources.mjs writes into the page's bundle (browserLimits.ts) and the README, so the page's
 # pre-checks need no running Python (#884). Keep it one dict literal of "key": CONSTANT lines: that script reads it.
-# The largest 16-bit PCM file whose samples (float32) fit the decoded budget below (about 17 min of 48 kHz stereo).
-# A file's own bytes take no memory: they are read from the browser part by part (browser/audio.worker.js placeFile).
-MAX_INPUT_BYTES = 192 * MIB
+# A file itself takes no memory: it is read from the browser part by part (browser/audio.worker.js placeFile), and a
+# long recording's samples are not held (analysis_engine.left_in_file). 1.8 GiB of 48 kHz stereo (170 min) opened and
+# drawn took 670 MiB, as 10 min did. What does take memory is asked for before it is computed (services/free_memory.py).
+MAX_INPUT_BYTES = 2048 * MIB
+# A CSV is read whole, and takes many times its size while it is.
+MAX_CSV_BYTES = 48 * MIB
+# A take recorded in the page is held by the page until it ends.
+MAX_RECORDING_BYTES = 192 * MIB
 # As many channels as a recording takes (services/recorder.py): the budgets below bound memory by bytes, not channels.
 MAX_CHANNELS = 8
 MIN_SAMPLE_RATE_HZ = 1000
 MAX_SAMPLE_RATE_HZ = 96000
-# As the decoded budget: a float32 file is as large as its samples.
-MAX_TOTAL_INPUT_BYTES = 384 * MIB
 MAX_SOURCES = 8
 # Twice what 16-bit samples took: a region of any other source is 32-bit float, and none that fitted is refused.
 MAX_EXPORT_BYTES = 64 * MIB
-# Three 5-minute 48 kHz stereo tracks load, a fourth does not.
-MAX_TOTAL_DECODED_BYTES = 384 * MIB
-# Measured peak wasm heaps of a track loaded and drawn stayed below 75 % of this estimate (17 min of 48 kHz stereo and
-# 4 min of 8 channels: 1.5 GiB), leaving room under the 4 GiB wasm32 ceiling. Length is bounded by these budgets, not
-# by a fixed duration.
-MAX_ESTIMATED_BYTES = 2048 * MIB
-PYODIDE_BASELINE_BYTES = 192 * MIB
-DISPLAY_EXPORT_RESERVE = 64 * MIB
 # A load's peak for each byte it decodes: 2 measured (7 to 23 min of 48 kHz stereo), and some room.
 LOAD_BYTES_PER_DECODED = 3
-# The answers kept for the pictures: every sample of the tracks (MAX_TOTAL_DECODED_BYTES) and their levels.
+# The answers kept for the pictures: the tracks' samples or outlines, and their levels.
 ANSWERS_KEPT_BYTES = 512 * MIB
 # What an overview STFT (hop longer than its window) takes besides its cells, whatever the recording's length: it is
 # computed a part at a time (analysis_engine._overview). Measured: 460 to 630 MiB for 3 to 35 min and 1 to 8 channels.
@@ -71,11 +67,12 @@ def _mib(value: int) -> str:
 def browser_limits() -> dict[str, int]:
     return {
         "maxInputBytes": MAX_INPUT_BYTES,
+        "maxCsvBytes": MAX_CSV_BYTES,
+        "maxRecordingBytes": MAX_RECORDING_BYTES,
         "maxChannels": MAX_CHANNELS,
         "minSampleRateHz": MIN_SAMPLE_RATE_HZ,
         "maxSampleRateHz": MAX_SAMPLE_RATE_HZ,
         "maxSources": MAX_SOURCES,
-        "maxTotalInputBytes": MAX_TOTAL_INPUT_BYTES,
         "maxExportBytes": MAX_EXPORT_BYTES,
     }
 
@@ -101,9 +98,10 @@ class BrowserEngine(AnalysisEngine):
         """Reads ``file`` as the source ``source_id``. Its samples are kept and the file is needed no more, or, of a
         long recording, left in it (``leftInFile``: the Worker keeps the file in place until the source is let go)."""
         size = file.stat().st_size
-        if not 0 < size <= MAX_INPUT_BYTES:
-            raise InputError(f"Select a non-empty file up to {_mib(MAX_INPUT_BYTES)}")
         suffix = Path(source_id).suffix.lower()
+        most = MAX_CSV_BYTES if suffix == ".csv" else MAX_INPUT_BYTES
+        if not 0 < size <= most:
+            raise InputError(f"Select a non-empty file up to {_mib(most)}")
         if suffix not in wd.supported_formats():
             raise UnreadableFileError(f"Unsupported file type: {suffix or source_id}")
         frame: wd.ChannelFrame | None = None
@@ -113,7 +111,7 @@ class BrowserEngine(AnalysisEngine):
             # wd.inspect reads audio headers only, so a CSV is bounded before parsing: every value
             # takes at least two bytes, which caps its decoded frame at half the payload's byte count.
             worst_frame_bytes = size // 2 * dtype.itemsize
-            if self.estimated_bytes(size * 2 + worst_frame_bytes * 8) > MAX_ESTIMATED_BYTES:
+            if not free_memory.has_room(size * 2 + worst_frame_bytes * 8):
                 raise MemoryBudgetError(self._load_budget_message())
             try:
                 frame = read_samples(file, dtype, file_type=suffix, source_name=source_id).cache()
@@ -149,24 +147,16 @@ class BrowserEngine(AnalysisEngine):
         frame_bytes = 0 if in_file else whole_bytes
         part_bytes = min(whole_bytes, PART_SAMPLES * dtype.itemsize) if in_file else frame_bytes
         tracks = [entry for at, entry in self._files.items() if at not in self._passing]
-        input_bytes = sum(entry.identity[1] for entry in tracks) + size
-        decoded_bytes = sum(entry.frame_nbytes for entry in self._files.values()) + frame_bytes
-        if not passing and (len(tracks) >= MAX_SOURCES or input_bytes > MAX_TOTAL_INPUT_BYTES):
-            raise InputError(
-                f"Browser session limit: up to {MAX_SOURCES} files / {_mib(MAX_TOTAL_INPUT_BYTES)} total input"
-            )
-        if decoded_bytes > MAX_TOTAL_DECODED_BYTES:
-            if not self._files:
-                raise MemoryBudgetError(self._load_budget_message())
-            raise MemoryBudgetError(f"Browser session exceeds {_mib(MAX_TOTAL_DECODED_BYTES)} decoded audio budget")
-        if self.estimated_bytes(part_bytes * LOAD_BYTES_PER_DECODED) > MAX_ESTIMATED_BYTES:
+        if not passing and len(tracks) >= MAX_SOURCES:
+            raise InputError(f"Browser session limit: up to {MAX_SOURCES} files")
+        if not free_memory.has_room(part_bytes * LOAD_BYTES_PER_DECODED):
             raise MemoryBudgetError(self._load_budget_message())
         # A track opens on its spectrogram at the default STFT: a file that loads but cannot draw it would be told to
         # "lower the overlap" it never set (#1025). Refused here instead, as a file too large for the browser.
         if not passing:
             n_fft, hop_length, _ = resolve_stft_params(length, None)
             drawn = frame_bytes * 2 + stft_working_bytes(length, channels, n_fft, hop_length)
-            if self.estimated_bytes(drawn) > MAX_ESTIMATED_BYTES:
+            if not free_memory.has_room(drawn):
                 raise MemoryBudgetError(self._load_budget_message())
         if frame is None:
             frame = wd.read(file, file_type=suffix, source_name=source_id, dtype=dtype)
@@ -200,12 +190,8 @@ class BrowserEngine(AnalysisEngine):
     def _load_budget_message(self) -> str:
         # With no other track there is nothing to remove: the file itself is too large for the browser.
         if self._files:
-            return "Loading exceeds browser estimated memory budget; remove another track"
+            return "Loading exceeds the browser's memory budget; remove another track"
         return "File is too large for the browser's memory budget; open it in the VS Code extension"
-
-    def estimated_bytes(self, working_bytes: int) -> int:
-        """Estimate peak Worker memory for an operation that needs ``working_bytes`` on top of the session."""
-        return PYODIDE_BASELINE_BYTES + DISPLAY_EXPORT_RESERVE + self.cache_bytes * 2 + working_bytes
 
     def discard_all_spectrograms(self) -> None:
         for path in list(self._files):
@@ -228,7 +214,7 @@ class BrowserEngine(AnalysisEngine):
         self._passing.clear()
 
     def stft_fits(self, length: int, channels: int, n_fft: int, hop_length: int, *, small_too: bool = False) -> bool:
-        return self.estimated_bytes(stft_working_bytes(length, channels, n_fft, hop_length)) <= MAX_ESTIMATED_BYTES
+        return free_memory.has_room(stft_working_bytes(length, channels, n_fft, hop_length))
 
     def discard_spectrograms(self, file_path: str | Path) -> None:
         cached = self.get_file(file_path)
@@ -291,9 +277,9 @@ class BrowserService(AnalysisService):
         )
         length = max(0, int(seconds * x.frame.sampling_rate))
         working = ((length // hop_length) + 5) * 2 * (n_fft // 2 + 1) * 64
-        if self.engine.estimated_bytes(working) > MAX_ESTIMATED_BYTES:
+        if not free_memory.has_room(working):
             raise MemoryBudgetError(
-                "Pair spectrum exceeds browser estimated memory budget; shorten the range or lower the overlap"
+                "Pair spectrum exceeds the browser's memory budget; shorten the range or lower the overlap"
             )
         return super().pair_rows(
             reference, responses, start_seconds=start_seconds, end_seconds=end_seconds, stft_options=stft_options
@@ -377,8 +363,7 @@ def prepare_export_json(raw: str) -> str:
         # The samples, and at most this much header (a float WAV has a peak a channel in it).
         sample_bytes = 2 if cached.region_subtype == "PCM_16" else 4
         sizes.append((max(0, end - start) * sample_bytes + 8) * cached.frame.n_channels + 128)
-    estimated = engine.estimated_bytes(sum(sizes) * 4 + max(sizes) * 6)
-    if estimated > MAX_ESTIMATED_BYTES or sum(sizes) > MAX_EXPORT_BYTES:
+    if sum(sizes) > MAX_EXPORT_BYTES or not free_memory.has_room(sum(sizes) * 4 + max(sizes) * 6):
         raise MemoryBudgetError("Export exceeds browser memory budget; choose a smaller region or fewer tracks")
     return "{}"
 

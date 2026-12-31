@@ -4,7 +4,7 @@ What to prepare so that what the samples show works on your recordings too. Each
 
 ## First: how to open, and the browser version or the VS Code version
 
-- **Browser version:** **＋ Add** at the top of the screen opens a folder (**Open Folder**, then **Open another folder**) or files (**Add files**). Up to 192 MiB per file and up to 8 tracks to compare (details: [Browser limits](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.md#browser-limits) in the README). The trend view (5) is not available in the browser version.
+- **Browser version:** **＋ Add** at the top of the screen opens a folder (**Open Folder**, then **Open another folder**) or files (**Add files**). Up to 2 GiB per file (a CSV up to 48 MiB) and up to 8 tracks to compare (details: [Browser limits](https://github.com/kasahart/audio-wandas-analyzer/blob/main/README.md#browser-limits) in the README). The trend view (5) is not available in the browser version.
 - **VS Code version:** right-click a folder or file in VS Code's Explorer and open it with Audio Analyzer, or open it from the Audio Analyzer view. Use this version for long recordings and the trend view.
 - **Formats:** WAV, FLAC, OGG, Opus, MP3, AIFF, CAF, W64, RF64 and more (not .m4a). When the values themselves are compared, as in calibration or transfer functions, use WAV or FLAC rather than a compressed format such as MP3 that changes the sound.
 - **CSV time signals:** the first row names the columns, the first column is the time (seconds, evenly spaced), and each further column is one channel. A CSV of any other kind in the folder is no row of the table: **Not listed** above the table (beside the tracks: in the list's **…**) names it, with why.

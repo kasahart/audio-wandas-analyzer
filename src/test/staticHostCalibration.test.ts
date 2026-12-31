@@ -53,7 +53,7 @@ function page({ storage, full = false }: { storage?: Record<string, string>; ful
     createStaticHost({
         window, document, fetch: async () => ({ ok: false, status: 404 }), Worker: AnsweringWorker,
         URL: { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }, setTimeout,
-        limits: { maxInputBytes: 1024, maxSources: 8, maxTotalInputBytes: 65536, maxExportBytes: 65536 },
+        limits: { maxInputBytes: 1024, maxCsvBytes: 1024, maxRecordingBytes: 1024, maxSources: 8, maxExportBytes: 65536 },
     } as unknown as StaticHostDeps);
     const host = window.__AWA_HOST__!;
     const received: Array<Record<string, unknown>> = [];

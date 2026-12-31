@@ -20,6 +20,11 @@ from transport.protocol_schema import DEFINITIONS, first_violation
 FIXTURE = Path(__file__).resolve().parents[1] / "src/test/fixtures/short-stereo.wav"
 
 
+def _left(monkeypatch: pytest.MonkeyPatch, free: int) -> None:
+    """The browser's Python has ``free`` bytes left."""
+    monkeypatch.setattr("services.free_memory.free_memory_bytes", lambda: free)
+
+
 def _input_error(reply: str) -> str:
     error = json.loads(reply)["error"]
     assert error["code"] == "input-error", error
@@ -27,7 +32,6 @@ def _input_error(reply: str) -> str:
 
 
 def test_browser_source_bounds_release_and_stale_identity(monkeypatch) -> None:
-    import browser_service as browser
 
     service = create_service()
     assert isinstance(service, BrowserService)
@@ -46,7 +50,7 @@ def test_browser_source_bounds_release_and_stale_identity(monkeypatch) -> None:
     with pytest.raises(ValueError, match="too short"):
         service.engine.get_spectrogram(source.path, 16384, 1024, "hann")
     # The fixture is short, so the budget is lowered until a hop-1 STFT no longer fits.
-    monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", 512 * 1024 * 1024)
+    _left(monkeypatch, 256 * 1024 * 1024)
     with pytest.raises(ValueError, match="memory budget"):
         service.engine.get_spectrogram(source.path, 1024, 1, "hann")
     service.engine.clear()
@@ -119,7 +123,6 @@ def test_eviction_drops_pair_spectra_of_other_sources_before_the_one_in_use() ->
 
 
 def test_aggregate_bounds_reject_before_decode_and_preserve_sources(monkeypatch) -> None:
-    import browser_service as browser
 
     service = create_service()
     for index in range(8):
@@ -127,15 +130,7 @@ def test_aggregate_bounds_reject_before_decode_and_preserve_sources(monkeypatch)
     with pytest.raises(ValueError, match="8 files"):
         service.engine.load("ninth.wav", FIXTURE)
     service.engine.discard("/sources/source-0.wav")
-    monkeypatch.setattr(browser, "MAX_TOTAL_INPUT_BYTES", FIXTURE.stat().st_size * 7)
-    with pytest.raises(ValueError, match="total input"):
-        service.engine.load("over-input.wav", FIXTURE)
-    monkeypatch.setattr(browser, "MAX_TOTAL_INPUT_BYTES", FIXTURE.stat().st_size * 9)
-    monkeypatch.setattr(browser, "MAX_TOTAL_DECODED_BYTES", 7 * 8000 * 2 * 4)
-    with pytest.raises(ValueError, match="decoded audio"):
-        service.engine.load("over-decoded.wav", FIXTURE)
-    monkeypatch.setattr(browser, "MAX_TOTAL_DECODED_BYTES", 9 * 8000 * 2 * 4)
-    monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", 1)
+    _left(monkeypatch, 1)
     with pytest.raises(ValueError, match="memory budget"):
         service.engine.load("over-working.wav", FIXTURE)
     assert len(service.engine._files) == 7
@@ -162,7 +157,7 @@ def test_export_plan_is_bounded_and_releases_only_recomputable_detail(monkeypatc
     assert service.engine.get_file(first.path) is first
     assert "8 sources" in _input_error(browser.prepare_export_json("[]"))
     assert "Invalid export" in _input_error(browser.prepare_export_json("[null]"))
-    monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", 1)
+    _left(monkeypatch, 1)
     assert "Export exceeds" in _input_error(browser.prepare_export_json(json.dumps(commands)))
     assert len(service.engine._files) == 2
 
@@ -261,35 +256,43 @@ def test_browser_limits_are_published_from_the_python_constants() -> None:
     limits = browser.browser_limits()
     assert first_violation(DEFINITIONS["BrowserLimits"], limits) is None
     assert limits == {
-        "maxInputBytes": 192 * 1024 * 1024,
+        "maxInputBytes": 2048 * 1024 * 1024,
+        "maxCsvBytes": 48 * 1024 * 1024,
+        "maxRecordingBytes": 192 * 1024 * 1024,
         "maxChannels": 8,
         "minSampleRateHz": 1000,
         "maxSampleRateHz": 96000,
         "maxSources": 8,
-        "maxTotalInputBytes": 384 * 1024 * 1024,
         "maxExportBytes": 64 * 1024 * 1024,
     }
-    with pytest.raises(ValueError, match="up to 192 MiB"):
+    with pytest.raises(ValueError, match="up to 2048 MiB"):
         browser.create_service().engine.load("selected.wav", picked(b""))
+    with pytest.raises(ValueError, match="up to 48 MiB"):
+        browser.create_service().engine.load("selected.csv", picked(b""))
 
 
-@pytest.mark.parametrize(("channels", "sample_bytes"), [(1, 2), (2, 2), (8, 4)])
-def test_the_largest_file_loads_and_shows_its_spectrogram_on_its_own(channels: int, sample_bytes: int) -> None:
+@pytest.mark.parametrize(("channels", "sample_bytes"), [(1, 2), (2, 2), (8, 3)])
+def test_the_largest_file_loads_and_shows_its_spectrogram_in_a_part_of_the_memory(
+    channels: int, sample_bytes: int, monkeypatch
+) -> None:
     import browser_service as browser
     from services.analyzer import resolve_stft_params
+    from services.free_memory import WASM_USE_BYTES
 
-    # A 16-bit file decodes to float32 at twice its size; the published per-file limit must load and draw alone.
-    # Eight channels: the longest take the browser records (32-bit float, recordingWav.ts) loads and draws alone.
-    engine = create_service().engine
-    payload = browser.MAX_INPUT_BYTES
-    length = payload // sample_bytes // channels
-    frame = length * channels * 4
-    assert frame <= browser.MAX_TOTAL_DECODED_BYTES
-    assert engine.estimated_bytes(frame * browser.LOAD_BYTES_PER_DECODED) <= browser.MAX_ESTIMATED_BYTES
+    # Its samples stay in its file (issue #1473): what it takes does not follow its length.
+    length = browser.MAX_INPUT_BYTES // sample_bytes // channels
     n_fft, hop_length, _ = resolve_stft_params(length, None)
-    # Once loaded, the frame counts as retained detail.
-    stft = browser.stft_working_bytes(length, channels, n_fft, hop_length)
-    assert engine.estimated_bytes(0) + frame * 2 + stft <= browser.MAX_ESTIMATED_BYTES
+    assert browser.stft_working_bytes(length, channels, n_fft, hop_length) < WASM_USE_BYTES / 2
+    asked: list[int] = []
+    monkeypatch.setattr(browser.free_memory, "has_room", lambda needed: asked.append(needed) or True)
+    monkeypatch.setattr(browser, "left_in_file", lambda *_args: True)
+    monkeypatch.setattr(browser, "held_or_open", lambda *_args: (_ for _ in ()).throw(ValueError("opened")))
+    monkeypatch.setattr(
+        browser.wd, "inspect", lambda file, file_type: {"frames": length, "channels": channels, "samplerate": 48000}
+    )
+    with pytest.raises(ValueError, match="opened"):
+        create_service().engine.load("long.wav", FIXTURE)
+    assert max(asked) < WASM_USE_BYTES / 2
 
 
 def test_a_file_that_loads_but_cannot_draw_its_spectrogram_is_refused_as_too_large(monkeypatch) -> None:
@@ -298,9 +301,8 @@ def test_a_file_that_loads_but_cannot_draw_its_spectrogram_is_refused_as_too_lar
     # #1025: a file that passes the decode estimate, but whose default STFT does not fit, is refused when it is opened,
     # not drawn with "lower the overlap" the person never set.
     engine = create_service().engine
-    channels, length = 8, browser.MAX_TOTAL_DECODED_BYTES // 4 // 8
-    decoded = engine.estimated_bytes(browser.MAX_TOTAL_DECODED_BYTES * browser.LOAD_BYTES_PER_DECODED)
-    monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", decoded)
+    channels, length = 8, 12 * 1024 * 1024
+    _left(monkeypatch, length * channels * 4 * browser.LOAD_BYTES_PER_DECODED)
     monkeypatch.setattr(
         browser.wd, "inspect", lambda file, file_type: {"frames": length, "channels": channels, "samplerate": 48000}
     )
@@ -314,33 +316,16 @@ def test_a_file_that_loads_but_cannot_draw_its_spectrogram_is_refused_as_too_lar
 
 
 def test_an_over_budget_file_alone_is_told_it_is_too_large(monkeypatch) -> None:
-    import browser_service as browser
 
     engine = create_service().engine
-    monkeypatch.setattr(browser, "MAX_TOTAL_DECODED_BYTES", 1)
-    with pytest.raises(ValueError, match="File is too large"):
-        engine.load("selected.wav", FIXTURE)
-    monkeypatch.undo()
-    monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", engine.estimated_bytes(0))
+    _left(monkeypatch, 0)
     with pytest.raises(ValueError, match="File is too large"):
         engine.load("selected.wav", FIXTURE)
     monkeypatch.undo()
     engine.load("selected.wav", FIXTURE)
-    monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", engine.estimated_bytes(0))
+    _left(monkeypatch, 0)
     with pytest.raises(ValueError, match="remove another track"):
         engine.load("other.wav", FIXTURE)
-
-
-def test_estimated_bytes_counts_retained_detail() -> None:
-    import browser_service as browser
-
-    engine = create_service().engine
-    baseline = browser.PYODIDE_BASELINE_BYTES + browser.DISPLAY_EXPORT_RESERVE
-    assert engine.estimated_bytes(0) == baseline
-    engine.load("selected.wav", FIXTURE)
-    assert engine.is_loaded("/sources/selected.wav")
-    assert not engine.is_loaded("/sources/other.wav")
-    assert engine.estimated_bytes(10) == baseline + engine.cache_bytes * 2 + 10
 
 
 @pytest.mark.parametrize("source_id", ["/etc/a.wav", "a/../b.wav", "a//b.wav", "a/./b.wav"])
@@ -457,7 +442,7 @@ def test_csv_is_bounded_before_it_is_parsed(monkeypatch) -> None:
         raise AssertionError("parsed a CSV that exceeds the memory budget")
 
     service = create_service()
-    monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", 1)
+    _left(monkeypatch, 1)
     monkeypatch.setattr(browser.wd, "read", unexpected_read)
     with pytest.raises(ValueError, match="memory budget"):
         service.engine.load("big.csv", picked(b"time,x\n0,0\n"))
@@ -509,14 +494,13 @@ def test_a_file_read_for_one_answer_is_no_track_and_needs_no_room_among_them() -
 
 def test_a_tile_s_stft_is_held_to_the_browser_budget_as_a_track_s_is(monkeypatch) -> None:
     """#993: a tile's picture is made from a whole STFT too: refused before it is computed where it would not fit."""
-    import browser_service as browser
 
     service = create_service()
     # A picture kept already (another test's of the same fixture) is not made again.
     STORE.clear()
     path = service.engine.load("tile.wav", FIXTURE, passing=True)["filePath"]
     # The fixture is short, so the budget is lowered until no STFT of it fits beside what is loaded.
-    monkeypatch.setattr(browser, "MAX_ESTIMATED_BYTES", service.engine.estimated_bytes(0) + 1)
+    _left(monkeypatch, 1)
     with pytest.raises(ValueError, match="memory budget"):
         service.tile_answers(path)
 

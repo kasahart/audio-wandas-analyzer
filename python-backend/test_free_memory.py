@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
+
+import pytest
 
 from services.free_memory import _left_of_group, _left_of_groups, _linux, free_memory_bytes
 
@@ -67,3 +70,35 @@ def test_the_limit_of_the_process_own_group_and_of_every_group_above_it_counts(t
     # In a container the group is the root ("0::/"), named from outside its namespace, not there, or not said at all.
     for said in ("0::/\n", "0::/../outside\n", "0::/not/there\n", "4:memory:/old\n", ""):
         assert _left_of_groups(root, said) == 900, f"{said!r}. " + rule
+
+
+def test_the_browsers_python_has_what_it_may_use_less_what_is_in_use(monkeypatch: pytest.MonkeyPatch) -> None:
+    from services import free_memory
+
+    monkeypatch.setattr(sys, "platform", "emscripten")
+    monkeypatch.setattr(free_memory, "wasm_used_bytes", lambda: 200 << 20)
+    assert free_memory_bytes() == free_memory.WASM_USE_BYTES - (200 << 20)
+    monkeypatch.setattr(free_memory, "wasm_used_bytes", lambda: free_memory.WASM_USE_BYTES + 1)
+    assert free_memory_bytes() == 0
+
+
+def test_what_python_holds_without_use_is_given_back_before_a_computation_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from services import free_memory, scan_service
+    from services.backend_errors import MemoryBudgetError
+
+    rule = "Rule: a computation is refused only when the memory is short after a collection (#1473). Fix: "
+    free = [10]
+    monkeypatch.setattr("gc.collect", lambda: free.__setitem__(0, 100))
+    monkeypatch.setattr(free_memory, "free_memory_bytes", lambda: free[0])
+    monkeypatch.setattr(scan_service, "free_memory_bytes", lambda: free[0])
+    monkeypatch.setattr(scan_service, "MEMORY_IS_SHORT", True)
+    assert free_memory.has_room(100), rule + "has_room (services/free_memory.py)"
+    assert not free_memory.has_room(101)
+    free[0] = 10
+    with scan_service._room_for_steps(100):
+        pass
+    # In the browser version a small computation is asked for too.
+    with pytest.raises(MemoryBudgetError), scan_service._room_for_steps(101):
+        pass

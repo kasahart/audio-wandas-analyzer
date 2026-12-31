@@ -5,6 +5,11 @@ const RUNTIME_CACHE = 'awa-runtime';
 // libsndfile asks for 8 KiB at a time, and a read of a picked file costs far more than one of a disk.
 const READ_AHEAD_BYTES = 4 * 1024 * 1024;
 const PICKED = '/picked';
+// The page replaces a Worker with 1 GiB unused (staticWorker.ts RENEW_UNUSED_BYTES), so a smaller memory is not told.
+const TOLD_HEAP_BYTES = 1024 * 1024 * 1024;
+// Asking Python collects its garbage (tens of ms), so it waits until nothing has been asked for this long.
+const TELL_AFTER_MS = 1000;
+let telling;
 let picks = 0;
 /** The files of the sources whose samples are left in them (load_source's `leftInFile`), by the source's path. */
 const placedFiles = new Map();
@@ -138,7 +143,16 @@ initialization.then(() => {
     try { lacks = JSON.parse(pyodide.runPython('import json; from services import optional_packages; json.dumps(optional_packages.lacking())')); } catch { /* an older cached runtime: nothing reported */ }
     self.postMessage({ ready: true, lacks });
 }, () => self.postMessage({ ready: false }));
+/** Once the commands have paused, with Python's memory grown large: how large, and what of it is in use (staticWorker.ts renew). WebAssembly memory only grows. */
+function tellMemory() {
+    const heapBytes = pyodide._module.HEAPU8.length;
+    try {
+        const usedBytes = pyodide.runPython('import gc; gc.collect(); from services.free_memory import wasm_used_bytes; wasm_used_bytes()');
+        self.postMessage({ memory: { heapBytes, usedBytes } });
+    } catch { /* A Python that cannot say is kept. */ }
+}
 self.onmessage = ({ data }) => {
+    clearTimeout(telling);
     queue = queue.then(async () => {
         try {
             await initialization;
@@ -195,6 +209,9 @@ self.onmessage = ({ data }) => {
             }
         } catch (error) {
             self.postMessage({ requestId: data.requestId, error: { code: 'internal-error', kind: 'analysis-failed', message: String(error).slice(-1200) } });
+        } finally {
+            clearTimeout(telling);
+            if ((pyodide?._module.HEAPU8.length ?? 0) >= TOLD_HEAP_BYTES) telling = setTimeout(tellMemory, TELL_AFTER_MS);
         }
     });
 };

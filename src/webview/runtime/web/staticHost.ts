@@ -32,7 +32,7 @@ import { createStaticFooter } from './staticFooter';
 import { SAMPLE_SETS, type SampleSet } from '../../../shared/samples/sampleSet';
 import { sampleOpeningMessage } from '../../../shared/samples/sampleOpeningMessage';
 import { createBrowserCapture } from './browserCapture';
-import { clockText, WAV_HEADER_BYTES } from '../../../shared/utils/recordingFile';
+import { clockText } from '../../../shared/utils/recordingFile';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
     LoadFailures, readBytes, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
@@ -259,7 +259,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     async function scanEntryFile(path: string, stage: string, region?: { start: number; end: number }, override?: Record<string, unknown>, reference?: ScanReference, offsetSeconds?: number): Promise<ScanResult> {
         const file = folder.get(path);
         if (!file) return { ok: false, reason: strings.entrySourceGone };
-        const tooLarge = inputTooLarge(file.size, limit, strings);
+        const tooLarge = inputTooLarge(file, limit, strings);
         if (tooLarge) return { ok: false, reason: tooLarge };
         const pairedFile = reference ? folder.get(reference.filePath) : undefined;
         if (reference && !pairedFile) return { ok: false, reason: strings.entrySourceGone };
@@ -292,7 +292,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     async function tileEntryFile(message: TileRequestMessage): Promise<TileAnswersResult> {
         const listed = folder.get(message.file);
         if (!listed) throw new Error(strings.entrySourceGone);
-        const tooLarge = inputTooLarge(listed.size, limit, strings);
+        const tooLarge = inputTooLarge(listed, limit, strings);
         if (tooLarge) throw new Error(tooLarge);
         // The list's own generation, not the tracks': taking every track off (no Clear) leaves the folder's tiles.
         const myList = listGeneration;
@@ -317,7 +317,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     /** What Calibrate all checks a calibration against (AnalysisClient.calibrationSurvey), of a listed recording. */
     async function surveyListed(path: string): Promise<BackendResult<'calibration-survey'>> {
         const listed = folder.get(path);
-        const tooLarge = listed && inputTooLarge(listed.size, limit, strings);
+        const tooLarge = listed && inputTooLarge(listed, limit, strings);
         if (tooLarge) throw new Error(tooLarge);
         return exclusive(async () => {
             if (!listed || folder.get(path) !== listed) throw new Error(strings.entrySourceGone);
@@ -374,7 +374,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             for (const source of given.filter(one => !tracks.includes(one))) {
                 const listed = folder.get(source.filePath);
                 if (!listed) throw new Error(strings.entrySourceGone);
-                const tooLarge = inputTooLarge(listed.size, limit, strings);
+                const tooLarge = inputTooLarge(listed, limit, strings);
                 if (tooLarge) throw new Error(tooLarge);
                 peaks.push(await exclusive(async () => {
                     // (It may have become a track while this waited its turn.)
@@ -391,7 +391,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         override async requestBandAudio(...[request, requestId]: Parameters<AnalysisClient['requestBandAudio']>): ReturnType<AnalysisClient['requestBandAudio']> {
             const listed = sources.get(request.filePath) ? undefined : folder.get(request.filePath);
             if (!listed) return super.requestBandAudio(request, requestId);
-            const tooLarge = inputTooLarge(listed.size, limit, strings);
+            const tooLarge = inputTooLarge(listed, limit, strings);
             if (tooLarge) throw new Error(tooLarge);
             const { sourceVersion: _version, ...ask } = request;
             return exclusive(async () => {
@@ -675,7 +675,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 if (!isLatest()) throw superseded;
                 let loadedPath: string | undefined;
                 try {
-                    const refused = inputTooLarge(file.size, limit, strings) ?? sessionFull(file.size, sources.snapshot(source => source.inputBytes), limit, strings);
+                    const refused = inputTooLarge(file, limit, strings) ?? sessionFull(sources.size, limit, strings);
                     if (refused) throw new Error(refused);
                     const loaded = await audioWorker.load(sourceId, file);
                     if (!sourceGeneration.isCurrent(myGeneration)) throw new Error('Analysis cancelled');
@@ -752,11 +752,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const microphone = createBrowserCapture({
         window, document, strings,
         budget: async () => {
-            const loaded = sources.snapshot(source => source.inputBytes);
-            const left = limit.maxTotalInputBytes - loaded.reduce((sum, bytes) => sum + bytes, 0);
-            // A take needs a source left and room for at least its header; then it may grow to one file's limit or what is left.
-            const refused = sessionFull(WAV_HEADER_BYTES, loaded, limit, strings);
-            return { maxBytes: Math.min(limit.maxInputBytes, left), maxSampleRateHz: limit.maxSampleRateHz, refused };
+            // A take needs a source left.
+            const refused = sessionFull(sources.size, limit, strings);
+            return { maxBytes: limit.maxRecordingBytes, maxSampleRateHz: limit.maxSampleRateHz, refused };
         },
         deliver: addRecording,
         // The strip under the bar (#874): the page keeps the take; the Worker's wandas makes each picture's answers.

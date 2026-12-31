@@ -65,7 +65,11 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   `backend_server.py` は native 起動・heartbeat・NDJSON、`browser_service.py` は
   virtual source と Web 上限を担当する。Web の Worker は選んだファイルを複製せず、`browser/audio.worker.js` の
   `placeFile` が Python のファイルとして見せて、wandas が読む所だけをブラウザーから取り出す（長い録音のファイルは、
-  閉じるまで見せたままにする）。Web 配布物には native transport を含めない。
+  閉じるまで見せたままにする）。
+  計算できるかはファイルの大きさでなく、計算の前に、要るメモリと Python に残っているメモリ（`services/free_memory.py`）を比べて決める。
+  WebAssembly のメモリは減らないので、使われていない分が 1 GiB を超えて 5 秒何も頼まれなければ、`staticWorker.ts` の `renew` が
+  裏で新しい Worker に同じファイルを読ませ、そろってから入れ替える。途中で何か頼まれたり失敗したりすれば、いまの Worker を使い続ける。
+  答えの鍵とファイルの版は中身で決まるので、画面はそのまま残る。Web 配布物には native transport を含めない。
 
 - Recipe は wandas の `RecipePlan` JSON（`*.recipe.json`）。比較台の手順バーのレシピメニュー（▾）の最後の項目「レシピを開く…」は Webview 内で
   ファイルを読み、`src/shared/recipe/recipeOpen.ts` が手順バーの一本の手順にする（入力 1 つはそのまま、

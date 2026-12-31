@@ -102,9 +102,10 @@ Audio is analyzed on your device and is not uploaded. Display settings are remem
 | Limit | Browser version |
 | --- | --- |
 | Formats | WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AU, SND, CAF, W64, RF64, CSV |
-| Per file | Up to 192 MiB; tried with mono and stereo files |
+| Per file | WAV, RF64, W64, AIFF and FLAC up to 2 GiB, CSV up to 48 MiB; the other formats are read whole, as far as the memory allows (about 30 minutes of 48 kHz stereo) |
+| Steps over a whole recording, such as a filter | About 20 minutes of 48 kHz stereo; choose a region of a longer recording |
 | Sample rate | 1–96 kHz |
-| Comparison | Up to 8 tracks, 384 MiB of input files and about 17 minutes of 48 kHz stereo audio in total |
+| Comparison | Up to 8 tracks |
 | WAV export | Uncalibrated audio, 16-bit PCM of a file of 16 bits or less, else 32-bit float; up to 64 MiB in total |
 <!-- browser-limits:end -->
 
