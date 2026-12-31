@@ -28,7 +28,8 @@ export interface ComparisonReportDeps {
     runRecipe(): RecipeDocument | undefined;
     offsets(slots: readonly (string | null)[], groupBase: boolean): Array<{ path: string; seconds: number }>;
     /** Writes a folder, or one file. `done` is said once saved, its {name} the name. */
-    save(folder: string, files: ReportFile[], done: string): void;
+    /** `report`: the whole comparison, not its steps alone. */
+    save(folder: string, files: ReportFile[], done: string, report: boolean): void;
     saveFile(name: string, json: string, done: string): void;
     /** Says that there is nothing to save. */
     nothing(): void;
@@ -59,7 +60,7 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
             // The figure on show as the figure service wrote it. No number is made here.
             return figure => {
                 const { folder, files } = reportFiles({ ...words, result: shown.result, figure }, strings);
-                deps.save(folder, files, strings.reportSaved + '{name}');
+                deps.save(folder, files, strings.reportSaved + '{name}', true);
             };
         },
         saveRecipe(region, shown, runs) {
@@ -74,7 +75,7 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
             const done = but.replace('{said}', () => said);
             // One is a file, several (slots of different channels, a region from before 0 s) a folder of them.
             if (files.length === 1) deps.saveFile(files[0].name, files[0].text, done);
-            else if (files.length) deps.save(reportFolderName(words.recipeName, words.now), files, done);
+            else if (files.length) deps.save(reportFolderName(words.recipeName, words.now), files, done, false);
             else deps.nothing();
         },
     };

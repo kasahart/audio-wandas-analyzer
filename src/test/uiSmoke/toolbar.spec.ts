@@ -288,6 +288,7 @@ for (const width of [1400, 390]) {
         await expect(tile('fan-01')).toHaveClass(/slot-0/);
         await expect(page.locator('[data-entry-tiles] .entry-tile.has-slot'), 'nothing is compared yet').toHaveCount(1);
         await expect(next, `the pictures are what to press. ${fix}`).toHaveAttribute('data-entry-tiles', '');
+        expect(await page.locator('[data-entry-tiles]').evaluate(box => box.querySelector('[data-entry-tiles-inner]')!.getBoundingClientRect().top - box.getBoundingClientRect().top - parseFloat(getComputedStyle(box).paddingTop)), 'Rule: the tiles in sight are reckoned from the top of their box. Fix: emptyStyles.ts .entry-tiles[data-next]::before takes no height').toBe(0);
         // The line is over nothing and under nothing: the table over the window starts below it.
         const [line, screen] = [await note.boundingBox(), await page.locator('#entry-screen').boundingBox()];
         expect(screen!.y, 'Fix: --sample-note-height (sampleNote.ts) moves .entry-screen.is-max').toBeGreaterThanOrEqual(line!.y + line!.height - 1);

@@ -922,7 +922,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         ...createComparisonReport({
             strings: STR, comparison, entry: entryScreen, offsets: compared.offsets,
             runRecipe: () => comparedRecipes()?.runRecipe,
-            save: (folder, files, done) => { saving.sayOnceSaved(messaging.saveReportFolder(folder, files), saved => { pendingSampleOpening?.exported(); return done.replace('{name}', () => saved); }); },
+            save: (folder, files, done, report) => { saving.sayOnceSaved(messaging.saveReportFolder(folder, files), saved => { if (report) pendingSampleOpening?.exported(); return done.replace('{name}', () => saved); }); },
             saveFile: (name, json, done) => { saving.save({ name, json }, done); },
             nothing: () => { taskStatus(STR.recipeSaveNoData, 'failed'); },
         }),
