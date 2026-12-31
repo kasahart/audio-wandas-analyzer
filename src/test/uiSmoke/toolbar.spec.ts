@@ -147,11 +147,16 @@ test('static page: the empty view offers the sample sets, the one to start with 
     await expect(page.locator('#entry-screen')).not.toContainText('run-up.wav');
     await expect(sets.first()).toBeHidden();
     await expect(guide).toBeHidden();
-    // Another set, then back: the inspection set's scores come back with it.
+    // Another set, then back: the inspection set's scores come back with it. Its first recording is compared by now, and
+    // the table's choices are stored: neither brings it back beside the next set's.
+    await expect(page.locator('.track-row')).toHaveCount(1);
+    await settled(page);
     await openNextSet(page, 'shaker');
     await expect(page.locator('[data-entry-source]')).not.toContainText('scores.csv');
     await expect(page.locator('.track-row')).toHaveCount(2);
     await expect(page.locator('.track-row').first()).toContainText('input');
+    await settled(page);
+    await expect(page.locator('.track-row'), 'Rule: a sample set opens with its own recordings, none of the set opened before it. Fix: slotsOfFolder (entrySlots.ts)').toHaveCount(2);
     await openNextSet(page, 'inspect');
     await expect(page.locator('[data-entry-source]')).toContainText('scores.csv (12 of ');
     expect(await page.evaluate(() => localStorage.getItem('audioWandasAnalyzer.viewState.csv')), 'the user\'s kept CSV must stay theirs: a folder\'s own CSV is not kept as the CSV picked last time (entryRuntime.ts open())').toBe(JSON.stringify(mine));

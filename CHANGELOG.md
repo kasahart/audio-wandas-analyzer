@@ -8,6 +8,10 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 - Browser version: **longer recordings open.** A file may be up to 192 MiB instead of 80 MiB: about 17 minutes of 16-bit 48 kHz stereo, before about 7. The files compared may be 384 MiB in total instead of 256 MiB. A file is read where it is and no longer copied into the page's memory first (#1470).
 
+**Fixed**
+
+- Samples: opening another sample set after looking at one no longer brings the first set's compared recording back as a third track beside the new set's.
+
 ## 0.6.0
 
 **New**

@@ -78,6 +78,17 @@ export function restoredSlots(saved: readonly unknown[], listed: (filePath: stri
 }
 
 /**
+ * The slots that may come back at open: any listed one, or, where a sample set just opened as `folder`, only its own.
+ * Those of the set opened before it would show their recordings as tracks beside the new set's.
+ */
+export function slotsOfFolder(): { folder: string | null; back(kept: Readonly<Slots>): Slots } {
+    return {
+        folder: null,
+        back(kept) { return this.folder === null ? [...kept] : restoredSlots(kept, path => path.startsWith(`${this.folder}/`)); },
+    };
+}
+
+/**
  * The tracks a change of slots shows and takes off: a file that comes into a slot is shown, one that leaves every
  * slot is taken off (once per slot it comes into or left, as the slots say it).
  */
