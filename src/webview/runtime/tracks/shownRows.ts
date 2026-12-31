@@ -32,7 +32,7 @@ export interface ShownRowsDeps {
 
 export interface ShownRows {
     rows(this: void): ScreenRow[];
-    /** The waveform's and the spectrogram's heights; the comparison gives the whole lane to its plot. */
+    /** The waveform's and the spectrogram's heights, the same while the comparison is shown: a height of 0 would be a row with no spectrogram, whose answers are others. */
     heights(this: void): { wave: number; spec: number };
     /** Lanes are drawn (and fetch their spectrogram and zoom detail) only within about a screen of the track area's view. */
     inView(this: void, index: number): boolean;
@@ -87,7 +87,6 @@ export function createShownRows(deps: ShownRowsDeps): ShownRows {
         },
         heights() {
             const { trackHeight, waveShare } = layout;
-            if (deps.away()) return { wave: trackHeight, spec: 0 };
             const wave = Math.min(trackHeight - LANE_PLOT_MIN, Math.max(LANE_PLOT_MIN, Math.round(trackHeight * waveShare)));
             return { wave, spec: trackHeight - wave };
         },

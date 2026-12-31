@@ -51,7 +51,7 @@ test('a hidden or failed recording has no row', () => {
     assert.deepEqual(rows.rows(), []);
 });
 
-test('each of a row\'s plots keeps room for its axis, and the comparison gives the lane to one', () => {
+test('each of a row\'s plots keeps room for its axis, and showing the comparison is no change of the heights (#1464)', () => {
     const { rows, page } = mount();
     assert.deepEqual(rows.heights(), { wave: 100, spec: 100 });
     page.layout.waveShare = 0.01;
@@ -59,7 +59,7 @@ test('each of a row\'s plots keeps room for its axis, and the comparison gives t
     page.layout.waveShare = 0.99;
     assert.deepEqual(rows.heights(), { wave: 160, spec: 40 });
     page.away = true;
-    assert.deepEqual(rows.heights(), { wave: 200, spec: 0 });
+    assert.deepEqual(rows.heights(), { wave: 160, spec: 40 }, 'Rule: a spectrogram lane of no height is a setting of the rows (its answers are asked anew), which going to Compare is not. Fix: src/webview/runtime/tracks/shownRows.ts heights');
 });
 
 test('a zoom asks for frames of its own only with the automatic STFT', () => {

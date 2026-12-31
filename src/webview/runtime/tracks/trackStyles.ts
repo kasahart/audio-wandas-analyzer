@@ -88,7 +88,7 @@ export function trackStyles(narrow: number, headerWidth: number): string {
         .track-split:hover, body.is-split-resizing .track-split { opacity: 1; background: color-mix(in srgb, var(--accent) 45%, transparent); }
         /* The steps view draws its own plots over the rows: a row keeps its header and an empty box of the rows' height. */
         body.is-stage-view .track-split, body.is-stage-view .track-row-figure > * { display: none; }
-        body.is-stage-view .track-row-figure { height: var(--row-wave, 60px); }
+        body.is-stage-view .track-row-figure { height: calc(var(--row-wave, 60px) + var(--row-spec, 60px)); }
         /* A step's picture is one per recording (the channel its role compares, R11): drawn on the first lane, the
            others are left out rather than empty, and the channel names over the lanes with them. */
         body.is-stage-view .track-channel-lane:not([data-channel-index="0"]), body.is-stage-view .track-channel-lane-header { display: none; }

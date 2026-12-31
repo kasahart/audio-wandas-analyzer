@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FigureDrawPayload } from '../shared/protocol/generated/backendProtocolSchema';
 import { createTrackRows, type TrackRowsDeps, type TrackRowsReply, type TrackRowsRequest, type TrackRowsTrack } from '../webview/screens/trackRows';
+import { createShownRows } from '../webview/runtime/tracks/shownRows';
 import { createFailureHold, FAILED_RETRY_MS } from '../webview/runtime/common/answerStore';
 import { sharedTimeOf } from '../webview/screens/trackRowsScreen';
 import { trackRow } from '../webview/charts/trackRow';
@@ -97,6 +98,32 @@ test('rows showing no spectrogram ask for the samples alone, and asking under ot
     // The answer of the settings before, landing late, is of nothing now.
     assert.equal(rows.handle({ type: 'track-answers-result', requestId: posted[0].requestId, ...reply('old') }), false);
     assert.equal(rows.held('t1')?.whole, null);
+});
+
+test('going to Compare asks nothing again: a picture or an answer that comes in before the rows are taken off finds the rows as they were (#1464)', () => {
+    let away = false;
+    const { heights } = createShownRows({
+        document: figurePage().document, strings: { ariaRowCanvas: '' }, trackStore: {} as never, titleOf: () => '', seriesName: () => '', colourOf: () => '',
+        away: () => away, zoom: { start: 0, end: 1 }, layout: { trackHeight: 200, waveShare: 0.5 }, autoStft: () => true,
+    });
+    const FIX = 'Rule: the switch goes to another arrangement without reading anything again. Fix: src/webview/runtime/tracks/shownRows.ts heights';
+    const { rows, posted, page } = rowsOn({ heights });
+    rows.show([TRACK]);
+    rows.handle({ type: 'track-answers-result', requestId: posted[0].requestId, ...reply('img') });
+    away = true;
+    for (const draw of page.draws()) draw.answer(rowPicture(draw.message.payload as FigureDrawPayload));
+    assert.equal(posted.length, 1, `a picture came in. ${FIX}`);
+    away = false;
+    rows.show([TRACK]);
+    assert.equal(posted.length, 1, `back on Tracks. ${FIX}`);
+
+    const late = rowsOn({ heights });
+    late.rows.show([TRACK]);
+    away = true;
+    late.rows.handle({ type: 'track-answers-result', requestId: late.posted[0].requestId, ...reply('img') });
+    away = false;
+    late.rows.show([TRACK]);
+    assert.equal(late.posted.length, 1, `an answer came in. ${FIX}`);
 });
 
 test('a zoomed row asks for the window on screen once the time stands still, and shows its levels once they are in; until then the whole file\'s stay', () => {
