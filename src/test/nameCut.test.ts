@@ -113,6 +113,9 @@ test('listed names that end alike and differ before that give up first what they
     // Told apart by their tails, or from their first word on: as before.
     assert.deepEqual(parts(['fan_1500rpm_20260901_080000.wav', 'fan_1500rpm_20260902_080000.wav']), ['fan_1500rpm_|20260901_080000.wav', 'fan_1500rpm_|20260902_080000.wav']);
     assert.deepEqual(parts(['anomaly_run_20260901_080000_strong.wav', 'normal_run_20260901_080000_strong.wav']), ['anomaly_run_20260901_080000_|strong.wav', 'normal_run_20260901_080000_|strong.wav']);
+    // One name's head begins the other's: its last word stays.
+    assert.deepEqual(parts(['line1_motor_20260901_strong.wav', 'line1_motor_20260901_noisy_strong.wav', 'line1_motor_20260902.flac']).slice(0, 2), ['line1_motor_|20260901_|strong.wav', 'line1_motor_|20260901_noisy_|strong.wav'], rule);
+    assert.deepEqual(parts(['pump_A_test_strong.wav', 'pump_A_test_retake_strong.wav', 'notes.flac']).slice(0, 2), ['pump_A_|test_|strong.wav', 'pump_A_|test_retake_|strong.wav'], rule);
     // Characters as seen are not split.
     const marks = ['計測_前方マイク_ガギ_前半_20260901_080000_終わり.wav', '計測_前方マイク_ガギ_後半_20260901_080000_終わり.wav'].map(name => name.normalize('NFD'));
     for (const text of parts(marks)) for (const part of text.split('|')) assert.ok(!/^\p{M}/u.test(part), text);

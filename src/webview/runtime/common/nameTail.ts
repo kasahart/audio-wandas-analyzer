@@ -105,9 +105,10 @@ export function listedNames(names: Iterable<string>): ListedNames {
     for (const characters of all) {
         const tail = tailLength(characters, shared), key = characters.slice(characters.length - tail).join('');
         const group = byTail.get(key);
-        if (!group) { byTail.set(key, { first: characters, same: characters.length - tail, several: false }); continue; }
+        if (!group) { byTail.set(key, { first: characters, same: characters.length - tail - 1, several: false }); continue; }
         let same = 0;
-        while (same < group.same && characters[same] === group.first[same] && same < characters.length - tail) same++;
+        // (Its last word stays, also of a name whose head another one goes on from: …_20260901_strong, …_20260901_noisy_strong.)
+        while (same < group.same && characters[same] === group.first[same] && same < characters.length - tail - 1) same++;
         group.same = same;
         group.several = true;
     }
