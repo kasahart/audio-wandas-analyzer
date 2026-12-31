@@ -46,9 +46,9 @@ const REQUIRED_PACKAGES = [
     {
         modules: ['wandas', 'mosqito', 'librosa'],
         distribution: 'wandas',
-        requirement: 'wandas[psychoacoustic,effects]>=0.18.0,<0.19.0',
-        minimum: [0, 18, 0],
-        maximum: [0, 19, 0],
+        requirement: 'wandas[psychoacoustic,effects]>=0.19.0,<0.20.0',
+        minimum: [0, 19, 0],
+        maximum: [0, 20, 0],
     },
 ] as const;
 /** The oldest Python the backend runs on (pyproject.toml `requires-python`). */
@@ -179,7 +179,7 @@ print(json.dumps({"missing": missing, "newer": newer, "inVirtualEnv": in_virtual
 /** What an interpreter that runs still needs. */
 export interface DependencyCheck {
     missingPackages: string[];
-    /** Packages it has in a newer version than the app works with, as "wandas 0.19.0": installing would replace them with older ones. */
+    /** Packages it has in a newer version than the app works with, as "wandas 0.20.0": installing would replace them with older ones. */
     newerPackages: string[];
     /** A virtual environment, whose packages are its own: installing there touches nothing else of the user's. */
     inVirtualEnv: boolean;

@@ -145,8 +145,7 @@ def read_samples(
 
 def read_source(path: Path) -> wd.ChannelFrame:
     """A recording read whole as the Analyzer reads it, not kept: a .wdf with ``load_wdf``, any other source with
-    ``read_samples`` in the dtype that holds its samples exactly. For the readers of many files (a folder's summary, the
-    survey before Calibrate all); a track is read and kept by ``AnalysisEngine.get_file``."""
+    ``read_samples`` in the dtype that holds its samples exactly."""
     if path.suffix.lower() == WDF_SUFFIX:
         return load_wdf(path)
     return read_samples(path, source_dtype(path))
@@ -327,6 +326,14 @@ def held_or_open(source: Path, frame: wd.ChannelFrame, dtype: np.dtype, file_typ
     return _ReadFrame(held, finite_source_channel_peaks(held), nbytes, False)
 
 
+def read_source_for_answers(path: Path) -> _ReadFrame:
+    """``read_source`` for more than one look at the recording: read and kept, or a long one left in its file. For a
+    track, and the readers of many files (a folder's summary, the survey before Calibrate all)."""
+    # (A .wdf is counted at float64, the widest it holds its samples in: the cache never undercounts it.)
+    dtype = FLOAT64 if path.suffix.lower() == WDF_SUFFIX else source_dtype(path)
+    return held_or_open(path, read_source(path), dtype)
+
+
 @dataclass(slots=True)
 class CachedAnalysis:
     path: Path
@@ -432,17 +439,10 @@ class AnalysisEngine:
                     self._files.move_to_end(path)
                     return cached
 
-            def read(source: Path) -> _ReadFrame:
-                if source.suffix.lower() == WDF_SUFFIX:
-                    # Counted at float64, the widest a .wdf holds its samples in: the cache never undercounts it.
-                    return held_or_open(source, load_wdf(source), FLOAT64)
-                dtype = source_dtype(source)
-                return held_or_open(source, read_samples(source, dtype), dtype)
-
             try:
                 # The samples and the content id are of one version of the file, and that version is the identity
                 # the read is cached under (taken again: the file may have changed since the cache was looked at).
-                read_frame, content_id, identity = read_with_content_id(path, read)
+                read_frame, content_id, identity = read_with_content_id(path, read_source_for_answers)
             except InputError:
                 # load_wdf's own words (what the file holds, the install line) and a CSV's row to change: said once.
                 raise

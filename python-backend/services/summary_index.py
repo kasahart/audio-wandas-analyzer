@@ -29,8 +29,8 @@ from typing import TypedDict, TypeVar
 import numpy as np
 import wandas as wd
 
-from services.analysis_engine import file_content_id, file_version, read_source
-from services.calibration_profile import ResolvedChannelCalibration, finite_source_channel_peaks
+from services.analysis_engine import HELD_FRAME_BYTES, file_content_id, file_version, read_source_for_answers
+from services.calibration_profile import ResolvedChannelCalibration
 from services.worker_processes import Lost, run_each
 
 LOG = logging.getLogger(__name__)
@@ -151,32 +151,48 @@ def band_fmax(frame: wd.ChannelFrame, spec: BandSpec) -> float | None:
     return max(float(f) for f in named if f <= spec["fmax"] and fits(float(f)))
 
 
-def _weighted_rms(frame: wd.ChannelFrame, weighting: str) -> float:
-    if weighting == "Z":
-        return float(np.asarray(frame.rms).ravel()[0])
-    if weighting == "A":
-        return float(np.asarray(frame.a_weighting().rms).ravel()[0])
-    raise ValueError(f"unknown level weighting {weighting!r}")
+def _weighted_rms(frame: wd.ChannelFrame, weighting: str) -> list[float]:
+    """Every channel's RMS."""
+    if weighting not in ("A", "Z"):
+        raise ValueError(f"unknown level weighting {weighting!r}")
+    weighted = frame.a_weighting() if weighting == "A" else frame
+    return [float(value) for value in np.asarray(weighted.rms).ravel()]
 
 
 def summarize(file: str | Path, channel: int, definition: Definition) -> Summary:
     """wandas' answers for one channel of one recording, as read (before calibration)."""
-    source = read_source(Path(file))
-    return _channel_summary(source, channel, definition, _recording_facts(source, file))
+    summary, why = summarize_recording(file, definition)[channel]
+    if summary is None:
+        raise ValueError(why)
+    return summary
 
 
 def summarize_recording(file: str | Path, definition: Definition) -> list[tuple[Summary | None, str]]:
-    """Every channel of one recording, read once: its answers, or why that channel has none.
+    """Every channel of one recording: its answers, or why that channel has none.
 
-    Raises when the recording itself cannot be read (or holds a sample that is not a number: its peaks are every
-    row's): the recording is then one failed row.
+    A long recording is left in its file, which wandas reads part by part for each answer (issue #1474); the caller
+    looks whether the file was written meanwhile. Raises when the recording itself cannot be read (or holds a sample
+    that is not a number: its peaks are every row's): the recording is then one failed row.
     """
-    source = read_source(Path(file))
-    facts = _recording_facts(source, file)
-    made: list[tuple[Summary | None, str]] = []
-    for channel in range(len(facts["labels"])):
+    path = Path(file)
+    read = read_source_for_answers(path)
+    facts: _RecordingFacts = {
+        "contentId": file_content_id(path),
+        "labels": [str(label) for label in read.frame.labels],
+        "peaks": list(read.peaks),
+    }
+    channels = range(len(facts["labels"]))
+    # The channels together take half the time of one after the other. Of a long recording in memory (an MP3) they
+    # would take that much more of it at once.
+    if read.in_file or read.nbytes <= HELD_FRAME_BYTES:
         try:
-            made.append((_channel_summary(source, channel, definition, facts), ""))
+            return [(summary, "") for summary in _summaries(read.frame, definition, facts)]
+        except Exception:  # noqa: BLE001 - one channel without an answer leaves the others theirs: one by one, below
+            LOG.debug("the channels of %s are summarized one by one", path.name, exc_info=True)
+    made: list[tuple[Summary | None, str]] = []
+    for channel in channels:
+        try:
+            made.append((_summaries(read.frame.get_channel(channel), definition, facts)[0], ""))
         except Exception as error:  # noqa: BLE001 - a channel that cannot be summarised is a row, not a failed build
             made.append((None, _reason(error)))
     return made
@@ -187,49 +203,51 @@ def _reason(error: Exception) -> str:
 
 
 class _RecordingFacts(TypedDict):
+    """What every row of a recording holds alike: its content, its channels' names and their peaks."""
+
     contentId: str
     labels: list[str]
     peaks: list[float]
 
 
-def _recording_facts(source: wd.ChannelFrame, file: str | Path) -> _RecordingFacts:
-    """What every row of a recording holds alike: its content, its channels' names and their peaks."""
-    return {
-        "contentId": file_content_id(Path(file)),
-        "labels": [str(label) for label in source.labels],
-        "peaks": list(finite_source_channel_peaks(source)),
-    }
-
-
-def _channel_summary(source: wd.ChannelFrame, channel: int, definition: Definition, facts: _RecordingFacts) -> Summary:
-    frame = source.get_channel(channel)
-    fs = int(frame.sampling_rate)
-    bands: list[Bands] = []
+def _summaries(frame: wd.ChannelFrame, definition: Definition, facts: _RecordingFacts) -> list[Summary]:
+    """The answers of each channel of ``frame``: the recording, or a channel of it."""
+    channels = range(int(frame.n_channels))
+    bands: list[list[Bands]] = [[] for _ in channels]
     for spec in definition["bands"]:
         fmax = band_fmax(frame, spec)
-        if fmax is None:
-            bands.append({"n": spec["n"], "freqs": [], "rms": []})
-            continue
-        octave = frame.noct_spectrum(fmin=spec["fmin"], fmax=fmax, n=spec["n"])
-        band_rms = np.asarray(octave.data, dtype=float).ravel()
-        bands.append({"n": spec["n"], "freqs": [float(f) for f in octave.freqs], "rms": [float(v) for v in band_rms]})
+        freqs: list[float] = []
+        values = np.empty((len(channels), 0))
+        if fmax is not None:
+            octave = frame.noct_spectrum(fmin=spec["fmin"], fmax=fmax, n=spec["n"])
+            freqs = [float(f) for f in octave.freqs]
+            values = np.asarray(octave.data, dtype=float).reshape(len(channels), -1)
+        for channel in channels:
+            bands[channel].append({"n": spec["n"], "freqs": freqs, "rms": [float(v) for v in values[channel]]})
     rms = {weighting: _weighted_rms(frame, weighting) for weighting in definition["levels"]}
-    values = [*rms.values(), *(value for band in bands for value in band["rms"])]
-    if not all(math.isfinite(value) for value in values):
-        # A NaN or inf sample makes every answer NaN; such a row could not be stored or sent as JSON.
-        raise ValueError("the answers are not finite numbers (the recording holds NaN or inf samples)")
-    return {
-        "contentId": facts["contentId"],
-        "durationS": float(frame.duration),
-        "fs": fs,
-        "unit": frame.channels[0].unit,
-        "ref": float(frame.channels[0].ref),
-        "levelLabel": frame.channels[0].level_reference.label,
-        "labels": facts["labels"],
-        "peaks": facts["peaks"],
-        "rms": rms,
-        "bands": bands,
-    }
+    made: list[Summary] = []
+    for channel in channels:
+        levels_rms = {weighting: values[channel] for weighting, values in rms.items()}
+        numbers = [*levels_rms.values(), *(value for band in bands[channel] for value in band["rms"])]
+        if not all(math.isfinite(value) for value in numbers):
+            # A NaN or inf sample makes every answer NaN; such a row could not be stored or sent as JSON.
+            raise ValueError("the answers are not finite numbers (the recording holds NaN or inf samples)")
+        of = frame.channels[channel]
+        made.append(
+            {
+                "contentId": facts["contentId"],
+                "durationS": float(frame.duration),
+                "fs": int(frame.sampling_rate),
+                "unit": of.unit,
+                "ref": float(of.ref),
+                "levelLabel": of.level_reference.label,
+                "labels": facts["labels"],
+                "peaks": facts["peaks"],
+                "rms": levels_rms,
+                "bands": bands[channel],
+            }
+        )
+    return made
 
 
 class BandLevels(TypedDict):

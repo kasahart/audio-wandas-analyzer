@@ -2,7 +2,7 @@
 // Do not edit; run `python -m services.operation_catalog --write` in python-backend/.
 import type { CatalogFrame, CatalogOperation } from '../recipeCatalog';
 
-export const WANDAS_VERSION = "0.18.0";
+export const WANDAS_VERSION = "0.19.0";
 
 export const WANDAS_OPERATIONS: readonly CatalogOperation[] = [
     {
