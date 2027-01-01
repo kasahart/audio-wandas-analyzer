@@ -206,7 +206,9 @@ export function compareStyles(narrow: number): string {
         @container stage-conclusion (width < 1330px) { .stage-conclusion-say { font-size: 17px; } }
         @container stage-conclusion (width < 970px) { .stage-conclusion-say { font-size: 16px; } }
         .stage-conclusion-say > * { flex: none; }
-        .stage-conclusion-note { height: 1.5em; font-size: 12px; line-height: 1.5; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+        /* Under both the sentence and the buttons, and never cut (#1512). Its usual lines are kept while it is empty: nothing below it moves. */
+        .stage-conclusion-note { order: 1; flex: 1 0 100%; margin: -6px 0 0; min-height: 1.5em; font-size: 12px; line-height: 1.5; color: var(--muted); }
+        @container stage-conclusion (width < 860px) { .stage-conclusion-note { min-height: 3em; } }
         /* The sentence has said it: the Δ as the Figure words it stands only where no sentence can be made. */
         .stage-conclusion:has([data-stage-conclusion]:not(:empty)) [data-stage-figure-headline] { display: none; }
         /* Each recording's name over a line in its role's colour, as in the table and the legend. */
@@ -235,7 +237,7 @@ export function compareStyles(narrow: number): string {
             /* No room for two long names: the recordings by their roles, whose names the legend under it says. */
             .stage-conclusion-name::before { content: attr(data-role); }
             .stage-conclusion-name > span { display: none; }
-            .stage-conclusion-note { height: 16px; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+            .stage-conclusion-note { margin: 0; min-height: 15px; line-height: 15px; }
             .stage-conclusion-acts { flex-wrap: nowrap; }
             .stage-conclusion-acts > :not(button) { display: none; }
         }

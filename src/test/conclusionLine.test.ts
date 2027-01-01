@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conclusionHtml, conclusionOf, nameCuts, type Compared } from '../webview/runtime/compare/conclusionLine';
+import { JSDOM } from 'jsdom';
+import { conclusionHtml, conclusionLineHtml, conclusionOf, createConclusionLine, nameCuts, type Compared } from '../webview/runtime/compare/conclusionLine';
 import { getStrings } from '../shared/i18n/strings';
 
 const en = getStrings('en'), ja = getStrings('ja');
@@ -58,4 +59,22 @@ test('what the sentence is of: the step, the region, the range it was looked for
     assert.equal(conclusionOf(en, peak, of), 'Not calibrated: a different recording gain shows as a difference too. One point of: Average spectrum, within the 20 Hz–8 kHz shown.');
     assert.equal(conclusionOf(ja, { ...peak, calibrated: true }, { ...of, region: '区間 1–2 s' }), '「Average spectrum」 · 区間 1–2 s · 表示中の 20 Hz–8 kHz の中の 1 点。');
     assert.equal(conclusionOf(en, peak, { ...of, step: '' }), 'Not calibrated: a different recording gain shows as a difference too.', 'while a step is held: the picture is of the chain without it');
+});
+
+test('the line under the sentence keeps its height while it waits for a picture, and none from while it was out of sight (#1512)', () => {
+    const line = new JSDOM(conclusionLineHtml(en, '')).window.document.querySelector<HTMLElement>('.stage-conclusion')!, note = line.querySelector<HTMLElement>('.stage-conclusion-note')!;
+    // (As a browser has it: nothing hidden has a height.)
+    note.getBoundingClientRect = () => ({ height: line.hidden ? 0 : 36 }) as DOMRect;
+    const view = createConclusionLine(line, en), kept = (): string => note.style.minHeight;
+    const paint = (now: typeof peak | null): string => { view.paint(now, null, false); return kept(); };
+    const rule = 'Rule: the figures under the conclusion do not jump (docs/design-spec.md, D03). Fix: paint in src/webview/runtime/compare/conclusionLine.ts';
+    view.of(of);
+    assert.equal(paint(peak), '', rule);
+    assert.equal(paint(null), '36px', rule);
+    assert.equal(paint(null), '36px', rule);
+    assert.equal(paint(peak), '', rule);
+    view.of(null);
+    assert.equal(paint(null), '', `${rule}: out of sight`);
+    view.of(of);
+    assert.equal(paint(null), '', `${rule}: back, its picture on its way`);
 });

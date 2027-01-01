@@ -461,10 +461,25 @@ test('the two figures keep their room at every width: both in the first screen, 
         const line = page.locator('[data-stage-conclusion]');
         await expect(line).toHaveText(/^最大の差 .* k?Hz：differs(\.wav)? が base(\.wav)? より .* dB [高低]い$/u);
         expect(await line.evaluate(element => element.scrollWidth - element.clientWidth), 'Rule: the conclusion is one line with its numbers whole at any width (D03). Fix: .stage-conclusion-say in compareStyles.ts').toBeLessThanOrEqual(0);
+        // Nor what the sentence is of, under it (#1512): it takes as many lines as it needs.
+        expect(await page.locator('.stage-conclusion-note').evaluate(element => [element.scrollWidth - element.clientWidth, element.scrollHeight - element.clientHeight].map(over => over > 1)), `Rule: the line under the conclusion is never cut, at ${size.width} px (D03). Fix: .stage-conclusion-note in compareStyles.ts`).toEqual([false, false]);
         const row = await page.locator('.track-stage-bar .step-row').evaluate(element => ({ height: element.clientHeight, over: element.scrollWidth - element.clientWidth }));
         expect(row, 'Rule: the steps are one row at any width (D04). Fix: stepBar.ts fit').toEqual({ height: 32, over: 0 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'nothing past the page\'s side').toBeLessThanOrEqual(0);
     }
+    // Each zoom empties that line until its picture comes: the figures do not jump meanwhile (#1512).
+    const heights = await page.evaluateHandle(() => {
+        const line = document.querySelector('.stage-conclusion')!, note = document.querySelector('[data-stage-conclusion-of]')!, seen: Array<[boolean, number]> = [];
+        new MutationObserver(() => seen.push([!note.textContent, line.getBoundingClientRect().height])).observe(note, { childList: true });
+        return seen;
+    });
+    await page.locator(LINES).hover();
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -200);
+    await page.keyboard.up('Control');
+    await expect.poll(() => heights.evaluate(seen => seen.length > 1 && !seen.at(-1)![0]), 'the zoom wrote the line again').toBe(true);
+    const during = await heights.evaluate(seen => seen);
+    expect(new Set(during.map(([, height]) => Math.round(height))).size, `Rule: the line under the conclusion keeps its lines while it is empty. Fix: paint in compare/conclusionLine.ts (${JSON.stringify(during)})`).toBe(1);
     // Two presses reach the settings of a step the row leaves out: the list, then the step's ….
     await page.locator('.track-stage-bar [data-action="step-list"]').click();
     await page.locator('[data-step-list-menu] [data-action="step-settings"]').first().click();
