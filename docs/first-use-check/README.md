@@ -51,7 +51,7 @@ If an agent exported more than once, use the file that its report names.
 
 ## 3. Write the report
 
-Copy the [template](./report-template.md) into a folder `runs` beside this file, under the version's name (for 0.7.0: 0.7.0.md), and fill it in.
+Copy the [template](./report-template.md), one file for each version, and fill it in. The reports are kept with the maintainer's own notes, not in this repository: nobody who uses WaveGaze needs them. What is to be fixed is public, as issues.
 
 - **Compare the differences** with the [answers](./answers.md). The sizes and ranges accepted are there.
 - **Find where they got stuck from the log and the pictures, not from the agents' reports alone.** An agent often does not notice that it went the wrong way. Look for: a command repeated with no change on screen, a view opened and left at once, `Escape` or undo, a long `wait`, the same place clicked at slightly different points.
