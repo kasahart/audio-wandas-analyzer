@@ -672,6 +672,12 @@ export function withDefaults(recipe: RecipeDocument): RecipeDocument {
     return next;
 }
 
+/** The Recipe as far as one of its steps, which is its output then; as it is where the step is none of its chain's. */
+export function recipeUpTo(recipe: RecipeDocument, stepId: string | undefined): RecipeDocument {
+    const chain = recipeChain(recipe), last = chain.findIndex(node => node.id === stepId);
+    return last < 0 ? recipe : withoutSteps(recipe, chain.slice(last + 1).map(node => node.id));
+}
+
 /** The Recipe without the given steps; the steps after one take its input instead. */
 export function withoutSteps(recipe: RecipeDocument, stepIds: readonly string[]): RecipeDocument {
     if (!stepIds.length) return recipe;

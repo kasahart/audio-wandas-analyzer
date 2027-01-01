@@ -11,11 +11,18 @@ import type { ComparisonState } from '../../state/comparison';
 import type { ReportRows } from '../common/reportRow';
 import type { StepBarStrings } from '../steps/stepBarModel';
 import { stepChipLabel } from '../steps/stepLabels';
+import { authorWords, type ComparedFinding } from '../../../shared/findings/findingWords';
+import { slotFiles } from '../common/entrySlots';
+import { baseName } from '../../../shared/analysis/entryMetadata';
+import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
+import { dayText, type ReportNote } from './reportPage';
 import { reportFiles, reportFolderName, reportRecipes, type ReportFile, type ReportInput, type ReportStrings } from './compareReport';
 import type { TrackStageDeps } from './trackStageMode';
 
 export interface ComparisonReportDeps {
-    strings: ReportStrings & { reportSaved: string; stepsSaved: string; stepsSavedWithout: string; stepsSavedOneWay: string; stepsSavedEvents: string } & StepBarStrings;
+    strings: ReportStrings & { reportSaved: string; stepsSaved: string; stepsSavedWithout: string; stepsSavedOneWay: string; stepsSavedEvents: string } & StepBarStrings & Parameters<typeof authorWords>[0] & Pick<UiStrings, 'findingAccept' | 'findingReject' | 'findingUnsure' | 'findingChanged' | 'reportPageVerdict'>;
+    /** The findings about recordings against a base (runtime/findings). */
+    findings(base: string, recordings: readonly string[]): ComparedFinding[];
     comparison: Pick<ComparisonState, 'slots'>;
     /** What the files call a chain: the recipe button's name of it, as a file can have it. */
     recipeName(recipe: RecipeDocument | null): string;
@@ -56,9 +63,22 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
             offsets: deps.offsets(slots, shown.groupBase),
         };
     };
+    /** The findings of the comparison, in words: whose each is, the day it was written, and of a program's what a person said of it. */
+    function notes(groupBase: boolean): ReportNote[] {
+        const [base, ...others] = slotFiles(deps.comparison.slots()), compared = others.flatMap(filePath => filePath ?? []);
+        if (!base || groupBase) return [];
+        const verdicts = { accepted: strings.findingAccept, rejected: strings.findingReject, unsure: strings.findingUnsure };
+        return deps.findings(base, compared).map(finding => ({
+            text: finding.text,
+            by: [
+                ...(compared.length > 1 ? [baseName(finding.recording)] : []), authorWords(strings, finding.author), finding.writtenAt ? dayText(new Date(finding.writtenAt)) : '',
+                finding.verdict ? fillTemplate(strings.reportPageVerdict, { verdict: verdicts[finding.verdict] }) : '', finding.reason, finding.changed ? strings.findingChanged : '',
+            ].filter(Boolean),
+        }));
+    }
     return {
         report(region, shown) {
-            const words = { ...taken(region, shown), manifest: { lines: shown.lines, appVersion: document.getElementById('app-version')?.textContent?.replace(/^v/u, '') || null, nameOf: (filePath: string) => deps.entry.nameBelow(filePath) } };
+            const words = { ...taken(region, shown), notes: notes(shown.groupBase), manifest: { lines: shown.lines, appVersion: document.getElementById('app-version')?.textContent?.replace(/^v/u, '') || null, nameOf: (filePath: string) => deps.entry.nameBelow(filePath) } };
             // The figure on show as the figure service wrote it. No number is made here.
             return figure => {
                 const { folder, files } = reportFiles({ ...words, result: shown.result, figure }, strings);

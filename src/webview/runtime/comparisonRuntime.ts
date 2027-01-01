@@ -678,7 +678,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // A tile's picture is kept for one scale: the tiles ask for the other's.
         tilePanel?.refresh();
     });
-    const findings = createPageFindings({ document, strings: STR, messaging, tracks, comparison, steps, saving, status: taskStatus, compareShown: () => compareView.shown(), entryScreen: () => entryScreen, stageMode: () => stageMode, takeOff: filePaths => trackActions.setShown(filePaths, false), redraw: scheduleRender });
+    const findings = createPageFindings({ document, strings: STR, messaging, tracks, comparison, steps, saving, status: taskStatus, compareShown: () => compareView.shown(), entryScreen: () => entryScreen, stageMode: () => stageMode, takeOff: filePaths => trackActions.setShown(filePaths, false), redraw: scheduleRender, settings: { author: () => persistedWebviewState.findingAuthor, keep: persistWebviewState } });
     findings.mount();
     const keptComparisons = createKeptComparisons({
         document, strings: STR, comparison, steps, band: listenBand, selection, tracks, actions: trackActions,
@@ -935,7 +935,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         listenThrough: pressedPlay.lineThrough,
         listenBand: () => listenBand.heard(),
         ...createComparisonReport({
-            strings: STR, comparison, entry: entryScreen, offsets: compared.offsets,
+            strings: STR, comparison, entry: entryScreen, offsets: compared.offsets, findings: findings.about,
             recipeName: nameOfRecipe,
             runRecipe: () => comparedRecipes()?.runRecipe,
             save: (folder, files, done, report) => { saving.sayOnceSaved(messaging.saveReportFolder(folder, files), saved => { if (report) pendingSampleOpening?.exported(); return done.replace('{name}', () => saved); }); },

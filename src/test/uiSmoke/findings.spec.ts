@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { withChannel } from '../../shared/recipe/channelSelection';
+import { channelOfRecipe, withChannel } from '../../shared/recipe/channelSelection';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
+import { withNote, type FindingNote } from '../../shared/findings/findings';
 import { expect, test, type Page } from './canvasAudit';
 import { buildUiSmokeEntryHtml } from './buildHtml';
 import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
@@ -147,7 +148,7 @@ function twoChannels(left: string, right: string): Buffer {
 }
 
 test('a finding whose steps pick the second channel is compared on that channel', async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(120_000);
     const folder = mkdtempSync(path.join(tmpdir(), 'findings-channels-'));
     let backend: RealBackend | undefined;
     try {
@@ -156,7 +157,7 @@ test('a finding whose steps pick the second channel is compared on that channel'
         test.skip(!written.out, `no Python backend: ${written.error}`);
         // The first channels are the same sound; the second ones differ by 12 dB at 1200 Hz.
         const [base, differs] = ['base.wav', 'differs.wav'].map(name => path.join(folder, name));
-        const pair = [['one_base.wav', base], ['two_differs.wav', differs]].map(([name, second]) => { const file = path.join(folder, name); writeFileSync(file, twoChannels(base, second)); return file; });
+        const pair = [['one_base.wav', base], ['two_differs.wav', differs], ['zed_base.wav', base]].map(([name, second]) => { const file = path.join(folder, name); writeFileSync(file, twoChannels(base, second)); return file; });
         const recipe = JSON.parse(readFileSync(path.join(repoRoot, 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
         backend = new RealBackend();
         const files: ScannedFile[] = [];
@@ -168,8 +169,31 @@ test('a finding whose steps pick the second channel is compared on that channel'
         const file = fileOf([{ ...about, id: 'second', text: 'on the second channel', recipe: withChannel(recipe, 2) }, { ...about, id: 'none', text: 'on no channel named', recipe }]);
         await page.evaluate(data => { window.postMessage(data, '*'); }, { type: 'findings', file, folder, verdictsGo: 'file' });
         await page.locator('.findings-button').click();
-        await analysed(page, files, 2);
+        await analysed(page, files.slice(0, 2), 2);
         await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen −(?:11\.9|12\.0|12\.1) dB ✓ Same$/, { timeout: 60_000 });
+        // A finding written here is of the recording compared now, on its channel (#1531).
+        const zed = page.locator('[data-entry-rows] [data-action="entry-row-track"][data-key$="zed_base.wav#ch1"]');
+        await zed.click();
+        await analysed(page, files, 2);
+        const noteOn = async (slot: string): Promise<{ recording: string; recipe: RecipeDocument | null }> => {
+            await page.locator('.track-stage').click({ position: { x: 3, y: 3 } });
+            await page.keyboard.press(slot);
+            await expect(page.locator('.track-stage')).toHaveAttribute('data-compared', slot);
+            await page.locator('[data-action="finding-write"]').click();
+            await strip(page).locator('[data-finding-words]').fill('louder');
+            const where = strip(page).locator('[data-finding-where]');
+            if (slot === '2') await expect(where).toContainText('Without the steps'); else await expect(where).not.toContainText('Without the steps');
+            await press(page, 'finding-save');
+            const { note } = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; note: { recording: string; recipe: unknown } }> }).__uiSmokePostedMessages.filter(message => message.type === 'finding-note').at(-1)!);
+            await press(page, 'finding-cancel');
+            return note as { recording: string; recipe: RecipeDocument | null };
+        };
+        // The base's second channel with another's first: no one Recipe opens that again.
+        expect(await noteOn('2')).toMatchObject({ recording: 'zed_base.wav', recipe: null });
+        const whole = await noteOn('1');
+        expect([whole.recording, channelOfRecipe(whole.recipe!), whole.recipe!.output]).toEqual(['two_differs.wav', 2, recipe.output]);
+        await zed.click();
+        await analysed(page, files.slice(0, 2), 2);
         // Steps that take every channel are not what one channel's figures show: the two numbers are not held against each other.
         await press(page, 'finding-next');
         await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen [+−]?0\.0 dB $/, { timeout: 60_000 });
@@ -186,6 +210,107 @@ test('a finding whose steps pick the second channel is compared on that channel'
         await expect(strip(page).locator('[data-finding-mark]')).toHaveText('');
         await page.keyboard.press('1');
         await expect(page.locator('.finding-band').first()).toBeVisible({ timeout: 30_000 });
+        await stop();
+    } finally { backend?.close(); rmSync(folder, { recursive: true, force: true }); }
+});
+
+test('a person writes a finding of the two recordings compared, changes it and takes it away; the export\'s first page has it with its author (#1531)', async ({ page }) => {
+    test.setTimeout(180_000);
+    const folder = mkdtempSync(path.join(tmpdir(), 'findings-write-'));
+    let backend: RealBackend | undefined;
+    try {
+        const made = runFixture(path.join('src', 'test', 'fixtures', 'stackPair', 'generate.py'), [folder]);
+        if (!made.out && backendRequired()) throw new Error(`the Python backend is required here but the stackPair fixture could not be written: ${made.error}`);
+        test.skip(!made.out, `no Python backend: ${made.error}`);
+        const recipe = JSON.parse(readFileSync(path.join(repoRoot, 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as Record<string, unknown>;
+        backend = new RealBackend();
+        const files: ScannedFile[] = [];
+        for (const filePath of made.out!.trim().split('\n')) files.push({ filePath, result: await backend.request({ cmd: 'scan', filePath, recipe, stage: String(recipe.output) }) });
+        await page.setViewportSize({ width: 1400, height: 900 });
+        await openEntry(page, files, { language: 'en', recipe, headers: null });
+        const stop = await bridgeComparison(page, backend, recipe);
+        const tell = (message: Record<string, unknown>): Promise<void> => page.evaluate(data => { window.postMessage(data, '*'); }, message);
+        const claude = { id: 'c', text: 'lower at 1.2 kHz', recording: 'differs.wav', base: 'base.wav', author: 'Claude', authorKind: 'program', verdict: 'accepted' };
+        let file = fileOf([claude]);
+        await tell({ type: 'findings', file, folder, verdictsGo: 'kept' });
+        await page.locator('.findings-button').click();
+        await analysed(page, files.slice(0, 2));
+        await expect(strip(page).locator('[data-finding-by]')).toHaveText('Written by Claude (a program)');
+        await expect(strip(page).locator('[data-action="finding-edit"]'), 'a program\'s words are not changed').toBeHidden();
+        const write = page.locator('[data-action="finding-write"]');
+        await expect(write).toHaveAttribute('aria-disabled', 'false', { timeout: 60_000 });
+        /** Answers the page's last message as the host does; returns what it asked. */
+        const answer = async (): Promise<FindingNote> => {
+            const asked = (await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId: string; note: unknown }> }).__uiSmokePostedMessages.filter(message => message.type === 'finding-note'))).at(-1)!;
+            file = withNote(file, asked.note as FindingNote, '2027-01-02T07:00:00.000Z') ?? '';
+            await tell({ type: 'finding-verdict-result', requestId: asked.requestId, ...(file ? { file } : { error: 'gone' }) });
+            return asked.note as FindingNote;
+        };
+        await write.click();
+        const words = strip(page).locator('[data-finding-words]');
+        await expect(words).toBeFocused();
+        await expect(strip(page).locator('[data-finding-form-of]')).toHaveText('differs.wav compared with base.wav');
+        // The page's own keys (2: another slot, Space: play) are letters here.
+        await page.keyboard.type('the 2 kHz band is louder');
+        await strip(page).locator('[data-finding-author]').fill('Aoi');
+        if (process.env['AWA_SHOT_DIR']) await page.screenshot({ path: path.join(process.env['AWA_SHOT_DIR'], 'finding-write.png') });
+        await press(page, 'finding-save');
+        expect(await answer()).toMatchObject({ text: 'the 2 kHz band is louder', was: null, author: 'Aoi', recording: 'differs.wav', base: 'base.wav' });
+        await expect(strip(page).locator('.finding-text')).toHaveText('the 2 kHz band is louder');
+        await expect(strip(page).locator('[data-finding-by]')).toHaveText('Written by Aoi');
+        await expect(strip(page).locator('.finding-verdicts'), 'one\'s own words need no verdict').toBeHidden();
+        await expect(write, 'the keys go back to where the finding was begun').toBeFocused();
+        if (process.env['AWA_SHOT_DIR']) for (const width of [1400, 900, 390]) { await page.setViewportSize({ width, height: 900 }); await page.screenshot({ path: path.join(process.env['AWA_SHOT_DIR'], `finding-${width}.png`) }); }
+        await page.setViewportSize({ width: 1400, height: 900 });
+
+        await press(page, 'finding-edit');
+        await expect(words).toHaveValue('the 2 kHz band is louder');
+        await words.fill('the 3 kHz band is louder');
+        await page.keyboard.press('Control+Enter');
+        expect(await answer()).toMatchObject({ text: 'the 3 kHz band is louder', was: 'the 2 kHz band is louder', author: 'Aoi' });
+        await expect(strip(page).locator('.finding-text')).toHaveText('the 3 kHz band is louder');
+
+        // Closed before the host answers, the page still takes the answer in, and another form opened meanwhile keeps what is typed.
+        await press(page, 'finding-edit');
+        await words.fill('the 3 kHz band is louder by far');
+        await press(page, 'finding-save');
+        await press(page, 'finding-cancel');
+        await write.click();
+        await words.fill('half a thought');
+        await answer();
+        await expect(words).toHaveValue('half a thought');
+        await press(page, 'finding-cancel');
+        await expect(strip(page).locator('.finding-text')).toHaveText('the 3 kHz band is louder by far');
+        await press(page, 'finding-edit');
+        await words.fill('the 3 kHz band is louder');
+        await press(page, 'finding-save');
+        await answer();
+
+        // The first page of an export: what was written, whose it is, and what a person said of a program's.
+        await page.locator('[data-action="stage-conclusion-report"]').click();
+        const folderAsked = (): Promise<{ files: Array<{ name: string; text?: string }> } | undefined> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; files: Array<{ name: string; text?: string }> }> }).__uiSmokePostedMessages.find(message => message.type === 'save-report-folder'));
+        await expect.poll(async () => !!(await folderAsked()), { timeout: 60_000 }).toBe(true);
+        const first = (await folderAsked())!.files.find(item => item.name.startsWith('0-'))!.text!;
+        expect(first).toContain('<h2>Findings</h2>\n<p class="note">lower at 1.2 kHz</p>\n<p class="by">Written by Claude (a program) · Verdict: Accept</p>\n<p class="note">the 3 kHz band is louder</p>\n<p class="by">Written by Aoi · 2027-01-02</p>');
+
+        // Refused, what was typed stays; taken away only when pressed twice.
+        await write.click();
+        await words.fill('more');
+        await press(page, 'finding-save');
+        file = '';
+        const whole = fileOf([claude]);
+        await answer();
+        await expect(words).toHaveValue('more');
+        file = whole;
+        await press(page, 'finding-cancel');
+        await expect(strip(page).locator('.finding-text')).toHaveText('the 3 kHz band is louder');
+        const asked = (): Promise<number> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'finding-note').length);
+        const before = await asked();
+        await press(page, 'finding-remove');
+        await expect(strip(page).locator('[data-action="finding-remove"]')).toHaveText('Remove for good');
+        expect(await asked()).toBe(before);
+        await press(page, 'finding-remove');
+        await expect.poll(asked).toBe(before + 1);
         await stop();
     } finally { backend?.close(); rmSync(folder, { recursive: true, force: true }); }
 });

@@ -3,12 +3,14 @@
  * finding at a time: what it says, the difference it names beside the one this page worked out for the same place, and
  * the verdict on it. Opened, a finding puts its base and its recording in their slots with its steps, and its number on
  * the figures (screens/markedPlace.ts) and in the table. The page states only what it computed: the finding's text is
- * quoted, and no finding is said to be right.
+ * quoted, and no finding is said to be right. A person writes one of the comparison on screen here too (#1531): what
+ * differs is theirs to say, or a program's, and never the page's own.
  */
-import { readFindings, withVerdicts, type Finding, type FindingsFault, type FindingVerdict, type Verdict, FINDINGS_NAME, VERDICTS } from '../../../shared/findings/findings';
-import type { FindingsMessage, FindingVerdictMessage, FindingVerdictResultMessage } from '../../../shared/findings/findingsMessages';
+import { AUTHOR_MOST, readFindings, TEXT_MOST, withVerdicts, type Finding, type FindingNote, type FindingsFault, type FindingVerdict, type Verdict, FINDINGS_NAME, VERDICTS } from '../../../shared/findings/findings';
+import type { FindingNoteMessage, FindingsMessage, FindingVerdictMessage, FindingVerdictResultMessage } from '../../../shared/findings/findingsMessages';
 import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 import { signedText } from '../../../shared/utils/numberText';
+import { authorWords, type ComparedFinding } from '../../../shared/findings/findingWords';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import type { HeadlinePeak } from '../../figure/index';
 import type { MarkedPlace } from '../../screens/pictureFrame';
@@ -19,7 +21,7 @@ export const SAME_WITHIN_DB = 0.1;
 export interface FindingsPanelDeps {
     document: Document;
     strings: UiStrings;
-    post(message: FindingVerdictMessage): void;
+    post(message: FindingVerdictMessage | FindingNoteMessage): void;
     /** The recording at that very path ('/' between its parts); null: none is listed there. */
     fileAt(path: string): string | null;
     /** The two recordings compared now, one against one, while the comparison is on screen; null: none is. */
@@ -39,6 +41,12 @@ export interface FindingsPanelDeps {
     /** Saves the findings with the verdicts as a file, where the folder itself cannot be written. */
     save(name: string, json: string): void;
     say(text: string): void;
+    /** A recording's name as the page calls it. */
+    nameOf(filePath: string): string;
+    /** The steps, the region and the channel these two are compared with on screen, as a Recipe that opens it again; null: none that one can say. */
+    stepsNow(files: { base: string; recording: string }): Finding['recipe'];
+    /** The name last written under a finding, kept with the page's settings. */
+    author: { last(): string; keep(name: string): void };
 }
 
 export interface FindingsPanel {
@@ -54,6 +62,8 @@ export interface FindingsPanel {
     sync(this: void): void;
     /** The numbers of a recording's findings that are not rejected, for its row in the table. */
     badges(this: void, filePath: string): string;
+    /** The findings about these recordings against this base, those rejected last. */
+    about(this: void, base: string, recordings: readonly string[]): ComparedFinding[];
     marked: { place(): MarkedPlace | null; said(peak: HeadlinePeak | null | undefined): void };
 }
 
@@ -79,6 +89,14 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
     let asked = 0, written = '';
     /** The verdicts on their way to the host, by request: until each is answered the strip shows it as given. */
     const given = new Map<string, FindingVerdict>();
+    /** The findings of the folder's file, and those written of recordings no file of a folder can name: they are the page's until it closes. */
+    let inFile: Finding[] = [], onPage: Array<Finding & { files: { base: string; recording: string } }> = [], ready = false;
+    /** The finding being written, of the two recordings compared as it was begun (`of`: the one changed; null: a new one); `request`: on its way to the host. */
+    let writing: { files: { base: string; recording: string }; of: Finding | null; request?: string } | null = null;
+    /** A finding being taken away, by its request; and the one whose button asks once more. */
+    let removing = '', surely = '';
+    /** The findings written, changed or taken away on their way to the host, by request: each answer is taken in, its form closed or not. */
+    const sent = new Set<string>();
 
     const button = document.createElement('button');
     button.type = 'button';
@@ -96,7 +114,10 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
     const buttonHtml = (action: string, text: string, more = ''): string => `<button type="button" class="tb-btn" ${action}${more}>${escapeHtml(text)}</button>`;
     strip.innerHTML = `<div class="finding-line"><b class="finding-count" data-finding-count></b><span class="finding-steps">${buttonHtml('data-action="finding-previous"', '‹', ` aria-label="${escapeHtml(strings.findingPrevious)}"`)}${buttonHtml('data-action="finding-next"', '›', ` aria-label="${escapeHtml(strings.findingNext)}"`)}${buttonHtml('data-action="findings-list"', `${strings.findingList} ▾`, ' aria-expanded="false" aria-controls="findings-list"')}</span>`
         + '<p class="finding-text" data-finding-text></p></div>'
-        + `<div class="finding-line"><span class="finding-value" aria-live="polite"><span data-finding-value></span> <b data-finding-mark></b></span>${buttonHtml('data-action="finding-open"', strings.findingOpen)}`
+        + `<div class="finding-form" data-finding-form hidden><p class="finding-form-of" data-finding-form-of></p><textarea rows="2" data-finding-words aria-label="${escapeHtml(strings.findingWords)}" placeholder="${escapeHtml(strings.findingWords)}"></textarea>`
+        + `<div class="finding-line"><label>${escapeHtml(strings.findingAuthor)} <input type="text" data-finding-author></label><span class="finding-where" data-finding-where></span>${buttonHtml('data-action="finding-save"', strings.findingSave)}${buttonHtml('data-action="finding-cancel"', strings.findingCancel)}</div></div>`
+        + `<div class="finding-line"><span class="finding-by" data-finding-by></span><span class="finding-value" aria-live="polite"><span data-finding-value></span> <b data-finding-mark></b></span>${buttonHtml('data-action="finding-open"', strings.findingOpen)}`
+        + buttonHtml('data-action="finding-edit"', strings.findingEdit) + buttonHtml('data-action="finding-remove"', strings.findingRemove)
         + `<span class="finding-verdicts" role="group" aria-label="${escapeHtml(strings.findingVerdict)}">${VERDICTS.map(verdict => buttonHtml('data-action="finding-verdict"', wordOf[verdict], ` data-verdict="${verdict}" aria-pressed="false"`)).join('')}</span></div>`
         + `<div class="finding-line finding-reason" data-finding-reason hidden><label>${escapeHtml(strings.findingReason)} <input type="text" maxlength="2000" data-finding-reason-text></label>${buttonHtml('data-action="finding-reason-save"', strings.findingReasonSave)}</div>`
         + '<div class="findings-list" id="findings-list" data-findings-list hidden></div>';
@@ -106,12 +127,17 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         return found;
     };
     const reason = part<HTMLInputElement>('[data-finding-reason-text]'), list = part<HTMLElement>('[data-findings-list]');
+    const words = part<HTMLTextAreaElement>('[data-finding-words]'), by = part<HTMLInputElement>('[data-finding-author]');
+    words.maxLength = TEXT_MOST;
+    by.maxLength = AUTHOR_MOST;
 
     const current = (): Finding | undefined => findings[at];
     const slashed = (path: string): string => path.replaceAll('\\', '/');
     /** Where a recording named by a finding is: below the folder of the findings, and nowhere else. */
     const pathOf = (name: string): string => `${folder}/${name}`;
     const filesOf = (finding: Finding): { base: string; recording: string } | null => {
+        const own = onPage.find(item => item === finding);
+        if (own) return own.files;
         const base = deps.fileAt(pathOf(finding.base)), recording = deps.fileAt(pathOf(finding.recording));
         return base !== null && recording !== null ? { base, recording } : null;
     };
@@ -127,6 +153,11 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         const other = (path: string, was: string | null): boolean => { const now = deps.contentOf(path); return was !== null && now !== undefined && now !== was; };
         return !!files && (other(files.recording, finding.recordingContent) || other(files.base, finding.baseContent));
     };
+    /** A recording's path below the findings' folder; null: it lies elsewhere. */
+    const nameOf = (path: string): string | null => (slashed(path).startsWith(`${folder}/`) ? slashed(path).slice(folder.length + 1) : null);
+    /** Whether a finding of these two can be kept with the folder's: in its file, or by the browser. */
+    const keeps = (files: { base: string; recording: string }): boolean => ready && !fault && (goes === 'kept' || rootPath !== '') && nameOf(files.base) !== null && nameOf(files.recording) !== null;
+    const numbersAgain = (): void => { findings = [...inFile, ...onPage]; at = Math.min(at, Math.max(0, findings.length - 1)); };
     const listRow = (finding: Finding, index: number): string => `<button type="button" class="finding-row${index === at ? ' is-current' : ''}" data-action="finding-pick" data-index="${index}"${index === at ? ' aria-current="true"' : ''}><span class="finding-number">${index + 1}</span><span class="finding-row-text">${escapeHtml(finding.text)}</span><span class="finding-row-verdict">${escapeHtml(finding.verdict ? wordOf[finding.verdict] : '')}</span></button>`;
     const listHtml = (): string => {
         const rows = findings.map((finding, index) => ({ finding, index })), rejected = rows.filter(({ finding }) => finding.verdict === 'rejected');
@@ -140,12 +171,18 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
 
     function paint(): void {
         const finding = current();
+        const starts = document.querySelectorAll<HTMLElement>('[data-action="finding-write"]'), may = !!deps.compared();
+        starts.forEach(item => { item.setAttribute('aria-disabled', String(!may)); });
         button.hidden = !findings.length && !fault;
         write(button, `${strings.findings}${findings.length ? ` ${findings.length}` : ''}`);
         button.setAttribute('aria-pressed', String(shown && !deps.covered()));
-        strip.hidden = !shown || (!finding && !fault);
-        strip.dataset.fault = String(!!fault);
-        if (fault) { write(part('[data-finding-text]'), faultWords(fault)); return; }
+        const broken = fault && !findings.length ? fault : null;
+        strip.hidden = !writing && (!shown || (!finding && !fault));
+        strip.dataset.fault = String(!!broken);
+        strip.dataset.writing = String(!!writing);
+        part('[data-finding-form]').hidden = !writing;
+        if (writing) return;
+        if (broken) { write(part('[data-finding-text]'), faultWords(broken)); return; }
         if (!finding || !shown) return;
         const open = onScreen(), files = filesOf(finding), alike = open && deps.onOwnSteps();
         write(part('[data-finding-count]'), fillTemplate(strings.findingCount, { n: at + 1, all: findings.length }));
@@ -157,6 +194,12 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         write(part('[data-finding-value]'), said.text);
         write(part('[data-finding-mark]'), said.mark);
         part('[data-finding-mark]').dataset.same = String(said.same);
+        const own = finding.author?.kind === 'person';
+        write(part('[data-finding-by]'), authorWords(strings, finding.author));
+        part('[data-action="finding-edit"]').hidden = part('[data-action="finding-remove"]').hidden = !own;
+        write(part('[data-action="finding-remove"]'), surely === finding.id ? strings.findingRemoveSurely : strings.findingRemove);
+        // (A person's words stand as theirs; a verdict is asked for on a program's, and on those no one is named for.)
+        part('.finding-verdicts').hidden = own && !finding.verdict;
         part('[data-action="finding-open"]').hidden = open || !files;
         strip.querySelectorAll<HTMLElement>('[data-verdict]').forEach(item => item.setAttribute('aria-pressed', String(item.dataset.verdict === finding.verdict)));
         // The reason stays in sight once there is one, whatever the verdict.
@@ -175,6 +218,7 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         const finding = findings[index];
         if (!finding) return;
         keepReason();
+        surely = '';
         at = index;
         shown = true;
         here = undefined;
@@ -201,15 +245,16 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
     }
     /** The verdicts not answered yet over the findings as the file has them. */
     function overlay(): void {
-        for (const item of given.values()) findings = findings.map(finding => (finding.id === item.id && finding.text === item.text ? { ...finding, verdict: item.verdict, reason: item.reason } : finding));
+        for (const item of given.values()) inFile = inFile.map(finding => (finding.id === item.id && finding.text === item.text ? { ...finding, verdict: item.verdict, reason: item.reason } : finding));
+        numbersAgain();
     }
     function take(next: string): void {
         const read = readFindings(next), id = current()?.id;
         file = next;
         fault = 'fault' in read ? read : null;
-        findings = 'fault' in read ? [] : read.findings;
-        at = Math.max(0, findings.findIndex(finding => finding.id === id));
+        inFile = 'fault' in read ? [] : read.findings;
         overlay();
+        at = Math.max(0, findings.findIndex(finding => finding.id === id));
         paint();
         deps.markedChanged();
     }
@@ -219,14 +264,92 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         const next = places.find(index => findings[index].verdict !== 'rejected') ?? places[0];
         if (next !== undefined && next !== at) open(next);
     }
+    /** Opens the strip to write a finding of the two recordings compared, or to change one (`of`). */
+    function begin(of: Finding | null): void {
+        const files = of ? filesOf(of) : deps.compared();
+        // (One is open already: what is typed in it stays.)
+        if (writing) { words.focus(); return; }
+        if (!files) { deps.say(strings.hintFindingWriteNot); return; }
+        keepReason();
+        writing = { files, of };
+        words.value = of?.text ?? '';
+        by.value = of?.author?.name ?? deps.author.last();
+        write(part('[data-finding-form-of]'), fillTemplate(strings.stageConclusionCompared, { compared: deps.nameOf(files.recording), base: deps.nameOf(files.base) }));
+        const goesTo = onPage.some(item => item === of) || !keeps(files) ? strings.findingWherePage : fillTemplate(goes === 'kept' ? strings.findingWhereBrowser : strings.findingWhereFile, { file: FINDINGS_NAME });
+        write(part('[data-finding-where]'), of || deps.stepsNow(files) ? goesTo : `${goesTo} · ${strings.findingWhereNoSteps}`);
+        paint();
+        words.focus();
+    }
+    function settled(): void {
+        surely = '';
+        if (!findings.length) shown = false;
+        paint();
+        deps.markedChanged();
+    }
+    function done(id: string | null): void {
+        writing = null;
+        if (id !== null) { shown = true; at = Math.max(0, findings.findIndex(finding => finding.id === id)); }
+        settled();
+        if (id !== null) document.querySelector<HTMLElement>('[data-action="finding-write"]')?.focus();
+    }
+    /** What is written goes to the folder's file or the browser's keeping by way of the host, or stays on the page. */
+    function put(files: { base: string; recording: string }, of: Finding | null, said: string | null, author: string): string | null {
+        const own = onPage.find(item => item === of), id = of?.id ?? `note-${Date.now().toString(36)}-${(asked += 1).toString(36)}`;
+        if (own || (!of && !keeps(files))) {
+            const finding = { ...(of ?? { id, recording: files.recording, base: files.base, band: null, differenceDb: null, recipe: deps.stepsNow(files), recordingContent: null, baseContent: null }), text: said ?? '', verdict: null, reason: '', author: { name: author, kind: 'person' as const }, writtenAt: new Date().toISOString(), files };
+            onPage = said === null ? onPage.filter(item => item !== own) : own ? onPage.map(item => (item === own ? finding : item)) : [...onPage, finding];
+            numbersAgain();
+            return null;
+        }
+        const requestId = `finding-note-${asked += 1}`;
+        const note: FindingNote = of ? { id, text: said, was: of.text, author, recording: of.recording, base: of.base, recipe: null, recordingContent: null, baseContent: null }
+            : { id, text: said, was: null, author, recording: nameOf(files.recording) ?? '', base: nameOf(files.base) ?? '', recipe: deps.stepsNow(files), recordingContent: deps.contentOf(files.recording) ?? null, baseContent: deps.contentOf(files.base) ?? null };
+        sent.add(requestId);
+        deps.post({ type: 'finding-note', requestId, rootPath, folder, note });
+        return requestId;
+    }
+    function saveWords(): void {
+        if (!writing || writing.request) return;
+        const said = words.value.trim(), author = by.value.trim();
+        if (!said) { words.focus(); return; }
+        deps.author.keep(author);
+        const before = new Set(findings.map(item => item.id)), { files, of } = writing, request = put(files, of, said, author);
+        if (request) writing.request = request;
+        else done(of?.id ?? findings.find(item => !before.has(item.id))?.id ?? null);
+    }
+    /** The host's answer to a finding written, changed or taken away; whether it was one. */
+    function noteAnswered(answer: FindingVerdictResultMessage): boolean {
+        const mine = writing?.request === answer.requestId;
+        if (!sent.delete(answer.requestId)) return false;
+        if (removing === answer.requestId) removing = '';
+        if ('error' in answer) {
+            // (What was typed stays in the form.)
+            if (writing && mine) delete writing.request;
+            deps.say(fillTemplate(strings.findingNoteNotKept, { why: answer.error }));
+            paint();
+            return true;
+        }
+        const before = new Set(findings.map(item => item.id)), of = mine ? writing?.of?.id : undefined;
+        take(answer.file);
+        // (Its form was closed, or another is open by now: that one stays as it is.)
+        if (mine) done(of ?? findings.find(item => !before.has(item.id))?.id ?? null); else settled();
+        return true;
+    }
+    // (The page's own keys are not for what is typed here.)
+    part('[data-finding-form]').addEventListener('keydown', event => {
+        event.stopPropagation();
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey || event.target === by) && !event.isComposing) { event.preventDefault(); saveWords(); }
+        else if (event.key === 'Escape' && !event.isComposing && words.value.trim() === (writing?.of?.text ?? '')) done(null);
+    });
     reason.addEventListener('input', () => { reason.dataset.typed = 'true'; });
     reason.addEventListener('change', keepReason);
     return {
         strip, button,
         forget(root) {
             rootPath = root;
-            findings = []; fault = null; file = ''; written = ''; at = 0; shown = false; listed = false; rejectedToo = false; here = undefined;
+            findings = []; inFile = []; onPage = []; ready = false; writing = null; removing = ''; surely = ''; fault = null; file = ''; written = ''; at = 0; shown = false; listed = false; rejectedToo = false; here = undefined;
             given.clear();
+            sent.clear();
             reason.dataset.typed = 'false';
             delete reason.dataset.of;
             paint();
@@ -236,11 +359,13 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
                 const read = message as FindingsMessage;
                 goes = read.verdictsGo;
                 folder = slashed(read.folder).replace(/\/+$/u, '');
+                ready = true;
                 if (read.file !== null) take(read.file);
                 return true;
             }
             if (message.type !== 'finding-verdict-result') return false;
             const answer = message as FindingVerdictResultMessage;
+            if (noteAnswered(answer)) return true;
             // (An answer to the folder before, or to one already forgotten.)
             if (!given.delete(answer.requestId)) return true;
             if ('file' in answer) { take(answer.file); return true; }
@@ -253,10 +378,23 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
             switch (action) {
                 case 'findings-show':
                     // (Under the table over the whole window the strip is not seen: the button brings the finding, not takes it off.)
-                    if (fault) { if (deps.covered()) deps.say(faultWords(fault)); else { shown = !shown; paint(); } }
+                    if (writing) words.focus();
+                    else if (fault && !findings.length) { if (deps.covered()) deps.say(faultWords(fault)); else { shown = !shown; paint(); } }
                     else if (shown && !deps.covered()) { keepReason(); shown = false; paint(); deps.markedChanged(); }
                     else open(at);
                     return true;
+                case 'finding-write': begin(null); return true;
+                case 'finding-edit': if (finding) begin(finding); return true;
+                case 'finding-save': saveWords(); return true;
+                case 'finding-cancel': done(null); return true;
+                case 'finding-remove': {
+                    const files = finding && filesOf(finding);
+                    if (!finding || removing) return true;
+                    if (surely !== finding.id) { surely = finding.id; paint(); return true; }
+                    removing = put(files ?? { base: finding.base, recording: finding.recording }, finding, null, finding.author?.name ?? '') ?? '';
+                    if (!removing) done(null);
+                    return true;
+                }
                 case 'finding-open': open(at); return true;
                 case 'finding-previous': step(-1); return true;
                 case 'finding-next': step(1); return true;
@@ -285,6 +423,15 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
             const path = slashed(filePath);
             const numbers = findings.flatMap((finding, index) => (finding.verdict !== 'rejected' && pathOf(finding.recording) === path ? [index + 1] : []));
             return numbers.map(number => `<span class="finding-number" title="${escapeHtml(fillTemplate(strings.findingName, { n: number }))}">${number}</span>`).join('');
+        },
+        about(base, recordings) {
+            const order = (finding: Finding): number => (finding.verdict === 'rejected' ? 1 : 0);
+            return findings.flatMap(finding => {
+                const files = filesOf(finding);
+                return files?.base === base && recordings.includes(files.recording) ? [{ finding, recording: files.recording }] : [];
+            }).sort((one, other) => order(one.finding) - order(other.finding)).map(({ finding, recording }) => ({
+                text: finding.text, author: finding.author, writtenAt: finding.writtenAt, verdict: finding.verdict, reason: finding.reason, recording, changed: changed(finding),
+            }));
         },
         marked: { place, said(peak) { if (peak?.value !== here?.value || (peak === null) !== (here === null)) { here = peak; paint(); } } },
     };
