@@ -245,12 +245,13 @@ export function compareStyles(narrow: number): string {
             .stage-conclusion-acts { flex-wrap: nowrap; }
             .stage-conclusion-acts > :not(button) { display: none; }
             /* Where else they differ is beside the two to hear, for the figures' room: in few words, scrolled where there are more. The result is written out from the page's own menu then. */
-            .stage-conclusion-also { flex: 1 1 0; flex-wrap: nowrap; min-width: 0; margin: 0 0 0 8px; overflow-x: auto; scrollbar-width: none; font-size: 12px; }
+            .stage-conclusion-also { flex: 1 1 0; flex-wrap: nowrap; min-width: 0; margin: 0; overflow-x: auto; scrollbar-width: none; font-size: 12px; }
             .stage-conclusion-also > * { flex: none; }
             .stage-conclusion-also > .tb-btn { padding: 0 4px; font-size: 12px; }
+            .stage-conclusion-also-lead { margin-left: 8px; }
             .stage-conclusion-also-lead::before { content: attr(data-short); }
             .stage-conclusion-also-lead > span { display: none; }
-            .stage-conclusion:has(> .stage-conclusion-also:not([hidden])) [data-action="stage-conclusion-report"] { display: none; }
+            .stage-conclusion:has(> .stage-conclusion-also:not(:empty)) [data-action="stage-conclusion-report"] { display: none; }
         }
         .stage-delta-listen[aria-disabled="true"] { opacity: 0.5; cursor: default; }
         .stage-delta-listen[aria-pressed="true"] { border-color: #1f6feb; box-shadow: inset 0 0 0 1px #1f6feb; }
