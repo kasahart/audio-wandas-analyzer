@@ -68,6 +68,32 @@ test('a scroll under a pointer at rest still moves the hint to what is under the
     assert.equal(footerEl.textContent, 'Export PNG');
 });
 
+test('what is cut can be read whole at the pointer, and only while it is cut (#1512)', () => {
+    const { dom, doc, footer, footerEl } = setup();
+    doc.body.insertAdjacentHTML('beforeend', '<p id="line" style="text-overflow: ellipsis"><span id="word">within the 20 Hz–24 kHz shown</span></p><p id="named" title="whole name" style="text-overflow: ellipsis">whole…</p>');
+    attachHoverHints(doc, footer);
+    const at = (id: string): HTMLElement => doc.getElementById(id)!;
+    const over = (target: Element): boolean => target.dispatchEvent(new dom.window.MouseEvent('mouseover', { bubbles: true, clientX: 5, clientY: 5 }));
+    const wide = (element: Element, width: number): unknown => Object.defineProperty(element, 'scrollWidth', { configurable: true, value: width });
+    const rule = 'Rule: a line cut with an ellipsis can be read whole at the pointer (docs/design-spec.md, D03). Fix: cutAt in src/webview/runtime/common/hintFooter.ts';
+    over(at('word'));
+    assert.equal(at('line').hasAttribute('title'), false, 'not cut: no tooltip');
+    wide(at('line'), 300);
+    over(at('word'));
+    assert.equal(at('line').title, 'within the 20 Hz–24 kHz shown', rule);
+    wide(at('named'), 300);
+    over(at('named'));
+    assert.equal(at('line').hasAttribute('title'), false, 'left: the tooltip goes');
+    assert.equal(at('named').title, 'whole name', 'its own title stays');
+    over(at('label'));
+    assert.equal(at('btn').hasAttribute('title'), false, 'the footer shows the whole hint');
+    wide(footerEl, 300);
+    over(at('label'));
+    assert.equal(at('btn').title, 'Export PNG', rule);
+    at('label').dispatchEvent(new dom.window.MouseEvent('mouseout', { bubbles: true, relatedTarget: null }));
+    assert.equal(at('btn').hasAttribute('title'), false);
+});
+
 test('hints are also exposed as accessible descriptions', () => {
     assert.equal(hintAttr('a & "b"'), ' data-hint="a &amp; &quot;b&quot;" aria-description="a &amp; &quot;b&quot;"');
     const { doc } = setup();

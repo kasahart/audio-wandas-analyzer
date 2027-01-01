@@ -57,6 +57,18 @@ export function createHintFooter(doc: Document): HintFooter {
  */
 export const HINT_CHANGED_EVENT = 'awa-hint-changed';
 
+const isCut = (el: Element): boolean => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+
+/** What the pointer is on and cannot be read whole: a line its box cuts with an ellipsis, or a control whose hint the footer has no room for. */
+function cutAt(node: Element | null, footer: HTMLElement | null): { on: Element; text: string } | null {
+    for (let el = node; el && !el.hasAttribute('title'); el = el.parentElement) {
+        if (el.scrollWidth > el.clientWidth + 1 && el.ownerDocument.defaultView?.getComputedStyle(el).textOverflow === 'ellipsis') return { on: el, text: el.textContent?.trim() ?? '' };
+    }
+    const control = node?.closest<HTMLElement>('[data-hint]');
+    return control?.matches('button, a, label, select, input, summary') && !control.closest('[title]') && footer && isCut(footer)
+        ? { on: control, text: control.dataset.hint ?? '' } : null;
+}
+
 export function attachHoverHints(doc: Document, footer: HintFooter): void {
     // Where the pointer was last seen, and the hint this handler last put in the footer. A mouseover at that same place
     // comes from the page changing under a pointer at rest (a bar drawn again after a click, or a scroll): when a message
@@ -64,6 +76,14 @@ export function attachHoverHints(doc: Document, footer: HintFooter): void {
     // on; otherwise the hint follows what is under the pointer now.
     let at: { x: number; y: number } | null = null;
     let shown = '';
+    // The whole text stands at the pointer (title) only while it is cut, so no tooltip covers a picture needlessly (#1512).
+    let lent: Element | null = null;
+    function lendTitle(node: Element | null): void {
+        lent?.removeAttribute('title');
+        const cut = cutAt(node, doc.getElementById('hint-footer'));
+        cut?.on.setAttribute('title', cut.text);
+        lent = cut?.on ?? null;
+    }
     function follow(node: Element | null, still: boolean): void {
         if (still && (doc.getElementById('hint-footer')?.textContent ?? '') !== shown) {
             return;
@@ -76,6 +96,7 @@ export function attachHoverHints(doc: Document, footer: HintFooter): void {
         else {
             footer.clear();
         }
+        lendTitle(node);
     }
     doc.addEventListener('mousemove', function (e) { at = { x: e.clientX, y: e.clientY }; });
     doc.addEventListener('mouseover', function (e) {
@@ -98,6 +119,7 @@ export function attachHoverHints(doc: Document, footer: HintFooter): void {
             at = null;
             shown = '';
             footer.clear();
+            lendTitle(null);
         }
     });
 }

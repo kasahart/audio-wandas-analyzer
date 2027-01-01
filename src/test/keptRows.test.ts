@@ -86,3 +86,17 @@ test('a recording listed under a set and by itself: only the line the focus is o
     assert.deepEqual(focused({ focusedInSet: 'closed' }), ['x'], 'no longer listed there: its first line');
     assert.deepEqual(focused({ lines: [lines[0], b] }), ['x'], 'its own line folded away: the one under the set');
 });
+
+test('a row that stays is not taken out of the page when rows before it go or come: a button pressed while the list scrolls keeps its click (#1483)', async () => {
+    const body = tbody(), { MutationObserver } = body.ownerDocument.defaultView!;
+    write(body, view(new Map()));
+    const last = body.querySelector('tr[data-key="/d/c.wav"]')!, left: Node[] = [];
+    const seen = new MutationObserver(changes => { for (const change of changes) left.push(...change.removedNodes); });
+    seen.observe(body, { childList: true });
+    write(body, view(new Map()), 2, 3);
+    write(body, view(new Map()), 0, 3);
+    await new Promise(resolve => { setTimeout(resolve, 0); });
+    seen.disconnect();
+    assert.ok(body.contains(last));
+    assert.ok(left.length > 0 && !left.includes(last), 'Rule: a row kept is not moved. Fix: writeKeptRows() in src/webview/runtime/entry/keptRows.ts takes out the rows gone before it puts in the new ones');
+});

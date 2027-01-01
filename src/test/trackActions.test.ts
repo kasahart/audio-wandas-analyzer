@@ -3,6 +3,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import type { ComparisonTrackState } from '../webview/runtime/common/types';
+import { OrderedSelection } from '../shared/utils/directorySelection';
 import { createTrackActions } from '../webview/runtime/tracks/trackActions';
 import { createTrackLookup } from '../webview/runtime/tracks/trackLookup';
 import { TrackStore } from '../webview/runtime/tracks/trackStore';
@@ -14,12 +15,13 @@ function mount() {
     const opened = [recording('/a.wav'), recording('/b.wav', { sampleRateHz: 48000 }), recording('/a.wav')];
     const store = new TrackStore(opened, () => ({ offsetSeconds: 0, hidden: false }));
     const { document } = new JSDOM('<!doctype html><body><div id="stacked-wrap"><p id="track-row-0"></p><p id="track-row-1"></p><p id="track-row-2"></p></div></body>').window;
-    const chosen = new Set(['/a.wav', '/b.wav']), calls: string[] = [], changes: boolean[] = [];
+    const chosen = new OrderedSelection(), calls: string[] = [], changes: boolean[] = [];
+    for (const path of ['/a.wav', '/b.wav']) chosen.add(path);
     const say = (what: string) => () => { calls.push(what); };
     const tracks = createTrackLookup(store, say('out of date'));
     const actions = createTrackActions({
         document, strings: STR, store, tracks,
-        selection: { has: path => chosen.has(path), add: path => { chosen.add(path); }, remove: path => { chosen.delete(path); }, clear: () => { chosen.clear(); } },
+        selection: chosen,
         ask: none => { calls.push(none ? 'ask none' : 'ask'); }, count: () => undefined, leaving: record => { calls.push('leaves ' + record.result.filePath); },
         // (A host may answer at once with the tracks left: the one released is off by then.)
         release: path => { calls.push(`release ${path}, ${store.activeIds().length} left`); }, gone: path => { calls.push('gone ' + path); },
@@ -83,7 +85,7 @@ test('a track moves one place among those shown, over a hidden one', () => {
 test('a track taken off is let go of before it is forgotten, and leaves the table\'s choice', () => {
     const { store, actions, ids, rows, chosen, calls } = mount();
     actions.remove(ids[1]);
-    assert.deepEqual([rows(), [...chosen], store.activeIds()], ['02', ['/a.wav'], [ids[0], ids[2]]]);
+    assert.deepEqual([rows(), [...chosen.paths], store.activeIds()], ['02', ['/a.wav'], [ids[0], ids[2]]]);
     assert.deepEqual(calls, ['leaves /b.wav', 'release /b.wav, 2 left', 'gone /b.wav', STR.announceTrackRemoved.replace('{n}', '2'), 'shown', 'cursor']);
     calls.length = 0;
     actions.remove(ids[1]);
@@ -100,10 +102,59 @@ test('files shown or taken off are asked for in one request, and none where noth
     assert.deepEqual([store.require(ids[0]).runtime.hidden, calls], [false, ['shown', 'ask', 'table']]);
     calls.length = 0;
     actions.setShown(['/c.wav', '/d.wav', '/e.wav'], false);
-    assert.deepEqual([[...chosen], calls], [['/a.wav', '/b.wav'], ['ask', 'table']]);
+    assert.deepEqual([[...chosen.paths], calls], [['/a.wav', '/b.wav'], ['ask', 'table']]);
     calls.length = 0;
     actions.select(['/b.wav'], true);
-    assert.deepEqual([[...chosen], calls], [['/b.wav'], ['ask']]);
+    assert.deepEqual([[...chosen.paths], calls], [['/b.wav'], ['ask']]);
     actions.hideAll();
-    assert.deepEqual([chosen.size, calls.at(-1)], [0, 'ask none']);
+    assert.deepEqual([chosen.paths.length, calls.at(-1)], [0, 'ask none']);
+});
+
+test('a track put back stands where it stood, in the rows and in what the host is asked; one chosen anew stands last (#1503)', () => {
+    const rule = 'Rule: a recording that comes back to the comparison stands where it did. Fix: puttingBack() in trackActions.ts, returnsAfter() in trackStore.ts';
+    const { store, actions, chosen } = mount();
+    const files = (): string[] => store.displayOrder.map(id => store.require(id).result.filePath);
+    const answer = (): void => { store.applyAnalysisUpdate(chosen.paths.map(path => recording(path))); };
+    answer();
+    assert.deepEqual(files(), ['/a.wav', '/b.wav']);
+    const { files: stood } = actions.stand();
+    actions.setShown(['/c.wav'], true);
+    actions.setShown(['/a.wav'], false);
+    answer();
+    assert.deepEqual(files(), ['/b.wav', '/c.wav']);
+    assert.deepEqual(actions.puttingBack(stood, () => actions.setShown(['/a.wav'], true)), ['/a.wav']);
+    assert.deepEqual(chosen.paths, ['/a.wav', '/b.wav', '/c.wav'], rule);
+    answer();
+    assert.deepEqual(files(), ['/a.wav', '/b.wav', '/c.wav'], rule);
+    // Taken off and chosen again by hand: it is the last one chosen.
+    actions.setShown(['/a.wav'], false);
+    answer();
+    actions.setShown(['/a.wav'], true);
+    answer();
+    assert.deepEqual([chosen.paths, files()], [['/b.wav', '/c.wav', '/a.wav'], ['/b.wav', '/c.wav', '/a.wav']]);
+    // Rows put in another order by hand: it comes back among them as they stood.
+    actions.reorder(store.displayOrder[2], store.displayOrder[0]);
+    const { files: moved } = actions.stand();
+    assert.deepEqual(moved, ['/a.wav', '/b.wav', '/c.wav']);
+    actions.setShown(['/b.wav'], false);
+    answer();
+    actions.puttingBack(moved, () => actions.setShown(['/b.wav'], true));
+    answer();
+    assert.deepEqual(files(), ['/a.wav', '/b.wav', '/c.wav'], rule);
+});
+
+test('a track put back and taken off again before the host answered has no place kept: opened later by the host, it stands last (#1503)', () => {
+    const takeOff: Array<[string, (actions: ReturnType<typeof mount>['actions']) => void]> = [
+        ['setShown', actions => actions.setShown(['/a.wav'], false)], ['hideAll', actions => actions.hideAll()], ['select, replacing', actions => actions.select(['/b.wav'], true)],
+    ];
+    for (const [name, off] of takeOff) {
+        const { store, actions, chosen } = mount();
+        store.applyAnalysisUpdate([recording('/b.wav')]);
+        chosen.remove('/a.wav');
+        actions.puttingBack(['/a.wav', '/b.wav'], () => actions.setShown(['/a.wav'], true));
+        off(actions);
+        store.applyAnalysisUpdate([recording('/b.wav')]);
+        store.applyAnalysisUpdate([recording('/b.wav'), recording('/c.wav'), recording('/a.wav')]);
+        assert.deepEqual(store.displayOrder.map(id => store.require(id).result.filePath), ['/b.wav', '/c.wav', '/a.wav'], `${name}. Rule: one chosen anew stands last. Fix: takeOff() and clear() in trackActions.ts`);
+    }
 });

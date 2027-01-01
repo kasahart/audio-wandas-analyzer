@@ -8,15 +8,15 @@ import { lineKeys } from './helpers/lineKeys';
 function mount(shown = ['/a.wav', '/b.wav', '/c.wav']) {
     const { document } = new JSDOM('<!doctype html><body><div data-entry-screen><button id="row"></button></div><button id="switch"></button><div id="stage"><div class="track-stage-controls" tabindex="-1"></div></div></body>').window;
     const calls: string[] = [];
-    const page = { slots: [null, null, null, null] as (string | null)[], grouped: false, chosen: null as string | null, line: null as string | null, comparing: '/b.wav#1' };
+    const page = { slots: [null, null, null, null] as (string | null)[], grouped: false, baseGroup: null as string | null, baseOwn: false, condition: null as string | null, members: [] as string[], chosen: null as string | null, line: null as string | null, comparing: '/b.wav#1' };
     const layout = { spectrumCollapsed: false, setSpectrumCollapsed(next: boolean) { layout.spectrumCollapsed = next; }, invalidateCanvasSizes: () => undefined };
     const stage = {
         root: document.getElementById('stage')!, setActive: (on: boolean) => { calls.push(`active ${on}`); }, open: (step?: string) => { calls.push(`open ${step}`); },
         showCompared: (path: string, line?: string) => { calls.push(`compared ${path} ${line ?? '-'}`); }, snapshot: () => ({ comparing: page.comparing }),
     } as unknown as TrackStageMode;
     const view = createComparisonView({
-        document, layout, stage: () => stage, comparison: { slots: () => lineKeys(...page.slots), quietly: run => run() }, chosen: () => page.chosen, shownFiles: () => shown,
-        entry: () => ({ pickedLine: () => page.line, grouped: () => page.grouped, setTrackRole: (path, slot) => { calls.push(`role ${path} ${slot}`); }, show: () => { calls.push('table'); } }),
+        document, layout, stage: () => stage, comparison: { slots: () => lineKeys(...page.slots), baseGroup: () => page.baseGroup, baseOwn: () => page.baseOwn, quietly: run => run() }, chosen: () => page.chosen, shownFiles: () => shown,
+        entry: () => ({ pickedLine: () => page.line, grouped: () => page.grouped, baseCondition: () => page.condition, members: () => page.members.map(key => ({ key })), setTrackRole: (path, slot) => { calls.push(`role ${path} ${slot}`); }, show: () => { calls.push('table'); } }),
         addTracks: paths => { calls.push(`tracks ${paths.join()}`); }, revealRow: path => { calls.push(`row ${path}`); }, endEvent: () => { calls.push('event ends'); }, changed: () => { calls.push('changed'); },
     });
     return { document, page, layout, view, calls, focus: (id: string) => { document.getElementById(id)!.focus(); } };
@@ -37,6 +37,27 @@ test('opened from the tracks with no role, the first two shown are the base and 
     const one = mount(['/a.wav']);
     one.view.openFromTracks();
     assert.equal(one.calls[0], 'active true');
+});
+
+test('opened from the tracks with a base chosen and nothing compared, compare 1 is the next recording and the base stays (#1511)', () => {
+    const rule = 'Rule: the comparison opens on something compared, and a base chosen stays. Fix: firstRoles() in src/webview/runtime/compare/comparisonView.ts';
+    const roles = (set: (page: ReturnType<typeof mount>['page']) => void, shown?: string[]): string[] => {
+        const { page, view, calls } = mount(shown);
+        set(page);
+        view.openFromTracks();
+        return calls.filter(call => call.startsWith('role'));
+    };
+    assert.deepEqual(roles(page => { page.slots[0] = '/a.wav'; }), ['role /b.wav 1'], rule);
+    assert.deepEqual(roles(page => { page.slots[0] = '/b.wav#ch2'; }), ['role /a.wav 1'], `the second recording, a channel of it. ${rule}`);
+    assert.deepEqual(roles(page => { page.slots[0] = '/b.wav'; page.grouped = true; }), ['role /a.wav 1'], `rows grouped. ${rule}`);
+    assert.deepEqual(roles(page => { page.slots[0] = '/a.wav'; }, ['/a.wav']), [], 'no other recording is shown');
+    assert.deepEqual(roles(page => { page.slots[0] = '/a.wav'; page.slots[2] = '/c.wav'; }), [], 'one compared already stays the only one');
+    const several = (members: string[]) => (page: ReturnType<typeof mount>['page']): void => { Object.assign(page, { baseGroup: 'set', condition: 'set', members }); };
+    assert.deepEqual(roles(several(['/a.wav', '/b.wav'])), ['role /c.wav 1'], `several recordings, or a condition. ${rule}`);
+    assert.deepEqual(roles(several(['/a.wav', '/b.wav', '/c.wav'])), ['role /a.wav 1'], 'all shown are of the base: one is measured against the others');
+    assert.deepEqual(roles(several(['/a.wav']), ['/a.wav']), [], 'none is measured against itself alone');
+    assert.deepEqual(roles(page => { page.baseGroup = 'line A'; page.grouped = true; }), ['role /a.wav 1'], rule);
+    assert.deepEqual(roles(page => { page.baseOwn = true; }), ['role /a.wav 1'], `the median of all, chosen. ${rule}`);
 });
 
 test('the comparison folds the cursor spectrum and gives it back as it was; the spectra are drawn once after it', () => {

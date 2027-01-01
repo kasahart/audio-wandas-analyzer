@@ -12,6 +12,10 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **Fixed**
 
 - Browser version: **About the browser version** no longer says that Trend is not available, nor the hint of **Calibrate all** that it is for VS Code only: both have worked there since 0.7.0 (#1508).
+- Compare: the line under the largest difference is never cut. It says that the recordings are not calibrated and in which range the difference was looked for, and now stands over the whole width, on more lines on a narrow page. Any other line cut with "…", and a button's hint the page has no room for, can be read whole by resting the pointer on it (#1512).
+- **Two recordings given their roles by keys stand in Tracks in the order of the roles.** With `1`, `↓`, a short rest and `2`, the first recording's row came back below the second's, and its time offset was 0 again. A recording that comes back to the comparison, also by **↶**, by **Undo** of an exclusion or by a double click on a plot, now stands where it did, at its offset. Roles and values were right, but for that offset (#1503).
+- **Compare opens on a comparison also when the base was chosen first.** With a recording chosen in **Base** and nothing compared yet, both curves were drawn but no difference, and **Show Δ** was grey; now the next recording shown is Compare 1. Several recordings ticked as the base stay it, where the first recording took their place. With nothing compared, the hint names the button as it reads: **Role** in the legend (#1511).
+- Table: **＋**, a name or a role pressed while the list still scrolls, or while rows come in above it, is no longer lost (#1483).
 
 ## 0.7.0
 
