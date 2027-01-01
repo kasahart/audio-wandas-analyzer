@@ -11,10 +11,10 @@ export interface ComparisonViewDeps {
     document: Document;
     /** The comparison's screen, once it is made. */
     stage(): TrackStageMode | null;
-    comparison: Pick<ComparisonState, 'slots' | 'quietly'>;
+    comparison: Pick<ComparisonState, 'slots' | 'baseGroup' | 'baseOwn' | 'quietly'>;
     layout: Pick<LayoutSettings, 'spectrumCollapsed' | 'setSpectrumCollapsed' | 'invalidateCanvasSizes'>;
     /** The folder's table: the row picked, the roles, and the table itself again. */
-    entry(): { pickedLine(): string | null | undefined; grouped(): boolean; setTrackRole(filePath: string, slot: number | null): void; show(): void };
+    entry(): { pickedLine(): string | null | undefined; grouped(): boolean; baseCondition(): string | null; members(condition: string): ReadonlyArray<{ key: string }>; setTrackRole(filePath: string, slot: number | null): void; show(): void };
     /** The recording chosen on the page. */
     chosen(): string | null;
     /** The files of the rows shown, each once, in their order. */
@@ -66,6 +66,21 @@ export function createComparisonView(deps: ComparisonViewDeps) {
         const at = document.activeElement as HTMLElement | null, left = next ? document.getElementById('stacked-wrap') : stage?.root;
         if (at && left?.contains(at)) at.blur();
     }
+    /**
+     * The roles the comparison opens on while nothing is compared, as it would draw every line grey: compare 1 is the
+     * first recording shown that is not of the base. A base chosen stays: a recording, a condition or a group, or the
+     * median that grouped rows have by themselves; with none, the first recording shown is the base. The legend changes them.
+     */
+    function firstRoles(): Array<[file: string, slot: number]> {
+        const files = deps.shownFiles(), entry = deps.entry(), [own, ...compared] = comparison.slots();
+        if (compared.some(Boolean)) return [];
+        if (!own && comparison.baseGroup() === null && !comparison.baseOwn() && !entry.grouped()) return files.length >= 2 ? [[files[0], 0], [files[1], 1]] : [];
+        const condition = own ? null : entry.baseCondition(), base = own ? [own] : condition === null ? [] : entry.members(condition).map(member => member.key);
+        const baseFiles = new Set(base.map(fileOfKey));
+        // (One of a group's own recordings is measured against the others of it.)
+        const next = files.find(file => !baseFiles.has(file)) ?? (baseFiles.size > 1 ? files[0] : undefined);
+        return next === undefined ? [] : [[next, 1]];
+    }
     return {
         shown: (): boolean => shown,
         /** The spectra wait to be drawn again. */
@@ -79,18 +94,8 @@ export function createComparisonView(deps: ComparisonViewDeps) {
         openedFrom(this: void, where: 'tracks' | 'table'): void { from = where; },
         openFromTracks(this: void): void {
             from = 'tracks';
-            // Opened with no role at all (no slot holds a file, shown as a track or not), the comparison would draw
-            // every line grey: the first two recordings shown start as the base and compare 1, so it opens on
-            // something compared. With the rows grouped, the group's median is the base already: only compare 1 is set.
-            // The legend's chips change them.
-            const files = deps.shownFiles(), entry = deps.entry(), grouped = entry.grouped();
-            if (!shown && files.length >= (grouped ? 1 : 2) && comparison.slots().every(line => !line)) {
-                // (What it opens on is no edit: there is nothing to go back to.)
-                comparison.quietly(() => {
-                    if (!grouped) entry.setTrackRole(files[0], 0);
-                    entry.setTrackRole(files[grouped ? 0 : 1], 1);
-                });
-            }
+            // (What it opens on is no edit: there is nothing to go back to.)
+            if (!shown) comparison.quietly(() => { for (const [file, slot] of firstRoles()) deps.entry().setTrackRole(file, slot); });
             show(true);
         },
         /** The table's files are compared beside the tracks already shown, as a step of the Recipe. */
