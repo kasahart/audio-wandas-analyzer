@@ -10,6 +10,8 @@ import pytest
 import soundfile as sf
 import wandas as wd
 
+from browser_service import create_service
+from conftest import picked
 from services.analysis_engine import AnalysisEngine
 from services.analysis_service import AnalysisService
 from services.backend_errors import InputError, UnreadableFileError
@@ -240,3 +242,30 @@ def test_a_wdf_that_is_refused_says_why_once(tmp_path: Path) -> None:
         with pytest.raises(UnreadableFileError) as refused:
             read()
         assert str(refused.value).startswith("spectrum.wdf holds a SpectralFrame"), str(refused.value)
+
+
+def test_the_browser_version_opens_a_wdf_as_vs_code_does(tmp_path: Path) -> None:
+    """Rule: a .wdf opens with the calibration it holds in both versions (docs/user-guide.md). Fix: BrowserEngine.load
+    in python-backend/browser_service.py."""
+    file = _calibrated_wdf(tmp_path)
+    service = create_service()
+
+    path = service.engine.load("folder/a.WDF", picked(file.read_bytes()))["filePath"]
+
+    def channels(answered: AnalysisService, name: str) -> object:
+        return command_dispatch.handle_analyze(answered, {"filePath": name})["channels"]
+
+    assert path == "/sources/folder/a.WDF"
+    assert channels(service, path) == channels(AnalysisService(AnalysisEngine()), str(file))
+
+
+def test_the_browser_version_says_why_a_wdf_does_not_open(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = create_service().engine
+    wd.read(_wav(tmp_path / "a.wav")).fft().save(tmp_path / "spectrum.wdf")
+    with pytest.raises(UnreadableFileError, match=r"^folder's\.wdf holds a SpectralFrame, not a time signal"):
+        engine.load("one/folder's.wdf", picked((tmp_path / "spectrum.wdf").read_bytes()))
+    with pytest.raises(UnreadableFileError, match="Unable to read WDF"):
+        engine.load("broken.wdf", picked(b"not one" * 100))
+    monkeypatch.setattr("services.free_memory.free_memory_bytes", lambda: 1000)
+    with pytest.raises(InputError, match="too large for the browser's memory budget"):
+        engine.load("a.wdf", picked(_calibrated_wdf(tmp_path).read_bytes()))

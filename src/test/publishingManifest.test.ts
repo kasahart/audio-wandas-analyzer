@@ -5,7 +5,7 @@ import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
 import { SAMPLE_SETS } from '../shared/samples/sampleSet';
 import { sampleSetText } from '../shared/samples/sampleSetText';
-import { DESKTOP_SOURCE_DIALOG_EXTENSIONS } from '../shared/utils/audioTarget';
+import { RECORDING_DIALOG_EXTENSIONS } from '../shared/utils/audioTarget';
 
 const repoRoot = path.resolve(__dirname, '../..');
 
@@ -110,7 +110,7 @@ test('package.json contributes GUI entry points for analysis', () => {
     );
     assert.equal(
         manifest.contributes?.menus?.['explorer/context']?.[0]?.when,
-        `resourceExtname =~ /^\\.(${DESKTOP_SOURCE_DIALOG_EXTENSIONS.join('|')})$/i`,
+        `resourceExtname =~ /^\\.(${RECORDING_DIALOG_EXTENSIONS.join('|')})$/i`,
     );
     assert.deepEqual(manifest.contributes?.viewsContainers?.activitybar, [
         {

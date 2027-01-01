@@ -2,7 +2,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { fileCountLabel, getStrings } from '../shared/i18n/strings';
 import type { SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
-import { isDesktopSourceFile } from '../shared/utils/audioTarget';
+import { isRecordingFile } from '../shared/utils/audioTarget';
 import { openSamples } from './openSamples';
 import { pickAudioTarget } from './targetDiscovery';
 import { defaultTargetOpenHost, reportOpenFailure, type TargetOpenHost } from './targetOpenHost';
@@ -46,14 +46,14 @@ export async function openDroppedTargets(
             return;
         }
         if ((stat.type & vscode.FileType.Directory) !== 0
-            || isDesktopSourceFile(path.basename(uri.fsPath))) {
+            || isRecordingFile(path.basename(uri.fsPath))) {
             await openTarget(controller, uri, host);
         }
         return;
     }
     const filePaths = uris
         .map((uri) => uri.fsPath)
-        .filter((filePath) => isDesktopSourceFile(path.basename(filePath)));
+        .filter((filePath) => isRecordingFile(path.basename(filePath)));
     if (filePaths.length === 0) { return; }
     try {
         await controller.analyzeFiles(filePaths);

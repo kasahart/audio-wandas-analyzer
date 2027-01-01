@@ -14,7 +14,7 @@ import type { TileRequestMessage } from '../../../shared/protocol/tileMessages';
 import type { TileAnswersResult } from '../../../shared/protocol/generated/backendProtocolSchema';
 import { FINDINGS_NAME } from '../../../shared/findings/findings';
 import { createKeptFindings } from './keptFindings';
-import { hasPlayableAudio, isSupportedAudioFile } from '../../../shared/utils/audioTarget';
+import { hasPlayableAudio, isRecordingFile } from '../../../shared/utils/audioTarget';
 import { fillTemplate, getStrings, leftOutText, pickLocale } from '../../../shared/i18n/strings';
 import { loadSpectrogramSettings, saveSpectrogramSettings } from '../../../shared/analysis/savedSpectrogramSettings';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionScope } from '../../../shared/session/comparisonSessionController';
@@ -756,7 +756,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     /** Adds individually opened files to the list beside what is already listed and loads them as checked tracks. */
     function openFiles(files: File[], lead = ''): void {
         if (loading) return;
-        const readable = files.filter(file => isSupportedAudioFile(file.name));
+        const readable = files.filter(file => isRecordingFile(file.name));
         if (!readable.length) { announce(strings.browserDropNoWav, 'failed'); return; }
         // Picking an unchecked top-level file again checks its entry; a file from an opened folder, or one already loaded, gets its own top-level entry.
         const added = listOpenedFiles(folder, readable, path => !sources.get(path) && !pendingTreePaths.has(path));
@@ -901,7 +901,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     }
     // (In their paths' order, as from the other two ways to open a folder: the browser gives the disk's own.)
     folderPick.onchange = (): void => {
-        const files = Array.from(folderPick.files || []).filter(file => (isSupportedAudioFile(file.name) || file.name === FINDINGS_NAME) && file.webkitRelativePath);
+        const files = Array.from(folderPick.files || []).filter(file => (isRecordingFile(file.name) || file.name === FINDINGS_NAME) && file.webkitRelativePath);
         folderPick.value = '';
         openFolderFiles(files[0]?.webkitRelativePath.split('/')[0] ?? '', files.map(file => ({ path: file.webkitRelativePath, file })).sort(byPath));
     };

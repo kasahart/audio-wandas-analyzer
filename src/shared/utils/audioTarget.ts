@@ -6,12 +6,12 @@ export const SUPPORTED_AUDIO_FILE_EXTENSIONS = new Set(['.wav', '.flac', '.ogg',
 /** The same extensions without the leading dot, as VS Code open-dialog filters expect. */
 export const SUPPORTED_AUDIO_DIALOG_EXTENSIONS = Array.from(SUPPORTED_AUDIO_FILE_EXTENSIONS, extension => extension.slice(1));
 /**
- * wandas' own file: a Frame saved whole, with its units, calibration and history. Only the VS Code version opens it
- * (`wd.load`, which needs the `wandas[io]` packages); the browser version's Python runtime has no HDF5.
+ * wandas' own file: a Frame saved whole, with its units, calibration and history, which `wd.load` reads. It needs the
+ * `wandas[io]` packages: the browser version loads them with the first one opened (browser/audio.worker.js).
  */
 const WDF_FILE_EXTENSION = '.wdf';
-/** What the VS Code version's file dialogs and Explorer menu offer: the audio formats and .wdf. */
-export const DESKTOP_SOURCE_DIALOG_EXTENSIONS = [...SUPPORTED_AUDIO_DIALOG_EXTENSIONS, WDF_FILE_EXTENSION.slice(1)];
+/** What the file dialogs and VS Code's Explorer menu offer: the audio formats and .wdf. */
+export const RECORDING_DIALOG_EXTENSIONS = [...SUPPORTED_AUDIO_DIALOG_EXTENSIONS, WDF_FILE_EXTENSION.slice(1)];
 
 export type SelectionTargetKind = 'file' | 'directory';
 
@@ -30,8 +30,8 @@ export function isWdfFile(fileName: string): boolean {
     return extensionOf(fileName) === WDF_FILE_EXTENSION;
 }
 
-/** A file the VS Code version opens as a recording: an audio file, or a .wdf. */
-export function isDesktopSourceFile(fileName: string): boolean {
+/** A file opened as a recording: an audio file, or a .wdf. */
+export function isRecordingFile(fileName: string): boolean {
     return isSupportedAudioFile(fileName) || isWdfFile(fileName);
 }
 

@@ -17,6 +17,7 @@ from services import free_memory
 from services.analysis_engine import (
     HELD_FRAME_BYTES,
     PART_SAMPLES,
+    WDF_SUFFIX,
     AnalysisEngine,
     CachedAnalysis,
     ReadFrame,
@@ -24,6 +25,7 @@ from services.analysis_engine import (
     header_seconds,
     held_or_open,
     left_in_file,
+    load_wdf,
     read_samples,
     region_subtype,
     source_dtype,
@@ -105,7 +107,7 @@ class BrowserEngine(AnalysisEngine):
         most = MAX_CSV_BYTES if suffix == ".csv" else MAX_INPUT_BYTES
         if not 0 < size <= most:
             raise InputError(f"Select a non-empty file up to {_mib(most)}")
-        if suffix not in wd.supported_formats():
+        if suffix != WDF_SUFFIX and suffix not in wd.supported_formats():
             raise UnreadableFileError(f"Unsupported file type: {suffix or source_id}")
         frame: wd.ChannelFrame | None = None
         # Every sample held exactly: float32 for a format that fits in it, else float64 (a CSV, a 64-bit float WAV).
@@ -122,6 +124,15 @@ class BrowserEngine(AnalysisEngine):
                 raise
             except ValueError as error:
                 raise UnreadableFileError(f"Unable to read CSV: {str(error).splitlines()[0]}") from error
+            length, channels, rate = frame.n_samples, frame.n_channels, float(frame.sampling_rate)
+        elif suffix == WDF_SUFFIX:
+            # Opened only: its samples are read below, once they are known to fit. (The Worker has loaded h5netcdf.)
+            try:
+                frame = load_wdf(file, Path(source_id).name)
+            except InputError:
+                raise
+            except (OSError, RuntimeError, ValueError) as error:
+                raise UnreadableFileError(f"Unable to read WDF: {str(error).splitlines()[0]}") from error
             length, channels, rate = frame.n_samples, frame.n_channels, float(frame.sampling_rate)
         else:
             try:

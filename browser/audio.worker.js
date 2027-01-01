@@ -10,6 +10,9 @@ const TOLD_HEAP_BYTES = 1024 * 1024 * 1024;
 // Asking Python collects its garbage (tens of ms), so it waits until nothing has been asked for this long.
 const TELL_AFTER_MS = 1000;
 let telling;
+/** Loads what reading a .wdf needs, which the first .wdf opened asks for and no other visit downloads (set by initialize). */
+let loadWdfPackages;
+let wdfPackages;
 let picks = 0;
 /** The files of the sources whose samples are left in them (load_source's `leftInFile`), by the source's path. */
 const placedFiles = new Map();
@@ -45,7 +48,8 @@ function placeFile(file) {
         },
     };
     return {
-        path, remove: () => FS.unlink(path),
+        // (Python may keep the file open for a while: the part held goes now.)
+        path, remove: () => { FS.unlink(path); held = new Uint8Array(0); },
         readError: () => { const why = refused; refused = undefined; return why; },
     };
 }
@@ -77,7 +81,8 @@ async function initialize() {
         return bytes;
     };
     const assets = new Map(lock.assets.map(asset => [new URL(asset.path, base).href, asset]));
-    const downloads = new Map([...assets].map(([url, asset]) => [url, download(asset)]));
+    const onDemand = new Set(lock.wdf.assets);
+    const downloads = new Map([...assets].filter(([, asset]) => !onDemand.has(asset.path)).map(([url, asset]) => [url, download(asset)]));
     // Every runtime file starts downloading at once; a boot that fails earlier would otherwise leave these rejections unhandled.
     for (const bytes of downloads.values()) bytes.catch(() => {});
     // Each download is handed out once and then released, so the boot does not hold the whole runtime twice.
@@ -114,13 +119,22 @@ async function initialize() {
     const module = await import(new URL('pyodide.mjs', base).href);
     if (module.version !== lock.pyodideVersion) throw new Error('Pyodide version mismatch');
     pyodide = await module.loadPyodide({ indexURL: base.href, packageBaseUrl: base.href, cdnUrl: base.href, lockFileContents });
-    // loadPackage may only report a wheel that fails to download or verify, so either outcome fails the boot here.
-    const packageErrors = [];
-    await pyodide.loadPackage(lock.nativePackages, { checkIntegrity: true, errorCallback: message => packageErrors.push(message) })
-        .catch(error => packageErrors.push(String(error)));
-    if (packageErrors.length) throw new Error(`Failed to load runtime packages: ${packageErrors.join('; ')}`);
     const purelib = pyodide.runPython('import sysconfig; sysconfig.get_path("purelib")');
-    for (const wheel of await pureWheels) pyodide.unpackArchive(wheel, 'zip', { extractDir: purelib });
+    const install = async (nativePackages, wheels) => {
+        // loadPackage may only report a wheel that fails to download or verify, so either outcome fails here.
+        const packageErrors = [];
+        await pyodide.loadPackage(nativePackages, { checkIntegrity: true, errorCallback: message => packageErrors.push(message) })
+            .catch(error => packageErrors.push(String(error)));
+        if (packageErrors.length) throw new Error(`Failed to load runtime packages: ${packageErrors.join('; ')}`);
+        for (const wheel of await wheels) pyodide.unpackArchive(wheel, 'zip', { extractDir: purelib });
+    };
+    await install(lock.nativePackages, pureWheels);
+    loadWdfPackages = async () => {
+        const wheels = Promise.all(lock.wdf.pureWheels.map(fetchVerified));
+        wheels.catch(() => {});
+        await install(lock.wdf.nativePackages, wheels);
+        pyodide.runPython('import importlib; importlib.invalidate_caches()');
+    };
     for (const [name, text] of await sources) {
         // A module of a package (figures/service.py) needs its folder first.
         if (name.includes('/')) pyodide.FS.mkdirTree(`/home/pyodide/${name.slice(0, name.lastIndexOf('/'))}`);
@@ -158,6 +172,16 @@ self.onmessage = ({ data }) => {
             await initialization;
             let output, refused, bytes;
             if (data.cmd === 'load') {
+                if (/\.wdf$/i.test(data.sourceId)) {
+                    wdfPackages ??= loadWdfPackages();
+                    try { await wdfPackages; } catch (error) {
+                        // (Asked for again by the next .wdf: the connection may be back.)
+                        wdfPackages = undefined;
+                        console.error(error);
+                        self.postMessage({ requestId: data.requestId, error: { code: 'input-error', kind: 'invalid-input', message: 'What a .wdf file is read with could not be downloaded. Check the connection, and open the file again.' } });
+                        return;
+                    }
+                }
                 const placed = placeFile(data.file);
                 const load = pyodide.globals.get('load_source');
                 // `passing`: read for one answer and let go right after (a scan, a tile's picture): no track.
