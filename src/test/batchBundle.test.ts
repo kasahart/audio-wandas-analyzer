@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { batchBundle, batchCount, batchTargets, scriptExtras, scriptWandasRange } from '../shared/batch/batchBundle';
-import { CSV_SOURCE_PY, RUN_RECIPE_PY } from '../shared/batch/runRecipeScript';
+import { CSV_SOURCE_PY, RECOMPUTE_PY, RUN_RECIPE_PY } from '../shared/batch/runRecipeScript';
 import { SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
 import { datasetRows } from '../shared/dataset/datasetTable';
 import type { AppliedCalibration } from '../shared/analysis/calibrationModel';
@@ -16,6 +16,7 @@ const recipe = JSON.parse(readFileSync(path.join(repoRoot, 'python-backend', 're
 test('the bundle\'s run_recipe.py is python-backend/batch/run_recipe.py (node scripts/generate-run-recipe-script.mjs copies it)', () => {
     const source = readFileSync(path.join(repoRoot, 'python-backend', 'batch', 'run_recipe.py'), 'utf8');
     assert.equal(RUN_RECIPE_PY, source);
+    assert.equal(RECOMPUTE_PY, readFileSync(path.join(repoRoot, 'python-backend', 'batch', 'recompute.py'), 'utf8'));
     assert.equal(CSV_SOURCE_PY, readFileSync(path.join(repoRoot, 'python-backend', 'services', 'csv_source.py'), 'utf8'));
 });
 

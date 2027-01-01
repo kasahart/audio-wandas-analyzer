@@ -117,6 +117,24 @@ export function baseDrawn(spec: FigureSpec): { line: 'median' | 'mean'; band: 'm
     return base && keys.length > 1 ? { line, band: base.interval ? 'mean-95-interval' : base.spread ? 'min-max' : null } : null;
 }
 
+/** Recordings (the tables' rows) as one line: one of them, or their median or mean. `role`: as what; null: on screen with no role. */
+export interface LineSet { role: 'base' | 'compared' | null; rows: readonly string[]; by: 'recording' | 'median' | 'mean' }
+
+/** What a line's numbers are of, for a program that makes them again: `of`, less `minus` for a Δ, and what the two ends beside it are where it has them. */
+export interface LineOf { of: LineSet; minus: LineSet | null; ends: 'min-max' | 'mean-95-interval' | 'difference-95-interval' }
+
+/** `used`: the keys the figure service took; `rowOf`: a key's row (none: the row is not known). */
+export function lineOf(line: FigureLine, used: readonly string[], rowOf: (key: string) => string | undefined): LineOf {
+    const { of } = line;
+    const set = (role: LineSet['role'], keys: readonly string[], by: LineSet['by']): LineSet =>
+        ({ role, rows: keys.filter(key => used.includes(key)).map(key => rowOf(key) ?? ''), by });
+    if (of.delta) return { of: set('compared', [of.delta.compare], 'recording'), minus: set('base', of.delta.base, of.delta.of ?? 'median'), ends: 'difference-95-interval' };
+    if (of.meanDelta) return { of: set('compared', of.meanDelta.compare, 'mean'), minus: set('base', of.meanDelta.base, 'mean'), ends: 'difference-95-interval' };
+    const role = isBaseLine(line.id) ? 'base' : line.id.startsWith('compare') ? 'compared' : null;
+    const [keys, by] = of.mean ? [of.mean, 'mean' as const] : of.median ? [of.median, 'median' as const] : [of.key ? [of.key] : [], 'recording' as const];
+    return { of: set(role, keys, by), minus: null, ends: line.interval ? 'mean-95-interval' : 'min-max' };
+}
+
 /**
  * A picture's lines with a base group's recordings left out where the group's own line is among them (its spread): each
  * recording is counted once. Read off the lines themselves, so a picture still shown while the next is on its way is

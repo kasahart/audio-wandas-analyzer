@@ -16,7 +16,11 @@ import { baseName } from '../../../shared/analysis/entryMetadata';
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import { csvFile } from '../../../shared/utils/csv';
 import { calibrationsByFile, regionCells, type BaseDefinition, type ReportRow } from '../common/reportRow';
-import { compareManifest, COMPARE_MANIFEST_NAME, type ManifestInput } from './compareManifest';
+import { compareManifest, COMPARE_MANIFEST_NAME, CSV_SOURCE_NAME, RECOMPUTE_NAME, wandasVersionOf, type ManifestFiles, type ManifestInput } from './compareManifest';
+import { CSV_SOURCE_PY, RECOMPUTE_PY } from '../../../shared/batch/runRecipeScript';
+import { scriptExtras } from '../../../shared/batch/batchBundle';
+import type { LineOf } from '../../charts/compareOverlay';
+import type { LargestDifference } from '../../screens/compareOverlay';
 import { reportPageHtml, type ReportPageStrings, type ReportResult } from './reportPage';
 
 /** A file of the folder: a CSV's or JSON's text, or a PNG's bytes in base64. */
@@ -28,12 +32,15 @@ export interface ReportFigure {
     /** The PNG's bytes, in base64. */
     png: string;
     /** Every answer of its line lanes, unthinned (null: it has no line lane, time signals or images only). */
-    table: { header: string[]; rows: string[][] } | null;
+    table: { header: string[]; rows: string[][]; /** What each line of it is of, in the columns' order; `columns`: how many it has. */ lines?: ReadonlyArray<LineOf & { columns: number }> } | null;
+    /** The difference Compare's sentence names. */
+    difference?: LargestDifference | null;
 }
 
 /** The figure of its two exports, once both are had. */
-export const reportFigure = (png: { dataId: string; dataUrl: string }, table: { header: string[]; rows: string[][] }): ReportFigure => ({
-    dataId: png.dataId, png: png.dataUrl.slice(png.dataUrl.indexOf(',') + 1), table: table.header.length ? { header: table.header, rows: table.rows } : null,
+export const reportFigure = (png: { dataId: string; dataUrl: string }, table: { header: string[]; rows: string[][]; columns?: ReadonlyArray<{ low?: unknown; high?: unknown }>; lines?: readonly LineOf[]; difference?: LargestDifference | null }): ReportFigure => ({
+    dataId: png.dataId, png: png.dataUrl.slice(png.dataUrl.indexOf(',') + 1), difference: table.difference ?? null,
+    table: table.header.length ? { header: table.header, rows: table.rows, lines: table.lines?.map((line, at) => ({ ...line, columns: table.columns?.[at]?.low && table.columns[at].high ? 4 : 2 })) } : null,
 });
 
 export type ReportStrings = Pick<UiStrings,
@@ -197,9 +204,9 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
 }
 
 /** The page to open first (reportPage.ts), of the same rows and region as the CSV. */
-function reportPage(input: ReportInput, result: ReportResult, files: readonly string[], strings: ReportStrings): string {
+function reportPage(input: ReportInput, result: ReportResult, files: readonly string[], requires: string | null, strings: ReportStrings): string {
     return reportPageHtml({
-        result, files, columns: input.columns.map((column, index) => column || strings.entryColCondition.replace('{n}', String(index + 1))),
+        result, files, requires, columns: input.columns.map((column, index) => column || strings.entryColCondition.replace('{n}', String(index + 1))),
         runSuffix: `${FROM_0}.recipe.json`, now: input.now, png: input.figure?.png ?? null, region: input.region ? regionCells(input.region) : null, offsets: !!input.offsets?.length,
         excluded: (input.excluded ?? []).reduce((sum, item) => sum + item.ids.length, 0),
         recordings: comparedRows(input).map(({ slot, path, condition }) => {
@@ -235,6 +242,15 @@ export function reportRecipes(input: Pick<ReportInput, 'recipe' | 'recipeName' |
     return files;
 }
 
+/** The programs that make the folder's numbers again from the recordings; none where it has no number, or no step to run. */
+function recomputeFiles(input: ReportInput, manifest: ManifestInput): { files: ReportFile[]; said: ManifestFiles['recompute'] } {
+    if (!input.recipe || !(input.figure?.table?.lines?.length || input.figure?.difference)) return { files: [], said: null };
+    const reads = (end: string): boolean => manifest.lines.some(item => fileOfKey(item.line).toLowerCase().endsWith(end));
+    const files = [{ name: RECOMPUTE_NAME, text: RECOMPUTE_PY }, ...(reads('.csv') ? [{ name: CSV_SOURCE_NAME, text: CSV_SOURCE_PY }] : [])];
+    const version = wandasVersionOf(manifest), extras = [...(reads('.wdf') ? ['io'] : []), ...scriptExtras(input.recipe)];
+    return { files, said: { programs: files.map(file => file.name), requires: `wandas${extras.length ? `[${extras.join(',')}]` : ''}${version ? `==${version}` : ''}` } };
+}
+
 /** Every file of the report folder, in the order they are listed. */
 export function reportFiles(input: ReportInput, strings: ReportStrings): { folder: string; files: ReportFile[] } {
     const recipes = reportRecipes(input);
@@ -247,14 +263,17 @@ export function reportFiles(input: ReportInput, strings: ReportStrings): { folde
         : [];
     files.push({ name: `${strings.reportDefinitions}.json`, text: JSON.stringify(reportDefinitions(input, figureFiles.map(file => file.name), recipes.map(file => file.name)), null, 2) + '\n' });
     files.push(...figureFiles);
+    let requires: string | null = null;
     if (input.manifest) {
+        const recompute = recomputeFiles(input, input.manifest);
+        requires = recompute.said?.requires ?? null;
         const [figure, figureTable] = figureFiles.map(file => file.name);
         const written = compareManifest(input, input.manifest, input.recipe && reportRecipe(input.recipe, input.region, !!input.offsets?.length), {
             page: input.result ? `${strings.reportPage}.html` : null, table: files[0].name, definitions: `${strings.reportDefinitions}.json`, figure: figure ?? null, figureTable: figureTable ?? null,
-            recipes: recipes.map(file => file.name), runSuffix: `${FROM_0}.recipe.json`,
+            recipes: recipes.map(file => file.name), runSuffix: `${FROM_0}.recipe.json`, recompute: recompute.said,
         });
-        files.push({ name: COMPARE_MANIFEST_NAME, text: JSON.stringify(written, null, 2) + '\n' });
+        files.push({ name: COMPARE_MANIFEST_NAME, text: JSON.stringify(written, null, 2) + '\n' }, ...recompute.files);
     }
-    if (input.result) files.unshift({ name: `${strings.reportPage}.html`, text: reportPage(input, input.result, files.map(file => file.name), strings) });
+    if (input.result) files.unshift({ name: `${strings.reportPage}.html`, text: reportPage(input, input.result, files.map(file => file.name), requires, strings) });
     return { folder: reportFolderName(input.recipeName, input.now), files };
 }

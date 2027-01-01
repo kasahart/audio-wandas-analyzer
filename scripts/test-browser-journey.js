@@ -313,6 +313,12 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 ].join('\n'), path.join(folder, 'exported.recipe.json'), path.join(folder, 'a-base.wav')], { encoding: 'utf8', timeout: 120000 });
                 assert.equal(run.status, 0, `wandas could not run the exported Recipe: ${(run.stderr ?? '').slice(-2000)}`);
                 assert.equal(Number(run.stdout.trim()), LOW_HZ, 'wandas, running the exported Recipe on the base, finds the same peak');
+                // The folder's own program, on the recordings as they lie here, makes every number of it again (the browser's wandas ran in WebAssembly).
+                const exported = path.join(folder, 'exported');
+                for (const [name, bytes] of files) { fs.mkdirSync(path.dirname(path.join(exported, name)), { recursive: true }); fs.writeFileSync(path.join(exported, name), bytes); }
+                const again = spawnSync(python.command, [...python.args, path.join(exported, 'recompute.py'), folder], { encoding: 'utf8', timeout: 120000 });
+                assert.equal(again.status, 0, `recompute.py does not find the page's numbers again. Fix: python-backend/batch/recompute.py\n${again.stdout}${(again.stderr ?? '').slice(-2000)}`);
+                assert.match(again.stdout, /\n3 match, 0 differ, 0 not checked/, again.stdout);
             });
         assert.deepEqual(errors, [], `the page threw: ${errors.join('\n')}`);
         console.log('Journey (open a folder → table → tiles → slots → compare → add a step → region → listen → export → run the Recipe in wandas) passed.');
