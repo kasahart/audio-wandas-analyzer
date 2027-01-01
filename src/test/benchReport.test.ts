@@ -295,6 +295,10 @@ test('the folder has the program that makes its numbers again, which lines are o
     assert.deepEqual([(said['files'] as { programs: unknown }).programs, said['recomputeRequires'], said['stepsPickChannels']], [['recompute.py', 'csv_source.py'], 'wandas[io]==0.17.0', false], rule);
     assert.equal(textOf(files.find(file => file.name === 'recompute.py')!), readFileSync(path.join(repoRoot, 'python-backend', 'batch', 'recompute.py'), 'utf8'), 'Fix: node scripts/generate-run-recipe-script.mjs');
     assert.match(textOf(files[0]), /<pre>pip install "wandas\[io\]==0\.17\.0"\npython recompute\.py &quot;&lt;folder of the recordings&gt;&quot;<\/pre>/u, rule);
+    assert.ok(textOf(files[0]).includes(strings.reportPageRecomputeHow), rule);
+    // With no difference named, the page promises the lines alone.
+    const linesAlone = textOf(reportFiles({ ...input, figure: { ...figure, difference: null } }, strings).files[0]);
+    assert.ok(linesAlone.includes(strings.reportPageRecomputeHowLines) && !linesAlone.includes(strings.reportPageRecomputeHow), rule);
     // No number of the figure in the folder (sounds, images): nothing to make again, and no word of it.
     const pictured = reportFiles({ ...input, figure: { ...figure, table: null, difference: null } }, strings).files;
     assert.ok(!pictured.some(file => file.name.endsWith('.py')) && !textOf(pictured[0]).includes('recompute.py'), rule);

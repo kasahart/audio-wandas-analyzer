@@ -336,6 +336,7 @@ export interface UiStrings {
     reportPageManifest: string;
     reportPageRecompute: string;
     reportPageRecomputeHow: string;
+    reportPageRecomputeHowLines: string;
     reportPageRecomputeFolder: string;
     reportPageProgram: string;
     reportPageCsvReader: string;
@@ -1951,6 +1952,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportPageManifest: 'The conditions for a program or an AI agent to read. Its name and keys are the same in every language.',
         reportPageRecompute: 'Compute the same values again',
         reportPageRecomputeHow: 'With the recordings and Python, without WaveGaze. Run these two lines in this folder: each line of the figure and the difference above are computed again and compared.',
+        reportPageRecomputeHowLines: 'With the recordings and Python, without WaveGaze. Run these two lines in this folder: each line of the figure is computed again and compared.',
         reportPageRecomputeFolder: '"<folder of the recordings>"',
         reportPageProgram: 'Computes the values again from the recordings with wandas alone, and says whether they match.',
         reportPageCsvReader: 'What recompute.py reads a CSV recording with.',
@@ -3422,6 +3424,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportPageManifest: 'プログラムや AI が読むための条件。名前と項目名は、どの言語でも同じです。',
         reportPageRecompute: '同じ値を計算し直す',
         reportPageRecomputeHow: '録音と Python があれば、WaveGaze なしでできます。このフォルダで次の 2 行を実行すると、図の線と上の差を計算し直し、値が合うかを表示します。',
+        reportPageRecomputeHowLines: '録音と Python があれば、WaveGaze なしでできます。このフォルダで次の 2 行を実行すると、図の線を計算し直し、値が合うかを表示します。',
         reportPageRecomputeFolder: '"<録音のフォルダ>"',
         reportPageProgram: '録音から wandas だけで値を計算し直し、合うかを表示するプログラム。',
         reportPageCsvReader: 'recompute.py が CSV の録音を読むための部品。',

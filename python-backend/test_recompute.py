@@ -443,6 +443,18 @@ def test_a_number_that_is_not_the_recordings_is_said_to_differ(tmp_path: Path, r
     assert ran.returncode == 1 and "DIFFERS  the largest difference on the page" in ran.stdout, ran.stdout
 
 
+def test_a_difference_named_without_its_range_is_said_not_to_be_checked(
+    tmp_path: Path, root: Path, exported: Path
+) -> None:
+    def no_range(text: str) -> str:
+        said = json.loads(text)
+        said["pageDifference"]["within"] = None
+        return json.dumps(said)
+
+    ran = _run(_changed(exported, tmp_path / "range", "wavegaze-compare.json", no_range), root)
+    assert ran.returncode == 2 and "does not say the range" in ran.stdout, ran.stdout
+
+
 def test_the_ends_the_app_skips_count(tmp_path: Path, root: Path, exported: Path) -> None:
     def whole(text: str) -> str:
         said = json.loads(text)

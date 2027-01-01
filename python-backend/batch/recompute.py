@@ -500,6 +500,8 @@ def check_line(comparison: Comparison, said: dict[str, Any], header: list[str], 
 
 def check_page(comparison: Comparison, said: dict[str, Any]) -> bool:
     """The difference the result page names: its value at its place, and that none in the range shown is larger."""
+    if said["within"] is None:
+        raise NotCheckedError("the folder does not say the range the page showed")
     computed = Computed(comparison, {**said, "ends": None})
     at = int(np.argmin(np.abs(computed.xs - said["at"])))
     low, high = said["within"]
