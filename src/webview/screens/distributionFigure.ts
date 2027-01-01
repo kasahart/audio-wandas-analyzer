@@ -27,12 +27,16 @@ export interface DistributionInput {
     axes: string;
     /** Each recording as a picture at its value, where they are few enough and fit (picturesOnAxis); left out: bars and dots. */
     pictures?: boolean;
+    /** How high a lane would be with nothing under the distribution (CSS px): whether the pictures fit is decided by that height, so that what stands there when they do not never decides it. */
+    pictureLane?: number;
+    /** A press or a drag on a lane goes to a recording (`goTo`), not to a bar's range or a zoom. */
+    goes?: boolean;
     /** The row chosen in the table (its picture is marked). */
     chosen?: string | null;
 }
 
-/** How the rows are shown: as pictures; as bars or dots though pictures were asked for, being too many or with no room for so many; as dots, one a recording, or as bars, as asked. */
-export type RowsShown = { as: 'pictures' | 'many' | 'dots' | 'counts'; inView: number };
+/** How the rows are shown: as pictures, as dots (one a recording) or as bars; `why`, where pictures were asked for: too many are in view, or their values lie too close together for the room. */
+export type RowsShown = { as: 'pictures' | 'dots' | 'counts'; inView: number; why?: 'many' | 'close' };
 
 export interface DistributionFigureDeps {
     document: Document;
@@ -48,6 +52,8 @@ export interface DistributionFigureDeps {
     pickRange(range: { low: number; high: number; closed?: boolean }): (() => void) | void;
     /** A row's dot, tick, role line or picture clicked (`picture`: its picture). */
     pickRow(row: string, picture: boolean): (() => void) | void;
+    /** A lane pressed, or dragged across, where the input says so (`goes`): the value there, or the row read (FigureSignals.scrub). */
+    goTo?(at: { group: string; value: number | null; row?: string; done: boolean }): (() => void) | void;
     /** The rows shown as pictures, each with the element its picture goes in (none: no pictures). */
     pictures?(items: ReadonlyArray<{ row: string; host: HTMLElement; size: { width: number; height: number } }>): void;
     /** How the rows are shown changed. */
@@ -65,6 +71,8 @@ export interface DistributionFigure {
     inspect(): FigureInspection | null;
     /** The rows shown as pictures, by row: where each is (px from the Figure's top left); empty while none are. */
     pictures(): ReadonlyMap<string, PictureBox>;
+    /** Where a row in view is (px from the Figure's top left): its value across, its group's lane up and down. */
+    place(row: string): { x: number; top: number; bottom: number } | null;
     dispose(): void;
 }
 
@@ -130,8 +138,10 @@ export function createDistributionFigure(deps: DistributionFigureDeps): Distribu
     layer.setAttribute('aria-hidden', 'true');
     const hosts = new Map<string, HTMLElement>();
     let boxes = new Map<string, PictureBox>();
+    let places = new Map<string, { x: number; top: number; bottom: number }>();
+    let laneHigh = 0;
     let readRow: string | null = null, told = '';
-    const tellShown = (now: RowsShown): void => { const text = `${now.as} ${now.inView}`; if (text !== told) { told = text; deps.shownAs?.(now); } };
+    const tellShown = (now: RowsShown): void => { const text = `${now.as} ${now.inView} ${now.why ?? ''}`; if (text !== told) { told = text; deps.shownAs?.(now); } };
     const drop = (keep: ReadonlySet<string>): void => { for (const [key, host] of [...hosts]) if (!keep.has(key)) { host.remove(); hosts.delete(key); } };
     /** The row whose picture is at a place of the canvas: the one on top where they lie over one another. */
     const pictureAt = (x: number, y: number): string | null => {
@@ -150,13 +160,18 @@ export function createDistributionFigure(deps: DistributionFigureDeps): Distribu
         const lanes = figure?.inspect().lanes ?? [];
         // (On its way with nothing to show meanwhile: the pictures stay as they are.)
         if (shown?.input.pictures && !lanes.length && figure?.inspect().waiting) return;
+        places = new Map(shown?.input.goes ? lanes.flatMap(({ bins, frame }) => (bins ? [...bins.dots, ...bins.ticks].filter(row => row.px >= frame.left - 0.5 && row.px <= frame.left + frame.width + 0.5).map(row => [row.key, { x: row.px, top: frame.top, bottom: frame.top + frame.height }] as const) : [])) : []);
         const seen = shown?.input.pictures ? lanes.flatMap(lane => {
             if (!lane.bins) return [];
             const { left, width } = lane.frame;
             return [{ frame: lane.frame, rows: [...lane.bins.dots, ...lane.bins.ticks].filter(row => row.px >= left - 0.5 && row.px <= left + width + 0.5) }];
         }) : [];
         const inView = seen.reduce((sum, lane) => sum + lane.rows.length, 0);
-        const laid = seen.length && inView <= PICTURED_MOST ? picturesOnAxis(seen.map(lane => ({ frame: lane.frame, rows: lane.rows.map(row => ({ key: row.key, x: row.px })) }))) : null;
+        const lay = (more: number): ReturnType<typeof picturesOnAxis> => picturesOnAxis(seen.map(lane => ({ frame: { ...lane.frame, height: lane.frame.height + more }, rows: lane.rows.map(row => ({ key: row.key, x: row.px })) })));
+        // (They fit by the height the lanes have without the row under them; until the lanes have it, there are none yet.)
+        const more = Math.max(0, (shown?.input.pictureLane ?? laneHigh) - laneHigh);
+        const few = seen.length > 0 && inView <= PICTURED_MOST, fit = few && lay(more) !== null;
+        const laid = fit ? lay(0) : null;
         const was = boxes.size > 0;
         boxes = laid?.boxes ?? new Map<string, PictureBox>();
         // (Those a selected range does not take are faint, as their dots are.)
@@ -187,14 +202,19 @@ export function createDistributionFigure(deps: DistributionFigureDeps): Distribu
         });
         mark();
         deps.pictures?.(items);
-        tellShown({ as: boxes.size ? 'pictures' : shown?.input.pictures && inView ? 'many' : lanes.some(lane => lane.bins?.dots.length) ? 'dots' : 'counts', inView });
+        const drawnAs = lanes.some(lane => lane.bins?.dots.length) ? 'dots' : 'counts';
+        tellShown(fit && inView ? { as: 'pictures', inView } : { as: drawnAs, inView, ...(shown?.input.pictures && inView ? { why: few ? 'close' : 'many' } : {}) });
         // (The bars and dots go as the pictures come, and come back as they go.)
         if (was !== boxes.size > 0 && shown) figure?.show(shown.spec, view, selectionOf(shown.input));
     };
+    /** The distribution on its way is the one shown, with another recording in a role: it stays drawn meanwhile. */
+    let sameRows = false;
+    const distributed = (spec: FigureSpec): string => JSON.stringify([spec.keys, spec.lanes.map(lane => [lane.id, 'rows' in lane ? lane.rows : null])]);
     const leave = (): void => {
         boxes = new Map();
         readRow = null;
         told = '';
+        places = new Map();
         drop(new Set());
         layer.remove();
         deps.pictures?.([]);
@@ -207,6 +227,7 @@ export function createDistributionFigure(deps: DistributionFigureDeps): Distribu
     return {
         show(input, width, lane) {
             const height = distributionHeight(input.groups.length, lane);
+            laneHigh = lane;
             deps.host.hidden = false;
             if (shown && shown.input.axes !== input.axes) view = null;
             if (!figure) {
@@ -218,6 +239,7 @@ export function createDistributionFigure(deps: DistributionFigureDeps): Distribu
                     columnName: () => shown?.input.columnName ?? '',
                     // A slot's line in its role's colour, as its badge and the comparison's legend (R5): the Figure has none of its own.
                     lineStyle: line => ({ colour: deps.roleColour(line.role) ?? '#7f7f7f', width: 1.25 }),
+                    scrubs: () => shown?.input.goes === true, keepWhileWaiting: () => sameRows,
                     rowPictures: () => (boxes.size ? { at: (_lane, x, y) => pictureAt(x, y) } : null),
                 });
                 deps.host.append(layer);
@@ -225,6 +247,7 @@ export function createDistributionFigure(deps: DistributionFigureDeps): Distribu
                 figure.on('view', next => { view = next; if (shown) { figure?.show(shown.spec, view, selectionOf(shown.input)); place(); } });
                 figure.on('read', line => { readRow = line?.row ?? null; mark(); });
                 figure.on('range', range => deps.pickRange({ low: range.x[0], high: range.x[1], ...(range.closed ? { closed: true } : {}) }));
+                figure.on('scrub', at => deps.goTo?.({ group: at.lane.slice(BINS_LANE_ID.length), value: at.x, ...(at.row !== undefined ? { row: at.row } : {}), done: at.done }));
                 figure.on('pick', read => (read.point.key !== undefined ? deps.pickRow(read.point.key, boxes.has(read.point.key) && read.line.endsWith(BINS_ROWS)) : undefined));
                 figure.on('picture', () => { place(); deps.drawn?.(); });
             } else figure.resize(width, height);
@@ -236,6 +259,7 @@ export function createDistributionFigure(deps: DistributionFigureDeps): Distribu
                 })),
                 keys: [{ key: input.column.key, state: 'usable', version: input.column.version }],
             };
+            sameRows = !!shown && distributed(shown.spec) === distributed(spec);
             shown = { spec, input };
             figure.show(spec, view, selectionOf(input));
             place();
@@ -244,6 +268,7 @@ export function createDistributionFigure(deps: DistributionFigureDeps): Distribu
         shown: () => shown !== null,
         inspect: () => figure?.inspect() ?? null,
         pictures: () => boxes,
+        place: row => places.get(row) ?? null,
         dispose: leave,
     };
 }

@@ -122,3 +122,14 @@ export function tileBeside(index: number, step: -1 | 1, layout: TileLayout): num
     if (at < 0 || !to) return null;
     return to.first + Math.min(index - layout.lines[at].first, to.count - 1);
 }
+
+/** The height of a picture in the larger view (CSS px), under its caption and over its time axis. */
+export const LARGE_HEIGHT = 200;
+/** In a narrow panel the larger view's pictures lie one over the other, lower. */
+export const LARGE_STACKED_HEIGHT = 130;
+/** The narrowest picture side by side, the room between the two, and the room right of a picture for its last time tick (CSS px). */
+export const LARGE_MIN_WIDTH = 160;
+export const LARGE_GAP = 16;
+/** The room under a picture of the larger view for its time axis (CSS px): as tileFigure.ts leaves it. */
+export const LARGE_ACROSS = 30;
+export const LARGE_RIGHT = 14;

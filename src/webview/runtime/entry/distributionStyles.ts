@@ -41,6 +41,35 @@ export function distributionStyles(): string {
         .entry-dist-picture.is-read { outline: 2px solid var(--accent); outline-offset: 2px; }
         .entry-dist-picture.is-out { opacity: 0.3; }
         .entry-dist-picture:not(.is-drawn) canvas { visibility: hidden; }
+        /* The recordings leafed through under the distribution (distributionRow.ts): each picture is as large as the middle one, the others scaled. */
+        .entry-leaf-row { position: relative; flex: none; overflow: hidden; }
+        .entry-leaf-row[hidden] { display: none; }
+        .entry-leaf-link { display: block; width: 100%; height: 20px; overflow: hidden; }
+        .entry-leaf-link path { stroke: var(--text); stroke-width: 2; }
+        .entry-leaf-link path[hidden] { display: none; }
+        .entry-leaf-tray { position: relative; overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; }
+        .entry-leaf { position: absolute; left: 50%; top: 8px; box-sizing: border-box; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+        .entry-leaf.has-role { box-shadow: 0 0 0 2px var(--role); }
+        .entry-leaf.is-chosen { box-shadow: 0 0 0 2px var(--text); cursor: pointer; }
+        .entry-leaf.is-chosen.has-role { box-shadow: 0 0 0 2px var(--text), 0 0 0 5px var(--role); }
+        .entry-leaf-picture { position: absolute; inset: 0; pointer-events: none; }
+        /* Until its picture is there (a recording too long to be read unasked has none), its name stands in its place. */
+        .entry-leaf:not(:has(.is-drawn))::after { content: attr(data-name); position: absolute; inset: 0; display: grid; place-items: center; padding: 8px; color: var(--muted); text-align: center; overflow-wrap: anywhere; overflow: hidden; }
+        .entry-leaf-picture:not(.is-drawn) canvas { visibility: hidden; }
+        .entry-leaf > i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 2px #000; pointer-events: none; }
+        .entry-leaf > i[hidden] { display: none; }
+        .entry-leaf-row .entry-leaf-end { position: absolute; top: 28px; bottom: 52px; width: 44px; padding: 0; border: 2px solid transparent; border-radius: 6px; background: rgba(16, 20, 26, 0.72); color: #fff; font-size: 32px; line-height: 1; }
+        .entry-leaf-row .entry-leaf-end[hidden] { display: none; }
+        .entry-leaf-end.is-back { left: 0; }
+        .entry-leaf-end.is-on { right: 0; }
+        .entry-leaf-row .entry-leaf-end:hover:not(:disabled):not([aria-pressed]), .entry-leaf-row .entry-leaf-end:focus-visible { border-color: #fff; background: rgba(16, 20, 26, 0.72); }
+        .entry-leaf-name, .entry-leaf-words { padding: 0 8px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .entry-leaf-name { height: 22px; font-weight: 600; line-height: 22px; }
+        .entry-leaf-words { height: 20px; color: var(--muted); font-size: 12px; line-height: 20px; font-variant-numeric: tabular-nums; }
+        .entry-leaf-marks { position: absolute; left: 0; top: 0; pointer-events: none; }
+        .entry-leaf-marks i { position: absolute; width: 1px; background: var(--muted); }
+        .entry-leaf-marks i.is-chosen { width: 2px; margin-left: -1px; background: var(--text); }
+        .entry-leaf-marks i[hidden] { display: none; }
         .entry-dist-empty { display: grid; place-items: center; min-height: 120px; color: var(--muted); text-align: center; padding: 8px; }
         .entry-dist-empty[hidden] { display: none; }
         /* While a comparison is open the distribution folds into a low strip above the table, with a way back. */

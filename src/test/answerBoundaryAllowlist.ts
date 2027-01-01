@@ -130,6 +130,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/common/sampleTour.ts#heard': notAnswer('which of the two recordings compared were heard since they are compared: paths alone'),
     'src/webview/runtime/common/sampleTour.ts#heardBand': notAnswer('the same, heard through a band'),
     'src/webview/runtime/common/sharedScale.ts#known': notAnswer('which recordings the folder\'s pictures take their one colour range from: the names (keys) of their extents, no value; let go with the pictures the tile panel keeps'),
+    'src/webview/runtime/entry/distributionRow.ts#cards': notAnswer('the cards on screen of the row under the distribution, by recording: elements, no answer (its picture is the tile panel\'s)'),
     'src/webview/runtime/common/rowThumbs.ts#shown': notAnswer('the table\'s rows in view: each one\'s element and Figure (a drawing of a picture the tile panel keeps, taken off when the row leaves the view)'),
     'src/webview/runtime/common/rowThumbs.ts#wanted': notAnswer('the rows in view a picture was asked for at the table\'s last rest: rows, no answer'),
     'src/webview/runtime/common/nameTail.ts#begun': notAnswer('how many characters the listed names with the same tail begin with alike: names, no answer; made anew with the list'),

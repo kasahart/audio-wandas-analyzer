@@ -32,6 +32,7 @@ const SHARED: Record<string, string> = {
  * `*:event` is an event named in a loop over names (`for (const type of [...]) view.addEventListener(type, ...)`).
  */
 const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
+    'runtime/entry/distributionRow.ts': { sites: ['tray:pointerdown', 'tray:pointermove', 'tray:pointerup', 'tray:pointercancel', 'tray:wheel', 'button:mousedown'], why: 'the row of recordings under the distribution (#1536): a flick, a press on a picture and the wheel go along it; its pictures have no axis and no readout, and the distribution over it keeps its own gestures (figure.ts scrubs)' },
     'runtime/common/pressedSettings.ts': { sites: ['document.querySelector(\'[data-entry-conds][data-action="frequency-scale"]\')?:click'], why: 'a press on the tiles\' button for the frequency axis\'s scale (a button, no plot)' },
     'runtime/common/globalKeyboardEvents.ts': { sites: ['view:pointerdown', 'view:pointerup'], why: 'a press or a release anywhere with Alt held only sends a key that does nothing, so VS Code does not take Alt for its menu bar (#1206); it takes no event from a plot' },
     'shell/rangePopover.ts': { sites: ['element:click', 'element:click', 'applyButton:click', 'autoButton:click', 'closeButton:click', 'doc:mousedown'], why: 'a press outside the axis range popover closes it; its scale buttons (Shared / Log / Linear, #882), its choice buttons (the tiles\' time fit, #962), Apply, Auto and close buttons' },

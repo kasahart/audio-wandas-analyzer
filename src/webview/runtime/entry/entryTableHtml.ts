@@ -169,7 +169,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
         </div>
         <aside class="entry-side">
             <div class="entry-dist-area" data-entry-dist-area>
-                ${distributionHtml()}
+                ${distributionHtml(strings)}
             </div>
         </aside>
         <div class="entry-probe" data-entry-probe role="status"></div>
@@ -182,7 +182,7 @@ export function entryScreenHtml(strings: EntryStrings): string {
  * conditions); the groups' rows (they scroll) and the axis (it stays). Beside the tracks it is above the table, once
  * it is asked for.
  */
-function distributionHtml(): string {
+function distributionHtml(strings: EntryStrings): string {
     return `<div class="entry-dist" data-entry-dist>
                     <div class="entry-dist-head">
                         <span class="entry-dist-n" data-entry-dist-count></span>
@@ -191,6 +191,14 @@ function distributionHtml(): string {
                     </div>
                     <div class="entry-dist-note"><span data-entry-dist-note></span><span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>
                     <div class="entry-dist-figure" data-entry-dist-figure hidden></div>
+                    <div class="entry-leaf-row" data-entry-dist-row role="group" aria-label="${escapeHtml(strings.leafLabel)}" hidden>
+                        <svg class="entry-leaf-link" data-leaf-link aria-hidden="true"><path fill="none"/></svg>
+                        <div class="entry-leaf-tray" data-leaf-tray${hintAttr(strings.hintLeaf)}></div>
+                        <button type="button" class="entry-leaf-end is-back" data-leaf-back data-action="entry-leaf-back" aria-label="${escapeHtml(strings.leafBack)}"${hintAttr(strings.leafBack)}>‹</button>
+                        <button type="button" class="entry-leaf-end is-on" data-leaf-on data-action="entry-leaf-on" aria-label="${escapeHtml(strings.leafOn)}"${hintAttr(strings.leafOn)}>›</button>
+                        <div class="entry-leaf-name" data-leaf-name></div>
+                        <div class="entry-leaf-words" data-leaf-words></div>
+                    </div>
                     <div class="entry-dist-empty" data-entry-dist-empty hidden></div>
                 </div>`;
 }
@@ -571,3 +579,9 @@ export function closesEntryDialog(event: Pick<KeyboardEvent, 'key'>): boolean {
     return event.key === 'Escape';
 }
 
+/** The columns of a file's own information, as the table names them. */
+export const infoColumns = (strings: UiStrings): Array<DatasetColumn & { id: InfoId }> => [
+    { id: 'duration', label: strings.entryColDuration, numeric: true },
+    { id: 'fs', label: strings.entryColRate, numeric: true, title: strings.entryColRateTitle },
+    { id: 'calibration', label: strings.entryColCalibration, numeric: false },
+];

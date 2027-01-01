@@ -476,6 +476,7 @@ export interface UiStrings {
     hintCondPictures: string;
     hintCondPicturesNoRoom: string;
     hintCondPicturesDist: string;
+    hintCondPicturesRow: string;
     thumbHead: string;
     hintThumbHead: string;
     entryMore: string;
@@ -603,7 +604,21 @@ export interface UiStrings {
     /** The distribution alone: too many recordings in view for pictures ({n}). */
     /** Over the dots of a distribution of few recordings: what a dot is and does. */
     dsDistDots: string;
+    /** No pictures at their values: too many in view, or too close together; {as}: what is drawn in their place. */
     dsDistMany: string;
+    dsDistClose: string;
+    dsDistAsDots: string;
+    dsDistAsCounts: string;
+    /** What a press on the distribution does over the row of recordings. */
+    dsDistLeaf: string;
+    /** The row of recordings under the distribution (distributionRow.ts). */
+    leafLabel: string;
+    hintLeaf: string;
+    leafBack: string;
+    leafOn: string;
+    leafPlace: string;
+    leafSame: string;
+    leafJoin: string;
     dsDistNoteJoin: string;
     dsDistEmpty: string;
     /** The conditions leave no recording of the folder, and the button that takes them all off. */
@@ -2103,7 +2118,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         condPictures: 'Pictures',
         hintCondPictures: 'A small spectrogram at the left of each row. Reads the recordings of the rows in view (30 at a time at most); off, the table reads none',
         hintCondPicturesNoRoom: 'The table is too narrow for the pictures beside the file names: widen the window, or show fewer columns',
-        hintCondPicturesDist: 'Each recording as a small spectrogram at its value, where 60 or fewer are in view (reads those). Off: dots and bars',
+        hintCondPicturesDist: 'Each recording as a small spectrogram: at its value where 60 or fewer are in view and fit, else in a row below (reads those shown). Off: dots and bars',
+        hintCondPicturesRow: 'The recordings as spectrograms in a row below, in the order of the value (reads those shown). Off: dots and bars only',
         thumbHead: 'Spectrogram',
         hintThumbHead: 'Each recording\'s spectrogram, small, on the one colour range the tiles use. Tiles shows them larger, with what the colours mean',
         entryMore: 'More conditions and actions',
@@ -2222,7 +2238,18 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsDistDrag: 'Alt+drag on the distribution to pick a range',
         dsDistPictures: 'One picture is one recording, at its value',
         dsDistDots: 'A dot is a recording: press to choose',
-        dsDistMany: '{n} recordings in view are too many for pictures: shown as counts. Zoom in for pictures',
+        dsDistMany: '{n} recordings in view are too many for pictures at their values: shown as {as}',
+        dsDistClose: 'The values are too close together for pictures: shown as {as}',
+        dsDistAsDots: 'dots',
+        dsDistAsCounts: 'counts',
+        dsDistLeaf: 'Press or drag across to choose a recording',
+        leafLabel: 'Recordings in the order of the value',
+        hintLeaf: 'Flick, turn the wheel or press ← / → to go along; press the middle picture to play from there',
+        leafBack: 'Recordings of lower values',
+        leafOn: 'Recordings of higher values',
+        leafPlace: '{group}: {at} / {n}',
+        leafSame: '{at} of {n} with this value',
+        leafJoin: ' · ',
         dsDistNoteJoin: '. ',
         dsDistEmpty: 'No recording has this value under the filters.',
         dsNoneLeft: 'No recording matches',
@@ -2505,7 +2532,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowHarmonics: 'draw harmonic lines (1× to 10×) from the peak beside the click, or from the click where there is none; click their first line to remove them (while ▼ Peaks is on)',
         helpRowStepMenuEnter: 'in ＋\'s filter: add the first operation listed',
         helpEntryRows: 'move between rows and compare the one reached (in Tiles: a row of tiles up or down)',
-        helpEntryTiles: 'in Tiles: the tile before or after',
+        helpEntryTiles: 'in Tiles, and in Distribution with the recordings in a row: the one before or after',
         helpEntryExclude: 'exclude the row and go to the next',
         helpEntrySlot: 'give the row a role',
         helpEntryBase: 'make the row the base; on the base row, back to the group median',
@@ -3596,7 +3623,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         condPictures: '絵',
         hintCondPictures: '各行の左に小さなスペクトログラムを出します。見えている行の録音だけを読みます（一度に 30 本まで）。外すと表は録音を読みません',
         hintCondPicturesNoRoom: '表が狭く、ファイル名の横に絵を出す幅がありません。ウィンドウを広げるか、列を減らしてください',
-        hintCondPicturesDist: '見えている録音が 60 本までのとき、それぞれを値の所に小さなスペクトログラムで立てます（読むのはその録音だけ）。外すと点と棒になります',
+        hintCondPicturesDist: '録音を小さなスペクトログラムで見せます。見えている録音が 60 本までで入りきるときは値の所に立て、それ以外は下に並べます（読むのは見せている録音だけ）。外すと点と棒だけになります',
+        hintCondPicturesRow: '録音のスペクトログラムを、値の順に下に並べます（読むのは見せている録音だけ）。外すと点と棒だけになります',
         thumbHead: 'スペクトログラム',
         hintThumbHead: '録音ごとの小さなスペクトログラム。色の範囲はタイルと同じ 1 つです。タイルでは大きく、色の意味と一緒に見られます',
         entryMore: 'ほかの条件と操作',
@@ -3715,7 +3743,18 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsDistDrag: '分布の上の Alt+ドラッグで範囲を囲む',
         dsDistPictures: '絵 1 枚が録音 1 本で、値の所に立っています',
         dsDistDots: '点 = 録音 1 本。押すと選びます',
-        dsDistMany: '見えている {n} 録音は絵にするには多いため、数で示しています。拡大すると絵になります',
+        dsDistMany: '見えている {n} 録音は値の所に絵を立てるには多いため、{as}で示しています',
+        dsDistClose: '値が近すぎて絵を立てられないため、{as}で示しています',
+        dsDistAsDots: '点',
+        dsDistAsCounts: '数',
+        dsDistLeaf: '押すか、なぞると、録音を選べます',
+        leafLabel: '値の順に並べた録音',
+        hintLeaf: '払うか、ホイールを回すか、← → で送ります。真ん中の絵を押すと、押した所から鳴ります',
+        leafBack: '値の低い側の録音',
+        leafOn: '値の高い側の録音',
+        leafPlace: '{group}：{at} / {n} 本',
+        leafSame: '同じ値 {n} 本の {at} 本目',
+        leafJoin: '　',
         dsDistNoteJoin: '。',
         dsDistEmpty: '絞り込みに当たる録音がありません。',
         dsNoneLeft: '該当する録音はありません',
@@ -3998,7 +4037,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowHarmonics: 'そばのピーク（なければクリックした所）から高調波の線（1×〜10×）を引く。1 本目の線をクリックすると消える（▼ ピークがオンのとき）',
         helpRowStepMenuEnter: '＋ の絞り込みで: 先頭の操作を足す',
         helpEntryRows: '行を移動し、止まった録音を比べる（図一覧では上下の段へ）',
-        helpEntryTiles: 'タイルで前後のタイルへ',
+        helpEntryTiles: 'タイルと、分布の下に並ぶ録音で、前後の録音へ',
         helpEntryExclude: '行を除外して次へ進む',
         helpEntrySlot: '行に役割を付ける',
         helpEntryBase: '行を基準にする。基準の行でもう一度押すと群の中央値へ',

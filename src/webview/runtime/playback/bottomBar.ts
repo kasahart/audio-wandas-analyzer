@@ -33,7 +33,7 @@ export interface BottomBarDeps {
     tracks: { readonly displayOrder: readonly TrackId[]; require(id: TrackId): BarTrack; activeIds(): readonly TrackId[]; globalSpan(): { startSec: number; spanSec: number } };
     recordOf(filePath: string): BarTrack | undefined;
     entry: {
-        isListed(): boolean; roleNames(): readonly (string | null | undefined)[]; baseCondition(): string | null; fileTitle(filePath: string): string; playTarget(): string | null; playPicked(): boolean;
+        isListed(): boolean; under: { shown(): boolean }; roleNames(): readonly (string | null | undefined)[]; baseCondition(): string | null; fileTitle(filePath: string): string; playTarget(): string | null; playPicked(): boolean;
         pickedLine(): string | null; pickHidden(): boolean; setTrackRole(filePath: string, slot: number): void;
     };
     /** The comparison, once it is made; the tiles, where the page has them. */
@@ -80,7 +80,7 @@ export function createBottomBar(deps: BottomBarDeps) {
             loopRefused: stop === 'tiles' ? strings.playModeTiles : stop === 'compare' ? strings.playModeCompare : null,
             touchPlays: layout.touchPlays,
             roles: lines.map((line, slot) => (line ? { name: names[slot] ?? '', playing: playing !== null && playing === fileOfKey(line) } : null)),
-            chain: stop === 'tiles' && tiles ? tiles.chains() : null,
+            chain: (stop === 'tiles' || (stop === 'distribution' && entry.under.shown())) && tiles ? tiles.chains() : null,
             region: placed && { from: placed.start, to: placed.end },
             band: heard && { from: heard.low, to: heard.high },
             through: { region: !region.off(), band: !band.off() },
