@@ -142,3 +142,19 @@ test('a track put back stands where it stood, in the rows and in what the host i
     answer();
     assert.deepEqual(files(), ['/a.wav', '/b.wav', '/c.wav'], rule);
 });
+
+test('a track put back and taken off again before the host answered has no place kept: opened later by the host, it stands last (#1503)', () => {
+    const takeOff: Array<[string, (actions: ReturnType<typeof mount>['actions']) => void]> = [
+        ['setShown', actions => actions.setShown(['/a.wav'], false)], ['hideAll', actions => actions.hideAll()], ['select, replacing', actions => actions.select(['/b.wav'], true)],
+    ];
+    for (const [name, off] of takeOff) {
+        const { store, actions, chosen } = mount();
+        store.applyAnalysisUpdate([recording('/b.wav')]);
+        chosen.remove('/a.wav');
+        actions.puttingBack(['/a.wav', '/b.wav'], () => actions.setShown(['/a.wav'], true));
+        off(actions);
+        store.applyAnalysisUpdate([recording('/b.wav')]);
+        store.applyAnalysisUpdate([recording('/b.wav'), recording('/c.wav'), recording('/a.wav')]);
+        assert.deepEqual(store.displayOrder.map(id => store.require(id).result.filePath), ['/b.wav', '/c.wav', '/a.wav'], `${name}. Rule: one chosen anew stands last. Fix: takeOff() and clear() in trackActions.ts`);
+    }
+});

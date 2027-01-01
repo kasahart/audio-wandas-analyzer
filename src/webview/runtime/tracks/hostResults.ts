@@ -7,7 +7,7 @@ import type { TrackStore } from './trackStore';
 
 export interface HostResultsDeps {
     strings: Pick<UiStrings, 'announceAnalysisDone' | 'reanalyzingFiles'>;
-    store: Pick<TrackStore, 'allowExplicitSelection' | 'applyAnalysisUpdate'>;
+    store: Pick<TrackStore, 'allowExplicitSelection' | 'applyAnalysisUpdate' | 'noneReturns'>;
     selection: Pick<SelectionSync, 'noteAnswer' | 'adoptHostSelection' | 'showListing'>;
     /** The panel that lists the sources. */
     sources: { shown(): void; countListed(): void; listed(): void; offer(): void };
@@ -56,6 +56,7 @@ export function createHostResults(deps: HostResultsDeps) {
          */
         listed(this: void, filePaths: string[], label: string, newFolder: boolean): void {
             if (newFolder || !filePaths.length) deps.forgetChoices();
+            if (newFolder) store.noneReturns();
             selection.showListing(label, filePaths, newFolder);
             sources.listed();
             if (newFolder) sources.offer();

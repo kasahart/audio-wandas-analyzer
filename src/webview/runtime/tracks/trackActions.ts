@@ -42,9 +42,18 @@ export function createTrackActions(deps: TrackActionsDeps) {
     const { document, strings, store, tracks, selection } = deps;
     /** The files as they stood, while some that were taken off are put back. */
     let stood: readonly string[] | null = null;
+    /** A file chosen no more has no place to come back to, also where its track was still on its way. */
+    function takeOff(filePath: string): void {
+        selection.remove(filePath);
+        store.returnsAfter(filePath, null);
+    }
+    function clear(): void {
+        selection.clear();
+        store.noneReturns();
+    }
     /** Tracks are analysed (waveform, spectrogram) for the files compared from the entry table, or the old screen's. */
     function select(filePaths: readonly string[], replace = false): void {
-        if (replace) selection.clear();
+        if (replace) clear();
         const wanted = filePaths.filter(filePath => replace || !selection.has(filePath));
         if (!wanted.length && !replace) return;
         for (const filePath of wanted) {
@@ -103,7 +112,7 @@ export function createTrackActions(deps: TrackActionsDeps) {
                 select(filePaths);
             } else {
                 const leaving = filePaths.filter(filePath => selection.has(filePath));
-                for (const filePath of leaving) selection.remove(filePath);
+                for (const filePath of leaving) takeOff(filePath);
                 if (leaving.length) {
                     deps.count();
                     deps.ask();
@@ -112,7 +121,7 @@ export function createTrackActions(deps: TrackActionsDeps) {
             deps.changed();
         },
         hideAll(this: void): void {
-            selection.clear();
+            clear();
             deps.count();
             deps.ask(true);
         },
@@ -130,7 +139,7 @@ export function createTrackActions(deps: TrackActionsDeps) {
             store.remove(id);
             deps.release(result.filePath);
             // Off the track view is off the entry table's tracks and slots too.
-            selection.remove(result.filePath);
+            takeOff(result.filePath);
             deps.count();
             deps.gone(result.filePath);
             deps.announce((strings.announceTrackRemoved || 'Track {n} removed').replace('{n}', String((place !== -1 ? place : protocolIndex) + 1)));

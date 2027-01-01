@@ -161,6 +161,9 @@ export class TrackStore {
         if (after) this.returning.set(filePath, after); else this.returning.delete(filePath);
     }
 
+    /** All the files are taken off, or are another folder's: none comes back to a place. */
+    noneReturns(): void { this.returning.clear(); }
+
     reorder(fromId: TrackId, toId: TrackId): boolean {
         const fromPosition = this.displayOrder.indexOf(fromId);
         const toPosition = this.displayOrder.indexOf(toId);
