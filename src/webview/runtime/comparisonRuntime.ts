@@ -650,7 +650,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const panel = tilePanel;
             return panel && {
                 shown: arrangements.now() === 'tiles', playing: () => panel.playing(), play: filePath => panel.play(filePath), stopSound: () => panel.stopSound(),
-                playPicture(filePath) { const row = entryScreen.tileRows().tiles.find(tile => tile.filePath === filePath); if (row) panel.playPicture(row); },
+                playPicture(filePath) { const row = entryScreen.recording(filePath); if (row) panel.playPicture(row); },
             };
         },
     });
@@ -928,7 +928,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         inFront: () => !entryScreen.isOpen(),
         back: compareView.back,
         regionReached: regionInView.reached,
-        play: pressedPlay.line, heard: createLineHeard({ isTrack: file => { const own = tracks.ofFile(file); return !!own && !own.runtime.hidden; }, touchPlays: () => layout.touchPlays, gestures: pictureTouch.gestures, rowOf: path => entryScreen.tileRows().tiles.find(tile => tile.filePath === fileOfKey(path)), panel: () => tilePanel }),
+        play: pressedPlay.line, heard: createLineHeard({ isTrack: file => { const own = tracks.ofFile(file); return !!own && !own.runtime.hidden; }, touchPlays: () => layout.touchPlays, gestures: pictureTouch.gestures, rowOf: path => entryScreen.recording(fileOfKey(path)), panel: () => tilePanel }),
         playing: sounds.playingFile,
         stopSound: bottomBar.stopWhatSounds,
         gestures: { ...pictureTouch.gestures, marked: findings.marked }, pictureHint: pictureTouch.pictureHint,
