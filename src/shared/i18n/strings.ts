@@ -23,6 +23,8 @@ export interface UiStrings {
     browserAboutSessionLimits: string;
     browserAboutRecipes: string;
     browserAboutUnsupported: string;
+    /** The link to the page of the software published with the browser version. */
+    browserAboutLicenses: string;
     /** The Web version's recording from a microphone (recordingSession.ts, browserCapture.ts). */
     btnRecord: string;
     /** The browser version's hint (the take is downloaded). */
@@ -1688,6 +1690,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserAboutSessionLimits: 'Comparison: up to 8 tracks. A step over a whole recording, such as a filter: about 20 min of 48 kHz stereo; choose a region of a longer one.',
         browserAboutRecipes: 'Bundled recipes run on the loaded tracks.',
         browserAboutUnsupported: 'Not available here: WDF, the trend view, vscode.dev.',
+        browserAboutLicenses: 'Licenses of the software in the browser version',
         btnRecord: '● Record',
         hintRecord: 'Record from a microphone: when you stop, the recording joins the table\'s "Added files", is shown as a track and is downloaded as WAV',
         hintRecordSaved: 'Record from a microphone: when you stop, the recording is saved as WAV in the opened folder (or where you choose when none is open), joins the table\'s "Added files" and is shown as a track',
@@ -3153,6 +3156,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserAboutSessionLimits: '比較: 最大8トラック。フィルタなど録音全体にかける手順は、48 kHzステレオで約20分まで（より長い録音は区間を選ぶ）',
         browserAboutRecipes: '同梱レシピは読み込んだトラックに対して実行できます。',
         browserAboutUnsupported: '未対応: WDF・推移・vscode.dev',
+        browserAboutLicenses: '同梱ソフトのライセンス',
         btnRecord: '● 録音',
         hintRecord: 'マイクから録音。止めると表の「追加したファイル」に入り、すぐトラックとして表示され、WAV としてダウンロードもされる',
         hintRecordSaved: 'マイクから録音。止めると WAV として開いているフォルダ（開いていなければ選んだ場所）に保存され、表の「追加したファイル」に入り、すぐトラックとして表示される',

@@ -99,7 +99,7 @@ npm run build:browser
 python3 -m http.server 8080 --directory browser-dist
 ```
 
-`http://localhost:8080` を HTTP 経由で開いてください。ランタイムの準備ではハッシュ固定のアセットとライセンス表記を取得し、ビルドでは相対 URL を使った `browser-dist/` を生成します。
+`http://localhost:8080` を HTTP 経由で開いてください。ランタイムの準備ではハッシュ固定のアセットとライセンス表記を取得し、`runtime/lock.json` からライセンスの一覧ページを作ります。wheel が持つライセンス文は自動で見つかります。wheel や Pyodide の中に組み込まれたライブラリは、`runtime/lock.json` の `notices` に項目を、`runtime/licenses/` に本文を足してください。ビルドでは相対 URL を使った `browser-dist/` を生成します。
 
 準備後に `AWA_VERIFY_BROWSER=1 npm run verify` を実行すると、ブラウザー用アセットの整合性と native / Worker 間の数値一致も検証します。Chromium の UI テストは `npm run test:ui`、VS Code extension host のテストは `npm run verify:e2e` を使用します。
 

@@ -4,6 +4,9 @@ import { setHint } from '../common/hintFooter';
 import { keyRouterFor } from '../../shell/keyRouter';
 import type { PythonState } from './staticWorker';
 
+/** Written by scripts/prepare-browser-runtime.py beside the software it names. */
+export const LICENSES_PAGE = './runtime/licenses/index.html';
+
 /** The Web version's footer controls, beside the runtime's hint text and version. */
 export interface StaticFooter {
     /** Holds the hidden file inputs and the host's other in-page parts (the drop outline). */
@@ -65,16 +68,18 @@ export function createStaticFooter(document: Document, window: Window, strings: 
         item.textContent = text;
         aboutPanel.append(item);
     }
-    // What to record so the samples' features work on one's own recordings: the guide in the repository.
-    const guideItem = document.createElement('li');
-    const guide = document.createElement('a');
-    guide.href = strings.ownDataGuideUrl;
-    guide.target = '_blank';
-    guide.rel = 'noopener';
-    guide.textContent = strings.ownDataGuide;
-    guide.style.color = 'var(--accent)';
-    guideItem.append(guide);
-    aboutPanel.append(guideItem);
+    // What to record so the samples' features work on one's own recordings (the guide in the repository), then the licenses.
+    for (const [text, url] of [[strings.ownDataGuide, strings.ownDataGuideUrl], [strings.browserAboutLicenses, LICENSES_PAGE]]) {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = text;
+        link.style.color = 'var(--accent-text)';
+        item.append(link);
+        aboutPanel.append(item);
+    }
     about.append(aboutToggle, aboutPanel);
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
