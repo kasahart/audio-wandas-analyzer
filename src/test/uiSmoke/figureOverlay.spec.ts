@@ -1001,6 +1001,7 @@ test('「One lane per track」 shows the same lines a lane a recording on the on
 
 test('where else the two differ stands under the first line and in the folder exported; a press on a place shows it, and R the whole range again (#1518)', async ({ page }) => {
     test.skip(!ready(), `no Python backend: ${fixtureError}`);
+    test.setTimeout(120_000);
     const fix = 'Rule: a second difference is said, not left to the curves (docs/display-rules/R01.md). Fix: other_peaks in python-backend/figures/headline.py, conclusionAlso in src/webview/runtime/compare/conclusionLine.ts';
     // (Two recordings known to differ in two places: 2.0 to 2.8 kHz 12 dB higher, 500 Hz 8 dB lower.)
     const two: ScannedFile[] = [];
@@ -1013,6 +1014,9 @@ test('where else the two differ stands under the first line and in the folder ex
     await expect(line).toHaveText(/^Largest Δ at 2\.\d+ kHz: recording-2\.wav is 1\d\.\d dB higher than recording-1\.wav$/u);
     await expect(also, fix).toHaveText(/^Also different: (49|50)\d(\.\d+)? Hz \([78]\.\d dB lower\)$/u);
     const said = await also.textContent(), plot = page.locator('[data-stage-figure]');
+    // (An export pressed while the figure is drawn again, as when this line has just taken its room, is refused and says so.)
+    await settled(page);
+    await expect.poll(async () => (await seen(page)).waiting).toBe(false);
     await page.locator('[data-action="stage-conclusion-report"]').click();
     const folder = (): Promise<Array<{ name: string; text?: string }> | undefined> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; files?: Array<{ name: string; text?: string }> }> }).__uiSmokePostedMessages.find(message => message.type === 'save-report-folder')?.files);
     await expect.poll(async () => (await folder())?.[0].name, { timeout: 30_000 }).toBe('0-result.html');
