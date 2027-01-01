@@ -187,6 +187,7 @@ export interface UiStrings {
     analysisFailed: string;
     cursorHelpKeys: string;
     spectrumNoData: string;
+    spectrumLoading: string;
     spectrumAnalysisWindow: string;
     spectrumAnalysisWindowPerTrack: string;
     spectrogramLoading: string;
@@ -1813,6 +1814,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         analysisFailed: 'Analysis failed: ',
         cursorHelpKeys: '← →: move cursor   Shift+←→: 100 ms step   Space: play/pause',
         spectrumNoData: 'No track has data at the cursor position',
+        spectrumLoading: 'Loading the spectrum...',
         spectrumAnalysisWindow: 'window',
         spectrumAnalysisWindowPerTrack: 'window differs per track (see the bands)',
         spectrogramLoading: 'Loading spectrogram...',
@@ -3283,6 +3285,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         analysisFailed: '解析失敗: ',
         cursorHelpKeys: '← →: カーソル移動　Shift+←→: 100ms移動　Space: 再生/停止',
         spectrumNoData: 'カーソル位置にデータがあるトラックがありません',
+        spectrumLoading: 'スペクトルを読み込み中...',
         spectrumAnalysisWindow: '解析窓',
         spectrumAnalysisWindowPerTrack: '解析窓はトラックごとに異なります（帯を参照）',
         spectrogramLoading: 'スペクトログラムを読み込み中...',

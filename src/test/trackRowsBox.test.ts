@@ -90,3 +90,15 @@ test('a track moved in time says by how much, and one at 0 keeps it out of the w
         assert.deepEqual([document.getElementById('offset-val-0')!.textContent, all('.track-row')[0].classList.contains('is-shifted')], [text, shifted]);
     }
 });
+
+test('made again for another list, the rows keep the plots of the tracks whose analysis is the same, at their new places; one analysed anew gets a new plot (R3)', () => {
+    const { document, box, store, all } = mount([{ filePath: '/a.wav' }, { filePath: '/b.wav' }, { filePath: '/c.wav' }]);
+    const wrap = document.getElementById('rows')!, before = all<HTMLElement>('.track-row-figure'), results = store.activeResults();
+    store.applyAnalysisUpdate([{ ...results[1] }, { ...results[2], analysisRevision: 1 }, { ...results[0], filePath: '/d.wav' }]);
+    box.rebuild(wrap);
+    const after = all<HTMLElement>('.track-row-figure');
+    assert.deepEqual(all<HTMLElement>('.track-row').map(row => row.dataset.filePath), ['/b.wav', '/c.wav', '/d.wav']);
+    assert.equal(after[0], before[1]);
+    assert.deepEqual(after.map(plot => plot.id), ['track-row-figure-0', 'track-row-figure-1', 'track-row-figure-2']);
+    assert.ok(!before.includes(after[1]) && !before.includes(after[2]));
+});

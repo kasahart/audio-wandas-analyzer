@@ -129,6 +129,44 @@ test('a row on the Figure path draws its waveform and spectrogram from the answe
     expect(await stop()).toEqual([]);
 });
 
+test('a recording added to the tracks or taken off leaves the others\' pictures on screen: the same plots, never empty, no answer of theirs asked again (R3)', async ({ page }) => {
+    test.skip(!ready(), 'no Python backend here');
+    const stop = await openTwoRows(page);
+    await page.evaluate(() => {
+        const kept = document.querySelector<HTMLCanvasElement>('#track-row-figure-1 canvas[data-figure]')!;
+        const world = window as unknown as { __kept: HTMLCanvasElement; __empty: number; __frames: number };
+        Object.assign(world, { __kept: kept, __empty: 0, __frames: 0 });
+        const look = (): void => {
+            world.__frames += 1;
+            const shown = kept.isConnected && kept.width > 0 && kept.getContext('2d')!.getImageData(0, 0, kept.width, kept.height).data.some((value, at) => at % 4 === 0 && value > 120);
+            if (!shown) world.__empty += 1;
+            requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+    });
+    const asked = (): Promise<string[]> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; filePath: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'request-track-detail').map(message => message.filePath));
+    const before = (await asked()).filter(file => file === lowSound).length;
+    const update = (files: readonly string[]): Promise<void> => page.evaluate(files => {
+        const { results } = (window as unknown as { __APP_STATE__: { results: Array<{ filePath: string }> } }).__APP_STATE__;
+        window.postMessage({ type: 'analysis-update', results: files.map(file => ({ ...results.find(result => result.filePath === file)! })) }, '*');
+    }, files);
+    // The first is taken off: the second is the first of the host's list now. Then it is back, behind it.
+    await update([lowSound]);
+    await expect(page.locator('.track-row')).toHaveCount(1);
+    await settled(page);
+    expect(await page.evaluate(() => document.querySelector('#track-row-figure-0 canvas[data-figure]') === (window as unknown as { __kept: Element }).__kept)).toBe(true);
+    await update([lowSound, sound]);
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    await expect.poll(async () => { const now = await seenFigure(page, LOW_ROW).catch(() => null); return !!now && !now.waiting && !!now.lanes[1]?.image; }, { timeout: 30_000 }).toBe(true);
+    await settled(page);
+    const world = await page.evaluate(() => { const { __empty, __frames } = window as unknown as { __empty: number; __frames: number }; return { empty: __empty, frames: __frames }; });
+    expect(world.frames).toBeGreaterThan(5);
+    expect(world.empty, 'frames the recording that stays was not drawn in').toBe(0);
+    expect((await asked()).filter(file => file === lowSound).length).toBe(before);
+    expect(await page.evaluate(() => document.querySelector('#track-row-figure-0 canvas[data-figure]') === (window as unknown as { __kept: Element }).__kept)).toBe(true);
+    expect(await stop()).toEqual([]);
+});
+
 test('samples with no room to be kept: the words stand in the waveform\'s own lane, and the spectrogram stays under it', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     await page.setViewportSize({ width: 1280, height: 900 });

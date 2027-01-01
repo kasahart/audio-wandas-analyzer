@@ -74,7 +74,7 @@ export function createShownRows(deps: ShownRowsDeps): ShownRows {
                 if (record.runtime.hidden || result.error || !(seconds > 0) || !inView(index)) continue;
                 const { offsetNorm: start, trackDurRatio: length } = trackTimelinePlacement(record.runtime.offsetSeconds, seconds, trackStore.globalSpan());
                 rows.push({
-                    id: record.id, index, filePath: result.filePath, sourceVersion: result.sourceVersion, channels: channelsForResult(result).length,
+                    id: record.id, index, filePath: result.filePath, sourceVersion: result.sourceVersion, analysed: record.analysed, channels: channelsForResult(result).length,
                     // (One name: the readout's row cuts a long name and keeps the values after its first " / " whole.)
                     colour: deps.colourOf(index), name: channel => deps.seriesName(result, channel).replace(/ \/ /gu, ' · '),
                     calibrated: channel => channelsForResult(result)[channel]?.measurement?.calibrationStatus === 'calibrated',

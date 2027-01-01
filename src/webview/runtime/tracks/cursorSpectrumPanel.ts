@@ -372,6 +372,9 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
             return;
         }
         askedOf = of;
+        // (With no line yet: why, which is not that there is none to come.)
+        const empty = document.getElementById('spectrum-overlay-empty');
+        if (empty) empty.textContent = pending ? strings.spectrumLoading : strings.spectrumNoData;
         figure.show(cursorSpectrum(lines, harmonics, peakMarks, band, behind), paint, range);
         if (figure.inspect()?.mapped) {
             // The picture of these lines is on its way and the one before stays on show: the header's time, its words

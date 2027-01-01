@@ -11,6 +11,7 @@ import type { ComparisonTrackState, TrackId } from '../common/types';
 import { channelMetricSummaryHtml } from './calibrationDecorations';
 import { shownNames, type ShownNames } from '../common/nameParts';
 import { channelLaneHtml, trackNameHtml, trackRowHtml } from './trackLaneHtml';
+import { trackRowFigureId } from './trackCanvasIds';
 import type { TrackRecord, TrackStore } from './trackStore';
 
 export interface TrackRowsBoxDeps {
@@ -36,6 +37,8 @@ export interface TrackRowsBoxDeps {
 
 export interface TrackRowsBox {
     html(): string;
+    /** The rows in `wrap` made again for the tracks there are now. The plots of a track of the same analysis stay the very elements they were, so their pictures stay on screen (R3). */
+    rebuild(wrap: HTMLElement): void;
     /** The rows' <audio> elements. */
     audioHtml(): string;
     /** Each header's name drawn again against the tracks shown now (a track taken off or hidden may have been what one differed from). */
@@ -96,6 +99,20 @@ export function createTrackRowsBox(deps: TrackRowsBoxDeps): TrackRowsBox {
     }
     /** What each header's name element was drawn from (one built with its row has none yet). */
     const nameDrawnFor = new WeakMap<Element, { own: string; names: ShownNames }>();
+    /** The analysis each track's row was last built of. */
+    const builtOf = new Map<string, number>();
+    const html = (): string => {
+        const names = namesShown();
+        builtOf.clear();
+        return trackStore.displayOrder.map(trackId => {
+            const record = trackStore.require(trackId);
+            builtOf.set(trackId, record.analysed);
+            return rowHtml(record, names);
+        }).join('');
+    };
+    /** Each channel's plot in the rows under `root`, by its track and channel. */
+    const plots = (root: HTMLElement): Map<string, HTMLElement> => new Map(Array.from(root.querySelectorAll<HTMLElement>('.track-channel-lane'), lane =>
+        [lane.dataset.trackId + '/' + lane.dataset.channelIndex, lane.querySelector<HTMLElement>('.track-row-figure')] as const).filter((entry): entry is [string, HTMLElement] => entry[1] !== null));
     const errorOverlay = (index: number, error: string): HTMLElement => {
         const overlay = document.createElement('div');
         overlay.id = 'track-error-overlay-' + index;
@@ -116,9 +133,23 @@ export function createTrackRowsBox(deps: TrackRowsBoxDeps): TrackRowsBox {
         return overlay;
     };
     return {
-        html() {
-            const names = namesShown();
-            return trackStore.displayOrder.map(trackId => rowHtml(trackStore.require(trackId), names)).join('');
+        html,
+        rebuild(wrap) {
+            const before = plots(wrap), of = new Map(builtOf), made = document.createElement('div');
+            made.innerHTML = html();
+            const after = plots(made);
+            for (const trackId of trackStore.displayOrder) {
+                const { analysed, protocolIndex, result } = trackStore.require(trackId);
+                if (of.get(trackId) !== analysed) continue;
+                channelsForResult(result).forEach((_, channel) => {
+                    const plot = before.get(trackId + '/' + channel), place = after.get(trackId + '/' + channel);
+                    if (!plot || !place) return;
+                    // (The track may stand at another place in the host's list now, which its plot is found by.)
+                    plot.id = trackRowFigureId(protocolIndex, channel);
+                    place.replaceWith(plot);
+                });
+            }
+            wrap.replaceChildren(...Array.from(made.children));
         },
         audioHtml: () => trackStore.activeIds().map(trackId => {
             const { protocolIndex, result } = trackStore.require(trackId);

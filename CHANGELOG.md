@@ -14,6 +14,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Tracks: **choosing, adding or taking off a recording no longer empties the other tracks.** Their waveforms and spectrograms, and their lines in the spectrum below, stay on screen while the new one is read, and the exchange is done sooner. While no spectrum has come yet, the panel says that it is loading, not that no track has data (#1533).
 - An exported comparison, an exported batch and a saved recipe are **named after the recipe as the page calls it** (`Average spectrum`, or `Average spectrum (edited)` after a change), no longer `Standard` (#1513).
 - Browser version: a folder opened in a browser without a folder dialog of its own (Firefox, Safari) is listed, and read by **Trend**, in the order of its names, not the disk's.
 
