@@ -2,7 +2,7 @@
     "name": "audio-wandas-analyzer",
     "displayName": "WaveGaze Audio Analyzer",
     "description": "Compare sound and vibration recordings by ear and eye: line up many, overlay their spectra, follow levels over months, record and calibrate. Formerly Audio Wandas Analyzer; powered by wandas.",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "publisher": "audio-wandas-analyzer",
     "repository": {
         "type": "git",
