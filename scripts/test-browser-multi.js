@@ -102,6 +102,8 @@ module.exports = async function auditMulti({ browser, origin, root, nativeResult
         await page.mouse.move(box.x+box.width*.21,box.y+box.height*.5);await page.mouse.down();
         await page.mouse.move(box.x+box.width*.63,box.y+box.height*.5,{steps:5});await page.mouse.up();
         await page.locator('#export-menu > summary').click();
+        // As a browser that writes to no picked file does it: the regions in one download.
+        await page.evaluate(()=>{window.showSaveFilePicker=undefined;});
         const [download] = await Promise.all([page.waitForEvent('download'),page.locator('[data-action="export-wav"]').click()]);
         assert.equal(download.suggestedFilename(),'selected-regions.zip');
         const selection = await page.evaluate(()=>window.__multiOut.filter(m=>m.type==='export-wav-loop').at(-1));

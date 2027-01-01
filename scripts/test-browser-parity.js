@@ -428,12 +428,20 @@ const server = http.createServer((req,res) => {
         await page.mouse.move(box.x + box.width * .63, box.y + box.height * .5, { steps: 4 });
         await page.mouse.up();
         await page.locator('#export-menu > summary').click();
-        const [download] = await Promise.all([
-            page.waitForEvent('download', {timeout:15000}),
-            page.locator('[data-action="export-wav"]').click(),
-        ]);
-        assert.match(download.suggestedFilename(), /^short-stereo_loop_\d\.\d{3}-\d\.\d{3}s\.wav$/);
-        const exported = fs.readFileSync(await download.path());
+        // The file picker itself cannot be pressed here: it gives a file of the page's own disk, written to as a picked one
+        // is (#1476). Another browser's download is what test-browser-multi.js takes.
+        await page.evaluate(() => {
+            window.showSaveFilePicker = async ({ suggestedName }) => {
+                window.__offeredName = suggestedName;
+                return window.__pickedFile = await (await navigator.storage.getDirectory()).getFileHandle('picked.wav', { create: true });
+            };
+        });
+        await page.locator('[data-action="export-wav"]').click();
+        await page.getByRole('status').filter({ hasText: S.browserExported }).waitFor({ timeout: 15000 });
+        const offered = await page.evaluate(() => window.__offeredName);
+        assert.match(offered, /^short-stereo_loop_\d\.\d{3}-\d\.\d{3}s\.wav$/);
+        const exported = Buffer.from(await page.evaluate(async () => Array.from(new Uint8Array(await (await window.__pickedFile.getFile()).arrayBuffer()))));
+        const exportedPath = path.join(root, 'test-results/picked.wav'); fs.mkdirSync(path.dirname(exportedPath), { recursive: true }); fs.writeFileSync(exportedPath, exported);
         assert.equal(exported.toString('ascii', 0, 4), 'RIFF');
         assert.ok(exported.length > 44 && exported.length < bytes.length);
         const selection = await page.evaluate(() => window.__testOutbound.filter(message => message.type === 'export-wav-loop').at(-1));
@@ -446,7 +454,7 @@ const server = http.createServer((req,res) => {
             'assert sf.info(sys.argv[2]).subtype=="PCM_16"',
             'assert np.array_equal(output,source[start:end])',
             'print(json.dumps({"frames":len(output),"rate":output_rate,"channels":2}))',
-        ].join('\n'), path.join(root,'src/test/fixtures/short-stereo.wav'), await download.path(), String(selection.startNorm), String(selection.endNorm)], {encoding:'utf8'});
+        ].join('\n'), path.join(root,'src/test/fixtures/short-stereo.wav'), exportedPath, String(selection.startNorm), String(selection.endNorm)], {encoding:'utf8'});
         assert.equal(checked.status,0,checked.stderr);
         console.log('Actual UI region WAV inspected:',checked.stdout.trim());
         assert.ok(await page.locator('audio').count() > 0);
@@ -553,6 +561,18 @@ const server = http.createServer((req,res) => {
         };
         assert.deepEqual((await page.evaluate(()=>window.__loadLong())).result,{filePath:longFile});
         await endsAsItsFile();
+        // Exported whole, a part at a time (#1476), it is the file it was read from.
+        const whole=await page.evaluate(async([filePath,size])=>{
+            const file=new Uint8Array(size); let parts=0, answer;
+            do {
+                answer=await window.__askLong({cmd:'export-part',owner:'whole',region:parts?undefined:{cmd:'export-wav-loop',filePath,startNorm:0,endNorm:1}});
+                if(answer.error) return answer.error.message;
+                let taken=0; parts++;
+                for(const {position,length} of answer.result.writes) file.set(answer.result.bytes.subarray(taken,taken+=length),position);
+            } while(!answer.result.ended);
+            return [parts,Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',file)),byte=>byte.toString(16).padStart(2,'0')).join('')];
+        },[longFile,44+longCount*2]);
+        assert.deepEqual(whole,[3,require('node:crypto').createHash('sha256').update(fs.readFileSync(longPath)).digest('hex')]);
         assert.equal((await askLong({cmd:'track-answers',filePath:longFile,scale:'log'})).result.channels.length,1);
         await askLong({cmd:'unload',filePath:longFile});
         assert.ok((await askLong(longEnd)).error,'a source let go answers no more');

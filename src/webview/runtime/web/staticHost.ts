@@ -15,7 +15,7 @@ import type { TileAnswersResult } from '../../../shared/protocol/generated/backe
 import { FINDINGS_NAME } from '../../../shared/findings/findings';
 import { createKeptFindings } from './keptFindings';
 import { hasPlayableAudio, isSupportedAudioFile } from '../../../shared/utils/audioTarget';
-import { getStrings, leftOutText, pickLocale } from '../../../shared/i18n/strings';
+import { fillTemplate, getStrings, leftOutText, pickLocale } from '../../../shared/i18n/strings';
 import { loadSpectrogramSettings, saveSpectrogramSettings } from '../../../shared/analysis/savedSpectrogramSettings';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionScope } from '../../../shared/session/comparisonSessionController';
 import { isRecipeDocument, type RecipeDocument } from '../../../shared/recipe/recipeSelection';
@@ -29,6 +29,7 @@ import type { ScanReference } from '../../../shared/analysis/entryScan';
 import { createPageCalibration, pageCalibrationDialogs } from './staticCalibration';
 import { choose } from './staticDialogs';
 import { createStaticSummary } from './staticSummary';
+import { wavFileExport, writesToFiles } from './staticWavFile';
 import { createStaticFooter } from './staticFooter';
 import { SAMPLE_SETS, type SampleSet } from '../../../shared/samples/sampleSet';
 import { sampleOpeningMessage } from '../../../shared/samples/sampleOpeningMessage';
@@ -86,7 +87,12 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     // Shadow the globals so every browser access goes through deps.
     const { window, document, Worker, fetch, URL, setTimeout } = deps;
     const browserWindow = window as unknown as ComparisonWindow;
-    const strings = getStrings(window.navigator?.language ?? 'en');
+    const shared = getStrings(window.navigator?.language ?? 'en');
+    // Where no file can be written to, an export is a download made in memory: the button says how large it may be.
+    const exportMib = Math.floor((deps.limits ?? BROWSER_LIMITS).maxExportBytes / 1024 ** 2);
+    const strings = writesToFiles(window) ? shared : {
+        ...shared, btnExportWavTitle: `${shared.btnExportWavTitle} ${fillTemplate(shared.browserExportLimit, { mib: exportMib })}`,
+    };
     /** A Worker's or the browser's own error text inside a sentence in the UI's language. */
     const failedWith = (sentence: string, error: unknown): string => sentence.replace('{error}', () => userErrorText(error, strings));
     browserWindow.__APP_STRINGS__ = strings;
@@ -502,12 +508,26 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         async wavExport(message, scope) {
             const selected = message.filePaths.map(path => sources.get(path)).filter((source): source is Source => !!source);
             if (!selected.length) return undefined;
+            const isSelected = (path: string): boolean => sources.get(path) === selected.find(source => source.path === path);
+            const recordings = selected.flatMap(({ path, name }) => {
+                const shown = analyses.get(path);
+                return shown ? [{ filePath: path, fileName: name, sampleRate: shown.sampleRateHz, durationSeconds: shown.durationSeconds }] : [];
+            });
+            const toFile = recordings.length === selected.length ? await wavFileExport(message, recordings, {
+                window, strings, isSelected, announce,
+                isCurrent: () => scope.isCurrent(), hold: () => audioWorker.hold(),
+                part: (owner, region) => audioWorker.request({ cmd: 'export-part', owner, region }),
+                end: owner => { if (audioWorker.running) audioWorker.request({ cmd: 'export-end', owner }).catch(() => undefined); },
+            }) : undefined;
+            if (toFile !== undefined) return toFile ?? undefined;
+            // Where the button did not say the limit (a page in another site's frame may not ask for a file), it is said now.
+            if (writesToFiles(window)) announce(fillTemplate(strings.browserExportDownload, { mib: exportMib }));
             const regions = downloads.wavRegions({ maxEntries: limit.maxSources, maxBytes: limit.maxExportBytes });
             return {
                 sources: selected.map(source => ({ filePath: source.path, fileName: source.name })),
                 sink: {
                     isCurrent: () => scope.isCurrent(),
-                    isSelected: item => sources.get(item.filePath) === selected.find(source => source.path === item.filePath),
+                    isSelected: item => isSelected(item.filePath),
                     prepare: async commands => { await audioWorker.request({ cmd: 'export-plan', commands }); },
                     exportWavLoop: (filePath, start, end) => analysisClient.exportWavLoop(filePath, start, end),
                     write: async (_source, name, result) => {

@@ -28,10 +28,11 @@ from services.analysis_engine import (
     region_subtype,
     source_dtype,
 )
-from services.analysis_service import AnalysisService, pair_overlap, pair_stft_params
+from services.analysis_service import AnalysisService, RegionPlace, pair_overlap, pair_stft_params
 from services.analyzer import resolve_stft_params, sample_range
 from services.backend_errors import INTERNAL_ERROR, InputError, MemoryBudgetError, UnreadableFileError, error_payload
 from services.live_answers import LIVE_HELD_SECONDS, keep_live, let_go
+from services.wav_pieces import WavPieces, wav_bytes_at_most
 from transport.command_dispatch import dispatch, validate_request
 
 MIB = 1024 * 1024
@@ -343,6 +344,7 @@ def release_source(file_path: str) -> str:
 @_json_reply
 def release_all_sources() -> str:
     _service().engine.clear()
+    _exports.clear()
     return "{}"
 
 
@@ -362,11 +364,56 @@ def prepare_export_json(raw: str) -> str:
     for command in commands:
         cached = engine.get_file(command["filePath"])
         start, end = sample_range(command["startNorm"], command["endNorm"], cached.frame.n_samples)
-        # The samples, and at most this much header (a float WAV has a peak a channel in it).
-        sample_bytes = 2 if cached.region_subtype == "PCM_16" else 4
-        sizes.append((max(0, end - start) * sample_bytes + 8) * cached.frame.n_channels + 128)
+        sizes.append(wav_bytes_at_most(max(0, end - start), cached.frame.n_channels, cached.region_subtype))
     if sum(sizes) > MAX_EXPORT_BYTES or not free_memory.has_room(sum(sizes) * 4 + max(sizes) * 6):
         raise MemoryBudgetError("Export exceeds browser memory budget; choose a smaller region or fewer tracks")
+    return "{}"
+
+
+#: The regions being written to files the user picked, by the page's name for each, and where each lies.
+_exports: dict[str, tuple[WavPieces, RegionPlace]] = {}
+#: The bytes of the last piece, one write after another, until the Worker takes them.
+_piece = bytearray()
+
+
+@_json_reply
+def export_part_json(owner: str, raw: str) -> str:
+    """The next piece of a region's WAV, written to its file by the page (staticWavFile.ts) before it asks for another.
+    ``raw``: the region (the command export-wav-loop), with the first; empty after. ``writes`` says where
+    each run of the bytes ``export_part_bytes`` hands over belongs, ``share`` how much of the region is made, ``ended``
+    that it is all."""
+    global _piece
+    if raw:
+        command = validate_request({**json.loads(raw), "cmd": "export-wav-loop", "requestId": owner})
+        cached, start, end, place = _service().loop_region(
+            command["filePath"], command["startNorm"], command["endNorm"]
+        )
+        _exports[owner] = WavPieces(cached.frame, start, end, place["sampleRate"], cached.region_subtype), place
+    if owner not in _exports:
+        raise InputError("The export was ended; export the region again")
+    pieces, place = _exports[owner]
+    try:
+        writes = pieces.next_writes()
+    except BaseException:
+        del _exports[owner]
+        raise
+    if pieces.ended:
+        del _exports[owner]
+    _piece = bytearray().join(part for _at, part in writes)
+    written = [{"position": at, "length": len(part)} for at, part in writes]
+    return json.dumps({**place, "writes": written, "share": pieces.share, "ended": pieces.ended})
+
+
+def export_part_bytes() -> bytearray:
+    global _piece
+    taken, _piece = _piece, bytearray()
+    return taken
+
+
+@_json_reply
+def end_export_json(owner: str) -> str:
+    """An export given up: nothing of it is asked for again."""
+    _exports.pop(owner, None)
     return "{}"
 
 

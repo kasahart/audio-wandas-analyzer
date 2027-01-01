@@ -128,7 +128,7 @@ async function initialize() {
     }
     // perf.py logs by default; a Worker has no one reading stderr, so it is silenced before the import.
     pyodide.runPython('import os; os.environ.setdefault("AWA_PERF_LOG", "0")');
-    pyodide.runPython('from browser_service import load_source, release_source, prepare_export_json, dispatch_json, summary_kind_json, summarize_json, trend_json');
+    pyodide.runPython('from browser_service import load_source, release_source, prepare_export_json, export_part_json, export_part_bytes, end_export_json, dispatch_json, summary_kind_json, summarize_json, trend_json');
     downloads.clear();
     // Files from an earlier lock are dropped so the cache holds one runtime.
     const current = new Set(lock.assets.map(cacheKey));
@@ -156,7 +156,7 @@ self.onmessage = ({ data }) => {
     queue = queue.then(async () => {
         try {
             await initialization;
-            let output, refused;
+            let output, refused, bytes;
             if (data.cmd === 'load') {
                 const placed = placeFile(data.file);
                 const load = pyodide.globals.get('load_source');
@@ -175,6 +175,16 @@ self.onmessage = ({ data }) => {
                 const prepare = pyodide.globals.get('prepare_export_json');
                 try { output = prepare(JSON.stringify(data.commands)); }
                 finally { prepare.destroy(); }
+            } else if (data.cmd === 'export-part' || data.cmd === 'export-end') {
+                // A region written to a picked file (staticWavFile.ts): the next of its bytes, handed over beside the answer.
+                const made = pyodide.globals.get(data.cmd === 'export-part' ? 'export_part_json' : 'end_export_json'), take = pyodide.globals.get('export_part_bytes');
+                try {
+                    output = data.cmd === 'export-part' ? made(data.owner, data.region ? JSON.stringify(data.region) : '') : made(data.owner);
+                    if (data.cmd === 'export-part') {
+                        const held = take(), view = held.getBuffer('u8');
+                        try { bytes = view.data.slice(); } finally { view.release(); held.destroy(); }
+                    }
+                } finally { made.destroy(); take.destroy(); }
             } else if (data.cmd === 'summary-kind' || data.cmd === 'summarize' || data.cmd === 'trend') {
                 // Trend (staticSummary.ts): the page keeps each recording's rows, and hands them back to be drawn.
                 const [name, ...given] = { 'summary-kind': ['summary_kind_json'], summarize: ['summarize_json', data.filePath], trend: ['trend_json', data.asked] }[data.cmd];
@@ -211,7 +221,8 @@ self.onmessage = ({ data }) => {
             if (result.error) {
                 self.postMessage({ requestId: data.requestId, error: result.error });
             } else {
-                self.postMessage({ requestId: data.requestId, result });
+                if (bytes) self.postMessage({ requestId: data.requestId, result: { ...result, bytes } }, [bytes.buffer]);
+                else self.postMessage({ requestId: data.requestId, result });
             }
         } catch (error) {
             self.postMessage({ requestId: data.requestId, error: { code: 'internal-error', kind: 'analysis-failed', message: String(error).slice(-1200) } });
