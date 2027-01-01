@@ -349,7 +349,6 @@ export interface UiStrings {
     stepApply: string;
     stepRecipeWarning: string;
     compareNotEntry: string;
-    stepRecipeName: string;
     stepPresetButton: string;
     stepPresetEdited: string;
     stepPresetCustom: string;
@@ -1973,7 +1972,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepApply: 'Apply',
         stepRecipeWarning: 'The saved recipe could not be read; the standard one is used.',
         compareNotEntry: '≠ table',
-        stepRecipeName: 'Standard',
         stepPresetButton: 'Recipe: {name}',
         stepPresetEdited: '{name} (edited)',
         stepPresetCustom: 'Custom',
@@ -3452,7 +3450,6 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepApply: '適用',
         stepRecipeWarning: '保存していたレシピを読めないため、標準のレシピを使います。',
         compareNotEntry: '≠ 表',
-        stepRecipeName: '標準',
         stepPresetButton: 'レシピ: {name}',
         stepPresetEdited: '{name}（変更あり）',
         stepPresetCustom: 'カスタム',

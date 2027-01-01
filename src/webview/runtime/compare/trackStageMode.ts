@@ -33,7 +33,7 @@ import { SKIPPED_ENDS_S, eventsInRegion, eventsKey, eventsPart, excludedOf, left
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import type { PictureGestures } from '../../screens/pictureFrame';
 import { barFilterCurve } from './filterCurve';
-import { createStepBar, invalidReason, runnableRecipe, stepChipLabel, stepLimits, INPUT_STAGE, type WholeEdits } from '../steps/stepBar';
+import { createStepBar, invalidReason, runnableRecipe, stepChipLabel, stepLimits, INPUT_STAGE, type StepBar, type WholeEdits } from '../steps/stepBar';
 import { createStageSource, linesOnFiles, type StageSpec } from './stageSource';
 import type { BesideSteps } from '../common/keptComparison';
 import { pictureSummary } from '../common/pictureSummary';
@@ -244,7 +244,7 @@ export interface TrackStageMode extends WholeEdits {
     /** The step bar, the layout controls and the overlaid plot, shown above the tracks while the mode is on. */
     root: HTMLElement;
     /** The step bar alone (kept for tests). */
-    bar: HTMLElement;
+    bar: HTMLElement; recipeName: StepBar['recipeName'];
     active(): boolean;
     setActive(on: boolean): void;
     paint(): void;
@@ -1307,7 +1307,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     }
     return {
         root,
-        bar: stepBar.element,
+        bar: stepBar.element, recipeName: stepBar.recipeName,
         whole: stepBar, chosenStep: () => state.stage,
         report,
         exportFigure,

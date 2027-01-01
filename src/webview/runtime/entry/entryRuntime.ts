@@ -184,7 +184,7 @@ export interface EntryScreenDeps {
     closeTileLarge?(): boolean;
     announce(text: string): void;
     download(csv: string, fileName: string): void;
-    /** Writes a folder of text files where the user picks (a recipe bundle). */
+    /** The recipe button's name of a chain, as a file can have it. */ recipeName(recipe: RecipeDocument | null): string;
     /** Saves the folder and says `said` of the name it was saved under, once it is. */
     saveFolder?(folder: string, files: Array<{ name: string; text: string }>, said: (saved: string) => string): void;
     /** Where the table sits while it is not maximized: the track view's side panel (the page's body without one). */
@@ -1060,7 +1060,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const idColumn = attached.csv && attached.csv.idColumn && attached.csv.idColumn !== attached.csv.audioColumn ? attached.csv.idColumn : undefined;
         // The Web host lists a picked folder as /sources/<name>: the README then asks for the folder instead.
         const runRoot = rootPath.startsWith('/sources/') ? '' : rootPath;
-        const { folder, files } = batchBundle({ recipe, recipeName: strings.stepRecipeName, rows: targets, allRows: rows, rootPath, runRoot, idColumn, now: new Date(), calibrations: path => headers.info.get(path)?.calibrated });
+        const { folder, files } = batchBundle({ recipe, recipeName: deps.recipeName(steps.edited() ?? steps.standard()), rows: targets, allRows: rows, rootPath, runRoot, idColumn, now: new Date(), calibrations: path => headers.info.get(path)?.calibrated });
         closePopovers();
         deps.saveFolder?.(folder, files, saved => strings.dsBatchSaved.replace('{n}', String(batchCount(targets).recordings)).replace('{folder}', () => saved));
     }

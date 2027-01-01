@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { withoutRecipeEnding } from '../shared/recipe/recipeFileName';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -99,6 +100,7 @@ test('an edited preset reads "(edited)" after its name until it is that preset a
     bar.element.querySelector<HTMLElement>('.step-chip:not([data-step-input]) [data-action="step-settings"]')!.click();
     bar.element.querySelector<HTMLElement>('[data-step-form] [data-action="step-bypass"]')!.click();
     assert.equal(button().textContent, 'Recipe: Band levels (A-weighted, 25 Hz–6.3 kHz) (edited)');
+    assert.deepEqual([bar.recipeName(changes.at(-1)!), bar.recipeName(entry)], ['Band levels (A-weighted, 25 Hz–6.3 kHz) (edited)', 'Average spectrum'], 'Rule: a file is named as the button names the chain. Fix: recipeName in stepBar.ts');
     bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')!.click();
     assert.equal(button().textContent, 'Recipe: Band levels (A-weighted, 25 Hz–6.3 kHz)');
     assert.equal(presetOf(changes.at(-1))?.id, 'octave');
@@ -193,4 +195,16 @@ test('the recipe menu saves the chain on the bar, and says what the file alone c
         assert.match(words.hintSaveRecipe, language === 'ja' ? /重ねる/u : /Compare/, 'Rule: two Recipes that differ are told apart where they are saved (#1150). Fix: hintSaveRecipe in strings.ts');
         assert.notEqual(words.btnSaveRecipe, words.btnSaveSteps);
     }
+});
+
+test('a recipe opened from a file is named after it in the files made of it, without its ending, and says once it is edited', () => {
+    const rule = 'Rule: a file is named as the button names the chain. Fix: recipeName in stepBar.ts';
+    const { bar, button } = mountBar('en');
+    const opened = presetRecipe(preset('octave')), other = { ...opened, nodes: recipeNodes(opened).slice(0, -1), output: recipeNodes(opened).at(-2)!.id } as RecipeDocument;
+    bar.set({ recipe: entry, sampleRate: 16000, channels: 1 });
+    bar.edit(other, '', undefined, 'a.json b.recipe.json');
+    assert.equal(button().textContent, 'Recipe: a.json b.recipe.json');
+    assert.equal(bar.recipeName(other, withoutRecipeEnding), 'a.json b', rule);
+    const edited = { ...other, nodes: recipeNodes(other).slice(0, -1), output: recipeNodes(other).at(-2)!.id } as RecipeDocument;
+    assert.equal(bar.recipeName(edited, withoutRecipeEnding), 'a.json b (edited)', rule);
 });
