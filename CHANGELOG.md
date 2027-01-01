@@ -22,6 +22,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- **Compare: the band of the largest Δ no longer stays when another recording is chosen** (#1548). **▶** played the new recording only through the band picked for the one before, so a difference outside it was not heard. The band goes with its recordings, and ↶ brings back both. A band you set yourself stays.
 - Tracks: with the scales linked, **every spectrogram has the same color range.** The low end could differ by a few dB from one recording to the next, so one color stood for two levels (#1540).
 - Tracks: **choosing, adding or taking off a recording no longer empties the other tracks.** Their waveforms and spectrograms, and their lines in the spectrum below, stay on screen while the new one is read, and the exchange is done sooner. While no spectrum has come yet, the panel says that it is loading, not that no track has data (#1533).
 - Distribution: the line over the figure gives the right reason why there are no pictures (too many in view, or values too close together), and says whether dots or counts are shown in their place (#1534).

@@ -439,11 +439,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** A sample set's opening on its way (made below, with the messages): the cursor spectrum's picture may be what it waits for. */
     let pendingSampleOpening: PageSampleOpening | null = null;
     const listenBand = createListenBand({
-        audio: bandAudio,
+        audio: bandAudio, compared: comparison,
         changing(next) { comparison.changing(); listenedFrame.bandChanging(next); },
-        changed() {
+        changed(went) {
             playback.bandChanged();
-            tilePanel?.frameChanged();
+            tilePanel?.[went ? 'heardChanged' : 'frameChanged']();
             bottom.controls?.sync();
             rowsWindow.syncSelectionButton();
             spectrumPanel.draw();

@@ -164,7 +164,7 @@ test('a recording of a condition comes back at the time offset its track had, a 
     const history: { recipe: RecipeDocument; region: null; beside?: unknown }[] = [];
     const change = (target: unknown): void => { const here = page.beside.now(); history.push({ recipe: RECIPE, region: null, beside: here }); page.beside.put(target, here); };
     const page = createKeptComparisons({
-        document, strings: getStrings('en'), comparison, steps: { current: () => RECIPE }, band: { now: () => null, off: () => false, without: () => false, set: () => undefined },
+        document, strings: getStrings('en'), comparison, steps: { current: () => RECIPE }, band: { now: () => null, off: () => false, without: () => false, read: () => false, set: () => undefined },
         selection: { paths }, tracks: { ofFile: file => tracks.get(file), indexOf: id => [...tracks.values()].findIndex(track => track.id === id), offsetOf: file => tracks.get(file)?.runtime.offsetSeconds ?? 0 },
         actions: {
             stand: () => ({ files: [...paths], offsets: [] }), puttingBack: (_files, run) => { run(); return []; },
@@ -211,7 +211,7 @@ test('one change of what is compared is undone alone: what was filtered, left ou
     let band: { low: number; high: number } | null = null, stop = 'table';
     const page = createKeptComparisons({
         document, strings: getStrings('en'), comparison, steps: { current: () => RECIPE },
-        band: { now: () => band, off: () => false, without: () => false, set: next => { band = next; } }, selection: { paths },
+        band: { now: () => band, off: () => false, without: () => false, read: () => false, set: next => { band = next; } }, selection: { paths },
         tracks: { ofFile: file => ({ id: file as never, result: {}, runtime: { offsetSeconds: seconds.get(file)! } }), indexOf: id => PATHS.indexOf(id), offsetOf: file => seconds.get(file) ?? 0 },
         actions: { setOffset: (index, next) => { seconds.set(PATHS[index], next); }, setShown: () => undefined, stand: () => ({ files: [...paths], offsets: [] }), puttingBack: (_files, run) => { run(); return []; } },
         entry: () => ({
