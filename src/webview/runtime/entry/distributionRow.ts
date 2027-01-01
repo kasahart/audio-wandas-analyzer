@@ -183,8 +183,23 @@ export function createDistributionRow(deps: DistributionRowDeps): DistributionRo
         if (at) path.setAttribute('d', `M${plot.offsetLeft + at.x - host.offsetLeft} 0L${host.clientWidth / 2} ${LINK}`);
     };
 
+    /** No recording lies in the range picked: the row keeps its room and shows none. */
+    const clear = (): void => {
+        for (const one of cards.values()) one.card.remove();
+        cards.clear();
+        title.textContent = words.textContent = '';
+        back.hidden = on.hidden = true;
+        // (What the table chose is looked up again once the range holds recordings.)
+        followed = null;
+        marks();
+        if (handed === '') return;
+        handed = '';
+        deps.pictures([]);
+    };
+
     const lay = (): void => {
         const all = items(), width = tray.clientWidth, chosen = all[middle()]?.key;
+        if (!all.length) { clear(); return; }
         const seen = new Map<string, number>();
         for (let index = Math.max(0, Math.floor(position)); index >= 0 && inView(index); index--) seen.set(all[index].key, index);
         for (let index = Math.floor(position) + 1; index < all.length && inView(index); index++) seen.set(all[index].key, index);

@@ -176,13 +176,20 @@ test('in the browser version the row is there for a few recordings too, in group
     await standsAt(page, 'fan_06.wav');
     expect((await row(page)).words).toMatch(/line 3: 2 \/ 4$/u);
     await rest(page);
-    const [from, to] = [await placeOf(page, 0.5), await placeOf(page, 0.98)];
-    await page.keyboard.down('Alt');
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(to.x, to.y, { steps: 5 });
-    await page.mouse.up();
-    await page.keyboard.up('Alt');
+    const range = async (low: number, high: number): Promise<void> => {
+        const [from, to] = [await placeOf(page, low), await placeOf(page, high)];
+        await page.keyboard.down('Alt');
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 5 });
+        await page.mouse.up();
+        await page.keyboard.up('Alt');
+    };
+    // Between two neighbours (6 / 13 and 7 / 13) there is no recording.
+    await range(6.3 / 13, 6.7 / 13);
+    await expect.poll(async () => (await row(page)).words, { message: 'Rule: a range with no recording in it empties the row and breaks nothing (docs/display-rules.md R4). Fix: clear in src/webview/runtime/entry/distributionRow.ts' }).toBe('');
+    await expect(page.locator('.entry-leaf')).toHaveCount(0);
+    await range(0.5, 0.98);
     await expect.poll(async () => (await row(page)).words, { message: `Rule: a range picked narrows the row as it does the table. Fix: leafGroups in src/webview/runtime/entry/distributionGroups.ts` }).toMatch(/line \d: \d \/ 2$/u);
     await done();
 });
