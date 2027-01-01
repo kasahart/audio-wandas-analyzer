@@ -91,10 +91,12 @@ type Named = (path: string, slot: number | undefined) => Pick<LegendItem, 'label
  * the recording measured against, or what to do while nothing is compared; then the steps bypassed and the region.
  * Empty while computing.
  */
-export function stageModeHeadline(frame: { strings: Pick<UiStrings, 'stageVsBase' | 'stageChooseRoles' | 'stepBypassing' | 'stepRegion'>; waiting: boolean; referencePath: string | null; comparePath: string | null; named: Named }, bypassed: readonly string[], region: { start: number; end: number } | null): string {
-    const { strings, waiting, referencePath, comparePath } = frame;
+export function stageModeHeadline(frame: { strings: Pick<UiStrings, 'stageVsBase' | 'stageChooseRoles' | 'stageChooseInList' | 'stepBypassing' | 'stepRegion'>; waiting: boolean; referencePath: string | null; comparePath: string | null; /** The base is the one recording on show. */ baseAlone: boolean; named: Named }, bypassed: readonly string[], region: { start: number; end: number } | null): string {
+    const { strings, waiting, referencePath, comparePath, baseAlone } = frame;
     // While computing, the plots say so (with the files in): the headline waits for the levels.
     let text = waiting ? ''
+        // The base alone: its legend has no other recording to give a role to, the list has (#1522).
+        : baseAlone && !comparePath ? strings.stageChooseInList
         : referencePath ? strings.stageVsBase.replace('{file}', () => { const base = frame.named(referencePath, 0); return base.offset ? `${base.label} (${base.offset.text})` : base.label; })
         // No compare role yet: the lines are there, but nothing to measure against a base; the legend's chips set one.
         : comparePath ? '' : strings.stageChooseRoles;

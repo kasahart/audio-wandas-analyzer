@@ -154,6 +154,25 @@ test('a condition pressed is the compared one in place of the last, ＋ adds, ×
     await expect.poll(async () => (await slots(page))[3], { message: 'Rule: recordings and conditions are compared side by side.' }).toMatch(/planA_1\.wav$/);
 });
 
+test('with a condition the base and what was compared taken off, the comparison names the list, where a press compares another (#1522)', async ({ page }) => {
+    await open(page);
+    const stop = await bridgeComparison(page, backend!, recipe);
+    try {
+        await setCondition(page, 'entry-base', 'group:orig');
+        await conditions(page).nth(1).locator('.entry-nm').click();
+        await showView(page, 'compare');
+        await compared(page);
+        const headline = page.locator('[data-stage-headline]'), rule = 'Rule: a hint names a control that leads on. Fix: baseAlone in src/webview/runtime/compare/trackStageMode.ts';
+        await conditions(page).nth(1).locator('[data-action="entry-row-track"]').click();
+        await expect.poll(() => slots(page)).toEqual([null, null, null, null]);
+        await expect(headline, rule).toHaveText(STR.stageChooseInList);
+        await conditions(page).nth(1).locator('.entry-nm').click();
+        await expect.poll(() => slots(page), { message: rule }).toEqual([null, plan('planA'), null, null]);
+        await compared(page);
+        await expect(headline, rule).not.toHaveText(STR.stageChooseInList);
+    } finally { await stop(); }
+});
+
 test('two conditions are drawn as their means: half the amplitude in every recording is 6.02 dB lower, a quarter 12.04; the report names each recording under its condition', async ({ page }) => {
     test.setTimeout(180_000);
     await open(page);

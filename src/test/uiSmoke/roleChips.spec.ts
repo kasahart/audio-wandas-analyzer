@@ -185,6 +185,37 @@ for (const [at, name] of ['first', 'second'].entries()) test(`with the ${name} r
     await expect(page.locator('[data-stage-headline]')).not.toHaveText(STR.stageChooseRoles);
 });
 
+for (const width of [1400, 390]) test(`with the base alone on show (${width} wide), the comparison names the list, where a press compares a recording (#1522)`, async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await page.setViewportSize({ width, height: 900 });
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8'));
+    await openEntry(page, scanned!, { recipe, docked: true });
+    const rows = page.locator('[data-entry-rows] tr.entry-row');
+    const [base, other] = [await rows.nth(0).getAttribute('data-file-path'), await rows.nth(2).getAttribute('data-file-path')] as string[];
+    await setCondition(page, 'entry-base', `row:${await rows.nth(0).getAttribute('data-key')}`);
+    const read = (...filePaths: string[]): Promise<void> => page.evaluate(filePaths => { window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: filePaths.map(filePath => ({
+        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
+        channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5], max: [0.5], minT: [0.1], maxT: [0.4], absolutePeak: 0.5 } }],
+    })) } })); }, filePaths);
+    await read(base);
+    await showView(page, 'compare');
+    const scan = async (): Promise<Posted | undefined> => (await posted(page)).filter(message => message.type === 'compare-scan' && message.requestId.startsWith('track-stage')).at(-1);
+    await expect.poll(async () => (await scan())?.filePaths).toEqual([base]);
+    await page.evaluate(({ requestId, file }) => {
+        window.postMessage({ type: 'compare-scan-result', requestId, filePath: file.filePath, result: { ...file.result, stage: { frame: 'SpectralFrame', kind: 'line', x: 'frequency', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50] } } }, '*');
+        window.postMessage({ type: 'compare-scan-done', requestId }, '*');
+    }, { requestId: (await scan())!.requestId, file: scanned!.find(file => file.filePath === base)! });
+    const rule = 'Rule: a hint names a control that leads on. Fix: stageModeHeadline() in src/webview/runtime/compare/trackStagePainter.ts';
+    await expect(page.locator('[data-stage-headline]'), rule).toHaveText(STR.stageChooseInList);
+    if (width < 1200) await page.locator('#selection-list-button').click();
+    await rows.nth(2).locator('.entry-name').click();
+    await expect(slotText(page, 1), rule).toHaveAttribute('data-file-path', other);
+    await read(base, other);
+    await expect(page.locator('.track-stage'), rule).toHaveAttribute('data-compared', '1');
+    await expect(page.locator('[data-stage-headline]')).not.toHaveText(STR.stageChooseInList);
+    await expect(slotText(page, 0)).toHaveAttribute('data-file-path', base);
+});
+
 test('with several recordings ticked as the base, the comparison opens on another compared with them, and they stay the base (#1511)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const [first, second] = await twoTracks(page);

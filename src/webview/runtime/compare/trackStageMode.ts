@@ -1076,7 +1076,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         eventsOut = new Set(eventKeys);
         sayEventsBack(eventKeys.filter(key => leftOutElsewhere(recipe.recipe, key)));
         const bypassed = steps.filter(step => step.bypassed).map(step => stepChipLabel(step, strings, comparison.region()));
-        headline(stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, named }, bypassed, region));
+        headline(stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, baseAlone: lines.every(line => line.key === comparison.slots()[0]), named }, bypassed, region));
         root.dataset.compared = comparePath ? String(role(comparePath) ?? '') : '';
         root.dataset.base = comparison.groupBase() || !comparison.slots()[0] ? 'group' : 'file';
         const aggregate = each ? strings.stageBaseEach : spread?.bandOf ? (spread.bandOf === 'interval' ? strings.stageBaseAggregateInterval : strings.stageBaseAggregateBand) : strings.stageBaseAggregate;
