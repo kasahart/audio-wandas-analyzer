@@ -794,6 +794,7 @@ test('a step pressed for as long as a hold and then dragged moves: the bar stays
     const bar = page.locator('.track-stage-bar'), stage = page.locator('.track-stage');
     const moving = bar.locator('.step-chip[data-step-id="node-2"]'), filter = bar.locator('.step-chip', { hasText: 'HPF' });
     await expect(page.locator('.stage-conclusion')).toBeVisible();
+    await settled(page);
     const from = (await moving.boundingBox())!, to = (await filter.boundingBox())!;
     // (Where the step stands in every frame: the line above it goes only until the picture without the step is in, however soon that is.)
     await moving.evaluate(chip => {
@@ -842,6 +843,8 @@ test('a step let go beside a chip, where the mark stands in the gap before it, i
     const stop = await openComparison(page);
     const bar = page.locator('.track-stage-bar');
     const chips = (): Promise<Array<string | null>> => bar.locator('.step-chip:not([data-step-input])').evaluateAll(items => items.map(item => item.getAttribute('data-step-id')));
+    // (The answers that come in draw the steps anew: measured while they do, a step has no box.)
+    await settled(page);
     const order = await chips();
     const moving = (await bar.locator('[data-step-id="node-2"]').first().boundingBox())!, filter = (await bar.locator('.step-chip', { hasText: 'HPF' }).boundingBox())!;
     await page.mouse.move(moving.x + 12, moving.y + moving.height / 2);
