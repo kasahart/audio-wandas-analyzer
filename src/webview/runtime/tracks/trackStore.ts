@@ -7,6 +7,7 @@ import type {
     TrackId,
     TrackRuntimeState,
 } from '../common/types';
+import { placeAfter } from '../../../shared/utils/directorySelection';
 import { HostRequests } from '../common/hostRequests';
 import { OWN_COLORS } from '../../../shared/gui/roleColors';
 
@@ -44,6 +45,8 @@ export interface ReconcileResult {
 export class TrackStore {
     private readonly records = new Map<TrackId, KeptRecord>();
     private readonly locallyRemovedIds = new Map<TrackId, string>();
+    /** Files whose tracks come back: the files each stands behind (returnsAfter). */
+    private readonly returning = new Map<string, readonly string[]>();
     private protocolOrder: TrackId[] = [];
     private nextTrackId = 1;
     displayOrder: TrackId[] = [];
@@ -153,6 +156,11 @@ export class TrackStore {
         });
     }
 
+    /** The track of `filePath`, once it is made, stands behind those of `after`, not last; null: last, as any other. */
+    returnsAfter(filePath: string, after: readonly string[] | null): void {
+        if (after) this.returning.set(filePath, after); else this.returning.delete(filePath);
+    }
+
     reorder(fromId: TrackId, toId: TrackId): boolean {
         const fromPosition = this.displayOrder.indexOf(fromId);
         const toPosition = this.displayOrder.indexOf(toId);
@@ -246,7 +254,13 @@ export class TrackStore {
         added.forEach((id) => this.assignOwnColor(this.require(id)));
         this.protocolOrder = nextProtocolOrder;
         const retainedDisplay = previousDisplayOrder.filter((id) => retained.has(id));
-        this.displayOrder = retainedDisplay.concat(added);
+        this.displayOrder = retainedDisplay;
+        for (const id of added) {
+            const { filePath } = this.require(id).result, after = this.returning.get(filePath);
+            const place = after ? placeAfter(this.displayOrder.map(shown => this.require(shown).result.filePath), after) : this.displayOrder.length;
+            this.displayOrder.splice(place, 0, id);
+            this.returning.delete(filePath);
+        }
         const protocolOrderChanged = previousProtocolOrder.length !== nextProtocolOrder.length
             || previousProtocolOrder.some((id, index) => id !== nextProtocolOrder[index])
             || nextProtocolOrder.some((id, index) => previousProtocolIndices.get(id) !== index);

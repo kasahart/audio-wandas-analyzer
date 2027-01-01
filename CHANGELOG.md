@@ -2,6 +2,13 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**Fixed**
+
+- **Two recordings given their roles by keys stand in Tracks in the order of the roles.** With `1`, `↓`, a short rest and `2`, the first recording's row came back below the second's, and its time offset was 0 again. A recording that comes back to the comparison, also by **↶**, by **Undo** of an exclusion or by a double click on a plot, now stands where it did, at its offset. Roles and values were right, but for that offset (#1503).
+- Table: **＋**, a name or a role pressed while the list still scrolls, or while rows come in above it, is no longer lost (#1483).
+
 ## 0.7.0
 
 **New**

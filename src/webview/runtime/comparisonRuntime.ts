@@ -723,6 +723,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         },
         setShown: (filePath, shown) => trackActions.setShown([filePath], shown),
         setShownMany: (filePaths, shown) => trackActions.setShown(filePaths, shown),
+        tracksStand: trackActions.stand, puttingBack: (stood, run) => keptComparisons.puttingBack(stood, run),
         play: pressedPlay.listed,
         playing: sounds.soundingFile,
         findingsOf: filePath => findings.badges(filePath),

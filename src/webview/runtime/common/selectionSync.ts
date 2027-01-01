@@ -56,7 +56,7 @@ export class SelectionSync {
     get listsNothing(): boolean { return !this.listing.length; }
 
     has(filePath: string): boolean { return this.selection.has(filePath); }
-    add(filePath: string): void { this.selection.add(filePath); }
+    add(filePath: string, after?: readonly string[]): void { this.selection.add(filePath, after); }
     remove(filePath: string): void { this.selection.remove(filePath); }
     clear(): void { this.selection.clear(); }
 

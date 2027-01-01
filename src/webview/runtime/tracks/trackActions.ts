@@ -4,7 +4,7 @@
  */
 import type { UiStrings } from '../../../shared/i18n/strings';
 import type { SelectionSync } from '../common/selectionSync';
-import type { TrackId } from '../common/types';
+import type { TrackId, TracksStand } from '../common/types';
 import type { createTrackLookup } from './trackLookup';
 import type { TrackRecord, TrackStore } from './trackStore';
 
@@ -13,7 +13,7 @@ export interface TrackActionsDeps {
     strings: Pick<UiStrings, 'announceTrackRemoved' | 'trackFirst' | 'trackLast'>;
     store: TrackStore;
     tracks: Pick<ReturnType<typeof createTrackLookup>, 'ofFile' | 'indexOf' | 'runtimeAt'>;
-    selection: Pick<SelectionSync, 'has' | 'add' | 'remove' | 'clear'>;
+    selection: Pick<SelectionSync, 'has' | 'add' | 'remove' | 'clear' | 'paths'>;
     /** The host is asked for the files chosen now (`none`: they were all taken off). */
     ask(none?: boolean): void;
     /** How many of the files listed are chosen is shown again. */
@@ -40,6 +40,8 @@ export interface TrackActionsDeps {
 
 export function createTrackActions(deps: TrackActionsDeps) {
     const { document, strings, store, tracks, selection } = deps;
+    /** The files as they stood, while some that were taken off are put back. */
+    let stood: readonly string[] | null = null;
     /** Tracks are analysed (waveform, spectrogram) for the files compared from the entry table, or the old screen's. */
     function select(filePaths: readonly string[], replace = false): void {
         if (replace) selection.clear();
@@ -47,7 +49,9 @@ export function createTrackActions(deps: TrackActionsDeps) {
         if (!wanted.length && !replace) return;
         for (const filePath of wanted) {
             store.allowExplicitSelection(filePath);
-            selection.add(filePath);
+            const place = stood?.indexOf(filePath) ?? -1, after = stood && place >= 0 ? stood.slice(0, place) : undefined;
+            selection.add(filePath, after);
+            store.returnsAfter(filePath, after ?? null);
         }
         deps.count();
         deps.ask();
@@ -72,6 +76,20 @@ export function createTrackActions(deps: TrackActionsDeps) {
     }
     return {
         select, reorder, setOffset,
+        stand(this: void): TracksStand {
+            const records = store.displayOrder.map(id => store.require(id)).filter(record => selection.has(record.result.filePath));
+            return {
+                files: [...new Set([...records.map(record => record.result.filePath), ...selection.paths])],
+                offsets: records.map(record => [record.result.filePath, record.runtime.offsetSeconds] as const),
+            };
+        },
+        /** `run` puts back files taken off: each track comes back to its place among `files`, not last. Returns the files that came back. */
+        puttingBack(this: void, files: readonly string[], run: () => void): string[] {
+            const before = new Set(selection.paths), outer = stood;
+            stood = files;
+            try { run(); } finally { stood = outer; }
+            return selection.paths.filter(filePath => !before.has(filePath) && files.includes(filePath));
+        },
         /** Shows files as tracks (each analysed if it is not yet), or takes them off the track view: one request for all of them. */
         setShown(this: void, filePaths: readonly string[], shown: boolean): void {
             if (shown) {

@@ -1,13 +1,17 @@
 import type { DirectoryTreeNode } from '../analysis/analysisTypes';
 
+/** The place in `paths` behind the last of `after`; 0 where none of them is there. */
+export const placeAfter = (paths: readonly string[], after: readonly string[]): number => paths.reduce((place, path, at) => (after.includes(path) ? at + 1 : place), 0);
+
 export class OrderedSelection {
     readonly paths: string[] = [];
     private readonly members = new Set<string>();
 
     has(path: string): boolean { return this.members.has(path); }
-    add(path: string): void {
+    /** Adds `path` at the end, or, with `after`, behind the last of those that is there (first, where none is). */
+    add(path: string, after?: readonly string[]): void {
         if (this.members.has(path)) return;
-        this.paths.push(path); this.members.add(path);
+        this.paths.splice(after ? placeAfter(this.paths, after) : this.paths.length, 0, path); this.members.add(path);
     }
     remove(path: string): void {
         const index = this.paths.indexOf(path);
