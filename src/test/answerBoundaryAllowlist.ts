@@ -95,6 +95,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/steps/stepHistory.ts#future': notAnswer('the step bar\'s redo history (kept back for an edit taken back, retract)'),
     'src/webview/runtime/tracks/trackStore.ts#records': inLayer('the tracks open: each track\'s analysis and cursor spectra are in its answer slots'),
     'src/webview/runtime/tracks/trackStore.ts#locallyRemovedIds': notAnswer('tracks the user removed, until the host confirms'),
+    'src/webview/runtime/tracks/trackStore.ts#returning': notAnswer('the files each track that comes back stands behind'),
     'src/webview/runtime/tracks/trackStore.ts#protocolOrder': notAnswer('the tracks\' order on the protocol'),
     'src/webview/runtime/tracks/trackStore.ts#displayOrder': notAnswer('the tracks\' order on screen'),
     'src/webview/runtime/compare/trackStageMode.ts#eventsOut': notAnswer('what the events left out of the comparison on show are kept by (eventsKey), made anew by each paint for the report'),

@@ -174,3 +174,5 @@ export interface TestAction {
     payload?: Record<string, unknown>;
 }
 
+/** How the tracks stand: their files in the order of the rows, those still being read last, and each one's time offset (s). */
+export interface TracksStand { readonly files: readonly string[]; readonly offsets: ReadonlyArray<readonly [string, number]> }

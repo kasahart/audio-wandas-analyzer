@@ -21,7 +21,7 @@ function mount() {
     const calls: string[] = [];
     const say = (what: string) => () => { calls.push(what); };
     const results = createHostResults({
-        strings: STR, store: { allowExplicitSelection: path => { calls.push('allow ' + path); }, applyAnalysisUpdate: given => { calls.push('store'); return { results: given, protocolOrderChanged: given.length > 1 } as never; } },
+        strings: STR, store: { allowExplicitSelection: path => { calls.push('allow ' + path); }, noneReturns: () => undefined, applyAnalysisUpdate: given => { calls.push('store'); return { results: given, protocolOrderChanged: given.length > 1 } as never; } },
         selection: { noteAnswer: () => undefined, adoptHostSelection: paths => paths.filter(path => path === '/new.wav'), showListing: (label, paths, folder) => { calls.push(`list ${label} ${paths.length} ${folder}`); } },
         sources: { shown: say('seen'), countListed: say('count'), listed: say('listed'), offer: say('offer') },
         busy: (on, text) => { calls.push(`busy ${on} ${text ?? ''}`.trim()); }, forgetChoices: say('forget choices'), forgetAnswers: say('forget answers'),
