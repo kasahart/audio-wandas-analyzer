@@ -408,3 +408,16 @@ test('another list of recordings forgets no answer of one whose analysis is the 
     rows.show([{ ...kept, analysed: 2 }]);
     assert.equal(posted.at(-1)?.filePath, '/a.wav', 'analysed anew, it is asked again');
 });
+
+test('a recording named otherwise, once another of its name is listed, is so named to a screen reader too, and is not asked again', () => {
+    const { rows, posted, drawn, page } = rowsOn();
+    const labels = (): Array<string | null> => Array.from(page.document.querySelectorAll('canvas'), canvas => canvas.getAttribute('aria-label')).filter(label => label !== null);
+    rows.show([TRACK]);
+    rows.handle({ type: 'track-answers-result', requestId: posted[0].requestId, ...reply('img') });
+    assert.equal(drawn().length, 2);
+    assert.deepEqual(labels(), [TRACK.label(0), TRACK.label(1)]);
+    const renamed = (channel: number): string => `x / ${TRACK.label(channel)}`;
+    rows.show([{ ...TRACK, label: renamed }]);
+    assert.deepEqual(labels(), [renamed(0), renamed(1)]);
+    assert.equal(posted.length, 1);
+});

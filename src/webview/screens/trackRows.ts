@@ -361,7 +361,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
     const figureFor = (track: TrackRowsTrack, channel: number, host: HTMLElement): TrackRowFigureScreen => {
         const key = rowKey(track.id, channel);
         const had = figures.get(key);
-        if (had && had.host === host) { had.track = track; return had.screen; }
+        if (had && had.host === host) { had.track = track; had.screen.relabel(track.label(channel)); return had.screen; }
         had?.screen.hide();
         // The callbacks read the row as it is now (its window, its index): the entry is replaced on every showing.
         const now = (): TrackRowsTrack => figures.get(key)?.track ?? track;

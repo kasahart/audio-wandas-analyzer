@@ -92,6 +92,8 @@ export interface TrackRowFigureScreen {
     /** Takes the Figure away: it is disposed and its holdings released. */
     hide(): void;
     shown(): boolean;
+    /** The plot's name for a screen reader: the recording is named otherwise once another of its name is listed. */
+    relabel(label: string): void;
     /** Marks the time another row reads, or takes the mark away. */
     follow(seconds: number | null): void;
     /** Shows the last picture over this time across without asking for one (Figure.slide); null ends it. */
@@ -135,9 +137,10 @@ export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureSc
         return { width: Math.max(1, deps.host.clientWidth || 600), height: Math.max(1, set, deps.host.clientHeight || set || 160) };
     };
 
+    let { label } = deps;
     const make = (): Figure => {
         const made = createFigure({
-            document: deps.document, host: deps.host, requests: deps.answers.figure(deps.place), words: deps.words, label: deps.label, size: sizeOf(), fill: true,
+            document: deps.document, host: deps.host, requests: deps.answers.figure(deps.place), words: deps.words, label, size: sizeOf(), fill: true,
             margin: { left: deps.margin.left, right: deps.margin.right, top: 0, bottom: deps.timeAxis ? TRACK_ROW_TIME_AXIS_PX : 0 }, acrossAxis: deps.timeAxis === true, pressFocuses: true, leaveForgets: true,
             laneGap: deps.laneGap, laneHeights: deps.laneHeights, keepsEmptyLanes: true, keepWhileWaiting: true, waitingWords: true, ahead: ROW_AHEAD, lineUnder: true,
             ...(deps.readout ? { readout: deps.readout } : {}),
@@ -200,6 +203,11 @@ export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureSc
         },
         hide: leave,
         shown: () => figure !== null,
+        relabel(next) {
+            if (next === label) return;
+            label = next;
+            figure?.canvas.setAttribute('aria-label', next);
+        },
         follow(seconds) {
             followed = seconds;
             figure?.follow(seconds);
