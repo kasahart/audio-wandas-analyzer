@@ -87,12 +87,15 @@ test('a gated base group\'s button says how many recordings and about how long',
 });
 
 test('the headline names no difference (the row holds the pointer\'s readout): the steps bypassed and the region; nothing while computing', () => {
-    const frame = { strings, waiting: false, referencePath: null as string | null, comparePath: 'one.wav' as string | null, named };
+    const frame = { strings, waiting: false, referencePath: null as string | null, comparePath: 'one.wav' as string | null, baseAlone: false, named };
     const text = stageModeHeadline(frame, ['HPF 20 Hz'], { start: 0.5, end: 1 });
     assert.equal(text, `${strings.stepBypassing.replace('{ops}', 'HPF 20 Hz')} · ${strings.stepRegion} 0.50–1.00 s`.replace(/^\s*(·\s*)?/, ''));
     assert.equal(stageModeHeadline(frame, [], null), '');
     assert.equal(stageModeHeadline({ ...frame, waiting: true }, ['x'], null), '');
     assert.equal(stageModeHeadline({ ...frame, comparePath: null }, [], null), strings.stageChooseRoles);
+    // With the base alone on show the legend offers no other recording: the list does.
+    assert.equal(stageModeHeadline({ ...frame, comparePath: null, baseAlone: true }, [], null), strings.stageChooseInList);
+    assert.equal(stageModeHeadline({ ...frame, comparePath: null, baseAlone: true, referencePath: 'base.wav' }, [], null), strings.stageChooseInList);
     assert.equal(stageModeHeadline({ ...frame, referencePath: 'base.wav' }, [], null), strings.stageVsBase.replace('{file}', '0 · base.wav'));
     assert.equal(stageModeHeadline(frame, [], { start: 0.5, end: 1 }), `${strings.stepRegion} 0.50–1.00 s`);
     assert.equal(stageModeHeadline(frame, ['HPF 20 Hz'], null), strings.stepBypassing.replace('{ops}', 'HPF 20 Hz').trim());
@@ -139,7 +142,7 @@ test('a recording with a time offset says so beside its name, a group how many o
     assert.match(html, /<\/span> <span class="compare-offset" title="why" data-hint="why">−0\.100 s<\/span>/u, 'after its name, with its hint');
     assert.doesNotMatch(legendHtml(overlayLegendItems({ comparePath: 'one.wav', referencePath: null, role, named, strings }, [], base), strings), /compare-offset/u);
     // Measured against the base slot's recording, which has no line of its own: the note over the plots says its offset.
-    const frame = { strings, waiting: false, referencePath: 'one.wav', comparePath: 'two.wav', named: moved };
+    const frame = { strings, waiting: false, referencePath: 'one.wav', comparePath: 'two.wav', baseAlone: false, named: moved };
     assert.equal(stageModeHeadline(frame, [], null), strings.stageVsBase.replace('{file}', '0 · one.wav (−0.100 s)'));
     assert.deepEqual([-0.1, 0.05, 0.0125].map(offsetText), ['−0.100 s', '+0.050 s', '+0.012500 s']);
 });

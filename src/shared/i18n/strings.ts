@@ -159,6 +159,8 @@ export interface UiStrings {
     /** The comparison legend's chip of a recording without a role: it offers to choose one. */
     roleChoose: string;
     stageChooseRoles: string;
+    /** The same with the base alone on show: the legend has no other recording to give a role to. */
+    stageChooseInList: string;
     btnAnalysisSettings: string;
     btnSpectrogramSettingsTitle: string;
     btnSpectrumSettingsTitle: string;
@@ -1787,6 +1789,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         roleNone: 'None',
         roleChoose: 'Role',
         stageChooseRoles: 'Choose recordings to compare: Role in the legend',
+        stageChooseInList: 'Press a recording in the list to compare it',
         btnAnalysisSettings: 'Analysis',
         btnSpectrogramSettingsTitle: 'Analysis settings: the frequency analysis of the spectrograms and the cursor spectrum',
         btnSpectrumSettingsTitle: 'Analysis settings: the frequency analysis of the spectrograms and the cursor spectrum',
@@ -3259,6 +3262,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         roleNone: 'なし',
         roleChoose: '役割',
         stageChooseRoles: '比べる録音を選ぶ：凡例の「役割」で',
+        stageChooseInList: '一覧で比べる録音を押す',
         btnAnalysisSettings: '解析の設定',
         btnSpectrogramSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
         btnSpectrumSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
