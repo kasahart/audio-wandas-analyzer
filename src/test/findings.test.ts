@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { findingsFile } from '../extension/findingsFile';
-import { FINDINGS_NAME, notOvertaken, readFindings, withVerdicts } from '../shared/findings/findings';
-import { createVerdictWriter, openFindings, type FindingVerdictMessage } from '../shared/findings/findingsMessages';
+import { FINDINGS_NAME, notOvertaken, readFindings, withNote, withVerdicts, type FindingNote } from '../shared/findings/findings';
+import { createVerdictWriter, openFindings, type FindingNoteMessage, type FindingVerdictMessage } from '../shared/findings/findingsMessages';
 import { getStrings } from '../shared/i18n/strings';
+import { openedRecipe } from '../shared/recipe/recipeOpen';
+import type { RecipeDocument } from '../shared/recipe/recipeSelection';
+import { recipeChain, recipeUpTo } from '../shared/recipe/recipeSteps';
+import { reportRecipe } from '../shared/recipe/regionRecipe';
 import { parsePanelMessage } from '../shared/protocol/panelMessages';
 import { isHostInboundMessage } from '../webview/runtime/common/hostMessaging';
+import { authorWords } from '../shared/findings/findingWords';
 import { valueWords } from '../webview/runtime/findings/findingsPanel';
 import { createKeptFindings } from '../webview/runtime/web/keptFindings';
 import { markOnLane } from '../webview/screens/markedPlace';
@@ -21,7 +27,7 @@ const given = (more: Partial<FindingVerdictMessage['given']> = {}): FindingVerdi
 test('a finding names its two recordings below the folder, its place as a band, and what else it says is optional', () => {
     const read = readOne({}) as { band: [number, number] };
     assert.ok(Math.abs(read.band[0] - 3118.1) < 0.1 && Math.abs(read.band[1] - 3928.6) < 0.1, `a third of an octave about the frequency: ${read.band.join('–')}`);
-    assert.deepEqual({ ...read, band: null }, { id: 'a', text: one.text, recording: 'day2/fan-09.wav', base: 'fan-01.wav', band: null, differenceDb: 25.8, recipe: null, recordingContent: null, baseContent: null, verdict: null, reason: '' });
+    assert.deepEqual({ ...read, band: null }, { id: 'a', text: one.text, recording: 'day2/fan-09.wav', base: 'fan-01.wav', band: null, differenceDb: 25.8, recipe: null, recordingContent: null, baseContent: null, verdict: null, reason: '', author: null, writtenAt: null });
     assert.deepEqual((readOne({ bandHz: [0, 200] }) as { band: unknown }).band, [0, 200]);
     assert.equal((readOne({ frequencyHz: undefined }) as { band: unknown }).band, null);
     assert.equal((readOne({ recording: 'day2\\fan-09.wav' }) as { recording: string }).recording, 'day2/fan-09.wav');
@@ -101,10 +107,92 @@ test('the browser: verdicts are kept by the folder, come back with the file, and
     assert.deepEqual(await verdictOf(), ['rejected', 'later']);
 });
 
+const noteOf = (more: Partial<FindingNote> = {}): FindingNote => ({ id: 'n', text: 'the whine is gone', was: null, author: 'Aoi', recording: 'fan-09.wav', base: 'fan-01.wav', recipe: null, recordingContent: 'sha256:9', baseContent: null, ...more });
+const itemsIn = (file: string | null): Array<Record<string, unknown>> => (JSON.parse(file ?? '{"findings":[]}') as { findings: Array<Record<string, unknown>> }).findings;
+const DAY = '2026-12-30T07:00:00.000Z', LATER = '2026-12-31T07:00:00.000Z';
+
+test('a finding says who wrote it where its file does, and a person or a program is told apart (#1531)', () => {
+    const authorOf = (more: Record<string, unknown>): unknown => (readOne(more) as { author: unknown }).author;
+    assert.deepEqual([authorOf({ author: 'Claude', authorKind: 'program' }), authorOf({ authorKind: 'person' }), authorOf({ author: 'Aoi', authorKind: 'robot' }), authorOf({ author: 3 })],
+        [{ name: 'Claude', kind: 'program' }, { name: '', kind: 'person' }, { name: 'Aoi', kind: null }, null]);
+    assert.deepEqual([(readOne({ writtenAt: DAY }) as { writtenAt: unknown }).writtenAt, (readOne({ writtenAt: 'soon' }) as { writtenAt: unknown }).writtenAt], [DAY, null]);
+    const strings = getStrings('en');
+    assert.deepEqual([{ name: 'Claude', kind: 'program' as const }, { name: '', kind: 'person' as const }, null].map(author => authorWords(strings, author)), ['Written by Claude (a program)', 'Written by no name given', '']);
+});
+
+test('a person\'s finding is added, changed and taken away with its author; a program\'s words are no one\'s to change (#1531)', () => {
+    const first = withNote(null, noteOf(), DAY);
+    assert.deepEqual(itemsIn(first), [{ id: 'n', text: 'the whine is gone', recording: 'fan-09.wav', base: 'fan-01.wav', author: 'Aoi', authorKind: 'person', writtenAt: DAY, recordingContentId: 'sha256:9' }], 'the first one makes the file');
+    assert.ok('findings' in readFindings(first!));
+    const theirs = { ...one, author: 'Claude', authorKind: 'program' }, file = withNote(fileOf([theirs], { by: 'a script' }), noteOf(), DAY)!;
+    assert.deepEqual([(JSON.parse(file) as { by: string }).by, itemsIn(file)[0]], ['a script', theirs], 'the rest of the file stays');
+    const judged = withVerdicts(file, [{ id: 'n', text: 'the whine is gone', verdict: 'accepted', reason: '', at: DAY }])!;
+    const changed = withNote(judged, noteOf({ text: 'less whine', was: 'the whine is gone', author: '' }), LATER)!;
+    assert.deepEqual(itemsIn(changed)[1], { id: 'n', text: 'less whine', recording: 'fan-09.wav', base: 'fan-01.wav', authorKind: 'person', writtenAt: LATER, recordingContentId: 'sha256:9' }, 'a verdict was on the words before');
+    assert.deepEqual(itemsIn(withNote(changed, noteOf({ text: null, was: 'less whine' }), LATER)), [theirs]);
+    assert.equal(withNote(file, noteOf({ id: 'a', text: 'mine', was: one.text }), DAY), null, 'a program\'s');
+    assert.equal(withNote(file, noteOf({ text: 'x', was: 'other words' }), DAY), null, 'changed meanwhile');
+    assert.equal(withNote(null, noteOf({ was: 'the whine is gone' }), DAY), null, 'a file taken away is not made again');
+    assert.equal(withNote('{', noteOf(), DAY), null, 'a file that cannot be read is not written over');
+    assert.equal(withNote(fileOf(Array.from({ length: 500 }, (_, id) => ({ ...one, id: String(id) }))), noteOf(), DAY), null, 'more than is read');
+});
+
+test('VS Code: the first finding written makes the folder\'s file, and none is written where no folder is open (#1531)', async () => {
+    const folder = await mkdtemp(path.join(tmpdir(), 'awa-notes-'));
+    try {
+        const write = createVerdictWriter(findingsFile(() => folder), () => 'gone', () => DAY);
+        const ask = (rootPath: string): FindingNoteMessage => ({ type: 'finding-note', requestId: '1', rootPath, folder: rootPath, note: noteOf() });
+        await write(ask(folder));
+        assert.deepEqual(itemsIn(await readFile(path.join(folder, FINDINGS_NAME), 'utf8')).map(item => item['author']), ['Aoi']);
+        await assert.rejects(write(ask('')));
+        assert.deepEqual(await readdir(folder), [FINDINGS_NAME]);
+    } finally { await rm(folder, { recursive: true, force: true }); }
+});
+
+test('the browser: findings written are kept by the folder, with or without a file of its own, and give way to a later word in it (#1531)', async () => {
+    const stored = new Map<string, unknown>(), store = { read: (key: string) => Promise.resolve(stored.get(key)), write: (key: string, value: unknown) => { stored.set(key, value); return Promise.resolve(); } };
+    const kept = createKeptFindings(store, 'changed'), folder = '/sources/rec', write = createVerdictWriter(kept.ports, () => 'gone', () => DAY);
+    const put = (more: Partial<FindingNote>): Promise<string> => write({ type: 'finding-note', requestId: '1', rootPath: folder, folder, note: noteOf(more) });
+    const now = async (): Promise<unknown[]> => itemsIn((await openFindings(kept.ports, folder)).file).map(item => [item['id'], item['text'], item['verdict'] ?? null]);
+    assert.equal((await openFindings(kept.ports, folder)).file, null);
+    await put({});
+    assert.deepEqual(await now(), [['n', 'the whine is gone', null]]);
+    // The folder gets a file of its own: both are there, and a verdict goes on either.
+    const own = { ...one, author: 'Ren', authorKind: 'person', writtenAt: DAY };
+    kept.opened(new File([fileOf([own])], FINDINGS_NAME), folder);
+    await write({ type: 'finding-verdict', requestId: '2', rootPath: folder, folder, given: given() });
+    assert.deepEqual(await now(), [['a', one.text, 'accepted'], ['n', 'the whine is gone', null]]);
+    await put({ id: 'a', text: 'higher at 3.4 kHz', was: one.text, author: '' });
+    assert.deepEqual(itemsIn((await openFindings(kept.ports, folder)).file).map(item => [item['author'], item['authorKind']])[0], [undefined, 'person'], 'an author taken off stays off when the folder is read again');
+    await put({ text: null, was: 'the whine is gone' });
+    assert.deepEqual(await now(), [['a', 'higher at 3.4 kHz', null]]);
+    await put({ id: 'a', text: null, was: 'higher at 3.4 kHz' });
+    assert.deepEqual(await now(), [], 'one of the file\'s own stays away');
+    kept.opened(new File([fileOf([{ ...own, text: 'again', writtenAt: '2100-01-01T00:00:00Z' }])], FINDINGS_NAME), folder);
+    assert.deepEqual(await now(), [['a', 'again', null]], 'the file\'s later word stands');
+    // A verdict the file itself has is of its words: not of those written over them.
+    kept.opened(new File([fileOf([{ ...own, verdict: 'rejected', judgedAt: DAY }])], FINDINGS_NAME), '/sources/judged');
+    await write({ type: 'finding-note', requestId: '3', rootPath: '/sources/judged', folder: '/sources/judged', note: noteOf({ id: 'a', text: 'higher at 3.3 kHz', was: one.text }) });
+    assert.deepEqual(itemsIn((await openFindings(kept.ports, '/sources/judged')).file).map(item => [item['text'], item['verdict'] ?? null]), [['higher at 3.3 kHz', null]]);
+});
+
+test('the steps kept with a finding end at the step on show, and open again on it with the region (#1531)', () => {
+    const recipe = JSON.parse(readFileSync(path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
+    const part = recipeUpTo(recipe, 'node-1');
+    assert.deepEqual([recipeChain(part).map(node => node.id), part.output], [['node-0', 'node-1'], 'node-1']);
+    assert.equal(recipeUpTo(recipe, 'gone'), recipe);
+    assert.deepEqual(recipeUpTo(recipe, 'node-2'), recipe);
+    const opened = openedRecipe(reportRecipe(part, { start: 1, end: 2 }));
+    assert.deepEqual('recipe' in opened && [opened.recipe.output, opened.range], ['node-1', { start: 1, end: 2 }]);
+});
+
 test('only whole messages cross', () => {
     const message = { type: 'finding-verdict', requestId: '1', rootPath: '/r', folder: '/r', given: given() };
     assert.deepEqual(parsePanelMessage(message), message);
     for (const wrong of [{ ...message, rootPath: 1 }, { ...message, folder: undefined }, { ...message, given: given({ verdict: 'yes' as never }) }, { ...message, given: given({ reason: 'x'.repeat(2001) }) }, { type: 'finding-verdict' }]) assert.equal(parsePanelMessage(wrong), undefined);
+    const note = { type: 'finding-note', requestId: '1', rootPath: '/r', folder: '/r', note: noteOf() };
+    assert.deepEqual(parsePanelMessage(note), note);
+    for (const wrong of [{ text: '' }, { text: 'x'.repeat(2001) }, { author: 'x'.repeat(81) }, { recording: '../x.wav' }, { base: '/x.wav' }, { recipe: [] as never }, { id: '' }]) assert.equal(parsePanelMessage({ ...note, note: noteOf(wrong) }), undefined, JSON.stringify(wrong).slice(0, 60));
     assert.ok(isHostInboundMessage({ type: 'findings', file: null, folder: '/r', verdictsGo: 'kept' }) && isHostInboundMessage({ type: 'finding-verdict-result', requestId: '1', error: 'no' }));
     assert.ok(!isHostInboundMessage({ type: 'findings', file: 3, folder: '/r', verdictsGo: 'kept' }) && !isHostInboundMessage({ type: 'findings', file: null, verdictsGo: 'kept' }) && !isHostInboundMessage({ type: 'finding-verdict-result', requestId: '1' }));
 });

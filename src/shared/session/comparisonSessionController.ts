@@ -274,6 +274,7 @@ export class ComparisonSessionController {
                     if (findings && scope.isCurrent()) await this.ports.publish(findings);
                     return;
                 }
+                case 'finding-note':
                 case 'finding-verdict': {
                     const { requestId } = message;
                     if (!this.writeVerdict) { this.ports.unsupported(message.type); return; }

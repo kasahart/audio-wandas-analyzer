@@ -9,7 +9,8 @@ import { recipeNodes, recipeSteps, withDefaults } from '../shared/recipe/recipeS
 
 import { getStrings } from '../shared/i18n/strings';
 import { excludedList, SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
-import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, reportRecipes, type ReportFile, type ReportInput } from '../webview/runtime/compare/compareReport';
+import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipes, type ReportFile, type ReportInput } from '../webview/runtime/compare/compareReport';
+import { reportRecipe } from '../shared/recipe/regionRecipe';
 import { COMPARE_MANIFEST_NAME, linesRead, localIsoTime, type ManifestInput } from '../webview/runtime/compare/compareManifest';
 import { reportCalibrated } from '../webview/runtime/compare/reportPage';
 import type { ReportRow } from '../webview/runtime/common/reportRow';
@@ -351,6 +352,11 @@ test('the first file to open is one page: Compare\'s own sentence, the figure in
     assert.doesNotMatch(page, /<script|https?:|\son\w+=/iu);
     const [none] = reportFiles(reportInput({ result: { said: [], of: '', steps: 'input', calibrated: null } }), strings).files;
     assert.match((none as { text: string }).text, /<h1>Compared recordings<\/h1>\n<h2>/u);
+    // What a person or a program wrote of it stands first, with who wrote it; the page writes none of its own (#1531).
+    const noted = (notes?: Array<{ text: string; by: string[] }>): string => (reportFiles(reportInput({ result, notes }), strings).files[0] as { text: string }).text;
+    assert.match(noted([{ text: 'the whine <is> gone', by: ['Written by Aoi', '2027-01-02'] }, { text: 'no words on who', by: [] }]),
+        /<h2>Findings<\/h2>\n<p class="note">the whine &lt;is&gt; gone<\/p>\n<p class="by">Written by Aoi · 2027-01-02<\/p>\n<p class="note">no words on who<\/p>\n<h2>Recordings/u);
+    assert.match(noted(), /<h2>Findings<\/h2>\n<p>None was written\.<\/p>/u);
     // Two conditions of one name (a CSV's column named as a folder's): both are there.
     const twins = reportFiles(reportInput({ columns: ['Folder 1', 'Folder 1'], result }), strings).files[0] as { text: string };
     assert.match(twins.text, /<th>Folder 1<\/th><th>Folder 1<\/th>/u);

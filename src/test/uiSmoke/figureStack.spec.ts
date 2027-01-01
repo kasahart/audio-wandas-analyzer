@@ -465,10 +465,12 @@ test('the two figures keep their room at every width: both in the first screen, 
         await page.setViewportSize(size);
         await settled(page);
         await page.locator('[data-action="stage-diff"]').hover();
+        const readAt = async (): Promise<number> => Math.round((await page.locator('[data-action="stage-delta-read"]').boundingBox())!.x), readBefore = await readAt();
         const before = await top(), rule = `Rule: reading the largest Δ moves no figure and cuts no value, at ${size.width} px (docs/design-spec.md, D03). Fix: .stage-conclusion-acts in compareStyles.ts`;
         const said = await readLargest(page);
         await expect(said, rule).toHaveText(/^差が最大の点：2\.\d+ kHz · 基準 −\d+\.\d dBFS · 比較 1 −\d+\.\d dBFS · 差 \+\d+\.\d dB$/u);
         expect(await said.evaluate(element => element.scrollWidth - element.clientWidth), rule).toBeLessThanOrEqual(0);
+        expect(await readAt(), `Rule: the button pressed stays where it is, at ${size.width} px (docs/design-spec.md, D03). Fix: the order of .stage-delta-listen in compareStyles.ts`).toBe(readBefore);
         for (const action of ['stage-delta-listen', 'stage-delta-listen-base', 'stage-conclusion-report']) await expect(page.locator(`[data-action="${action}"]`), rule).toBeInViewport({ ratio: 1 });
         // (A phone's width has one more line of words for it.)
         const line = size.width < 560 ? 14 : 0;

@@ -1,6 +1,6 @@
 /**
  * The first file to open of a comparison's folder: one page that says the result (Compare's own sentence, taken with the
- * picture on show), shows the figure, and says what it is of: the recordings and their base, the region, the steps, the
+ * picture on show), what a person or a program wrote of it, the figure, and what it is of: the recordings and their base, the region, the steps, the
  * calibration, the memos, and which files of the folder repeat the calculation (#1131). It stands alone (the figure is
  * in it), runs nothing and loads nothing. This module makes no number: every one is a word it is handed.
  */
@@ -15,7 +15,11 @@ import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 export type ReportPageStrings = Pick<UiStrings,
     | 'uiLocale' | 'entryColFile' | 'reportDefinitions' | 'entryBase' | 'dsSlotCompare' | 'reportMemo' | 'reportOffset' | 'stepRegion' | 'stepAll'
     | 'reportPage' | 'reportCsv' | 'reportPageNoResult' | 'reportPageRecordings' | 'reportPageOf' | 'reportPageSteps' | 'reportPageCalibration' | 'reportPageCalibrated' | 'stageConclusionUncalibrated'
-    | 'reportPageEnds' | 'reportPageExcluded' | 'reportPageFiles' | 'reportPageRecipe' | 'reportPageRecipeRun' | 'reportPageRecipeApp' | 'reportPageRecipeLacks' | 'reportPageFigure' | 'reportPageTable' | 'reportPageCsv' | 'reportPageDefinitions' | 'reportPageManifest' | 'reportPageRecompute' | 'reportPageRecomputeHow' | 'reportPageRecomputeFolder' | 'reportPageProgram' | 'reportPageCsvReader' | 'reportPageMade'>;
+    | 'reportPageEnds' | 'reportPageExcluded' | 'reportPageFiles' | 'reportPageRecipe' | 'reportPageRecipeRun' | 'reportPageRecipeApp' | 'reportPageRecipeLacks' | 'reportPageFigure' | 'reportPageTable' | 'reportPageCsv' | 'reportPageDefinitions' | 'reportPageManifest' | 'reportPageRecompute' | 'reportPageRecomputeHow' | 'reportPageRecomputeFolder' | 'reportPageProgram' | 'reportPageCsvReader' | 'reportPageMade'
+    | 'findings' | 'reportPageNoFindings'>;
+
+/** What a person or a program wrote of the comparison (#1531): its words, and who wrote it, when and the verdict given on it, in words. */
+export interface ReportNote { text: string; by: readonly string[] }
 
 /** What Compare says of the picture on show, in its own words, taken at the click. */
 export interface ReportResult {
@@ -61,6 +65,8 @@ export interface ReportPageInput {
     columns: readonly string[];
     /** The compared recordings by slot, each with its base in words. */
     recordings: ReadonlyArray<{ slot: number; /** The condition it is compared as one of. */ condition?: string; name: string; cells: readonly string[]; base: string; offsetS: number; memo: string }>;
+    /** The findings written of this comparison. */
+    notes: readonly ReportNote[];
     /** Whether any recording stands at a time offset. */
     offsets: boolean;
     /** The region's start and end (s), as the report's CSV writes them; null: the whole recordings. */
@@ -80,7 +86,7 @@ export interface ReportPageInput {
 
 const STYLE = 'body{margin:0 auto;padding:24px;max-width:960px;font:15px/1.6 system-ui,sans-serif;color:#1c2128;background:#fff}h1{font-size:24px;line-height:1.4;margin:0 0 4px}h1 b{font-weight:inherit;border-bottom:4px solid;box-shadow:0 1px 0 #59636e;-webkit-box-decoration-break:clone;box-decoration-break:clone}h2{font-size:16px;margin:24px 0 6px}p{margin:4px 0}'
     + 'img{display:block;width:100%;height:auto;margin:16px 0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d0d7de;padding:4px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f6f8fa;font-weight:600}'
-    + 'dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}pre{margin:4px 0;padding:8px 12px;background:#f6f8fa;border:1px solid #d0d7de;font:13px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.files td:first-child{white-space:nowrap}.warn{border-left:4px solid #bc4c00;padding-left:8px}footer{margin-top:24px;color:#59636e;font-size:13px}@media print{body{padding:0}h2,img,table,pre{break-inside:avoid}}';
+    + 'dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}.note{white-space:pre-wrap;overflow-wrap:anywhere}.by{color:#59636e;font-size:13px;margin-bottom:10px}pre{margin:4px 0;padding:8px 12px;background:#f6f8fa;border:1px solid #d0d7de;font:13px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.files td:first-child{white-space:nowrap}.warn{border-left:4px solid #bc4c00;padding-left:8px}footer{margin-top:24px;color:#59636e;font-size:13px}@media print{body{padding:0}h2,img,table,pre{break-inside:avoid}}';
 
 /** What one file of the folder is for. */
 function fileWords(name: string, { files, runSuffix, offsets, excluded }: ReportPageInput, strings: ReportPageStrings): string {
@@ -98,10 +104,11 @@ function fileWords(name: string, { files, runSuffix, offsets, excluded }: Report
     return name.startsWith(strings.reportCsv) ? strings.reportPageCsv : strings.reportPageTable;
 }
 
-/** The minute it was written, in the machine's own time, the same in every language. */
+const two = (value: number): string => String(value).padStart(2, '0');
+/** The day and the minute it was written, in the machine's own time, the same in every language. */
+export const dayText = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 function minuteText(at: Date): string {
-    const two = (value: number): string => String(value).padStart(2, '0');
-    return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}:${two(at.getMinutes())}`;
+    return `${dayText(at)} ${two(at.getHours())}:${two(at.getMinutes())}`;
 }
 
 export function reportPageHtml(input: ReportPageInput, strings: ReportPageStrings): string {
@@ -122,6 +129,7 @@ export function reportPageHtml(input: ReportPageInput, strings: ReportPageString
     return `<!DOCTYPE html>\n<html lang="${text(strings.uiLocale)}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">`
         + `<meta name="viewport" content="width=device-width, initial-scale=1"><title>${text(said)}</title><style>${STYLE}</style></head><body>\n`
         + `<h1>${heading}</h1>\n${result.of ? `<p${result.of.startsWith(strings.stageConclusionUncalibrated) ? ' class="warn"' : ''}>${text(result.of)}</p>\n` : ''}`
+        + `<h2>${text(strings.findings)}</h2>\n${input.notes.map(note => `<p class="note">${text(note.text)}</p>\n${note.by.length ? `<p class="by">${text(note.by.join(' · '))}</p>\n` : ''}`).join('') || `<p>${text(strings.reportPageNoFindings)}</p>\n`}`
         + (input.png ? `<img alt="${text(said)}" src="data:image/png;base64,${text(input.png)}">\n` : '')
         + `<h2>${text(strings.reportPageRecordings)}</h2>\n<table>${recordings}</table>\n`
         + `<h2>${text(strings.reportPageOf)}</h2>\n<dl>${facts.map(([name, words]) => `<dt>${text(name)}</dt><dd>${text(words)}</dd>`).join('')}</dl>\n`
