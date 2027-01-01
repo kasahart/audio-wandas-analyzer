@@ -11,7 +11,7 @@
  * The Figure lives while the overlay is shown: hidden, it is disposed (its holdings released, 第 6 節); shown again,
  * a new one is made.
  */
-import { baseDrawn, compareOverlay, DELTA_LANE, eventKey, eventLine, imageLaneLine, isBaseLine, OVERLAY_LANE, OVERLAY_LINE, OWN_LANE, withoutBaseMembers, type CompareOverlayInputs, type BandOf, type SpreadDrawn } from '../charts/compareOverlay';
+import { baseDrawn, compareOverlay, DELTA_LANE, lineOf, type LineOf, eventKey, eventLine, imageLaneLine, isBaseLine, OVERLAY_LANE, OVERLAY_LINE, OWN_LANE, withoutBaseMembers, type CompareOverlayInputs, type BandOf, type SpreadDrawn } from '../charts/compareOverlay';
 import { secondsText } from '../../shared/utils/numberText';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
@@ -156,6 +156,12 @@ export interface CompareOverlayDeps {
     letGo?(keys: readonly string[]): void;
 }
 
+/** The table of what is shown; `lines`: what each of its columns is of, in their order. */
+export type OverlayTable = FigureTable & { lines?: readonly LineOf[]; /** The point the headline named when it was asked. */ difference?: LargestDifference | null };
+
+/** The point a comparison's headline names: where (`at`, on the axis across), how much, and the range it is the largest in. */
+export interface LargestDifference extends LineOf { at: number; value: number; within: [number, number] | null }
+
 export interface CompareOverlayScreen {
     /** Shows the overlay of these recordings, at the comparison's range. */
     /** False: some answers are not in, and the picture (and its headline) stays that of the conditions before. */
@@ -176,7 +182,7 @@ export interface CompareOverlayScreen {
     /** What the Figure drew and reads now, for tests. */
     inspect(): FigureInspection | null;
     /** The CSV of what is shown: every answer of its lines, of the picture's data id (第 6 節). */
-    exportCsv(): Promise<FigureTable>;
+    exportCsv(): Promise<OverlayTable>;
     /**
      * The PNG of what is shown: the same spec and range drawn by a Figure of its own at a fixed size (its own Figure id,
      * released once drawn), of the same data id as the picture on screen; refused (`changed`) when it is another's.
@@ -236,6 +242,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     let recordings: OverlayRecordings = { others: [], base: [], compare: [], delta: false };
     /** The spec last shown, for an export of it. */
     let lastSpec: ReturnType<typeof compareOverlay> | null = null;
+    /** The headline's Δ as declared. */
+    let headlineSpec: ReturnType<typeof compareOverlay> | null = null;
     /** The PNG export on its way: settled (rejected) when a newer one takes its place or the screen is hidden. */
     const pngs = createFigurePngs({ document: deps.document, answers: deps.answers, place: deps.place });
 
@@ -383,6 +391,11 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         document: deps.document, ...(deps.place ? { place: deps.place } : {}), host: deps.headlineHost, answers: deps.answers, words: deps.words,
         deltaSlot: () => recordings.comparedSlot, changed: headed,
     });
+    /** The headline's Δ as numbers, and what it is the difference of. */
+    const largest = (): LargestDifference | null => {
+        const point = headline.said()?.point, line = headlineSpec?.lanes.flatMap(lane => lane.lines).find(item => item.id === point?.line);
+        return point && line ? { ...lineOf(line, point.used, pathFor), at: point.x, value: point.value, within: point.within } : null;
+    };
     const table = deps.tableView ? createConditionTable({ document: deps.document, ...(deps.place ? { place: deps.place } : {}), answers: deps.answers, words: deps.words, view: deps.tableView }) : null;
     /** What the table is of: the spec's sets, while a condition is compared with a base as lines over one another. */
     let tabled: { spec: FigureSpec; compare: readonly string[] } | null = null;
@@ -562,7 +575,8 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             deps.over?.paint();
             if (next.deltaSaid && base.length && compare.length) {
                 const named = new Set([...base, ...compare.slice(0, 1).flat()]);
-                headline.show(compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.spread ? { spread: next.spread } : {}), ...(next.bandOf ? { bandOf: next.bandOf } : {}), ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) }), viewNow());
+                headlineSpec = compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.spread ? { spread: next.spread } : {}), ...(next.bandOf ? { bandOf: next.bandOf } : {}), ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) });
+                headline.show(headlineSpec, viewNow());
             } else headline.hide();
             tabled = !each && base.length && next.compare.some(item => typeof item !== 'string') ? { spec: conditionTable({ base, compare, keys: [...keys.values()] }), compare: next.compare.map(lineName) } : null;
             coming = [...base, ...compare.slice(0, 1).flat()].some(key => keys.get(key)?.state === 'pending');
@@ -605,7 +619,14 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         headline: () => { const said = headline.said(); return said?.peak?.value === 0 ? { ...said, peak: null } : said; },
         baseDrawn: () => (lastSpec ? baseDrawn(lastSpec) : null),
         leftOut: () => (countsNow()?.shown.excluded ?? []).flatMap(item => { const path = pathFor(item.key); return path ? [{ path, reason: item.reason }] : []; }),
-        exportCsv: () => (figure ? figure.exportTable() : Promise.resolve({ status: 'none' as const })),
+        exportCsv: async () => {
+            if (!figure) return { status: 'none' as const };
+            // (Taken now, as the table's names are: the reply is of the lines declared when it was asked.)
+            const lines = new Map((lastSpec?.lanes ?? []).flatMap(lane => lane.lines.map(line => [line.id, line] as const))), rows = new Map(pathOfKey), difference = largest();
+            const table = await figure.exportTable();
+            if (table.status !== 'rows') return table;
+            return { ...table, difference, lines: table.columns.flatMap(column => { const line = lines.get(column.line); return line ? [lineOf(line, table.used.get(column.line) ?? [], key => rows.get(key))] : []; }) };
+        },
         exportPng(size, purpose = 'png', conditions = '') {
             const shown = figure?.inspect();
             if (!figure || !shown || shown.waiting || !shown.dataId || !lastSpec) return Promise.resolve({ status: 'none' as const });

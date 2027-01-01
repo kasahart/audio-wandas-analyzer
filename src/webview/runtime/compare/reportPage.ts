@@ -9,13 +9,13 @@ import type { ReadLine } from './compareManifest';
 import { roleName } from '../../../shared/gui/roleNames';
 import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
-import { COMPARE_MANIFEST_NAME } from './compareManifest';
+import { COMPARE_MANIFEST_NAME, CSV_SOURCE_NAME, RECOMPUTE_NAME } from './compareManifest';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 
 export type ReportPageStrings = Pick<UiStrings,
     | 'uiLocale' | 'entryColFile' | 'reportDefinitions' | 'entryBase' | 'dsSlotCompare' | 'reportMemo' | 'reportOffset' | 'stepRegion' | 'stepAll'
     | 'reportPage' | 'reportCsv' | 'reportPageNoResult' | 'reportPageRecordings' | 'reportPageOf' | 'reportPageSteps' | 'reportPageCalibration' | 'reportPageCalibrated' | 'stageConclusionUncalibrated'
-    | 'reportPageEnds' | 'reportPageExcluded' | 'reportPageFiles' | 'reportPageRecipe' | 'reportPageRecipeRun' | 'reportPageRecipeApp' | 'reportPageRecipeLacks' | 'reportPageFigure' | 'reportPageTable' | 'reportPageCsv' | 'reportPageDefinitions' | 'reportPageManifest' | 'reportPageMade'>;
+    | 'reportPageEnds' | 'reportPageExcluded' | 'reportPageFiles' | 'reportPageRecipe' | 'reportPageRecipeRun' | 'reportPageRecipeApp' | 'reportPageRecipeLacks' | 'reportPageFigure' | 'reportPageTable' | 'reportPageCsv' | 'reportPageDefinitions' | 'reportPageManifest' | 'reportPageRecompute' | 'reportPageRecomputeHow' | 'reportPageRecomputeHowLines' | 'reportPageRecomputeFolder' | 'reportPageProgram' | 'reportPageCsvReader' | 'reportPageMade'>;
 
 /** What Compare says of the picture on show, in its own words, taken at the click. */
 export interface ReportResult {
@@ -73,12 +73,16 @@ export interface ReportPageInput {
     files: readonly string[];
     /** The end of the name of the Recipe to run in wandas, where the folder has one beside the Recipe to open in the app. */
     runSuffix: string;
+    /** The package the folder's program is run with; null without the program. */
+    requires: string | null;
+    /** Whether the folder names a difference to compute again, beside the figure's lines. */
+    difference: boolean;
     now: Date;
 }
 
 const STYLE = 'body{margin:0 auto;padding:24px;max-width:960px;font:15px/1.6 system-ui,sans-serif;color:#1c2128;background:#fff}h1{font-size:24px;line-height:1.4;margin:0 0 4px}h1 b{font-weight:inherit;border-bottom:4px solid;box-shadow:0 1px 0 #59636e;-webkit-box-decoration-break:clone;box-decoration-break:clone}h2{font-size:16px;margin:24px 0 6px}p{margin:4px 0}'
     + 'img{display:block;width:100%;height:auto;margin:16px 0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d0d7de;padding:4px 8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f6f8fa;font-weight:600}'
-    + 'dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}.files td:first-child{white-space:nowrap}.warn{border-left:4px solid #bc4c00;padding-left:8px}footer{margin-top:24px;color:#59636e;font-size:13px}@media print{body{padding:0}h2,img,table{break-inside:avoid}}';
+    + 'dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}pre{margin:4px 0;padding:8px 12px;background:#f6f8fa;border:1px solid #d0d7de;font:13px/1.6 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.files td:first-child{white-space:nowrap}.warn{border-left:4px solid #bc4c00;padding-left:8px}footer{margin-top:24px;color:#59636e;font-size:13px}@media print{body{padding:0}h2,img,table,pre{break-inside:avoid}}';
 
 /** What one file of the folder is for. */
 function fileWords(name: string, { files, runSuffix, offsets, excluded }: ReportPageInput, strings: ReportPageStrings): string {
@@ -91,6 +95,8 @@ function fileWords(name: string, { files, runSuffix, offsets, excluded }: Report
     if (name.endsWith('.png')) return strings.reportPageFigure;
     if (name === COMPARE_MANIFEST_NAME) return strings.reportPageManifest;
     if (name.endsWith('.json')) return strings.reportPageDefinitions;
+    if (name === RECOMPUTE_NAME) return strings.reportPageProgram;
+    if (name === CSV_SOURCE_NAME) return strings.reportPageCsvReader;
     return name.startsWith(strings.reportCsv) ? strings.reportPageCsv : strings.reportPageTable;
 }
 
@@ -121,6 +127,7 @@ export function reportPageHtml(input: ReportPageInput, strings: ReportPageString
         + (input.png ? `<img alt="${text(said)}" src="data:image/png;base64,${text(input.png)}">\n` : '')
         + `<h2>${text(strings.reportPageRecordings)}</h2>\n<table>${recordings}</table>\n`
         + `<h2>${text(strings.reportPageOf)}</h2>\n<dl>${facts.map(([name, words]) => `<dt>${text(name)}</dt><dd>${text(words)}</dd>`).join('')}</dl>\n`
+        + (input.requires === null ? '' : `<h2>${text(strings.reportPageRecompute)}</h2>\n<p>${text(input.difference ? strings.reportPageRecomputeHow : strings.reportPageRecomputeHowLines)}</p>\n<pre>pip install "${text(input.requires)}"\npython ${RECOMPUTE_NAME} ${text(strings.reportPageRecomputeFolder)}</pre>\n`)
         + `<h2>${text(strings.reportPageFiles)}</h2>\n<table class="files">${input.files.map(name => row([name, fileWords(name, input, strings)])).join('')}</table>\n`
         + `<footer>${text(fillTemplate(strings.reportPageMade, { when: minuteText(input.now) }))}</footer>\n</body></html>\n`;
 }

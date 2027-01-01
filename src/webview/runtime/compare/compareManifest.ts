@@ -5,14 +5,18 @@
  * channels are from 1; what is not known is null. This module makes no number: each is one the report is handed.
  */
 import { comparedRows, type ReportInput } from './compareReport';
+import type { LineOf, LineSet } from '../../charts/compareOverlay';
 import { calibrationsByFile } from '../common/reportRow';
 import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
 import { recipeSteps } from '../../../shared/recipe/recipeSteps';
+import { withChannel } from '../../../shared/recipe/channelSelection';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import type { ScanResult } from '../../../shared/protocol/generated/backendProtocolSchema';
 
 export const COMPARE_MANIFEST_NAME = 'wavegaze-compare.json';
+/** The program that makes the folder's numbers again, and what it reads a CSV recording with. */
+export const RECOMPUTE_NAME = 'recompute.py', CSV_SOURCE_NAME = 'csv_source.py';
 
 /** A recording of the comparison as its analysis answered: one of the slots, or of the base's. */
 export interface ReadLine {
@@ -62,6 +66,8 @@ export interface ManifestFiles {
     runSuffix: string;
     figure: string | null;
     figureTable: string | null;
+    /** The programs beside them, and the package the first one is run with; null where the folder has no number for them to make again. */
+    recompute: { programs: readonly string[]; requires: string } | null;
 }
 
 /** A moment with the machine's own offset ("2026-12-13T15:40:00+09:00"). */
@@ -116,37 +122,72 @@ function recording(item: ManifestLine, input: ReportInput, manifest: ManifestInp
     };
 }
 
+/** The wandas every recording was analysed with; null: not known, or not one. */
+export const wandasVersionOf = ({ lines }: ManifestInput): string | null => {
+    const versions = [...new Set(lines.flatMap(item => item.answer?.wandasVersion ?? []))];
+    return versions.length === 1 ? versions[0] : null;
+};
+
+/** How the backend reads samples (analysis_engine.py): the sample formats, as libsndfile names them, that take 64 bits; every other is exact in 32. */
+const READ_AS = { precision: 'float32', float64Formats: ['DOUBLE', 'PCM_32', 'ALAC_32', 'DWVW_N', 'NMS_ADPCM_16', 'NMS_ADPCM_24', 'NMS_ADPCM_32', 'CSV'] };
+
 /** What a Recipe file is for: `run` repeats the steps in wandas, `open` opens them in the app again; its channel, where the slots compare several. */
 function recipeFile(name: string, { recipes, runSuffix }: ManifestFiles): Record<string, unknown> {
     const channel = /\.ch(\d+)(?:\.from0)?\.recipe\.json$/u.exec(name), toRun = name.endsWith(runSuffix);
     return { name, channel: channel ? Number(channel[1]) : null, run: toRun || !recipes.some(file => file.endsWith(runSuffix)), open: !toRun };
 }
 
+/** What a line is of, its recordings by their place in `recordings` (from 0; null: one that is in no role there). */
+function lineOfRecordings({ of, minus, ends }: LineOf, lines: readonly ManifestLine[]): Record<string, unknown> {
+    const set = ({ role, rows, by }: LineSet): Record<string, unknown> =>
+        ({ recordings: rows.map(row => { const at = lines.findIndex(item => role !== null && item.line === row && item.base === (role === 'base')); return at < 0 ? null : at; }), by });
+    return { of: set(of), minus: minus && set(minus), ends };
+}
+
+/** The lines of the figure's table, each with its first column (from 1: its places; its values after it, then its two ends where `ends` is not null). */
+function figureLines(table: NonNullable<ReportInput['figure']>['table'], lines: readonly ManifestLine[]): Array<Record<string, unknown>> {
+    let column = 1;
+    return (table?.lines ?? []).map(({ columns, ...line }) => {
+        const first = column;
+        column += columns;
+        return { column: first, ...lineOfRecordings(line, lines), ...(columns > 2 ? {} : { ends: null }) };
+    });
+}
+
 /** wavegaze-compare.json's object, its keys in one order: one comparison writes the same but for `createdAt`. `chain`: the steps as the folder's Recipe has them. */
 export function compareManifest(input: ReportInput, manifest: ManifestInput, chain: RecipeDocument | null, files: ManifestFiles): Record<string, unknown> {
     const [first] = comparedRows(input), chosen = first ? input.row(first.path).base : null;
     const base = chosen?.kind === 'none' ? null : chosen, lines = linesOf(input, manifest, base?.kind === 'group');
-    const versions = [...new Set(lines.flatMap(item => item.answer?.wandasVersion ?? []))];
+    const difference = input.figure?.difference;
     return {
         format: 'wavegaze.compare',
-        version: '1.1',
+        version: '1.2',
         createdAt: localIsoTime(input.now),
         appVersion: manifest.appVersion,
-        wandasVersion: versions.length === 1 ? versions[0] : null,
+        wandasVersion: wandasVersionOf(manifest),
         base: base ? { kind: base.kind === 'file' ? 'recording' : 'group', channel: base.channel, ...(base.kind === 'group' ? { column: base.group?.column ?? '', name: base.group?.name ?? '', filters: base.filters, ...input.result?.base } : {}) } : null,
         recordings: lines.map(item => recording(item, input, manifest, base?.channel ?? null)),
         // null: the whole recordings. "shared": of the axis the recordings stand on by their offsetS; "recording": of each one's own time.
         region: input.region ? { startS: input.region.start, endS: input.region.end, axis: input.offsets?.length ? 'shared' : 'recording' } : null,
+        // The precision the samples are read in, and so computed in: it decides what rounding leaves under a sound.
+        readAs: READ_AS,
         // Left out at both ends of each recording by the app; the Recipe files do not do it.
         skippedEndsS: SKIPPED_ENDS_S,
         steps: chain ? recipeSteps(chain).map(step => ({ id: step.id, operation: step.operation, params: step.params })) : [],
         // The step whose result the figure shows: the ones after it take no part. "input": the recordings before any step.
         shownStep: input.stage === undefined ? null : input.stage ?? 'input',
         eventsLeftOut: (input.excluded ?? []).map(item => ({ step: item.trigger, path: manifest.nameOf(item.path), channel: item.channel, eventIds: [...item.ids] })),
+        // Whether the steps take channels themselves (they compare two): a recording's `channel` then picks none.
+        stepsPickChannels: !!input.recipe && !input.slotReference?.length && withChannel(input.recipe, 1) === input.recipe,
         figureDataId: input.figure?.dataId ?? null,
+        figureLines: figureLines(input.figure?.table ?? null, lines),
+        // The point the page's sentence names: its place on the axis across, the difference there, and the range shown, where it is the largest.
+        pageDifference: difference ? { at: difference.at, value: difference.value, within: difference.within, ...lineOfRecordings(difference, lines), ends: undefined } : null,
         files: {
             page: files.page, table: files.table, definitions: files.definitions, figure: files.figure, figureTable: files.figureTable,
-            recipes: files.recipes.map(name => recipeFile(name, files)),
+            recipes: files.recipes.map(name => recipeFile(name, files)), programs: files.recompute?.programs ?? [],
         },
+        // `python recompute.py <folder of the recordings>`, with this package installed.
+        recomputeRequires: files.recompute?.requires ?? null,
     };
 }

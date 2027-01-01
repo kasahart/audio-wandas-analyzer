@@ -229,7 +229,7 @@ test('a condition compared is in the report as its recordings, each under the co
     const said = manifestOf(input);
     assert.deepEqual((said['recordings'] as Array<Record<string, unknown>>).map(item => [item['slot'], item['condition'], item['path']]), [[1, 'A', 'a1.wav'], [1, 'A', 'a2.wav'], [2, undefined, 'b1.wav']], rule);
     assert.equal(said['base'], null, 'no base was chosen, and none is said');
-    assert.equal(said['version'], '1.1');
+    assert.equal(said['version'], '1.2');
 });
 const manifestOf = (input: ReportInput, language: 'en' | 'ja' = 'en'): Record<string, unknown> =>
     JSON.parse((reportFiles(input, getStrings(language)).files.find(file => file.name === COMPARE_MANIFEST_NAME) as { text: string }).text) as Record<string, unknown>;
@@ -266,14 +266,42 @@ test('wavegaze-compare.json says the comparison for a program: the same in every
     assert.deepEqual(said['eventsLeftOut'], [{ step: 'node-3', path: 's.wav', channel: 2, eventIds: [1, 4] }]);
     assert.ok((said['steps'] as Array<{ id: string }>).every(step => step.id));
     // Every file it names is in the folder, and every other file of the folder is named.
-    const named = said['files'] as Record<string, unknown> & { recipes: Array<{ name: string }> };
-    const names = Object.values(named).flatMap(value => (Array.isArray(value) ? named.recipes.map(item => item.name) : value === null ? [] : [value]));
+    const named = said['files'] as Record<string, unknown> & { recipes: Array<{ name: string }>; programs: string[] };
+    const names = Object.values(named).flatMap(value => (Array.isArray(value) ? value.map((item: string | { name: string }) => (typeof item === 'string' ? item : item.name)) : value === null ? [] : [value]));
     assert.deepEqual([...names, COMPARE_MANIFEST_NAME].sort(), reportFiles(input, strings).files.map(file => file.name).sort(), rule);
     // Neither where the folder lies on this machine nor the user's memo goes into it.
     assert.doesNotMatch(JSON.stringify(said), /\/d\/|private words/u);
     const { files: inEnglish, ...rest } = said, { files: inJapanese, ...same } = manifestOf(input, 'ja');
     assert.deepEqual(same, rest, `Rule: a program reads one file whatever the screen's language. ${rule}`);
     assert.deepEqual(Object.keys(inJapanese as object), Object.keys(inEnglish as object));
+});
+
+test('the folder has the program that makes its numbers again, which lines are of which recordings, and the two lines to run it with (#1488)', () => {
+    const rule = 'Rule: whoever has the folder and the recordings can make its numbers again with wandas alone. Fix: recomputeFiles() in compareReport.ts, compareManifest() in compareManifest.ts';
+    const group = { kind: 'group' as const, group: { column: 'line', name: 'L1' }, channel: null, filters: [], files: ['b1.csv', 'b2.wdf'] };
+    const delta = { of: { role: 'compared' as const, rows: ['/d/s.wav'], by: 'recording' as const }, minus: { role: 'base' as const, rows: ['/d/b2.wdf', '/d/s.wav'], by: 'median' as const }, ends: 'difference-95-interval' as const };
+    const lines = [{ of: { ...delta.minus, by: 'median' as const }, minus: null, ends: 'min-max' as const, columns: 4 }, { of: { role: null, rows: ['/d/else.wav'], by: 'recording' as const }, minus: null, ends: 'min-max' as const, columns: 2 }, { ...delta, columns: 2 }];
+    const figure = { dataId: 'd1', png: 'iVBORw0=', table: { header: ['Hz'], rows: [['1']], lines }, difference: { ...delta, at: 1000, value: -3.25, within: [20, 8000] as [number, number] } };
+    const input = reportInput({
+        figure, slots: [null, '/d/s.wav', null, null], row: () => ({ ...reportInput().row('/d/run2.wav'), base: group }), result: { said: [], of: '', steps: '', calibrated: null },
+        manifest: { appVersion: null, nameOf: path => path.slice(3), lines: linesRead(['/d/b1.csv', '/d/b2.wdf', '/d/s.wav'], [null, '/d/s.wav'], line => scanned(line)) },
+    });
+    const said = manifestOf(input), { files } = reportFiles(input, strings);
+    assert.deepEqual(said['figureLines'], [
+        { column: 1, of: { recordings: [1, 2], by: 'median' }, minus: null, ends: 'min-max' }, { column: 5, of: { recordings: [null], by: 'recording' }, minus: null, ends: null },
+        { column: 7, of: { recordings: [3], by: 'recording' }, minus: { recordings: [1, 2], by: 'median' }, ends: null },
+    ], `a recording compared that is of the base too is told by its role. ${rule}`);
+    assert.deepEqual(said['pageDifference'], { at: 1000, value: -3.25, within: [20, 8000], of: { recordings: [3], by: 'recording' }, minus: { recordings: [1, 2], by: 'median' } }, rule);
+    assert.deepEqual([(said['files'] as { programs: unknown }).programs, said['recomputeRequires'], said['stepsPickChannels']], [['recompute.py', 'csv_source.py'], 'wandas[io]==0.17.0', false], rule);
+    assert.equal(textOf(files.find(file => file.name === 'recompute.py')!), readFileSync(path.join(repoRoot, 'python-backend', 'batch', 'recompute.py'), 'utf8'), 'Fix: node scripts/generate-run-recipe-script.mjs');
+    assert.match(textOf(files[0]), /<pre>pip install "wandas\[io\]==0\.17\.0"\npython recompute\.py &quot;&lt;folder of the recordings&gt;&quot;<\/pre>/u, rule);
+    assert.ok(textOf(files[0]).includes(strings.reportPageRecomputeHow), rule);
+    // With no difference named, the page promises the lines alone.
+    const linesAlone = textOf(reportFiles({ ...input, figure: { ...figure, difference: null } }, strings).files[0]);
+    assert.ok(linesAlone.includes(strings.reportPageRecomputeHowLines) && !linesAlone.includes(strings.reportPageRecomputeHow), rule);
+    // No number of the figure in the folder (sounds, images): nothing to make again, and no word of it.
+    const pictured = reportFiles({ ...input, figure: { ...figure, table: null, difference: null } }, strings).files;
+    assert.ok(!pictured.some(file => file.name.endsWith('.py')) && !textOf(pictured[0]).includes('recompute.py'), rule);
 });
 
 test('wavegaze-compare.json against one recording, with nothing analysed yet: slot 0 is the base, its files say which Recipe to run, and the rest of the folder is as it was (#1396)', () => {

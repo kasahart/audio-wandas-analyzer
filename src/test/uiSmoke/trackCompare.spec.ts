@@ -382,7 +382,7 @@ test('報告に hands the host one folder at once: the compared files in words, 
     await expect(status, rule).toHaveText(new RegExp(`^${STR.reportSaved}Standard_\\d{8}-\\d{6}-2$`));
     const report = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!;
     expect(report.folder).toMatch(/^Standard_\d{8}-\d{6}$/);
-    expect(report.files!.map(file => file.name)).toEqual(['0-result.html', 'report.csv', 'Standard.recipe.json', 'definitions.json', 'figure.png', 'figure.csv', 'wavegaze-compare.json']);
+    expect(report.files!.map(file => file.name)).toEqual(['0-result.html', 'report.csv', 'Standard.recipe.json', 'definitions.json', 'figure.png', 'figure.csv', 'wavegaze-compare.json', 'recompute.py']);
     const csv = report.files![1].text!;
     expect(csv).not.toContain('Δ');
     expect(csv).not.toMatch(/\bLeq\b/u);
