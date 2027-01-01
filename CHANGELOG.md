@@ -2,11 +2,16 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
-## 0.7.1
+## Unreleased
 
 **New**
 
 - **Whoever receives an exported comparison can compute its values again without WaveGaze** (#1488). The folder holds a small program, `recompute.py`, and its first page says in two lines how to run it with Python and wandas. It first makes sure the recordings are the ones compared (by their content) and stops with the file's name when one is missing or changed; then it computes each line of the figure and the difference named on the page again, and says for each whether it matches (levels within 0.01 dB). Calibration, time offsets, the region and events left out are taken from `wavegaze-compare.json`. It says so where it cannot check a value: a line over time of recordings with time offsets, and figures without a table of values (waveforms, spectrograms).
+
+## 0.7.1
+
+**New**
+
 - Browser version: **the licenses of the software published with it.** **About the browser version** links to a page that names each component with its version, its license, where its source is, and its license text. Texts that were not published before, such as those of OpenBLAS, FreeType and libjpeg, are there too (#1506).
 
 **Fixed**
