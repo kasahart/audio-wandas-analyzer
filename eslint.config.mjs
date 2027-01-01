@@ -207,7 +207,7 @@ export default tseslint.config(
     },
     {
         // Playwright drivers: their page.evaluate() callbacks run in the browser.
-        files: ['scripts/test-browser-*.js'],
+        files: ['scripts/test-browser-*.js', 'scripts/first-use-browser.mjs'],
         languageOptions: { globals: { ...globals.node, ...globals.browser } },
     },
 );
