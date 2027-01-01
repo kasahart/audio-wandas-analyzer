@@ -379,10 +379,10 @@ test('報告に hands the host one folder at once: the compared files in words, 
         const asked = (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; requestId: string; folder: string }> }).__uiSmokePostedMessages.filter(message => message.type === 'save-report-folder').at(-1)!;
         window.postMessage({ type: 'save-file-result', requestId: asked.requestId, saved: `${asked.folder}-2` }, '*');
     });
-    await expect(status, rule).toHaveText(new RegExp(`^${STR.reportSaved}Standard_\\d{8}-\\d{6}-2$`));
+    await expect(status, rule).toHaveText(new RegExp(`^${STR.reportSaved}Custom_\\d{8}-\\d{6}-2$`));
     const report = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!;
-    expect(report.folder).toMatch(/^Standard_\d{8}-\d{6}$/);
-    expect(report.files!.map(file => file.name)).toEqual(['0-result.html', 'report.csv', 'Standard.recipe.json', 'definitions.json', 'figure.png', 'figure.csv', 'wavegaze-compare.json', 'recompute.py']);
+    expect(report.folder).toMatch(/^Custom_\d{8}-\d{6}$/);
+    expect(report.files!.map(file => file.name)).toEqual(['0-result.html', 'report.csv', 'Custom.recipe.json', 'definitions.json', 'figure.png', 'figure.csv', 'wavegaze-compare.json', 'recompute.py']);
     const csv = report.files![1].text!;
     expect(csv).not.toContain('Δ');
     expect(csv).not.toMatch(/\bLeq\b/u);
@@ -395,7 +395,7 @@ test('報告に hands the host one folder at once: the compared files in words, 
     // The slots are of two conditions and the figure has one base (the active comparison's group): every row names that one.
     expect(definitions.comparisons).toHaveLength(2);
     expect(new Set(definitions.comparisons.map(item => JSON.stringify(item.base))).size).toBe(1);
-    expect(Object.keys(definitions.recipes)).toEqual(['Standard.recipe.json']);
+    expect(Object.keys(definitions.recipes)).toEqual(['Custom.recipe.json']);
     // The file for a program: every slotted recording and the base's, each with the content its analysis read.
     const manifest = JSON.parse(report.files![6].text!) as { figureDataId: string; shownStep: string; recordings: Array<{ path: string; leftOutOfFigure: string | null; role: string; slot: number | null; contentId: string | null; sampleRateHz: number | null }> };
     expect(manifest.figureDataId).toBe(shown);
@@ -600,7 +600,7 @@ test('two channels of one file in Base and Compare 1 are two lines, each scanned
     await bar.locator('[data-action="step-preset-open"]').click();
     await bar.locator('[data-action="step-save-recipe"]').click();
     await expect(page.locator('body'), 'Rule: a saved Recipe that cannot open in the step bar again says so (#1150). Fix: saveRecipe in comparisonReport.ts')
-        .toContainText(STR.stepsSavedOneWay.replace('{said}', STR.stepsSaved.replace('{name}', `${STR.stepRecipeName}.recipe.json`)));
+        .toContainText(STR.stepsSavedOneWay.replace('{said}', STR.stepsSaved.replace('{name}', `${STR.stepPresetCustom}.recipe.json`)));
     // The legend's chip on the ch-2 line moves that row: "none" takes ch 2 out of Compare 1 and leaves ch 1 the base.
     const chip = legend.nth(0).locator('details.role-chip');
     await expect(chip).toHaveAttribute('data-file-path', `${filePath}#ch2`);
@@ -1201,7 +1201,7 @@ test('with a one-channel recording, coherence is measured against the base slot:
     await page.locator('[data-action="stage-report"]').click();
     await expect.poll(async () => (await posted(page)).some(message => message.type === 'save-report-folder')).toBe(true);
     const folder = (await posted(page)).filter(message => message.type === 'save-report-folder').at(-1)!;
-    const written = JSON.parse(folder.files!.find(file => file.name === `${STR.stepRecipeName}.recipe.json`)!.text!) as { inputs: Array<{ name: string }>; nodes: Array<{ operation: string }> };
+    const written = JSON.parse(folder.files!.find(file => file.name === `${STR.stepPresetCustom}.recipe.json`)!.text!) as { inputs: Array<{ name: string }>; nodes: Array<{ operation: string }> };
     expect(written.inputs.map(input => input.name)).toEqual(['signal', 'base']);
     expect(written.nodes.map(node => node.operation.split('.').pop()).slice(-3)).toEqual(['concat_frame', 'coherence', 'select_pair']);
     // The base is asked for in no scan of its own here: the pair's says what it is (#1396).
@@ -1389,7 +1389,7 @@ test('a trigger added from ＋ fires at half the tracks\' peak, draws each event
     await bar.locator('[data-action="step-preset-open"]').click();
     await bar.locator('[data-action="step-save-recipe"]').click();
     await expect(page.locator('body'), 'Rule: a saved Recipe that wandas cannot run says so (#1150). Fix: saveRecipe in comparisonReport.ts')
-        .toContainText(getStrings('en').stepsSavedEvents.replace('{said}', getStrings('en').stepsSaved.replace('{name}', `${getStrings('en').stepRecipeName}.recipe.json`)));
+        .toContainText(getStrings('en').stepsSavedEvents.replace('{said}', getStrings('en').stepsSaved.replace('{name}', `${getStrings('en').stepPresetCustom}.recipe.json`)));
     const event = (id: number, peak: number): Record<string, unknown> => ({ id, time: 0.3 + id * 0.5, xs: [-0.01, 0, 0.05, 0.19], values: [0, peak, -peak / 2, 0] });
     await answer(page, { frame: 'ChannelFrameSegments', kind: 'line', x: 'time', xScale: 'linear', quantity: 'value', unit: 'FS', xs: [-0.01, 0, 0.05, 0.19], events: [event(0, 0.5), event(1, 0.4), event(2, 0.45)] });
     // Each recording's events are its lines: no difference between them, the headline counts them.

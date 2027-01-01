@@ -96,6 +96,7 @@ import { createEntryScreen } from './entry/entryRuntime';
 import { trackLevelInput } from './compare/comparePanes';
 import { createComparedTracks } from './compare/comparedTracks';
 import { createComparisonReport } from './compare/comparisonReport';
+import { recipeFileName } from '../../shared/recipe/recipeFileName';
 import { type RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { LIGHT_THEME_BODY_SELECTORS, ownColor, useLightRoleColors } from '../../shared/gui/roleColors';
 import { useLightLevelColors } from '../shell/levelColours';
@@ -316,6 +317,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // 'stage': every lane draws one step of the scan Recipe (trackStageMode.ts); it is not kept across sessions.
     /** The steps mode (created once the entry table it reads its Recipe from exists). */
     let stageMode: TrackStageMode | null = null;
+    /** What the files call a chain: the recipe button's name of it, as a file can have it. */
+    const nameOfRecipe = (recipe: RecipeDocument | null): string => recipeFileName(stageMode?.recipeName(recipe) ?? '');
     /** What a channel's levels are of (unit, reference, the reference's name): channels of another are on another scale (R4). */
     const levelOf = (ch: ChannelSummary | undefined): string => levelKeyOf(trackLevelInput([ch], undefined));
     const linkedScales = createLinkedScales({
@@ -755,6 +758,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         openFiles: (filePaths, { stage }) => compareView.openFromTable(filePaths, stage),
         announce: sayHere,
         csvsRead: isRecording => { const before = selection.recount(isRecording); if (before !== null) sources.listed(before === 0); },
+        recipeName: nameOfRecipe,
         saveFolder: (folder, files, said) => saving.sayOnceSaved(messaging.saveReportFolder(folder, files), said),
         download(csv, fileName) {
             saving.save({ name: fileName, csv }, STR.exportCsvDone);
@@ -933,6 +937,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         listenBand: () => listenBand.heard(),
         ...createComparisonReport({
             strings: STR, comparison, entry: entryScreen, offsets: compared.offsets,
+            recipeName: nameOfRecipe,
             runRecipe: () => comparedRecipes()?.runRecipe,
             save: (folder, files, done, report) => { saving.sayOnceSaved(messaging.saveReportFolder(folder, files), saved => { if (report) pendingSampleOpening?.exported(); return done.replace('{name}', () => saved); }); },
             saveFile: (name, json, done) => { saving.save({ name, json }, done); },

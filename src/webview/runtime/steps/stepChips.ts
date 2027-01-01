@@ -87,7 +87,7 @@ export function stepChipsHtml(context: StepChipsContext): string {
     const { chain, tail } = stepFlow(recipe, state);
     const name = context.preset
         ? `<button type="button" class="step-preset" data-brief="${escapeHtml(strings.stepPresetBrief)}" aria-label="${escapeHtml(context.preset.label)}" data-action="step-preset-open" aria-haspopup="menu" aria-expanded="${context.preset.open}" ${hintAttr(strings.stepPresetMenu)}><span class="step-preset-label">${escapeHtml(context.preset.label)}</span>${ICON.open}</button>`
-        : `<span class="step-label step-name" ${hintAttr(strings.stepRecipeName)}>${escapeHtml(strings.btnStage)}</span>`;
+        : `<span class="step-label step-name">${escapeHtml(strings.btnStage)}</span>`;
     const current = currentStepId(recipe, state, context.mode);
     const inputText = `<span class="step-dot" data-kind="${INPUT_FRAME}" aria-hidden="true"></span>${escapeHtml(state.files ? strings.stepInputFiles.replace('{n}', String(state.files)) : strings.stepInput)}`;
     // On the comparison the input is a chip too: pressed, it shows the files as they come in.

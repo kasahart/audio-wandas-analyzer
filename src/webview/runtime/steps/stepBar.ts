@@ -81,6 +81,8 @@ export interface StepBar {
     conditions(): string;
     /** The steps that run up to the one on screen, in words. */
     chain(): string;
+    /** What the recipe button calls a chain of the app's: a preset's name, the one it was edited from, or Custom. */
+    recipeName: (recipe: RecipeDocument | null) => string;
     /** Whether a step's settings, a menu or the list of steps is open: Esc then closes that, and is no key of the screen. */
     opened(): boolean;
     /**
@@ -551,15 +553,18 @@ export function createStepBar(deps: {
         // (StepBarState.peak) and is in hand by the time the trigger is picked. Not asked for otherwise.
         if (menu && element.querySelector(`.step-menu-item[data-op="${CSS.escape(TRIGGER)}"]:not(.is-off)`)) state.peak?.();
     }
-    /** What the recipe button reads: the preset the chain is, the one it was edited from, or Custom. */
-    function presetLabel(): string {
-        const matched = presetOf(state.recipe);
-        if (matched) origin = matched.id;
-        const edited = (of: string): string => strings.stepPresetEdited.replace('{name}', of);
-        const name = matched ? presetName(matched.id, strings) : !origin ? strings.stepPresetCustom
+    /** A chain's name: the preset it is, the one it was edited from, or Custom. */
+    function recipeName(recipe: RecipeDocument | null): string {
+        const matched = presetOf(recipe);
+        const edited = (of: string): string => strings.stepPresetEdited.replace('{name}', () => of);
+        return matched ? presetName(matched.id, strings) : !origin ? strings.stepPresetCustom
             : typeof origin === 'string' ? edited(presetName(origin, strings))
-            : recipeKey(state.recipe ?? undefined) === origin.chain ? origin.file : edited(origin.file);
-        return strings.stepPresetButton.replace('{name}', name);
+            : recipeKey(recipe ?? undefined) === origin.chain ? origin.file : edited(origin.file);
+    }
+    /** What the recipe button reads. */
+    function presetLabel(): string {
+        origin = presetOf(state.recipe)?.id ?? origin;
+        return strings.stepPresetButton.replace('{name}', () => recipeName(state.recipe));
     }
     function togglePresets(): void {
         presetOpen = !presetOpen;
@@ -775,6 +780,7 @@ export function createStepBar(deps: {
             return importRegion(region, !deps.whole || deps.whole.missed?.() === true);
         },
         close,
+        recipeName,
         opened,
         filter: shownFilter,
         moveCutoff(name, hz) {

@@ -99,6 +99,7 @@ test('an edited preset reads "(edited)" after its name until it is that preset a
     bar.element.querySelector<HTMLElement>('.step-chip:not([data-step-input]) [data-action="step-settings"]')!.click();
     bar.element.querySelector<HTMLElement>('[data-step-form] [data-action="step-bypass"]')!.click();
     assert.equal(button().textContent, 'Recipe: Band levels (A-weighted, 25 Hz–6.3 kHz) (edited)');
+    assert.deepEqual([bar.recipeName(changes.at(-1)!), bar.recipeName(entry)], ['Band levels (A-weighted, 25 Hz–6.3 kHz) (edited)', 'Average spectrum'], 'Rule: a file is named as the button names the chain. Fix: recipeName in stepBar.ts');
     bar.element.querySelector<HTMLElement>('[data-action="step-undo"]')!.click();
     assert.equal(button().textContent, 'Recipe: Band levels (A-weighted, 25 Hz–6.3 kHz)');
     assert.equal(presetOf(changes.at(-1))?.id, 'octave');

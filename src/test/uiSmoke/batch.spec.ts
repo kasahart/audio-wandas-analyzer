@@ -44,7 +44,7 @@ test('the bundle is for the filtered rows, said as recordings and channels, or f
     await pop.locator('[data-action="entry-batch-go"]').click();
     const filtered = (await folders(page)).at(-1)!;
     expect(filtered.folder).toMatch(/_batch_\d{8}-\d{6}$/);
-    expect(filtered.files.map(file => file.name)).toEqual(['標準.ch2.recipe.json', 'targets.csv', 'run_recipe.py', 'csv_source.py', 'README.txt'].map(name => name.replace('標準', STR.stepRecipeName)));
+    expect(filtered.files.map(file => file.name)).toEqual(['標準.ch2.recipe.json', 'targets.csv', 'run_recipe.py', 'csv_source.py', 'README.txt'].map(name => name.replace('標準', STR.stepPresetCustom)));
     const targetsCsv = filtered.files.find(file => file.name === 'targets.csv')!.text!;
     // UTF-8 with a BOM and CRLF, as every CSV the Analyzer writes (src/shared/utils/csv.ts csvFile).
     expect(targetsCsv.startsWith('\uFEFF') && targetsCsv.endsWith('\r\n')).toBe(true);
@@ -76,7 +76,7 @@ test('the bundle is for the filtered rows, said as recordings and channels, or f
     await page.locator('[data-entry-batch-scope][value="all"]').check();
     await page.locator('[data-action="entry-batch-go"]').click();
     const all = (await folders(page)).at(-1)!;
-    expect(all.files.map(file => file.name)[0]).toBe(`${STR.stepRecipeName}.recipe.json`);
+    expect(all.files.map(file => file.name)[0]).toBe(`${STR.stepPresetCustom}.recipe.json`);
     expect(all.files.find(file => file.name === 'targets.csv')!.text!.trimEnd().split('\r\n').length - 1).toBe(99);
 });
 
