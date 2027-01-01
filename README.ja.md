@@ -143,6 +143,8 @@ pip install "wandas[psychoacoustic,effects]>=0.19.0,<0.20.0" "numpy>=2.0.2" "sci
 
 マウス操作をすべて使うにはデスクトップのブラウザーを使ってください。書き出した Notebook は音声をファイル名で参照するので、Notebook の横に音声のコピーを置いてください。
 
+ブラウザー版は Pyodide と Python のパッケージを一緒に配布しています。[それぞれのライセンスとソース](https://kasahart.github.io/audio-wandas-analyzer/runtime/licenses/)。
+
 ## リンク
 
 *WaveGaze Audio Analyzer の旧名は Audio Wandas Analyzer です。拡張機能はそのままで、用途が伝わる名前に変えました (読み: ウェーブゲイズ)。*

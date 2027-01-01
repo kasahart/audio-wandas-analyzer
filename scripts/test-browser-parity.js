@@ -262,6 +262,15 @@ const server = http.createServer((req,res) => {
         const S=await page.evaluate(()=>window.__APP_STRINGS__);
         assert.equal(await page.evaluate(()=>navigator.language),BROWSER_LOCALE,'the page runs in the pinned locale, not the machine\'s');
         console.log(`Browser locale ${BROWSER_LOCALE}.`);
+        // The licenses page, as a visitor reaches it: every component published is on it.
+        await page.locator('[data-action="browser-about"]').click();
+        const [licenses]=await Promise.all([page.waitForEvent('popup'),page.getByRole('link',{name:S.browserAboutLicenses}).click()]);
+        await licenses.waitForLoadState();
+        const components=[...new Set(JSON.parse(fs.readFileSync(path.join(base,'runtime/lock.json'),'utf8')).assets.map(asset=>asset.component))];
+        assert.deepEqual((await licenses.locator('section').evaluateAll(nodes=>nodes.map(node=>node.id))).sort(),components.sort(),'Rule: the licenses page names every component published. Fix: licenses_page in scripts/prepare-browser-runtime.py');
+        assert.match(await licenses.locator('#soundfile').innerText(),/LGPL/);
+        await licenses.close();
+        await page.keyboard.press('Escape');
         const READY=S.browserReady.slice(0,S.browserReady.indexOf('{count}')).trim();
         const OPEN_FILE='input[data-action="browser-open-wav"]';
         const results=await page.evaluate(async ({fixtures,commands})=>{
