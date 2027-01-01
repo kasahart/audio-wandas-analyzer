@@ -53,7 +53,7 @@ export interface TrackRowsTrack {
 /** A reply's words kept beside its keys: what its STFT is, so the screen knows when a zoom needs its own. */
 export interface TrackRowsReply {
     /** `signalExtent`, `imageExtent`: the keys of the channel's extents, which the other rows' lanes share their scale with. */
-    channels: ReadonlyArray<TrackRowAnswers & { channelIndex: number; signalExtent?: string; imageExtent?: string }>;
+    channels: ReadonlyArray<TrackRowAnswers & { channelIndex: number; signalExtent?: string }>;
     sampleRateHz: number;
     durationSeconds: number;
     windowSize: number;
@@ -346,7 +346,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
         const window = state.zoom && state.zoom.startNorm !== undefined && state.zoom.endNorm !== undefined ? { startNorm: state.zoom.startNorm, endNorm: state.zoom.endNorm } : null;
         const zoomed = zoom?.image !== undefined && window !== null && !deps.serves(track, state.whole, null, plotWidth(track)) && deps.serves(track, state.whole, window, plotWidth(track));
         const calibrated = track.calibrated?.(channel);
-        return { ...(whole.signal !== undefined ? { signal: whole.signal } : {}), ...(zoomed ? { image: zoom.image } : whole.image !== undefined ? { image: whole.image } : {}), ...(calibrated === undefined ? {} : { calibrated }) };
+        return { ...(whole.signal !== undefined ? { signal: whole.signal } : {}), ...(zoomed ? { image: zoom.image } : whole.image !== undefined ? { image: whole.image } : {}), ...(whole.imageExtent !== undefined ? { imageExtent: whole.imageExtent } : {}), ...(calibrated === undefined ? {} : { calibrated }) };
     };
     const viewOf = (track: TrackRowsTrack, channel: number, lanes: readonly string[]): FigureView => {
         const ranges = deps.ranges(track, channel);

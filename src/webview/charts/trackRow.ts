@@ -28,11 +28,13 @@ const NO_SAMPLES_KEY = 'too-large|samples';
 export interface TrackRowAnswers {
     readonly signal?: string;
     readonly image?: string;
+    /** The extent of its whole file's levels: what the linked rows, its own among them, count of it. */
+    readonly imageExtent?: string;
     /** Whether the channel is calibrated: its axes say when it is not (R4). Not said where it is not known. */
     readonly calibrated?: boolean;
 }
 
-/** The kept answers of the other rows a row's scales are linked with (Link scales): their keys, nothing of them. */
+/** The kept answers of every row whose scales are linked (Link scales), a row's own among them: their keys, nothing of them. */
 export interface TrackRowLinked {
     readonly signals: readonly string[];
     readonly images: readonly string[];
@@ -60,8 +62,11 @@ export const trackRow = (answers: TrackRowAnswers, shows: { waveform: boolean; s
     const noSamples = shows.waveform && answers.signal === undefined && shows.spectrogram && answers.image !== undefined;
     if (noSamples) lanes.push({ id: TRACK_WAVE_LANE, kind: 'band', lines: [{ id: TRACK_WAVE_LINE, of: { key: NO_SAMPLES_KEY } }] });
     if (shows.spectrogram && answers.image !== undefined) {
+        // (Counted once: the shared colour range is of the recordings' middle level, so a row counting its own levels beside its
+        // own extent would weigh itself twice and have another range than the rest, #1540.)
+        const counted = answers.imageExtent !== undefined && linked?.images.includes(answers.imageExtent) ? { scaleOwn: false } : {};
         // The band ▶ plays through: the figure service draws a line across the spectrogram at each of its edges.
-        lanes.push({ id: TRACK_SPECTROGRAM_LANE, kind: 'image', lines: [{ id: TRACK_SPECTROGRAM_LINE, of: { key: answers.image } }], ...shared(answers.image, linked?.images), ...(listen ? { listen: { low: listen.low, high: listen.high } } : {}) });
+        lanes.push({ id: TRACK_SPECTROGRAM_LANE, kind: 'image', lines: [{ id: TRACK_SPECTROGRAM_LINE, of: { key: answers.image } }], ...shared(answers.image, linked?.images), ...counted, ...(listen ? { listen: { low: listen.low, high: listen.high } } : {}) });
         keys.push(answers.image);
     }
     if (!lanes.length) return null;

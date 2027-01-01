@@ -365,6 +365,10 @@ test('linked, each lane names the other rows\' kept answers of its kind for its 
     assert.deepEqual(linked?.lanes.map(lane => lane.scaleWith), [['sig1', 'sig2'], ['img1']]);
     // Its own answers are stale with its file; the others are named for their scale only, as they are kept.
     assert.deepEqual(linked?.keys.map(key => [key.key, key.state]), [['sig0', 'stale'], ['img0', 'stale'], ['sig1', 'usable'], ['sig2', 'usable'], ['img1', 'usable']]);
+    // The linked extents are of every row, its own among them: its own levels are then left out, or it would count twice (#1540).
+    const own = trackRow({ signal: 'sig0', image: 'img0', imageExtent: 'ext0' }, shows, false, { signals: [], images: ['ext0', 'ext1'] });
+    assert.deepEqual(own?.lanes.map(lane => [lane.scaleWith, lane.scaleOwn]), [[undefined, undefined], [['ext0', 'ext1'], false]], 'Rule: linked, every row has one colour range, so each names the same levels, once each (docs/display-rules/R09.md). Fix: trackRow in src/webview/charts/trackRow.ts');
+    assert.equal(trackRow({ signal: 'sig0', image: 'img0', imageExtent: 'ext0' }, shows, false, { signals: [], images: ['ext1'] })?.lanes[1].scaleOwn, undefined, 'its extent not among them yet: its own levels count');
     // Linked with nothing else kept: no lane names anything.
     assert.deepEqual(trackRow({ signal: 'sig0' }, shows, false, { signals: ['sig0'], images: [] })?.lanes.map(lane => lane.scaleWith), [undefined]);
 });
