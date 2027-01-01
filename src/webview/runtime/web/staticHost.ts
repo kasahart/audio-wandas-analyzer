@@ -15,7 +15,7 @@ import type { TileAnswersResult } from '../../../shared/protocol/generated/backe
 import { FINDINGS_NAME } from '../../../shared/findings/findings';
 import { createKeptFindings } from './keptFindings';
 import { hasPlayableAudio, isSupportedAudioFile } from '../../../shared/utils/audioTarget';
-import { getStrings, leftOutText, pickLocale } from '../../../shared/i18n/strings';
+import { fillTemplate, getStrings, leftOutText, pickLocale } from '../../../shared/i18n/strings';
 import { loadSpectrogramSettings, saveSpectrogramSettings } from '../../../shared/analysis/savedSpectrogramSettings';
 import { ComparisonSessionController, type ComparisonSessionPorts, type SessionScope } from '../../../shared/session/comparisonSessionController';
 import { isRecipeDocument, type RecipeDocument } from '../../../shared/recipe/recipeSelection';
@@ -28,11 +28,13 @@ import type { AnalysisResult } from '../../../shared/analysis/analysisTypes';
 import type { ScanReference } from '../../../shared/analysis/entryScan';
 import { createPageCalibration, pageCalibrationDialogs } from './staticCalibration';
 import { choose } from './staticDialogs';
+import { createStaticSummary } from './staticSummary';
+import { wavFileExport, writesToFiles } from './staticWavFile';
 import { createStaticFooter } from './staticFooter';
 import { SAMPLE_SETS, type SampleSet } from '../../../shared/samples/sampleSet';
 import { sampleOpeningMessage } from '../../../shared/samples/sampleOpeningMessage';
 import { createBrowserCapture } from './browserCapture';
-import { clockText, WAV_HEADER_BYTES } from '../../../shared/utils/recordingFile';
+import { clockText } from '../../../shared/utils/recordingFile';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
     LoadFailures, readBytes, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
@@ -85,7 +87,12 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     // Shadow the globals so every browser access goes through deps.
     const { window, document, Worker, fetch, URL, setTimeout } = deps;
     const browserWindow = window as unknown as ComparisonWindow;
-    const strings = getStrings(window.navigator?.language ?? 'en');
+    const shared = getStrings(window.navigator?.language ?? 'en');
+    // Where no file can be written to, an export is a download made in memory: the button says how large it may be.
+    const exportMib = Math.floor((deps.limits ?? BROWSER_LIMITS).maxExportBytes / 1024 ** 2);
+    const strings = writesToFiles(window) ? shared : {
+        ...shared, btnExportWavTitle: `${shared.btnExportWavTitle} ${fillTemplate(shared.browserExportLimit, { mib: exportMib })}`,
+    };
     /** A Worker's or the browser's own error text inside a sentence in the UI's language. */
     const failedWith = (sentence: string, error: unknown): string => sentence.replace('{error}', () => userErrorText(error, strings));
     browserWindow.__APP_STRINGS__ = strings;
@@ -143,6 +150,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         }, 'first').catch(error => { if (sources.owns(path, source)) announce(failedWith(strings.calibrationNotApplied, error), 'failed'); });
     }
     const sources = new OpenSources<Source>(source => { URL.revokeObjectURL(source.url); analyses.delete(source.path); });
+    /** The trend view was given lines that the tracks' Worker keeps. */
+    let trendShown = false;
     const inboundListeners = new Set<(message: unknown) => void>();
     let loading = false;
     const audioWorker = createWorkerConnection({
@@ -150,6 +159,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         showState: (state, quiet) => showPythonState(state, quiet),
         reportLacks: lacks => { browserWindow.__AWA_RUNTIME_LACKS__ = lacks; },
         cancelReanalysis: () => { reanalysisGeneration.advance(); },
+        // (A trend is of the recordings' rows, which the page keeps: it is made again. None is asked where the page is left.)
+        answersGone: () => { if (trendShown) { trendShown = false; emit({ type: 'summary-gone' }); } },
         crashed: () => {
             dispose(); snapshot();
             announce(strings.browserWorkerFailed, 'failed');
@@ -183,6 +194,16 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             emit({ type: 'entry-calibration-changed', filePath, calibrated: calibration.applied(filePath) });
             recalibrate(filePath);
         }
+    });
+    /** The trend view's summary (#1475), its recordings read in a Worker of its own. */
+    const summary = createStaticSummary({
+        Worker, folder, store: folderStore, settings: { read: readSaved, write: save }, limits: limit, strings,
+        calibration: path => calibration.profile(path),
+        ask: command => exclusive(async () => {
+            const answer = await audioWorker.request(command);
+            if (command.cmd === 'trend') trendShown = true;
+            return answer;
+        }, 'first'),
     });
     const findings = createKeptFindings(folderKeys, strings.browserFileChanged);
     /** Checked tree files that are still loading, so their checkboxes stay checked until they load or fail. */
@@ -259,7 +280,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     async function scanEntryFile(path: string, stage: string, region?: { start: number; end: number }, override?: Record<string, unknown>, reference?: ScanReference, offsetSeconds?: number): Promise<ScanResult> {
         const file = folder.get(path);
         if (!file) return { ok: false, reason: strings.entrySourceGone };
-        const tooLarge = inputTooLarge(file.size, limit, strings);
+        const tooLarge = inputTooLarge(file, limit, strings);
         if (tooLarge) return { ok: false, reason: tooLarge };
         const pairedFile = reference ? folder.get(reference.filePath) : undefined;
         if (reference && !pairedFile) return { ok: false, reason: strings.entrySourceGone };
@@ -292,7 +313,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     async function tileEntryFile(message: TileRequestMessage): Promise<TileAnswersResult> {
         const listed = folder.get(message.file);
         if (!listed) throw new Error(strings.entrySourceGone);
-        const tooLarge = inputTooLarge(listed.size, limit, strings);
+        const tooLarge = inputTooLarge(listed, limit, strings);
         if (tooLarge) throw new Error(tooLarge);
         // The list's own generation, not the tracks': taking every track off (no Clear) leaves the folder's tiles.
         const myList = listGeneration;
@@ -317,7 +338,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     /** What Calibrate all checks a calibration against (AnalysisClient.calibrationSurvey), of a listed recording. */
     async function surveyListed(path: string): Promise<BackendResult<'calibration-survey'>> {
         const listed = folder.get(path);
-        const tooLarge = listed && inputTooLarge(listed.size, limit, strings);
+        const tooLarge = listed && inputTooLarge(listed, limit, strings);
         if (tooLarge) throw new Error(tooLarge);
         return exclusive(async () => {
             if (!listed || folder.get(path) !== listed) throw new Error(strings.entrySourceGone);
@@ -374,7 +395,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             for (const source of given.filter(one => !tracks.includes(one))) {
                 const listed = folder.get(source.filePath);
                 if (!listed) throw new Error(strings.entrySourceGone);
-                const tooLarge = inputTooLarge(listed.size, limit, strings);
+                const tooLarge = inputTooLarge(listed, limit, strings);
                 if (tooLarge) throw new Error(tooLarge);
                 peaks.push(await exclusive(async () => {
                     // (It may have become a track while this waited its turn.)
@@ -391,7 +412,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         override async requestBandAudio(...[request, requestId]: Parameters<AnalysisClient['requestBandAudio']>): ReturnType<AnalysisClient['requestBandAudio']> {
             const listed = sources.get(request.filePath) ? undefined : folder.get(request.filePath);
             if (!listed) return super.requestBandAudio(request, requestId);
-            const tooLarge = inputTooLarge(listed.size, limit, strings);
+            const tooLarge = inputTooLarge(listed, limit, strings);
             if (tooLarge) throw new Error(tooLarge);
             const { sourceVersion: _version, ...ask } = request;
             return exclusive(async () => {
@@ -487,12 +508,26 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         async wavExport(message, scope) {
             const selected = message.filePaths.map(path => sources.get(path)).filter((source): source is Source => !!source);
             if (!selected.length) return undefined;
+            const isSelected = (path: string): boolean => sources.get(path) === selected.find(source => source.path === path);
+            const recordings = selected.flatMap(({ path, name }) => {
+                const shown = analyses.get(path);
+                return shown ? [{ filePath: path, fileName: name, sampleRate: shown.sampleRateHz, durationSeconds: shown.durationSeconds }] : [];
+            });
+            const toFile = recordings.length === selected.length ? await wavFileExport(message, recordings, {
+                window, strings, isSelected, announce,
+                isCurrent: () => scope.isCurrent(), hold: () => audioWorker.hold(),
+                part: (owner, region) => audioWorker.request({ cmd: 'export-part', owner, region }),
+                end: owner => { if (audioWorker.running) audioWorker.request({ cmd: 'export-end', owner }).catch(() => undefined); },
+            }) : undefined;
+            if (toFile !== undefined) return toFile ?? undefined;
+            // Where the button did not say the limit (a page in another site's frame may not ask for a file), it is said now.
+            if (writesToFiles(window)) announce(fillTemplate(strings.browserExportDownload, { mib: exportMib }));
             const regions = downloads.wavRegions({ maxEntries: limit.maxSources, maxBytes: limit.maxExportBytes });
             return {
                 sources: selected.map(source => ({ filePath: source.path, fileName: source.name })),
                 sink: {
                     isCurrent: () => scope.isCurrent(),
-                    isSelected: item => sources.get(item.filePath) === selected.find(source => source.path === item.filePath),
+                    isSelected: item => isSelected(item.filePath),
                     prepare: async commands => { await audioWorker.request({ cmd: 'export-plan', commands }); },
                     exportWavLoop: (filePath, start, end) => analysisClient.exportWavLoop(filePath, start, end),
                     write: async (_source, name, result) => {
@@ -528,7 +563,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (!message.filePaths.length) {
                 selectionRequests++;
                 dispose();
-                if (message.clearAll) { listGeneration++; folder.clear(); findings.opened(null); forgetTileUrls(); emitListing(); }
+                if (message.clearAll) { listGeneration++; summary.end(); folder.clear(); findings.opened(null); forgetTileUrls(); emitListing(); }
                 snapshot(); emit({ type: 'reanalyze-end' }); announce(strings.browserCleared);
                 return;
             }
@@ -576,6 +611,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         },
         // The folder table's tile view (#993): pictures in memory only; no making of the rest (no `tileBuild`).
         tile: tileEntryFile,
+        summary: message => summary.handle(message),
         tileAudio,
         showInformation: message => announce(message),
         showError: message => announce(message, 'failed'),
@@ -675,7 +711,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 if (!isLatest()) throw superseded;
                 let loadedPath: string | undefined;
                 try {
-                    const refused = inputTooLarge(file.size, limit, strings) ?? sessionFull(file.size, sources.snapshot(source => source.inputBytes), limit, strings);
+                    const refused = inputTooLarge(file, limit, strings) ?? sessionFull(sources.size, limit, strings);
                     if (refused) throw new Error(refused);
                     const loaded = await audioWorker.load(sourceId, file);
                     if (!sourceGeneration.isCurrent(myGeneration)) throw new Error('Analysis cancelled');
@@ -752,11 +788,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const microphone = createBrowserCapture({
         window, document, strings,
         budget: async () => {
-            const loaded = sources.snapshot(source => source.inputBytes);
-            const left = limit.maxTotalInputBytes - loaded.reduce((sum, bytes) => sum + bytes, 0);
-            // A take needs a source left and room for at least its header; then it may grow to one file's limit or what is left.
-            const refused = sessionFull(WAV_HEADER_BYTES, loaded, limit, strings);
-            return { maxBytes: Math.min(limit.maxInputBytes, left), maxSampleRateHz: limit.maxSampleRateHz, refused };
+            // A take needs a source left.
+            const refused = sessionFull(sources.size, limit, strings);
+            return { maxBytes: limit.maxRecordingBytes, maxSampleRateHz: limit.maxSampleRateHz, refused };
         },
         deliver: addRecording,
         // The strip under the bar (#874): the page keeps the take; the Worker's wandas makes each picture's answers.
@@ -873,6 +907,6 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     // Pyodide boots when its Worker starts, so starting it with the page keeps that wait off the first file load.
     audioWorker.start();
     // Leaving the page always stops Python, so a back-forward cached page does not keep the runtime resident.
-    window.addEventListener('pagehide', () => { audioWorker.reset(new Error('Analysis cancelled')); dispose(); });
+    window.addEventListener('pagehide', () => { trendShown = false; summary.end(); audioWorker.reset(new Error('Analysis cancelled')); dispose(); });
     return host;
 }

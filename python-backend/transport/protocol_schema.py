@@ -56,11 +56,12 @@ _MAX_SAFE_INTEGER = 2**53 - 1  # Number.MAX_SAFE_INTEGER: larger integers change
 
 _BROWSER_LIMIT_KEYS = (
     "maxInputBytes",
+    "maxCsvBytes",
+    "maxRecordingBytes",
     "maxChannels",
     "minSampleRateHz",
     "maxSampleRateHz",
     "maxSources",
-    "maxTotalInputBytes",
     "maxExportBytes",
 )
 
@@ -2113,8 +2114,8 @@ DEFINITIONS: dict[str, Schema] = {
     # browser_service.browser_limits(), which the page reads from its bundle (generated/browserLimits.ts, #884).
     "BrowserLimits": {
         "type": "object",
-        # The host's file and export pre-checks read these four; the rest are published for the README.
-        "required": ["maxInputBytes", "maxSources", "maxTotalInputBytes", "maxExportBytes"],
+        # The host's file and export pre-checks read these; the rest are published for the README.
+        "required": ["maxInputBytes", "maxCsvBytes", "maxRecordingBytes", "maxSources", "maxExportBytes"],
         "properties": {
             key: {"type": "integer", "minimum": 1, "maximum": _MAX_SAFE_INTEGER} for key in _BROWSER_LIMIT_KEYS
         },

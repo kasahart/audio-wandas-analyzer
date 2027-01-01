@@ -607,7 +607,9 @@ test('the step bar (in 重ねる) shows every step of the scan Recipe; an invali
     await expect(bar.locator('.step-arrow')).toHaveCount(3);
     // One ＋, at the end: a step between two is added from the … of the one before it.
     await expect(bar.locator('[data-action="step-insert"]')).toHaveCount(0);
-    await expect(bar.locator('[data-action="step-undo"]')).toBeDisabled();
+    // The recordings chosen are edits already (#1487); no step is.
+    await expect(bar.locator('[data-action="step-undo"]')).toBeEnabled();
+    await expect(bar.locator('[data-action="step-redo"]')).toBeDisabled();
     await expect(bar.locator('.step-branch')).toHaveCount(0);
     // The first opening shows the chain's end: the average spectrum.
     await expect(bar.locator('.step-chip.is-current')).toHaveAttribute('data-step-id', 'node-2');

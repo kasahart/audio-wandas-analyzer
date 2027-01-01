@@ -211,16 +211,22 @@ def source_channel_peaks(frame: wd.ChannelFrame) -> tuple[float, ...]:
     )
 
 
-def finite_source_channel_peaks(frame: wd.ChannelFrame) -> tuple[float, ...]:
+def finite_source_channel_peaks(frame: wd.ChannelFrame, part_samples: int | None = None) -> tuple[float, ...]:
     """Each channel's largest absolute sample from one max and one min reduction, which also reject non-finite samples.
 
     Equal to ``source_channel_peaks``; NaN and infinity carry through the max and min, so a non-finite
-    peak means a non-finite sample.
+    peak means a non-finite sample. ``part_samples``: how many samples of a channel are looked at together, for a
+    frame that reads any part of its file alone (all at once otherwise: such a file is read again for each part).
     """
-    samples = np.asarray(frame.data).reshape(int(frame.n_channels), -1)
-    if samples.shape[1] == 0:
-        return tuple(0.0 for _ in range(samples.shape[0]))
-    peaks = np.maximum(np.max(samples, axis=1), -np.min(samples, axis=1))
+    channels, count = int(frame.n_channels), int(frame.n_samples)
+    if count == 0:
+        return tuple(0.0 for _ in range(channels))
+    peaks = np.zeros(channels)
+    for first in range(0, count, part_samples or count):
+        part = frame if part_samples is None else frame[:, first : first + part_samples]
+        samples = np.asarray(part.data).reshape(channels, -1)
+        # (np.maximum keeps a NaN of either side.)
+        peaks = np.maximum(peaks, np.maximum(np.max(samples, axis=1), -np.min(samples, axis=1)))
     if not np.isfinite(peaks).all():
         # A CSV can hold blanks or NaN, which would only fail later as non-JSON analysis output.
         raise InputError("Source contains non-finite samples")

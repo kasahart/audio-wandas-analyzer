@@ -8,7 +8,7 @@ import {
 
 const strings = getStrings('en');
 const file = (name: string, size = 10, lastModified = 1): File => ({ name, size, lastModified }) as File;
-const limits = { maxInputBytes: 16 * 1024 * 1024, maxSources: 2, maxTotalInputBytes: 32 * 1024 * 1024, maxExportBytes: 1 };
+const limits = { maxInputBytes: 16 * 1024 * 1024, maxCsvBytes: 4 * 1024 * 1024, maxRecordingBytes: 1, maxSources: 2, maxExportBytes: 1 };
 
 test('the folder picker and a dropped folder both list only supported audio files, by their path from the folder', async () => {
     const handle = (name: string, children?: FolderEntryHandle[]): FolderEntryHandle => children
@@ -91,13 +91,13 @@ test('a list of one folder is shown under its name, anything else from /sources'
 });
 
 test('the limit checks name the Worker limits in MiB', () => {
-    assert.equal(inputTooLarge(limits.maxInputBytes, limits, strings), undefined);
-    assert.equal(inputTooLarge(limits.maxInputBytes + 1, limits, strings), strings.browserInputTooLarge.replace('{mib}', '16'));
-    assert.equal(sessionFull(1, [1], limits, strings), undefined);
-    const full = strings.browserAggregateLimit.replace('{count}', '2').replace('{mib}', '32');
-    assert.equal(sessionFull(1, [1, 1], limits, strings), full, 'the session holds maxSources tracks');
-    assert.equal(sessionFull(16 * 1024 * 1024, [16 * 1024 * 1024], limits, strings), undefined);
-    assert.equal(sessionFull(16 * 1024 * 1024 + 1, [16 * 1024 * 1024], limits, strings), full, 'and maxTotalInputBytes in all');
+    const sized = (name: string, size: number) => inputTooLarge({ name, size }, limits, strings);
+    assert.equal(sized('a.wav', limits.maxInputBytes), undefined);
+    assert.equal(sized('a.csv', limits.maxCsvBytes), undefined);
+    assert.equal(sized('a.CSV', limits.maxCsvBytes + 1), strings.browserCsvTooLarge.replace('{mib}', '4'));
+    assert.equal(sized('a.wav', limits.maxInputBytes + 1), strings.browserInputTooLarge.replace('{mib}', '16'));
+    assert.equal(sessionFull(1, limits, strings), undefined);
+    assert.equal(sessionFull(2, limits, strings), strings.browserAggregateLimit.replace('{count}', '2'), 'the session holds maxSources tracks');
 });
 
 test('a batch reports its failures grouped by reason, else the last file and the track count', () => {

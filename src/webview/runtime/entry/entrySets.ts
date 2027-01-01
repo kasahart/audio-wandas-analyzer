@@ -76,6 +76,8 @@ export function readStoredSets(stored: unknown): StoredSet[] {
 export interface SetActionsDeps {
     sets: ReturnType<typeof createEntrySets>;
     strings: UiStrings;
+    /** What is compared may change: before it does. */
+    changing(): void;
     /** What is compared and the base (entryCompared.ts). */
     picking: { add(key: string): void; makeBase(key: string): void };
     rowName(key: string): string;
@@ -108,6 +110,7 @@ export function createSetActions(deps: SetActionsDeps) {
         },
         /** (Compared, or the base, it is that no more: entryRuntime.ts dropGone.) */
         dissolve(key: string): void {
+            deps.changing();
             sets.dissolve(key);
             deps.rebuild();
             deps.focusList();

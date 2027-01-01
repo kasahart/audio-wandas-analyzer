@@ -428,12 +428,20 @@ const server = http.createServer((req,res) => {
         await page.mouse.move(box.x + box.width * .63, box.y + box.height * .5, { steps: 4 });
         await page.mouse.up();
         await page.locator('#export-menu > summary').click();
-        const [download] = await Promise.all([
-            page.waitForEvent('download', {timeout:15000}),
-            page.locator('[data-action="export-wav"]').click(),
-        ]);
-        assert.match(download.suggestedFilename(), /^short-stereo_loop_\d\.\d{3}-\d\.\d{3}s\.wav$/);
-        const exported = fs.readFileSync(await download.path());
+        // The file picker itself cannot be pressed here: it gives a file of the page's own disk, written to as a picked one
+        // is (#1476). Another browser's download is what test-browser-multi.js takes.
+        await page.evaluate(() => {
+            window.showSaveFilePicker = async ({ suggestedName }) => {
+                window.__offeredName = suggestedName;
+                return window.__pickedFile = await (await navigator.storage.getDirectory()).getFileHandle('picked.wav', { create: true });
+            };
+        });
+        await page.locator('[data-action="export-wav"]').click();
+        await page.getByRole('status').filter({ hasText: S.browserExported }).waitFor({ timeout: 15000 });
+        const offered = await page.evaluate(() => window.__offeredName);
+        assert.match(offered, /^short-stereo_loop_\d\.\d{3}-\d\.\d{3}s\.wav$/);
+        const exported = Buffer.from(await page.evaluate(async () => Array.from(new Uint8Array(await (await window.__pickedFile.getFile()).arrayBuffer()))));
+        const exportedPath = path.join(root, 'test-results/picked.wav'); fs.mkdirSync(path.dirname(exportedPath), { recursive: true }); fs.writeFileSync(exportedPath, exported);
         assert.equal(exported.toString('ascii', 0, 4), 'RIFF');
         assert.ok(exported.length > 44 && exported.length < bytes.length);
         const selection = await page.evaluate(() => window.__testOutbound.filter(message => message.type === 'export-wav-loop').at(-1));
@@ -446,7 +454,7 @@ const server = http.createServer((req,res) => {
             'assert sf.info(sys.argv[2]).subtype=="PCM_16"',
             'assert np.array_equal(output,source[start:end])',
             'print(json.dumps({"frames":len(output),"rate":output_rate,"channels":2}))',
-        ].join('\n'), path.join(root,'src/test/fixtures/short-stereo.wav'), await download.path(), String(selection.startNorm), String(selection.endNorm)], {encoding:'utf8'});
+        ].join('\n'), path.join(root,'src/test/fixtures/short-stereo.wav'), exportedPath, String(selection.startNorm), String(selection.endNorm)], {encoding:'utf8'});
         assert.equal(checked.status,0,checked.stderr);
         console.log('Actual UI region WAV inspected:',checked.stdout.trim());
         assert.ok(await page.locator('audio').count() > 0);
@@ -520,6 +528,8 @@ const server = http.createServer((req,res) => {
         await page.evaluate(()=>{const input=document.createElement('input');input.type='file';input.id='changing';document.body.append(input);});
         await page.setInputFiles('#changing',changing);
         fs.writeFileSync(changing,Buffer.concat([bytes,Buffer.alloc(2)]));
+        // (Chromium tells a changed file by its time alone, and two writes within one tick of the clock have the same.)
+        const later=new Date(fs.statSync(changing).mtimeMs+2000); fs.utimesSync(changing,later,later);
         const refusal=await page.evaluate(()=>new Promise(resolve=>{
             const worker=new Worker('./audio.worker.js',{type:'module'});
             worker.onmessage=({data})=>{ if(data.requestId==='changed') { worker.terminate(); resolve(data.error?.message); } };
@@ -527,10 +537,55 @@ const server = http.createServer((req,res) => {
             worker.postMessage({cmd:'load',requestId:'changed',sourceId:'changing.wav',file:input.files[0]}); input.remove();
         }));
         assert.match(refusal??'',/^NotReadableError:/,'a file written after it was picked (browser/audio.worker.js placeFile)');
+        // A long recording stays in its file (browser/audio.worker.js placedFiles): its end is the file's own samples, a
+        // file written after it was loaded is refused at the next answer, and the source let go takes its file with it.
+        const longPath=path.join(root,'test-results/long.wav'), longCount=9_000_000;
+        const longSamples=new Int16Array(longCount).map((_,at)=>(at*7919)%40009-20004);
+        const longHeader=Buffer.alloc(44); longHeader.write('RIFF',0); longHeader.writeUInt32LE(36+longCount*2,4); longHeader.write('WAVEfmt ',8);
+        longHeader.writeUInt32LE(16,16); longHeader.writeUInt16LE(1,20); longHeader.writeUInt16LE(1,22); longHeader.writeUInt32LE(48000,24);
+        longHeader.writeUInt32LE(96000,28); longHeader.writeUInt16LE(2,32); longHeader.writeUInt16LE(16,34); longHeader.write('data',36); longHeader.writeUInt32LE(longCount*2,40);
+        fs.writeFileSync(longPath,Buffer.concat([longHeader,Buffer.from(longSamples.buffer)]));
+        await page.evaluate(()=>{const input=document.createElement('input');input.type='file';input.id='long';document.body.append(input);});
+        await page.setInputFiles('#long',longPath);
+        await page.evaluate(()=>{
+            const worker=window.__longWorker=new Worker('./audio.worker.js',{type:'module'}), waiting=new Map(); let asked=0;
+            worker.onmessage=({data})=>waiting.get(data.requestId)?.(data);
+            window.__askLong=command=>new Promise(resolve=>{const requestId=String(++asked);waiting.set(requestId,resolve);worker.postMessage({...command,requestId});});
+            window.__loadLong=()=>window.__askLong({cmd:'load',sourceId:'long.wav',file:document.getElementById('long').files[0]});
+        });
+        const askLong=command=>page.evaluate(asked=>window.__askLong(asked),command);
+        const longFile='/sources/long.wav', longEnd={cmd:'export-wav-loop',filePath:longFile,startNorm:1-1000/longCount,endNorm:1};
+        const endsAsItsFile=async()=>{
+            const wav=Buffer.from((await askLong(longEnd)).result.wavBase64,'base64');
+            assert.deepEqual(wav.subarray(-2000),Buffer.from(longSamples.buffer).subarray(-2000),'the last samples of a long recording, read from its file');
+        };
+        assert.deepEqual((await page.evaluate(()=>window.__loadLong())).result,{filePath:longFile});
+        await endsAsItsFile();
+        // Exported whole, a part at a time (#1476), it is the file it was read from.
+        const whole=await page.evaluate(async([filePath,size])=>{
+            const file=new Uint8Array(size); let parts=0, answer;
+            do {
+                answer=await window.__askLong({cmd:'export-part',owner:'whole',region:parts?undefined:{cmd:'export-wav-loop',filePath,startNorm:0,endNorm:1}});
+                if(answer.error) return answer.error.message;
+                let taken=0; parts++;
+                for(const {position,length} of answer.result.writes) file.set(answer.result.bytes.subarray(taken,taken+=length),position);
+            } while(!answer.result.ended);
+            return [parts,Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',file)),byte=>byte.toString(16).padStart(2,'0')).join('')];
+        },[longFile,44+longCount*2]);
+        assert.deepEqual(whole,[3,require('node:crypto').createHash('sha256').update(fs.readFileSync(longPath)).digest('hex')]);
+        assert.equal((await askLong({cmd:'track-answers',filePath:longFile,scale:'log'})).result.channels.length,1);
+        await askLong({cmd:'unload',filePath:longFile});
+        assert.ok((await askLong(longEnd)).error,'a source let go answers no more');
+        await page.evaluate(()=>window.__loadLong());
+        await endsAsItsFile();
+        fs.appendFileSync(longPath,Buffer.alloc(2));
+        assert.match((await askLong({...longEnd,startNorm:0,endNorm:.1})).error?.message??'',/^NotReadableError:/,'a long recording written after it was loaded');
+        await page.evaluate(()=>{window.__longWorker.terminate();document.getElementById('long').remove();});
+        fs.rmSync(longPath);
         // Playwright hands buffers over 50 MB only as files, so the oversized pick is a sparse file one byte past the limit.
-        const oversized=path.join(root,'test-results/oversized.wav'); fs.mkdirSync(path.dirname(oversized),{recursive:true}); fs.writeFileSync(oversized,''); fs.truncateSync(oversized,192*1024*1024+1);
+        const oversized=path.join(root,'test-results/oversized.wav'); fs.mkdirSync(path.dirname(oversized),{recursive:true}); fs.writeFileSync(oversized,''); fs.truncateSync(oversized,2048*1024*1024+1);
         await picker.setInputFiles(oversized);
-        await status.filter({hasText:S.browserInputTooLarge.replace('{mib}','192')}).waitFor();
+        await status.filter({hasText:S.browserInputTooLarge.replace('{mib}','2048')}).waitFor();
         assert.equal(await page.locator('.track-row').count(),1);
         // A header-level limit answers on one line: length is bounded only by the memory budget, the rate by 96 kHz.
         const fastWav=Buffer.from(bytes);
@@ -700,6 +755,8 @@ const server = http.createServer((req,res) => {
         // The whole path a user takes, in one test: open a folder, slots, compare, add a step, export (issue #849).
         await require('./test-browser-journey')({browser,origin,root});
         await require('./test-browser-calibration')({browser,origin,root});
+        await require('./test-browser-trend')({browser,origin,root});
+        await require('./test-browser-renewal')({browser,origin,root});
         assert.ok(errors.every(message=>message.includes('intentional-worker-failure')),errors.join('\n'));
         console.log('Subpath, settings, non-unit-duration cursor, invalid/oversized/long WAV, initialization/Worker failure recovery, repeated source switching/Blob cleanup, 390px touch viewport passed.');
         console.log(`Browser Worker/native WAV, waveform, STFT, real-time cursor, range/export parity: ${numbers} numeric comparisons passed. UI load/clear, no autoplay passed.`);

@@ -5,15 +5,24 @@ const RUNTIME_CACHE = 'awa-runtime';
 // libsndfile asks for 8 KiB at a time, and a read of a picked file costs far more than one of a disk.
 const READ_AHEAD_BYTES = 4 * 1024 * 1024;
 const PICKED = '/picked';
+// The page replaces a Worker with 1 GiB unused (staticWorker.ts RENEW_UNUSED_BYTES), so a smaller memory is not told.
+const TOLD_HEAP_BYTES = 1024 * 1024 * 1024;
+// Asking Python collects its garbage (tens of ms), so it waits until nothing has been asked for this long.
+const TELL_AFTER_MS = 1000;
+let telling;
+let picks = 0;
+/** The files of the sources whose samples are left in them (load_source's `leftInFile`), by the source's path. */
+const placedFiles = new Map();
 /**
- * Puts a picked file at PICKED of Python's file system without its bytes: they are fetched from the browser when Python
- * reads them. `readError()`: why the browser refused a read (the file was changed, moved or deleted since it was
- * picked), which Python sees as an I/O error only. `remove()` takes the file out again.
+ * Puts a picked file at a `path` of its own in Python's file system without its bytes: they are fetched from the browser
+ * when Python reads them. `readError()`: why the browser refused a read since it was last asked (the file was changed,
+ * moved or deleted since it was picked), which Python sees as an I/O error only. `remove()` takes the file out again.
  */
 function placeFile(file) {
     const { FS } = pyodide, reader = new FileReaderSync();
     let held = new Uint8Array(0), heldFrom = 0, refused;
-    const node = FS.createFile('/', PICKED.slice(1), {}, true, false);
+    const path = `${PICKED}-${++picks}`;
+    const node = FS.createFile('/', path.slice(1), {}, true, false);
     Object.defineProperty(node, 'usedBytes', { get: () => file.size });
     node.stream_ops = {
         ...node.stream_ops,
@@ -35,7 +44,14 @@ function placeFile(file) {
             return part.length;
         },
     };
-    return { readError: () => refused, remove: () => FS.unlink(PICKED) };
+    return {
+        path, remove: () => FS.unlink(path),
+        readError: () => { const why = refused; refused = undefined; return why; },
+    };
+}
+function removePlaced(filePath) {
+    placedFiles.get(filePath)?.remove();
+    placedFiles.delete(filePath);
 }
 async function sha256Hex(bytes) {
     const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -112,7 +128,7 @@ async function initialize() {
     }
     // perf.py logs by default; a Worker has no one reading stderr, so it is silenced before the import.
     pyodide.runPython('import os; os.environ.setdefault("AWA_PERF_LOG", "0")');
-    pyodide.runPython('from browser_service import load_source, release_source, prepare_export_json, dispatch_json');
+    pyodide.runPython('from browser_service import load_source, release_source, prepare_export_json, export_part_json, export_part_bytes, end_export_json, dispatch_json, summary_kind_json, summarize_json, trend_json');
     downloads.clear();
     // Files from an earlier lock are dropped so the cache holds one runtime.
     const current = new Set(lock.assets.map(cacheKey));
@@ -127,28 +143,58 @@ initialization.then(() => {
     try { lacks = JSON.parse(pyodide.runPython('import json; from services import optional_packages; json.dumps(optional_packages.lacking())')); } catch { /* an older cached runtime: nothing reported */ }
     self.postMessage({ ready: true, lacks });
 }, () => self.postMessage({ ready: false }));
+/** Once the commands have paused, with Python's memory grown large: how large, and what of it is in use (staticWorker.ts renew). WebAssembly memory only grows. */
+function tellMemory() {
+    const heapBytes = pyodide._module.HEAPU8.length;
+    try {
+        const usedBytes = pyodide.runPython('import gc; gc.collect(); from services.free_memory import wasm_used_bytes; wasm_used_bytes()');
+        self.postMessage({ memory: { heapBytes, usedBytes } });
+    } catch { /* A Python that cannot say is kept. */ }
+}
 self.onmessage = ({ data }) => {
+    clearTimeout(telling);
     queue = queue.then(async () => {
         try {
             await initialization;
-            let output;
+            let output, refused, bytes;
             if (data.cmd === 'load') {
                 const placed = placeFile(data.file);
                 const load = pyodide.globals.get('load_source');
                 // `passing`: read for one answer and let go right after (a scan, a tile's picture): no track.
-                try { output = load(data.sourceId, PICKED, data.passing === true); }
-                finally { load.destroy(); placed.remove(); }
-                // "NotReadableError: …": the page says it in its own words, as for a file it reads itself (staticSources.ts fileReadError).
-                const refused = placed.readError();
-                if (refused) { self.postMessage({ requestId: data.requestId, error: { code: 'input-error', kind: 'invalid-input', message: String(refused) } }); return; }
+                let kept;
+                try {
+                    output = load(data.sourceId, placed.path, data.passing === true);
+                    const { leftInFile, ...answer } = JSON.parse(output);
+                    if (leftInFile) { kept = answer.filePath; output = JSON.stringify(answer); }
+                } finally {
+                    load.destroy();
+                    if (kept === undefined) placed.remove(); else { removePlaced(kept); placedFiles.set(kept, placed); }
+                }
+                refused = placed.readError();
             } else if (data.cmd === 'export-plan') {
                 const prepare = pyodide.globals.get('prepare_export_json');
                 try { output = prepare(JSON.stringify(data.commands)); }
                 finally { prepare.destroy(); }
+            } else if (data.cmd === 'export-part' || data.cmd === 'export-end') {
+                // A region written to a picked file (staticWavFile.ts): the next of its bytes, handed over beside the answer.
+                const made = pyodide.globals.get(data.cmd === 'export-part' ? 'export_part_json' : 'end_export_json'), take = pyodide.globals.get('export_part_bytes');
+                try {
+                    output = data.cmd === 'export-part' ? made(data.owner, data.region ? JSON.stringify(data.region) : '') : made(data.owner);
+                    if (data.cmd === 'export-part') {
+                        const held = take(), view = held.getBuffer('u8');
+                        try { bytes = view.data.slice(); } finally { view.release(); held.destroy(); }
+                    }
+                } finally { made.destroy(); take.destroy(); }
+            } else if (data.cmd === 'summary-kind' || data.cmd === 'summarize' || data.cmd === 'trend') {
+                // Trend (staticSummary.ts): the page keeps each recording's rows, and hands them back to be drawn.
+                const [name, ...given] = { 'summary-kind': ['summary_kind_json'], summarize: ['summarize_json', data.filePath], trend: ['trend_json', data.asked] }[data.cmd];
+                const answer = pyodide.globals.get(name);
+                try { output = answer(...given); }
+                finally { answer.destroy(); }
             } else if (data.cmd === 'unload') {
                 const release = pyodide.globals.get('release_source');
                 try { output = release(data.filePath); }
-                finally { release.destroy(); }
+                finally { release.destroy(); removePlaced(data.filePath); }
             } else if (data.cmd === 'live' || data.cmd === 'live-end') {
                 // The recording strip (#874): the page's newest samples of a take, and its end. Imported on use, as clear.
                 const service = pyodide.pyimport('browser_service');
@@ -161,20 +207,28 @@ self.onmessage = ({ data }) => {
             } else if (data.cmd === 'clear') {
                 // Imported on use, so a stale cached browser_service.py without it fails only this command, not the boot.
                 output = pyodide.runPython('import browser_service; browser_service.release_all_sources()');
+                for (const filePath of [...placedFiles.keys()]) removePlaced(filePath);
             } else {
                 const { bytes, ...command } = data;
                 const dispatch = pyodide.globals.get('dispatch_json');
                 try { output = dispatch(JSON.stringify(command)); }
                 finally { dispatch.destroy(); }
             }
+            // "NotReadableError: …": the page says it in its own words, as for a file it reads itself (staticSources.ts fileReadError).
+            for (const placed of placedFiles.values()) refused = placed.readError() ?? refused;
+            if (refused) { self.postMessage({ requestId: data.requestId, error: { code: 'input-error', kind: 'invalid-input', message: String(refused) } }); return; }
             const result = JSON.parse(output);
             if (result.error) {
                 self.postMessage({ requestId: data.requestId, error: result.error });
             } else {
-                self.postMessage({ requestId: data.requestId, result });
+                if (bytes) self.postMessage({ requestId: data.requestId, result: { ...result, bytes } }, [bytes.buffer]);
+                else self.postMessage({ requestId: data.requestId, result });
             }
         } catch (error) {
             self.postMessage({ requestId: data.requestId, error: { code: 'internal-error', kind: 'analysis-failed', message: String(error).slice(-1200) } });
+        } finally {
+            clearTimeout(telling);
+            if ((pyodide?._module.HEAPU8.length ?? 0) >= TOLD_HEAP_BYTES) telling = setTimeout(tellMemory, TELL_AFTER_MS);
         }
     });
 };

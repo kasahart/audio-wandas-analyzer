@@ -6,7 +6,7 @@
 
 録音を比べて、違いを人に説明する人のためのツールです。音や振動の録音をフォルダごと開くと、全部が絵で並びます。気になる 1 本を選んで基準と重ねると、いちばん違う周波数と、その差が dB で出ます。その帯だけを聴き比べて納得したら、図、数値、条件をまとめて書き出せます。
 
-**[▶ ブラウザーで試す](https://kasahart.github.io/audio-wandas-analyzer/)**：サンプル付き、無料、インストール不要。音声は端末の外に出ません。録音が長いときや多いときは、[VS Code 拡張](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer) があります。
+**[▶ ブラウザーで試す](https://kasahart.github.io/audio-wandas-analyzer/)**：サンプル付き、無料、インストール不要。音声は端末の外に出ません。長い録音や、録音が増え続けるフォルダには、[VS Code 拡張](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer) があります。
 
 ![サンプル「検査」の 12 台をスペクトログラムのタイルで同じ色の範囲に並べ、fan-09 のカチカチと fan-04 のうなりが見える → fan-09 のタイルを押すと鳴り、基準の fan-01 と比べる相手になる → 上のボタンの列で「重ねる」へ移ると、最大の差が 3.5 kHz で 25.8 dB と図の上に出る → 2 本のスペクトログラムを重ねた図では、違いのある 3.5 kHz 付近だけ色が残る](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.ja.gif)
 
@@ -40,7 +40,7 @@
 
 ![手順バー: 入力 → 平均スペクトル。＋ でハイパスフィルタを平均スペクトルの前に足す → 設定から、フィルタの曲線をスペクトルに重ね、20 Hz から 2 kHz までドラッグすると、平均スペクトルが計算し直される → フィルタの段を押すと、フィルタ後の波形が録音ごとに重なり、fan-09 のカチカチが見える](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.ja.gif)
 
-計算はすべて、Python ライブラリの [wandas](https://github.com/kasahart/wandas) が行います。画面で決めた手順をレシピとして保存すれば、同じ手順が WaveGaze なしで動きます。Notebook の中でも、フォルダいっぱいのファイルにも使えます。
+手順の計算は、Python ライブラリの [wandas](https://github.com/kasahart/wandas) が行います。画面で決めた手順をレシピとして保存すれば、同じ手順が WaveGaze なしで動きます。Notebook の中でも、フォルダいっぱいのファイルにも使えます。
 
 ```python
 import wandas as wd
@@ -51,7 +51,7 @@ spectrum = RecipePlan.load("my-analysis.recipe.json").apply(wd.read("fan-09.wav"
 
 ### ほかにも
 
-- **同じ機械や場所を、何か月も追う**（VS Code 版）：日時の付いた録音のフォルダから、レベルと 1/3 オクターブ帯域の移り変わりを描きます。
+- **同じ機械や場所を、何か月も追う**：日時の付いた録音のフォルダから、レベルと 1/3 オクターブ帯域の移り変わりを描きます。
 - **入力と応答を測る**：チャンネルや録音のあいだの伝達関数とコヒーレンス。
 - **実際の単位で読む**：Pa、m/s²、V に校正し、dB SPL などで表示します。
 - **プログラムやほかの人の指摘を確かめる**：指摘ごとに比較が開き、採用するかどうかの判断を残せます（[書き方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md#プログラムや同僚の指摘を-1-件ずつ見る)）。
@@ -78,9 +78,9 @@ spectrum = RecipePlan.load("my-analysis.recipe.json").apply(wd.read("fan-09.wav"
 | | ブラウザー版 | VS Code 版 |
 | --- | --- | --- |
 | 準備 | 不要（ページを開くだけ） | Python 3.11+（3.10 でも動きますが、正式な対応ではありません） |
-| ファイル | 短いファイル（[ブラウザー版の制限](#ブラウザー版の制限)） | 大きく長いファイル |
+| ファイル | [ブラウザー版の制限](#ブラウザー版の制限) まで | 大きく長いファイル |
 | 校正 | 対応（このブラウザーに保存） | 対応（ワークスペースに保存） |
-| 何か月もの推移 | 未対応 | 対応 |
+| 何か月もの推移 | 対応。録音は 1 本ずつ読み、増えた録音はフォルダを開き直すと見つける | 対応。何本かを同時に読み、増えた録音は開いたままで見つける |
 | レシピ | 同梱レシピと手元の `.recipe.json`。ブラウザーにない Python パッケージを使う処理は実行できません | Python 環境で動くものすべて |
 
 **形式**：WAV、FLAC、OGG、OGA、Opus、MP3、AIFF、AIF、AU、SND、CAF、W64、RF64、CSV（M4A は非対応）。再生できる形式と CSV の書き方は [使い方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/user-guide.ja.md#そのほかの機能) にあります。表示は日本語と英語です。
@@ -94,7 +94,7 @@ spectrum = RecipePlan.load("my-analysis.recipe.json").apply(wd.read("fan-09.wav"
 ほかの環境は **Audio Analyzer: Python 環境を選択** で選べます。開いているフォルダに `.venv` を作ることも、自分の環境を使うこともできます。自分の環境には、先に次のパッケージを入れてください。
 
 ```bash
-pip install "wandas[psychoacoustic,effects]>=0.18.0,<0.19.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12" --prefer-binary
+pip install "wandas[psychoacoustic,effects]>=0.19.0,<0.20.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12" --prefer-binary
 ```
 
 マイクからの録音（フォルダ表示の **● 録音**）には、解析には要らない `sounddevice` も必要です。**● 録音** がインストールを案内します（`pip install sounddevice` でも可）。Ubuntu では PortAudio ライブラリをシステムから入れます：`sudo apt install libportaudio2`。Remote-SSH・WSL・開発コンテナーで開いたウィンドウでは拡張機能がそのマシンで動くので、**● 録音** はそのマシンのマイクで録音します（押したときに表示します）。
@@ -132,11 +132,14 @@ pip install "wandas[psychoacoustic,effects]>=0.18.0,<0.19.0" "numpy>=2.0.2" "sci
 | 制限 | ブラウザー版 |
 | --- | --- |
 | 形式 | WAV、FLAC、OGG、OGA、Opus、MP3、AIFF、AU、SND、CAF、W64、RF64、CSV |
-| 1 ファイル | 192 MiB まで（動作を確かめたのはモノラルとステレオ） |
+| 1 ファイル | WAV・RF64・W64・AIFF・FLAC は 2 GiB まで、CSV は 48 MiB まで。ほかの形式は全体を読むので、メモリに入る長さまで（48 kHz ステレオで約 30 分） |
+| フィルタなど、録音全体にかける手順 | 48 kHz ステレオで約 20 分まで。より長い録音は区間を選ぶ |
 | サンプリング周波数 | 1–96 kHz |
-| 比較 | 最大 8 トラック、入力ファイルの合計 384 MiB・48 kHz ステレオで合計約 17 分まで |
-| WAV 出力 | 校正を適用しない音声（16 bit のファイルは 16 bit PCM、ほかは 32 bit float）、合計 64 MiB まで |
+| 比較 | 最大 8 トラック |
+| WAV 出力 | 校正を適用しない音声（16 bit のファイルは 16 bit PCM、ほかは 32 bit float）。パソコンの Chrome・Edge は選んだファイルへ直接書き、4 GiB まで。ほかのブラウザーはダウンロードで、合計 64 MiB まで |
 <!-- browser-limits:end -->
+
+長い WAV・RF64・W64・AIFF・FLAC（メモリ上のサンプルが 32 MiB を超えるもの。48 kHz ステレオで約 90 秒から）は、ファイルに置いたまま使います。メモリに持つのは波形の輪郭だけで、拡大・値の読み取り・再生のたびに必要な範囲をファイルから読みます。値は同じです。CSV・MP3・OGG・Opus・AU・CAF・`.wdf` は一部だけを読めないので、全体をメモリに持ちます。長い録音は WAV か FLAC が向いています。
 
 マウス操作をすべて使うにはデスクトップのブラウザーを使ってください。書き出した Notebook は音声をファイル名で参照するので、Notebook の横に音声のコピーを置いてください。
 

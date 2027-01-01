@@ -28,8 +28,16 @@ from services.analyzer import (
     stft_signature,
     zoom_window_spectrogram,
 )
-from services.backend_errors import AnalysisSettingsError, InputError, MemoryBudgetError, StaleSourceError
+from services.backend_errors import (
+    AnalysisSettingsError,
+    ChangedWhileReadError,
+    InputError,
+    MemoryBudgetError,
+    StaleSourceError,
+)
+from services.file_samples import FileSamples, OutlineMaker, RecordingFile
 from services.timeline import at_base_sample, common_span, sample_time
+from services.wav_pieces import region_pieces
 
 if TYPE_CHECKING:
     from frames.level_identity import LevelIdentity
@@ -113,11 +121,15 @@ class WavSound(TypedDict, total=False):
     wavBase64: str
 
 
-class WavLoopExportResult(WavSound):
+class RegionPlace(TypedDict):
     sampleRate: int
     #: Where the samples written lie in the recording (s); the file's name says it.
     startSeconds: float
     durationSeconds: float
+
+
+class WavLoopExportResult(WavSound, RegionPlace):
+    """A region's WAV, and where it lies."""
 
 
 class BandAudioResult(WavSound):
@@ -265,6 +277,20 @@ def band_window_starts(n_samples: int, window_size: int) -> list[int]:
     if len(starts) <= BAND_EXTENT_MAX_WINDOWS:
         return starts
     return sorted({round(float(at)) for at in np.linspace(0, last, BAND_EXTENT_MAX_WINDOWS)})
+
+
+def _recording_file(cached: CachedAnalysis, frame: wd.ChannelFrame, dtype: np.dtype) -> RecordingFile:
+    """The samples of ``frame`` (a recording left in its file, calibrated) as a waveform reads them, a stretch at a
+    time; refused once the file is another."""
+    changed, name, channels = cached.changed or (lambda: False), cached.path.name, int(frame.n_channels)
+
+    def read(first: int, after: int) -> np.ndarray:
+        samples = channels_first(frame[:, first:after].data, channels, after - first)
+        if changed():
+            raise ChangedWhileReadError(f"{name} changed on disk since it was analysed; analyse it again")
+        return samples
+
+    return RecordingFile(read, int(frame.n_samples), changed, channels * dtype.itemsize)
 
 
 def _analysis_revision(value: object) -> int:
@@ -762,6 +788,7 @@ class AnalysisService:
             kept,
             level_extent,
             level_extent_on_log_axis,
+            signal_kept,
             track_image_extent_key,
             track_image_key,
             track_signal_extent_key,
@@ -788,25 +815,36 @@ class AnalysisService:
             track_signal_extent_key(cached.input_id, resolved.signature, index) for index in range(channel_count)
         ]
         extents_lacking = not all(extent_kept(key) for key in signal_extent_keys)
-        if extents_lacking or (not extents and not all(kept(key) for key in signal_keys)):
-            lacking = [] if extents else [index for index, key in enumerate(signal_keys) if not kept(key)]
+        lacking = [] if extents else [index for index, key in enumerate(signal_keys) if not signal_kept(key)]
+        if extents_lacking or lacking:
             # An array for each channel, so the store can let one go without the others.
             signals: dict[int, np.ndarray] = {}
+            # (A long recording's samples stay in its file: an outline of each channel's is kept.)
+            outlines: dict[int, OutlineMaker] = {}
             bounds: list[list[float]] = [[] for _ in range(channel_count)]
             for part_first, part in sample_parts(frame):
                 for index, samples in enumerate(part):
                     if samples.size:
                         bounds[index] += [float(np.fmin.reduce(samples)), float(np.fmax.reduce(samples))]
-                    if index in lacking:
+                    if index in lacking and cached.changed is not None:
+                        if index not in outlines:
+                            outlines[index] = OutlineMaker(count, part.dtype)
+                        outlines[index].add(samples)
+                    elif index in lacking:
                         if index not in signals:
                             signals[index] = np.empty(count, dtype=part.dtype)
                         signals[index][part_first : part_first + samples.size] = samples
             for index in range(channel_count):
                 extent = np.array(bounds[index])
                 keep_track_signal_extent(signal_extent_keys[index], extent, identities[index], units[index])
-            for index, signal in signals.items():
+            values: dict[int, np.ndarray | FileSamples] = {**signals}
+            if outlines:
+                made = {index: maker.done() for index, maker in outlines.items()}
+                recording = _recording_file(cached, frame, next(iter(made.values())).dtype["lowest"])
+                values = {index: FileSamples(recording, index, outline) for index, outline in made.items()}
+            for index, signal in values.items():
                 keep_track_signal(signal_keys[index], rate, signal, identities[index], units[index])
-            del signals
+            del signals, values
 
         image_keys: list[str] = []
         image_extent_keys: list[str] = []
@@ -990,7 +1028,7 @@ class AnalysisService:
                 "level": {"unit": unit, "ref": ref, "label": label},
                 "unit": units[index],
             }
-            if not extents and kept(signal_keys[index]):
+            if not extents and signal_kept(signal_keys[index]):
                 channel["signal"] = signal_keys[index]
             if not extents and image_keys and kept(image_keys[index]):
                 channel["image"] = image_keys[index]
@@ -1219,8 +1257,22 @@ class AnalysisService:
         end_norm: float,
         wav_path: str | None = None,
     ) -> WavLoopExportResult:
+        cached, start, end, place = self.loop_region(file_path, start_norm, end_norm)
+        rate, subtype = place["sampleRate"], cached.region_subtype
+        if wav_path is not None:
+            # A piece at a time, so a region of any length takes the memory of one (wav_pieces.py).
+            with sf.SoundFile(wav_path, "w", rate, int(cached.frame.n_channels), subtype, format="WAV") as file:
+                for piece in region_pieces(cached.frame, start, end, subtype):
+                    file.write(piece)
+            return {"wavPath": wav_path, **place}
+        data = channels_first(cached.frame[:, start:end].data, cached.frame.n_channels, end - start).T
+        return {**_wav(data, rate, subtype, None), **place}
+
+    def loop_region(
+        self, file_path: str | Path, start_norm: float, end_norm: float
+    ) -> tuple[CachedAnalysis, int, int, RegionPlace]:
+        """The recording a region to export is of, its samples ``[start, end)``, and where they lie."""
         cached = self.engine.get_file(file_path)
-        sample_rate = max(1, round(cached.frame.sampling_rate))
         start_sample, end_sample = sample_range(start_norm, end_norm, cached.frame.n_samples)
         frame_count = end_sample - start_sample
 
@@ -1230,14 +1282,13 @@ class AnalysisService:
                 f"total_frames={cached.frame.n_samples}). Ensure startNorm < endNorm and the file is not empty."
             )
 
-        range_frame = cached.frame[:, start_sample:end_sample]
-        data = channels_first(range_frame.data, cached.frame.n_channels, frame_count).T
-        return {
-            **_wav(data, sample_rate, cached.region_subtype, wav_path),
-            "sampleRate": sample_rate,
-            "startSeconds": start_sample / float(cached.frame.sampling_rate),
-            "durationSeconds": frame_count / float(cached.frame.sampling_rate),
+        rate = float(cached.frame.sampling_rate)
+        place: RegionPlace = {
+            "sampleRate": max(1, round(rate)),
+            "startSeconds": start_sample / rate,
+            "durationSeconds": frame_count / rate,
         }
+        return cached, start_sample, end_sample, place
 
     def band_audio(
         self,

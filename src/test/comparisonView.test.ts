@@ -15,7 +15,7 @@ function mount(shown = ['/a.wav', '/b.wav', '/c.wav']) {
         showCompared: (path: string, line?: string) => { calls.push(`compared ${path} ${line ?? '-'}`); }, snapshot: () => ({ comparing: page.comparing }),
     } as unknown as TrackStageMode;
     const view = createComparisonView({
-        document, layout, stage: () => stage, comparison: { slots: () => lineKeys(...page.slots) }, chosen: () => page.chosen, shownFiles: () => shown,
+        document, layout, stage: () => stage, comparison: { slots: () => lineKeys(...page.slots), quietly: run => run() }, chosen: () => page.chosen, shownFiles: () => shown,
         entry: () => ({ pickedLine: () => page.line, grouped: () => page.grouped, setTrackRole: (path, slot) => { calls.push(`role ${path} ${slot}`); }, show: () => { calls.push('table'); } }),
         addTracks: paths => { calls.push(`tracks ${paths.join()}`); }, revealRow: path => { calls.push(`row ${path}`); }, endEvent: () => { calls.push('event ends'); }, changed: () => { calls.push('changed'); },
     });

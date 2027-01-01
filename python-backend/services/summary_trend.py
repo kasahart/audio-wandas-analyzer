@@ -25,7 +25,7 @@ import numpy as np
 from services.answer_store import STORE
 from services.combine_ops import delta_rms, level_delta, median_of_present
 from services.recording_time import time_in_name
-from services.summary_index import DEFAULT_DEFINITION, SummaryIndex, definition_key, levels
+from services.summary_index import DEFAULT_DEFINITION, Row, SummaryIndex, definition_key, levels
 from services.summary_rows import listed_rows, resolved_calibration
 from services.tracks_answers import ImageData, LineData, answer_key, level_extent
 
@@ -336,6 +336,23 @@ def trend(
     channels: Mapping[str, Collection[int]] | None = None,
 ) -> Trend:
     """Keep the table's lines over time and say what they hold; the arguments are as for ``level_rows``."""
+    rows: list[Row] = []
+    if Path(index_path).is_file():  # (no update yet otherwise: reading must not create the table)
+        index = SummaryIndex(index_path)
+        try:
+            rows = index.rows()
+        finally:
+            index.close()
+    return trend_of(rows, calibrations, files, channels)
+
+
+def trend_of(
+    rows: list[Row],
+    calibrations: Mapping[str, object],
+    files: Collection[str] | None = None,
+    channels: Mapping[str, Collection[int]] | None = None,
+) -> Trend:
+    """``trend`` of rows at hand, in the order of their paths and channels."""
     answer: Trend = {
         "lines": [],
         "images": [],
@@ -349,13 +366,7 @@ def trend(
         "bandsDiffer": 0,
         "examples": [],
     }
-    if not Path(index_path).is_file():
-        return answer  # no update yet: reading must not create the table
-    index = SummaryIndex(index_path)
-    try:
-        stored = listed_rows(index.rows(), files, channels)
-    finally:
-        index.close()
+    stored = listed_rows(rows, files, channels)
 
     weightings = list(DEFAULT_DEFINITION["levels"])
     # Per channel, level identity and whether it is a calibration's: the recordings' times, and their levels per

@@ -454,7 +454,7 @@ def _near_sample(
     first, after = _span(signal, max(min(x_range), ask.x - reach), min(max(x_range), ask.x + reach))
     if after <= first:
         return None
-    values = np.asarray(signal.values)
+    values = signal.values
     low, high = min(y_range), max(y_range)
     # Samples none of which reaches the pointer's height within the radius (a pointer in the empty part of the plot,
     # well off a quiet signal) are passed without measuring each one's distance: a long recording has millions of
@@ -507,7 +507,7 @@ def _under_sample(signal: PickSignal, ask: PointerAsk, x_range: tuple[float, flo
     first, after = max(first, inside_first), min(after, inside_after)
     if after <= first:
         return None, False
-    values = np.asarray(signal.values)
+    values = signal.values
     centre = max(first, min(after - 1, int(round((ask.x - signal.start) * signal.rate))))
     left, right = centre, centre
     while left > first or right < after:
@@ -532,7 +532,7 @@ def pick_sample(
 
     def read_of(signal: PickSignal, index: int, by: Literal["near", "under"] | None) -> Pick:
         step = 1.0 / signal.rate
-        value = float(np.asarray(signal.values)[index])
+        value = float(signal.values[index])
         return Pick("point", Point(signal.id, index, signal.start + index * step, value, step), by)
 
     if isinstance(ask, PointerAsk):
@@ -553,7 +553,7 @@ def pick_sample(
             gap = gap or over_gap
             if index is None:
                 continue
-            held = min(max(float(np.asarray(signal.values)[index]), low), high)
+            held = min(max(float(signal.values[index]), low), high)
             away = abs(held - ask.y) * ask.scale_y
             if under is None or away < under[0]:
                 under = (away, at, index)
@@ -564,7 +564,7 @@ def pick_sample(
     if signal is None:
         return Pick("no-point")
     count, step = len(signal.values), 1.0 / signal.rate
-    values = np.asarray(signal.values)
+    values = signal.values
 
     def read(index: int) -> Pick:
         return read_of(signal, index, None)

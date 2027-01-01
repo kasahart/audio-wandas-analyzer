@@ -60,7 +60,7 @@ test('a stop that cannot be gone to says why', () => {
     const empty = mount({ listed: false, tracks: [{ path: '/a.wav', hidden: true }, { path: '/b.wav', error: 'unreadable' }], trend: false }).arrangements;
     assert.deepEqual([empty.refused('tracks'), empty.refused('compare'), empty.refused('table')], [null, strings.arrangeNothingToCompare, strings.arrangeNeedsFolder]);
     const folder = mount({ trend: false, slots: [null, '/a.wav', null, null] }).arrangements;
-    assert.deepEqual([folder.refused('compare'), folder.refused('tiles'), folder.refused('distribution'), folder.refused('trend')], [null, null, 'no values', strings.trendUnavailable]);
+    assert.deepEqual([folder.refused('compare'), folder.refused('tiles'), folder.refused('distribution')], [null, null, 'no values']);
 });
 
 test('the recordings travel as the table lists them, then the tracks it does not list; a value written with a true minus sign is a number', () => {

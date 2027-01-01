@@ -78,6 +78,7 @@ export interface UiStrings {
     browserAboutRecording: string;
     browserPreparing: string;
     browserInputTooLarge: string;
+    browserCsvTooLarge: string;
     browserAggregateLimit: string;
     browserReady: string;
     browserWorkerFailed: string;
@@ -91,6 +92,13 @@ export interface UiStrings {
     browserCleared: string;
     browserRemoved: string;
     browserExported: string;
+    /** While a region is written to the file picked. */
+    browserExportWriting: string;
+    browserExportTooLarge: string;
+    /** Said where the export is offered, in a browser that cannot write to a file the user picks. */
+    browserExportLimit: string;
+    /** Where the browser could write to a file, but this page may not ask for one. */
+    browserExportDownload: string;
     browserFolderOpened: string;
     browserDropNoWav: string;
     browserUnavailable: string;
@@ -684,6 +692,14 @@ export interface UiStrings {
     stepUndo: string;
     stepRedo: string;
     stepUndone: string;
+    /** An undo or a redo (`said`) of a change made outside the step bar, by its name. */
+    stepTravelled: string;
+    editCompared: string;
+    editBase: string;
+    editBand: string;
+    editOffset: string;
+    editLeftOut: string;
+    editRegion: string;
     stepRedone: string;
     stepBypass: string;
     stepBypassStart: string;
@@ -1253,9 +1269,9 @@ export interface UiStrings {
     trendToRead: string;
     trendEstimate: string;
     trendProgress: string;
+    trendProgressLeft: string;
     trendStopped: string;
     trendLost: string;
-    trendUnavailable: string;
     trendNoteNarrowed: string;
     trendNoteUntimed: string;
     trendNoteSilent: string;
@@ -1668,8 +1684,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         emptyAdd: 'Choose recordings',
         browserAbout: 'ⓘ About the browser version',
         browserAboutPrivacy: 'Audio is processed in this browser and never uploaded.',
-        browserAboutFileLimits: 'Each file: up to 192 MiB.',
-        browserAboutSessionLimits: 'Comparison: up to 8 tracks, 384 MiB of input and about 17 min of 48 kHz stereo in total.',
+        browserAboutFileLimits: 'Each file: up to 2 GiB (CSV: 48 MiB).',
+        browserAboutSessionLimits: 'Comparison: up to 8 tracks. A step over a whole recording, such as a filter: about 20 min of 48 kHz stereo; choose a region of a longer one.',
         browserAboutRecipes: 'Bundled recipes run on the loaded tracks.',
         browserAboutUnsupported: 'Not available here: WDF, the trend view, vscode.dev.',
         btnRecord: '● Record',
@@ -1720,7 +1736,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingLiveName: 'Recording ch {channel}',
         browserAboutRecording: 'Recording: from a microphone the browser allows, with echo removal, noise removal and automatic gain off, at the device\'s sample rate, as 32-bit float WAV.',
         browserInputTooLarge: 'Each file must be {mib} MiB or smaller.',
-        browserAggregateLimit: 'Browser session limit: up to {count} files / {mib} MiB total input. Remove a track first.',
+        browserCsvTooLarge: 'Each CSV file must be {mib} MiB or smaller.',
+        browserAggregateLimit: 'Browser session limit: up to {count} files. Remove a track first.',
         browserPreparing: 'Preparing local Python Worker / adding files…',
         browserReady: 'waveform ready. {count} tracks; add more files to compare. No automatic playback.',
         browserWorkerFailed: 'Audio Worker failed; select the files again.',
@@ -1734,6 +1751,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserCleared: 'Worker cleared; audio memory released. Add short files.',
         browserRemoved: 'All tracks removed; audio memory released. Add short files.',
         browserExported: 'Selected regions exported as WAV.',
+        browserExportWriting: 'Writing {name}: {percent}%',
+        browserExportTooLarge: 'The regions are larger together than a ZIP file can hold (4 GiB). Export fewer tracks at a time.',
+        browserExportLimit: 'Up to {mib} MiB in this browser; Chrome and Edge on a computer write longer regions.',
+        browserExportDownload: 'No file to write to can be picked here: downloading the regions instead, up to {mib} MiB in total.',
         browserFolderOpened: 'Opened a folder with {count} audio or CSV files. Press a recording in the list to compare it; ＋ adds one more.',
         browserDropNoWav: 'Drop audio or CSV files to add them as tracks; use Open Folder for folders.',
         calibrationNotApplied: 'The calibration could not be applied to the track: {error}',
@@ -2241,6 +2262,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepUndo: 'Undo (Ctrl+Z)',
         stepRedo: 'Redo (Ctrl+Shift+Z)',
         stepUndone: 'Undone',
+        stepTravelled: '{said}: {what}',
+        editCompared: 'recordings compared',
+        editBase: 'base',
+        editBand: 'frequency band',
+        editOffset: 'time offset',
+        editLeftOut: 'recordings excluded',
+        editRegion: 'region',
         stepRedone: 'Redone',
         stepBypass: 'Bypass: compute without this step (M)',
         stepBypassStart: 'Skip',
@@ -2417,7 +2445,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRowStop: 'Stop',
         helpRowStepKeys: 'step bar: press a step to see its Frame in the comparison, hold it to see what it does, ＋ adds a wandas operation, Delete on a step removes it',
         helpRowStepBypass: 'step bar: M on a step bypasses it (kept in place, skipped), M again brings it back',
-        helpRowStepUndo: 'step bar: undo and redo its edits (↶ ↷)',
+        helpRowStepUndo: 'undo and redo what was changed in the comparison: steps, region, recordings, base, band, time offset, exclusions (↶ ↷ in the step bar)',
         helpCompareEventKey: 'Click an event line',
         helpCompareEvent: 'leave that event of the recording out of the steps after the trigger, or put it back',
         helpSectionGeneral: 'Everywhere',
@@ -2734,9 +2762,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendToRead: '{n} recordings to read ({new} new, {changed} changed)',
         trendEstimate: 'about {time}',
         trendProgress: 'Reading {done} / {total}',
+        trendProgressLeft: 'Reading {done} / {total} · about {time} left',
         trendStopped: 'Stopped at {done} / {total}. What was read is kept.',
         trendLost: 'Python ended during the update. What was read is kept: "Update summary" goes on from there.',
-        trendUnavailable: 'The trend view needs the VS Code version.',
         trendNoteNarrowed: 'Narrowed as the table is: {n} files',
         trendNoteUntimed: '{n} with no time in the name',
         trendNoteSilent: '{n} with a silent channel',
@@ -3121,8 +3149,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         emptyAdd: '録音を選ぶ',
         browserAbout: 'ⓘ ブラウザー版について',
         browserAboutPrivacy: '音声はこのブラウザー内で処理され、外部には送信されません。',
-        browserAboutFileLimits: '1ファイル: 192 MiBまで',
-        browserAboutSessionLimits: '比較: 最大8トラック・入力合計384 MiB・48 kHzステレオで合計約17分まで',
+        browserAboutFileLimits: '1ファイル: 2 GiBまで（CSVは48 MiBまで）',
+        browserAboutSessionLimits: '比較: 最大8トラック。フィルタなど録音全体にかける手順は、48 kHzステレオで約20分まで（より長い録音は区間を選ぶ）',
         browserAboutRecipes: '同梱レシピは読み込んだトラックに対して実行できます。',
         browserAboutUnsupported: '未対応: WDF・推移・vscode.dev',
         btnRecord: '● 録音',
@@ -3173,7 +3201,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         recordingLiveName: '録音 ch {channel}',
         browserAboutRecording: '録音: ブラウザーが許可したマイクから、エコー除去・雑音除去・自動音量を切り、装置のサンプリング周波数のまま、32 ビット浮動小数の WAV で録ります。',
         browserInputTooLarge: '1ファイル{mib} MiB以下を選択してください。',
-        browserAggregateLimit: 'ブラウザー上限はファイル{count}件・入力合計{mib} MiBです。先にトラックを外してください。',
+        browserCsvTooLarge: 'CSVは1ファイル{mib} MiB以下を選択してください。',
+        browserAggregateLimit: 'ブラウザーで比べられるのは{count}件までです。先にトラックを外してください。',
         browserPreparing: 'ローカルPython Workerを準備・ファイルを追加しています…',
         browserReady: '波形の準備完了。{count}トラック。ファイルを追加して比較できます。自動再生は行いません。',
         browserWorkerFailed: '音声Workerで障害が発生しました。ファイルを選択し直してください。',
@@ -3187,6 +3216,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserCleared: 'Workerを終了し、音声メモリを解放しました。短いファイルを追加できます。',
         browserRemoved: '全トラックを外し、音声メモリを解放しました。',
         browserExported: '選択区間を WAV で書き出しました。',
+        browserExportWriting: '{name} に書き出し中: {percent}%',
+        browserExportTooLarge: '区間の合計が ZIP ファイルの上限（4 GiB）を超えます。トラックを減らして書き出してください。',
+        browserExportLimit: 'このブラウザーでは合計 {mib} MiB まで。パソコンの Chrome・Edge なら、より長い区間も書き出せます。',
+        browserExportDownload: 'ここでは書き込み先のファイルを選べないため、ダウンロードします（合計 {mib} MiB まで）。',
         browserFolderOpened: '音声か CSV のファイルを{count}件含むフォルダを開きました。一覧の録音を押すと比較相手になり、＋ で足せます。',
         browserDropNoWav: 'ドロップできるのは音声ファイルとCSVです。フォルダは「フォルダを開く」から開いてください。',
         calibrationNotApplied: '校正をトラックに適用できませんでした：{error}',
@@ -3694,6 +3727,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepUndo: '元に戻す（Ctrl+Z）',
         stepRedo: 'やり直す（Ctrl+Shift+Z）',
         stepUndone: '元に戻しました',
+        stepTravelled: '{said}: {what}',
+        editCompared: '比べる録音',
+        editBase: '基準',
+        editBand: '周波数の帯',
+        editOffset: '時間のずれ',
+        editLeftOut: '録音の除外',
+        editRegion: '区間',
         stepRedone: 'やり直しました',
         stepBypass: 'この手順を残したまま、飛ばして計算する（M）',
         stepBypassStart: '飛ばす',
@@ -3870,7 +3910,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRowStop: '止める',
         helpRowStepKeys: '手順バー: 手順を押すとその結果、長押しでその手順あり／なし、＋ で wandas の操作を足す、手順で Delete で削除',
         helpRowStepBypass: '手順バー: 手順で M を押すと残したまま飛ばす、もう一度で戻す',
-        helpRowStepUndo: '手順バー: 編集を元に戻す／やり直す（↶ ↷）',
+        helpRowStepUndo: '比較で変えたもの（手順、区間、比べる録音、基準、帯、時間のずれ、除外）を元に戻す／やり直す（手順バーの ↶ ↷）',
         helpCompareEventKey: 'イベントの線をクリック',
         helpCompareEvent: 'その録音のそのイベントを、トリガーより後の手順から外す／戻す',
         helpSectionGeneral: 'どこでも',
@@ -4187,9 +4227,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendToRead: '未要約 {n} 本（新規 {new}、変更 {changed}）',
         trendEstimate: '約 {time}',
         trendProgress: '読み込み中 {done} / {total}',
+        trendProgressLeft: '読み込み中 {done} / {total}・残り約 {time}',
         trendStopped: '{done} / {total} で止めました。読んだ分は保存されています。',
         trendLost: '更新の途中で Python が終了しました。読んだ分は保存されています。「要約を更新」で続きから読みます。',
-        trendUnavailable: '推移は VS Code 版で使えます。',
         trendNoteNarrowed: '表の絞り込みどおり {n} 本',
         trendNoteUntimed: '名前に時刻がない {n} 本',
         trendNoteSilent: '無音のチャンネルあり {n} 本',

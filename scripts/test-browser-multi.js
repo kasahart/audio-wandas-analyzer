@@ -102,6 +102,8 @@ module.exports = async function auditMulti({ browser, origin, root, nativeResult
         await page.mouse.move(box.x+box.width*.21,box.y+box.height*.5);await page.mouse.down();
         await page.mouse.move(box.x+box.width*.63,box.y+box.height*.5,{steps:5});await page.mouse.up();
         await page.locator('#export-menu > summary').click();
+        // As a browser that writes to no picked file does it: the regions in one download.
+        await page.evaluate(()=>{window.showSaveFilePicker=undefined;});
         const [download] = await Promise.all([page.waitForEvent('download'),page.locator('[data-action="export-wav"]').click()]);
         assert.equal(download.suggestedFilename(),'selected-regions.zip');
         const selection = await page.evaluate(()=>window.__multiOut.filter(m=>m.type==='export-wav-loop').at(-1));
@@ -168,7 +170,7 @@ module.exports = async function auditMulti({ browser, origin, root, nativeResult
         await picker.setInputFiles([{name:'bad.wav',mimeType:'audio/wav',buffer:Buffer.from('invalid')},{name:'added.wav',mimeType:'audio/wav',buffer:bytes}]);
         await status.filter({hasText:'Unable to read audio'}).waitFor();assert.equal(await page.locator('.track-row').count(),3);
         await picker.setInputFiles(Array.from({length:6},(_,i)=>({name:`additional-${i}.wav`,mimeType:'audio/wav',buffer:bytes})));
-        await status.filter({hasText:S.browserAggregateLimit.slice(0,S.browserAggregateLimit.indexOf('{mib}')).replace('{count}','8')}).waitFor();assert.equal(await page.locator('.track-row').count(),8);
+        await status.filter({hasText:S.browserAggregateLimit.replace('{count}','8')}).waitFor();assert.equal(await page.locator('.track-row').count(),8);
         assert.equal(await page.evaluate(()=>window.__workers.length),1);
         // Rows are drawn (and ask for their answers) near the view only: each is scrolled to before its picture is checked.
         // A row is one Figure per channel; its spectrogram lane is painted when the lane's frame holds pixels.

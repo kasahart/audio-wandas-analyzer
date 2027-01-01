@@ -4782,12 +4782,23 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "type": "object",
             "required": [
                 "maxInputBytes",
+                "maxCsvBytes",
+                "maxRecordingBytes",
                 "maxSources",
-                "maxTotalInputBytes",
                 "maxExportBytes"
             ],
             "properties": {
                 "maxInputBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                },
+                "maxCsvBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                },
+                "maxRecordingBytes": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991
@@ -4808,11 +4819,6 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     "maximum": 9007199254740991
                 },
                 "maxSources": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 9007199254740991
-                },
-                "maxTotalInputBytes": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991
@@ -6081,10 +6087,11 @@ export interface RecordLiveResult {
 
 export interface BrowserLimits {
     maxInputBytes: number;
+    maxCsvBytes: number;
+    maxRecordingBytes: number;
     maxChannels?: number;
     minSampleRateHz?: number;
     maxSampleRateHz?: number;
     maxSources: number;
-    maxTotalInputBytes: number;
     maxExportBytes: number;
 }

@@ -16,6 +16,7 @@ import numpy as np
 import soundfile as sf
 import wandas as wd
 
+from services import free_memory
 from services.answer_store import STORE
 from services.backend_errors import (
     AnalysisSettingsError,
@@ -31,8 +32,8 @@ from services.calibration_profile import (
     resolve_calibration_profile,
 )
 from services.csv_source import CsvFaultError, read_csv
-from services.free_memory import free_memory_bytes
 from services.machine_turn import LARGE_COMPUTATION
+from services.steady_read import taken
 from services.wav_length import WAV_HEAD_BYTES, declared_seconds
 
 StftKey = tuple[str, int, int, str]
@@ -85,6 +86,27 @@ def source_dtype(source: str | Path | bytes, file_type: str | None = None) -> np
     return FLOAT32 if _source_subtype(source, file_type) in _FLOAT32_EXACT_SUBTYPES else FLOAT64
 
 
+#: The files wandas reads any part of alone, as fast as the part is long. (Of an MP3 or an Ogg it decodes all there is
+#: before the part, and a CSV is read whole.)
+_PARTS_SUFFIXES = frozenset({".wav", ".rf64", ".w64", ".aif", ".aiff", ".flac"})
+_PARTS_SUBTYPES = frozenset({"PCM_S8", "PCM_U8", "PCM_16", "PCM_24", "PCM_32", "FLOAT", "DOUBLE"})
+
+#: A recording whose samples take more than this is left in its file (``left_in_file``): 87 s of 48 kHz stereo. A
+#: shorter one is kept in memory, where every step on it is quicker.
+HELD_FRAME_BYTES = 32 * 1024 * 1024
+
+
+def left_in_file(source: Path, nbytes: int, file_type: str | None = None) -> bool:
+    """Whether a recording whose samples take ``nbytes`` is read from its file part by part, as each is asked, and
+    not held in memory (issue #1472). The values are the same either way."""
+    suffix = (file_type or source.suffix).lower()
+    return (
+        nbytes > HELD_FRAME_BYTES
+        and suffix in _PARTS_SUFFIXES
+        and _source_subtype(source, file_type) in _PARTS_SUBTYPES
+    )
+
+
 #: wandas' own file format: a Frame saved whole, with its units, calibration and history (``Frame.save``).
 WDF_SUFFIX = ".wdf"
 
@@ -123,8 +145,7 @@ def read_samples(
 
 def read_source(path: Path) -> wd.ChannelFrame:
     """A recording read whole as the Analyzer reads it, not kept: a .wdf with ``load_wdf``, any other source with
-    ``read_samples`` in the dtype that holds its samples exactly. For the readers of many files (a folder's summary, the
-    survey before Calibrate all); a track is read and kept by ``AnalysisEngine.get_file``."""
+    ``read_samples`` in the dtype that holds its samples exactly."""
     if path.suffix.lower() == WDF_SUFFIX:
         return load_wdf(path)
     return read_samples(path, source_dtype(path))
@@ -153,7 +174,7 @@ OVERVIEW_PART_SAMPLES = 1 << 22
 def sample_parts(frame: wd.ChannelFrame) -> Iterator[tuple[int, np.ndarray]]:
     """The samples of a kept (``cache()``) recording, ``PART_SAMPLES`` at a time: where each part begins and its
     channels × samples. ``frame.data`` is a copy of the whole recording, which a long one has no room for (issue #1219).
-    Not for a frame that is still to be read: each part would read its file again."""
+    Of a frame that is still to be read only where any part of its file is read alone (``left_in_file``)."""
     channels, count = int(frame.n_channels), int(frame.n_samples)
     length = max(1, PART_SAMPLES // max(1, channels))
     for first in range(0, max(1, count), length):
@@ -270,7 +291,8 @@ def read_with_content_id(path: Path, read: Callable[[Path], _Read]) -> tuple[_Re
     The file is read and hashed separately, so it is stat-ed before and after both: a file replaced or rewritten in
     between is read again (``READ_ATTEMPTS`` times at most, then an ``UnreadableFileError``). Otherwise a calibration
     confirmed for the new bytes could be applied to the old samples (issue #958). ``read`` must take the samples it
-    needs before it returns (``cache()``, the peaks): a lazy frame reads the file later, unchecked. A rewrite that
+    needs before it returns (``cache()``, the peaks): a lazy frame reads the file later, and is checked then
+    (steady_read.py, ``CachedAnalysis.changed``). A rewrite that
     keeps size, both times to the nanosecond and the inode is not seen (``file_version``'s own limit).
 
     Hashing opens the file a second time. It costs about a quarter of the read (a 30 min, 48 kHz stereo WAV of
@@ -283,6 +305,33 @@ def read_with_content_id(path: Path, read: Callable[[Path], _Read]) -> tuple[_Re
         if file_version(path.stat()) == version:
             return value, content_id, version
     raise UnreadableFileError(f"{path.name} kept changing while it was read; read it again once it is written")
+
+
+@dataclass(frozen=True)
+class ReadFrame:
+    frame: wd.ChannelFrame
+    peaks: tuple[float, ...]
+    #: What its samples take of memory: nothing where they are left in the file.
+    nbytes: int
+    in_file: bool
+
+
+def held_or_open(source: Path, frame: wd.ChannelFrame, dtype: np.dtype, file_type: str | None = None) -> ReadFrame:
+    """A frame just opened on ``source``, with its channels' peaks: its samples read and kept, or left in the file."""
+    nbytes = int(np.prod(frame.shape)) * dtype.itemsize
+    if left_in_file(source, nbytes, file_type):
+        part = max(1, PART_SAMPLES // max(1, int(frame.n_channels)))
+        return ReadFrame(frame, finite_source_channel_peaks(frame, part), 0, True)
+    held = frame.cache()
+    return ReadFrame(held, finite_source_channel_peaks(held), nbytes, False)
+
+
+def read_source_for_answers(path: Path) -> ReadFrame:
+    """``read_source`` for more than one look at the recording: read and kept, or a long one left in its file. For a
+    track, and the readers of many files (a folder's summary, the survey before Calibrate all)."""
+    # (A .wdf is counted at float64, the widest it holds its samples in: the cache never undercounts it.)
+    dtype = FLOAT64 if path.suffix.lower() == WDF_SUFFIX else source_dtype(path)
+    return held_or_open(path, read_source(path), dtype)
 
 
 @dataclass(slots=True)
@@ -300,6 +349,9 @@ class CachedAnalysis:
     content_id: str = ""
     #: The length the file's own header says (a WAV's): longer than the frame where the file ends early.
     declared_seconds: float | None = None
+    #: Its samples are not in ``frame`` but read from the file at each use (``left_in_file``): ``changed`` says whether
+    #: the file is another than the one read. None for a recording held in memory.
+    changed: Callable[[], bool] | None = None
     #: The sample format a region of it is exported in (region_subtype).
     region_subtype: str = "FLOAT"
     spectrograms: dict[StftKey, wd.SpectrogramFrame] = field(default_factory=dict)
@@ -367,6 +419,14 @@ class AnalysisEngine:
                     del self._loading[key]
 
     def get_file(self, file_path: str | Path) -> CachedAnalysis:
+        """The recording as it is on disk now, read once and kept: its samples too, or its open frame where they are
+        left in the file (``left_in_file``)."""
+        cached = self._read_file(file_path)
+        if cached.changed is not None:
+            taken(cached.path.name, cached.changed)
+        return cached
+
+    def _read_file(self, file_path: str | Path) -> CachedAnalysis:
         # The resolved path only keys the cache; replies name the file as the request spelled it.
         path = Path(file_path).expanduser().resolve()
         if not path.exists():
@@ -379,17 +439,10 @@ class AnalysisEngine:
                     self._files.move_to_end(path)
                     return cached
 
-            def read(source: Path) -> tuple[wd.ChannelFrame, np.dtype]:
-                if source.suffix.lower() == WDF_SUFFIX:
-                    # Counted at float64, the widest a .wdf holds its samples in: the cache never undercounts it.
-                    return load_wdf(source).cache(), FLOAT64
-                dtype = source_dtype(source)
-                return read_samples(source, dtype).cache(), dtype
-
             try:
                 # The samples and the content id are of one version of the file, and that version is the identity
                 # the read is cached under (taken again: the file may have changed since the cache was looked at).
-                (frame, dtype), content_id, identity = read_with_content_id(path, read)
+                read_frame, content_id, identity = read_with_content_id(path, read_source_for_answers)
             except InputError:
                 # load_wdf's own words (what the file holds, the install line) and a CSV's row to change: said once.
                 raise
@@ -397,13 +450,21 @@ class AnalysisEngine:
                 raise UnreadableFileError(f"Unable to read audio: {error.error_string}") from error
             except (OSError, RuntimeError, ValueError) as error:
                 raise UnreadableFileError(f"Unable to read {path.name}: {error}") from error
-            source_peaks = finite_source_channel_peaks(frame)
+            opened = identity
+
+            def changed() -> bool:
+                try:
+                    return file_version(path.stat()) != opened
+                except OSError:
+                    return True
+
             cached = CachedAnalysis(
                 path=path,
-                frame=frame,
+                frame=read_frame.frame,
                 identity=identity,
-                frame_nbytes=int(np.prod(frame.shape)) * dtype.itemsize,
-                source_peaks=source_peaks,
+                frame_nbytes=read_frame.nbytes,
+                source_peaks=read_frame.peaks,
+                changed=changed if read_frame.in_file else None,
                 input_id=json.dumps([str(path), *identity]),
                 content_id=content_id,
                 declared_seconds=header_seconds(path),
@@ -553,8 +614,7 @@ class AnalysisEngine:
     @staticmethod
     def _has_memory(needed: int) -> bool:
         """Whether an STFT taking ``needed`` bytes fits in the free memory, and its levels in what keeps them."""
-        free = free_memory_bytes()
-        return (free is None or needed <= free) and STORE.has_room(needed // STFT_BYTES_PER_CELL * LEVEL_BYTES)
+        return free_memory.has_room(needed) and STORE.has_room(needed // STFT_BYTES_PER_CELL * LEVEL_BYTES)
 
     @contextmanager
     def large_stft(self, length: int, channels: int, n_fft: int, hop_length: int) -> Iterator[None]:

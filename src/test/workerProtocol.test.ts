@@ -21,6 +21,11 @@ test('Worker-only replies are checked against their own shapes', () => {
     assert.deepEqual(parseWorkerResult('live', live), live);
     assert.deepEqual(parseWorkerResult('live-end', {}), {});
     assert.throws(() => parseWorkerResult('live', { ...live, fromSeconds: 'x' }), /Invalid live success response/);
+    const part = { writes: [{ position: 0, length: 2 }, { position: 44, length: 1 }], bytes: new Uint8Array(3), share: 0.5, ended: false, sampleRate: 8000, startSeconds: 0, durationSeconds: 1 };
+    assert.deepEqual(parseWorkerResult('export-part', part), part);
+    for (const wrong of [{ bytes: new Uint8Array(4) }, { bytes: 'AAA=' }, { ended: 1 }, { share: undefined }, { writes: [{ position: -1, length: 3 }] }, { writes: [null] }]) {
+        assert.throws(() => parseWorkerResult('export-part', { ...part, ...wrong }), /Invalid export-part success response/);
+    }
     assert.throws(() => parseWorkerResult('live-end', { owner: 'take-1' }), /Invalid live-end success response/);
 });
 

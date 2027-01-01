@@ -8,7 +8,7 @@ import type { FindingsMessage, FindingVerdictResultMessage } from '../../../shar
 import { parseBackendResult } from '../../../shared/protocol/backendProtocol';
 import { isFigureCommand, type FigureResultMessage } from '../../../shared/protocol/figureMessages';
 import type { RecordingResultMessage } from '../../../shared/protocol/recordingMessages';
-import type { SummaryResultMessage } from '../../../shared/protocol/summaryMessages';
+import type { SummaryGoneMessage, SummaryResultMessage } from '../../../shared/protocol/summaryMessages';
 import type { TileBuildResultMessage, TileResultMessage } from '../../../shared/protocol/tileMessages';
 import { isSampleOpeningMessage, type SampleOpeningMessage } from '../../../shared/samples/sampleOpeningMessage';
 import { triggerAnchorDownload } from './exportDownloads';
@@ -107,6 +107,7 @@ export type HostInboundMessage =
     | FigureResultMessage
     | RecordingResultMessage
     | SummaryResultMessage
+    | SummaryGoneMessage
     | TileResultMessage
     | TileBuildResultMessage
     | AnalysisUpdateMessage;
@@ -229,6 +230,7 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
         case 'reanalyze-start':
             return hasNumber(value, 'count');
         case 'reanalyze-end':
+        case 'summary-gone':
             return true;
         case 'analysis-file-progress':
             return hasNumber(value, 'current') && hasNumber(value, 'total') && hasString(value, 'fileName');

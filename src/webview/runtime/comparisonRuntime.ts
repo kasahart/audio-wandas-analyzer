@@ -115,6 +115,7 @@ import { createTrendPanel, type TrendPanel } from './trend/trendPanel';
 import { createRecordingLiveFigure } from '../screens/recordingLiveFigure';
 import type { ChannelSummary } from '../../shared/analysis/analysisTypes';
 import { createPageSampleOpening, type PageSampleOpening } from './common/pageSampleOpening';
+import { createComparedEdits } from './compare/comparedEdits';
 import { createKeptComparisons } from './compare/keptComparisons';
 import { createPageFindings } from './findings/pageFindings';
 import type { ComparisonBootstrap, PersistedWebviewState, TrackId } from './common/types';
@@ -437,7 +438,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     let pendingSampleOpening: PageSampleOpening | null = null;
     const listenBand = createListenBand({
         audio: bandAudio,
-        changing: next => listenedFrame.bandChanging(next),
+        changing(next) { comparison.changing(); listenedFrame.bandChanging(next); },
         changed() {
             playback.bandChanged();
             tilePanel?.frameChanged();
@@ -624,6 +625,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         release: filePath => messaging.releaseSource(filePath),
         gone: filePath => entryScreen.trackRemoved(filePath),
         changed: () => entryScreen.tracksChanged(),
+        changing: goingOn => comparison.changing(goingOn),
         offsetChanged() { regionInView.keepTimes(true); cursorAnswers.invalidate(); rowsBox.syncOffsets(); },
         syncShown: updateVisibility,
         redraw: scheduleRender,
@@ -682,10 +684,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         arrangement: { now: () => arrangements.now(), goTo: stop => arrangements.goTo(stop as ArrangeStop) },
     });
     const removeKeptKeys = keptComparisons.attach();
+    /** What is compared changed on any screen is an edit of the step bar's ↶ ↷ (#1487). */
+    const comparedEdits = createComparedEdits({ window, strings: STR, comparison, changed: keptComparisons.beside.changed, stage: () => stageMode, moving: () => listenedFrame.moving() });
     const entryScreen = createEntryScreen({
-        // Not in the Web version, which has no trend view: the table then never works its narrowing out.
         setListWidth: width => { const sidebar = document.getElementById('selection-sidebar'); if (sidebar) sidebar.style.width = `${width}px`; },
-        ...(browserHost ? {} : { narrowedChanged: () => trendPanel?.narrowedChanged() }),
+        narrowedChanged: () => trendPanel?.narrowedChanged(),
         painted: () => { keptComparisons.sync(); tilePanel?.rowsChanged(); chosenRecording.followTable(); arrangementSeen(); bottom.controls?.sync(); }, tileColumns: () => tilePanel?.columns() ?? null,
         // The table's small pictures: in the Web version too, whose Worker takes them behind all other work (staticHost.ts tileEntryFile), so that a comparison waits for one picture at most.
         thumbs: (...args: Parameters<TilePanel['thumbs']>) => tilePanel?.thumbs(...args),
@@ -759,11 +762,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     attachFrequencyScale(document, STR, figures.frequencyScale(), frequencyScalePressed);
     entryTitle = path => entryScreen.fileTitle(path);
     /**
-     * The trend view of the folder table (trendPanel.ts), where the host keeps a summary table (the VS Code version:
-     * its extension answers `summary`); the Web version greys the chip (staticFooter.ts).
+     * The trend view of the folder table (trendPanel.ts): the host keeps the summary and answers `summary` (the VS Code
+     * version: its extension, summaryHost.ts; the Web version: web/staticSummary.ts, #1475).
      */
     const trendScreen = document.querySelector<HTMLElement>('[data-entry-screen]');
-    trendPanel = trendScreen && !browserHost
+    trendPanel = trendScreen
         ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), narrowed: () => entryScreen.narrowed(), openChanged: () => arrangementSeen(), picked: (name, channel) => entryScreen.pickNamed(name, channel), fileOf: name => entryScreen.fileNamed(name) })
         : undefined;
     if (trendPanel) messaging.onMessage(trendPanel.follow);
@@ -822,7 +825,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     arrange.travel = createArrangeTravel({
         document, window, keys: keyRouterFor(window), rows: arrangements.rows, chosen: chosenRecording.file, compared: chosenRecording.file, tiles: () => (tilePanel ? { ...tilePanel.arranged(), beside: entryScreen.distributionWith('tiles') } : DEFAULT_TILES), tableBeside: () => entryScreen.distributionWith('table'), column: () => entryScreen.valueColumn(), overlaid: () => layout.stackSpectrograms, offset: file => tracks.offsets().get(file) ?? 0,
-        nowhere: stop => (stop === 'trend' ? (trendPanel ? STR.trendNoLine : STR.trendUnavailable) : arrangements.refused(stop) ?? (stop === 'distribution' ? STR.dsDistEmpty : stop === 'compare' ? STR.arrangeNothingToCompare : stop === 'tracks' ? sources.emptyText() : '')),
+        nowhere: stop => (stop === 'trend' ? STR.trendNoLine : arrangements.refused(stop) ?? (stop === 'distribution' ? STR.dsDistEmpty : stop === 'compare' ? STR.arrangeNothingToCompare : stop === 'tracks' ? sources.emptyText() : '')),
         current: arrangements.now, moved: position => arrange.switcher?.place(position),
         nearing: stop => { if (entryScreen.isOpen()) entryScreen.previewConditions(stop === null || stop === 'tracks' || stop === 'compare' ? null : stop); },
         steers: event => !!(event.target instanceof Node && arrange.switcher?.element.contains(event.target)) || (event.type === 'keydown' && ['[', ']'].includes((event as KeyboardEvent).key)),
@@ -864,7 +867,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     stageMode = createTrackStageMode({
         document,
         window,
-        beside: keptComparisons.beside,
+        beside: { ...keptComparisons.beside, settle: comparedEdits.settle, missed: comparedEdits.missed, anywhere: () => !pageLayout.covered() },
         comparedChanged: line => chosenRecording.choose(fileOfKey(line), 'compare', line),
         lengthOf: filePath => { const own = tracks.ofFile(filePath)?.result; return own && !own.error ? { seconds: own.durationSeconds, rate: own.sampleRateHz } : undefined; },
         offsets: tracks.offsets,
@@ -1053,7 +1056,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         // shown: their disposers (the clean-up promise of attachPlotInteraction and keyRouter) are held here.
         let releasePage = (): void => undefined;
         const holdForPage = (dispose: () => void): void => { const before = releasePage; releasePage = () => { before(); dispose(); }; };
-        holdForPage(() => { arrange.ahead?.dispose(); arrange.travel?.dispose(); arrange.switcher?.dispose(); removeKeptKeys(); });
+        holdForPage(() => { arrange.ahead?.dispose(); arrange.travel?.dispose(); arrange.switcher?.dispose(); removeKeptKeys(); comparedEdits.dispose(); });
         holdForPage(() => bottom.controls?.dispose());
         if (isSelectionMode) {
             sources.attach();
@@ -1320,7 +1323,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     pendingSampleOpening = sampleOpening;
     const hostResults = createHostResults({
         strings: STR, store: trackStore, selection, sources, announce, redraw: scheduleRender, busy: spectrogram.setBusy,
-        forgetChoices() { chosenRecording.forget(); comparison.forgetRegion(); listenBand.set(null); },
+        forgetChoices() { chosenRecording.forget(); comparison.forgetRegion(); comparison.quietly(() => listenBand.set(null)); },
         // A host drops a request whose source was cleared, so waiting for its answer would block every later cursor spectrum.
         forgetAnswers() { cursorAnswers.invalidate(); cursorAnswers.abandon(); heldSpectrum.abandon(); },
         renewed() { analysis.next(); regionPeaks.clear(); },
@@ -1346,7 +1349,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         if (msg.type === 'directory-selection') {
             // Another folder (or the list cleared): an opening still on its way, and its note, were for the one before.
             sampleOpening.close();
-            if (msg.entry || !msg.filePaths.length) { findings.opened(msg.rootPath); keptComparisons.opened(); }
+            if (msg.entry || !msg.filePaths.length) { findings.opened(msg.rootPath); keptComparisons.opened(); comparedEdits.forget(); }
             hostResults.listed(msg.filePaths, msg.rootLabel ?? msg.rootPath, !!msg.entry);
             // A folder opens on the entry table; files listed beside it (added, dropped) join its "added files" group.
             if (msg.entry && msg.filePaths.length) entryScreen.open(msg.filePaths, msg.rootPath, false, msg.csv);

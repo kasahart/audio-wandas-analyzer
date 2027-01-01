@@ -78,38 +78,48 @@ for (const [, name, expression] of browserService.matchAll(/^([A-Z_]+) = ([\d *A
 }
 const mib = bytes => bytes / constants.MIB;
 const khz = hz => hz / 1000;
-// Decoded audio is cached as float32 (analysis_engine.AUDIO_CACHE_DTYPE); the budget reads as minutes of 48 kHz stereo.
-const stereoMinutes = Math.floor(constants.MAX_TOTAL_DECODED_BYTES / (48000 * 2 * 4) / 60);
+// How long a recording a step over all of it (a filter) takes, in minutes of 48 kHz stereo to the lower 5: what Python
+// may use in the browser (free_memory.py), less what it uses with nothing open and room for what is, by a sample's need.
+const numberIn = (file, name) => {
+    const [, expression] = new RegExp(`^${name} = ([\\d *]+)$`, 'm').exec(read(file)) ?? [];
+    if (!expression) throw new Error(`${file}: cannot evaluate ${name}`);
+    return expression.split('*').reduce((product, term) => product * Number(term), 1);
+};
+const stepBytes = numberIn('python-backend/services/free_memory.py', 'WASM_USE_BYTES') - 256 * constants.MIB;
+const stepMinutes = Math.floor(stepBytes / numberIn('python-backend/services/scan_service.py', 'STEP_BYTES_PER_SAMPLE') / (48000 * 2 * 60) / 5) * 5;
+const gib = bytes => bytes / constants.MIB / 1024;
 const limitRows = {
     'README.md': [
         '| Limit | Browser version |',
         '| --- | --- |',
         '| Formats | WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AU, SND, CAF, W64, RF64, CSV |',
-        `| Per file | Up to ${mib(constants.MAX_INPUT_BYTES)} MiB; tried with mono and stereo files |`,
+        `| Per file | WAV, RF64, W64, AIFF and FLAC up to ${gib(constants.MAX_INPUT_BYTES)} GiB, CSV up to ${mib(constants.MAX_CSV_BYTES)} MiB; the other formats are read whole, as far as the memory allows (about 30 minutes of 48 kHz stereo) |`,
+        `| Steps over a whole recording, such as a filter | About ${stepMinutes} minutes of 48 kHz stereo; choose a region of a longer recording |`,
         `| Sample rate | ${khz(constants.MIN_SAMPLE_RATE_HZ)}–${khz(constants.MAX_SAMPLE_RATE_HZ)} kHz |`,
-        `| Comparison | Up to ${constants.MAX_SOURCES} tracks, ${mib(constants.MAX_TOTAL_INPUT_BYTES)} MiB of input files and about ${stereoMinutes} minutes of 48 kHz stereo audio in total |`,
-        `| WAV export | Uncalibrated audio, 16-bit PCM of a file of 16 bits or less, else 32-bit float; up to ${mib(constants.MAX_EXPORT_BYTES)} MiB in total |`,
+        `| Comparison | Up to ${constants.MAX_SOURCES} tracks |`,
+        `| WAV export | Uncalibrated audio, 16-bit PCM of a file of 16 bits or less, else 32-bit float. Chrome and Edge on a computer write it to a file you pick, of any length up to 4 GiB; in another browser it is a download of up to ${mib(constants.MAX_EXPORT_BYTES)} MiB in total |`,
     ],
     'README.ja.md': [
         '| 制限 | ブラウザー版 |',
         '| --- | --- |',
         '| 形式 | WAV、FLAC、OGG、OGA、Opus、MP3、AIFF、AU、SND、CAF、W64、RF64、CSV |',
-        `| 1 ファイル | ${mib(constants.MAX_INPUT_BYTES)} MiB まで（動作を確かめたのはモノラルとステレオ） |`,
+        `| 1 ファイル | WAV・RF64・W64・AIFF・FLAC は ${gib(constants.MAX_INPUT_BYTES)} GiB まで、CSV は ${mib(constants.MAX_CSV_BYTES)} MiB まで。ほかの形式は全体を読むので、メモリに入る長さまで（48 kHz ステレオで約 30 分） |`,
+        `| フィルタなど、録音全体にかける手順 | 48 kHz ステレオで約 ${stepMinutes} 分まで。より長い録音は区間を選ぶ |`,
         `| サンプリング周波数 | ${khz(constants.MIN_SAMPLE_RATE_HZ)}–${khz(constants.MAX_SAMPLE_RATE_HZ)} kHz |`,
-        `| 比較 | 最大 ${constants.MAX_SOURCES} トラック、入力ファイルの合計 ${mib(constants.MAX_TOTAL_INPUT_BYTES)} MiB・48 kHz ステレオで合計約 ${stereoMinutes} 分まで |`,
-        `| WAV 出力 | 校正を適用しない音声（16 bit のファイルは 16 bit PCM、ほかは 32 bit float）、合計 ${mib(constants.MAX_EXPORT_BYTES)} MiB まで |`,
+        `| 比較 | 最大 ${constants.MAX_SOURCES} トラック |`,
+        `| WAV 出力 | 校正を適用しない音声（16 bit のファイルは 16 bit PCM、ほかは 32 bit float）。パソコンの Chrome・Edge は選んだファイルへ直接書き、4 GiB まで。ほかのブラウザーはダウンロードで、合計 ${mib(constants.MAX_EXPORT_BYTES)} MiB まで |`,
     ],
 };
 // The browser page's About panel repeats the same limits in both languages.
 const strings = read('src/shared/i18n/strings.ts');
 const aboutLimits = {
     browserAboutFileLimits: {
-        en: `Each file: up to ${mib(constants.MAX_INPUT_BYTES)} MiB.`,
-        ja: `1ファイル: ${mib(constants.MAX_INPUT_BYTES)} MiBまで`,
+        en: `Each file: up to ${gib(constants.MAX_INPUT_BYTES)} GiB (CSV: ${mib(constants.MAX_CSV_BYTES)} MiB).`,
+        ja: `1ファイル: ${gib(constants.MAX_INPUT_BYTES)} GiBまで（CSVは${mib(constants.MAX_CSV_BYTES)} MiBまで）`,
     },
     browserAboutSessionLimits: {
-        en: `Comparison: up to ${constants.MAX_SOURCES} tracks, ${mib(constants.MAX_TOTAL_INPUT_BYTES)} MiB of input and about ${stereoMinutes} min of 48 kHz stereo in total.`,
-        ja: `比較: 最大${constants.MAX_SOURCES}トラック・入力合計${mib(constants.MAX_TOTAL_INPUT_BYTES)} MiB・48 kHzステレオで合計約${stereoMinutes}分まで`,
+        en: `Comparison: up to ${constants.MAX_SOURCES} tracks. A step over a whole recording, such as a filter: about ${stepMinutes} min of 48 kHz stereo; choose a region of a longer one.`,
+        ja: `比較: 最大${constants.MAX_SOURCES}トラック。フィルタなど録音全体にかける手順は、48 kHzステレオで約${stepMinutes}分まで（より長い録音は区間を選ぶ）`,
     },
 };
 for (const [key, fragments] of Object.entries(aboutLimits)) {

@@ -85,6 +85,8 @@ export interface WavExportPlan {
     sink: WavExportSink;
     /** Runs after every region settled, e.g. to summarize or download an archive. */
     complete?(): Promise<void> | void;
+    /** Runs when the export failed or is no longer wanted, in place of `complete` (or after it failed). */
+    abandon?(): Promise<void>;
 }
 
 export interface ReportArtifactFile { name: string; content: string; type: string }
@@ -157,8 +159,8 @@ export interface ComparisonSessionPorts {
      */
     recording?(message: RecordingRequestMessage): Promise<RecordingValues[RecordingRequestMessage['op']]>;
     /**
-     * One step of the folder's summary table (the VS Code version keeps one through the backend; the Web version has
-     * none). Throws with a sentence for the person when the step fails.
+     * One step of the folder's summary table (the VS Code version keeps one through the backend; the Web version
+     * keeps each recording's rows in the browser's storage). Throws with a sentence for the person when the step fails.
      */
     summary?(message: SummaryRequestMessage): Promise<SummaryValues[SummaryRequestMessage['op']]>;
     /**
@@ -587,8 +589,13 @@ export class ComparisonSessionController {
     private async exportWav(message: ExportWavLoopMessage, scope: SessionScope): Promise<void> {
         const plan = await this.ports.wavExport(message, scope);
         if (!plan) return;
-        await exportWavRegions(message, plan.sources, plan.sink);
-        if (scope.isCurrent()) { const pending = plan.complete?.(); if (thenable(pending)) await pending; }
+        let completed = false;
+        try {
+            await exportWavRegions(message, plan.sources, plan.sink);
+            if (!scope.isCurrent()) return;
+            const pending = plan.complete?.(); if (thenable(pending)) await pending;
+            completed = true;
+        } finally { if (!completed) await plan.abandon?.(); }
     }
 
     private async saveRecipe({ type: _type, ...analysis }: SaveRecipeMessage): Promise<void> {

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
+from typing import cast
 
 import numpy as np
 
@@ -22,7 +23,7 @@ from services import combine_ops
 from services.answer_store import COLUMNS as COLUMNS
 from services.answer_store import EXTENTS, STORE, TableColumn
 from services.stage_combine import StageData
-from services.tracks_answers import ImageData, LineData, SignalData
+from services.tracks_answers import ImageData, LineData, SignalData, signal_kept
 
 
 def axis_key(data: StageData) -> str:
@@ -143,7 +144,8 @@ def track_signal_answer_of(key: str, data: SignalData) -> SignalAnswer | None:
         version=key,
         start=data.start,
         rate=data.rate,
-        values=data.values,
+        # (Samples left in a file are indexed as an array is: figures/ reads parts of them, wherever they are.)
+        values=cast(Values, data.values),
         identity=data.identity,
         axis=f"signal|{data.unit}|{data.rate:.9g}|{round(data.start * data.rate)}",
         quantity="value",
@@ -358,7 +360,7 @@ class StoreAnswers:
             if event == EVENT_MEAN:
                 return event_mean_answer_of(key, kept, step)
             return event_answer_of(key, kept, int(event), step)
-        data = STORE.get(key)
+        data = STORE.get(key) if signal_kept(key) else None
         if data is None:
             # A recording's extent (tracks_answers.py): a signal or an image as any other, kept in a store of its own.
             data = EXTENTS.get(key)

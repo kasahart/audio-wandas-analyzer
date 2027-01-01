@@ -174,9 +174,9 @@ test('a recording of a condition comes back at the time offset its track had, a 
                 }
             },
         },
-        entry: () => ({ kept, batch: fn => fn(), opened: () => 1, loaded: () => true, isListed: () => true, rowInfo: line => ({ label: line }) }),
+        entry: () => ({ kept, batch: fn => fn(), opened: () => 1, leftOut: { now: () => [], put: () => undefined }, loaded: () => true, isListed: () => true, rowInfo: line => ({ label: line }) }),
         arrangement: { now: () => 'compare', goTo: () => undefined },
-        stage: () => ({ chosenStep: () => null, open: () => undefined, whole: { whole: next => change(next.beside), wholeLast: () => history.length > 0, undoWhole: () => page.beside.put(history.pop()?.beside, page.beside.now()) } }),
+        stage: () => ({ chosenStep: () => null, open: () => undefined, whole: { snapshot: () => null, noticed: () => () => false, forget: () => undefined, whole: next => change(next.beside), wholeLast: () => history.length > 0, undoWhole: () => page.beside.put(history.pop()?.beside, page.beside.now()) } }),
         status: () => undefined,
     });
     page.attach();
@@ -201,4 +201,53 @@ test('a recording of a condition comes back at the time offset its track had, a 
     press('kept-go');
     assert.deepEqual(paths, []);
     dom.window.close();
+});
+
+test('one change of what is compared is undone alone: what was filtered, left out or set to a band since stays', () => {
+    const { comparison, excluded, folder, kept, compare, group, table } = setup();
+    compare(PATHS[0], PATHS[1]);
+    const document = new JSDOM('<!doctype html><body></body>').window.document, paths = [...PATHS], seconds = new Map(PATHS.map(path => [path, 0]));
+    let band: { low: number; high: number } | null = null, stop = 'table';
+    const page = createKeptComparisons({
+        document, strings: getStrings('en'), comparison, steps: { current: () => RECIPE },
+        band: { now: () => band, off: () => false, without: () => false, set: next => { band = next; } }, selection: { paths },
+        tracks: { ofFile: file => ({ id: file as never, result: {}, runtime: { offsetSeconds: seconds.get(file)! } }), indexOf: id => PATHS.indexOf(id), offsetOf: file => seconds.get(file) ?? 0 },
+        actions: { setOffset: (index, next) => { seconds.set(PATHS[index], next); }, setShown: () => undefined },
+        entry: () => ({
+            kept, batch: fn => fn(), opened: () => 1, loaded: () => true, isListed: () => true, rowInfo: line => ({ label: line }),
+            leftOut: { now: () => [...excluded], put: keys => { excluded.clear(); for (const key of keys) excluded.add(key); } },
+        }),
+        arrangement: { now: () => stop, goTo: next => { stop = next; } }, stage: () => null, status: () => undefined,
+    });
+    const { beside } = page;
+    const edit = (make: () => void) => { const before = beside.now(); make(); return beside.changed(before); };
+    const others = () => ({ filters: table().filters.length, excluded: [...excluded], band, stop });
+    assert.equal(edit(() => { group({ filters: [{ column: 'duration', kind: 'range', low: 2, high: Infinity }] }); comparison.setCompared(2); }), null, 'a filter, or the one read, is no edit');
+    group({ filters: [] });
+    const swapped = edit(() => compare(PATHS[0], PATHS[2]))!, based = edit(() => compare(PATHS[3], PATHS[2]))!;
+    assert.deepEqual([swapped.what, based.what], [['recordings compared'], ['base']]);
+    const banded = edit(() => { band = { low: 100, high: 200 }; })!, moved = edit(() => { seconds.set(PATHS[2], 0.5); })!;
+    const left = edit(() => { excluded.add(PATHS[1]); })!;
+    assert.deepEqual([banded.what, moved.what, left.what], [['frequency band'], ['time offset'], ['recordings excluded']]);
+    group({ filters: [{ column: 'duration', kind: 'range', low: 0, high: Infinity }] });
+    stop = 'tiles';
+    // Each alone, whatever was done since.
+    const was = others(), here = beside.now();
+    beside.put(based.beside, here);
+    assert.deepEqual([comparison.slots().slice(0, 2), others(), seconds.get(PATHS[2])], [[PATHS[0], PATHS[2]], was, 0], 'Rule: an undo puts back what the edit changed alone. Fix: changed and putBeside in keptComparisons.ts');
+    // And the way back is of the same.
+    beside.put(here, beside.now());
+    assert.deepEqual([comparison.slots().slice(0, 2), others(), seconds.get(PATHS[2])], [[PATHS[3], PATHS[2]], was, 0.5]);
+    beside.put(left.beside, beside.now());
+    beside.put(banded.beside, beside.now());
+    beside.put(moved.beside, beside.now());
+    assert.deepEqual([[...excluded], band, seconds.get(PATHS[2])], [[], null, 0]);
+    // A recording gone from the folder by then is said.
+    folder.files = folder.files.filter(file => file !== PATHS[1]);
+    compare(PATHS[0], PATHS[2]);
+    const before = beside.now();
+    compare(PATHS[0], PATHS[3]);
+    const back = beside.changed(before)!;
+    folder.files = folder.files.filter(file => file !== PATHS[2]);
+    assert.match(String(beside.put(back.beside, beside.now())), /b_1/u);
 });

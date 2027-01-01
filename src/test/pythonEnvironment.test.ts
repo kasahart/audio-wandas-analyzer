@@ -746,7 +746,7 @@ test('in Restricted Mode a workspace-relative pythonCommand is refused instead o
 test('checkMissingDependencies reports missing or incompatible requirements from probe output', async () => {
     const { pythonEnvironment, restore } = loadPythonEnvironmentModule({
         spawnImpl: () => fakeProcess((proc) => {
-            proc.stdout.emit('data', Buffer.from(checkOutput(['wandas[psychoacoustic,effects]>=0.18.0,<0.19.0'], true)));
+            proc.stdout.emit('data', Buffer.from(checkOutput(['wandas[psychoacoustic,effects]>=0.19.0,<0.20.0'], true)));
             proc.emit('close', 0);
         }),
     });
@@ -754,7 +754,7 @@ test('checkMissingDependencies reports missing or incompatible requirements from
     try {
         const result = await pythonEnvironment.checkMissingDependencies('python3');
         assert.deepEqual(result, {
-            missingPackages: ['wandas[psychoacoustic,effects]>=0.18.0,<0.19.0'],
+            missingPackages: ['wandas[psychoacoustic,effects]>=0.19.0,<0.20.0'],
             newerPackages: [],
             inVirtualEnv: false,
             externallyManaged: true,
@@ -783,9 +783,9 @@ test('checkMissingDependencies uses import and version checks instead of pip', a
         assert.match(String(spawnedArgs[1]), /numpy>=2\.0\.2/u);
         assert.match(String(spawnedArgs[1]), /soundfile>=0\.12/u);
         assert.match(String(spawnedArgs[1]), /scipy>=1\.13/u);
-        assert.match(String(spawnedArgs[1]), /wandas\[psychoacoustic,effects\]>=0\.18\.0,<0\.19\.0/u);
+        assert.match(String(spawnedArgs[1]), /wandas\[psychoacoustic,effects\]>=0\.19\.0,<0\.20\.0/u);
         assert.match(String(spawnedArgs[1]), /"minimum":\[0,12,0\]/u);
-        assert.match(String(spawnedArgs[1]), /"distribution":"wandas"[^}]*"minimum":\[0,18,0\],"maximum":\[0,19,0\]/u);
+        assert.match(String(spawnedArgs[1]), /"distribution":"wandas"[^}]*"minimum":\[0,19,0\],"maximum":\[0,20,0\]/u);
         assert.match(String(spawnedArgs[1]), /mosqito/u);
         assert.match(String(spawnedArgs[1]), /packaging\.version/u);
         assert.match(String(spawnedArgs[1]), /current\.is_prerelease/u);
@@ -960,7 +960,7 @@ test('install prompt still reports pip-specific failure when pip is unavailable'
                         proc.emit('close', 1);
                         return;
                     }
-                    proc.stdout.emit('data', Buffer.from(checkOutput(['wandas[psychoacoustic,effects]>=0.18.0,<0.19.0'])));
+                    proc.stdout.emit('data', Buffer.from(checkOutput(['wandas[psychoacoustic,effects]>=0.19.0,<0.20.0'])));
                     proc.emit('close', 0);
                 });
             },
@@ -972,7 +972,7 @@ test('install prompt still reports pip-specific failure when pip is unavailable'
         await pythonEnvironment.checkAndPromptInstallDependencies('python3', item as never);
         assert.equal(item.tooltip, 'pip is not available in this environment. Click to select another environment.');
         assert.deepEqual(warningMessages, [
-            'WaveGaze Audio Analyzer needs compatible Python packages in python3: wandas[psychoacoustic,effects]>=0.18.0,<0.19.0',
+            'WaveGaze Audio Analyzer needs compatible Python packages in python3: wandas[psychoacoustic,effects]>=0.19.0,<0.20.0',
             'pip is not available in python3. Select another environment or create one.',
         ]);
     } finally {
@@ -1640,11 +1640,11 @@ test('a module lying in the temporary folder is not the one a setup command impo
 });
 
 test('a wandas newer than the app works with is named, and an environment apart is offered before replacing it', async () => {
-    const wandas = 'wandas[psychoacoustic,effects]>=0.18.0,<0.19.0';
-    const said = `python3 has wandas 0.19.0, which is newer than WaveGaze Audio Analyzer works with: it needs ${wandas}. Installing here would replace yours with an older version. A separate environment leaves it as it is.`;
+    const wandas = 'wandas[psychoacoustic,effects]>=0.19.0,<0.20.0';
+    const said = `python3 has wandas 0.20.0, which is newer than WaveGaze Audio Analyzer works with: it needs ${wandas}. Installing here would replace yours with an older version. A separate environment leaves it as it is.`;
     const { pythonEnvironment, warningMessages, warningButtons, restore } = loadPythonEnvironmentModule({
         spawnImpl: () => fakeProcess((proc) => {
-            proc.stdout.emit('data', Buffer.from(checkOutput([wandas], false, ['wandas 0.19.0'])));
+            proc.stdout.emit('data', Buffer.from(checkOutput([wandas], false, ['wandas 0.20.0'])));
             proc.emit('close', 0);
         }),
     });
@@ -1670,7 +1670,7 @@ test('the dependency check tells a newer wandas from an older or missing one', a
     assert.ok(python, 'a Python interpreter (AGENTS.md section 3)');
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { spawnSync } = require('node:child_process') as typeof import('node:child_process');
-    for (const [version, newer] of [['0.19.0', ['wandas 0.19.0']], ['1.0.0rc1', ['wandas 1.0.0rc1']], ['0.18.2', []], ['0.17.0', []], [null, []]] as const) {
+    for (const [version, newer] of [['0.20.0', ['wandas 0.20.0']], ['1.0.0rc1', ['wandas 1.0.0rc1']], ['0.19.2', []], ['0.18.0', []], [null, []]] as const) {
         const installed = version === null ? 'raise m.PackageNotFoundError(name)' : `return "${version}"`;
         const stub = `import importlib.metadata as m\nold = m.version\ndef version(name):\n    if name == "wandas": ${installed}\n    return old(name)\nm.version = version\n`;
         const run: { status: number | null; stdout: string; stderr: string } = spawnSync(python.command, [...python.args, '-c', stub + script], { encoding: 'utf8' });

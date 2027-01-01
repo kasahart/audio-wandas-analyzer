@@ -6,7 +6,7 @@
 
 For anyone who compares recordings and has to explain the difference to someone else. Open a folder of sound or vibration recordings and see them all as pictures. Pick the one that catches your eye and compare it with your base: WaveGaze names the frequency where they differ most, gives the difference in dB, and plays you just that band of each. Then export the figure, the values and the conditions together.
 
-**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)** with the built-in samples. Free, nothing to install, and your audio never leaves your device. For long or many recordings there is the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
+**[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)** with the built-in samples. Free, nothing to install, and your audio never leaves your device. For long recordings and folders that keep growing there is the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
 ![The Inspection sample's twelve fans as spectrogram tiles on one color scale, with fan-09's ticks and fan-04's whine in sight; a press on fan-09's tile plays it and takes it into the comparison with the base, fan-01; Compare, in the row of buttons at the top, says above the figures that the largest difference is 25.8 dB at 3.5 kHz; the two spectrograms, laid over each other, keep the color of the band near 3.5 kHz where they differ](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
 
@@ -40,7 +40,7 @@ Add a filter, drag its curve on the spectrum, and every recording is computed ag
 
 ![Step bar: Input → Average spectrum; ＋ adds a high-pass filter before the spectrum; from its settings, its curve is laid over the spectrum and dragged from 20 Hz to 2 kHz, and the average spectrum is computed again; pressing the filter's step shows the filtered waveforms of the recordings, with fan-09's ticks standing out](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-steps.gif)
 
-All the computing is done by [wandas](https://github.com/kasahart/wandas), a Python library. Save the steps you settled on as a recipe and the same steps run without WaveGaze, in a notebook or over a whole folder of files:
+The steps are computed by [wandas](https://github.com/kasahart/wandas), a Python library. Save the steps you settled on as a recipe and the same steps run without WaveGaze, in a notebook or over a whole folder of files:
 
 ```python
 import wandas as wd
@@ -51,7 +51,7 @@ spectrum = RecipePlan.load("my-analysis.recipe.json").apply(wd.read("fan-09.wav"
 
 ### And also
 
-- **Follow one machine or place over months** (VS Code): its levels and 1/3-octave bands, drawn from a folder of dated recordings.
+- **Follow one machine or place over months:** its levels and 1/3-octave bands, drawn from a folder of dated recordings.
 - **Measure input and response:** transfer function and coherence between channels or recordings.
 - **Read real units:** calibrate to Pa, m/s² or V and get dB SPL.
 - **Check what a program or a colleague noticed:** each finding opens the comparison it is about, and you record whether you agree ([how to write them](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md#look-at-the-findings-of-a-program-or-a-colleague)).
@@ -78,9 +78,9 @@ All of them are synthetic, so you know what was put in and can check that you fi
 | | Browser | VS Code |
 | --- | --- | --- |
 | Setup | None: open the page | Python 3.11+ (3.10 also runs, without official support) |
-| Files | Short files (see [Browser limits](#browser-limits)) | Large and long files |
+| Files | Up to the [Browser limits](#browser-limits) | Large and long files |
 | Calibration | Available; kept in this browser | Available; kept with the workspace |
-| Trend over months | Not available | Available |
+| Trend over months | Available; recordings are read one at a time, and new ones are found when the folder is opened again | Available; several are read at once, and new ones are found while the folder is open |
 | Recipes | Bundled and your own `.recipe.json`; steps that need Python packages the browser lacks do not run | Anything your Python environment can run |
 
 **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (M4A is not supported). Which of them play, and how a CSV is read: [User guide](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/user-guide.md#more-functions). The app is in English and Japanese.
@@ -94,7 +94,7 @@ All of them are synthetic, so you know what was put in and can check that you fi
 **Audio Analyzer: Select Python Environment** has the other ways: a `.venv` in the folder you have open, or an environment of your own. Install the packages into your own first:
 
 ```bash
-pip install "wandas[psychoacoustic,effects]>=0.18.0,<0.19.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12" --prefer-binary
+pip install "wandas[psychoacoustic,effects]>=0.19.0,<0.20.0" "numpy>=2.0.2" "scipy>=1.13" "soundfile>=0.12" --prefer-binary
 ```
 
 Recording from a microphone (**● Record** in the folder view) also needs `sounddevice`, which analysis does not: **● Record** offers to install it, or run `pip install sounddevice`. On Ubuntu its PortAudio library comes from the system: `sudo apt install libportaudio2`. In a window opened with Remote-SSH, WSL or a dev container, the extension runs on that machine, so **● Record** records that machine's microphone (it says so when you press it).
@@ -132,11 +132,14 @@ Audio is analyzed on your device and is not uploaded. Display settings are remem
 | Limit | Browser version |
 | --- | --- |
 | Formats | WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AU, SND, CAF, W64, RF64, CSV |
-| Per file | Up to 192 MiB; tried with mono and stereo files |
+| Per file | WAV, RF64, W64, AIFF and FLAC up to 2 GiB, CSV up to 48 MiB; the other formats are read whole, as far as the memory allows (about 30 minutes of 48 kHz stereo) |
+| Steps over a whole recording, such as a filter | About 20 minutes of 48 kHz stereo; choose a region of a longer recording |
 | Sample rate | 1–96 kHz |
-| Comparison | Up to 8 tracks, 384 MiB of input files and about 17 minutes of 48 kHz stereo audio in total |
-| WAV export | Uncalibrated audio, 16-bit PCM of a file of 16 bits or less, else 32-bit float; up to 64 MiB in total |
+| Comparison | Up to 8 tracks |
+| WAV export | Uncalibrated audio, 16-bit PCM of a file of 16 bits or less, else 32-bit float. Chrome and Edge on a computer write it to a file you pick, of any length up to 4 GiB; in another browser it is a download of up to 64 MiB in total |
 <!-- browser-limits:end -->
+
+A long WAV, RF64, W64, AIFF or FLAC (samples over 32 MiB in memory: about 90 seconds of 48 kHz stereo) stays in its file: only an outline of its waveform is kept in memory, and what you zoom into, read or play is read from the file, with the same values. CSV, MP3, OGG, Opus, AU, CAF and `.wdf` cannot be read a part at a time and are kept in memory whole, so prefer WAV or FLAC for long recordings.
 
 Use a desktop browser for the full set of mouse controls. Exported notebooks refer to the audio by file name, so place copies of the audio beside the notebook.
 

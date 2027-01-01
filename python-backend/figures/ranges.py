@@ -453,8 +453,10 @@ def whole_band(
     peak = 0.0
     for _start, _rate, values in signals:
         if len(values):
-            part = np.asarray(values)
-            low, high = float(np.fmin.reduce(part)), float(np.fmax.reduce(part))
+            # (Samples left in their file: their outline holds every block's lowest and highest.)
+            outline = getattr(values, "outline", None)
+            lows, highs = (values, values) if outline is None else (outline["lowest"], outline["highest"])
+            low, high = float(np.fmin.reduce(lows)), float(np.fmax.reduce(highs))
             for end in (low, high):
                 if math.isfinite(end):
                     peak = max(peak, abs(end))

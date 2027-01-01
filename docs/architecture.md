@@ -59,12 +59,25 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   入口のヘッダの読み取り、比較の走査、WAV 書き出しがこれを通る（`panelController.ts`）。
 - `exportWavRegions` は区間計画・順序・衝突しない名前を共有する。sink は書込み先と
   失敗方針を提供する。native は個別失敗後も継続し、Web は予算検証後に失敗で中断する。
+  Web でファイルを選べるブラウザー（Chrome、Edge）では、`staticWavFile.ts` が選ばれたファイルへ少しずつ書く。WAV の
+  バイト列は Python の `services/wav_pieces.py` が作り（一度に作ったものと同じ）、ページは 1 つ書き終えてから次を頼む。
+  失敗や中止は `WavExportPlan.abandon` で書きかけを捨てる。native も同じ `region_pieces` で一時ファイルに書く。
 - spectrogram 設定は `SpectrogramSettingsStore.get/update` を通す。
   workspaceState と localStorage、校正の realpath と永続化、保存ダイアログと Blob/ZIP は adapter に残す。
 - Python の `command_dispatch.py` は検証と service 呼出しだけを持つ。
   `backend_server.py` は native 起動・heartbeat・NDJSON、`browser_service.py` は
   virtual source と Web 上限を担当する。Web の Worker は選んだファイルを複製せず、`browser/audio.worker.js` の
-  `placeFile` が Python のファイルとして見せて、wandas が読む所だけをブラウザーから取り出す。Web 配布物には native transport を含めない。
+  `placeFile` が Python のファイルとして見せて、wandas が読む所だけをブラウザーから取り出す（長い録音のファイルは、
+  閉じるまで見せたままにする）。
+  計算できるかはファイルの大きさでなく、計算の前に、要るメモリと Python に残っているメモリ（`services/free_memory.py`）を比べて決める。
+  WebAssembly のメモリは減らないので、使われていない分が 1 GiB を超えて 5 秒何も頼まれなければ、`staticWorker.ts` の `renew` が
+  裏で新しい Worker に同じファイルを読ませ、そろってから入れ替える。途中で何か頼まれたり失敗したりすれば、いまの Worker を使い続ける。
+  答えの鍵とファイルの版は中身で決まるので、画面はそのまま残る。Web 配布物には native transport を含めない。
+- 推移の要約は、行（`summary_index.summarize_read`）も線（`summary_trend.trend_of`）も両版で同じ Python が計算し、違うのは
+  行の置き場だけ。native は SQLite の表（`summary_index.py`、`src/extension/summaryHost.ts`）、Web は IndexedDB
+  （`web/staticSummary.ts`、録音の中身を鍵にする）。Web の更新は専用の Worker で録音を 1 本ずつ読むので、画面の Worker を
+  待たせず、「止める」はその Worker を終わらせる。読めない録音やメモリの不足で失うのもその Worker だけで、
+  次の録音は新しい Worker が読む。線は画面の Worker に行を渡して作り、その Worker が替わったら（`summary-gone`）作り直す。
 
 - Recipe は wandas の `RecipePlan` JSON（`*.recipe.json`）。比較台の手順バーのレシピメニュー（▾）の最後の項目「レシピを開く…」は Webview 内で
   ファイルを読み、`src/shared/recipe/recipeOpen.ts` が手順バーの一本の手順にする（入力 1 つはそのまま、
@@ -251,6 +264,13 @@ flowchart LR
 責務:
 
 - `AnalysisEngine`: `wandas.read()` で読み込んだ frame と設定別 STFT をメモリ上限付き LRU キャッシュに保持する。ファイル更新時はキャッシュを無効化する
+  - サンプルが 32 MiB を超える WAV・RF64・W64・AIFF・FLAC は、サンプルをメモリに持たず、ファイルを開いた frame だけを持つ（`left_in_file`）。
+    Tracks の行の波形は 256 サンプルごとの最小・最大の輪郭だけを持ち（`services/file_samples.py`）、描く・読む・鳴らす・書き出すときに、
+    その範囲を wandas がファイルから読む。読んだ値はいつもサンプルそのもので、輪郭から推定しない。1 つの答えの途中でファイルが
+    書き換わったら、一度だけ読み直す（`services/steady_read.py`）
+  - 推移の表の行（`services/summary_index.py`）と、まとめて校正する前の確認も同じ決まりで読む。長い録音のレベルと帯域は、
+    wandas が全チャンネルを一度に、少しずつ読みながら計算する
+  - 短い録音と、範囲だけを速く読めない形式（CSV、MP3、OGG、Opus、AU、CAF、WDF）は、全体をメモリに持つ
 - `AnalysisService`: 初期要約、Tracks の行・カーソルスペクトル・ペアの図の答えの取り置き、領域のピーク、WAV 区間書き出し、Recipe を処理する
 
 ### 7. ComparisonPanel
@@ -287,6 +307,8 @@ flowchart LR
 入口の表でスロット（0 が基準、1–3 が比較）に入れた録音が Tracks になり、Enter で比較台が開きます。フォルダを開き直して戻ってきたスロットの録音も、同じく Tracks になります（`entryRuntime.ts` の `showSlotted`。多くて 4 ファイル）。比較台は、手順バーで選んだ手順の絵を録音ごとに取り寄せ（`compare-scan`。scan は「Recipe の 1 つの手順を 1 つのファイルにかける」だけ）、重ねて描きます。重ね描き、基準の群の中央値、Δ は図のサービス（[python-backend/figures/](../python-backend/figures/)）が 1 枚の絵として作り、画面はそれを描くだけです。基準はスロット 0 の録音、無ければ比較中の録音と同じ群の録音です（`entryBase.ts`）。スロットには条件（録音の組）も入ります。スロットが持つのは条件のキー（群の分け方と名前。`src/shared/dataset/conditions.ts`）だけで、どの録音かは、そのつど表の絞り込みから引きます（`entryLines.ts`）。条件の録音は Tracks にはならず、比較台が 1 本ずつ `compare-scan` を頼み、平均は図のサービスが作ります（`comparedSets.ts`）。30 本を超える基準の群は、ボタンを押すまで解析しません。トラックに時間オフセットがあれば、`compare-scan` にその秒を付け（`placedSpec`）、scan が共通の時間軸の上の絵を返します（[display-rules.md](display-rules.md) の R6）。どの図がどの経路で描かれているかは [figure-list.md](figure-list.md) にあります。
 
 名前を付けて残した比べ方（上の行の「比べ方」）は、フォルダごとのセッションに入ります（`entrySession.ts` の `kept`）。役割、基準、群の分け方は `runtime/entry/entryKept.ts`、メニューと、区間・帯・時間のずれ・手順を戻すのは `runtime/compare/keptComparisons.ts` が持ちます。戻すのは手順バーの履歴の 1 回分で、↶ と ↷ は役割や帯も一緒に動かします。録音が足りないときは何も変えません（[design-spec.md](design-spec.md) の D20）。
+
+比べる録音、基準、区間、帯、時間のずれ、除外を手で変えたときも、同じ履歴に 1 回分ずつ入ります。変える側は、変える前に `state/comparison.ts` の `changing` を呼びます（役割、基準、区間は `comparison` が自分で呼びます）。`runtime/compare/comparedEdits.ts` が、1 回の操作の前と後を比べて、変わったものだけを手順バーの履歴に渡します（`stepBar.ts` の `noticed`）。アプリが自分で変えるときは `quietly` の中で変えます。決まりは [display-rules/R06.md](display-rules/R06.md) の「区間は一つ」にあります。
 
 ### 7.4 手順バー（PR 5）
 

@@ -9,6 +9,7 @@ import pytest
 import soundfile as sf
 import wandas as wd
 
+from services import summary_index
 from services.analysis_engine import file_content_id, file_version, source_dtype
 from services.analysis_service import octave_bands
 from services.calibration_profile import ResolvedChannelCalibration, resolve_calibration_profile, source_channel_peaks
@@ -206,8 +207,6 @@ def test_a_band_whose_upper_edge_reaches_nyquist_is_absent(tmp_path: Path) -> No
 def test_a_recording_removed_after_it_was_read_is_a_failed_row_and_the_build_goes_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import services.summary_index as summary_index
-
     _write(tmp_path / "gone.wav")
     _write(tmp_path / "kept.wav")
     targets = [_target(tmp_path, "gone.wav"), _target(tmp_path, "kept.wav")]
@@ -240,6 +239,54 @@ def test_a_recording_with_a_nan_sample_is_a_failed_row_not_nan_answers(tmp_path:
     (row,) = index.rows()
     assert (row["status"], row["summary"]) == ("failed", None)
     assert "finite" in row["reason"]
+
+
+def test_a_long_recording_left_in_its_file_has_the_levels_of_one_in_memory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    noise = np.random.default_rng(1474).normal(0, 0.1, (12 * 48000, 2)) * [1.0, 0.3]
+    sf.write(tmp_path / "long.wav", noise, 48000, subtype="PCM_16")
+    held = summary_index.summarize_recording(tmp_path / "long.wav", DEFAULT_DEFINITION)
+    monkeypatch.setattr("services.analysis_engine.HELD_FRAME_BYTES", 1024)
+    longest: list[int] = []
+    read = sf.SoundFile.read
+
+    def counted(self: sf.SoundFile, frames: int = -1, *args: object, **options: object) -> np.ndarray:
+        got = read(self, frames, *args, **options)
+        longest.append(len(got))
+        return got
+
+    monkeypatch.setattr(sf.SoundFile, "read", counted)
+    monkeypatch.setattr("services.analysis_engine.PART_SAMPLES", 1 << 18)
+    parts = summary_index.summarize_recording(tmp_path / "long.wav", DEFAULT_DEFINITION)
+    assert longest and max(longest) < len(noise), (
+        f"{max(longest, default=0)} of {len(noise)} samples were read at once. Rule: a long recording is summarized"
+        " part by part (docs/architecture.md). Fix: summarize_recording (services/summary_index.py)"
+    )
+    for (one, _), (other, _) in zip(held, parts, strict=True):
+        assert one is not None and other is not None
+        assert (one["labels"], one["peaks"], one["contentId"]) == (other["labels"], other["peaks"], other["contentId"])
+        made, expected = levels(other), levels(one)
+        assert made["leq"] == pytest.approx(expected["leq"], abs=summary_index.LEVEL_TOLERANCE_DB)
+        for bands, wanted in zip(made["bands"], expected["bands"], strict=True):
+            assert bands["freqs"] == wanted["freqs"]
+            assert bands["db"] == pytest.approx(wanted["db"], abs=summary_index.BAND_LEVEL_TOLERANCE_DB)
+
+
+def test_a_channel_without_an_answer_leaves_the_others_theirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    file = _write(tmp_path / "a.wav")
+    whole = summary_index.summarize_recording(file, DEFAULT_DEFINITION)
+    weighted = summary_index._weighted_rms
+
+    def refusing(frame: wd.ChannelFrame, weighting: str) -> list[float]:
+        if whole[0][0] is not None and whole[0][0]["labels"][0] in [str(label) for label in frame.labels]:
+            raise ValueError("this channel has no level")
+        return weighted(frame, weighting)
+
+    monkeypatch.setattr(summary_index, "_weighted_rms", refusing)
+    made = summary_index.summarize_recording(file, DEFAULT_DEFINITION)
+    assert made[0] == (None, "ValueError: this channel has no level")
+    assert made[1:] == whole[1:] and len(made) > 1
 
 
 def _calibration(factor: float, unit: str = "Pa", ref: float = 2e-5) -> ResolvedChannelCalibration:

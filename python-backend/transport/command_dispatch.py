@@ -5,8 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any, cast
 
-from services.backend_errors import InputError
+from services.backend_errors import ChangedWhileReadError, InputError
 from services.recorder import recorder
+from services.steady_read import steady
 from transport.protocol_schema import COMMANDS as SCHEMA_COMMANDS
 from transport.protocol_schema import payload_violation
 
@@ -439,4 +440,10 @@ def dispatch(command: Command, service: AnalysisService) -> Mapping[str, object]
     handler = COMMANDS.get(name) if isinstance(name, str) else None
     if handler is None:
         raise InputError(f"unknown cmd: {name!r}")
-    return handler(service, command)
+    try:
+        with steady():
+            return handler(service, command)
+    except ChangedWhileReadError:
+        # Once more, of the file as it is now (refused there where the request names the version it is of).
+        with steady():
+            return handler(service, command)

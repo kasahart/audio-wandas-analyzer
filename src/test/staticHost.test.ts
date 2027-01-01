@@ -135,7 +135,7 @@ function harness(storage = new Map<string, string>(), language = 'en', denied = 
         URL: { createObjectURL: () => `blob:fixture-${++blobId}`, revokeObjectURL: (url: string) => { revoked.push(url); } },
         setTimeout,
         // Small limits, so the pre-check tests need no large file.
-        limits: { maxInputBytes: 16 * 1024 * 1024, maxSources: 8, maxTotalInputBytes: 64 * 1024 * 1024, maxExportBytes: 32 * 1024 * 1024 },
+        limits: { maxInputBytes: 16 * 1024 * 1024, maxCsvBytes: 16 * 1024 * 1024, maxRecordingBytes: 16 * 1024 * 1024, maxSources: 8, maxExportBytes: 32 * 1024 * 1024 },
     } as unknown as StaticHostDeps);
     const host = browser.__AWA_HOST__!;
     host.onMessage!(message => received.push(message as Record<string, unknown>));
@@ -346,6 +346,31 @@ test('leaving the page stops an idle Worker and a Worker that cannot clear is re
     assert.equal(app.workers[1].terminated, true);
 });
 
+test('a trend shown is asked for again once its Python is gone, and not where the page is left (#1475)', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const app = harness();
+    await app.load();
+    const gone = (): number => app.received.filter(message => message.type === 'summary-gone').length;
+    const trend = async (): Promise<void> => {
+        app.host.postMessage({ type: 'summary', requestId: 'trend', op: 'trend' });
+        for (const [cmd, result] of [['summary-kind', { kind: 'k1' }], ['trend', { lines: [], images: [], rows: 0, failed: 0, failures: [], untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, bandsDiffer: 0, examples: [] }]] as const) {
+            // (The kind is asked once a visit, so only of the first Worker.)
+            if (cmd === 'summary-kind' && app.workers[0].terminated) continue;
+            const inUse = (): (typeof app.workers)[number] | undefined => app.workers.find(worker => !worker.terminated);
+            const asked = (): Record<string, unknown> | undefined => inUse()?.commands.find(command => command.cmd === cmd);
+            await settle(() => asked() !== undefined);
+            inUse()!.reply(asked()!, result);
+        }
+        await settle(() => app.received.some(message => message.type === 'summary-result' && 'value' in message));
+    };
+    await trend();
+    app.workers[0].onerror();
+    assert.equal(gone(), 1, 'Fix: answersGone (staticHost.ts, staticWorker.ts)');
+    app.received.length = 0;
+    await trend();
+    app.windowListeners.get('pagehide')!();
+    assert.equal(gone(), 0, 'Rule: a page that is left starts no Python. Fix: pagehide (staticHost.ts)');
+});
+
 test('clearing during an analysis restarts the busy Worker instead of queueing behind it', async () => {
     const app = harness();
     await app.load();
@@ -399,7 +424,7 @@ test('invalid additions preserve existing tracks, batch continues and count cap 
     app.picker.files = [{ name: 'ninth.wav', size: 100, arrayBuffer: async () => { reads++; return new ArrayBuffer(100); } }];
     app.picker.onchange!(); await flush();
     assert.equal(reads, 0);
-    assert.match(app.status, /up to 8 files \/ 64 MiB total input/);
+    assert.match(app.status, /up to 8 files\. Remove a track/);
     assert.equal((app.received.filter(message => message.type === 'analysis-update').at(-1)!.results as unknown[]).length, 8);
     assert.equal(app.revoked.length, 0);
 });
@@ -715,6 +740,44 @@ test('a dropped folder is walked through its entries and listed beside dropped f
     assert.deepEqual(app.received.filter(message => message.type === 'directory-selection').at(-1)!.filePaths,
         ['/sources/take/c.wav', '/sources/take/sub/d.WAV', '/sources/loose.wav']);
     assert.deepEqual(app.received.filter(message => message.type === 'analysis-update').at(-1)!.selectedFilePaths, ['/sources/loose.wav']);
+});
+
+test('a WAV export goes to the file picked, and one that fails leaves none (#1476)', async () => {
+    const download = harness();
+    assert.match(download.browser.__APP_STRINGS__.btnExportWavTitle, /Up to 32 MiB in this browser/, 'Rule: a browser that cannot write to a file says its limit where the export is offered. Fix: staticHost.ts strings');
+    const app = harness();
+    await app.load();
+    const done: string[] = [];
+    (app.browser as unknown as Record<string, unknown>).showSaveFilePicker = async () => ({
+        name: 'picked.wav', getFile: async () => ({ size: 0 }), remove: async () => { done.push('remove'); },
+        createWritable: async () => ({ write: async () => { done.push('write'); }, truncate: async () => undefined, close: async () => { done.push('close'); }, abort: async () => { done.push('abort'); } }),
+    });
+    const worker = app.workers[0], parts = () => worker.commands.filter(command => command.cmd === 'export-part');
+    const part = { writes: [{ position: 0, length: 3 }], bytes: new Uint8Array(3), sampleRate: 8000, startSeconds: 0.1, durationSeconds: 0.2 };
+    const exporting = async (): Promise<void> => {
+        app.host.postMessage({ type: 'export-wav-loop', filePaths: [app.sourcePath], startNorm: 0.2, endNorm: 0.5 });
+        await flush();
+        worker.reply(parts().at(-1)!, { ...part, share: 0.5, ended: false });
+        await flush(); await flush();
+    };
+    await exporting();
+    worker.reply(parts().at(-1)!, { ...part, share: 1, ended: true });
+    await flush(); await flush();
+    assert.deepEqual(done, ['write', 'write', 'close']);
+    assert.equal(app.status, app.browser.__APP_STRINGS__.browserExported);
+    assert.ok(!worker.commands.some(command => command.cmd === 'export-plan' || command.cmd === 'export-wav-loop'), 'nothing is made whole');
+    done.length = 0;
+    await exporting();
+    worker.reply(parts().at(-1)!, {}, 'the file changed');
+    await flush(); await flush();
+    assert.deepEqual(done, ['write', 'abort', 'remove'], 'Rule: a failed export leaves no file. Fix: comparisonSessionController.ts exportWav, staticWavFile.ts abandon');
+    assert.match(app.status, /the file changed/);
+    assert.equal(worker.commands.at(-1)!.cmd, 'export-end');
+    (app.browser as unknown as Record<string, unknown>).showSaveFilePicker = async () => { throw Object.assign(new Error('sub frame'), { name: 'SecurityError' }); };
+    app.host.postMessage({ type: 'export-wav-loop', filePaths: [app.sourcePath], startNorm: 0.2, endNorm: 0.5 });
+    await flush();
+    assert.match(app.status, /downloading the regions instead, up to 32 MiB/);
+    assert.equal(worker.commands.at(-1)!.cmd, 'export-wav-loop');
 });
 
 test('Open Folder walks the File System Access picker and ignores a cancelled pick', async () => {
