@@ -4,6 +4,7 @@ ranges and the reads of those values are the figure service's (test_figures_*.py
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -385,3 +386,21 @@ def test_the_scatter_said_of_a_noises_level_is_the_scatter_it_has(given: dict[st
     shown = np.std([reading.values[5:-5] for reading in readings if reading is not None], axis=0).mean()
     assert readings[0] is not None and readings[0].averages is not None
     assert level_scatter(readings[0].averages)[0] == pytest.approx(shown, rel=0.06)
+
+
+@pytest.mark.parametrize(
+    "step",
+    [lambda f: f.fix_length(duration=40.0), lambda f: f.hpss_harmonic(), lambda f: f.hpss_percussive()],
+    ids=["fix_length", "hpss_harmonic", "hpss_percussive"],
+)
+def test_a_step_that_makes_the_sound_unsteady_leaves_its_scatter_unsaid(step: Callable[[Any], Any]) -> None:
+    """Silence put at the end, and HPSS's masks, leave fewer independent looks than the length says: two noises that do
+    not differ were named as differing (#1518). A step after it does not make it known again."""
+    noise = wd.from_numpy(np.random.default_rng(3).standard_normal(10 * 16000) * 0.1, sampling_rate=16000)
+    for made in (step(noise), step(noise).remove_dc()):
+        for frame in (made.welch(n_fft=1024), made.noct_spectrum(fmin=100, fmax=5000, n=3)):
+            reading = read_frame(frame, made.n_samples / 16000)
+            assert reading is not None and reading.averages is None, (
+                "Rule: where the scatter of a level is unknown, no other place is named (docs/display-rules/R01.md). "
+                "Fix: UNSTEADY in python-backend/frames/stage_view.py"
+            )

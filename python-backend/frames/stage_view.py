@@ -292,12 +292,18 @@ def _last_step(frame: object, operation: str, method: Any) -> dict[str, Any] | N
     return {**given, **last.get("params", {})}
 
 
+#: Steps after which the sound is no longer as steady as its length says: silence put at the end, HPSS's masks.
+UNSTEADY = frozenset({"wandas.audio.fix_length", "wandas.audio.hpss_harmonic", "wandas.audio.hpss_percussive"})
+
+
 def independent_averages(frame: object, sound_s: float | None) -> np.ndarray | None:
     """How many independent looks at ``sound_s`` seconds of sound each value of ``frame`` is the mean power of: what the
     scatter of its levels follows from (combine_ops.level_scatter). A Welch spectrum averaged by the mean: its windows,
     counted less for what overlapping ones share (Welch 1967); a 1/N-octave level: bandwidth × time. None for any
-    other step."""
+    other step, and where a step before it is one of ``UNSTEADY``."""
     if sound_s is None:
+        return None
+    if any(item.get("operation") in UNSTEADY for item in getattr(frame, "operation_history", None) or []):
         return None
     if isinstance(frame, NOctFrame):
         given = _last_step(frame, "wandas.audio.noct_spectrum", ChannelFrame.noct_spectrum)
