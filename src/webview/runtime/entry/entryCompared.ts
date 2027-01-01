@@ -7,6 +7,7 @@ import { conditionKey, conditionOf, setOf, subjectOf } from '../../../shared/dat
 import { lineKey, type DatasetRow, type GroupId, type LineKey } from '../../../shared/dataset/datasetTable';
 import type { ComparisonState, Slots } from '../../state/comparison';
 import { addedSlot, slotFiles, slotsOfFile, trackChanges, withSlot } from '../common/entrySlots';
+import type { TracksStand } from '../common/types';
 import { rowTaken } from './entryTableHtml';
 
 export interface EntryComparedDeps {
@@ -15,6 +16,9 @@ export interface EntryComparedDeps {
     /** The files shown as tracks now, and what shows or takes off some. */
     shownFiles(): ReadonlySet<string>;
     setShown(filePaths: readonly string[], shown: boolean): void;
+    /** How the tracks stand, and `run` putting back recordings that were among them then: each comes back as it stood. */
+    stand?: ((this: void) => TracksStand) | undefined;
+    puttingBack?: ((this: void, stood: TracksStand, run: () => void) => void) | undefined;
     /** A listed row that can be compared: null for none, or while the table shows another list. */
     rowOf(key: LineKey | null): DatasetRow | null;
     /** The grouping whose groups the table lists as conditions; null: it lists recordings. */
@@ -27,12 +31,12 @@ export interface EntryComparedDeps {
 const KEY_SETTLE_MS = 150;
 
 export function createEntryCompared(deps: EntryComparedDeps) {
-    const { comparison } = deps, { slots } = comparison;
+    const { comparison, stand = () => ({ files: [], offsets: [] }), puttingBack = (_stood, run) => { run(); } } = deps, { slots } = comparison;
     let settling: { key: LineKey | null; timer: ReturnType<typeof setTimeout>; run(): void } | null = null;
     /** What was compared before rows were taken out of the list and after it, to be taken back. */
-    let handed: { before: Slots; compared: number; after: string } | null = null;
-    /** Going through recordings, each takes the place of the one before: the place, the one there at the start, the last, and whether the keys only came to rest on that. */
-    let passing: { slot: number; from: LineKey | null; last: LineKey; byKeys: boolean } | null = null;
+    let handed: { before: Slots; compared: number; after: string; stood: TracksStand } | null = null;
+    /** Going through recordings, each takes the place of the one before: the place, the one there at the start, the last, whether the keys only came to rest on that, and how the tracks stood at the start. */
+    let passing: { slot: number; from: LineKey | null; last: LineKey; byKeys: boolean; stood: TracksStand } | null = null;
     /**
      * New slots, kept for the next session; with `follow`, the tracks follow them: a slotted file is shown, a file
      * that leaves every slot leaves the tracks; `now`: the slot compared now, else as it was. The comparison open follows, and stays open.
@@ -87,8 +91,8 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         if (same(slots()[0]) || row.key === baseCondition()) return;
         const slot = slots()[comparison.compared()] ? comparison.compared() : addedSlot(slots()), before = slots()[slot] ?? null;
         // (One pressed was meant: only what the keys rested on is passed by.)
-        const from = passing?.slot === slot && passing.last === before && passing.byKeys ? passing.from : before;
-        passing = { slot, from, last: row.key, byKeys };
+        const going = passing?.slot === slot && passing.last === before && passing.byKeys ? passing : { from: before, stood: stand() };
+        passing = { slot, from: going.from, last: row.key, byKeys, stood: going.stood };
         set(withSlot(slots(), slot, row.key), true);
     }
     /**
@@ -105,9 +109,12 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         const back = key && slot >= 0 && passed && from.from && from.slot !== slot && !next.includes(from.from) ? from.from : null;
         if (back && from) next[from.slot] = back;
         passing = null;
-        set(next, follow, follow && next[slot] ? slot : 0);
-        // (Its track went as the other took its place: compared again, it is shown again, also where the role is given at the figure or the bar.)
-        if (back && !follow && !deps.shownFiles().has(subjectOf(back))) deps.setShown([subjectOf(back)], true);
+        const give = (): void => {
+            set(next, follow, follow && next[slot] ? slot : 0);
+            // (Its track went as the other took its place: compared again, it is shown again, also where the role is given at the figure or the bar.)
+            if (back && !follow && !deps.shownFiles().has(subjectOf(back))) deps.setShown([subjectOf(back)], true);
+        };
+        if (back && from) puttingBack(from.stood, give); else give();
     }
     /** Its number pressed on one that has it already: it was not only passed by. */
     function pin(): void { passing = null; cancel(); }
@@ -123,23 +130,29 @@ export function createEntryCompared(deps: EntryComparedDeps) {
     }
     return {
         set, put, press, pin, cancel, restore,
+        /** What is compared now, to be put back by the answer. */
+        asNow(): () => void {
+            const before = [...slots()], compared = comparison.compared(), stood = stand();
+            return () => { puttingBack(stood, () => restore(before, compared)); };
+        },
         /**
          * Rows taken out of the list are compared in no place. With the one compared now among them, `next` is compared
          * in its place, or, with that one compared already (or the base), the place is left empty. It is not one passed
          * by: a number given to the next brings back none taken out. (The base stays the base: it was chosen by itself, and is changed in its field.)
          */
         handOver(gone: ReadonlySet<string>, next: LineKey | null, any: boolean): void {
-            const before = [...slots()], compared = comparison.compared(), out = (key: LineKey | null | undefined): boolean => !!key && gone.has(key);
+            const before = [...slots()], compared = comparison.compared(), stood = stand(), out = (key: LineKey | null | undefined): boolean => !!key && gone.has(key);
             handed = null;
             if (!before.slice(1).some(out)) return;
             if (out(before[compared])) press(next, any);
             pin();
             if (slots().slice(1).some(out)) set(slots().map((key, slot) => (slot > 0 && out(key) ? null : key)), true);
-            handed = { before, compared, after: slots().join('\n') };
+            handed = { before, compared, after: slots().join('\n'), stood };
         },
         /** They are back in the list: compared as they were, or, with others chosen since, `key` in the place of the one compared now. */
         takeBack(key: LineKey | null): void {
-            if (handed?.after === slots().join('\n')) restore(handed.before, handed.compared); else press(key);
+            const was = handed;
+            if (was?.after === slots().join('\n')) puttingBack(was.stood, () => restore(was.before, was.compared)); else press(key);
             pin();
             handed = null;
         },

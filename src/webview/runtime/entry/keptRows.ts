@@ -62,7 +62,7 @@ export function writeKeptRows(body: HTMLElement, html: string): void {
         if (key !== null && !keyed.has(key)) keyed.set(key, node);
         else unkeyed.push(node);
     }
-    next.forEach((node, index) => {
+    const placed = next.map(node => {
         const key = rowKey(node);
         let kept: ChildNode | undefined;
         if (key !== null) kept = keyed.get(key);
@@ -71,10 +71,13 @@ export function writeKeptRows(body: HTMLElement, html: string): void {
             if (at >= 0) kept = unkeyed.splice(at, 1)[0];
         }
         if (kept && key !== null) keyed.delete(key);
-        const placed = kept && sameKind(kept, node) ? (syncNode(kept, node, rehinted), kept) : node;
-        if (body.childNodes[index] !== placed) body.insertBefore(placed, body.childNodes[index] ?? null);
+        return kept && sameKind(kept, node) ? (syncNode(kept, node, rehinted), kept) : node;
     });
-    while (body.childNodes.length > next.length) body.lastChild?.remove();
+    // The rows gone are taken out first, so those that stay are not moved: a browser gives no click to a button that
+    // left the page between its press and its release, if only to be put back in the same place.
+    const staying = new Set<ChildNode>(placed);
+    for (const node of [...body.childNodes]) if (!staying.has(node)) node.remove();
+    placed.forEach((node, index) => { if (body.childNodes[index] !== node) body.insertBefore(node, body.childNodes[index] ?? null); });
     // A button kept under a resting pointer gets no mouseover, so the footer is told its hint changed (hintFooter.ts).
     for (const element of rehinted) {
         const view = element.ownerDocument.defaultView;

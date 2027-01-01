@@ -152,3 +152,67 @@ test('the band, a time offset dragged and the region are each one undo in Tracks
     await settled(page);
     await expect(page.locator('[data-action="step-undo"]'), RULE).toBeDisabled();
 });
+
+/** The rows of Tracks: each one's file and its time offset. */
+const tracks = (page: Page): Promise<string[][]> => page.locator('.track-row').evaluateAll(all => all.map(row => [row.getAttribute('data-file-path') ?? '', row.querySelector('.track-offset-val')?.textContent ?? '']));
+/** The host's answer to the files chosen now. */
+async function answered(page: Page): Promise<string[]> {
+    return page.evaluate(() => {
+        const asked = (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; filePaths: string[] }> }).__uiSmokePostedMessages.filter(message => message.type === 'analyze-selected-files').at(-1)!.filePaths;
+        window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: asked.map(filePath => ({
+            filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
+            channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
+        })) } }));
+        return asked;
+    });
+}
+
+test('a recording that left what is compared and comes back stands where it did in Tracks, at its time offset: 1, ↓ rested, 2, and ↶ (#1503)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const rule = 'Rule: a track that comes back stands where it did, at its offset. Fix: puttingBack() in src/webview/runtime/tracks/trackActions.ts and compare/keptComparisons.ts';
+    await openEntry(page, scanned!, { recipe, docked: true });
+    const [a, b] = await Promise.all([0, 2].map(async at => (await rows(page).nth(at).getAttribute('data-file-path'))!));
+    await pick(page, 0, '1');
+    await answered(page);
+    await expect(page.locator('.track-row')).toHaveCount(1);
+    await act(page, [{ action: 'set-track-offset', trackIndex: 0, payload: { offsetSeconds: 0.5 } }]);
+    await expect.poll(() => tracks(page)).toEqual([[a, '+0.500s']]);
+    // The keys rest on a row of the next recording: it is compared in the first one's place, whose track goes.
+    await page.locator('[data-entry-table]').focus();
+    for (let step = 0; step < 2; step++) await page.keyboard.press('ArrowDown');
+    await expect.poll(async () => (await answered(page)).join(), { message: 'the row the keys rest on is compared' }).toBe(b);
+    await expect.poll(async () => (await tracks(page)).map(([file]) => file)).toEqual([b]);
+    await page.keyboard.press('2');
+    expect(await answered(page), rule).toEqual([a, b]);
+    const both = [[a, '+0.500s'], [b, '+0.000s']];
+    await expect.poll(async () => (await tracks(page)), { message: rule }).toEqual(both);
+    // The first one taken off by its ×, and that taken back.
+    await rows(page).nth(0).locator('[data-action="entry-row-track"]').click();
+    expect(await answered(page)).toEqual([b]);
+    await expect(page.locator('.track-row')).toHaveCount(1);
+    await undo(page);
+    expect(await answered(page), rule).toEqual([a, b]);
+    await expect.poll(async () => (await tracks(page)), { message: rule }).toEqual(both);
+});
+
+test('＋ pressed while the list still scrolls a little compares its recording: the press is not lost (#1483)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openEntry(page, scanned!, { recipe });
+    const wrap = page.locator('.entry-table-wrap');
+    // Rows are drawn in a window that moves with the scroll: 20 px on, the first row of it goes.
+    const height = await rows(page).first().evaluate(row => row.getBoundingClientRect().height);
+    await wrap.evaluate((element, top) => { element.scrollTo(0, top); }, height * 35 - 10);
+    await settled(page);
+    const pressed = await wrap.evaluate(element => {
+        const top = element.getBoundingClientRect().top + 200;
+        const button = [...element.querySelectorAll('[data-action="entry-row-track"]')].find(one => one.getBoundingClientRect().top > top)!, box = button.getBoundingClientRect();
+        return { file: button.closest('tr')!.getAttribute('data-file-path')!, x: box.x + box.width / 2, y: box.top + 2 };
+    });
+    const first = await rows(page).first().getAttribute('data-key');
+    await page.mouse.move(pressed.x, pressed.y);
+    await page.mouse.down();
+    await wrap.evaluate(element => { element.scrollBy(0, 20); }); // (The pointer is still over the button, lower on it.)
+    await expect.poll(() => rows(page).first().getAttribute('data-key'), { message: 'the rows are drawn anew under the press' }).not.toBe(first);
+    await page.mouse.up();
+    await expect.poll(async () => (await entrySeen(page)).slots.slice(1, 2).map(key => key?.split('#')[0]), { message: 'Rule: a row kept is not moved, or its button loses the click. Fix: writeKeptRows() in src/webview/runtime/entry/keptRows.ts' }).toEqual([pressed.file]);
+});

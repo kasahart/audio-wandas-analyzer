@@ -65,6 +65,7 @@ import { isCondition, setOf, subjectOf } from '../../../shared/dataset/condition
 import { closesEntryDialog, rowTaken, filterChipText, focusedLine, neighbourOf, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
 import { ENTRY_ROW_HEIGHT } from '../common/listSizes';
 import { writeKeptRows } from './keptRows';
+import type { TracksStand } from '../common/types';
 
 /** Scan results are redrawn at most this often (entryRedraw.ts' createThrottle). */
 const REDRAW_MS = 250;
@@ -200,6 +201,9 @@ export interface EntryScreenDeps {
     setShown?(filePath: string, shown: boolean): void;
     /** Shows many files as tracks at once (one analysis request), or takes them all off. */
     setShownMany?(filePaths: readonly string[], shown: boolean): void;
+    /** How the tracks stand, and a change that puts some back as they stood. */
+    tracksStand?(this: void): TracksStand;
+    puttingBack?(this: void, stood: TracksStand, run: () => void): void;
     /** Hides a shown track in the track view, or shows it again. */
     setHidden?(filePath: string, hidden: boolean): void;
     /** ▶ on a row: plays the file alone, shown as a track while it plays; again stops it. */
@@ -631,10 +635,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      * on a plot changed is taken back by a double click's second press, so a double click resets the zoom only (R13).
      */
     function tableNow(): () => void {
-        const before = { chosen: { ...chosen, filters: [...chosen.filters], sort: { ...chosen.sort } }, focus: { ...focus }, scrollTop: tableWrap.scrollTop, slots: [...slots()], compared: comparison.compared() };
+        const before = { chosen: { ...chosen, filters: [...chosen.filters], sort: { ...chosen.sort } }, focus: { ...focus }, scrollTop: tableWrap.scrollTop, compare: picking.asNow() };
         return () => {
             Object.assign(focus, before.focus);
-            picking.restore(before.slots, before.compared);
+            before.compare();
             // The choices are built again only when the click changed them (a bin's range chip): a row gone to is the focus alone.
             if (JSON.stringify(before.chosen) !== JSON.stringify(chosen)) choose(before.chosen); else render();
             tableWrap.scrollTop = before.scrollTop;
@@ -653,6 +657,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const picking = createEntryCompared({
         comparison, saveSlots: next => deps.saveSlots(next), shownFiles: () => shownFiles(),
         setShown: (paths, shown) => { if (paths.length > 1 && deps.setShownMany) deps.setShownMany(paths, shown); else for (const path of paths) deps.setShown?.(path, shown); },
+        stand: deps.tracksStand, puttingBack: deps.puttingBack,
         rowOf: key => (chosen.mode === 'all' ? rowOf(key) ?? null : null), listed: () => entryLines.grouping(),
         // (「比較中のみ」 lists the recordings of the conditions compared: a condition is no track, whose change would say so.)
         changed: () => { if (chosen.tracksOnly) rebuild(); else { render(); tellCompare(); } },

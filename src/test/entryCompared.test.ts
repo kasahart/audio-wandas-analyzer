@@ -9,12 +9,14 @@ const RULE = 'Rule: nothing taken out of the list stays compared. Fix: src/webvi
 
 const row = (key: string): DatasetRow => ({ key: lineKey(key), filePath: fileOfKey(key), name: key, ch: 1, folders: [] });
 function setUp() {
-    const comparison = createComparisonState(), tracks = new Set<string>();
+    const comparison = createComparisonState(), tracks = new Set<string>(), putBack: string[][] = [];
     const picking = createEntryCompared({
         comparison, rowOf: key => (key ? row(key) : null), changed: () => undefined, listed: () => null, saveSlots: () => undefined, shownFiles: () => tracks,
         setShown: (files, on) => { for (const file of files) if (on) tracks.add(file); else tracks.delete(file); },
+        stand: () => ({ files: [...tracks], offsets: [] }),
+        puttingBack: (stood, run) => { putBack.push([...stood.files]); run(); },
     });
-    return { comparison, tracks, picking };
+    return { comparison, tracks, picking, putBack };
 }
 
 test('a recording taken out of the list with two channels compared is compared in neither place, and both are back when that is undone', () => {
@@ -103,4 +105,25 @@ test('another takes the place of what a role has, and is the one compared now; o
     assert.deepEqual([...tracks].sort(), ['/a.wav', '/c.wav'], rule);
     picking.replace(2, lineKey('/a.wav'));
     assert.deepEqual([...comparison.slots()], [null, '/a.wav', '/c.wav', null], rule);
+});
+
+test('a recording put back among what is compared is put back as its track stood before it left (#1503)', () => {
+    const { comparison, tracks, picking, putBack } = setUp(), rule = 'Rule: a track that comes back stands where it did. Fix: src/webview/runtime/entry/entryCompared.ts (stand, puttingBack)';
+    tracks.add('/other.wav');
+    picking.put(1, lineKey('/a.wav'), true);
+    // The keys rest on two rows on the way: how the tracks stood is as of the first of them.
+    picking.press(lineKey('/b.wav'), false, true);
+    picking.press(lineKey('/c.wav'), false, true);
+    picking.put(2, lineKey('/c.wav'), true);
+    assert.deepEqual(putBack, [['/other.wav', '/a.wav']], rule);
+    picking.handOver(new Set(['/a.wav']), null, false);
+    picking.takeBack(null);
+    assert.deepEqual(putBack.at(-1), ['/other.wav', '/c.wav', '/a.wav'], rule);
+    // (A double click takes back what its first press did.)
+    const back = picking.asNow();
+    picking.press(lineKey('/e.wav'));
+    back();
+    assert.deepEqual([putBack.at(-1), [...comparison.slots()]], [['/other.wav', '/c.wav', '/a.wav'], [null, '/a.wav', '/c.wav', null]], rule);
+    picking.toggle(lineKey('/d.wav'));
+    assert.equal(putBack.length, 3, 'one newly chosen is put back nowhere');
 });

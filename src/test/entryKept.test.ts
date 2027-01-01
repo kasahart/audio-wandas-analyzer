@@ -167,6 +167,7 @@ test('a recording of a condition comes back at the time offset its track had, a 
         document, strings: getStrings('en'), comparison, steps: { current: () => RECIPE }, band: { now: () => null, off: () => false, without: () => false, set: () => undefined },
         selection: { paths }, tracks: { ofFile: file => tracks.get(file), indexOf: id => [...tracks.values()].findIndex(track => track.id === id), offsetOf: file => tracks.get(file)?.runtime.offsetSeconds ?? 0 },
         actions: {
+            stand: () => ({ files: [...paths], offsets: [] }), puttingBack: (_files, run) => { run(); return []; },
             setOffset: (index, seconds) => { [...tracks.values()][index].runtime.offsetSeconds = seconds; },
             setShown: (files, shown) => {
                 for (const file of files) {
@@ -212,7 +213,7 @@ test('one change of what is compared is undone alone: what was filtered, left ou
         document, strings: getStrings('en'), comparison, steps: { current: () => RECIPE },
         band: { now: () => band, off: () => false, without: () => false, set: next => { band = next; } }, selection: { paths },
         tracks: { ofFile: file => ({ id: file as never, result: {}, runtime: { offsetSeconds: seconds.get(file)! } }), indexOf: id => PATHS.indexOf(id), offsetOf: file => seconds.get(file) ?? 0 },
-        actions: { setOffset: (index, next) => { seconds.set(PATHS[index], next); }, setShown: () => undefined },
+        actions: { setOffset: (index, next) => { seconds.set(PATHS[index], next); }, setShown: () => undefined, stand: () => ({ files: [...paths], offsets: [] }), puttingBack: (_files, run) => { run(); return []; } },
         entry: () => ({
             kept, batch: fn => fn(), opened: () => 1, loaded: () => true, isListed: () => true, rowInfo: line => ({ label: line }),
             leftOut: { now: () => [...excluded], put: keys => { excluded.clear(); for (const key of keys) excluded.add(key); } },
