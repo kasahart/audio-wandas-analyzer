@@ -74,6 +74,10 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
     const shownCursor = new ShownSpectrumCursor();
     /** The cursor and the lines of the picture on its way, said beside the figure once it is on show. */
     let toShow: { norm: number; lines: CursorSpectrumLine[]; all: CursorSpectrumLine[] } | null = null;
+    /** What the picture asked for last is of, but for the time at the cursor. */
+    let askedOf = '';
+    /** The cursor went on while that picture was on its way: the next is asked for once it has arrived. */
+    let owed = false;
 
     /** A cursor spectrum line's recording, by its id in the spec (charts/cursorSpectrum.ts). */
     function lineRecord(line: string) {
@@ -125,7 +129,11 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
                     empty: none => { if (empty) empty.hidden = !none; },
                     ranged: deps.ranged,
                     read: deps.read,
-                    drawn: () => { pictureArrived(); deps.drawn(); },
+                    drawn: () => {
+                        pictureArrived();
+                        deps.drawn();
+                        if (owed) draw();
+                    },
                     letGo: keys => { answers.forget(keys); held.forget(keys); },
                     picked: pointClicked,
                     banded: x => deps.banded(x),
@@ -317,6 +325,10 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
      * the lines of a picture are always of one time, the header's. Stopped, that is until every track's arrive or the
      * hold runs out (SpectrumCommitHold); playing, until every track's of the time asked at arrive
      * (cursorAnswers.ts).
+     *
+     * Where only the cursor went on, the picture on its way is waited for before the next is asked for. A newer draw
+     * makes the one before it stale: asked for on every step of the cursor, no picture is ever shown while a sound
+     * plays on a machine that draws slower than the cursor steps (#1498). Any other change is asked for at once.
      */
     function draw() {
         const figure = screen();
@@ -351,7 +363,16 @@ export function createCursorSpectrumPanel(deps: CursorSpectrumPanelDeps) {
         const heldLine = held.line(), behind = heldLine?.answer ? linesOf(heldLine.record, heldLine.answer, heldLineId) : [];
         // (The harmonic lines' note is of any line on show; the legend is of the cursor's: the held one has its own entry.)
         const all = [...lines, ...behind];
-        figure.show(cursorSpectrum(lines, harmonics, peakMarks, deps.listenBand(), behind), paint, deps.settingsRange());
+        const band = deps.listenBand(), range = deps.settingsRange();
+        const of = JSON.stringify([lines.map(line => ({ ...line, key: '' })), behind, harmonics, peakMarks, band, range]);
+        owed = of === askedOf && figure.inspect()?.waiting === true;
+        if (owed) {
+            shownCursor.keep();
+            writeHeld();
+            return;
+        }
+        askedOf = of;
+        figure.show(cursorSpectrum(lines, harmonics, peakMarks, band, behind), paint, range);
         if (figure.inspect()?.mapped) {
             // The picture of these lines is on its way and the one before stays on show: the header's time, its words
             // on the harmonic lines and the legend stay that picture's until this one arrives (pictureArrived).

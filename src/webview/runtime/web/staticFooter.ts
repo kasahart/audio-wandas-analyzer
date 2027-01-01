@@ -48,10 +48,12 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     // Limits and unavailable features matter only to some visitors, so they sit behind a disclosure instead of a permanent paragraph.
     const about = document.createElement('details');
     about.setAttribute('data-browser-about', '');
+    // While Python starts, its words stand in the same room: About is cut short there, never drawn over Help (#1502).
+    about.style.minWidth = '0';
     const aboutToggle = document.createElement('summary');
     aboutToggle.setAttribute('data-action', 'browser-about');
     aboutToggle.textContent = strings.browserAbout;
-    aboutToggle.style.cssText = 'display:flex;align-items:center;min-height:28px;box-sizing:border-box;padding:0 6px;border:1px solid var(--ctl-line);border-radius:6px;cursor:pointer;list-style:none;color:var(--muted);white-space:nowrap';
+    aboutToggle.style.cssText = 'display:block;height:28px;line-height:26px;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;padding:0 6px;border:1px solid var(--ctl-line);border-radius:6px;cursor:pointer;list-style:none;color:var(--muted);white-space:nowrap';
     setHint(aboutToggle, strings.hintBrowserAbout);
     const aboutPanel = document.createElement('ul');
     // Placed on the window: the footer row cuts whatever stands out of its height, so a panel placed on it was never seen.

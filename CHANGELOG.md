@@ -20,6 +20,8 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- **The cursor spectrum goes on while a sound plays, also on a slow machine.** Where a picture took longer to draw than the cursor took to its next step, every picture was given up for a newer one and the spectrum stood still until the sound stopped. No value was wrong: the time above the spectrum was that of the picture shown (#1498).
+- Browser version: while Python starts, **About the browser version** is cut short at the right end of the bar at the bottom instead of running over **Help** (#1502).
 - Samples: a set's own scores stay attached when it is opened after another set; a CSV kept from before no longer takes their place.
 - Samples: opening another sample set after looking at one no longer brings the first set's compared recording back as a third track beside the new set's.
 - The roles in the bar at the bottom tell long names apart: a name cut short keeps the parts in which it differs from the others there, wherever they stand. `anomaly_id_00_00000000.wav` and `normal_id_00_00000000.wav` read `anomaly_id_0…` and `normal_id_00…` where both read `…_id_00_0000…`; of names that differ in two places, such as `Mic1_…_run001.wav` and `Mic2_…_run002.wav`, both stay. The extension is the first to go (#1462).

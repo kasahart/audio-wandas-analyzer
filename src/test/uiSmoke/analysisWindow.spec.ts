@@ -177,3 +177,24 @@ test('while playing, every picture of the cursor spectrum has the lines of every
     if (await playing()) await play.click();
     expect((await times()).filter(of => of.length > 1), 'pictures whose lines are of more than one time').toEqual([]);
 });
+
+test('while playing on a machine that draws slower than the cursor steps, the cursor spectrum still goes on (#1498)', async ({ page }) => {
+    await page.setContent(buildExtensionHostPathManyTracksHtml(1, 5), { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#spectrum-cursor-time')).toHaveText(/(window|解析窓) hann/);
+    await settled(page);
+    await page.evaluate(() => {
+        const host = window as unknown as { __uiSmokeFigure(request: string): Promise<string>; __times: Set<string> };
+        const answer = host.__uiSmokeFigure.bind(host);
+        host.__uiSmokeFigure = async request => { const reply = await answer(request); await new Promise(resolve => { setTimeout(resolve, 150); }); return reply; };
+        const audio = document.getElementById('track-audio-0') as HTMLAudioElement;
+        audio.muted = true;
+        audio.defaultPlaybackRate = audio.playbackRate = 0.5;
+        host.__times = new Set();
+        const shown = document.querySelector('#spectrum-cursor-time')!;
+        new MutationObserver(() => { if (!audio.paused) host.__times.add(shown.textContent.split('  ')[0]); }).observe(shown, { childList: true, characterData: true, subtree: true });
+    });
+    await page.locator('[data-action="toggle-playback"]').first().click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __times: Set<string> }).__times.size), {
+        message: 'Rule: a picture on its way is waited for while only the cursor goes on (docs/display-rules/R03.md). Fix: draw in cursorSpectrumPanel.ts.',
+    }).toBeGreaterThan(4);
+});
