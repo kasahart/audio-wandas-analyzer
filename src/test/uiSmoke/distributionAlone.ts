@@ -67,10 +67,12 @@ export interface AloneOptions {
     line?: (index: number) => string;
     /** As the browser version has it. */
     browser?: boolean;
+    /** The entry Recipe the host reports. */
+    recipe?: Record<string, unknown>;
 }
 
 /** `count` recordings with a score each, the distribution of it alone in the window. */
-export async function openAlone(page: Page, count: number, { width = 1280, height = 900, score = index => (index + 1) / (count + 1), line, browser = false }: AloneOptions = {}): Promise<{ files: string[]; asked: () => string[]; done: () => Promise<void> }> {
+export async function openAlone(page: Page, count: number, { width = 1280, height = 900, score = index => (index + 1) / (count + 1), line, browser = false, recipe }: AloneOptions = {}): Promise<{ files: string[]; asked: () => string[]; done: () => Promise<void> }> {
     await page.setViewportSize({ width, height });
     if (browser) await page.addInitScript(() => {
         let host: unknown;
@@ -78,8 +80,8 @@ export async function openAlone(page: Page, count: number, { width = 1280, heigh
     });
     if (browser) await page.goto('about:blank');
     const files: ScannedFile[] = NAMES.slice(0, count).map(name => ({ filePath: path.join(folder, name), result: { ok: true, input: { channels: [{}], durationS: 1, fs: RATE } } }));
-    await openEntry(page, files, { language: 'en' });
-    const stopFigures = await bridgeComparison(page, backend!, {});
+    await openEntry(page, files, { language: 'en', ...(recipe ? { recipe } : {}) });
+    const stopFigures = await bridgeComparison(page, backend!, recipe ?? {});
     const tiles = bridgeTiles(page, backend!, { files: files.map(file => file.filePath), notListed: STR.fileNotInSession, audio: file => `data:audio/wav;base64,${readFileSync(file).toString('base64')}` });
     await pickCsv(page, 'scores.csv', `filename,score${line ? ',line' : ''}\n${NAMES.slice(0, count).map((name, index) => `${name},${score(index)}${line ? `,${line(index)}` : ''}`).join('\n')}\n`);
     await page.locator('[data-action="entry-value"]').selectOption('csv:score');

@@ -89,7 +89,7 @@ test('the track view\'s steps mode draws every track as the chosen step\'s Frame
         window.dispatchEvent(new Event('resize'));
     });
     // The spectrum overlay and its Δ are one Figure on the new path (screens/compareOverlay.ts).
-    const figure = page.locator('[data-stage-figure] canvas[data-figure]');
+    const figure = page.locator('[data-stage-figure] > canvas[data-figure]');
     type Seen = { waiting: boolean; pictureId: string | null; headline: string; lanes: Array<{ id: string; range: { x: [number, number] } | null }> };
     const seen = (): Promise<Seen> => figure.evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
     await expect.poll(async () => (await figure.count()) === 1).toBe(true);
@@ -134,7 +134,7 @@ test('the track view\'s steps mode draws every track as the chosen step\'s Frame
     await expect(bar).toHaveAttribute('data-stage', 'node-0');
     // Some of its recordings are not in: the picture of the step before stays, said to be, and nothing is read of it.
     await expect.poll(async () => { if ((await stage.getAttribute('data-pending')) === '') return 'all in'; return (await seen()).pictureId; }, { message: 'Rule: a picture of other conditions is not read (design-spec D19). Fix: figure.ts hold()' }).toBeNull();
-    await expect(page.locator('[data-stage-figure] canvas[data-figure]')).toHaveAttribute('data-figure-late', /^Conditions before · analysing \d+ of \d+ recordings$/);
+    await expect(page.locator('[data-stage-figure] > canvas[data-figure]')).toHaveAttribute('data-figure-late', /^Conditions before · analysing \d+ of \d+ recordings$/);
     await expect.poll(async () => { if ((await stage.getAttribute('data-pending')) !== '') await answer(page, { frame: 'ChannelFrame', kind: 'line', x: 'time', xScale: 'linear', quantity: 'level', xs: [0.5, 1, 1.5], values: [-20, -21, -22],
         waveform: { min: [-0.3, -0.2], max: [0.3, 0.2], minT: [0.2, 1.2], maxT: [0.3, 1.3], absolutePeak: 0.3, unit: 'FS', ref: 1 } }); return stage.getAttribute('data-pending'); }).toBe('');
     await expect(bar).toHaveAttribute('data-drawn', '1');
@@ -170,7 +170,7 @@ test('a two-channel recording is one lane in the steps view: its second channel 
     await expect(page.locator('#stacked-wrap')).toBeHidden();
     // One lane for the recording, with its one line: no second lane for its second channel, and no channel names.
     type Lanes = { waiting: boolean; lanes: Array<{ id: string; lines: unknown[] }> };
-    const drawn = (): Promise<Lanes> => page.locator('[data-stage-figure] canvas[data-figure]').evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Lanes }).__figureInspect());
+    const drawn = (): Promise<Lanes> => page.locator('[data-stage-figure] > canvas[data-figure]').evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Lanes }).__figureInspect());
     await expect.poll(async () => { const now = await drawn(); return !now.waiting && now.lanes.map(item => `${item.id.split('-')[0]}:${item.lines.length}`).join(); }).toBe('own:1');
     await expect(lane(1)).toBeHidden();
     await expect(page.locator('.track-row .track-channel-lane-header').first()).toBeHidden();

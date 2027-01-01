@@ -61,6 +61,28 @@ export function compareStyles(narrow: number): string {
         .track-stage-figure { flex: 1 1 0; width: 100%; min-height: 0; position: relative; overflow: hidden; }
         .track-stage-figure > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
         .track-stage-figure[hidden] { display: none; }
+        /* The spectrogram of the recording touched, over the comparison's lines: it takes no room of theirs, and no pointer until it is pinned. */
+        .stage-focus { position: absolute; z-index: 4; top: 8px; right: 10px; display: flex; flex-direction: column; box-sizing: border-box; width: min(380px, 52%); height: min(250px, 62%); min-height: 120px; padding: 4px 6px 2px; border: 1px solid var(--edge); border-radius: 6px; background: var(--surface); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); pointer-events: none; }
+        .stage-focus[hidden] { display: none; }
+        .stage-focus.is-aside { right: auto; left: 56px; }
+        /* (Where there is no room beside it, as wide as the figure, and above or under the pointer.) */
+        @media (max-width: 720px) {
+            .stage-focus { left: 6px; right: 6px; width: auto; height: min(220px, 44%); }
+            .stage-focus.is-aside { left: 6px; right: 6px; top: auto; bottom: 8px; }
+        }
+        .stage-focus.is-pinned { pointer-events: auto; border-color: var(--text); }
+        .stage-focus-head { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; height: 28px; font-size: 12px; }
+        .stage-focus-head > i { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 2px; }
+        .stage-focus-name { flex: 0 1 auto; min-width: 4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .stage-focus-note { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--muted); font-size: 11px; }
+        /* (What is read says the recording's name itself: it takes the name's place, and the picture stays where it is.) */
+        .stage-focus-head > .plot-readout { flex: 1 1 0; min-width: 0; overflow: hidden; font-size: 11px; }
+        .stage-focus-head > .plot-readout[hidden], .stage-focus-name:has(~ .plot-readout:not([hidden])) { display: none; }
+        .stage-focus-head > .tb-btn { margin-left: auto; }
+        .stage-focus-figure { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
+        .stage-focus-figure > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+        .stage-focus-read { position: absolute; z-index: 2; height: 0; border-top: 1px dashed #fff; mix-blend-mode: difference; pointer-events: none; }
+        .stage-focus-read[hidden] { display: none; }
         /* The curve of the filter whose settings are open, and a handle at each cutoff (compare/filterCurve.ts). */
         .track-stage-figure > .filter-curve-layer { z-index: 2; color: var(--text); pointer-events: none; }
         .filter-curve-layer[hidden] { display: none; }

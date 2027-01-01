@@ -5,6 +5,9 @@ import type { ListenBandState } from '../playback/listenBand';
 import type { createRegionInView } from './regionInView';
 import type { createTrackLookup } from './trackLookup';
 import type { createTrackSounds } from './trackSounds';
+import type { LineHeard } from '../../screens/focusPicture';
+import type { PictureGestures } from '../../screens/pictureFrame';
+import type { ThumbRow } from '../common/rowThumbs';
 
 export interface PressedPlayDeps {
     sounds: Pick<ReturnType<typeof createTrackSounds>, 'player' | 'playingFile' | 'globalNorm' | 'playInstead'>;
@@ -72,5 +75,29 @@ export function createPressedPlay(deps: PressedPlayDeps) {
             // Beside the tracks, as the track's own (from the cursor); where no cursor is seen, from the recording's start.
             if (deps.tableOpen()) player.toggleFromStart(record.id); else player.toggle(record.id);
         },
+    };
+}
+
+/**
+ * A recording of the comparison heard from a time of its picture, a track or not (docs/display-rules.md R1, R13): a
+ * track as on its own row; a recording of a base group that is no track is only listened to, and made none.
+ */
+export interface LineHeardDeps {
+    isTrack(filePath: string): boolean;
+    touchPlays(): boolean;
+    gestures: PictureGestures;
+    /** The recording as the tile panel plays it; undefined: the table has no such row. */
+    rowOf(path: string): ThumbRow | undefined;
+    panel(): { playPicture(row: ThumbRow, part: undefined, seconds: number): () => void; playing(): string | null; soundingAt(): number | null } | undefined;
+}
+
+export function createLineHeard(deps: LineHeardDeps): LineHeard {
+    return {
+        touched(path, seconds) {
+            if (deps.isTrack(fileOfKey(path))) return deps.gestures.touched?.(path, seconds);
+            const row = deps.touchPlays() ? deps.rowOf(path) : undefined;
+            return row && deps.panel()?.playPicture(row, undefined, seconds);
+        },
+        cursor(path) { const panel = deps.panel(); return !deps.isTrack(fileOfKey(path)) && panel?.playing() === fileOfKey(path) ? panel.soundingAt() : null; },
     };
 }

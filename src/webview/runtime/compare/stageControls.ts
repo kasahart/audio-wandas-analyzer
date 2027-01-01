@@ -20,3 +20,23 @@ export function stageControlsHtml(strings: UiStrings): string {
         + `</span></span></span>`
         + `<span class="track-stage-gate" data-stage-base-gate hidden><button type="button" class="tb-btn" data-action="stage-base-scan"></button></span>`;
 }
+
+/** What is under the controls: the base's word, the reason where nothing is drawn, and the places of the comparison's figures. */
+export function stagePanelHtml(strings: UiStrings): string {
+    return `<div class="track-stage-panel" data-stage-panel>`
+        + `<div class="track-stage-base-info" data-stage-base-info hidden><div data-stage-base-aggregate>${escapeHtml(strings.stageBaseAggregate)}</div>`
+        // The base chosen here, by the line it changes (the table's base select, the same choices): #1050.
+        + `<label class="track-stage-base-choice" data-stage-base-choice-row hidden>${escapeHtml(strings.entryBase)} <select data-stage-base-choice aria-label="${escapeHtml(strings.entryBase)}"></select></label>`
+        + `<button type="button" class="tb-link" data-action="stage-base-list">${escapeHtml(strings.stageBaseList)}</button></div>`
+        // Where the Figure draws nothing (files on their way, a step that cannot run, a trigger with no event): the reason, in words.
+        + `<div class="track-stage-message" data-stage-message role="status" hidden></div>`
+        // The spectrum overlay and its Δ lane, one Figure (screens/compareOverlay.ts), in place of the two canvases.
+        // Its name and its legend right above it (docs/design-spec.md, D13), under the spectrograms where they are drawn.
+        + `<div class="stage-lines-head"><span class="stage-figure-title" data-stage-figure-title></span><div class="compare-pane-head compare-legend" data-stage-legend></div></div>`
+        + `<div class="track-stage-figure" data-stage-figure hidden></div>`
+        // Under a trigger's events, each recording as the trigger takes it: a Figure of its own (screens/triggerLanes.ts),
+        // its readout row just above it (R7, R13) and each event's controls over it.
+        + `<div class="track-stage-lanes-row" data-stage-lanes-figure-head hidden><span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>`
+        + `<div class="track-stage-figure track-stage-lanes-figure" data-stage-lanes-figure hidden></div>`
+        + `</div>`;
+}

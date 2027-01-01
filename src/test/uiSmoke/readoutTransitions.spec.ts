@@ -45,7 +45,7 @@ const rowPart = async (page: Page, lane: string, track = 0): Promise<{ start: nu
 const rowZoomed = async (page: Page, lane: string): Promise<boolean> => { const part = await rowPart(page, lane); return part.end - part.start < 0.999; };
 
 // ── The spectrum overlay on the new path: one Figure (src/webview/figure/), its overlay and Δ lanes ──
-const FIGURE = '[data-stage-figure] canvas[data-figure]';
+const FIGURE = '[data-stage-figure] > canvas[data-figure]';
 type FigureSeen = { waiting: boolean; mark: { lane: string; line: string; index: number; x: number; value: number; px: number; py: number } | null; lanes: Array<{ id: string; frame: { left: number; top: number; width: number; height: number }; part: { x: { start: number; end: number } } | null; lines?: Array<{ points: Array<[number, number] | null> }> }> };
 /** What the overlay's Figure drew and reads now (its inspection, src/webview/figure/figure.ts). */
 const figureSeen = (page: Page): Promise<FigureSeen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => FigureSeen }).__figureInspect());

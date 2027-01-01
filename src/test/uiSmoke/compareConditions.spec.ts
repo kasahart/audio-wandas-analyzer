@@ -89,7 +89,7 @@ async function open(page: Page): Promise<void> {
 }
 
 interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: string; frame: { left: number; top: number; width: number; height: number }; range: { x: [number, number]; y: [number, number] } | null; lines: Array<{ id: string; points: Array<[number, number] | null> }> }> }
-const seen = (page: Page): Promise<Seen> => page.locator('[data-stage-figure] canvas[data-figure]').evaluate(element => (element as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
+const seen = (page: Page): Promise<Seen> => page.locator('[data-stage-figure] > canvas[data-figure]').evaluate(element => (element as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 /** A line's mean level over the middle of the axis, in the axis's unit. */
 async function level(page: Page, line: string): Promise<number> {
     const [lane] = (await seen(page)).lanes, [low, high] = lane.range!.y, { left, top, width, height } = lane.frame;

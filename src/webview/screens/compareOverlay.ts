@@ -100,6 +100,10 @@ export interface OverlayPaint {
     eventPicked?(path: string, id: number, out: boolean): (() => void) | void;
     /** The event's line the pointer reads now (a click would pick it), or none; `moved`: the pointer came onto it now (else it is the same line, shown anew). */
     eventRead?(event: { path: string; id: number; out: boolean } | null, moved: boolean): void;
+    /** One recording's own line is read now (never a median, a mean or the Δ), or none; where on the axis across; and a click on it, which may return how to take it back. */
+    recordingRead?(path: string | null): void;
+    recordingAcross?(x: number | null): void;
+    recordingPicked?(path: string): (() => void) | void;
 }
 
 export interface CompareOverlayDeps {
@@ -334,6 +338,11 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         if (event) return `${paint.name(event.path)} #${event.id + 1}${Number.isFinite(event.time) ? ` @ ${secondsText(event.time)}` : ''}`;
         return path ? paint.name(path) + setWords(counted, line.id) + noteOf(path) : line.id;
     };
+    /** The one recording a line is of; null: a trigger's event, the Δ, a group's median or a condition's mean. */
+    const recordingOf = (line: string): string | null => {
+        const path = eventOfLine.has(line) || line === OVERLAY_LINE.delta ? undefined : pathOfLine.get(line);
+        return path === undefined || recordings.compare.some(item => typeof item !== 'string' && item.line === path) ? null : path;
+    };
     /** What stands beside a line in the plot: whose it is; nothing for the Δ (its headline names it) and for a trigger's events. */
     const besideLine = (line: FigureLineName): string | undefined => {
         if (!paint || recordings.events || line.id === OVERLAY_LINE.delta) return undefined;
@@ -425,12 +434,17 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         made.on('reset', () => deps.wholeZoom?.());
         // A click on an event's line leaves it out or puts it back; the pointer on one says so.
         // (On the line itself: a click in the empty part of the plot leaves nothing out.)
-        made.on('pick', read => { const event = read.near ? eventOfLine.get(read.line) : undefined; return event ? paint?.eventPicked?.(event.path, event.id, event.out) : undefined; });
+        made.on('pick', read => {
+            const event = read.near ? eventOfLine.get(read.line) : undefined, own = read.near ? recordingOf(read.line) : null;
+            return event ? paint?.eventPicked?.(event.path, event.id, event.out) : own !== null ? paint?.recordingPicked?.(own) : undefined;
+        });
+        made.on('across', x => paint?.recordingAcross?.(x));
         made.on('read', read => {
             readLine = read?.near ? read.line : null;
             const event = read?.near ? eventOfLine.get(read.line) : undefined;
             made.canvas.style.cursor = event ? 'pointer' : '';
             paint?.eventRead?.(event ? { path: event.path, id: event.id, out: event.out } : null, true);
+            paint?.recordingRead?.(read?.near ? recordingOf(read.line) : null);
         });
         const Observer = deps.ResizeObserver;
         if (Observer) {

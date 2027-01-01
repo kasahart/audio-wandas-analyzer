@@ -52,7 +52,7 @@ interface Seen {
     waiting: boolean; failure: string | null;
     lanes: Array<{ id: string; frame: { left: number; width: number }; range: { x: [number, number]; y: [number, number] } | null; spans?: Array<{ start: number; end: number; left: number; right: number }>; lines: Array<{ id: string; points: Array<[number, number] | null> }> }>;
 }
-const seen = (page: Page): Promise<Seen> => page.locator('[data-stage-figure] canvas[data-figure]').evaluate(element => (element as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
+const seen = (page: Page): Promise<Seen> => page.locator('[data-stage-figure] > canvas[data-figure]').evaluate(element => (element as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 
 /** The two recordings compared on a sharpness step after the region. */
 async function open(page: Page, files: ScannedFile[], language: 'en' | 'ja' = 'en'): Promise<() => Promise<string[]>> {

@@ -196,3 +196,13 @@ export function spectrogramSpec(own: StageSpec, id: string, entry?: RecipeDocume
     }
     return { key: `spectrogram|${own.key}`, message: { ...own.message, recipe: copy } };
 }
+
+/** The recordings by the scan each is asked with, so that those scanned alike are asked for in one asking; one with no scan is left out. */
+export function scannedAlike(paths: readonly string[], specOf: (path: string) => StageSpec | undefined): Array<{ wanted: StageSpec; paths: string[] }> {
+    const asked = new Map<string, { wanted: StageSpec; paths: string[] }>();
+    for (const path of paths) {
+        const wanted = specOf(path);
+        if (wanted) asked.set(wanted.key, { wanted, paths: [...(asked.get(wanted.key)?.paths ?? []), path] });
+    }
+    return [...asked.values()];
+}

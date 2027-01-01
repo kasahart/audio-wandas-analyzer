@@ -14,7 +14,7 @@ import { createSpectrogramControls } from './tracks/spectrogramControls';
 import { createSpectrumBands } from './tracks/spectrumBands';
 import { createTrackActions } from './tracks/trackActions';
 import { createTrackLookup } from './tracks/trackLookup';
-import { createPressedPlay } from './tracks/pressedPlay';
+import { createLineHeard, createPressedPlay } from './tracks/pressedPlay';
 import { createComparisonView } from './compare/comparisonView';
 import { createHostResults } from './tracks/hostResults';
 import { createTrackLooks } from './tracks/trackLooks';
@@ -788,7 +788,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             frame: createTileFrame({ offsetOf: filePath => tracks.offsetOf(filePath), comparison, band: listenBand, regionOff: () => regionInView.off(),
                 clip: ask => bandAudio.clip(ask), paint: (...given) => pictureTouch.gestures.paint(...given), redraw: scheduleRender }),
             hint: on => { if (on) hintFooter.show(pictureTouch.tileHint()); else hintFooter.clearIfShowing(pictureTouch.tileHint()); },
-            playingChanged: () => { sounds.syncFile(); entryScreen.under.soundMoved(); }, soundMoved: () => { sounds.showTime(); entryScreen.under.soundMoved(); }, besideEnded: key => entryScreen.under.soundEnded(key),
+            playingChanged: () => { sounds.syncFile(); entryScreen.under.soundMoved(); }, soundMoved: () => { sounds.showTime(); entryScreen.under.soundMoved(); stageMode?.soundMoved(); }, besideEnded: key => entryScreen.under.soundEnded(key),
             openChanged: () => { arrangementSeen(); bottom.controls?.sync(); }, thumbsMost: LARGE_BASE, thumbsAudio: LARGE_BASE_S,
             after: (run, ms) => { const timer = window.setTimeout(run, ms); return () => window.clearTimeout(timer); },
             ...(browserHost ? {} : { timers: { setTimeout: (run: () => void, ms: number) => window.setTimeout(run, ms), clearTimeout: (id: number) => window.clearTimeout(id) } }) })
@@ -928,7 +928,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         inFront: () => !entryScreen.isOpen(),
         back: compareView.back,
         regionReached: regionInView.reached,
-        play: pressedPlay.line,
+        play: pressedPlay.line, heard: createLineHeard({ isTrack: file => { const own = tracks.ofFile(file); return !!own && !own.runtime.hidden; }, touchPlays: () => layout.touchPlays, gestures: pictureTouch.gestures, rowOf: path => entryScreen.tileRows().tiles.find(tile => tile.filePath === fileOfKey(path)), panel: () => tilePanel }),
         playing: sounds.playingFile,
         stopSound: bottomBar.stopWhatSounds,
         gestures: { ...pictureTouch.gestures, marked: findings.marked }, pictureHint: pictureTouch.pictureHint,

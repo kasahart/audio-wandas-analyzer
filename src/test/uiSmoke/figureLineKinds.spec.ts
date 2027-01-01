@@ -148,7 +148,7 @@ interface Seen {
     lanes: Array<{ id: string; frame: { left: number; top: number; width: number; height: number }; range: { x: [number, number]; y: [number, number] } | null; axisNames: { x: string; y: string }; order: string[]; lines: Array<{ id: string; colour: string; points: Array<Point | null> }> }>;
     mark: { lane: string; line: string; index: number; x: number; value: number; px: number; py: number } | null;
 }
-const FIGURE = '[data-stage-figure] canvas[data-figure]';
+const FIGURE = '[data-stage-figure] > canvas[data-figure]';
 const seen = (page: Page): Promise<Seen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 
 /** The base recording in slot 0, the compared one in slot 1, the comparison opened on the chain's last step, drawn. */

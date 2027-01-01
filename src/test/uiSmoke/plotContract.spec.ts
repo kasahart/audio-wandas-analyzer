@@ -70,7 +70,7 @@ async function openComparison(page: Page, files: ScannedFile[]): Promise<void> {
 
 // ── The spectrum overlay and its Δ lane on the new path: one Figure (src/webview/figure/, figure-design.md 第 4 節) ──
 
-const FIGURE = '[data-stage-figure] canvas[data-figure]';
+const FIGURE = '[data-stage-figure] > canvas[data-figure]';
 type Part = { start: number; end: number };
 type FigureSeen = {
     waiting: boolean; readout: string; box: unknown;

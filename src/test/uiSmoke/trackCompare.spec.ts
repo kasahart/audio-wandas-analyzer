@@ -15,7 +15,7 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 const stageScans = async (page: Page): Promise<Posted[]> => (await posted(page)).filter(message => message.type === 'compare-scan' && message.requestId.startsWith('track-stage'));
 const spectrum = { frame: 'SpectralFrame', kind: 'line', x: 'frequency', xScale: 'log', quantity: 'level', xs: [100, 1000, 5000], values: [-40, -30, -50] };
 /** The spectrum overlay and its Δ lane: one Figure on the new path (screens/compareOverlay.ts), in place of the old canvases. */
-const FIGURE = '[data-stage-figure] canvas[data-figure]';
+const FIGURE = '[data-stage-figure] > canvas[data-figure]';
 /** What the overlay's Figure drew and reads now (its inspection, src/webview/figure/figure.ts). */
 const figureSeen = (page: Page): Promise<{ mark: unknown; box: unknown }> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { mark: unknown; box: unknown } }).__figureInspect());
 
@@ -732,7 +732,7 @@ test('a zoom on the comparison keeps the base\'s heading and the plot where they
     // Every change of the heading or of the plot's place from here on, as it happens (not only where the test looks).
     await page.evaluate(() => {
         const head = document.querySelector('[data-stage-legend]') as HTMLElement;
-        const canvas = document.querySelector('[data-stage-figure] canvas[data-figure]') as HTMLCanvasElement;
+        const canvas = document.querySelector('[data-stage-figure] > canvas[data-figure]') as HTMLCanvasElement;
         const seen = (): string => { const rect = canvas.getBoundingClientRect(); return `${head.innerText.replace(/\s+/g, ' ')} | ${Math.round(rect.top)} ${Math.round(rect.height)}`; };
         const log = [seen()];
         const look = (): void => { const now = seen(); if (now !== log[log.length - 1]) log.push(now); };
@@ -1349,7 +1349,7 @@ test('the first opening shows the chain\'s end; on the input a base group draws 
     await expect(baseEntry.locator('[data-action="stage-base-info"]')).toHaveAttribute('aria-label', STR.stageBaseEach);
     // A waveform answers the pointer as a spectrum's line does: the cursor at its point, its name, time and amplitude in its colour.
     // (The sound itself is overlaid by the Figure: its mark is the Figure's.)
-    const figure = page.locator('[data-stage-figure] canvas[data-figure]');
+    const figure = page.locator('[data-stage-figure] > canvas[data-figure]');
     const overlay = (await figure.boundingBox())!;
     await page.mouse.move(overlay.x + 52 + (overlay.width - 56) * 0.75, overlay.y + overlay.height * 0.3);
     await expect.poll(() => figure.evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { mark: unknown } }).__figureInspect().mark !== null)).toBe(true);
