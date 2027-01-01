@@ -39,9 +39,13 @@ def _ask(command: str, **payload: Any) -> dict[str, Any]:
 _drawn = iter(range(1_000_000))
 
 
-def _draw(kind: str, key: str, others: list[str], view: dict[str, Any] | None = None) -> dict[str, Any]:
+def _draw(
+    kind: str, key: str, others: list[str], view: dict[str, Any] | None = None, *, own: bool = True
+) -> dict[str, Any]:
     figure = f"linked-{next(_drawn)}"
     lane = {"id": "lane", "kind": kind, "lines": [{"id": "line", "of": {"key": key}}], "scaleWith": others}
+    if not own:
+        lane["scaleOwn"] = False
     try:
         picture = _ask(
             "figure-draw",
@@ -100,6 +104,22 @@ def test_linked_spectrograms_share_one_colour_range_of_at_most_100_db_under_the_
     assert _draw("image", quiet, [])["range"]["colour"] == [-110.0, -20.0]
     assert _draw("image", quiet, [loud])["range"]["colour"] == [-100.0, 0.0]
     assert _draw("image", loud, [quiet])["range"]["colour"] == [-100.0, 0.0]
+
+
+def test_rows_that_name_every_recordings_extent_and_not_their_own_levels_have_one_colour_range() -> None:
+    # The lower end is of the recordings' middle ordinary level: a row that counts itself twice has another one (#1540).
+    keys, extents = [], []
+    for index, (ordinary, loud) in enumerate([(-70.0, -25.0), (-68.0, -20.0), (-50.0, -18.0)]):
+        key, extent = f"counted-once-{index}", f"counted-once-{index}-extent"
+        _image(key, -110.0, loud)
+        spread = (ordinary, loud - 2.0, loud)
+        assert keep_track_image_extent(extent, (-110.0, loud), FS, spread=spread)
+        keys.append(key)
+        extents.append(extent)
+    ranges = [_draw("image", key, extents, own=False)["range"]["colour"] for key in keys]
+    assert ranges[0] == ranges[1] == ranges[2], (
+        "Rule: linked, every row has one colour range (docs/display-rules/R09.md). Fix: figures/service.py `linked`"
+    )
 
 
 def test_a_row_of_another_unit_or_reference_keeps_its_own_scales_when_linked() -> None:
