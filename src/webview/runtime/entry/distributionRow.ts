@@ -138,6 +138,8 @@ export function createDistributionRow(deps: DistributionRowDeps): DistributionRo
     let isShown = false;
     /** The pointer holds the row, or goes along the distribution: it is not let go yet. */
     let held = false;
+    /** Where the row stood as a drag across the distribution began: a drag given up goes back there. */
+    let begun: string | null = null;
     /** Which way under way is the last one (a frame of one before it moves nothing). */
     let way = 0;
     let rest: number | undefined;
@@ -384,9 +386,11 @@ export function createDistributionRow(deps: DistributionRowDeps): DistributionRo
             const was = items()[goal]?.key;
             const to = row !== undefined ? indexOf(row) : null, lane = to?.group ?? groups.findIndex(one => one.name === name);
             const index = to?.index ?? (value === null || lane < 0 ? -1 : nearestLeaf(groups[lane].items, value));
+            if (!done && !held) begun = was ?? null;
             held = !done;
             if (index >= 0) { enter(lane, index); glide(index, done ? choose() : undefined); }
-            else if (done && value === null) glide(goal);
+            else if (done && value === null && !(begun !== null && api.toRow(begun, false))) glide(goal);
+            if (done) begun = null;
             return () => { if (was !== undefined) api.toRow(was, false); };
         },
         toRow(key, tells = true) {

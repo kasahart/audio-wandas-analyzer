@@ -71,6 +71,17 @@ test('with 70 recordings in view a press or a drag on the distribution, the keys
     await expect.poll(async () => { const now = await row(page); return [now.middle, now.sounds]; }).toEqual(['fan_20.wav', '']);
     await page.mouse.up();
     await standsAt(page, 'fan_20.wav');
+    // A drag given up with Esc goes back to the one it began at, which the table has still chosen.
+    await rest(page);
+    await page.mouse.move(to.x, to.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x, at.y, { steps: 6 });
+    await expect.poll(async () => (await row(page)).middle).toBe('fan_40.wav');
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => (await row(page)).middle, { message: `${RULE} A drag given up leaves the recording chosen. ${FIX} toValue` }).toBe('fan_20.wav');
+    await page.mouse.up();
+    await rest(page);
+    expect((await row(page)).middle).toBe('fan_20.wav');
 
     // The distribution stays drawn while the one with the next recording in its role is on its way.
     await rest(page);
