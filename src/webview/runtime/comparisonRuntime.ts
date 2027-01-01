@@ -979,7 +979,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function rebuildResultsPane() {
         const stacked = document.getElementById('stacked-wrap');
         if (stacked) {
-            stacked.innerHTML = rowsBox.html();
+            rowsBox.rebuild(stacked);
         }
         updateVisibility();
         rowsBox.syncOffsets();

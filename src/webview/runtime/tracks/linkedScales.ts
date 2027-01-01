@@ -57,7 +57,7 @@ export function createLinkedScales(deps: {
         },
         linked: () => (on
             ? displayed().filter(record => record.result.durationSeconds > 0)
-                .map(record => ({ id: record.id, index: record.protocolIndex, filePath: record.result.filePath, sourceVersion: record.result.sourceVersion }))
+                .map(record => ({ id: record.id, index: record.protocolIndex, filePath: record.result.filePath, sourceVersion: record.result.sourceVersion, analysed: record.analysed }))
             : null),
         peakFor(channel) {
             const linked = on ? peaks().get(amplitudeUnitKey(channel)) : undefined;

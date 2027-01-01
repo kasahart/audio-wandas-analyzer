@@ -88,13 +88,26 @@ test('TrackStore clears analysis caches without moving runtime state to another 
     const [aId, bId] = store.activeIds();
     store.require(aId).runtime.hidden = true;
     store.require(bId).cursorAnswers.set({ settingsSignature: 's', cursorNorm: 0.5, channels: [], windowStartNorm: 0.4, windowEndNorm: 0.6, window: 'hann' });
-    store.reconcile([result('/b.wav'), result('/a.wav')], (next) => next);
+    store.reconcile([{ ...result('/b.wav'), analysisRevision: 1 }, result('/a.wav')], (next) => next);
 
     assert.equal(store.protocolIndexForId(bId), 0);
     assert.equal(store.protocolIndexForId(aId), 1);
     assert.equal(store.require(aId).runtime.hidden, true);
     assert.equal(store.require(bId).runtime.hidden, false);
     assert.equal(store.require(bId).cursorAnswers.get(), null);
+});
+
+test('TrackStore keeps the answers of a track whose result is sent again as it was when another joins or leaves; a file written since is analysed anew', () => {
+    const store = new TrackStore([result('/a.wav'), result('/b.wav')], runtime);
+    const [, bId] = store.activeIds(), b = store.require(bId), analysed = b.analysed;
+    const answers = { settingsSignature: 's', cursorNorm: 0.5, channels: [], windowStartNorm: 0.4, windowEndNorm: 0.6, window: 'hann' };
+    b.cursorAnswers.set(answers);
+    store.applyAnalysisUpdate([result('/b.wav'), result('/c.wav')]);
+    assert.equal(store.protocolIndexForId(bId), 0);
+    assert.deepEqual([b.cursorAnswers.get(), b.analysed], [answers, analysed]);
+    b.sourceChanged = true;
+    store.applyAnalysisUpdate([result('/b.wav'), result('/c.wav')]);
+    assert.deepEqual([b.cursorAnswers.get(), b.analysed, b.sourceChanged], [null, analysed + 1, false]);
 });
 
 test('TrackStore keeps locally removed paths tombstoned across full result updates', () => {

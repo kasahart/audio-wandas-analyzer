@@ -21,6 +21,7 @@ import { answerCursorRequests, answerFigures, cursorAnswers, cursorKey, drawnSpe
 import { axisInk, useLightLevelColors } from '../webview/shell/levelColours';
 import { FLAG_COLOR, LIGHT_FLAG_COLOR, OWN_COLORS } from '../shared/gui/roleColors';
 import { csvRecords } from '../shared/utils/csv';
+import { getStrings } from '../shared/i18n/strings';
 
 /** テスト用の最小 AnalysisResult JSON */
 const DUMMY_APP_STATE = JSON.stringify({
@@ -1312,7 +1313,8 @@ test('a cursor action keeps the last picture while the new cursor\'s answers are
     await nextAnimationFrame(env.dom);
     assert.equal(cursorRequests(env).at(-1).bandsPerOctave, 3, 'the band setting asks again');
     assert.equal(env.dom.window.document.querySelectorAll('#spectrum-overlay-plot canvas').length, 0, 'the Figure of the other setting is taken away');
-    assert.equal(env.dom.window.document.getElementById('spectrum-overlay-empty')?.hidden, false, 'and the panel says there is no data yet');
+    assert.equal(env.dom.window.document.getElementById('spectrum-overlay-empty')?.hidden, false, 'and the panel says what it waits for');
+    assert.equal(env.dom.window.document.getElementById('spectrum-overlay-empty')?.textContent, getStrings('en').spectrumLoading);
     env.dom.window.close();
 });
 

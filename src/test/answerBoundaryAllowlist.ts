@@ -134,6 +134,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/common/nameTail.ts#begun': notAnswer('how many characters the listed names with the same tail begin with alike: names, no answer; made anew with the list'),
     'src/webview/runtime/common/bottomControls.ts#drawnWith': notAnswer('per name element of the bar, the markup it was drawn with: names, no answer; it goes with the element'),
     'src/webview/runtime/common/nameParts.ts#names': notAnswer('the names shown together (the tracks, the roles), which each is told apart from: names, no answer; made anew when they change'),
+    'src/webview/runtime/tracks/trackRowsBox.ts#builtOf': notAnswer('which analysis of its track each row was built of: a count, for which plots stay when the rows are made again'),
     'src/webview/runtime/tracks/trackRowsBox.ts#nameDrawnFor': notAnswer('per header name element, the name and the names it was drawn against: a key, not an answer; it goes with the element'),
     'src/webview/runtime/recording/pageRecording.ts#kept': notAnswer('the recording input chosen last in this panel, for the next take'),
     'src/extension/panelController.ts#recordings': notAnswer('each panel\'s recording host, so a take still open is dropped when its panel closes'),

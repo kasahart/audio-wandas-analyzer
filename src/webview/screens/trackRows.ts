@@ -34,6 +34,8 @@ export interface TrackRowsTrack {
     index: number;
     filePath: string;
     sourceVersion: string | undefined;
+    /** Which of the recording's analyses this is: the same while the host sends its result again as it was, whatever else joins or leaves the list. Left out: the list's (`analysisId`). */
+    analysed?: number;
     channels: number;
     colour: string;
     /** What the readout calls a channel, and its canvas's accessible name (the file, the channel, what the canvas shows). */
@@ -94,7 +96,7 @@ export interface TrackRowsRequest {
 }
 
 /** A recording whose rows share their scales with the others' (Link scales), on screen or not. */
-export type TrackRowsLinkedTrack = Pick<TrackRowsTrack, 'id' | 'index' | 'filePath' | 'sourceVersion'>;
+export type TrackRowsLinkedTrack = Pick<TrackRowsTrack, 'id' | 'index' | 'filePath' | 'sourceVersion' | 'analysed'>;
 
 /** The host's answer to one: the kept answers' keys, or why there are none. */
 export type TrackRowsMessage =
@@ -201,7 +203,7 @@ export interface TrackRows {
     held(trackId: string): { whole: TrackRowsReply | null; zoom: TrackRowsReply | null; pending: number } | null;
 }
 
-interface Asking { requestId: string; of: string; window: { startNorm: number; endNorm: number } | null }
+interface Asking { requestId: string; analysisId: string; of: string; window: { startNorm: number; endNorm: number } | null }
 interface Held {
     /** What the whole file's answers were asked under. */
     of: string;
@@ -231,7 +233,7 @@ interface Scale {
     samples: boolean;
     levels: boolean;
     /** The asking for them on its way. */
-    asking: { requestId: string; levels: boolean } | null;
+    asking: { requestId: string; analysisId: string; levels: boolean } | null;
 }
 
 /**
@@ -265,11 +267,12 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
         return shownAt.get(track.id) === `${track.window[0]} ${track.window[1]}`;
     };
 
-    const scaleOfNow = (track: TrackRowsLinkedTrack): string => JSON.stringify([deps.analysisId(), deps.settingsSignature(), track.filePath, track.sourceVersion ?? null]);
+    const scaleOfNow = (track: TrackRowsLinkedTrack): string => JSON.stringify([track.analysed ?? deps.analysisId(), deps.settingsSignature(), track.filePath, track.sourceVersion ?? null]);
     const scaleFor = (track: TrackRowsLinkedTrack): Scale => {
         const of = scaleOfNow(track);
         let scale = scales.get(track.id);
         if (!scale || scale.of !== of) { scale = { of, channels: new Map(), samples: false, levels: false, asking: null }; scales.set(track.id, scale); }
+        if (scale.asking && scale.asking.analysisId !== deps.analysisId()) scale.asking = null;
         return scale;
     };
     /** An answer names a recording's extents (its own answers' reply does, as an asking for the extents alone). */
@@ -288,7 +291,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
     const scaleSubject = (trackId: string): string => `${trackId}\u0000scale`;
 
     const ofNow = (track: TrackRowsTrack): string =>
-        JSON.stringify([deps.analysisId(), deps.settingsSignature(), track.filePath, track.sourceVersion ?? null, deps.heights().spec > 0]);
+        JSON.stringify([track.analysed ?? deps.analysisId(), deps.settingsSignature(), track.filePath, track.sourceVersion ?? null, deps.heights().spec > 0]);
     const plotWidth = (track: TrackRowsTrack): number => {
         const host = deps.host(track, 0);
         return Math.max(1, (host?.clientWidth || 800) - deps.axisWidth);
@@ -305,7 +308,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
         return requestId;
     };
     const ask = (track: TrackRowsTrack, state: Held, window: { startNorm: number; endNorm: number } | null): void => {
-        state.asking.push({ requestId: send(track, deps.heights().spec > 0, window), of: state.of, window });
+        state.asking.push({ requestId: send(track, deps.heights().spec > 0, window), analysisId: deps.analysisId(), of: state.of, window });
     };
     /** What a recording's rows need that is neither kept nor on its way: asked. */
     const need = (track: TrackRowsTrack, drawn = false): Held => {
@@ -316,6 +319,8 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
             state = { of, scaleOf: scaleOfNow(track), levels: deps.heights().spec > 0, whole: null, zoom: null, asking: [], failed: null, again: 0, crowd: null };
             held.set(track.id, state);
         }
+        // An answer names its recording by its place in the host's list: one asked under the list before is not taken, and is asked again.
+        state.asking = state.asking.filter(asking => asking.analysisId === deps.analysisId());
         // No room beside the others then, and one of them is shown no more: there may be room now, so it is asked again.
         if (state.crowd?.some(id => id !== track.id && !shown.some(item => item.id === id))) { state.whole = null; state.crowd = null; }
         const wholeOnWay = state.asking.some(asking => asking.of === of && !asking.window);
@@ -420,7 +425,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
             const ownOnWay = own !== undefined && own.scaleOf === scale.of && own.asking.some(asking => asking.of === own.of && !asking.window);
             const lacks = !scale.samples || (levels && !scale.levels);
             if (lacks && !scale.asking && !ownOnWay && onWay < SCALE_ASKINGS && !deps.failures.holds(scaleSubject(track.id), scale.of)) {
-                scale.asking = { requestId: send(track, levels, { extents: true }), levels };
+                scale.asking = { requestId: send(track, levels, { extents: true }), analysisId: deps.analysisId(), levels };
                 onWay += 1;
             }
             for (const index of [...scale.channels.keys()].sort((a, b) => a - b)) {

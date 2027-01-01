@@ -392,3 +392,19 @@ test('settings whose STFT does not fit in the memory: the waveform is drawn, the
     rows.show([TRACK]);
     assert.equal(posted.length, before + 1, 'there may be room now');
 });
+
+test('another list of recordings forgets no answer of one whose analysis is the same: only what was on its way is asked again', () => {
+    let list = 'a1';
+    const { rows, posted, drawn } = rowsOn({ analysisId: () => list });
+    const kept = { ...TRACK, analysed: 1 }, late = { ...TRACK, id: 't2', index: 1, filePath: '/b.wav', analysed: 1 };
+    rows.show([kept, late]);
+    rows.handle({ type: 'track-answers-result', requestId: posted[0].requestId, ...reply('img') });
+    assert.equal(drawn().length, 2);
+    list = 'a2';
+    rows.show([{ ...kept, index: 1 }, { ...late, index: 0 }]);
+    assert.deepEqual(posted.slice(2).map(({ filePath, trackIndex, analysisId }) => [filePath, trackIndex, analysisId]), [['/b.wav', 0, 'a2']]);
+    assert.equal(drawn().length, 0, 'the same picture is not asked again');
+    assert.equal(rows.handle({ type: 'track-answers-result', requestId: posted[1].requestId, ...reply('old') }), false, 'an answer asked under the list before is not taken');
+    rows.show([{ ...kept, analysed: 2 }]);
+    assert.equal(posted.at(-1)?.filePath, '/a.wav', 'analysed anew, it is asked again');
+});

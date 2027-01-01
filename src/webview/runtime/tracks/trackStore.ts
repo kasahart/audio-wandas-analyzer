@@ -29,11 +29,23 @@ export interface TrackRecord {
      * so the rows ask nothing more and say so until the track is analysed again (cleared with the analysis state).
      */
     sourceChanged: boolean;
+    /** Counts the analyses this track has had: the host's list sent again with the same result for it is the same analysis, whose answers and pictures stay. */
+    readonly analysed: number;
 }
 
 /** A record with the slot its analysis is kept in: only the store writes it. */
 interface KeptRecord extends TrackRecord {
     readonly analysis: AnswerSlot<ComparisonTrackState>;
+    analysed: number;
+}
+
+/** Whether the host sent a recording's result again as it was (another recording was added or taken off). */
+function sameAnalysis(before: ComparisonTrackState, next: ComparisonTrackState): boolean {
+    const keys = new Set([...Object.keys(before), ...Object.keys(next)] as Array<keyof ComparisonTrackState>);
+    // (Neither the page's own name for the track nor where its sound is fetched from is of the analysis.)
+    keys.delete('trackId');
+    keys.delete('audioSource');
+    return [...keys].every(key => JSON.stringify(before[key]) === JSON.stringify(next[key]));
 }
 
 export interface ReconcileResult {
@@ -221,10 +233,14 @@ export class TrackStore {
             const candidates = candidatesByPath.get(nextResult.filePath);
             const existing = candidates?.shift();
             if (existing) {
-                existing.analysis.set({ ...mergeResult(nextResult, existing.result), trackId: existing.id });
+                const merged = mergeResult(nextResult, existing.result);
+                // (A file written since is analysed anew, also where its result reads alike.)
+                const same = !existing.sourceChanged && sameAnalysis(existing.result, merged);
+                existing.analysis.set({ ...merged, trackId: existing.id });
                 existing.protocolIndex = protocolIndex;
                 existing.active = true;
-                this.clearAnalysisState(existing);
+                // What is on its way was asked under the list before; what has come is of this analysis still.
+                if (same) existing.requests.clear(); else { existing.analysed += 1; this.clearAnalysisState(existing); }
                 retained.add(existing.id);
                 nextProtocolOrder.push(existing.id);
                 return;
@@ -289,6 +305,7 @@ export class TrackStore {
             cursorAnswers: createAnswerSlot<CursorAnswers>(),
             heldAnswers: createAnswerSlot<CursorAnswers>(),
             sourceChanged: false,
+            analysed: 1,
         };
         result.trackId = id;
         this.records.set(id, record);
