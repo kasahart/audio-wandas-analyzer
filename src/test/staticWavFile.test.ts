@@ -93,22 +93,25 @@ const message: ExportWavLoopMessage = {
 };
 async function page(files: string[], picker: unknown, picked = disk()) {
     const asked: unknown[] = [], ended: string[] = [], said: string[] = [], offered: string[] = [], on = { current: true, selected: new Set(files) };
-    let clearAt = Infinity;
+    let clearAt = Infinity, held = 0;
     const source = wav(20000, 3), at = new Map<string, number>();
     const window = { showSaveFilePicker: picker ?? (async (options: { suggestedName: string }) => { offered.push(options.suggestedName); return picked.file; }) } as unknown as Window;
     const plan = await wavFileExport(message, files.map(filePath => ({ filePath, fileName: filePath.slice(1), sampleRate: 1000, durationSeconds: 1 })), {
         window, strings: { browserExported: 'done', browserExportWriting: '{name} {percent}', browserExportTooLarge: 'too large' },
+        hold: () => { held++; return () => { held--; }; },
         isCurrent: () => on.current, isSelected: path => on.selected.has(path), announce: text => { said.push(text); },
         part: async (owner, region) => { asked.push(region ?? owner); if (asked.length === clearAt) on.current = false; const index = at.get(owner) ?? 0; at.set(owner, index + 1); return source.parts[index]; },
         end: owner => { ended.push(owner); },
     });
-    return { plan, asked, ended, said, offered, picked, source, clearAfter: (parts: number): void => { clearAt = parts; } };
+    return { plan, asked, ended, said, offered, picked, source, held: () => held, clearAfter: (parts: number): void => { clearAt = parts; } };
 }
 
 test('the file is asked for by the region it gets, and written part after part with its progress', async () => {
     const one = await page(['/a.wav'], undefined);
     await exportWavRegions(message, one.plan!.sources, one.plan!.sink);
+    assert.equal(one.held(), 1);
     await one.plan!.complete!();
+    assert.equal(one.held(), 0);
     assert.deepEqual(one.offered, ['a_loop_0.100-0.600s.wav']);
     assert.deepEqual(one.asked[0], { cmd: 'export-wav-loop', filePath: '/a.wav', startNorm: 0.1, endNorm: 0.6 });
     assert.equal(one.asked.length, one.source.parts.length);
@@ -135,5 +138,6 @@ test('a list cleared while a region is written ends the writing, and Python lets
     await cleared.plan!.abandon!();
     assert.equal(cleared.asked.length, 2, `Rule: nothing more is read after a Clear. ${FIX} parts`);
     assert.equal(cleared.ended.length, 1);
+    assert.equal(cleared.held(), 0);
     assert.equal(cleared.picked.state.content, undefined);
 });

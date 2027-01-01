@@ -104,6 +104,8 @@ module.exports = async function auditTrend({ browser, origin, root }) {
         await page.waitForFunction(() => /[1-5] \/ 6/.test(document.querySelector('[data-trend-state]').textContent), undefined, { timeout: 180000 });
         await page.locator('[data-action="trend-stop"]').click();
         await page.locator('[data-action="trend-update"]').waitFor({ timeout: 5000 });
+        // (The browser says so a moment after the page ended it: a Worker in the middle of Python's work is not gone at once.)
+        for (const since = Date.now(); page.workers().length > 1 && Date.now() - since < 10000;) await page.waitForTimeout(50);
         assert.equal(page.workers().length, 1, 'Rule: the Worker that reads the recordings ends with the update. Fix: staticSummary.ts finish');
         const stoppedWith = (await kept()).length;
         assert.ok(stoppedWith >= 1 && stoppedWith < NAMES.length, `${stoppedWith} recordings kept when stopped (${await state.innerText()})`);

@@ -45,6 +45,8 @@ export interface WorkerConnection {
     reset(reason: Error): void;
     /** Drops every source: an idle Worker only releases them, so Pyodide boots once per page. */
     clear(): void;
+    /** Keeps the Worker in use from being replaced for its memory while it holds what several requests share (an export's parts), until the returned function is called. */
+    hold(): () => void;
     /** True while `requestId` waits for a reply, or while sources are being loaded again. */
     isWaiting(requestId: string): boolean;
     readonly running: boolean;
@@ -62,7 +64,7 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
     const { Worker, sources, sourceGeneration } = deps;
     let worker: Worker | undefined;
     let recovery: Promise<void> | undefined;
-    let bootFailed = false;
+    let bootFailed = false, holds = 0;
     const pending = new PendingBackendRequests<unknown, WorkerCommand>('browser-');
     /** The Worker being made ready to take over, and the wait before it is. */
     let fresh: Worker | undefined, renewal: ReturnType<typeof setTimeout> | undefined;
@@ -127,6 +129,13 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
         attachWorker(activeWorker);
         return activeWorker;
     }
+    function renewWhenIdle(activeWorker: Worker): void {
+        renewal = setTimeout(() => {
+            renewal = undefined;
+            if (pending.size || recovery || worker !== activeWorker) return;
+            if (holds) renewWhenIdle(activeWorker); else void renew();
+        }, RENEW_IDLE_MS);
+    }
     /** Routes a Worker's replies to the pending requests while it is the current one. */
     function attachWorker(activeWorker: Worker): void {
         activeWorker.onmessage = (event: MessageEvent<unknown>): void => {
@@ -141,8 +150,8 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
             }
             if (message.kind === 'memory') {
                 clearTimeout(renewal);
-                renewal = message.heapBytes - message.usedBytes < RENEW_UNUSED_BYTES ? undefined
-                    : setTimeout(() => { renewal = undefined; if (!pending.size && !recovery && worker === activeWorker) void renew(); }, RENEW_IDLE_MS);
+                renewal = undefined;
+                if (message.heapBytes - message.usedBytes >= RENEW_UNUSED_BYTES) renewWhenIdle(activeWorker);
                 return;
             }
             // A Worker reply is `{requestId, result}` or `{requestId, error}`; `result` holds no envelope keys.
@@ -222,6 +231,11 @@ export function createWorkerConnection<S extends WorkerSource>(deps: WorkerConne
         load: (sourceId, file, passing) => request({ cmd: 'load', sourceId, file, ...(passing ? { passing } : {}) }),
         reset,
         clear,
+        hold(): () => void {
+            keepWorker(); holds++;
+            let held = true;
+            return () => { if (held) holds--; held = false; };
+        },
         isWaiting: requestId => pending.has(requestId) || recovery !== undefined,
         get running() { return worker !== undefined; },
         get recovering() { return recovery !== undefined; },

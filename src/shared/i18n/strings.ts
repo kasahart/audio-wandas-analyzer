@@ -97,6 +97,8 @@ export interface UiStrings {
     browserExportTooLarge: string;
     /** Said where the export is offered, in a browser that cannot write to a file the user picks. */
     browserExportLimit: string;
+    /** Where the browser could write to a file, but this page may not ask for one. */
+    browserExportDownload: string;
     browserFolderOpened: string;
     browserDropNoWav: string;
     browserUnavailable: string;
@@ -1752,6 +1754,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExportWriting: 'Writing {name}: {percent}%',
         browserExportTooLarge: 'The regions are larger together than a ZIP file can hold (4 GiB). Export fewer tracks at a time.',
         browserExportLimit: 'Up to {mib} MiB in this browser; Chrome and Edge on a computer write longer regions.',
+        browserExportDownload: 'No file to write to can be picked here: downloading the regions instead, up to {mib} MiB in total.',
         browserFolderOpened: 'Opened a folder with {count} audio or CSV files. Press a recording in the list to compare it; ＋ adds one more.',
         browserDropNoWav: 'Drop audio or CSV files to add them as tracks; use Open Folder for folders.',
         calibrationNotApplied: 'The calibration could not be applied to the track: {error}',
@@ -3216,6 +3219,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExportWriting: '{name} に書き出し中: {percent}%',
         browserExportTooLarge: '区間の合計が ZIP ファイルの上限（4 GiB）を超えます。トラックを減らして書き出してください。',
         browserExportLimit: 'このブラウザーでは合計 {mib} MiB まで。パソコンの Chrome・Edge なら、より長い区間も書き出せます。',
+        browserExportDownload: 'ここでは書き込み先のファイルを選べないため、ダウンロードします（合計 {mib} MiB まで）。',
         browserFolderOpened: '音声か CSV のファイルを{count}件含むフォルダを開きました。一覧の録音を押すと比較相手になり、＋ で足せます。',
         browserDropNoWav: 'ドロップできるのは音声ファイルとCSVです。フォルダは「フォルダを開く」から開いてください。',
         calibrationNotApplied: '校正をトラックに適用できませんでした：{error}',

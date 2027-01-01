@@ -89,8 +89,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     const browserWindow = window as unknown as ComparisonWindow;
     const shared = getStrings(window.navigator?.language ?? 'en');
     // Where no file can be written to, an export is a download made in memory: the button says how large it may be.
+    const exportMib = Math.floor((deps.limits ?? BROWSER_LIMITS).maxExportBytes / 1024 ** 2);
     const strings = writesToFiles(window) ? shared : {
-        ...shared, btnExportWavTitle: `${shared.btnExportWavTitle} ${fillTemplate(shared.browserExportLimit, { mib: Math.floor((deps.limits ?? BROWSER_LIMITS).maxExportBytes / 1024 ** 2) })}`,
+        ...shared, btnExportWavTitle: `${shared.btnExportWavTitle} ${fillTemplate(shared.browserExportLimit, { mib: exportMib })}`,
     };
     /** A Worker's or the browser's own error text inside a sentence in the UI's language. */
     const failedWith = (sentence: string, error: unknown): string => sentence.replace('{error}', () => userErrorText(error, strings));
@@ -514,11 +515,13 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             });
             const toFile = recordings.length === selected.length ? await wavFileExport(message, recordings, {
                 window, strings, isSelected, announce,
-                isCurrent: () => scope.isCurrent(),
+                isCurrent: () => scope.isCurrent(), hold: () => audioWorker.hold(),
                 part: (owner, region) => audioWorker.request({ cmd: 'export-part', owner, region }),
                 end: owner => { if (audioWorker.running) audioWorker.request({ cmd: 'export-end', owner }).catch(() => undefined); },
             }) : undefined;
             if (toFile !== undefined) return toFile ?? undefined;
+            // Where the button did not say the limit (a page in another site's frame may not ask for a file), it is said now.
+            if (writesToFiles(window)) announce(fillTemplate(strings.browserExportDownload, { mib: exportMib }));
             const regions = downloads.wavRegions({ maxEntries: limit.maxSources, maxBytes: limit.maxExportBytes });
             return {
                 sources: selected.map(source => ({ filePath: source.path, fileName: source.name })),

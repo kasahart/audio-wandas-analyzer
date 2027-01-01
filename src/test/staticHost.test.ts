@@ -773,6 +773,11 @@ test('a WAV export goes to the file picked, and one that fails leaves none (#147
     assert.deepEqual(done, ['write', 'abort', 'remove'], 'Rule: a failed export leaves no file. Fix: comparisonSessionController.ts exportWav, staticWavFile.ts abandon');
     assert.match(app.status, /the file changed/);
     assert.equal(worker.commands.at(-1)!.cmd, 'export-end');
+    (app.browser as unknown as Record<string, unknown>).showSaveFilePicker = async () => { throw Object.assign(new Error('sub frame'), { name: 'SecurityError' }); };
+    app.host.postMessage({ type: 'export-wav-loop', filePaths: [app.sourcePath], startNorm: 0.2, endNorm: 0.5 });
+    await flush();
+    assert.match(app.status, /downloading the regions instead, up to 32 MiB/);
+    assert.equal(worker.commands.at(-1)!.cmd, 'export-wav-loop');
 });
 
 test('Open Folder walks the File System Access picker and ignores a cancelled pick', async () => {

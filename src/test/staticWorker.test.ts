@@ -224,6 +224,22 @@ test('anything asked meanwhile, a file that cannot be read again and a failed bo
     FakeWorker.answer = defaultAnswer;
 });
 
+test('a Worker held for an export is kept however long nothing is asked, and replaced after it', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    FakeWorker.answer = defaultAnswer;
+    const { audio } = connection([source('a.wav')]);
+    audio.start();
+    const release = audio.hold(), memory = { heapBytes: RENEW_UNUSED_BYTES + 300, usedBytes: 300 };
+    FakeWorker.all[0].send({ ready: true });
+    await audio.request(live);
+    FakeWorker.all[0].send({ memory });
+    t.mock.timers.tick(RENEW_IDLE_MS * 3);
+    assert.equal(FakeWorker.all.length, 1, 'Rule: no Worker is replaced while it makes an export (#1476). Fix: staticWorker.ts hold, renewWhenIdle');
+    release(); release();
+    t.mock.timers.tick(RENEW_IDLE_MS);
+    assert.equal(FakeWorker.all.length, 2, RENEWAL);
+});
+
 test('a Worker with less memory unused is kept', async t => {
     assert.equal((await grown(t, RENEW_UNUSED_BYTES - 1)).fresh, undefined, RENEWAL);
 });

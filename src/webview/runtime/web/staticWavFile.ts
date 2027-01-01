@@ -129,6 +129,8 @@ export interface WavFileExportDeps {
     part(owner: string, region?: ReturnType<typeof wavExportCommands>[number]): Promise<ExportPart>;
     /** Python lets go of an export not asked to its end. */
     end(owner: string): void;
+    /** Keeps the Worker that makes the parts, however long the disk takes between two, until the returned function is called. */
+    hold(): () => void;
     announce(text: string): void;
 }
 let exportsAsked = 0;
@@ -150,13 +152,14 @@ export async function wavFileExport(message: ExportWavLoopMessage, recordings: E
     const picked = await pickFile(deps.window, zipped ? 'selected-regions.zip' : await regionName(recordings[0], regions[0]));
     if (!picked) return picked;
     const file = await openWavFile(picked, zipped, deps.strings.browserExportTooLarge);
+    const release = deps.hold();
     const open = new Set<string>(), first = new Map<string, { owner: string; part: ExportPart }>();
     let said = -1;
     const say = (share: number): void => {
         const percent = Math.floor(share * 10) * 10;
         if (percent > said && percent < 100) { said = percent; deps.announce(fillTemplate(deps.strings.browserExportWriting, { name: picked.name, percent })); }
     };
-    const letGo = (): void => { open.forEach(owner => deps.end(owner)); open.clear(); };
+    const letGo = (): void => { open.forEach(owner => deps.end(owner)); open.clear(); release(); };
     async function next(owner: string, region?: (typeof regions)[number]): Promise<ExportPart> {
         open.add(owner);
         const part = await deps.part(owner, region);
