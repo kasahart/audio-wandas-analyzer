@@ -63,8 +63,9 @@ export const trackRow = (answers: TrackRowAnswers, shows: { waveform: boolean; s
     if (noSamples) lanes.push({ id: TRACK_WAVE_LANE, kind: 'band', lines: [{ id: TRACK_WAVE_LINE, of: { key: NO_SAMPLES_KEY } }] });
     if (shows.spectrogram && answers.image !== undefined) {
         // (Counted once: the shared colour range is of the recordings' middle level, so a row counting its own levels beside its
-        // own extent would weigh itself twice and have another range than the rest, #1540.)
-        const counted = answers.imageExtent !== undefined && linked?.images.includes(answers.imageExtent) ? { scaleOwn: false } : {};
+        // own extent would weigh itself twice and have another range than the rest, #1540. Where the picture is itself its extent, `shared`
+        // leaves it out of the others, and the row's own levels are what counts it.)
+        const counted = answers.imageExtent !== undefined && answers.imageExtent !== answers.image && linked?.images.includes(answers.imageExtent) ? { scaleOwn: false } : {};
         // The band ▶ plays through: the figure service draws a line across the spectrogram at each of its edges.
         lanes.push({ id: TRACK_SPECTROGRAM_LANE, kind: 'image', lines: [{ id: TRACK_SPECTROGRAM_LINE, of: { key: answers.image } }], ...shared(answers.image, linked?.images), ...counted, ...(listen ? { listen: { low: listen.low, high: listen.high } } : {}) });
         keys.push(answers.image);

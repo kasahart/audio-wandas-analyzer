@@ -218,16 +218,19 @@ test('linked, a row shares its scales with every recording, on screen or not: th
     // Four recordings linked; the first alone is in view.
     const others: TrackRowsTrack[] = [1, 2, 3].map(index => ({ ...TRACK, id: `t${index + 1}`, index, filePath: `/${index}.wav` }));
     const { rows, posted, page } = rowsOn({ linked: () => [TRACK, ...others] });
+    let drawn: FigureDrawPayload['spec'] | undefined;
     const lanesOf = (): string[][] => {
         // The service answers every picture asked; the last one's lanes.
         const payloads = page.draws().map(draw => { const payload = draw.message.payload as FigureDrawPayload; draw.answer(rowPicture(payload)); return payload; });
-        return payloads.at(-1)?.spec.lanes.map(lane => [...(lane.scaleWith ?? [])]) ?? [];
+        drawn = payloads.at(-1)?.spec;
+        return drawn?.lanes.map(lane => [...(lane.scaleWith ?? [])]) ?? [];
     };
     rows.show([TRACK]);
     // The row's own answers (which name its extents too), and the extents alone of two of the others.
     assert.deepEqual(posted.map(request => [request.filePath, request.extents ?? false]), [['/a.wav', false], ['/1.wav', true], ['/2.wav', true]]);
     rows.handle({ type: 'track-answers-result', requestId: posted[0].requestId, ...reply('a') });
     assert.deepEqual(lanesOf(), [['a-samples0', 'a-samples1'], ['a-levels0', 'a-levels1']], 'its own extents, both channels\'');
+    assert.equal(drawn?.lanes[1].scaleOwn, false, 'Rule: linked, a row whose extent is among those named is not counted a second time (#1540). Fix: answersOf in src/webview/screens/trackRows.ts hands imageExtent on');
     // An other's extents land: the rows name them, and the next recording's are asked.
     const extents = (tag: string): TrackRowsReply => ({ ...reply(tag), channels: reply(tag).channels.map(({ channelIndex, signalExtent, imageExtent }) => ({ channelIndex, signalExtent, imageExtent })) });
     rows.handle({ type: 'track-answers-result', requestId: posted[1].requestId, ...extents('b') });
@@ -369,6 +372,9 @@ test('linked, each lane names the other rows\' kept answers of its kind for its 
     const own = trackRow({ signal: 'sig0', image: 'img0', imageExtent: 'ext0' }, shows, false, { signals: [], images: ['ext0', 'ext1'] });
     assert.deepEqual(own?.lanes.map(lane => [lane.scaleWith, lane.scaleOwn]), [[undefined, undefined], [['ext0', 'ext1'], false]], 'Rule: linked, every row has one colour range, so each names the same levels, once each (docs/display-rules/R09.md). Fix: trackRow in src/webview/charts/trackRow.ts');
     assert.equal(trackRow({ signal: 'sig0', image: 'img0', imageExtent: 'ext0' }, shows, false, { signals: [], images: ['ext1'] })?.lanes[1].scaleOwn, undefined, 'its extent not among them yet: its own levels count');
+    // One key for the picture and its extent: it is not named among the others, so its own levels are what counts it.
+    const same = trackRow({ signal: 'sig0', image: 'img0', imageExtent: 'img0' }, shows, false, { signals: [], images: ['img0', 'ext1'] });
+    assert.deepEqual([same?.lanes[1].scaleWith, same?.lanes[1].scaleOwn], [['ext1'], undefined], 'Rule: linked, every row counts once in the shared range (docs/display-rules/R09.md). Fix: trackRow in src/webview/charts/trackRow.ts');
     // Linked with nothing else kept: no lane names anything.
     assert.deepEqual(trackRow({ signal: 'sig0' }, shows, false, { signals: ['sig0'], images: [] })?.lanes.map(lane => lane.scaleWith), [undefined]);
 });
