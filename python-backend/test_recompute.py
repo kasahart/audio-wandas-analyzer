@@ -442,6 +442,16 @@ def test_a_number_that_is_not_the_recordings_is_said_to_differ(tmp_path: Path, r
     ran = _run(_changed(exported, tmp_path / "peak", "wavegaze-compare.json", other_peak), root)
     assert ran.returncode == 1 and "DIFFERS  the largest difference on the page" in ran.stdout, ran.stdout
 
+    def other_place(text: str) -> str:
+        said = json.loads(text)
+        assert said["pageDifference"]["others"], "the recordings differ in more places than one"
+        said["pageDifference"]["others"][0]["value"] -= 0.1
+        return json.dumps(said)
+
+    ran = _run(_changed(exported, tmp_path / "place", "wavegaze-compare.json", other_place), root)
+    assert ran.returncode == 1 and "matches  the largest difference on the page" in ran.stdout, ran.stdout
+    assert "DIFFERS  another difference on the page" in ran.stdout, ran.stdout
+
 
 def test_a_difference_named_without_its_range_is_said_not_to_be_checked(
     tmp_path: Path, root: Path, exported: Path

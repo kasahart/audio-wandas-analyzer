@@ -21,6 +21,8 @@ export type ReportPageStrings = Pick<UiStrings,
 export interface ReportResult {
     /** The conclusion's sentence, in pieces: a recording's name has the colour of its line in the figure. Empty where there is none. */
     said: ReadonlyArray<{ text: string; color?: string }>;
+    /** Where else the two differ; empty or left out: none named. */
+    also?: string;
     /** What the sentence is of; with none, the Δ as the figure words it, or why there is none. */
     of: string;
     /** The steps up to the one on screen. */
@@ -123,7 +125,7 @@ export function reportPageHtml(input: ReportPageInput, strings: ReportPageString
     ];
     return `<!DOCTYPE html>\n<html lang="${text(strings.uiLocale)}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">`
         + `<meta name="viewport" content="width=device-width, initial-scale=1"><title>${text(said)}</title><style>${STYLE}</style></head><body>\n`
-        + `<h1>${heading}</h1>\n${result.of ? `<p${result.of.startsWith(strings.stageConclusionUncalibrated) ? ' class="warn"' : ''}>${text(result.of)}</p>\n` : ''}`
+        + `<h1>${heading}</h1>\n${result.also ? `<p>${text(result.also)}</p>\n` : ''}${result.of ? `<p${result.of.startsWith(strings.stageConclusionUncalibrated) ? ' class="warn"' : ''}>${text(result.of)}</p>\n` : ''}`
         + (input.png ? `<img alt="${text(said)}" src="data:image/png;base64,${text(input.png)}">\n` : '')
         + `<h2>${text(strings.reportPageRecordings)}</h2>\n<table>${recordings}</table>\n`
         + `<h2>${text(strings.reportPageOf)}</h2>\n<dl>${facts.map(([name, words]) => `<dt>${text(name)}</dt><dd>${text(words)}</dd>`).join('')}</dl>\n`

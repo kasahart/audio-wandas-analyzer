@@ -22,7 +22,7 @@ const made = {
         if (table.status !== 'rows') throw new Error(table.status);
         const used = id => table.used.get(id) ?? [];
         const withLines = { ...table, lines: table.columns.map(column => overlay.lineOf(line.get(column.line), used(column.line), rowOf)) };
-        const difference = peak && { ...overlay.lineOf(line.get(peak.line), used(peak.line), rowOf), at: peak.x, value: peak.value, within: peak.within };
+        const difference = peak && { ...overlay.lineOf(line.get(peak.line), used(peak.line), rowOf), at: peak.x, value: peak.value, within: peak.within, others: peak.others ? { named: peak.others.named.map(({ x, value }) => ({ at: x, value })), more: peak.others.more } : null };
         const base = lines.filter(item => item.base), compared = lines.filter(item => !item.base);
         const conditions = new Map(input.conditions), slots = [base.length === 1 ? base[0].row : null, ...(conditions.size ? conditions.keys() : compared.map(item => item.row))];
         const group = { kind: base.length === 1 ? 'file' : 'group', group: null, channel: base[0]?.channel ?? null, filters: [], files: base.map(item => item.row) };

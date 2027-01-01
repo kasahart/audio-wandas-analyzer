@@ -2236,20 +2236,75 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                     "type": "number"
                 },
                 "band": {
+                    "$ref": "#/$defs/FigureStretch"
+                },
+                "others": {
                     "type": "object",
                     "required": [
-                        "low",
-                        "high"
+                        "named",
+                        "more"
                     ],
                     "properties": {
-                        "low": {
-                            "type": "number"
+                        "named": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/$defs/FigureOtherPeak"
+                            }
                         },
-                        "high": {
-                            "type": "number"
+                        "more": {
+                            "type": "integer",
+                            "minimum": 0
                         }
                     },
                     "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
+        "FigureStretch": {
+            "type": "object",
+            "required": [
+                "low",
+                "high"
+            ],
+            "properties": {
+                "low": {
+                    "type": "number"
+                },
+                "high": {
+                    "type": "number"
+                }
+            },
+            "additionalProperties": false
+        },
+        "FigureOtherPeak": {
+            "type": "object",
+            "required": [
+                "index",
+                "x",
+                "value",
+                "band",
+                "near"
+            ],
+            "properties": {
+                "index": {
+                    "type": "integer",
+                    "minimum": 0
+                },
+                "x": {
+                    "type": "number"
+                },
+                "xStep": {
+                    "type": "number"
+                },
+                "value": {
+                    "type": "number"
+                },
+                "band": {
+                    "$ref": "#/$defs/FigureStretch"
+                },
+                "near": {
+                    "$ref": "#/$defs/FigureStretch"
                 }
             },
             "additionalProperties": false
@@ -5508,10 +5563,25 @@ export interface FigureHeadline {
     x: number;
     xStep?: number;
     value: number;
-    band?: {
+    band?: FigureStretch;
+    others?: {
+    named: FigureOtherPeak[];
+    more: number;
+};
+}
+
+export interface FigureStretch {
     low: number;
     high: number;
-};
+}
+
+export interface FigureOtherPeak {
+    index: number;
+    x: number;
+    xStep?: number;
+    value: number;
+    band: FigureStretch;
+    near: FigureStretch;
 }
 
 export interface FigureDrawnLine {

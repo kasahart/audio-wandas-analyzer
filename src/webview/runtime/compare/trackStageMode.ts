@@ -545,7 +545,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const band = deltaBand(), through = deps.listenBand?.();
         return !!band && !!through && !through.without && band.low === through.low && band.high === through.high && !!path && deps.playing?.() === fileOfKey(path);
     };
-    const syncDeltaListen = (): void => conclusion.paint(overlayScreen.headline()?.peak ?? null, listeningTo(shownCompare.path) ? 'compared' : listeningTo(basePath) ? 'base' : null, !!deltaBand());
+    const syncDeltaListen = (): void => conclusion.paint(overlayScreen.headline(), listeningTo(shownCompare.path) ? 'compared' : listeningTo(basePath) ? 'base' : null, !!deltaBand());
     /** The headline pressed: listen to a recording of the two through the band of the largest Δ; with no band, say why. */
     function listenToDelta(path: string | null): void {
         const band = deltaBand();
@@ -572,7 +572,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         else if (action === 'stage-delta-listen') listenToDelta(shownCompare.path);
         else if (action === 'stage-delta-listen-base') listenToDelta(basePath);
         else if (action === 'stage-conclusion-report') report();
-        else if (stack.act(action, (event.target as HTMLElement).closest<HTMLElement>('[data-action]'))) return;
+        else if ([conclusion, stack].some(part => part.act(action, (event.target as HTMLElement).closest<HTMLElement>('[data-action]'), overlayScreen.lookAt))) return;
         else if (action === 'compare-play') { const path = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path; if (path) deps.play?.(path); }
         // A large base group is scanned only when asked (a folder of 10,000 files is not analysed by opening a comparison).
         else if (action === 'stage-base-scan') { if (state.gateKey) state.baseAllowed.add(state.gateKey); deps.rerender(); }

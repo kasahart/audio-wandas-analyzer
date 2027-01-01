@@ -499,13 +499,26 @@ def check_line(comparison: Comparison, said: dict[str, Any], header: list[str], 
 
 
 def check_page(comparison: Comparison, said: dict[str, Any]) -> bool:
-    """The difference the result page names: its value at its place, and that none in the range shown is larger."""
+    """The differences the result page names: the largest, its value at its place, and that none in the range shown is
+    larger; and the other ones, each its value at its place."""
     if said["within"] is None:
         raise NotCheckedError("the folder does not say the range the page showed")
     computed = Computed(comparison, {**said, "ends": None})
+    fine = _check_largest(computed, said)
+    for other in said.get("others") or []:
+        at, same = _same_at(computed, other)
+        unit = " dB" if computed.in_db else ""
+        print(
+            f"{'matches ' if same else 'DIFFERS '} another difference on the page: {other['value']:+.4g}{unit} at "
+            f"{other['at']:g} (computed {computed.values[at]:+.4g}{unit} there)"
+        )
+        fine = fine and same
+    return fine
+
+
+def _same_at(computed: Computed, said: dict[str, Any]) -> tuple[int, bool]:
+    """The point nearest the place said, and whether it is that place with the value said."""
     at = int(np.argmin(np.abs(computed.xs - said["at"])))
-    low, high = said["within"]
-    shown = (computed.xs >= low) & (computed.xs <= high) & np.isfinite(computed.values)
     tolerance = TOLERANCE_DB if computed.in_db else TOLERANCE * computed.scale
     same = abs(computed.values[at] - said["value"]) <= tolerance and math.isclose(
         computed.xs[at], said["at"], rel_tol=1e-6, abs_tol=1e-6
@@ -514,6 +527,14 @@ def check_page(comparison: Comparison, said: dict[str, Any]) -> bool:
         raise NotCheckedError(
             f"at {said['at']:g} a recording holds only what rounding left, which another machine has other"
         )
+    return at, bool(same)
+
+
+def _check_largest(computed: Computed, said: dict[str, Any]) -> bool:
+    at, same = _same_at(computed, said)
+    low, high = said["within"]
+    shown = (computed.xs >= low) & (computed.xs <= high) & np.isfinite(computed.values)
+    tolerance = TOLERANCE_DB if computed.in_db else TOLERANCE * computed.scale
     largest = float(np.abs(computed.values[shown & ~computed.quiet]).max(initial=0.0))
     fine = same and largest <= abs(said["value"]) + tolerance
     unit = " dB" if computed.in_db else ""

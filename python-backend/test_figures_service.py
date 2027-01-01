@@ -7,6 +7,7 @@ in stage_combine.STORE, the transport adapter and command_dispatch, each reply c
 from __future__ import annotations
 
 import itertools
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
@@ -22,7 +23,7 @@ from figures.spec import parse_spec
 from frames.stage_view import stage_view
 from services.stage_combine import STORE, stage_data
 from transport.command_dispatch import dispatch, validate_request
-from transport.figure_answers import CombineOps, StoreAnswers
+from transport.figure_answers import CombineOps, StoreAnswers, answer_of
 from transport.protocol_schema import result_violation
 
 FS: tuple[str, float, str] = ("FS", 1.0, "dBFS")
@@ -779,6 +780,82 @@ def test_the_headline_of_a_delta_over_frequency_carries_its_band_and_one_over_ti
     timed = FigureService(Source({"a": series("a", -40.0), "d": series("d", -30.0)}), CombineOps())
     (over_time,) = _draw(timed, _spec(["a"], ["d"]))["headlines"]
     assert "band" not in over_time and over_time["value"] == 10.0
+
+
+def _noises(*places: tuple[float, float]) -> tuple[np.ndarray, np.ndarray]:
+    """Two takes of one noise, 10 s at 16 kHz, each of its own; the second ``dB`` louder in a third of an octave round
+    each ``Hz``."""
+    rng = np.random.default_rng(7)
+    freqs = np.fft.rfftfreq(160_000, 1 / 16_000)
+    gain = np.ones(freqs.size)
+    for hz, db in places:
+        gain[(freqs > hz * 2 ** (-1 / 6)) & (freqs < hz * 2 ** (1 / 6))] = 10 ** (db / 20)
+    first, second = (np.fft.rfft(rng.standard_normal(160_000)) for _ in range(2))
+    return 0.05 * np.fft.irfft(first), 0.05 * np.fft.irfft(second * gain)
+
+
+def _headline_of(sounds: tuple[np.ndarray, ...], step: Callable[[Any], Any], **view: Any) -> dict:
+    """The headline of the last sound against the median of the others, each through ``step`` as a scan keeps it."""
+    answers: dict[str, Answer] = {}
+    for key, sound in zip("abcd", sounds, strict=False):
+        frame = step(wd.from_numpy(sound[None], sampling_rate=16_000))
+        data = stage_data(frame, stage_view(frame), sound.size / 16_000)
+        assert data is not None
+        answer = answer_of(key, data)
+        assert answer is not None
+        answers[key] = replace(answer, version=f"v-{key}")
+    *base, last = answers
+    service = FigureService(Source(answers), CombineOps())
+    picture = _draw(service, _spec(base, [last]), **view)
+    assert result_violation("figure-draw", picture) is None
+    (headline,) = picture["headlines"]
+    return headline
+
+
+FFTS = (512, 1024, 4096, 16384)
+
+
+@pytest.mark.parametrize("n_fft", FFTS)
+def test_a_second_difference_is_named_at_every_fft_size_and_the_noise_never_is(n_fft: int) -> None:
+    """Recordings that differ in two places, in one and in none but their noise (#1518)."""
+
+    def average(frame: Any) -> Any:
+        return frame.welch(n_fft=n_fft)
+
+    two = _headline_of(_noises((3000, 12), (500, -8)), average)
+    assert 2600 < two["x"] < 3400 and two["others"]["more"] == 0
+    (other,) = two["others"]["named"]
+    assert 430 < other["x"] < 580 and -11 < other["value"] < -7
+    assert other["band"]["low"] <= other["x"] <= other["band"]["high"]
+    assert _headline_of(_noises((3000, 12)), average)["others"] == {"named": [], "more": 0}
+    assert _headline_of(_noises(), average)["others"] == {"named": [], "more": 0}
+
+
+def test_in_the_stretch_to_look_at_another_difference_in_it_is_the_largest() -> None:
+    def average(frame: Any) -> Any:
+        return frame.welch(n_fft=1024)
+
+    # (700 Hz stands on the skirt of nothing; 1.5 kHz is half an octave from it.)
+    sounds = _noises((3000, 15), (1400, 9), (700, -6), (350, 5), (170, 4.5))
+    headline = _headline_of(sounds, average)
+    named = headline["others"]["named"]
+    assert len(named) == 3 and headline["others"]["more"] == 1
+    assert [abs(item["value"]) for item in named] == sorted((abs(item["value"]) for item in named), reverse=True)
+    for item in named:
+        near = _headline_of(sounds, average, view={"x": [item["near"]["low"], item["near"]["high"]]})
+        assert (near["index"], near["value"]) == (item["index"], item["value"])
+
+
+def test_another_difference_is_named_of_bands_and_of_a_base_group_but_not_where_the_scatter_is_not_known() -> None:
+    first, second = _noises((3000, 12), (500, -8))
+    bands = _headline_of((first, second), lambda frame: frame.noct_spectrum(n=3, fmin=100, fmax=6300))
+    assert [item["x"] for item in bands["others"]["named"]] == [500.0]
+    third = _noises()[1]
+    group = _headline_of((first, third, second), lambda frame: frame.welch(n_fft=1024))
+    assert len(group["others"]["named"]) == 1
+    # The median of the windows, one window of the whole: how far they scatter is not said.
+    assert "others" not in _headline_of((first, second), lambda frame: frame.welch(n_fft=1024, average="median"))
+    assert "others" not in _headline_of((first, second), lambda frame: frame.fft(n_fft=1024))
 
 
 def test_the_headline_is_the_point_a_read_of_it_gives_in_the_reads_own_form() -> None:
