@@ -1,7 +1,7 @@
 # First-use check: VERSION
 
 - Date:
-- Page: URL, and the version that **About the browser version** shows
+- Page: URL, and the version (the heading of the help, or `appVersion` in `wavegaze-compare.json` of an export)
 - Agents: the product and model of each, and how each was kept from knowing WaveGaze
 - Run before this one:
 
