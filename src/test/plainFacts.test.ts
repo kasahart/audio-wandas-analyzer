@@ -39,11 +39,11 @@ const MEANT_OTHERWISE = [
     { file: 'docs/own-data.ja.md', words: '異常検知モデル', why: 'the kind of program whose scores a table can hold' },
 ];
 
-test('nor do the guide to one\'s own data and the files of the display rules (#1459)', () => {
+test('nor do the guides to one\'s own data and to the controls, and the files of the display rules (#1459)', () => {
     const root = join(__dirname, '..', '..');
     const rules = readdirSync(join(root, 'docs', 'display-rules')).map(name => [`docs/display-rules/${name}`, 'ja'] as const);
     assert.ok(rules.length > 0, 'the files of the display rules are read');
-    for (const [file, language] of [['docs/own-data.md', 'en'], ['docs/own-data.ja.md', 'ja'], ...rules] as const) {
+    for (const [file, language] of [['docs/own-data.md', 'en'], ['docs/own-data.ja.md', 'ja'], ['docs/user-guide.md', 'en'], ['docs/user-guide.ja.md', 'ja'], ...rules] as const) {
         let text = readFileSync(join(root, file), 'utf8');
         for (const { words } of MEANT_OTHERWISE.filter(item => item.file === file)) {
             assert.ok(text.includes(words), `${RULE}Fix: ${file} no longer says "${words}": take it out of MEANT_OTHERWISE.`);
