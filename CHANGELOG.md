@@ -11,6 +11,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- Compare: the **largest difference no longer names a frequency at which both recordings are near silent** (#1528), such as one far above a low-pass filter. Two levels more than 120 dB under the highest hold only what rounding left, and their difference could be the largest by far. The difference is still drawn and read there.
 - An exported comparison, an exported batch and a saved recipe are **named after the recipe as the page calls it** (`Average spectrum`, or `Average spectrum (edited)` after a change), no longer `Standard` (#1513).
 - Browser version: a folder opened in a browser without a folder dialog of its own (Firefox, Safari) is listed, and read by **Trend**, in the order of its names, not the disk's.
 

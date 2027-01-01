@@ -781,6 +781,34 @@ def test_the_headline_of_a_delta_over_frequency_carries_its_band_and_one_over_ti
     assert "band" not in over_time and over_time["value"] == 10.0
 
 
+def test_the_headline_never_names_a_frequency_where_both_lines_hold_only_what_rounding_left() -> None:
+    fix = (
+        "Rule: the largest difference is of a sound in at least one of the two (docs/display-rules/R01.md). "
+        "Fix: heard in python-backend/figures/headline.py"
+    )
+    # Both lines after a low-pass: a sound up to the tenth point, and 170 dB under it, 19 dB apart, nothing.
+    base, compared = _flat(-200.0), _flat(-200.0)
+    base[:10], compared[:10] = -30.0, -28.0
+    compared[PEAK] = -181.0
+    answers = {"a": _answer("a", base), "d": _answer("d", compared)}
+    spec = _spec(["a"], ["d"])
+    service = FigureService(Source(answers), CombineOps())
+    (headline,) = _draw(service, spec)["headlines"]
+    assert headline["value"] == 2.0 and headline["index"] < 10, fix
+    assert headline["band"]["high"] <= XS[10], fix
+    # The Δ there is still drawn and read: only its first line does not name it.
+    picture = _draw(service, spec, generation=2, view={"x": [XS[PEAK] - STEP, XS[PEAK] + STEP]})
+    assert picture["headlines"] == [], fix
+    named = {"line": "delta1", "x": XS[PEAK]}
+    read = service.read({"figureId": "f", "pictureId": picture["pictureId"], "requestNumber": 1, "name": named})
+    assert read["point"]["value"] == 19.0
+    # A sound in one of the two alone is the largest there is.
+    compared[PEAK] = -60.0
+    service = FigureService(Source({**answers, "d": _answer("d", compared)}), CombineOps())
+    (headline,) = _draw(service, spec)["headlines"]
+    assert (headline["index"], headline["value"]) == (PEAK, 140.0), fix
+
+
 def test_the_headline_is_the_point_a_read_of_it_gives_in_the_reads_own_form() -> None:
     """計算オ's headline carries what a read of its point carries (the line, the point's index, its place, its data step
     and its unrounded answer): the Figure writes both the same way."""

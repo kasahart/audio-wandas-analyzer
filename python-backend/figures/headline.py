@@ -7,6 +7,10 @@ a frequency or a quefrency, every point at or under 0 (0 Hz, a cepstrum's first 
 largest |Δ|; a tie goes to the first point (第 1 節: 先の点). It returns the point's name; the picture carries the
 point as a read does (line, index, place across, the step of the data there and its unrounded answer).
 
+Of a Δ of two levels, a point at which both lie more than ``ROUNDING_DB`` under the highest level of the two lines is
+left out as one with no value is (``heard``): it holds what the arithmetic's and the file's rounding left, whose
+ratio says nothing of the sounds (after a low-pass filter, most of the frequencies above it).
+
 The rule for the peak's band (a Δ over frequency only: FFT bins or 1/N-octave bands): out from the peak's own point
 on each side, over every neighbouring point whose Δ has the peak's sign and is at least half the peak's height;
 for a Δ in dB never under ``BAND_FLOOR_DB`` (a peak smaller than that: its own height). A point with no value, or
@@ -27,6 +31,9 @@ from figures.thinning import cell_edges
 
 #: A Δ in dB under this is not part of its peak's band, however low half the peak's height is.
 BAND_FLOOR_DB = 3.0
+#: Levels this far (dB) under the highest hold what rounding left. The same number as an exported comparison's
+#: recompute.py, which does not check them either (batch/recompute.py ``ROUNDING_DB``).
+ROUNDING_DB = 120.0
 
 
 @dataclass(frozen=True)
@@ -65,6 +72,16 @@ def signal_peak(
     index = high if abs(float(part[high])) >= abs(float(part[low])) else low
     at = first + index
     return Headline(line, at, start + at * (1.0 / rate), 1.0 / rate, float(part[index]))
+
+
+def heard(xs: np.ndarray, values: np.ndarray, compared: np.ndarray, base: np.ndarray, positive: bool) -> np.ndarray:
+    """The Δ ``values`` of the levels ``compared`` and ``base``, with no value (NaN) where both are more than
+    ``ROUNDING_DB`` under the highest level of the two lines. ``positive``: as in ``delta_peak``, a point at or under
+    0 across does not count, so it is not the highest either."""
+    louder = np.fmax(np.asarray(compared, dtype=np.float64), np.asarray(base, dtype=np.float64))
+    counted = louder[np.isfinite(louder) & (np.asarray(xs) > 0 if positive else True)]
+    highest = float(counted.max()) if counted.size else math.inf
+    return np.where(louder >= highest - ROUNDING_DB, values, np.nan)
 
 
 def delta_peak(

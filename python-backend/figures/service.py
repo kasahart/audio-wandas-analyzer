@@ -51,7 +51,7 @@ from figures.answers import (
     whole_points,
 )
 from figures.budget import Budget, Verdict
-from figures.headline import BAND_FLOOR_DB, Headline, delta_peak, peak_band, signal_peak
+from figures.headline import BAND_FLOOR_DB, Headline, delta_peak, heard, peak_band, signal_peak
 from figures.levels import SILENT_DB
 from figures.members import Excluded, Members, bin_counts, laid_over, members, rows_picked, rows_shown
 from figures.pick import (
@@ -629,6 +629,7 @@ class FigureService:
             )
             lines: list[LinePlan] = []
             reaches: dict[str, tuple[Values, Values]] = {}
+            headed: dict[str, Values] = {}
             for line in lane.lines:
                 drawn = found.lines[line.id]
                 if not drawn.drawn:
@@ -676,6 +677,8 @@ class FigureService:
                     else:
                         xs, (compared, base) = self._common([(compare.xs, compare.values), median_of(group, (key,))])
                     values = self._ops.level_delta(compared, base) if in_db else self._ops.difference(compared, base)
+                    # (Where only rounding is left in both, the Δ is drawn and read, and not headed.)
+                    headed[line.id] = heard(xs, values, compared, base, positive) if in_db else values
                     lines.append(LinePlan(line.id, line.role, None, xs, values, False))
                 nbytes += int(getattr(lines[-1].values, "nbytes", 0)) + int(getattr(lines[-1].xs, "nbytes", 0))
                 nbytes += sum(int(getattr(part, "nbytes", 0)) for part in lines[-1].spread or ())
@@ -755,12 +758,12 @@ class FigureService:
                 # (A Δ of two conditions' means names no point of its own accord: its numbers are read where asked.)
                 named = {line.id for line in lane.lines if line.of == "delta"}
                 for plan in (plan for plan in lines if plan.id in named):
-                    peak = delta_peak(plan.id, plan.xs, plan.values, confirmed.x, positive)
+                    peak = delta_peak(plan.id, plan.xs, headed[plan.id], confirmed.x, positive)
                     if peak is not None and target.x_kind in ("frequency", "band"):
                         # Over frequency the peak stands in a band (what its sound is listened to through).
                         band = peak_band(
                             plan.xs,
-                            plan.values,
+                            headed[plan.id],
                             peak.index,
                             log_cells=target.x_kind == "band" and log,
                             floor=BAND_FLOOR_DB if in_db else None,
