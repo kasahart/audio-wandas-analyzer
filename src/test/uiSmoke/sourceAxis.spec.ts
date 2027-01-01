@@ -58,7 +58,7 @@ const ready = (): boolean => {
 
 /** The two recordings opened in the comparison on their spectrogram step, drawn by the backend. */
 type FigureSeen = { waiting: boolean; lanes: Array<{ frame: { left: number; top: number; width: number; height: number }; range: unknown }> };
-const FIGURE = '[data-stage-figure] canvas[data-figure]';
+const FIGURE = '[data-stage-figure] > canvas[data-figure]';
 const figureSeen = (page: Page): Promise<FigureSeen> => page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => FigureSeen }).__figureInspect());
 
 async function openSpectrogram(page: Page): Promise<void> {

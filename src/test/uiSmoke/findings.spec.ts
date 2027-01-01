@@ -205,7 +205,7 @@ test('a finding whose steps pick the second channel is compared on that channel'
         await page.keyboard.press('2');
         await expect(page.locator('.track-stage')).toHaveAttribute('data-compared', '2');
         // (Its own figure first: while it is drawn there is no mark in either case.)
-        await expect.poll(() => page.locator('[data-stage-figure] canvas[data-figure]').evaluate(element => { const seen = (element as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean; lanes: Array<{ lines: unknown[] }> } }).__figureInspect(); return !seen.waiting && seen.lanes[0]?.lines.length; }), { timeout: 60_000 }).toBe(3);
+        await expect.poll(() => page.locator('[data-stage-figure] > canvas[data-figure]').evaluate(element => { const seen = (element as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean; lanes: Array<{ lines: unknown[] }> } }).__figureInspect(); return !seen.waiting && seen.lanes[0]?.lines.length; }), { timeout: 60_000 }).toBe(3);
         await expect(page.locator('.finding-band'), 'the finding is not of a condition').toHaveCount(0, { timeout: 30_000 });
         await expect(strip(page).locator('[data-finding-mark]')).toHaveText('');
         await page.keyboard.press('1');

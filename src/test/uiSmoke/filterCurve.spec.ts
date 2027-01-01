@@ -54,7 +54,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(async () => { expect(await stop?.() ?? []).toEqual([]); stop = undefined; });
 
 interface Seen { waiting: boolean; lanes: Array<{ frame: { left: number; top: number; width: number; height: number }; lines: unknown[] }> }
-const seen = (page: Page): Promise<Seen> => page.locator('[data-stage-figure] canvas[data-figure]').evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
+const seen = (page: Page): Promise<Seen> => page.locator('[data-stage-figure] > canvas[data-figure]').evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 const drawn = async (page: Page): Promise<void> => {
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && !!now.lanes[0]?.lines.length; }, { timeout: 30_000 }).toBe(true);
     await settled(page);

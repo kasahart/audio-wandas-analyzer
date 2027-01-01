@@ -18,7 +18,7 @@ import { pressStepTool } from './stepTools';
 let scanned: ScannedFile[] | undefined;
 test.beforeAll(() => { scanned = entry100Results(); });
 const STR = getStrings('en');
-const FIGURE = '[data-stage-figure] canvas[data-figure]';
+const FIGURE = '[data-stage-figure] > canvas[data-figure]';
 type Posted = { type: string; requestId: string; filePaths: string[]; stage?: string; command?: string; payload?: { spec?: { keys: Array<{ key: string; state: string }>; lanes: Array<{ id: string; lines: Array<{ id: string; of: { median?: string[] } }> }> } } };
 /** Compare's overlay asked for its picture (the differences below it are a Figure of their own). */
 const isOverlayDraw = (message: Posted): boolean => message.type === 'figure-request' && message.command === 'figure-draw' && !!message.payload?.spec?.lanes.some(lane => lane.id === 'overlay');

@@ -85,6 +85,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'stage-delta-listen-base',
     'stage-conclusion-report',
     'stage-steps',
+    'stage-focus-close',
     'stage-stack',
     'stage-stack-png',
     'stage-stack-with',
@@ -619,6 +620,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         label: 'In Compare, where the step shown is a spectrum of the sound, lay the compared recording\'s spectrogram over the base\'s: the heights where the Δ of the spectra is small are drawn faint and grey, the others in the colour of the louder one (the row above the picture says the two levels and that faint is not silent); a click on a height that stays plays the compared recording through its band; where the two cannot be laid over one another the row says why and they are shown one above the other; its PNG button writes the picture; the recordings with a line that are not in the picture are named above it, and Overlay this recording makes one the compared one',
         entryPoints: ['results-toolbar', 'canvas-gesture'],
         triggers: ['stage-stack', 'stage-stack-png', 'stage-stack-with', 'Click'],
+        regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'compare-focus-picture',
+        label: 'In Compare, where the step shown is a spectrum of the sound, rest the pointer on a recording\'s line: that recording\'s spectrogram is in a small window over the figure, with a line at the frequency read; a click on the line keeps it open (and plays the recording with Touch plays on), a click on the picture plays from there; ✕ or Esc closes it',
+        entryPoints: ['canvas-gesture'],
+        triggers: ['stage-focus-close', 'Click', 'Esc'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

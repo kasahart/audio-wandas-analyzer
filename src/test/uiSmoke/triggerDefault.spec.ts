@@ -225,7 +225,7 @@ test('with a hundred files open and thirty of them on the tracks, the samples fo
     const bar = page.locator('.track-stage-bar');
     // Drawn, repainted and hovered, with no menu open: nothing is asked.
     // The overlay of the sound itself: the new path's Figure.
-    const overlay = (await page.locator('[data-stage-figure] canvas[data-figure]').boundingBox())!;
+    const overlay = (await page.locator('[data-stage-figure] > canvas[data-figure]').boundingBox())!;
     await page.mouse.move(overlay.x + overlay.width / 2, overlay.y + overlay.height / 2);
     await page.setViewportSize({ width: 1200, height: 900 });
     await page.mouse.move(0, 0);

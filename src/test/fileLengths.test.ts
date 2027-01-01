@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, '..', '..');
 const MOST_LINES: Readonly<Record<string, number>> = {
     'src/webview/figure/figure.ts': 2932,
     'src/webview/panels/comparisonDocument.ts': 108,
-    'src/webview/runtime/compare/trackStageMode.ts': 1387,
+    'src/webview/runtime/compare/trackStageMode.ts': 1377,
     'src/webview/runtime/comparisonRuntime.ts': 1375,
     'src/webview/runtime/entry/entryRuntime.ts': 2103,
     'src/webview/runtime/tiles/tilePanel.ts': 1653,

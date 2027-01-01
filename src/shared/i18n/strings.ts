@@ -876,6 +876,12 @@ export interface UiStrings {
     stageStackWith: string;
     stageStackChoose: string;
     stageStackWaiting: string;
+    /** The small window with the spectrogram of the recording whose line is touched: its name for assistive technology, and its words. */
+    stageFocusLabel: string;
+    stageFocusPin: string;
+    stageFocusClose: string;
+    stageFocusWaiting: string;
+    hintStageFocus: string;
     stageStackApart: string;
     stageStackNone: string;
     stageStackWhyLength: string;
@@ -2465,6 +2471,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackWith: 'Overlay this recording',
         stageStackChoose: 'Choose one to overlay',
         stageStackWaiting: 'Computing the two spectrograms…',
+        stageFocusLabel: 'Spectrogram of the recording touched',
+        stageFocusPin: 'Click the line to keep this open',
+        stageFocusClose: 'Close this spectrogram (Esc)',
+        stageFocusWaiting: 'Computing the spectrogram…',
+        hintStageFocus: 'Click: keep this recording\'s spectrogram open, and hear it with Touch plays on / Drag: zoom into the box / Double-click: reset zoom',
         stageStackApart: 'Not laid over one another: {why}. Shown one above the other, as they are.',
         stageStackNone: 'Nothing to lay over one another: {why}.',
         stageStackWhyLength: 'the two recordings are of different lengths (a region compares the same stretch of both)',
@@ -3970,6 +3981,11 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageStackWith: 'この録音と重ねる',
         stageStackChoose: '重ねる録音を選ぶ',
         stageStackWaiting: '2 つのスペクトログラムを計算中…',
+        stageFocusLabel: '触れた録音のスペクトログラム',
+        stageFocusPin: '線をクリックすると開いたまま',
+        stageFocusClose: 'このスペクトログラムを閉じる（Esc）',
+        stageFocusWaiting: 'スペクトログラムを計算中…',
+        hintStageFocus: 'クリック: この録音のスペクトログラムを開いたままにする（「触れると鳴る」がオンなら鳴らす） / ドラッグ: 囲んだ範囲にズーム / ダブルクリック: ズームをリセット',
         stageStackApart: '重ねていません：{why}。そのまま上下に並べています。',
         stageStackNone: '重ねるものがありません：{why}。',
         stageStackWhyLength: '2 つの録音の長さが違います（区間を決めると、同じ範囲どうしを比べられます）',

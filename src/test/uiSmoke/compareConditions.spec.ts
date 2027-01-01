@@ -89,7 +89,7 @@ async function open(page: Page): Promise<void> {
 }
 
 interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ id: string; frame: { left: number; top: number; width: number; height: number }; range: { x: [number, number]; y: [number, number] } | null; lines: Array<{ id: string; points: Array<[number, number] | null> }> }> }
-const seen = (page: Page): Promise<Seen> => page.locator('[data-stage-figure] canvas[data-figure]').evaluate(element => (element as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
+const seen = (page: Page): Promise<Seen> => page.locator('[data-stage-figure] > canvas[data-figure]').evaluate(element => (element as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 /** A line's mean level over the middle of the axis, in the axis's unit. */
 async function level(page: Page, line: string): Promise<number> {
     const [lane] = (await seen(page)).lanes, [low, high] = lane.range!.y, { left, top, width, height } = lane.frame;
@@ -171,6 +171,52 @@ test('with a condition the base and what was compared taken off, the comparison 
         await compared(page);
         await expect(headline, rule).not.toHaveText(STR.stageChooseInList);
     } finally { await stop(); }
+});
+
+test('a small window shows the recording touched, of a compared condition and of a base its filter leaves out of the table, and plays it', async ({ page }) => {
+    test.setTimeout(180_000);
+    await open(page);
+    const stop = await bridgeComparison(page, backend!, recipe);
+    try {
+        // The base is a set of plan A's "low" recordings, and the table lists the "high" ones.
+        await page.locator('[data-action="entry-fadd"]').click();
+        await page.locator('[data-action="entry-fcol"]').selectOption('csv:load');
+        await page.locator('[data-entry-fvalue="high"]').uncheck();
+        await page.locator('[data-action="entry-fcol"]').selectOption('csv:plan');
+        for (const other of ['orig', 'planB']) await page.locator(`[data-entry-fvalue="${other}"]`).uncheck();
+        await page.locator('[data-action="entry-fset"]').click();
+        const set = setKey('low · planA');
+        await page.locator('[data-action="entry-base"]').selectOption(`group:${set}`);
+        await page.locator('[data-action="entry-fadd"]').click();
+        await page.locator('[data-action="entry-fcol"]').selectOption('csv:load');
+        await page.locator('[data-entry-fvalue="low"]').uncheck();
+        await page.locator('[data-action="entry-fok"]').click();
+        await conditions(page).filter({ hasText: 'orig' }).locator('.entry-nm').click();
+        await showView(page, 'compare');
+        await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'true', { timeout: 60_000 });
+        await compared(page);
+        const lines = page.locator('[data-action="stage-spread"][data-spread="lines"]');
+        if (await lines.isVisible()) await lines.click();
+        await compared(page);
+        const host = (await page.locator('[data-stage-figure] > canvas[data-figure]').boundingBox())!, [lane] = (await seen(page)).lanes;
+        const rule = 'Rule: a small window shows the recording whose line is touched, and a click plays it (docs/display-rules.md R6)';
+        for (const [line, name, fix] of [['compare1.2', /^orig_\d\.wav$/u, 'the lines given in src/webview/runtime/compare/trackStageMode.ts'], ['base2', /^planA_\d\.wav$/u, 'recording() in src/webview/runtime/entry/entryRuntime.ts']] as const) {
+            const shown = page.locator('.stage-focus:visible [data-focus-name]');
+            let found = false;
+            for (const point of lane.lines.find(item => item.id === line)!.points.filter((at, index) => at && index % 9 === 4).slice(0, 25)) {
+                await page.mouse.move(host.x + point![0], host.y + point![1]);
+                found = await expect.poll(() => shown.innerText({ timeout: 100 }).catch(() => ''), { timeout: 400, intervals: [50] }).toMatch(name).then(() => true, () => false);
+                if (found) { await page.mouse.click(host.x + point![0], host.y + point![1]); break; }
+            }
+            expect(found, `${rule}. Fix: ${fix}`).toBe(true);
+            const file = await shown.innerText();
+// (It is no track: its sound is asked for as a tile's.)
+            await expect.poll(async () => (await posted<{ file: string }>(page, 'tile')).map(message => path.basename(message.file)), { message: `${rule}. Fix: ${fix}` }).toContain(file);
+            await page.keyboard.press('Escape');
+        }
+    } finally {
+        await stop();
+    }
 });
 
 test('two conditions are drawn as their means: half the amplitude in every recording is 6.02 dB lower, a quarter 12.04; the report names each recording under its condition', async ({ page }) => {

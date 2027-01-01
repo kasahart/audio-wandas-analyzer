@@ -56,7 +56,7 @@ interface Seen {
     }>;
     mark: { line: string; index: number; x: number; value: number; px: number; py: number } | null;
 }
-const PREVIEW = '[data-stage-figure] canvas[data-figure]';
+const PREVIEW = '[data-stage-figure] > canvas[data-figure]';
 const seen = (page: Page): Promise<Seen> => page.locator(PREVIEW).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 const drawn = async (page: Page): Promise<Seen> => {
     await expect.poll(async () => { const now = await seen(page); return !now.waiting && (now.lanes[0]?.lines.length ?? 0) > 0; }, { timeout: 30_000, message: 'the Figure drew its signals' }).toBe(true);

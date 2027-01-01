@@ -58,7 +58,7 @@ interface Seen {
     }>;
 }
 const STACK = '[data-stage-stack-figure] canvas[data-figure]';
-const LINES = '[data-stage-figure] canvas[data-figure]';
+const LINES = '[data-stage-figure] > canvas[data-figure]';
 const seen = (page: Page, canvas: string): Promise<Seen> => page.locator(canvas).evaluate(element => (element as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 const posted = (page: Page, type: string): Promise<Array<Record<string, unknown>>> => page.evaluate(wanted => (window as unknown as { __uiSmokePostedMessages: Array<Record<string, unknown>> }).__uiSmokePostedMessages.filter(message => message.type === wanted), type);
 /** Each track's sound to play: a WAV of no samples stands for the recording's own, which is never played here. */

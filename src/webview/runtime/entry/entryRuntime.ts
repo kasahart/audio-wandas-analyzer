@@ -327,9 +327,10 @@ export interface EntryScreen extends ReportRows, EntryOpened, KeptOfFolder {
     narrowed(): Array<{ file: string; channels?: number[] }> | null;
     /**
      * The table's rows as the tile view shows them: in its order, a recording once (its first row there, whose
-     * channel the tile shows), each with its name and the value on show as the table writes them; and the row picked.
+     * channel the tile shows), each with its name and the value on show as the table writes them; and the row picked. `recording`: one to play, left out by a filter or not.
      */
     tileRows(): { tiles: EntryTile[]; picked: string | null; grouping: string | null; slots: Array<EntryTile | null> };
+    recording(filePath: string): EntryTile | undefined;
     /** A row's tools as the table writes them (markup of its own buttons: a press is the table's action on the row), for the picked tile. */
     tileTools(key: string): string;
     /** A tile was picked: its row takes the table's focus. */
@@ -866,6 +867,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         conditions.layout();
         deps.painted?.();
     }
+    /** A row as a tile wherever the table shows it, or not at all (left out by a filter). */
+    function tileOf(row: DatasetRow, slot = -1): EntryTile {
+        // The recording's length as its header says it: the tiles' common time range runs to the longest.
+        const seconds = headers.info.get(row.filePath)?.durationS;
+        return { key: row.key, filePath: row.filePath, channel: row.ch - 1, line: null, name: rowName(row.key), value: '', slot, memo: memo.get(row.key) ?? '', group: '', ...(seconds !== undefined ? { seconds } : {}) };
+    }
     /** The table's rows for the tile view: a recording once, in the table's order (the excluded list is the table's too). */
     function tileRows(): { tiles: EntryTile[]; picked: string | null; grouping: string | null; slots: Array<EntryTile | null> } {
         const seen = new Set<string>();
@@ -875,9 +882,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             seen.add(row.filePath);
             const number = valueOf(row, chosen.value);
             const group = grouping === null ? '' : datasetGroupOf(row, chosen.group);
-            // The recording's length as its header says it: the tiles' common time range runs to the longest.
-            const seconds = headers.info.get(row.filePath)?.durationS;
-            return [{ key: row.key, filePath: row.filePath, channel: row.ch - 1, line, name: rowName(row.key), value: number === null ? '' : formatValue(number), slot: slots().indexOf(tileLine(row.key)), memo: memo.get(row.key) ?? '', group, ...(seconds !== undefined ? { seconds } : {}) }];
+            return [{ ...tileOf(row, slots().indexOf(tileLine(row.key))), line, value: number === null ? '' : formatValue(number), group }];
         });
         // Rows of their own for each group: group after group (in the distribution's order of groups), the table's
         // order kept inside a group. The groups' names are shown as the distribution shows them.
@@ -890,12 +895,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // The picked row's recording, as the tile that stands for it.
         const pickedFile = focus.key ? byKey.get(focus.key)?.filePath : undefined;
         // The slots' rows, shown among the tiles or not (each can be played by its own button above the tiles).
-        const slotted = slots().map((key, slot): EntryTile | null => {
-            const row = key ? byKey.get(key) : undefined;
-            if (!key || !row) return null;
-            const seconds = headers.info.get(row.filePath)?.durationS;
-            return { key, filePath: row.filePath, channel: row.ch - 1, line: null, name: rowName(key), value: '', slot, memo: memo.get(key) ?? '', group: '', ...(seconds !== undefined ? { seconds } : {}) };
-        });
+        const slotted = slots().map((key, slot) => { const row = key ? byKey.get(key) : undefined; return row ? tileOf(row, slot) : null; });
         return { tiles, picked: tiles.find(tile => tile.filePath === pickedFile)?.key ?? null, grouping, slots: slotted };
     }
     /** Markup last written to an element by writeHtml, which writes it again only when it changes. */
@@ -2059,7 +2059,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         pickCsv: () => csvInput.click(),
         exportTable: () => actions['entry-export-csv'](screen),
         exportNotes: () => actions['entry-export-notes'](screen),
-        narrowed, tileRows,
+        narrowed, tileRows, recording: filePath => { const row = rows.find(own => own.filePath === filePath); return row && tileOf(row); },
         valueColumn: () => chosen.value,
         tileTools(key) {
             const row = byKey.get(tileLine(lineKey(key)));

@@ -68,7 +68,7 @@ interface Seen {
     waiting: boolean; failure: string | null;
     lanes: Array<{ id: string; frame: { left: number; top: number; width: number; height: number }; range: { x: [number, number]; y: [number, number] } | null; lines: Array<{ id: string; points: Array<[number, number] | null> }> }>;
 }
-const LINES = '[data-stage-figure] canvas[data-figure]';
+const LINES = '[data-stage-figure] > canvas[data-figure]';
 const seen = (page: Page): Promise<Seen> => page.locator(LINES).evaluate(element => (element as HTMLCanvasElement & { __figureInspect: () => Seen }).__figureInspect());
 /** Where across (in the axis's unit) a line drawn is highest. */
 async function highest(page: Page, line: string): Promise<number> {

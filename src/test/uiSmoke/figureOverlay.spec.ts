@@ -60,7 +60,7 @@ interface Seen {
     names: Array<{ line: string; text: string; left: number; top: number; width: number; height: number; joined?: boolean }>;
     mark: { lane: string; line: string; index: number; x: number; value: number; px: number; py: number } | null;
 }
-const FIGURE = '[data-stage-figure] canvas[data-figure]';
+const FIGURE = '[data-stage-figure] > canvas[data-figure]';
 /** The last draw the overlay's own Figure asked for (another Figure of the comparison, its two spectrograms, asks for its own). */
 const lastDraw = async <T>(page: Page): Promise<T> => {
     const { figureId } = await page.locator(FIGURE).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { figureId: string } }).__figureInspect());
