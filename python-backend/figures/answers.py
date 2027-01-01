@@ -72,9 +72,6 @@ class Answer:
     #: apart (``whole_points``).
     begins: float | None = None
     partial: tuple[int, int] = (0, 0)
-    #: How many independent looks at the sound each value is the mean power of (stage_view.independent_averages);
-    #: None: not such a mean, or not known.
-    averages: Values | None = None
 
 
 #: The image quantities of signed values, pooled by the cell of largest magnitude and coloured about 0: a
@@ -338,8 +335,6 @@ class LayerOne(Protocol):
     ) -> tuple[Values, Values] | None: ...
 
     def level_delta(self, compare: Values, base: Values) -> Values: ...
-
-    def delta_scatter(self, compare: Values, base: Sequence[Values]) -> Values: ...
 
     def difference(self, compare: Values, base: Values) -> Values: ...
 

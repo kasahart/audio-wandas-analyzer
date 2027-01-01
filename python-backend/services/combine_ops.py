@@ -18,8 +18,6 @@ The rules are 第 1 節「答えを作る順序」 of the design:
   method (the two sets may spread differently and may be of different sizes): none where either set has fewer than
   two recordings, or where either has no mean (``mean_difference_interval``). It takes the recordings of the two
   sets to be independent: a caller whose sets share a recording asks for none;
-- a level that is a mean power scatters with how many independent looks it is the mean of (``level_scatter``), and a
-  level Δ with both its sides' (``delta_scatter``);
 - a level Δ is the difference of the dB values, compare − base (never a Frame subtraction, which is of amplitudes);
 - a trend's usual is the median per point over the recordings that have a value there, none where fewer than three
   have one (``median_of_present``): a recording that lacks a band does not take that band's usual from the others;
@@ -138,21 +136,6 @@ def mean_difference_interval(
         half = np.where(spread > 0, stdtrit(freedom, 0.975) * np.sqrt(spread), 0.0)
     half[np.isnan(spread)] = np.nan
     return delta - half, delta + half
-
-
-def level_scatter(averages: np.ndarray) -> np.ndarray:
-    """The standard deviation (dB) of the level of a steady noise that is the mean power of ``averages`` independent
-    looks at it: 10/ln 10 · 1/√averages (Bendat and Piersol), float64. Close for some ten looks or more; fewer scatter
-    wider than it says."""
-    return 10 / np.log(10) / np.sqrt(np.asarray(averages, dtype=np.float64))
-
-
-def delta_scatter(compare: np.ndarray, base: Sequence[np.ndarray]) -> np.ndarray:
-    """The standard deviation (dB) of a level Δ between noises that do not differ, from the ``averages`` of the
-    compared recording and of each recording of the base. A base of several is taken to scatter as the widest one of
-    them, never less: their median or mean scatters no more than that."""
-    widest = np.max([level_scatter(averages) for averages in base], axis=0)
-    return np.hypot(level_scatter(compare), widest)
 
 
 def level_delta(compare: np.ndarray, base: np.ndarray) -> np.ndarray:

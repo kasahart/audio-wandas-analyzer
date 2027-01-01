@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { conclusionAlso, conclusionHtml, conclusionLineHtml, conclusionOf, createConclusionLine, nameCuts, type Compared } from '../webview/runtime/compare/conclusionLine';
+import { conclusionHtml, conclusionLineHtml, conclusionOf, createConclusionLine, nameCuts, type Compared } from '../webview/runtime/compare/conclusionLine';
 import { getStrings } from '../shared/i18n/strings';
 
 const en = getStrings('en'), ja = getStrings('ja');
@@ -66,7 +66,7 @@ test('the line under the sentence keeps its height while it waits for a picture,
     // (As a browser has it: nothing hidden has a height.)
     note.getBoundingClientRect = () => ({ height: line.hidden ? 0 : 36 }) as DOMRect;
     const view = createConclusionLine(line, en), kept = (): string => note.style.minHeight;
-    const paint = (now: typeof peak | null): string => { view.paint({ peak: now, others: null, waiting: !now }, null, false); return kept(); };
+    const paint = (now: typeof peak | null): string => { view.paint(now, null, false); return kept(); };
     const rule = 'Rule: the figures under the conclusion do not jump (docs/design-spec.md, D03). Fix: paint in src/webview/runtime/compare/conclusionLine.ts';
     view.of(of);
     assert.equal(paint(peak), '', rule);
@@ -77,27 +77,4 @@ test('the line under the sentence keeps its height while it waits for a picture,
     assert.equal(paint(null), '', `${rule}: out of sight`);
     view.of(of);
     assert.equal(paint(null), '', `${rule}: back, its picture on its way`);
-});
-
-test('where else the two differ stands under the sentence, each place a button; with none named nothing is said of the rest, and its line stays while a picture is on its way (#1518)', () => {
-    const rule = 'Rule: the first line says where else the recordings differ, and never that they are alike elsewhere (docs/display-rules/R01.md). Fix: conclusionAlso and paint in src/webview/runtime/compare/conclusionLine.ts';
-    const named = [{ at: '500 Hz', amount: '7.7 dB', above: false, x: 500, value: -7.7, near: [350, 707] as [number, number] }, { at: '1.2 kHz', amount: '4.0 dB', above: true, x: 1200, value: 4, near: [1000, 1400] as [number, number] }];
-    const said = (strings: typeof en, more: number, count = 2): string => conclusionAlso(strings, { named: named.slice(0, count), more }).map(piece => piece.text).join('');
-    assert.equal(said(en, 0, 1), 'Also different: 500 Hz (7.7 dB lower)', rule);
-    assert.equal(said(en, 3), 'Also different: 500 Hz (7.7 dB lower), 1.2 kHz (4.0 dB higher), and 3 more', rule);
-    assert.equal(said(ja, 3), 'ほかにも違う所：500 Hz（7.7 dB 低い）、1.2 kHz（4.0 dB 高い）、ほか 3 か所', rule);
-    assert.deepEqual([conclusionAlso(en, { named: [], more: 0 }), conclusionAlso(en, null)], [[], []], rule);
-
-    const line = new JSDOM(conclusionLineHtml(en, '')).window.document.querySelector<HTMLElement>('.stage-conclusion')!, also = line.querySelector<HTMLElement>('[data-stage-conclusion-also]')!;
-    const view = createConclusionLine(line, en);
-    view.of(of);
-    view.paint({ peak, others: { named, more: 0 }, waiting: false }, null, true);
-    assert.deepEqual([...also.querySelectorAll<HTMLElement>('[data-action="stage-conclusion-near"]')].map(button => button.dataset.near), ['350 707', '1000 1400'], rule);
-    assert.equal(also.textContent, said(en, 0), rule);
-    view.paint({ peak: null, others: null, waiting: true }, null, false);
-    assert.deepEqual([also.textContent, also.hidden], ['', false], `${rule}: a picture on its way`);
-    view.paint({ peak, others: { named: [], more: 0 }, waiting: false }, null, true);
-    assert.deepEqual([also.textContent, also.hidden], ['', false], `${rule}: none named`);
-    view.paint({ peak, others: null, waiting: false }, null, true);
-    assert.equal(also.hidden, true, `${rule}: a result it cannot be told of has no empty line`);
 });

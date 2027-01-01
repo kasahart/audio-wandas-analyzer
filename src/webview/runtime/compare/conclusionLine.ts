@@ -3,16 +3,16 @@
  * by how much), with what that is the difference of. It is that one point, not a verdict on the recordings (#1404); beside it the two recordings through that band, and the result written out
  * (docs/display-rules.md R7). Every number is the Figure's own text (figure.ts `headlinePeak`): none is worked out here.
  */
-import type { HeadlineOthers, HeadlinePeak } from '../../figure/index';
-import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
+import type { HeadlinePeak } from '../../figure/index';
+import type { UiStrings } from '../../../shared/i18n/strings';
 import { graphemes } from '../../../shared/utils/graphemes';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { ROLE_COLORS } from '../../../shared/gui/roleColors';
 import { hasNumber, roleName } from '../../../shared/gui/roleNames';
 import { HEAD_LEAST, NAME_TAIL, sharedEnd, tailLength } from '../common/nameTail';
 
-type Strings = Pick<UiStrings, 'stageConclusionHigher' | 'stageConclusionLower' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
-    | 'stageConclusionAlso' | 'stageConclusionAlsoShort' | 'stageConclusionAlsoHigher' | 'stageConclusionAlsoLower' | 'stageConclusionAlsoBetween' | 'stageConclusionAlsoMore' | 'hintStageConclusionAlso' | 'ariaStageConclusion' | 'compareReportHint' | 'stageConclusionGroup' | 'stageConclusionGroupMean' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
+type Strings = Pick<UiStrings, 'stageConclusionHigher' | 'stageConclusionLower' | 'stageConclusionOf' | 'stageConclusionMore' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
+    | 'ariaStageConclusion' | 'compareReportHint' | 'stageConclusionGroup' | 'stageConclusionGroupMean' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
 
 /** What the sentence is of, besides the Figure's peak. */
 export interface Compared {
@@ -28,11 +28,9 @@ export interface Compared {
 export function conclusionLineHtml(strings: Strings, reportHint: string): string {
     return `<section class="stage-conclusion" data-stage-figure-head aria-label="${escapeHtml(strings.ariaStageConclusion)}" hidden>`
         + `<div class="stage-conclusion-words"><p class="stage-conclusion-say" data-stage-conclusion></p></div>`
-        // Where else the two differ: its room is kept while nothing is said there.
-        + `<p class="stage-conclusion-also" data-stage-conclusion-also hidden></p>`
         // What the sentence is of; then the Δ as the Figure words it, or why there is none.
-        + `<p class="stage-conclusion-note"><span data-stage-conclusion-of></span> <span class="compare-value" data-stage-figure-headline></span></p>`
-        + `<div class="stage-conclusion-acts"><span data-stage-conclusion-listen>${escapeHtml(strings.stageConclusionListen)}</span>`
+        + `<p class="stage-conclusion-note"><span data-stage-conclusion-of></span> <span data-stage-conclusion-more>${escapeHtml(strings.stageConclusionMore)}</span> <span class="compare-value" data-stage-figure-headline></span></p>`
+        + `<div class="stage-conclusion-acts" data-more="${escapeHtml(strings.stageConclusionMore)}"><span data-stage-conclusion-listen>${escapeHtml(strings.stageConclusionListen)}</span>`
         + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen" aria-pressed="false"></button>`
         + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen-base" aria-pressed="false" data-hint="${escapeHtml(strings.hintStageBaseListen)}" aria-description="${escapeHtml(strings.hintStageBaseListen)}">▶ ${escapeHtml(strings.entryBase)}</button>`
         + `<button type="button" class="tb-btn" data-action="stage-conclusion-report" data-hint="${escapeHtml(reportHint)}" aria-description="${escapeHtml(reportHint)}">${escapeHtml(strings.stageConclusionHandOver)}</button></div></section>`;
@@ -97,17 +95,6 @@ export function conclusionHtml(strings: Strings, peak: HeadlinePeak | null, of: 
     return escapeHtml(said).replace(/\{(\w+)\}/g, (whole, key: string) => parts[key] ?? whole);
 }
 
-/** Where else the two differ, in pieces: the places' own (`near`: pressed, the plots show that range) and the words round them. None with no other place: nothing is said of the rest. */
-export function conclusionAlso(strings: Strings, others: HeadlineOthers | null): Array<{ text: string; near?: readonly [number, number] }> {
-    if (!others?.named.length) return [];
-    const [before, after] = strings.stageConclusionAlso.split('{places}');
-    const places = others.named.map(item => ({ text: fillTemplate(item.above ? strings.stageConclusionAlsoHigher : strings.stageConclusionAlsoLower, { at: item.at, amount: item.amount }), near: item.near }));
-    return [
-        { text: before }, ...places.flatMap((place, at) => (at ? [{ text: strings.stageConclusionAlsoBetween }, place] : [place])),
-        ...(others.more ? [{ text: strings.stageConclusionAlsoBetween + fillTemplate(strings.stageConclusionAlsoMore, { n: others.more }) }] : []), ...(after ? [{ text: after }] : []),
-    ];
-}
-
 /** What else is in the difference of recordings not calibrated (first: a narrow page cuts the end), then what the sentence is of: the step, the region, the range looked in. */
 export function conclusionOf(strings: Strings, peak: HeadlinePeak | null, of: Compared): string {
     if (!peak) return '';
@@ -118,12 +105,10 @@ export function conclusionOf(strings: Strings, peak: HeadlinePeak | null, of: Co
 export interface ConclusionLine {
     /** What the line is of now; null: nothing is compared. While a step is `held` the line keeps its room, so the step stays under the pointer (#1285). */
     of(next: Compared | null, held?: boolean): void;
-    /** What the Figure says (null: nothing yet) — its peak, where else the two differ (null: that cannot be told, or it is on its way) — or what is listened to, changed. */
-    paint(figure: { peak: HeadlinePeak | null; others: HeadlineOthers | null; waiting: boolean } | null, playing: 'compared' | 'base' | null, band: boolean): void;
-    /** A place of the line that says where else they differ, pressed: `lookAt` shows its range. False: another button's press. */
-    act(action: string | null | undefined, pressed: HTMLElement | null, lookAt: (across: [number, number]) => void): boolean;
-    /** What the line says now, for the report's page: the sentence (empty with none; each recording's name with its line's colour, as painted now), where else they differ (empty: none named), and what it is of, or the Δ as the Figure words it. */
-    words(): { said: ReadonlyArray<{ text: string; color?: string }>; also: string; of: string };
+    /** The Figure's peak, or what is listened to, changed. */
+    paint(peak: HeadlinePeak | null, playing: 'compared' | 'base' | null, band: boolean): void;
+    /** What the line says now, for the report's page: the sentence (empty with none; each recording's name with its line's colour, as painted now), and what it is of, or the Δ as the Figure words it. */
+    words(): { said: ReadonlyArray<{ text: string; color?: string }>; of: string };
 }
 
 export function createConclusionLine(line: HTMLElement, strings: Strings): ConclusionLine {
@@ -132,16 +117,9 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
         if (!found) throw new Error(`the conclusion's line has no ${selector}`);
         return found;
     };
-    const say = query('[data-stage-conclusion]'), delta = query('[data-stage-figure-headline]'), note = query('[data-stage-conclusion-of]'), listen = query('[data-stage-conclusion-listen]'), noteLine = query('.stage-conclusion-note'), also = query('[data-stage-conclusion-also]');
+    const say = query('[data-stage-conclusion]'), delta = query('[data-stage-figure-headline]'), note = query('[data-stage-conclusion-of]'), listen = query('[data-stage-conclusion-listen]'), noteLine = query('.stage-conclusion-note');
     const compared = query('[data-action="stage-delta-listen"]'), base = query('[data-action="stage-delta-listen-base"]');
-    /** A line that is empty between two pictures (each zoom) keeps the lines it had, or the figures would jump (#1512). */
-    const keepRoom = (element: HTMLElement, says: boolean): void => {
-        // (Out of sight it has no height to keep: its own least height is there when it is back.)
-        const height = element.getBoundingClientRect().height;
-        if (says || !height) element.style.minHeight = '';
-        else if (element.textContent?.trim()) element.style.minHeight = `${height}px`;
-    };
-    let now: Compared | null = null, written = '', writtenAlso = '';
+    let now: Compared | null = null, written = '';
     return {
         of(next, held = false) {
             // (Only the room it had: with no line before the press, none is made.)
@@ -149,28 +127,18 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             now = next;
             line.hidden = !next;
         },
-        act(action, pressed, lookAt) {
-            if (action !== 'stage-conclusion-near') return false;
-            const [low, high] = (pressed?.dataset.near ?? '').split(' ').map(Number);
-            lookAt([low, high]);
-            // (The button pressed is gone with the picture: on to hearing the place.)
-            compared.focus({ preventScroll: true });
-            return true;
-        },
-        paint(figure, playing, band) {
-            const peak = figure?.peak ?? null, others = figure?.others ?? null, waiting = !!figure?.waiting;
+        paint(peak, playing, band) {
             // (Only its room is kept while a step is held: with other words it could be of another height.)
             if (line.classList.contains('is-kept')) return;
             const says = now ? conclusionOf(strings, peak, now) : '';
-            keepRoom(noteLine, !!says);
+            // Between two pictures (each zoom) it is empty: it keeps the lines it had, or the figures would jump (#1512).
+            // (Out of sight it has no height to keep: its own least height is there when it is back.)
+            const height = noteLine.getBoundingClientRect().height;
+            if (says || !height) noteLine.style.minHeight = '';
+            else if (note.textContent) noteLine.style.minHeight = `${height}px`;
             const html = now ? conclusionHtml(strings, peak, now) : '';
             if (html !== written) say.innerHTML = written = html;
             note.textContent = says;
-            const places = now ? conclusionAlso(strings, others).map(({ text, near }, at) => (near ? `<button type="button" class="tb-btn" data-action="stage-conclusion-near" data-near="${near.join(' ')}" data-hint="${escapeHtml(strings.hintStageConclusionAlso)}" aria-description="${escapeHtml(strings.hintStageConclusionAlso)}">${escapeHtml(text)}</button>` : at ? `<span>${escapeHtml(text)}</span>` : `<span class="stage-conclusion-also-lead" data-short="${escapeHtml(strings.stageConclusionAlsoShort)}"><span>${escapeHtml(text)}</span></span>`)).join('') : '';
-            // Its line stays, empty, where none is named and between two pictures: nothing below it moves.
-            keepRoom(also, !waiting);
-            if (!waiting) also.hidden = !others;
-            if (places !== writtenAlso) also.innerHTML = writtenAlso = places;
             compared.textContent = `${playing === 'compared' ? '■' : '▶'} ${roleName(now?.compared.slot ?? 1, strings)}`;
             base.textContent = `${playing === 'base' ? '■' : '▶'} ${strings.entryBase}`;
             compared.setAttribute('aria-pressed', String(playing === 'compared'));
@@ -184,8 +152,7 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
                 const slot = node instanceof HTMLElement ? node.dataset.slot : undefined;
                 return { text: node.textContent ?? '', ...(slot === undefined ? {} : { color: ROLE_COLORS[Number(slot)] ?? now?.compared.colour }) };
             }),
-            also: now ? also.textContent ?? '' : '',
-            of: !now ? '' : note.textContent || delta.textContent || '',
+            of: !now ? '' : note.textContent ? `${note.textContent} ${strings.stageConclusionMore}` : delta.textContent || '',
         }),
     };
 }

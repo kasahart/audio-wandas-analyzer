@@ -21,7 +21,7 @@ import { createConditionTable, type ConditionTableView } from './conditionTable'
 import { conditionTable } from '../charts/conditionTable';
 import { createPlaceMarks } from './markedPlace';
 import { createPictureFrame, type PictureGestures } from './pictureFrame';
-import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureSpec, type FigureTable, type FigureView, type FigureWords, type HeadlineOthers, type HeadlinePeak } from '../figure/index';
+import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureSpec, type FigureTable, type FigureView, type FigureWords, type HeadlinePeak } from '../figure/index';
 
 /** A condition compared: its line, and its recordings by path (the ones no picture can be had of too). */
 export interface ComparedSet { readonly line: string; readonly members: readonly string[] }
@@ -159,8 +159,8 @@ export interface CompareOverlayDeps {
 /** The table of what is shown; `lines`: what each of its columns is of, in their order. */
 export type OverlayTable = FigureTable & { lines?: readonly LineOf[]; /** The point the headline named when it was asked. */ difference?: LargestDifference | null };
 
-/** The point a comparison's headline names: where (`at`, on the axis across), how much, and the range it is the largest in; and where else they differ there (null: that cannot be told). */
-export interface LargestDifference extends LineOf { at: number; value: number; within: [number, number] | null; others: { named: ReadonlyArray<{ at: number; value: number }>; more: number } | null }
+/** The point a comparison's headline names: where (`at`, on the axis across), how much, and the range it is the largest in. */
+export interface LargestDifference extends LineOf { at: number; value: number; within: [number, number] | null }
 
 export interface CompareOverlayScreen {
     /** Shows the overlay of these recordings, at the comparison's range. */
@@ -174,9 +174,7 @@ export interface CompareOverlayScreen {
     /** + / − / R with the pointer on no plot: the overlay's axis across zoomed, or reset. False when hidden. */
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
     /** Where the two differ most, in words, and the band that point stands in; null where there is no Δ. */
-    headline(): { text: string; band: [number, number] | null; peak: HeadlinePeak | null; others: HeadlineOthers | null; /** Its picture is on its way. */ waiting: boolean } | null;
-    /** Shows this range across (the axis's own unit) and keeps every range up, as a box zoom does. */
-    lookAt: (across: readonly [number, number]) => void;
+    headline(): { text: string; band: [number, number] | null; peak: HeadlinePeak | null } | null;
     /** What the base group's line and band shown are (charts/compareOverlay.ts); null without one. */
     baseDrawn(): ReturnType<typeof baseDrawn>;
     /** The recordings the picture on show is without, each with the figure service's reason. */
@@ -396,7 +394,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     /** The headline's Δ as numbers, and what it is the difference of. */
     const largest = (): LargestDifference | null => {
         const point = headline.said()?.point, line = headlineSpec?.lanes.flatMap(lane => lane.lines).find(item => item.id === point?.line);
-        return point && line ? { ...lineOf(line, point.used, pathFor), at: point.x, value: point.value, within: point.within, others: point.others && { named: point.others.named.map(({ x, value }) => ({ at: x, value })), more: point.others.more } } : null;
+        return point && line ? { ...lineOf(line, point.used, pathFor), at: point.x, value: point.value, within: point.within } : null;
     };
     const table = deps.tableView ? createConditionTable({ document: deps.document, ...(deps.place ? { place: deps.place } : {}), answers: deps.answers, words: deps.words, view: deps.tableView }) : null;
     /** What the table is of: the spec's sets, while a condition is compared with a base as lines over one another. */
@@ -618,11 +616,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         },
         inspect: () => figure?.inspect() ?? null,
         // (0 is no difference to head the comparison with.)
-        headline: () => { const said = headline.said(); return said && { ...said, peak: said.peak?.value === 0 ? null : said.peak, others: said.point?.others ?? null }; },
-        lookAt(across) {
-            range = { view: { ...viewNow(), x: [...across] }, under: deps.freshZoom() };
-            deps.rerender();
-        },
+        headline: () => { const said = headline.said(); return said?.peak?.value === 0 ? { ...said, peak: null } : said; },
         baseDrawn: () => (lastSpec ? baseDrawn(lastSpec) : null),
         leftOut: () => (countsNow()?.shown.excluded ?? []).flatMap(item => { const path = pathFor(item.key); return path ? [{ path, reason: item.reason }] : []; }),
         exportCsv: async () => {

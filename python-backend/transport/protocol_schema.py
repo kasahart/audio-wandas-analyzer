@@ -1110,35 +1110,11 @@ DEFINITIONS: dict[str, Schema] = {
             "xStep": _NUMBER,
             "value": _NUMBER,
             # The frequency band the point stands in (figures/headline.py peak_band); none for a Δ not over frequency.
-            "band": {"$ref": "#/$defs/FigureStretch"},
-            # Where else the Δ is large (figures/headline.py other_peaks), largest first, and how many more there are;
-            # absent where it cannot be told (not levels over frequency, or the scatter of the noise is not known).
-            "others": {
+            "band": {
                 "type": "object",
-                "required": ["named", "more"],
-                "properties": {
-                    "named": {"type": "array", "items": {"$ref": "#/$defs/FigureOtherPeak"}},
-                    "more": {"type": "integer", "minimum": 0},
-                },
+                "required": ["low", "high"],
+                "properties": {"low": _NUMBER, "high": _NUMBER},
             },
-        },
-    },
-    "FigureStretch": {
-        "type": "object",
-        "required": ["low", "high"],
-        "properties": {"low": _NUMBER, "high": _NUMBER},
-    },
-    "FigureOtherPeak": {
-        "type": "object",
-        "required": ["index", "x", "value", "band", "near"],
-        "properties": {
-            "index": {"type": "integer", "minimum": 0},
-            "x": _NUMBER,
-            "xStep": _NUMBER,
-            "value": _NUMBER,
-            "band": {"$ref": "#/$defs/FigureStretch"},
-            # The range across to look at it in, where it is the largest.
-            "near": {"$ref": "#/$defs/FigureStretch"},
         },
     },
     "FigureDrawnLine": {

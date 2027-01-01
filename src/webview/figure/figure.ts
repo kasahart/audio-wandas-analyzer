@@ -44,7 +44,6 @@ import { installRangePopover, openAxisPart, type RangePopover, type RangePopover
 import { axisScale, valueScale, windowedScale, type AxisPart, type AxisScale, type ValueScale } from './axisScale';
 import { inDb, levelAxisName, levelUnitOfName, lineAxisNames, type LineAxis, type LineAxisWords, colourAxisName, deltaAxisName, rowsAxisName, withDeltaPair } from './axisNames';
 import { BINS_COLOURS, paintBins, placeBins, type PlacedBins } from './binsLane';
-import { headlineOthers, type HeadlineOthers } from './headlineOthers';
 import { fieldWindow } from './fieldWindow';
 import { placeLineNames, type PlacedName } from './lineNames';
 import { fitted } from './pngLegend';
@@ -489,7 +488,7 @@ export function pointMarksOf(points: ReadonlyArray<readonly [number, number] | n
 /** Where a Δ of levels is largest, in words: the frequency, the amount without its sign, and whether the compared line is the one above. */
 export interface HeadlinePeak { at: string; amount: string; above: boolean; /** The Δ itself (dB), signed. */ value: number; /** The range across it was looked for in: the one shown. */ range: string; /** Every recording the Δ is taken of is calibrated (R4). */ calibrated: boolean }
 
-export interface HeadlinePoint { line: string; x: number; value: number; within: [number, number] | null; used: readonly string[]; /** null: where else cannot be told. */ others: HeadlineOthers | null }
+export interface HeadlinePoint { line: string; x: number; value: number; within: [number, number] | null; used: readonly string[] }
 
 /** What the Figure drew and reads now, for tests and the browser checks: places in canvas CSS px. */
 export interface FigureInspection {
@@ -1293,7 +1292,7 @@ export function createFigure(options: FigureOptions): Figure {
     };
     const headlinePoint = (): HeadlinePoint | null => {
         const found = headlinePeak();
-        return found && { line: found.peak.line, x: found.peak.x, value: found.peak.value, within: found.lane.range ? [found.lane.range.x[0], found.lane.range.x[1]] : null, used: lineKeys(found.peak.line), others: headlineOthers(found.peak.others, (x, step) => acrossText(found.lane, x, step), value => lineValueText(found.lane, value)) };
+        return found && { line: found.peak.line, x: found.peak.x, value: found.peak.value, within: found.lane.range ? [found.lane.range.x[0], found.lane.range.x[1]] : null, used: lineKeys(found.peak.line) };
     };
     /** The Δ lane's headline (第 5 節 オ): its point in the readout's form, or why there is none. Empty while waiting. */
     const headlineText = (): string => {

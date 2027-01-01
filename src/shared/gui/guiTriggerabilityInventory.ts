@@ -82,7 +82,6 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'listen-band-clear',
     'stage-delta-listen',
     'stage-delta-listen-base',
-    'stage-conclusion-near',
     'stage-conclusion-report',
     'stage-steps',
     'stage-stack',
@@ -346,13 +345,6 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         label: 'Write the comparison as a report folder: an overlay PNG per slot (and its Δ when shown), report CSV and the Recipe with its region',
         entryPoints: ['selection-toolbar', 'results-toolbar', 'dialog'],
         triggers: ['stage-png', 'stage-report', 'stage-conclusion-report'],
-        regressionLayers: ['node:test', 'ui-smoke'],
-    },
-    {
-        id: 'compare-other-differences',
-        label: 'Under the comparison\'s first line, where else the two recordings differ (the three largest places, and how many more): a press on one shows that place, whose difference the first line then says; R shows the whole range again',
-        entryPoints: ['results-toolbar'],
-        triggers: ['stage-conclusion-near'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {
