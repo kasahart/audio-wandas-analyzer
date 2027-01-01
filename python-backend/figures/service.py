@@ -629,7 +629,7 @@ class FigureService:
             )
             lines: list[LinePlan] = []
             reaches: dict[str, tuple[Values, Values]] = {}
-            sides: dict[str, tuple[Values, Values]] = {}
+            delta_sides: dict[str, tuple[Values, Values]] = {}
             for line in lane.lines:
                 drawn = found.lines[line.id]
                 if not drawn.drawn:
@@ -677,7 +677,7 @@ class FigureService:
                     else:
                         xs, (compared, base) = self._common([(compare.xs, compare.values), median_of(group, (key,))])
                     values = self._ops.level_delta(compared, base) if in_db else self._ops.difference(compared, base)
-                    sides[line.id] = compared, base
+                    delta_sides[line.id] = compared, base
                     lines.append(LinePlan(line.id, line.role, None, xs, values, False))
                 nbytes += int(getattr(lines[-1].values, "nbytes", 0)) + int(getattr(lines[-1].xs, "nbytes", 0))
                 nbytes += sum(int(getattr(part, "nbytes", 0)) for part in lines[-1].spread or ())
@@ -769,7 +769,7 @@ class FigureService:
                         )
                         peak = replace(peak, band=band)
                     if peak is not None:
-                        headlines.setdefault(lane.id, with_sides(peak, *sides[plan.id]))
+                        headlines.setdefault(lane.id, with_sides(peak, *delta_sides[plan.id]))
             plans.append(
                 LanePlan(
                     lane.id,
