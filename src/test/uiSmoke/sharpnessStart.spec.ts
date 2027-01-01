@@ -5,7 +5,7 @@ import { sampleSet, wavBytes } from '../../shared/samples/sampleSet';
 import { getStrings } from '../../shared/i18n/strings';
 import { SETTLING_S } from '../../shared/recipe/settledStart';
 import { expect, settled, test, type Page } from './canvasAudit';
-import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
+import { backendRequired, openEntry, readLargest, type ScannedFile } from './entryHelpers';
 import { pressStepTool } from './stepTools';
 import { bridgeComparison, RealBackend } from './realBackend';
 
@@ -82,7 +82,7 @@ test('the first 0.3 s of a sharpness is in no line and no largest Δ, and the fi
     const stop = await open(page, fans!);
     await expect.poll(async () => { await settled(page); const now = await seen(page); return !now.waiting && !!now.lanes[0]?.spans?.length; }, { timeout: 60_000 }).toBe(true);
 
-    const headline = page.locator('[data-stage-figure-head]');
+    const headline = await readLargest(page);
     await expect(headline).toContainText('1.252 s');
     await expect(headline).toContainText('+1.78 acum');
     const [lane] = (await seen(page)).lanes;

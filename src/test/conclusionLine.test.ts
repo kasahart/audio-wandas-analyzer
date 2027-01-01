@@ -6,26 +6,23 @@ import { getStrings } from '../shared/i18n/strings';
 
 const en = getStrings('en'), ja = getStrings('ja');
 const of: Compared = { compared: { name: 'fan-09', slot: 1 }, base: { name: 'fan-01', heard: true }, step: 'Average spectrum', region: null };
-const peak = { at: '3.5 kHz', amount: '25.8 dB', value: 25.8, above: true, range: '20 Hz–8 kHz', calibrated: false };
 const words = (html: string): string => html.replace(/<[^>]*>/g, '');
 
-test('the sentence says the point of largest difference, which recording is higher there and by how much, with the Figure\'s own words (#1118, #1404)', () => {
-    assert.equal(words(conclusionHtml(en, peak, of)), 'Largest Δ at 3.5 kHz: fan-09 is 25.8 dB higher than fan-01');
-    assert.equal(words(conclusionHtml(ja, peak, of)), '最大の差 3.5 kHz：fan-09 が fan-01 より 25.8 dB 高い');
-    assert.equal(words(conclusionHtml(en, { ...peak, above: false }, of)), 'Largest Δ at 3.5 kHz: fan-09 is 25.8 dB lower than fan-01');
-    assert.equal(conclusionHtml(en, null, of), '', 'no largest Δ of levels over frequency: no sentence');
+test('the line says what is compared, and nothing of what was found (#1530)', () => {
+    assert.equal(words(conclusionHtml(en, of)), 'fan-09 compared with fan-01');
+    assert.equal(words(conclusionHtml(ja, of)), 'fan-01 と fan-09 の比較');
 });
 
 test('a recording\'s name is text, whatever is in it, and keeps its role\'s colour', () => {
-    const html = conclusionHtml(en, peak, { ...of, compared: { name: '<i>{base}</i>', slot: 2 } });
-    assert.match(html, /: <b class="stage-conclusion-name" data-slot="2" data-role="Compare 2" title="&lt;i&gt;\{base\}&lt;\/i&gt;"><span class="stage-conclusion-tail">&lt;i&gt;\{base\}&lt;\/i&gt;<\/span><\/b> is /);
+    const html = conclusionHtml(en, { ...of, compared: { name: '<i>{base}</i>', slot: 2 } });
+    assert.match(html, /^<b class="stage-conclusion-name" data-slot="2" title="&lt;i&gt;\{base\}&lt;\/i&gt;"><span class="stage-conclusion-tail">&lt;i&gt;\{base\}&lt;\/i&gt;<\/span><\/b> compared with /);
 });
 
 test('a long name is cut in its middle: the end that tells it from the other recordings stays in sight', () => {
-    const html = conclusionHtml(en, peak, { ...of, compared: { name: 'anomaly_id_00_00000007.wav', slot: 1 }, base: { name: 'normal_id_00_00000012.wav', heard: true } });
+    const html = conclusionHtml(en, { ...of, compared: { name: 'anomaly_id_00_00000007.wav', slot: 1 }, base: { name: 'normal_id_00_00000012.wav', heard: true } });
     assert.match(html, /<span class="stage-conclusion-head">anomaly_id_00_<\/span><span class="stage-conclusion-tail"><span class="stage-conclusion-lead"><bdi dir="ltr">000000<\/bdi><\/span><span class="stage-conclusion-differs">07\.wav<\/span><\/span>/);
     assert.match(html, /<span class="stage-conclusion-head">normal_id_00_<\/span><span class="stage-conclusion-tail"><span class="stage-conclusion-lead"><bdi dir="ltr">000000<\/bdi><\/span><span class="stage-conclusion-differs">12\.wav<\/span><\/span>/);
-    assert.equal(words(html), 'Largest Δ at 3.5 kHz: anomaly_id_00_00000007.wav is 25.8 dB higher than normal_id_00_00000012.wav', 'the whole name is in the sentence');
+    assert.equal(words(html), 'anomaly_id_00_00000007.wav compared with normal_id_00_00000012.wav', 'the whole name is in the line');
 });
 
 test('a long name is cut so that the first character that differs from the other name is the last to go (#1457)', () => {
@@ -55,26 +52,34 @@ test('a long name is cut so that the first character that differs from the other
     }
 });
 
-test('what the sentence is of: the step, the region, the range it was looked for in, and that a recording gain is in the difference of recordings not calibrated (#1404)', () => {
-    assert.equal(conclusionOf(en, peak, of), 'Not calibrated: a different recording gain shows as a difference too. One point of: Average spectrum, within the 20 Hz–8 kHz shown.');
-    assert.equal(conclusionOf(ja, { ...peak, calibrated: true }, { ...of, region: '区間 1–2 s' }), '「Average spectrum」 · 区間 1–2 s · 表示中の 20 Hz–8 kHz の中の 1 点。');
-    assert.equal(conclusionOf(en, peak, { ...of, step: '' }), 'Not calibrated: a different recording gain shows as a difference too.', 'while a step is held: the picture is of the chain without it');
+test('of what: the step, the region, and that a recording gain is in the difference of levels not calibrated (#1404)', () => {
+    assert.equal(conclusionOf(en, false, of), 'Not calibrated: a different recording gain shows as a difference too. Average spectrum');
+    assert.equal(conclusionOf(ja, true, { ...of, region: '区間 1–2 s' }), '「Average spectrum」 · 区間 1–2 s');
+    assert.equal(conclusionOf(en, false, { ...of, step: '' }), 'Not calibrated: a different recording gain shows as a difference too.', 'while a step is held: the picture is of the chain without it');
 });
 
-test('the line under the sentence keeps its height while it waits for a picture, and none from while it was out of sight (#1512)', () => {
-    const line = new JSDOM(conclusionLineHtml(en, '')).window.document.querySelector<HTMLElement>('.stage-conclusion')!, note = line.querySelector<HTMLElement>('.stage-conclusion-note')!;
-    // (As a browser has it: nothing hidden has a height.)
-    note.getBoundingClientRect = () => ({ height: line.hidden ? 0 : 36 }) as DOMRect;
-    const view = createConclusionLine(line, en), kept = (): string => note.style.minHeight;
-    const paint = (now: typeof peak | null): string => { view.paint(now, null, false); return kept(); };
-    const rule = 'Rule: the figures under the conclusion do not jump (docs/design-spec.md, D03). Fix: paint in src/webview/runtime/compare/conclusionLine.ts';
+test('the line\'s words stay while a picture is on its way, and the ▶ through the band come only once the largest Δ was asked for (#1512, #1530)', () => {
+    const line = new JSDOM(conclusionLineHtml(en, '')).window.document.querySelector<HTMLElement>('.stage-conclusion')!;
+    const view = createConclusionLine(line, en), part = (name: string): HTMLElement => line.querySelector<HTMLElement>(name)!;
+    const read = part('[data-action="stage-delta-read"]'), plays = ['[data-stage-conclusion-listen]', '[data-action="stage-delta-listen"]', '[data-action="stage-delta-listen-base"]'].map(part);
+    const note = (): string => part('.stage-conclusion-note').textContent!.trim(), known = { waiting: false, point: {} as object | null, text: 'Largest Δ', peak: { calibrated: false } as { calibrated: boolean } | null, asked: false, bandText: '2.5 kHz–3.5 kHz' };
+    const rule = 'Rule: the figures under the first line do not jump, and it names no place of its own accord (docs/design-spec.md D03, docs/display-rules.md R7). Fix: paint in src/webview/runtime/compare/conclusionLine.ts';
     view.of(of);
-    assert.equal(paint(peak), '', rule);
-    assert.equal(paint(null), '36px', rule);
-    assert.equal(paint(null), '36px', rule);
-    assert.equal(paint(peak), '', rule);
-    view.of(null);
-    assert.equal(paint(null), '', `${rule}: out of sight`);
-    view.of(of);
-    assert.equal(paint(null), '', `${rule}: back, its picture on its way`);
+    view.paint({ ...known, waiting: true, peak: null, point: null, text: '' }, null);
+    assert.deepEqual([read.getAttribute('aria-disabled'), note()], ['true', 'Average spectrum'], `nothing to read yet. ${rule}`);
+    view.paint(known, null);
+    const said = note();
+    assert.match(said, /^Not calibrated: .* Average spectrum$/u, rule);
+    assert.deepEqual([read.getAttribute('aria-disabled'), ...plays.map(play => play.hidden)], ['false', true, true, true], rule);
+    view.paint({ ...known, waiting: true, peak: null, point: null, text: '' }, null);
+    assert.equal(note(), said, rule);
+    view.paint({ ...known, asked: true }, 'base');
+    assert.deepEqual(plays.map(play => [play.hidden, play.textContent]), [[false, 'Listen to 2.5 kHz–3.5 kHz'], [false, '▶ Compare 1'], [false, '■ Base']], rule);
+    assert.match(note(), /^Not calibrated: .* Largest Δ$/u, `in the room of the step. ${rule}`);
+    assert.equal(view.words().of, said, `an export does not have it. ${rule}`);
+    view.of({ ...of, base: { name: 'the median', heard: false } });
+    view.paint({ ...known, asked: true }, null);
+    assert.equal(plays[2].hidden, true, 'a base with no sound of its own');
+    view.paint({ ...known, peak: null, point: null, text: '— (no Δ)' }, null);
+    assert.equal(note(), 'Average spectrum — (no Δ)', `why there is nothing to read. ${rule}`);
 });

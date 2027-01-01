@@ -158,7 +158,6 @@ function figureLines(table: NonNullable<ReportInput['figure']>['table'], lines: 
 export function compareManifest(input: ReportInput, manifest: ManifestInput, chain: RecipeDocument | null, files: ManifestFiles): Record<string, unknown> {
     const [first] = comparedRows(input), chosen = first ? input.row(first.path).base : null;
     const base = chosen?.kind === 'none' ? null : chosen, lines = linesOf(input, manifest, base?.kind === 'group');
-    const difference = input.figure?.difference;
     return {
         format: 'wavegaze.compare',
         version: '1.2',
@@ -181,8 +180,6 @@ export function compareManifest(input: ReportInput, manifest: ManifestInput, cha
         stepsPickChannels: !!input.recipe && !input.slotReference?.length && withChannel(input.recipe, 1) === input.recipe,
         figureDataId: input.figure?.dataId ?? null,
         figureLines: figureLines(input.figure?.table ?? null, lines),
-        // The point the page's sentence names: its place on the axis across, the difference there, and the range shown, where it is the largest.
-        pageDifference: difference ? { at: difference.at, value: difference.value, within: difference.within, ...lineOfRecordings(difference, lines), ends: undefined } : null,
         files: {
             page: files.page, table: files.table, definitions: files.definitions, figure: files.figure, figureTable: files.figureTable,
             recipes: files.recipes.map(name => recipeFile(name, files)), programs: files.recompute?.programs ?? [],

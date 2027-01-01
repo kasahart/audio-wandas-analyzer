@@ -11,7 +11,7 @@ Nothing else was changed: the same hum (100, 200 and 300 Hz), the same length (1
 
 The noise is also why a single point reads a little more than 12 dB. What WaveGaze showed on 2027-01-01 (`291a9a9`, wandas 0.19.0, its first steps left as they are: Average spectrum 1024):
 
-- Largest Δ at 2.156 kHz: `recording-2.wav` is 12.4 dB higher than `recording-1.wav`
+- Largest Δ (read with **Read the largest Δ**) at 2.156 kHz: `recording-2.wav` is 12.4 dB higher than `recording-1.wav`
 - At 515.625 Hz, the frequency nearest the tone: 7.7 dB lower
 - Away from both: 0.7 dB at most
 

@@ -1115,6 +1115,12 @@ DEFINITIONS: dict[str, Schema] = {
                 "required": ["low", "high"],
                 "properties": {"low": _NUMBER, "high": _NUMBER},
             },
+            # The two values the Δ there is the difference of; none where one of them has no value there.
+            "sides": {
+                "type": "object",
+                "required": ["compared", "base"],
+                "properties": {"compared": _NUMBER, "base": _NUMBER},
+            },
         },
     },
     "FigureDrawnLine": {

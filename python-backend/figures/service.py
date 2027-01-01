@@ -51,7 +51,7 @@ from figures.answers import (
     whole_points,
 )
 from figures.budget import Budget, Verdict
-from figures.headline import BAND_FLOOR_DB, Headline, delta_peak, peak_band, signal_peak
+from figures.headline import BAND_FLOOR_DB, Headline, delta_peak, peak_band, signal_peak, with_sides
 from figures.levels import SILENT_DB
 from figures.members import Excluded, Members, bin_counts, laid_over, members, rows_picked, rows_shown
 from figures.pick import (
@@ -612,7 +612,7 @@ class FigureService:
                     of = made.answer
                     peak = signal_peak(made.id, of.start, of.rate, of.values, band.range.x)
                     if peak is not None:
-                        headlines.setdefault(lane.id, peak)
+                        headlines.setdefault(lane.id, with_sides(peak, *made.sides) if made.sides else peak)
                 continue
             delta = any(line.of in ("delta", "meanDelta") for line in lane.lines)
             target = target_of(lane)
@@ -629,6 +629,7 @@ class FigureService:
             )
             lines: list[LinePlan] = []
             reaches: dict[str, tuple[Values, Values]] = {}
+            sides: dict[str, tuple[Values, Values]] = {}
             for line in lane.lines:
                 drawn = found.lines[line.id]
                 if not drawn.drawn:
@@ -676,6 +677,7 @@ class FigureService:
                     else:
                         xs, (compared, base) = self._common([(compare.xs, compare.values), median_of(group, (key,))])
                     values = self._ops.level_delta(compared, base) if in_db else self._ops.difference(compared, base)
+                    sides[line.id] = compared, base
                     lines.append(LinePlan(line.id, line.role, None, xs, values, False))
                 nbytes += int(getattr(lines[-1].values, "nbytes", 0)) + int(getattr(lines[-1].xs, "nbytes", 0))
                 nbytes += sum(int(getattr(part, "nbytes", 0)) for part in lines[-1].spread or ())
@@ -767,7 +769,7 @@ class FigureService:
                         )
                         peak = replace(peak, band=band)
                     if peak is not None:
-                        headlines.setdefault(lane.id, peak)
+                        headlines.setdefault(lane.id, with_sides(peak, *sides[plan.id]))
             plans.append(
                 LanePlan(
                     lane.id,
@@ -1079,7 +1081,7 @@ class FigureService:
             difference = replace(
                 answer, key=line.id, version=version, start=start, values=values, nbytes=int(values.nbytes)
             )
-            lines.append(BandLine(line.id, line.role, None, difference))
+            lines.append(BandLine(line.id, line.role, None, difference, (answer.values[first:], base.values[under:])))
         if not lines:
             return None
         signals = [(line.answer.start, line.answer.rate, line.answer.values) for line in lines]

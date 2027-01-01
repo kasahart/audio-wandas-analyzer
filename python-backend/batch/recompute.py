@@ -498,32 +498,6 @@ def check_line(comparison: Comparison, said: dict[str, Any], header: list[str], 
     return fine
 
 
-def check_page(comparison: Comparison, said: dict[str, Any]) -> bool:
-    """The difference the result page names: its value at its place, and that none in the range shown is larger."""
-    if said["within"] is None:
-        raise NotCheckedError("the folder does not say the range the page showed")
-    computed = Computed(comparison, {**said, "ends": None})
-    at = int(np.argmin(np.abs(computed.xs - said["at"])))
-    low, high = said["within"]
-    shown = (computed.xs >= low) & (computed.xs <= high) & np.isfinite(computed.values)
-    tolerance = TOLERANCE_DB if computed.in_db else TOLERANCE * computed.scale
-    same = abs(computed.values[at] - said["value"]) <= tolerance and math.isclose(
-        computed.xs[at], said["at"], rel_tol=1e-6, abs_tol=1e-6
-    )
-    if not same and computed.quiet[at]:
-        raise NotCheckedError(
-            f"at {said['at']:g} a recording holds only what rounding left, which another machine has other"
-        )
-    largest = float(np.abs(computed.values[shown & ~computed.quiet]).max(initial=0.0))
-    fine = same and largest <= abs(said["value"]) + tolerance
-    unit = " dB" if computed.in_db else ""
-    print(
-        f"{'matches ' if fine else 'DIFFERS '} the largest difference on the page: {said['value']:+.4g}{unit} at "
-        f"{said['at']:g} (computed {computed.values[at]:+.4g}{unit} there, {largest:.4g}{unit} at most)"
-    )
-    return fine
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Recompute this comparison's numbers from its recordings.")
     parser.add_argument("recordings", type=Path, help="the folder that holds the recordings compared")
@@ -543,11 +517,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"note: the export was made with wandas {wanted}, this is {wandas.__version__}")
     warnings.simplefilter("ignore")
 
-    lines, page = said["figureLines"], said["pageDifference"]
-    if not lines and not page:
+    lines = said["figureLines"]
+    if not lines:
         print("NOT CHECKED: the export holds no number of this figure, only its picture", file=sys.stderr)
         return 2
-    named = [one for item in [*lines, *([page] if page else [])] for one in (item["of"], item["minus"]) if one]
+    named = [one for item in lines for one in (item["of"], item["minus"]) if one]
     used = dict.fromkeys(index for one in named for index in one["recordings"] if index is not None)
     if comparison.paired:
         used |= dict.fromkeys(at for at, item in enumerate(comparison.recordings) if item["role"] == "base")
@@ -563,13 +537,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"The recordings are the ones compared: {len(used)} of the same content.")
 
     matched = differed = unchecked = 0
-    header, rows = _table(comparison.folder, said["files"]["figureTable"]) if lines else ([], [])
+    header, rows = _table(comparison.folder, said["files"]["figureTable"])
     checks = [(header[item["column"]], item) for item in lines]
-    if page:
-        checks.append(("the page's largest difference", None))
     for name, item in checks:
         try:
-            fine = check_page(comparison, page) if item is None else check_line(comparison, item, header, rows)
+            fine = check_line(comparison, item, header, rows)
         except Exception as error:  # noqa: BLE001 - one line that cannot be computed does not stop the rest.
             why = str(error) if isinstance(error, NotCheckedError) else f"{type(error).__name__}: {error}"
             print(f"NOT CHECKED  {name}: {why}")

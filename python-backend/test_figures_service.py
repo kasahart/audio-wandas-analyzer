@@ -142,6 +142,8 @@ def test_a_known_overlay_draws_the_median_compare_and_delta_with_its_range_headl
             "value": 35.0,
             # Its neighbours' Δ (15 dB) is under half its height: the band is the peak's own bin, edge to edge.
             "band": {"low": XS[PEAK] - 7.8125 / 2, "high": XS[PEAK] + 7.8125 / 2},
+            # The two values it is the difference of, so that whoever reads it sees how loud it is there (#1530).
+            "sides": {"compared": -10.0, "base": -45.0},
         }
     ]
     # 計算ア: four shown, four combined, n = 3 for the median.

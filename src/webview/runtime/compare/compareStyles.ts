@@ -197,28 +197,24 @@ export function compareStyles(narrow: number): string {
         .stage-conclusion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; flex: none; margin: 0; padding: 10px var(--page-side) 2px; container: stage-conclusion / inline-size; }
         .stage-conclusion[hidden]:not(.is-kept) { display: none; }
         .stage-conclusion.is-kept { visibility: hidden; }
-        /* (460px: beside less, the buttons go under the sentence before its names are down to a letter.) */
-        .stage-conclusion-words { flex: 1 1 460px; min-width: min(36ch, 100%); }
+        /* (320px: beside less, the buttons go under the words before the names are down to a letter.) */
+        .stage-conclusion-words { flex: 1 1 320px; min-width: min(36ch, 100%); }
         .stage-conclusion-words > p { margin: 0; overflow: hidden; }
-        /* One line, in which only the recordings' names give way: the numbers are never cut. */
+        /* One line, in which only the recordings' names give way. */
         .stage-conclusion-say { display: flex; height: 30px; font-size: 20px; line-height: 27px; white-space: pre; }
         /* A line less wide (a narrower page, or the list open beside it): the names whole before the size of the words. */
         @container stage-conclusion (width < 1330px) { .stage-conclusion-say { font-size: 17px; } }
         @container stage-conclusion (width < 970px) { .stage-conclusion-say { font-size: 16px; } }
         .stage-conclusion-say > * { flex: none; }
-        /* Under both the sentence and the buttons, and never cut (#1512). Its usual lines are kept while it is empty: nothing below it moves. */
+        /* Under both the words and the buttons, and never cut (#1512). Its usual lines are kept while it is empty: nothing below it moves. */
         .stage-conclusion-note { order: 1; flex: 1 0 100%; margin: -6px 0 0; min-height: 1.5em; font-size: 12px; line-height: 1.5; color: var(--muted); }
         @container stage-conclusion (width < 860px) { .stage-conclusion-note { min-height: 3em; } }
-        /* The sentence has said it: the Δ as the Figure words it stands only where no sentence can be made. */
-        .stage-conclusion:has([data-stage-conclusion]:not(:empty)) [data-stage-figure-headline] { display: none; }
-        .stage-conclusion:has([data-stage-conclusion]:empty) [data-stage-conclusion-more] { display: none; }
         /* Each recording's name over a line in its role's colour, as in the table and the legend. */
         .stage-conclusion-say > .stage-conclusion-name { display: flex; flex: 0 1 auto; min-width: 3ch; overflow: hidden; }
         /* A long name gives way around what tells it from the other (nameCuts, conclusionLine.ts): its head first, then the lead, cut at its start. */
         .stage-conclusion-head, .stage-conclusion-tail, .stage-conclusion-lead, .stage-conclusion-differs { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .stage-conclusion-tail, .stage-conclusion-differs { flex: none; max-width: 100%; }
-        /* (:where: no stronger than the narrow page's rule that hides the names.) */
-        :where(.stage-conclusion-tail:has(> .stage-conclusion-lead)) { display: flex; }
+        .stage-conclusion-tail:has(> .stage-conclusion-lead) { display: flex; }
         .stage-conclusion-lead { direction: rtl; }
         /* What is cut before the part kept says so, however little room there is: an ellipsis and the one character a browser never cuts. */
         .stage-conclusion-head:not(:has(+ * > .stage-conclusion-lead)), .stage-conclusion-lead { min-width: 1.75em; }
@@ -227,27 +223,25 @@ export function compareStyles(narrow: number): string {
         .stage-conclusion-name[data-slot="1"] { box-shadow: inset 0 -3px 0 var(--entry-compare); }
         .stage-conclusion-name[data-slot="2"] { box-shadow: inset 0 -3px 0 var(--entry-slot-2); }
         .stage-conclusion-name[data-slot="3"] { box-shadow: inset 0 -3px 0 var(--entry-slot-3); }
-        .stage-conclusion-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; }
+        /* (As wide as with the ▶ that come once the largest Δ is read: nothing goes to another row, or is cut shorter, for them.) */
+        .stage-conclusion-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; min-width: min(590px, 100%); font-size: 12px; }
         .stage-conclusion-acts > [hidden] { display: none; }
         /* A line less wide: the names take the room of the words before ▶, which the buttons say themselves. */
-        @container stage-conclusion (width < 970px) { .stage-conclusion-acts > [data-stage-conclusion-listen] { display: none; } }
+        @container stage-conclusion (width < 1100px) { .stage-conclusion-acts { min-width: min(400px, 100%); } .stage-conclusion-acts > [data-stage-conclusion-listen] { display: none; } }
+        /* Under the words: from their left side. */
+        @container stage-conclusion (width < 736px) { .stage-conclusion-acts { flex: 1 1 100%; justify-content: flex-start; } }
         /* On a narrow page the figures keep their room (design-spec.md D03): a line for each part. */
         @media (max-width: ${narrow}px) {
             .stage-conclusion { gap: 0; padding: 0 var(--page-side); }
             .stage-conclusion-say { height: 20px; font-size: 13px; line-height: 20px; }
-            /* No room for two long names: the recordings by their roles, whose names the legend under it says. */
-            .stage-conclusion-name::before { content: attr(data-role); }
-            .stage-conclusion-name > span { display: none; }
-            .stage-conclusion-note { margin: 0; min-height: 15px; line-height: 15px; }
-            .stage-conclusion-acts { flex-wrap: nowrap; }
+            .stage-conclusion-note { margin: 0; min-height: 14px; line-height: 14px; }
+            .stage-conclusion-acts { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; }
             .stage-conclusion-acts > :not(button) { display: none; }
-            /* Where the other differences are seen (#1518): beside the buttons, where there is room for it. */
-            [data-stage-conclusion-more] { display: none; }
             .stage-conclusion-acts > button { flex: none; }
-            .stage-conclusion:has([data-stage-conclusion]:not(:empty)) .stage-conclusion-acts::after { content: attr(data-more); flex: 1 1 0; min-width: 0; max-height: 28px; overflow: hidden; font-size: 11px; line-height: 14px; color: var(--muted); }
-            @container stage-conclusion (width < 350px) { .stage-conclusion .stage-conclusion-acts::after { display: none; } }
+            /* (Once pressed it gives its room to the ▶ that come beside it.) */
+            .stage-conclusion-acts > [data-action="stage-delta-read"] { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         }
-        .stage-delta-listen[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+        .stage-conclusion-acts > [aria-disabled="true"] { opacity: 0.5; cursor: default; }
         .stage-delta-listen[aria-pressed="true"] { border-color: #1f6feb; box-shadow: inset 0 0 0 1px #1f6feb; }
 
         .track-stage-bar { flex-shrink: 0; font-family: var(--font-ui); }

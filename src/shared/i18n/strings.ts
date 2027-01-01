@@ -336,7 +336,6 @@ export interface UiStrings {
     reportPageManifest: string;
     reportPageRecompute: string;
     reportPageRecomputeHow: string;
-    reportPageRecomputeHowLines: string;
     reportPageRecomputeFolder: string;
     reportPageProgram: string;
     reportPageCsvReader: string;
@@ -813,25 +812,25 @@ export interface UiStrings {
     stageEventInButton: string;
     stageEventsUsed: string;
     stageEventsNoAnswer: string;
+    /** The reading of the point where the Δ is largest, once asked for: {at}, the base's value, the compared one's ({n}: its slot) and the Δ; "Only": where one of the two has no value there. */
     stageMaxDelta: string;
-    /** After the headline, the frequency band its point stands in ({band}: its ends): what a press on the headline plays through. */
-    stageMaxDeltaBand: string;
-    /** The headline's button: what a press does, and why there is none to press where the Δ is not over frequency. */
+    stageMaxDeltaOnly: string;
+    /** What a press on ▶ of the compared recording does, beside that reading. */
     hintStageDeltaListen: string;
-    hintStageDeltaNoBand: string;
-    /** The comparison's first line, a sentence ({compared} and {base}: the recordings' names; {amount}, {at}: the largest Δ's), what it is of ({step}: the step shown; {region}: empty, or " · Region a–b"), and its buttons. */
+    /** The comparison's first line: what is compared ({compared} and {base}: the recordings' names), of what ({step}: the step shown; {region}: empty, or " · Region a–b"), and its buttons. */
     ariaStageConclusion: string;
     stageSteps: string;
     stageStepsOpened: string;
     hintStageSteps: string;
-    stageConclusionHigher: string;
-    stageConclusionLower: string;
+    stageConclusionCompared: string;
     stageConclusionGroup: string;
     stageConclusionGroupMean: string;
     stageConclusionOf: string;
-    /** Where the other differences are seen: the sentence names one point only (#1518). */
-    stageConclusionMore: string;
     stageConclusionUncalibrated: string;
+    /** Reads the point where the two differ most in the range shown, only when pressed. */
+    stageConclusionRead: string;
+    hintStageConclusionRead: string;
+    /** Once it is read: the band it stands in ({band}), before the ▶ that play the recordings through it. */
     stageConclusionListen: string;
     stageConclusionHandOver: string;
     hintStageBaseListen: string;
@@ -883,7 +882,7 @@ export interface UiStrings {
     /** The level axis once calibrated; `{label}` is wandas' level reference ("dB SPL re 20 µPa"). */
     axisLevelCal: string;
     axisDelta: string;
-    /** What the Δ lane is the difference of: the compared slot ({n}, as the legend names it) minus the base; `{pair}` in axisDelta and stageMaxDelta (#848). */
+    /** What the Δ lane is the difference of: the compared slot ({n}, as the legend names it) minus the base; `{pair}` in axisDelta (#848). */
     deltaPair: string;
     axisTime: string;
     axisTriggerTime: string;
@@ -1647,7 +1646,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleTourHearBase: 'Now the base, to hear what differs: press 0 {base} at the bottom.',
         sampleTourHearRow: 'Press ▶ at {name} to listen to it.', sampleTourHearBaseRow: 'Now the base, to hear what differs: press ▶ at {base}.',
         sampleTourOverlay: 'Press “{button}” to overlay {name} on {base}.',
-        sampleTourHearBand: 'The line above the figures says where the two differ most. Listen to that band alone: ▶ {role}, then ▶ {base}.',
+        sampleTourHearBand: '“{read}” shows where the two differ most. Press it, then listen to that band alone: ▶ {role}, then ▶ {base}.',
         sampleTourHearOther: 'Now the same band of the other one: ▶ {role}.',
         sampleTourSave: 'Press “{button}” to save the figures, the values and the settings together.',
         sampleTourEnd: 'That is the whole way. Your own recordings are compared in the same steps: open them from “{add}”.',
@@ -1952,8 +1951,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportPageDefinitions: 'What the comparison is of, with notes for whoever repeats it.',
         reportPageManifest: 'The conditions for a program or an AI agent to read. Its name and keys are the same in every language.',
         reportPageRecompute: 'Compute the same values again',
-        reportPageRecomputeHow: 'With the recordings and Python, without WaveGaze. Run these two lines in this folder: each line of the figure and the difference above are computed again and compared.',
-        reportPageRecomputeHowLines: 'With the recordings and Python, without WaveGaze. Run these two lines in this folder: each line of the figure is computed again and compared.',
+        reportPageRecomputeHow: 'With the recordings and Python, without WaveGaze. Run these two lines in this folder: each line of the figure is computed again and compared.',
         reportPageRecomputeFolder: '"<folder of the recordings>"',
         reportPageProgram: 'Computes the values again from the recordings with wandas alone, and says whether they match.',
         reportPageCsvReader: 'What recompute.py reads a CSV recording with.',
@@ -2377,22 +2375,21 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageEventInButton: 'Put back event #{n}',
         stageEventsUsed: 'Used {used}/{total}',
         stageEventsNoAnswer: 'No events answer',
-        stageMaxDelta: 'largest Δ ({pair}) {at} {delta}',
-        stageMaxDeltaBand: ' · ▶ {band}',
+        stageMaxDelta: 'Largest Δ: {at} · Base {base} · Compare {n} {compared} · Δ {delta}',
+        stageMaxDeltaOnly: 'Largest Δ: {at} · Δ {delta}',
         hintStageDeltaListen: 'Click, or Enter: play the compared recording from its start through this band only (where the Δ stays at least half its largest, and 3 dB) / again: stop. The sound is the recording\'s own, every channel of it, without the steps. Every ▶ then plays this band; the × of Band in the bar at the bottom plays the whole sound again',
-        hintStageDeltaNoBand: 'No band to listen through here: this Δ is not over frequency',
-        ariaStageConclusion: 'Largest Δ in the range shown',
+        ariaStageConclusion: 'What is compared',
         stageSteps: 'Steps: {steps}',
         stageStepsOpened: 'Fold the steps',
         hintStageSteps: 'The steps the figures are made with. Press to open them, to change them or to show another; press again to fold them.',
-        stageConclusionHigher: 'Largest Δ at {at}: {compared} is {amount} higher than {base}',
-        stageConclusionLower: 'Largest Δ at {at}: {compared} is {amount} lower than {base}',
+        stageConclusionCompared: '{compared} compared with {base}',
         stageConclusionGroup: 'the median of the base group',
         stageConclusionGroupMean: 'the mean of the base group',
-        stageConclusionOf: 'One point of: {step}{region}, within the {range} shown.',
-        stageConclusionMore: 'For others, see the figure.',
+        stageConclusionOf: '{step}{region}',
         stageConclusionUncalibrated: 'Not calibrated: a different recording gain shows as a difference too.',
-        stageConclusionListen: 'Listen to this band',
+        stageConclusionRead: 'Read the largest Δ',
+        hintStageConclusionRead: 'Click, or Enter: reads the point where the two differ most in the range shown: both values and the difference, with the band to listen through. The largest is not always what matters: see the levels too',
+        stageConclusionListen: 'Listen to {band}',
         stageConclusionHandOver: 'Export this result',
         hintStageBaseListen: 'Click, or Enter: play the base recording from its start through the same band / again: stop',
         stageStackShow: 'Overlay spectrograms',
@@ -2448,7 +2445,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         screenHelpTitle: 'Help',
         helpOpen: '? Help',
         hintHelpOpen: 'How to use, keys and symbols (? / F1)',
-        helpFlow: 'Open files or a folder; the row of buttons at the top arranges the recordings (Table, Tiles, Tracks…); listen and look\nCompare: pick the base and the recordings to compare (the role buttons in the legend, keys 0–3); its first line gives the point of largest difference in the range shown, ▶ beside it plays the band there\n“Steps: …” opens the step bar: click a step to see its result, ＋ adds a wandas step; then “Export this result”',
+        helpFlow: 'Open files or a folder; the row of buttons at the top arranges the recordings (Table, Tiles, Tracks…); listen and look\nCompare: pick the base and the recordings to compare (the role buttons in the legend, keys 0–3); “Read the largest Δ” reads the point where they differ most in the range shown, and ▶ beside it then plays the band there\n“Steps: …” opens the step bar: click a step to see its result, ＋ adds a wandas step; then “Export this result”',
         helpSpectrogramTitle: 'How to read a spectrogram',
         helpSpectrogram: 'Time runs across. Frequency goes up: low sounds at the bottom, high ones at the top\nThe colour is the level: the higher, the darker in a light theme and the brighter in a dark one\nA horizontal line is a steady tone; a vertical stripe is a short sound over many frequencies, such as a knock or a click\nA slanted line is a tone whose frequency changes, as when a motor speeds up or a bird calls',
         screenHelpSymbols: '＋ / × (first column)\tcompare the row\'s recording too / no longer (T, or Enter / Space on it); on the head: all those listed\n● ■ ◆ (on a step)\ta step\'s output: a time signal / an image / a spectrum\ndistribution\tthe chosen value per group: bars, a dot per recording when a group has few, a tick per recording below them\nAlt+drag on it\ta range of the value: a chip that narrows the table (× or Esc takes it off)\n┃ (coloured)\ta row with a role, in the role\'s colour\n0–3\tthe roles: 0 the base, 1–3 the recordings to compare (keys 0–3 on a row, or the role buttons in the legend of Compare); from the fourth on a recording has a colour and no number\nblue\tbase\nyellow / purple / magenta\tcompare 1 / 2 / 3 (badge and line)\ngreen\tΔ (compare − base), not good or bad\norange\ta step that cannot run, or a recording that could not be read',
@@ -3119,7 +3116,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleTourHearBase: '次は基準の音です。下の「0 {base}」を押して、違いを聴いてください。',
         sampleTourHearRow: '{name} の ▶ を押して、聴いてください。', sampleTourHearBaseRow: '次は基準の音です。{base} の ▶ を押して、違いを聴いてください。',
         sampleTourOverlay: '「{button}」を押して、{name} を {base} に重ねてください。',
-        sampleTourHearBand: '図の上の文が、差のいちばん大きい所です。その帯だけを「▶ {role}」と「▶ {base}」で聴き比べてください。',
+        sampleTourHearBand: '「{read}」を押すと、差が最大の点を読みます。続けて、その帯だけを「▶ {role}」と「▶ {base}」で聴き比べてください。',
         sampleTourHearOther: '同じ帯を、もう片方の「▶ {role}」でも聴いてください。',
         sampleTourSave: '「{button}」を押すと、図、数値、設定をまとめて保存できます。',
         sampleTourEnd: 'これで一周です。自分の録音も「{add}」から開けば、同じ順で比べられます。',
@@ -3424,8 +3421,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         reportPageDefinitions: '何を比べたかと、計算し直すときの注意。',
         reportPageManifest: 'プログラムや AI が読むための条件。名前と項目名は、どの言語でも同じです。',
         reportPageRecompute: '同じ値を計算し直す',
-        reportPageRecomputeHow: '録音と Python があれば、WaveGaze なしでできます。このフォルダで次の 2 行を実行すると、図の線と上の差を計算し直し、値が合うかを表示します。',
-        reportPageRecomputeHowLines: '録音と Python があれば、WaveGaze なしでできます。このフォルダで次の 2 行を実行すると、図の線を計算し直し、値が合うかを表示します。',
+        reportPageRecomputeHow: '録音と Python があれば、WaveGaze なしでできます。このフォルダで次の 2 行を実行すると、図の線を計算し直し、値が合うかを表示します。',
         reportPageRecomputeFolder: '"<録音のフォルダ>"',
         reportPageProgram: '録音から wandas だけで値を計算し直し、合うかを表示するプログラム。',
         reportPageCsvReader: 'recompute.py が CSV の録音を読むための部品。',
@@ -3849,22 +3845,21 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageEventInButton: 'イベント #{n} を戻す',
         stageEventsUsed: '使用 {used}/{total}',
         stageEventsNoAnswer: 'イベントの答えなし',
-        stageMaxDelta: '最大の差（{pair}）{at} {delta}',
-        stageMaxDeltaBand: '・▶ {band}',
+        stageMaxDelta: '差が最大の点：{at} · 基準 {base} · 比較 {n} {compared} · 差 {delta}',
+        stageMaxDeltaOnly: '差が最大の点：{at} · 差 {delta}',
         hintStageDeltaListen: 'クリックか Enter: 比較の録音を始めから、この帯だけで再生（Δ が最大の半分以上、かつ 3 dB 以上の範囲）/ もう一度: 停止。音は元の録音の全チャンネルで、手順の処理は入りません。以後どの ▶ もこの帯で再生します。下のバーの「帯」の × で元の音に戻ります',
-        hintStageDeltaNoBand: 'ここには聞く帯がありません：この Δ は周波数の上の差ではありません',
-        ariaStageConclusion: '表示中の範囲で最大の差',
+        ariaStageConclusion: '比べているもの',
         stageSteps: '手順：{steps}',
         stageStepsOpened: '手順をたたむ',
         hintStageSteps: '図を作っている手順です。押すと開き、変えたり、別の手順の結果を出したりできます。もう一度押すとたたみます。',
-        stageConclusionHigher: '最大の差 {at}：{compared} が {base} より {amount} 高い',
-        stageConclusionLower: '最大の差 {at}：{compared} が {base} より {amount} 低い',
+        stageConclusionCompared: '{base} と {compared} の比較',
         stageConclusionGroup: '基準グループの中央値',
         stageConclusionGroupMean: '基準グループの平均',
-        stageConclusionOf: '「{step}」{region} · 表示中の {range} の中の 1 点。',
-        stageConclusionMore: 'ほかの違いは下の図で。',
-        stageConclusionUncalibrated: '未校正：録音の感度の違いも、この差に入ります。',
-        stageConclusionListen: 'この帯を聴く',
+        stageConclusionOf: '「{step}」{region}',
+        stageConclusionUncalibrated: '未校正：録音の感度の違いも、差に入ります。',
+        stageConclusionRead: '差が最大の点を読む',
+        hintStageConclusionRead: 'クリックか Enter: 表示中の範囲で差が最大の点を読みます。両方の値と差が出て、その帯を聴けます。最大の差が大事な差とは限らないので、レベルも見てください',
+        stageConclusionListen: '{band} を聴く',
         stageConclusionHandOver: 'この結果を書き出す',
         hintStageBaseListen: 'クリックか Enter: 基準の録音を始めから、同じ帯だけで再生 / もう一度: 停止',
         stageStackShow: 'スペクトログラムを重ねる',
@@ -3920,7 +3915,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         screenHelpTitle: 'ヘルプ',
         helpOpen: '? ヘルプ',
         hintHelpOpen: '使い方・キー・記号（? / F1）',
-        helpFlow: 'ファイルかフォルダを開く。上のボタンの列で録音の並べ方（表、図一覧、並べる…）を変え、聴いて見る\n重ねる：基準と比べる録音を選ぶ（凡例の役割のボタン、キー 0–3）。1 行目に、表示中の範囲で差が最大の点が出て、横の ▶ でその帯を聴ける\n「手順：…」で手順バーを開く。手順を押すとその結果、＋ で wandas の処理を足す。最後に「この結果を書き出す」',
+        helpFlow: 'ファイルかフォルダを開く。上のボタンの列で録音の並べ方（表、図一覧、並べる…）を変え、聴いて見る\n重ねる：基準と比べる録音を選ぶ（凡例の役割のボタン、キー 0–3）。「差が最大の点を読む」で、表示中の範囲で差が最大の点を読み、横の ▶ でその帯を聴ける\n「手順：…」で手順バーを開く。手順を押すとその結果、＋ で wandas の処理を足す。最後に「この結果を書き出す」',
         helpSpectrogramTitle: 'スペクトログラムの見方',
         helpSpectrogram: '横は時間、縦は周波数。下が低い音、上が高い音\n色はレベル。高いほど、明るいテーマでは濃く、暗いテーマでは明るい\n横に続く線は高さの変わらない音、縦の筋は多くの周波数にわたる短い音（打音など）\n斜めの線は高さが変わっていく音（モーターの加速、鳥の声など）',
         screenHelpSymbols: '＋ / ×（先頭の列）\t行の録音を比較に足す / 比較をやめる（T、またはそこで Enter / Space）。見出しは一覧の全部\n● ■ ◆（手順の上）\t手順の出力の種類：時間波形 / 画像 / スペクトル\n分布\t選んだ値の群ごとの分布。棒、録音が少ない群は 1 本ずつの点、下に 1 本ずつの目盛\n分布の Alt+ドラッグ\t値の範囲。表を絞るチップになる（× か Esc で解除）\n┃（色付き）\t役割のある行。役割の色\n0–3\t役割。0 が基準、1–3 が比べる録音（行でキー 0–3、または「重ねる」の凡例の役割のボタン）。4 本目からは色だけで番号なし\n青\t基準\n黄 / 紫 / 赤紫\t比較 1 / 2 / 3（番号・線）\n緑\tΔ（比較 − 基準）。良し悪しではない\n橙\t実行できない手順、読めなかった録音',

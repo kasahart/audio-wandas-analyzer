@@ -2250,6 +2250,22 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         }
                     },
                     "additionalProperties": false
+                },
+                "sides": {
+                    "type": "object",
+                    "required": [
+                        "compared",
+                        "base"
+                    ],
+                    "properties": {
+                        "compared": {
+                            "type": "number"
+                        },
+                        "base": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false
                 }
             },
             "additionalProperties": false
@@ -5511,6 +5527,10 @@ export interface FigureHeadline {
     band?: {
     low: number;
     high: number;
+};
+    sides?: {
+    compared: number;
+    base: number;
 };
 }
 

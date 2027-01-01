@@ -18,7 +18,7 @@ a bin either side). Points are chosen and their places said: no value is made.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -39,6 +39,16 @@ class Headline:
     #: The frequency band the peak stands in, low then high (``peak_band``); None where there is none (a Δ not
     #: over frequency).
     band: tuple[float, float] | None = None
+    #: The two values the Δ there is the difference of, the compared line's and the base's (``with_sides``); None
+    #: where one of them has no value there.
+    sides: tuple[float, float] | None = None
+
+
+def with_sides(headline: Headline, compared: np.ndarray, base: np.ndarray) -> Headline:
+    """The headline with the two values its Δ is the difference of: ``compared`` and ``base`` hold the lines' own
+    answers, point for point with the Δ's."""
+    sides = float(compared[headline.index]), float(base[headline.index])
+    return replace(headline, sides=sides) if all(math.isfinite(side) for side in sides) else headline
 
 
 def signal_peak(

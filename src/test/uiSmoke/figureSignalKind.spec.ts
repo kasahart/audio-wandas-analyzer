@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
-import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
+import { backendRequired, openEntry, readLargest, type ScannedFile } from './entryHelpers';
 import { readTimingText, startReadTiming } from './readTiming';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 import { pressStepTool } from './stepTools';
@@ -168,7 +168,7 @@ test('the sound itself is overlaid by the one Figure of the new path: its sample
     expect(both.lanes[1].range!.y[0]).toBe(-both.lanes[1].range!.y[1]);
     expect(both.lanes[1].range!.y[1]).toBeGreaterThanOrEqual(0.002);
     expect(both.lanes[1].range!.y[1]).toBeLessThan(0.003);
-    await expect(page.locator('[data-stage-figure-headline]')).toHaveText(/^largest Δ \(Compare 1 − Base\) \d+\.\d{4,6} s [+−]0\.0020\d* FS$/u);
+    await expect(await readLargest(page)).toHaveText(/^Largest Δ: \d+\.\d{4,6} s · Base .+ FS · Compare 1 .+ FS · Δ [+−]0\.0020\d* FS$/u);
     if (process.env.AWA_SHOT_DIR) await page.locator('.track-stage').screenshot({ path: path.join(process.env.AWA_SHOT_DIR, 'signal-delta.png') });
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });

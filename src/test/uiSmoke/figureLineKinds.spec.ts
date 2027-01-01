@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
-import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
+import { backendRequired, openEntry, readLargest, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 
 /**
@@ -47,21 +47,21 @@ const KINDS: Kind[] = [
         step: { operation: 'wandas.audio.rms_trend', version: 3, entries: [['frame_length', 1024], ['hop_length', 256]] },
         axes: { x: 'Time [s]', y: /^RMS.* \[.+\]$/u, delta: /^Δ RMS.* = Compare 1 − Base \[.+\]$/u },
         at: /^\d+\.\d{2,} s$/u, value: /^\d\.\d+(e[−-]\d+)?( \S+)?$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) \d+\.\d{2,} s [+−]\d\.\d+(e[−-]\d+)?( \S+)?$/u,
+        headline: /^Largest Δ: \d+\.\d{2,} s · Base .+ · Compare 1 .+ · Δ [+−]\d\.\d+(e[−-]\d+)?( \S+)?$/u,
     },
     {
         name: 'an RMS level over time', shot: 'rms-db',
         step: { operation: 'wandas.audio.rms_trend', version: 3, entries: [['dB', true], ['frame_length', 1024], ['hop_length', 256]] },
         axes: { x: 'Time [s]', y: /^RMS.* \[dBFS\]$/u, delta: /^Δ = Compare 1 − Base \[dB\]$/u },
         at: /^\d+\.\d{2,} s$/u, value: /^[−-]?\d+\.\d dBFS$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) \d+\.\d{2,} s [+−]\d+\.\d dB$/u,
+        headline: /^Largest Δ: \d+\.\d{2,} s · Base .+ · Compare 1 .+ · Δ [+−]\d+\.\d dB$/u,
     },
     {
         name: 'a cepstrum', shot: 'cepstrum',
         step: { operation: 'wandas.audio.cepstrum', version: 3, entries: [] },
         axes: { x: 'Quefrency [s]', y: /^Real cepstrum \[–\]$/u, delta: /^Δ Real cepstrum = Compare 1 − Base \[–\]$/u },
         at: /^\d+\.\d{4,} s$/u, value: /^[−-]?\d+(\.\d+)?(e[−-]\d+)?$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) \d+\.\d{4,} s [+−]\d+(\.\d+)?(e[−-]\d+)?$/u,
+        headline: /^Largest Δ: \d+\.\d{4,} s · Base .+ · Compare 1 .+ · Δ [+−]\d+(\.\d+)?(e[−-]\d+)?$/u,
     },
     {
         // Bars: a level a band, read at its band's centre; every band drawn (the bands are never thinned).
@@ -69,35 +69,35 @@ const KINDS: Kind[] = [
         step: { operation: 'wandas.audio.noct_spectrum', version: 1, entries: [['fmax', 4000], ['fmin', 50], ['n', 3]] },
         axes: { x: 'Band centre [Hz]', y: /^Level.* \[dBFS\]$/u, delta: /^Δ = Compare 1 − Base \[dB\]$/u },
         at: /^[\d.]+ k?Hz$/u, value: /^[−-]?\d+\.\d dBFS$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) [\d.]+ k?Hz [+−]\d+\.\d dB · ▶ [\d.]+ k?Hz–[\d.]+ k?Hz$/u,
+        headline: /^Largest Δ: [\d.]+ k?Hz · Base .+ · Compare 1 .+ · Δ [+−]\d+\.\d dB$/u,
     },
     {
         name: 'a coherence of two channels', shot: 'coherence', pair: true,
         step: { operation: 'wandas.audio.coherence', version: 2, entries: [['n_fft', 1024]] },
         axes: { x: 'Frequency [Hz]', y: /^Coherence γ² · ch2 \/ ch1 \[–\]$/u, delta: /^Δ Coherence γ² · ch2 \/ ch1 = Compare 1 − Base \[–\]$/u },
         at: /^\d+(\.\d+)? k?Hz$/u, value: /^\d\.\d+(e[−-]\d+)?$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) \d+(\.\d+)? k?Hz [+−]\d\.\d+(e[−-]\d+)? · ▶ [\d.]+ k?Hz–[\d.]+ k?Hz$/u,
+        headline: /^Largest Δ: \d+(\.\d+)? k?Hz · Base .+ · Compare 1 .+ · Δ [+−]\d\.\d+(e[−-]\d+)?$/u,
     },
     {
         name: 'a transfer function of two channels', shot: 'transfer', pair: true,
         step: { operation: 'wandas.audio.transfer_function', version: 2, entries: [['n_fft', 1024]] },
         axes: { x: 'Frequency [Hz]', y: /^Gain.* · ch2 \/ ch1 \[dB\]$/u, delta: /^Δ = Compare 1 − Base \[dB\]$/u },
         at: /^\d+(\.\d+)? k?Hz$/u, value: /^[+−-]?\d+\.\d dB$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) \d+(\.\d+)? k?Hz [+−]\d+\.\d dB · ▶ [\d.]+ k?Hz–[\d.]+ k?Hz$/u,
+        headline: /^Largest Δ: \d+(\.\d+)? k?Hz · Base .+ · Compare 1 .+ · Δ [+−]\d+\.\d dB$/u,
     },
     {
         name: 'a cross spectrum of two channels', shot: 'csd', pair: true,
         step: { operation: 'wandas.audio.csd', version: 2, entries: [['n_fft', 1024]] },
         axes: { x: 'Frequency [Hz]', y: /^Level.* · ch2 \/ ch1 \[dB re 1 FS\^2\]$/u, delta: /^Δ = Compare 1 − Base \[dB\]$/u },
         at: /^\d+(\.\d+)? k?Hz$/u, value: /^[−-]?\d+\.\d dB re 1 FS\^2$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) \d+(\.\d+)? k?Hz [+−]\d+\.\d dB · ▶ [\d.]+ k?Hz–[\d.]+ k?Hz$/u,
+        headline: /^Largest Δ: \d+(\.\d+)? k?Hz · Base .+ · Compare 1 .+ · Δ [+−]\d+\.\d dB$/u,
     },
     {
         name: 'a cross-correlation of two channels', shot: 'correlation', pair: true,
         step: { operation: 'wandas.audio.cross_correlation', version: 1, entries: [] },
         axes: { x: 'Lag [s]', y: /^Correlation coefficient · ch2 \/ ch1 \[–\]$/u, delta: /^Δ Correlation coefficient · ch2 \/ ch1 = Compare 1 − Base \[–\]$/u },
         at: /^[+−]\d+\.\d{4,} s$/u, value: /^[−-]?\d\.\d+(e[−-]\d+)?$/u,
-        headline: /^largest Δ \(Compare 1 − Base\) [+−]\d+\.\d{4,} s [+−]\d\.\d+(e[−-]\d+)?$/u,
+        headline: /^Largest Δ: [+−]\d+\.\d{4,} s · Base .+ · Compare 1 .+ · Δ [+−]\d\.\d+(e[−-]\d+)?$/u,
     },
 ];
 
@@ -250,7 +250,7 @@ for (const kind of KINDS) {
         expect(both.lanes[1].range!.x).toEqual(both.lanes[0].range!.x);
         expect(both.lanes[1].axisNames.x).toBe(kind.axes.x);
         expect(both.lanes[1].axisNames.y).toMatch(kind.axes.delta);
-        await expect(page.locator('[data-stage-figure-headline]')).toHaveText(kind.headline);
+        await expect(await readLargest(page)).toHaveText(kind.headline);
         if (process.env.AWA_SHOT_DIR) await page.locator('.track-stage').screenshot({ path: path.join(process.env.AWA_SHOT_DIR, `lines-${kind.shot}.png`) });
         expect(await stop(), 'the backend answered every request').toEqual([]);
     });

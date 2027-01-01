@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
-import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
+import { entry100Results, openEntry, readLargest, type ScannedFile } from './entryHelpers';
 import { VIEW_SWITCH } from './viewSwitch';
 import { pressStepTool } from './stepTools';
 
@@ -283,7 +283,7 @@ test('a base group\'s spread: the band at first, the pointer in it draws and nam
         if (most) { expect(own, `${choice}: a line a recording drawn`).toBeGreaterThan(4); expect(own).toBeLessThanOrEqual(most); } else expect(own).toBe(0);
     }
     // The band as the 95 % interval of the mean: the line, the words and the Δ are the mean's, the band is another one.
-    const headline = page.locator('[data-stage-figure-headline]'), ofMedian = (await headline.textContent())!;
+    const ofMedian = (await (await readLargest(page)).textContent())!;
     const range = (await seen()).lanes[0].lines.find(line => line.id === 'base')!.spread!;
     await page.locator('[data-action="stage-band-of"][data-band-of="interval"]').click();
     await expect(page.locator('[data-action="stage-band-of"][data-band-of="interval"]')).toHaveAttribute('aria-pressed', 'true');
@@ -291,7 +291,7 @@ test('a base group\'s spread: the band at first, the pointer in it draws and nam
     expect(mean.spread, 'another band').not.toEqual(range);
     expect((await lastSpec(page)).lanes.flatMap(lane => lane.lines).find(line => line.id === 'base')!.of.median, 'the mean, not the median').toBeUndefined();
     expect(await baseHeading(page)).toMatch(/mean of \d+/u);
-    await expect(headline, 'the Δ said in words is taken from the line drawn').not.toHaveText(ofMedian);
+    expect(await (await readLargest(page)).textContent(), 'the largest Δ read is taken from the line drawn').not.toBe(ofMedian);
     await page.mouse.move(box.x + mean.points[1]![0], box.y + mean.points[1]![1] - 1);
     await expect.poll(async () => (await seen()).readout).toContain('95 % interval of the mean');
     await page.screenshot({ path: test.info().outputPath('interval.png') });
@@ -299,5 +299,6 @@ test('a base group\'s spread: the band at first, the pointer in it draws and nam
     await page.locator('[data-action="stage-spread"][data-spread="lines"]').click();
     await expect(page.locator('[data-stage-band-of]')).toBeHidden();
     await expect.poll(() => baseHeading(page)).toMatch(/median of \d+/u);
-    await expect(headline).toHaveText(ofMedian);
+    await idle();
+    await expect(await readLargest(page)).toHaveText(ofMedian);
 });

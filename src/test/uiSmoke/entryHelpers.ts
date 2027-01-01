@@ -220,3 +220,12 @@ export const charactersSeen = (names: Locator): Promise<string[]> => names.evalu
     }
     return said;
 }));
+
+/** Presses "Read the largest Δ" once there is one to read, and gives the words that say it (docs/display-rules.md R7). */
+export async function readLargest(page: Page): Promise<Locator> {
+    const read = page.locator('[data-action="stage-delta-read"]'), words = page.locator('[data-stage-conclusion-largest]');
+    await expect(read).toHaveAttribute('aria-disabled', 'false', { timeout: 30_000 });
+    await read.click();
+    await expect(words, 'Fix: readLargest in src/webview/screens/compareOverlay.ts').toContainText(/Largest Δ|差が最大の点/u);
+    return words;
+}

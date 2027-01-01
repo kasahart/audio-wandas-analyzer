@@ -45,7 +45,7 @@ test('a row of an uncalibrated condition says so under a calibrated caption, as 
     const el = (): HTMLElement => doc.body.appendChild(doc.createElement('div'));
     const written: TableNames[] = [];
     const screen = createCompareOverlayScreen({
-        document: doc, host: el(), readout: el(), headlineHost: el(), headlineButton: { element: el(), listen: '', none: '' }, zoomAttributes: el(), drawnAttribute: el(), legendElement: el(), answers: page.answers, words: WORDS, label: 'overlay', gestures: pictureGestures().gestures,
+        document: doc, host: el(), readout: el(), zoomAttributes: el(), drawnAttribute: el(), legendElement: el(), answers: page.answers, words: WORDS, label: 'overlay', gestures: pictureGestures().gestures,
         zoom: () => ({}), freshZoom: () => ({}), rerender: () => undefined,
         tableView: { offer: rows => rows !== null, busy: () => undefined, write: (columns, names) => { if (columns) written.push(names); }, onToggle: () => undefined },
     });

@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
-import { backendRequired, charactersSeen, openEntry, type ScannedFile } from './entryHelpers';
+import { backendRequired, charactersSeen, openEntry, readLargest, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 
 /**
@@ -409,7 +409,7 @@ for (const [base, compared, differs] of [['anomaly_id_00_00000000.wav', 'normal_
         }
         const stop = await openComparison(page, 'differs', { files: named });
         const line = page.locator('[data-stage-conclusion]');
-        for (const width of [1920, 1400, 1200, 900, 700]) {
+        for (const width of [1920, 1400, 1200, 900, 700, 600, 390]) {
             await page.setViewportSize({ width, height: 900 });
             await settled(page);
             const [first, second] = await namesSeen(page);
@@ -419,15 +419,7 @@ for (const [base, compared, differs] of [['anomaly_id_00_00000000.wav', 'normal_
             expect(await line.evaluate(element => element.scrollWidth - element.clientWidth), rule).toBeLessThanOrEqual(0);
             await shot(page, `long-names-${compared}-${width}`);
         }
-        for (const width of [600, 390]) {
-            await page.setViewportSize({ width, height: 900 });
-            await settled(page);
-            const rule = `Rule: on a narrow page the roles stand for the names, at ${width} px (docs/design-spec.md, D03). Fix: the narrow page's .stage-conclusion-name > span in compareStyles.ts`;
-            expect(await namesSeen(page), rule).toEqual(['', '']);
-            expect(await line.evaluate(element => element.scrollWidth - element.clientWidth), rule).toBeLessThanOrEqual(0);
-            await shot(page, `long-names-${compared}-${width}`);
-        }
-        await expect(line, 'the names are whole for a screen reader and the report').toContainText(new RegExp(`: ${compared} is .* than ${base}$`, 'u'));
+        await expect(line, 'the names are whole for a screen reader and the report').toContainText(`${compared} compared with ${base}`);
         expect(await stop(), 'the backend answered every request').toEqual([]);
     });
 }
@@ -457,31 +449,41 @@ test('the two figures keep their room at every width: both in the first screen, 
             expect(plot.width, 'each plot is at least 250 px wide').toBeGreaterThanOrEqual(250);
             expect(plot.bottom, 'both plots are over the bar of controls, unscrolled').toBeLessThanOrEqual(bar);
         }
-        // The first line's numbers are never cut: only the recordings' names give way.
+        // The first line says what is compared, and no place or number of its own accord (#1530).
         const line = page.locator('[data-stage-conclusion]');
-        await expect(line).toHaveText(/^最大の差 .* k?Hz：differs(\.wav)? が base(\.wav)? より .* dB [高低]い$/u);
-        expect(await line.evaluate(element => element.scrollWidth - element.clientWidth), 'Rule: the conclusion is one line with its numbers whole at any width (D03). Fix: .stage-conclusion-say in compareStyles.ts').toBeLessThanOrEqual(0);
+        await expect(line).toHaveText('base.wav と differs.wav の比較');
+        expect(await line.evaluate(element => element.scrollWidth - element.clientWidth), 'Rule: the first line is one line at any width (D03). Fix: .stage-conclusion-say in compareStyles.ts').toBeLessThanOrEqual(0);
         // Nor what the sentence is of, under it (#1512): it takes as many lines as it needs.
         expect(await page.locator('.stage-conclusion-note').evaluate(element => [element.scrollWidth - element.clientWidth, element.scrollHeight - element.clientHeight].map(over => over > 1)), `Rule: the line under the conclusion is never cut, at ${size.width} px (D03). Fix: .stage-conclusion-note in compareStyles.ts`).toEqual([false, false]);
-        // Where the other differences are seen (#1518): under the sentence, and on a narrow page beside the buttons.
-        expect(await page.locator('.stage-conclusion').evaluate(line => line.querySelector('[data-stage-conclusion-more]')!.getClientRects().length > 0 || getComputedStyle(line.querySelector('.stage-conclusion-acts')!, '::after').content.includes('ほかの違い')), 'Fix: .stage-conclusion-acts::after in compareStyles.ts').toBe(true);
         const row = await page.locator('.track-stage-bar .step-row').evaluate(element => ({ height: element.clientHeight, over: element.scrollWidth - element.clientWidth }));
         expect(row, 'Rule: the steps are one row at any width (D04). Fix: stepBar.ts fit').toEqual({ height: 32, over: 0 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'nothing past the page\'s side').toBeLessThanOrEqual(0);
     }
-    // Each zoom empties that line until its picture comes: the figures do not jump meanwhile (#1512).
-    const heights = await page.evaluateHandle(() => {
-        const line = document.querySelector('.stage-conclusion')!, note = document.querySelector('[data-stage-conclusion-of]')!, seen: Array<[boolean, number]> = [];
-        new MutationObserver(() => seen.push([!note.textContent, line.getBoundingClientRect().height])).observe(note, { childList: true });
-        return seen;
-    });
-    await page.locator(LINES).hover();
-    await page.keyboard.down('Control');
-    await page.mouse.wheel(0, -200);
-    await page.keyboard.up('Control');
-    await expect.poll(() => heights.evaluate(seen => seen.length > 1 && !seen.at(-1)![0]), 'the zoom wrote the line again').toBe(true);
-    const during = await heights.evaluate(seen => seen);
-    expect(new Set(during.map(([, height]) => Math.round(height))).size, `Rule: the line under the conclusion keeps its lines while it is empty. Fix: paint in compare/conclusionLine.ts (${JSON.stringify(during)})`).toBe(1);
+    // Read: both values, the difference and the ▶ through the band, and no figure moves for it on a page of the usual widths.
+    const top = async (): Promise<number> => (await page.locator(STACK).boundingBox())!.y;
+    for (const size of PLOT_AREA) {
+        await page.setViewportSize(size);
+        await settled(page);
+        await page.locator('[data-action="stage-diff"]').hover();
+        const before = await top(), rule = `Rule: reading the largest Δ moves no figure and cuts no value, at ${size.width} px (docs/design-spec.md, D03). Fix: .stage-conclusion-acts in compareStyles.ts`;
+        const said = await readLargest(page);
+        await expect(said, rule).toHaveText(/^差が最大の点：2\.\d+ kHz · 基準 −\d+\.\d dBFS · 比較 1 −\d+\.\d dBFS · 差 \+\d+\.\d dB$/u);
+        expect(await said.evaluate(element => element.scrollWidth - element.clientWidth), rule).toBeLessThanOrEqual(0);
+        for (const action of ['stage-delta-listen', 'stage-delta-listen-base', 'stage-conclusion-report']) await expect(page.locator(`[data-action="${action}"]`), rule).toBeInViewport({ ratio: 1 });
+        // (A phone's width has one more line of words for it.)
+        const line = size.width < 560 ? 14 : 0;
+        expect(await top() - before, rule).toBeLessThanOrEqual(line);
+        await shot(page, `largest-${size.width}`);
+        // Each zoom is of another range: its picture on the way, the line keeps its height (#1512), and the reading is gone.
+        await page.locator(LINES).hover();
+        await page.keyboard.down('Control');
+        await page.mouse.wheel(0, -200);
+        await page.keyboard.up('Control');
+        await expect(page.locator('[data-action="stage-delta-listen"]'), 'Rule: of another range the largest Δ is asked for again. Fix: readLargest in compareOverlay.ts').toBeHidden();
+        await settled(page);
+        expect(await top(), rule).toBe(before);
+        await page.keyboard.press('r');
+    }
     // Two presses reach the settings of a step the row leaves out: the list, then the step's ….
     await page.locator('.track-stage-bar [data-action="step-list"]').click();
     await page.locator('[data-step-list-menu] [data-action="step-settings"]').first().click();
