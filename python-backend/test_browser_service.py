@@ -9,6 +9,7 @@ import pytest
 import soundfile as sf
 import wandas as wd
 
+import browser_service
 from browser_service import BrowserService, create_service, end_live_json, keep_live_json
 from conftest import cursor_lines, picked
 from services.answer_store import STORE
@@ -525,3 +526,75 @@ def test_a_region_is_written_and_counted_in_the_form_that_keeps_its_source_s_val
     # Room for exactly 16-bit samples: a float region is told to be too large before it is made.
     monkeypatch.setattr(browser, "MAX_EXPORT_BYTES", 8000 * 2 + 8 + 128)
     assert (browser.prepare_export_json(json.dumps([command])) == "{}") == (written == "PCM_16"), rule
+
+
+def test_the_trend_of_the_pages_rows_is_the_one_of_the_vs_code_versions_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from services.analysis_engine import file_version
+    from services.summary_index import SummaryIndex, Target, rows_kind
+    from services.summary_trend import trend
+
+    monkeypatch.setattr(browser_service, "service", create_service())
+    noise = np.random.default_rng(1475).normal(0, 0.05, (3 * 48000, 2)) * [1.0, 0.2]
+    names = [f"line1/2026-03-0{day}_0900.wav" for day in (1, 2, 3)]
+    (tmp_path / "line1").mkdir()
+    recordings = []
+    for at, name in enumerate(names):
+        sf.write(tmp_path / name, noise * (at + 1), 48000, subtype="PCM_16")
+        loaded = json.loads(browser_service.load_source(name, str(tmp_path / name), True))["filePath"]
+        made = json.loads(browser_service.summarize_json(loaded))
+        assert [row["reason"] for row in made["rows"]] == ["", ""]
+        recordings.append({"path": name, "rows": made["rows"]})
+        browser_service.release_source(loaded)
+    recordings.append({"path": "line1/2026-03-04_0900.wav", "rows": [{"summary": None, "reason": "cut short"}]})
+
+    index = SummaryIndex(tmp_path / "table.sqlite")
+    index.build(tmp_path, [Target(name, file_version((tmp_path / name).stat())) for name in names])
+    index.close()
+    only = [{"path": names[0], "channels": [0]}]
+    wanted = trend(tmp_path / "table.sqlite", {}, None, {names[0]: [0]})
+    kept = [STORE.get(line["key"]) for line in wanted["lines"]]
+    page = json.loads(browser_service.trend_json(json.dumps({"recordings": recordings[::-1], "channels": only})))
+    assert page["failures"] == [{"path": "line1/2026-03-04_0900.wav", "reason": "cut short"}]
+    assert {**page, "rows": 0, "failed": 0, "failures": []} == {**wanted, "rows": 0}
+    assert page["rows"] == wanted["rows"] + 1 and len(kept) == 4 and all(line is not None for line in kept)
+    # A calibration of the page is the one the table's trend takes: the lines are then in dB SPL.
+    profiles = {
+        name: {
+            "schemaVersion": 1,
+            "channels": [
+                {
+                    "channelIndex": channel,
+                    "expectedLabel": label,
+                    "status": "calibrated",
+                    "source": "manual",
+                    "factor": 20.0,
+                    "unit": "Pa",
+                    "referenceValue": 2e-5,
+                    "sourceContentId": rows[0]["summary"]["contentId"],
+                }
+                for channel, label in enumerate(rows[0]["summary"]["labels"])
+            ],
+        }
+        for name, rows in ((one["path"], one["rows"]) for one in recordings[:3])
+    }
+    asked = {
+        "recordings": recordings[:3],
+        "calibrations": [{"path": name, "profile": profile} for name, profile in profiles.items()],
+    }
+    calibrated = json.loads(browser_service.trend_json(json.dumps(asked)))
+    assert calibrated == trend(tmp_path / "table.sqlite", profiles)
+    assert {line["label"] for line in calibrated["lines"]} == {"dB SPL re 20 µPa"}
+    assert json.loads(browser_service.summary_kind_json()) == {"kind": rows_kind()}
+
+
+def test_a_recording_too_long_for_the_memory_has_no_summary_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(browser_service, "service", create_service())
+    sf.write(tmp_path / "a.wav", np.zeros((48000, 1)), 48000)
+    loaded = json.loads(browser_service.load_source("a.wav", str(tmp_path / "a.wav"), True))["filePath"]
+    _left(monkeypatch, browser_service.SUMMARY_BYTES)
+    refused = json.loads(browser_service.summarize_json(loaded))["error"]
+    assert refused["kind"] == "out-of-memory" and "WAV or FLAC" in refused["message"]

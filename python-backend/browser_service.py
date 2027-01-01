@@ -15,9 +15,11 @@ import wandas as wd
 
 from services import free_memory
 from services.analysis_engine import (
+    HELD_FRAME_BYTES,
     PART_SAMPLES,
     AnalysisEngine,
     CachedAnalysis,
+    ReadFrame,
     file_content_id,
     header_seconds,
     held_or_open,
@@ -392,6 +394,69 @@ def end_live_json(owner: str) -> str:
     """The take ended: its strip's answers are let go."""
     let_go(str(owner))
     return "{}"
+
+
+#: What a summary takes of memory: beside what reading and filtering a part of each channel does (200 MiB measured),
+#: for each sample filtered at once of a recording held whole (17 to 21 bytes measured, 1 and 2 channels).
+SUMMARY_BYTES = 256 * MIB
+SUMMARY_BYTES_PER_SAMPLE = 24
+
+
+@_json_reply
+def summary_kind_json() -> str:
+    """What the page keeps a recording's summary rows under: rows of another kind are made again."""
+    from services.summary_index import rows_kind
+
+    return json.dumps({"kind": rows_kind()})
+
+
+@_json_reply
+def summarize_json(file_path: str) -> str:
+    """Trend's row of each channel of a loaded recording (services/summary_index.py), for the page to keep."""
+    from services.summary_index import DEFAULT_DEFINITION, summarize_read
+
+    cached = _service().engine.get_file(file_path)
+    in_file = cached.changed is not None
+    samples, channels = int(cached.frame.n_samples), int(cached.frame.n_channels)
+    together = 0 if in_file else samples * (channels if cached.frame_nbytes <= HELD_FRAME_BYTES else 1)
+    if not free_memory.has_room(SUMMARY_BYTES + together * SUMMARY_BYTES_PER_SAMPLE):
+        raise MemoryBudgetError("The recording is too long for the browser's memory; use a WAV or FLAC of it")
+    read = ReadFrame(cached.frame, cached.source_peaks, cached.frame_nbytes, in_file)
+    made = summarize_read(read, cached.content_id, DEFAULT_DEFINITION)
+    return json.dumps({"rows": [{"summary": summary, "reason": reason} for summary, reason in made]}, allow_nan=False)
+
+
+@_json_reply
+def trend_json(raw: str) -> str:
+    """The trend of the rows the page keeps: ``recordings`` (each its ``path`` below the folder and its ``rows`` as
+    ``summarize_json`` made them), with ``channels`` and ``calibrations`` as the command ``summary-trend`` has them."""
+
+    from services.summary_index import Row
+    from services.summary_trend import trend_of
+
+    asked = json.loads(raw)
+    rows: list[Row] = [
+        {
+            "path": str(recording["path"]),
+            "channel": channel,
+            "status": "failed" if row["summary"] is None else "ok",
+            "reason": str(row["reason"]),
+            "summary": row["summary"],
+            "computedAt": 0.0,
+            "wandas": wd.__version__,
+        }
+        for recording in sorted(asked["recordings"], key=lambda one: one["path"])
+        for channel, row in enumerate(recording["rows"])
+    ]
+    return json.dumps(
+        trend_of(
+            rows,
+            {str(one["path"]): one["profile"] for one in asked.get("calibrations", [])},
+            None,
+            {str(one["path"]): one["channels"] for one in asked.get("channels", [])},
+        ),
+        allow_nan=False,
+    )
 
 
 @_json_reply

@@ -346,6 +346,31 @@ test('leaving the page stops an idle Worker and a Worker that cannot clear is re
     assert.equal(app.workers[1].terminated, true);
 });
 
+test('a trend shown is asked for again once its Python is gone, and not where the page is left (#1475)', { timeout: SETTLE_LIMIT_MS }, async () => {
+    const app = harness();
+    await app.load();
+    const gone = (): number => app.received.filter(message => message.type === 'summary-gone').length;
+    const trend = async (): Promise<void> => {
+        app.host.postMessage({ type: 'summary', requestId: 'trend', op: 'trend' });
+        for (const [cmd, result] of [['summary-kind', { kind: 'k1' }], ['trend', { lines: [], images: [], rows: 0, failed: 0, failures: [], untimed: 0, silent: 0, sourceChanged: 0, invalid: 0, bandsDiffer: 0, examples: [] }]] as const) {
+            // (The kind is asked once a visit, so only of the first Worker.)
+            if (cmd === 'summary-kind' && app.workers[0].terminated) continue;
+            const inUse = (): (typeof app.workers)[number] | undefined => app.workers.find(worker => !worker.terminated);
+            const asked = (): Record<string, unknown> | undefined => inUse()?.commands.find(command => command.cmd === cmd);
+            await settle(() => asked() !== undefined);
+            inUse()!.reply(asked()!, result);
+        }
+        await settle(() => app.received.some(message => message.type === 'summary-result' && 'value' in message));
+    };
+    await trend();
+    app.workers[0].onerror();
+    assert.equal(gone(), 1, 'Fix: answersGone (staticHost.ts, staticWorker.ts)');
+    app.received.length = 0;
+    await trend();
+    app.windowListeners.get('pagehide')!();
+    assert.equal(gone(), 0, 'Rule: a page that is left starts no Python. Fix: pagehide (staticHost.ts)');
+});
+
 test('clearing during an analysis restarts the busy Worker instead of queueing behind it', async () => {
     const app = harness();
     await app.load();

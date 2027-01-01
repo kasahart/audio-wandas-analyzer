@@ -28,6 +28,7 @@ import type { AnalysisResult } from '../../../shared/analysis/analysisTypes';
 import type { ScanReference } from '../../../shared/analysis/entryScan';
 import { createPageCalibration, pageCalibrationDialogs } from './staticCalibration';
 import { choose } from './staticDialogs';
+import { createStaticSummary } from './staticSummary';
 import { createStaticFooter } from './staticFooter';
 import { SAMPLE_SETS, type SampleSet } from '../../../shared/samples/sampleSet';
 import { sampleOpeningMessage } from '../../../shared/samples/sampleOpeningMessage';
@@ -143,6 +144,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         }, 'first').catch(error => { if (sources.owns(path, source)) announce(failedWith(strings.calibrationNotApplied, error), 'failed'); });
     }
     const sources = new OpenSources<Source>(source => { URL.revokeObjectURL(source.url); analyses.delete(source.path); });
+    /** The trend view was given lines that the tracks' Worker keeps. */
+    let trendShown = false;
     const inboundListeners = new Set<(message: unknown) => void>();
     let loading = false;
     const audioWorker = createWorkerConnection({
@@ -150,6 +153,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         showState: (state, quiet) => showPythonState(state, quiet),
         reportLacks: lacks => { browserWindow.__AWA_RUNTIME_LACKS__ = lacks; },
         cancelReanalysis: () => { reanalysisGeneration.advance(); },
+        // (A trend is of the recordings' rows, which the page keeps: it is made again. None is asked where the page is left.)
+        answersGone: () => { if (trendShown) { trendShown = false; emit({ type: 'summary-gone' }); } },
         crashed: () => {
             dispose(); snapshot();
             announce(strings.browserWorkerFailed, 'failed');
@@ -183,6 +188,16 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             emit({ type: 'entry-calibration-changed', filePath, calibrated: calibration.applied(filePath) });
             recalibrate(filePath);
         }
+    });
+    /** The trend view's summary (#1475), its recordings read in a Worker of its own. */
+    const summary = createStaticSummary({
+        Worker, folder, store: folderStore, settings: { read: readSaved, write: save }, limits: limit, strings,
+        calibration: path => calibration.profile(path),
+        ask: command => exclusive(async () => {
+            const answer = await audioWorker.request(command);
+            if (command.cmd === 'trend') trendShown = true;
+            return answer;
+        }, 'first'),
     });
     const findings = createKeptFindings(folderKeys, strings.browserFileChanged);
     /** Checked tree files that are still loading, so their checkboxes stay checked until they load or fail. */
@@ -528,7 +543,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (!message.filePaths.length) {
                 selectionRequests++;
                 dispose();
-                if (message.clearAll) { listGeneration++; folder.clear(); findings.opened(null); forgetTileUrls(); emitListing(); }
+                if (message.clearAll) { listGeneration++; summary.end(); folder.clear(); findings.opened(null); forgetTileUrls(); emitListing(); }
                 snapshot(); emit({ type: 'reanalyze-end' }); announce(strings.browserCleared);
                 return;
             }
@@ -576,6 +591,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         },
         // The folder table's tile view (#993): pictures in memory only; no making of the rest (no `tileBuild`).
         tile: tileEntryFile,
+        summary: message => summary.handle(message),
         tileAudio,
         showInformation: message => announce(message),
         showError: message => announce(message, 'failed'),
@@ -871,6 +887,6 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     // Pyodide boots when its Worker starts, so starting it with the page keeps that wait off the first file load.
     audioWorker.start();
     // Leaving the page always stops Python, so a back-forward cached page does not keep the runtime resident.
-    window.addEventListener('pagehide', () => { audioWorker.reset(new Error('Analysis cancelled')); dispose(); });
+    window.addEventListener('pagehide', () => { trendShown = false; summary.end(); audioWorker.reset(new Error('Analysis cancelled')); dispose(); });
     return host;
 }

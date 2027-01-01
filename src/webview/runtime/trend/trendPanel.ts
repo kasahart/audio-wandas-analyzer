@@ -1,6 +1,7 @@
 /**
  * The trend view of the folder table: the levels of the folder's recordings over the time each was made, drawn from
- * the folder's summary table. The table is the host's (summaryHost.ts → python-backend/services/summary_index.py):
+ * the folder's summary table. The table is the host's (summaryHost.ts → python-backend/services/summary_index.py; the
+ * browser version's: web/staticSummary.ts):
  * this panel asks for a step by name and shows what came back. It computes nothing and reads no recording; the lines
  * are drawn by the figure service (screens/trendFigure.ts).
  *
@@ -369,12 +370,24 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         reread(true);
     };
 
+    /** The update's pace since it was first seen: when and how far it was then, and at its last recording. */
+    let pace: { build: string; from: number; at: number; time: number; done: number } | null = null;
+    /** How long the rest takes by the recordings read since; null until one was read. */
+    const secondsLeft = (build: SummaryStatusResult): number | null => {
+        const now = Date.now();
+        if (pace?.build !== build.buildId) pace = { build: build.buildId, from: now, at: build.done, time: now, done: build.done };
+        if (build.done > pace.done) pace = { ...pace, time: now, done: build.done };
+        return pace.done > pace.at ? (pace.time - pace.from) / 1000 / (pace.done - pace.at) * (build.total - build.done) : null;
+    };
+
     const follow = (build: SummaryStatusResult, mine = ++following): void => {
         if (!open || mine !== following) return;
         if (build.running) {
             updating = true;
             showButtons();
-            say(fillTemplate(strings.trendProgress, { done: build.done, total: build.total }));
+            const left = secondsLeft(build);
+            say(left === null ? fillTemplate(strings.trendProgress, { done: build.done, total: build.total })
+                : fillTemplate(strings.trendProgressLeft, { done: build.done, total: build.total, time: estimateText(strings, left) }));
             if (timer !== undefined) window.clearTimeout(timer);
             timer = window.setTimeout(() => {
                 timer = undefined;
@@ -459,6 +472,8 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             else if (message.type === 'entry-calibration-changed') panel.refresh();
             // Another folder listed (its lines are not the last one's), or files added to the list: counted and read again.
             else if (message.type === 'directory-selection') panel.refresh(message.entry === true && message.filePaths.length > 0);
+            // The lines' kept answers are gone with the Python that made them (the browser version): made again.
+            else if (message.type === 'summary-gone') panel.refresh();
             // A recording written again on disk: an update has it to read.
             else if (message.type === 'entry-source-changed' && message.current !== true) panel.refresh();
         },

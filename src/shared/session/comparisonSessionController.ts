@@ -157,8 +157,8 @@ export interface ComparisonSessionPorts {
      */
     recording?(message: RecordingRequestMessage): Promise<RecordingValues[RecordingRequestMessage['op']]>;
     /**
-     * One step of the folder's summary table (the VS Code version keeps one through the backend; the Web version has
-     * none). Throws with a sentence for the person when the step fails.
+     * One step of the folder's summary table (the VS Code version keeps one through the backend; the Web version
+     * keeps each recording's rows in the browser's storage). Throws with a sentence for the person when the step fails.
      */
     summary?(message: SummaryRequestMessage): Promise<SummaryValues[SummaryRequestMessage['op']]>;
     /**

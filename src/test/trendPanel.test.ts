@@ -158,7 +158,7 @@ test('a running update is followed by one chain of status asks, also after the v
     p.toggle();
     p.toggle();
     assert.deepEqual(await p.answer({ plan: { ...plan, new: 6 }, trend: NO_TREND, status: { build: { ...RUNNING, done: 3 } } }), ['status', 'plan', 'trend', 'status']);
-    assert.equal(p.state(), 'Reading 3 / 6');
+    assert.match(p.state(), /^Reading 3 \/ 6 · about \d+ \w+ left$/, `${FIX} secondsLeft: the time left is told from the recordings read since`);
     assert.equal(p.timers.length, 1, `${FIX}: the chain before the view was closed ends (following); only the new one asks again`);
     // A change of the folder during the update waits for its end, which reads the table.
     p.trend.refresh();
@@ -168,6 +168,15 @@ test('a running update is followed by one chain of status asks, also after the v
     assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6, untimed: 6 } }), ['plan', 'trend']);
     assert.equal(p.state(), 'Summary is up to date (6 recordings)');
     assert.equal(p.trend.inspect().updating, false);
+    p.trend.dispose();
+});
+
+test('the trend whose kept answers are gone with their Python is asked for again (the browser version)', async () => {
+    const p = panel();
+    p.toggle();
+    await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6 } });
+    p.trend.follow({ type: 'summary-gone' });
+    assert.deepEqual(await p.answer({ plan: { ...plan, unchanged: 6 }, trend: { ...NO_TREND, rows: 6 } }), ['plan', 'trend'], FIX);
     p.trend.dispose();
 });
 

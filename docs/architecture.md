@@ -70,6 +70,11 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   WebAssembly のメモリは減らないので、使われていない分が 1 GiB を超えて 5 秒何も頼まれなければ、`staticWorker.ts` の `renew` が
   裏で新しい Worker に同じファイルを読ませ、そろってから入れ替える。途中で何か頼まれたり失敗したりすれば、いまの Worker を使い続ける。
   答えの鍵とファイルの版は中身で決まるので、画面はそのまま残る。Web 配布物には native transport を含めない。
+- 推移の要約は、行（`summary_index.summarize_read`）も線（`summary_trend.trend_of`）も両版で同じ Python が計算し、違うのは
+  行の置き場だけ。native は SQLite の表（`summary_index.py`、`src/extension/summaryHost.ts`）、Web は IndexedDB
+  （`web/staticSummary.ts`、録音の中身を鍵にする）。Web の更新は専用の Worker で録音を 1 本ずつ読むので、画面の Worker を
+  待たせず、「止める」はその Worker を終わらせる。読めない録音やメモリの不足で失うのもその Worker だけで、
+  次の録音は新しい Worker が読む。線は画面の Worker に行を渡して作り、その Worker が替わったら（`summary-gone`）作り直す。
 
 - Recipe は wandas の `RecipePlan` JSON（`*.recipe.json`）。比較台の手順バーのレシピメニュー（▾）の最後の項目「レシピを開く…」は Webview 内で
   ファイルを読み、`src/shared/recipe/recipeOpen.ts` が手順バーの一本の手順にする（入力 1 つはそのまま、

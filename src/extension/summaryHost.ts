@@ -2,8 +2,7 @@ import { createHash } from 'crypto';
 import * as path from 'path';
 import type { AnalysisClient } from '../shared/analysis/analysisClient';
 import type { CalibrationProfile } from '../shared/analysis/analysisTypes';
-import { AUDIO_HEAD_BYTES, channelsFromHeader } from '../shared/analysis/audioHeader';
-import { isMetadataCandidate } from '../shared/analysis/entryMetadata';
+import { createListedRecordings, type ListedRecordings } from '../shared/analysis/listedRecordings';
 import { backendErrorCode } from '../shared/protocol/backendProtocol';
 import type { SummaryRequestMessage, SummaryValues } from '../shared/protocol/summaryMessages';
 
@@ -49,10 +48,11 @@ export function nameBelow(folder: string, filePath: string): string | undefined 
 export class SummaryHost {
     /** The update started last in this panel: its id names it in `status` and `stop`. */
     private buildId: string | undefined;
-    /** Whether each CSV is a recording, by its first rows as they were when an update was last planned or started. */
-    private csvs = new Map<string, boolean>();
+    private readonly recordings: ListedRecordings;
 
-    constructor(private readonly deps: SummaryHostDeps) {}
+    constructor(private readonly deps: SummaryHostDeps) {
+        this.recordings = createListedRecordings((filePath, length) => deps.readHead(filePath, length));
+    }
 
     async handle(message: SummaryRequestMessage): Promise<SummaryValues[SummaryRequestMessage['op']]> {
         const { backend } = this.deps;
@@ -73,7 +73,7 @@ export class SummaryHost {
                 // `only` (the folder table's filters) narrows the listed recordings; it never adds one.
                 const { indexPath, root } = await this.target();
                 const only = message.only ? new Map(message.only.map((item) => [item.file, item.channels])) : null;
-                const listed = (await this.recordings()).filter((filePath) => !only || only.has(filePath));
+                const listed = (await this.recordings.of(this.deps.files())).filter((filePath) => !only || only.has(filePath));
                 const files = listed.flatMap((filePath) => nameBelow(root, filePath) ?? []);
                 const channels = listed.flatMap((filePath) => {
                     const name = nameBelow(root, filePath);
@@ -116,25 +116,7 @@ export class SummaryHost {
 
     private async relist(): Promise<void> {
         await this.deps.relist();
-        // (A new one: a request still reading for the listing before it goes on with its own.)
-        this.csvs = new Map();
-    }
-
-    /** The recordings listed, as the folder's table lists them: a CSV of values beside them is not one of them. */
-    private async recordings(): Promise<string[]> {
-        const files = this.deps.files(), csvs = this.csvs;
-        for (const filePath of files) {
-            if (isMetadataCandidate(filePath) && !csvs.has(filePath)) csvs.set(filePath, await this.isRecording(filePath));
-        }
-        return files.filter((filePath) => csvs.get(filePath) ?? true);
-    }
-
-    /** One that cannot be read is no recording here; the folder's table says why. */
-    private async isRecording(csv: string): Promise<boolean> {
-        try {
-            const probe = channelsFromHeader(await this.deps.readHead(csv, AUDIO_HEAD_BYTES), csv);
-            return !('table' in probe || 'error' in probe);
-        } catch { return false; }
+        this.recordings.relisted();
     }
 
     /** The folder's recordings and its table's file. */
@@ -143,7 +125,7 @@ export class SummaryHost {
         if (!root) throw new Error(this.deps.words().noFolder);
         const storage = await this.deps.storage();
         if (!storage) throw new Error(this.deps.words().noStorage);
-        const files = (await this.recordings()).flatMap((filePath) => nameBelow(root, filePath) ?? []);
+        const files = (await this.recordings.of(this.deps.files())).flatMap((filePath) => nameBelow(root, filePath) ?? []);
         return { indexPath: path.join(storage, summaryIndexName(root)), root, files };
     }
 }

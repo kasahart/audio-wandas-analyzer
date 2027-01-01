@@ -308,7 +308,7 @@ def read_with_content_id(path: Path, read: Callable[[Path], _Read]) -> tuple[_Re
 
 
 @dataclass(frozen=True)
-class _ReadFrame:
+class ReadFrame:
     frame: wd.ChannelFrame
     peaks: tuple[float, ...]
     #: What its samples take of memory: nothing where they are left in the file.
@@ -316,17 +316,17 @@ class _ReadFrame:
     in_file: bool
 
 
-def held_or_open(source: Path, frame: wd.ChannelFrame, dtype: np.dtype, file_type: str | None = None) -> _ReadFrame:
+def held_or_open(source: Path, frame: wd.ChannelFrame, dtype: np.dtype, file_type: str | None = None) -> ReadFrame:
     """A frame just opened on ``source``, with its channels' peaks: its samples read and kept, or left in the file."""
     nbytes = int(np.prod(frame.shape)) * dtype.itemsize
     if left_in_file(source, nbytes, file_type):
         part = max(1, PART_SAMPLES // max(1, int(frame.n_channels)))
-        return _ReadFrame(frame, finite_source_channel_peaks(frame, part), 0, True)
+        return ReadFrame(frame, finite_source_channel_peaks(frame, part), 0, True)
     held = frame.cache()
-    return _ReadFrame(held, finite_source_channel_peaks(held), nbytes, False)
+    return ReadFrame(held, finite_source_channel_peaks(held), nbytes, False)
 
 
-def read_source_for_answers(path: Path) -> _ReadFrame:
+def read_source_for_answers(path: Path) -> ReadFrame:
     """``read_source`` for more than one look at the recording: read and kept, or a long one left in its file. For a
     track, and the readers of many files (a folder's summary, the survey before Calibrate all)."""
     # (A .wdf is counted at float64, the widest it holds its samples in: the cache never undercounts it.)

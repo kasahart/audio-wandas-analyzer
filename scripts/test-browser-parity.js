@@ -735,6 +735,7 @@ const server = http.createServer((req,res) => {
         // The whole path a user takes, in one test: open a folder, slots, compare, add a step, export (issue #849).
         await require('./test-browser-journey')({browser,origin,root});
         await require('./test-browser-calibration')({browser,origin,root});
+        await require('./test-browser-trend')({browser,origin,root});
         await require('./test-browser-renewal')({browser,origin,root});
         assert.ok(errors.every(message=>message.includes('intentional-worker-failure')),errors.join('\n'));
         console.log('Subpath, settings, non-unit-duration cursor, invalid/oversized/long WAV, initialization/Worker failure recovery, repeated source switching/Blob cleanup, 390px touch viewport passed.');
