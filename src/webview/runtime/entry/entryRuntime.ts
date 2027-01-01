@@ -184,8 +184,7 @@ export interface EntryScreenDeps {
     closeTileLarge?(): boolean;
     announce(text: string): void;
     download(csv: string, fileName: string): void;
-    /** What the files call a chain: the recipe button's name of it, as a file can have it. */
-    recipeName(recipe: RecipeDocument | null): string;
+    /** The recipe button's name of a chain, as a file can have it. */ recipeName(recipe: RecipeDocument | null): string;
     /** Saves the folder and says `said` of the name it was saved under, once it is. */
     saveFolder?(folder: string, files: Array<{ name: string; text: string }>, said: (saved: string) => string): void;
     /** Where the table sits while it is not maximized: the track view's side panel (the page's body without one). */
