@@ -276,9 +276,7 @@ def headline_json(lane: str, headline: Headline) -> dict[str, Any]:
         **({"xStep": headline.x_step} if headline.x_step is not None else {}),
         "value": headline.value,
         **({"band": {"low": headline.band[0], "high": headline.band[1]}} if headline.band is not None else {}),
-        **(
-            {"sides": {"compared": headline.sides[0], "base": headline.sides[1]}} if headline.sides is not None else {}
-        ),
+        **({"sides": {"compared": headline.sides[0], "base": headline.sides[1]}} if headline.sides is not None else {}),
     }
 
 
