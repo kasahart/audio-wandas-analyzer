@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from figures.answers import Answer, ImageAnswer, LevelIdentity, SignalAnswer, Values
-from figures.headline import Headline
+from figures.headline import Headline, Others
 from figures.members import Excluded, Members, MemberSet
 from figures.ranges import ConfirmedRange, ImageRange
 from figures.thinning import (
@@ -274,6 +274,24 @@ def headline_json(lane: str, headline: Headline) -> dict[str, Any]:
         **({"xStep": headline.x_step} if headline.x_step is not None else {}),
         "value": headline.value,
         **({"band": {"low": headline.band[0], "high": headline.band[1]}} if headline.band is not None else {}),
+        **({"others": _others_json(headline.others)} if headline.others is not None else {}),
+    }
+
+
+def _others_json(others: Others) -> dict[str, Any]:
+    return {
+        "named": [
+            {
+                "index": peak.index,
+                "x": peak.x,
+                **({"xStep": peak.x_step} if peak.x_step is not None else {}),
+                "value": peak.value,
+                "band": {"low": peak.band[0], "high": peak.band[1]},
+                "near": {"low": peak.near[0], "high": peak.near[1]},
+            }
+            for peak in others.named
+        ],
+        "more": others.more,
     }
 
 

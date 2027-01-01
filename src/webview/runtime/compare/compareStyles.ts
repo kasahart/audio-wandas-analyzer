@@ -206,6 +206,10 @@ export function compareStyles(narrow: number): string {
         @container stage-conclusion (width < 1330px) { .stage-conclusion-say { font-size: 17px; } }
         @container stage-conclusion (width < 970px) { .stage-conclusion-say { font-size: 16px; } }
         .stage-conclusion-say > * { flex: none; }
+        /* Where else the two differ, under the sentence: its line is kept while it is empty (conclusionLine.ts). */
+        .stage-conclusion-also { order: 1; display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; margin: -2px 0 0; min-height: 28px; font-size: 13px; line-height: 28px; white-space: pre; }
+        .stage-conclusion-also[hidden] { display: none; }
+        .stage-conclusion-also > .tb-btn { box-sizing: border-box; height: 28px; padding: 0 6px; font-size: 13px; }
         /* Under both the sentence and the buttons, and never cut (#1512). Its usual lines are kept while it is empty: nothing below it moves. */
         .stage-conclusion-note { order: 1; flex: 1 0 100%; margin: -6px 0 0; min-height: 1.5em; font-size: 12px; line-height: 1.5; color: var(--muted); }
         @container stage-conclusion (width < 860px) { .stage-conclusion-note { min-height: 3em; } }
@@ -240,6 +244,14 @@ export function compareStyles(narrow: number): string {
             .stage-conclusion-note { margin: 0; min-height: 15px; line-height: 15px; }
             .stage-conclusion-acts { flex-wrap: nowrap; }
             .stage-conclusion-acts > :not(button) { display: none; }
+            /* Where else they differ is beside the two to hear, for the figures' room: in few words, scrolled where there are more. The result is written out from the page's own menu then. */
+            .stage-conclusion-also { flex: 1 1 0; flex-wrap: nowrap; min-width: 0; margin: 0; overflow-x: auto; scrollbar-width: none; font-size: 12px; }
+            .stage-conclusion-also > * { flex: none; }
+            .stage-conclusion-also > .tb-btn { padding: 0 4px; font-size: 12px; }
+            .stage-conclusion-also-lead { margin-left: 8px; }
+            .stage-conclusion-also-lead::before { content: attr(data-short); }
+            .stage-conclusion-also-lead > span { display: none; }
+            .stage-conclusion:has(> .stage-conclusion-also:not(:empty)) [data-action="stage-conclusion-report"] { display: none; }
         }
         .stage-delta-listen[aria-disabled="true"] { opacity: 0.5; cursor: default; }
         .stage-delta-listen[aria-pressed="true"] { border-color: #1f6feb; box-shadow: inset 0 0 0 1px #1f6feb; }

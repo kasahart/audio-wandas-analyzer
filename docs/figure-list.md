@@ -30,7 +30,7 @@
 
 | もの | 作るところ | 契約表 |
 |---|---|---|
-| 報告のフォルダ。最初に開く 0-結果.html は、「重ねる」の結論の文と同じ図を 1 ページにしたもの。報告.csv と 定義.json は言葉だけ。図.png と 図.csv は、比較台に出ている図を図のサービスが書き出したもので、定義.json にデータの id を書く。wavegaze-compare.json は、プログラムが読む条件。recompute.py は、同じ値を録音から計算し直すプログラム。トリガーの下の段の図は入らない | `runtime/compare/compareReport.ts`、`runtime/compare/trackStageMode.ts` の `report` | `report-files` |
+| 報告のフォルダ。最初に開く 0-結果.html は、「重ねる」の結論の文と「ほかにも違う所」の行、同じ図を 1 ページにしたもの。報告.csv と 定義.json は言葉だけ。図.png と 図.csv は、比較台に出ている図を図のサービスが書き出したもので、定義.json にデータの id を書く。wavegaze-compare.json は、プログラムが読む条件。recompute.py は、同じ値を録音から計算し直すプログラム。トリガーの下の段の図は入らない | `runtime/compare/compareReport.ts`、`runtime/compare/trackStageMode.ts` の `report` | `report-files` |
 | Tracks の PNG。表示中のすべての行の Figure を、描き終わるのを待って写し、時間の目盛りの下に並べて 1 枚にする。行の上に録音とチャンネルの名前を書く | `exportDownloads.ts` の `composeTrackCanvases` | `track-png` |
 
 ## 図ではないが、契約表に行があるもの

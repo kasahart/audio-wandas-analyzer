@@ -12,10 +12,12 @@ figure to ask for from it. Nothing here thins or draws a point: every picture is
 from __future__ import annotations
 
 import inspect
+import math
 from dataclasses import dataclass, fields, replace
 from typing import TYPE_CHECKING, Any, Literal, TypedDict, TypeGuard
 
 import numpy as np
+from scipy.signal import get_window
 from wandas.frames import (
     CepstralFrame,
     CepstrogramFrame,
@@ -176,6 +178,9 @@ class FrameReading:
     event_rate: float = 0.0
     #: A cross-channel Frame's one drawn row (its pair).
     pair_row: int | None = None
+    #: How many independent looks at the sound each value of a level over frequency is the mean of
+    #: (``independent_averages``); None where the step is no such mean, or its sound's length is not known.
+    averages: np.ndarray | None = None
 
 
 def _taken(values: Any) -> np.ndarray:
@@ -278,6 +283,51 @@ def half_window_s(frame: object) -> float:
     return float(given["frame_length"]) / 2 / float(given["hop_length"]) / float(frame.sampling_rate)
 
 
+def _last_step(frame: object, operation: str, method: Any) -> dict[str, Any] | None:
+    """The values ``frame``'s last step was given, with wandas' own defaults for the rest; None: another step."""
+    last = next(reversed(list(getattr(frame, "operation_history", None) or [])), {})
+    if last.get("operation") != operation:
+        return None
+    given = {name: item.default for name, item in inspect.signature(method).parameters.items() if name != "self"}
+    return {**given, **last.get("params", {})}
+
+
+#: Steps after which the sound is no longer as steady as its length says: silence put at the end, HPSS's masks.
+UNSTEADY = frozenset({"wandas.audio.fix_length", "wandas.audio.hpss_harmonic", "wandas.audio.hpss_percussive"})
+
+
+def independent_averages(frame: object, sound_s: float | None) -> np.ndarray | None:
+    """How many independent looks at ``sound_s`` seconds of sound each value of ``frame`` is the mean power of: what the
+    scatter of its levels follows from (combine_ops.level_scatter). A Welch spectrum averaged by the mean: its windows,
+    counted less for what overlapping ones share (Welch 1967); a 1/N-octave level: bandwidth × time. None for any
+    other step, and where a step before it is one of ``UNSTEADY``."""
+    if sound_s is None:
+        return None
+    if any(item.get("operation") in UNSTEADY for item in getattr(frame, "operation_history", None) or []):
+        return None
+    if isinstance(frame, NOctFrame):
+        given = _last_step(frame, "wandas.audio.noct_spectrum", ChannelFrame.noct_spectrum)
+        if given is None:
+            return None
+        half = 2 ** (1 / (2 * float(given["n"])))
+        return np.maximum(_taken(frame.freqs) * (half - 1 / half) * sound_s, 1.0)
+    if not isinstance(frame, SpectralFrame):
+        return None
+    given = _last_step(frame, "wandas.audio.welch", ChannelFrame.welch)
+    if given is None or given["average"] != "mean":
+        return None
+    length = int(given["win_length"] or given["n_fft"])
+    hop = int(given["hop_length"] or length // 4)
+    count = (round(sound_s * float(frame.sampling_rate)) - length) // hop + 1
+    if count < 1:
+        return None
+    window = np.asarray(get_window(given["window"], length), dtype=np.float64)
+    steps = np.arange(1, min(count, math.ceil(length / hop)))
+    shared = np.array([window[step * hop :] @ window[: length - step * hop] for step in steps]) / (window @ window)
+    averages = count / (1 + 2 * float(np.sum((1 - steps / count) * shared**2)))
+    return np.full(len(frame.freqs), averages)
+
+
 #: What wandas gives a column of silence alone as a level (rms_trend: 20·log10 of 1e-12), and anything under it.
 SILENCE_DB = -240.0
 
@@ -368,10 +418,13 @@ def _read_frame(frame: object, signal_s: float | None, silence_s: float) -> Fram
         freqs, nyquist = _taken(frame.freqs), float(frame.sampling_rate) / 2
         if quantity == "coherence":
             return FrameReading("coherence", freqs, rows[0], nyquist=nyquist, pair_row=pair_row)
-        return FrameReading("spectrum", freqs, _power_mean(floored_db(rows)), nyquist=nyquist, pair_row=pair_row)
+        averages = independent_averages(frame, None if signal_s is None else signal_s - silence_s)
+        levels = _power_mean(floored_db(rows))
+        return FrameReading("spectrum", freqs, levels, nyquist=nyquist, pair_row=pair_row, averages=averages)
     if isinstance(frame, NOctFrame):
         levels = _power_mean(floored_db(_rows(frame.dB, frame.n_channels)))
-        return FrameReading("bands", _taken(frame.freqs), levels)
+        averages = independent_averages(frame, None if signal_s is None else signal_s - silence_s)
+        return FrameReading("bands", _taken(frame.freqs), levels, averages=averages)
     if isinstance(frame, SpectrogramFrame):
         plane = _power_mean(floored_db(_plane(frame.dB)))  # (frequency, time)
         times = _taken(frame.times)[: plane.shape[1]] + _offset(frame)

@@ -49,6 +49,9 @@ class CombineOps:
     def level_delta(self, compare: Any, base: Any) -> Any:
         return combine_ops.level_delta(compare, base)
 
+    def delta_scatter(self, compare: Any, base: Any) -> Any:
+        return combine_ops.delta_scatter(compare, base)
+
     def difference(self, compare: Any, base: Any) -> Any:
         return combine_ops.difference(compare, base)
 

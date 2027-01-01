@@ -906,6 +906,12 @@ def test_a_long_region_s_welch_is_computed_in_parts_with_the_same_result(
     assert split is not None
     heard = single > -150
     assert heard.any() and np.abs(split.values[heard] - single[heard]).max() <= 0.01
+    # So is the scatter of its levels told, which says where else two recordings differ (#1518).
+    assert kept.averages is not None and split.averages is not None, (
+        "Rule: a long recording's average spectrum keeps the Welch step (docs/display-rules/R01.md). "
+        "Fix: welch_in_parts in python-backend/services/scan_service.py keeps the step in operation_history"
+    )
+    np.testing.assert_allclose(split.averages, kept.averages)
 
 
 def test_a_cross_channel_step_pairs_the_scanned_recording_with_the_reference_recording(tmp_path: Path) -> None:

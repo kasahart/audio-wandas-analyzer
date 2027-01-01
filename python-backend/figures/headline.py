@@ -1,5 +1,5 @@
-"""計算オ: the point a Δ lane's headline names (見出しに出す点を選ぶ), ``delta_peak``, and the frequency band that point
-stands in, ``peak_band``.
+"""計算オ: the point a Δ lane's headline names (見出しに出す点を選ぶ), ``delta_peak``, the frequency band that point
+stands in, ``peak_band``, and where else the two differ, ``other_peaks``.
 
 The rule for a line's Δ: of the Δ's answer before any thinning (rule B:
 never drawn points), inside the confirmed range across, leaving out the points with no value and, where across is
@@ -13,6 +13,12 @@ for a Δ in dB never under ``BAND_FLOOR_DB`` (a peak smaller than that: its own 
 at or under 0 Hz, ends it. The band's ends are the outer edges of the first and last such point's cells
 (``thinning.cell_edges``, the edges the bars are drawn between: a 1/N-octave band's own edges; an FFT bin's, half
 a bin either side). Points are chosen and their places said: no value is made.
+
+The rule for where else they differ (a Δ of levels over frequency, whose scatter is known): of the points at least
+``OTHER_LEAST_DB`` and ``OTHER_SCATTERS`` times the Δ's scatter there, the one of the largest |Δ| that is more than
+``APART`` (1/3 octave) from the band of every point named before it, the headline's first; then the next, until none is
+left. Largest first; the first ``OTHER_NAMED`` are named, the rest counted. Each with its own band, and the stretch to
+look at it in (``near``), where no |Δ| is larger than its own.
 """
 
 from __future__ import annotations
@@ -28,6 +34,34 @@ from figures.thinning import cell_edges
 #: A Δ in dB under this is not part of its peak's band, however low half the peak's height is.
 BAND_FLOOR_DB = 3.0
 
+#: Where else two recordings differ: at least this far (dB), as where their overlaid spectrograms are drawn faint
+#: (``thinning.FADE_GONE_DB``) and no less than this many times the scatter of a Δ of two steady noises that do not
+#: differ: over a spectrum's thousands of points the largest stays under it.
+OTHER_LEAST_DB = 3.0
+OTHER_SCATTERS = 5.0
+#: Two places closer than this ratio of frequencies are one (1/3 octave).
+APART = 2 ** (1 / 3)
+#: How many are named.
+OTHER_NAMED = 3
+
+
+@dataclass(frozen=True)
+class OtherPeak:
+    index: int
+    x: float
+    x_step: float | None
+    value: float
+    band: tuple[float, float]
+    #: The range across that shows it, in which it is the largest Δ.
+    near: tuple[float, float]
+
+
+@dataclass(frozen=True)
+class Others:
+    named: tuple[OtherPeak, ...]
+    #: How many more there are.
+    more: int
+
 
 @dataclass(frozen=True)
 class Headline:
@@ -39,6 +73,8 @@ class Headline:
     #: The frequency band the peak stands in, low then high (``peak_band``); None where there is none (a Δ not
     #: over frequency).
     band: tuple[float, float] | None = None
+    #: Where else the Δ is large (``other_peaks``); None where that cannot be told.
+    others: Others | None = None
 
 
 def signal_peak(
@@ -109,3 +145,61 @@ def peak_band(
     edges = cell_edges(xs, log_cells)
     low, high = max(float(edges[first]), 0.0), float(edges[last + 1])
     return (low, high) if math.isfinite(low) and math.isfinite(high) and high > low else None
+
+
+def other_peaks(
+    xs: np.ndarray,
+    values: np.ndarray,
+    scatter: np.ndarray,
+    first: Headline,
+    x_range: tuple[float, float],
+    *,
+    log_cells: bool,
+) -> Others | None:
+    """Where else than at ``first`` the Δ of levels (its answer ``xs``, ``values``; ``scatter``: its standard deviation
+    at each point where the two do not differ) is large inside ``x_range`` (the module's rule); None where ``first``
+    stands in no band."""
+    if first.band is None:
+        return None
+    xs = np.asarray(xs, dtype=np.float64)
+    low, high = min(x_range), max(x_range)
+    height = np.where(np.isfinite(values), np.abs(values), 0.0)
+    shown = (xs >= low) & (xs <= high) & (xs > 0)
+    free = shown & (height >= np.maximum(OTHER_LEAST_DB, OTHER_SCATTERS * np.asarray(scatter, dtype=np.float64)))
+    found: list[OtherPeak] = []
+    band = first.band
+    while True:
+        free &= (xs < band[0] / APART) | (xs > band[1] * APART)
+        if not free.any():
+            break
+        index = int(np.argmax(np.where(free, height, 0.0)))
+        stands = peak_band(xs, values, index, log_cells=log_cells, floor=BAND_FLOOR_DB)
+        if stands is None:
+            break
+        band = stands
+        found.append(
+            OtherPeak(
+                index,
+                float(xs[index]),
+                data_step(xs, index),
+                float(values[index]),
+                band,
+                _near(xs, np.where(shown, height, 0.0), index, band, (low, high)),
+            )
+        )
+    return Others(tuple(found[:OTHER_NAMED]), max(0, len(found) - OTHER_NAMED))
+
+
+def _near(
+    xs: np.ndarray, height: np.ndarray, index: int, band: tuple[float, float], x_range: tuple[float, float]
+) -> tuple[float, float]:
+    """``band`` and ``APART`` on each side of it, inside ``x_range``, cut short of any point of a larger |Δ| (and of an
+    equal one before it, which would be taken first)."""
+    low, high = max(band[0] / APART, x_range[0]), min(band[1] * APART, x_range[1])
+    before = np.flatnonzero((xs[:index] >= low) & (height[:index] >= height[index]))
+    after = np.flatnonzero((xs[index + 1 :] <= high) & (height[index + 1 :] > height[index]))
+    if before.size:
+        low = float(xs[before[-1]] + xs[before[-1] + 1]) / 2
+    if after.size:
+        high = float(xs[index + after[0]] + xs[index + 1 + after[0]]) / 2
+    return low, high

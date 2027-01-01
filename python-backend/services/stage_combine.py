@@ -63,6 +63,7 @@ class StageData(FrameReading):
     @property
     def nbytes(self) -> int:
         extra = (self.ys.nbytes if self.ys is not None else 0) + (self.rows.nbytes if self.rows is not None else 0)
+        extra += self.averages.nbytes if self.averages is not None else 0
         return int(self.xs.nbytes + self.values.nbytes + extra)
 
 
@@ -166,6 +167,7 @@ def stage_data(
         event_start=reading.event_start,
         event_rate=reading.event_rate,
         pair_row=reading.pair_row,
+        averages=reading.averages,
         view=_template(view),
         calibration=_calibration(frame),
         channels=int(getattr(frame, "n_channels", 0) or 0),

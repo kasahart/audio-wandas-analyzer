@@ -829,6 +829,14 @@ export interface UiStrings {
     stageConclusionGroup: string;
     stageConclusionGroupMean: string;
     stageConclusionOf: string;
+    /** Where else the two differ than at the largest Δ: the line ({places}), a place, what stands between two, and how many more there are. */
+    stageConclusionAlso: string;
+    stageConclusionAlsoShort: string;
+    stageConclusionAlsoHigher: string;
+    stageConclusionAlsoLower: string;
+    stageConclusionAlsoBetween: string;
+    stageConclusionAlsoMore: string;
+    hintStageConclusionAlso: string;
     stageConclusionUncalibrated: string;
     stageConclusionListen: string;
     stageConclusionHandOver: string;
@@ -2388,6 +2396,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageConclusionGroup: 'the median of the base group',
         stageConclusionGroupMean: 'the mean of the base group',
         stageConclusionOf: 'One point of: {step}{region}, within the {range} shown.',
+        stageConclusionAlso: 'Also different: {places}',
+        stageConclusionAlsoShort: 'Also: ',
+        stageConclusionAlsoHigher: '{at} ({amount} higher)',
+        stageConclusionAlsoLower: '{at} ({amount} lower)',
+        stageConclusionAlsoBetween: ', ',
+        stageConclusionAlsoMore: 'and {n} more',
+        hintStageConclusionAlso: 'Click, or Enter: show this place / R: the whole range again. Named are the three largest besides the one above, of the places 3 dB or more apart that stand clear of the scatter of noise',
         stageConclusionUncalibrated: 'Not calibrated: a different recording gain shows as a difference too.',
         stageConclusionListen: 'Listen to this band',
         stageConclusionHandOver: 'Export this result',
@@ -3859,6 +3874,13 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageConclusionGroup: '基準グループの中央値',
         stageConclusionGroupMean: '基準グループの平均',
         stageConclusionOf: '「{step}」{region} · 表示中の {range} の中の 1 点。',
+        stageConclusionAlso: 'ほかにも違う所：{places}',
+        stageConclusionAlsoShort: 'ほか：',
+        stageConclusionAlsoHigher: '{at}（{amount} 高い）',
+        stageConclusionAlsoLower: '{at}（{amount} 低い）',
+        stageConclusionAlsoBetween: '、',
+        stageConclusionAlsoMore: 'ほか {n} か所',
+        hintStageConclusionAlso: 'クリックか Enter: この場所を表示 / R: 全体に戻る。上の最大の差のほかに、3 dB 以上で、雑音のゆらぎより十分大きい違いを、大きい順に 3 か所まで出します',
         stageConclusionUncalibrated: '未校正：録音の感度の違いも、この差に入ります。',
         stageConclusionListen: 'この帯を聴く',
         stageConclusionHandOver: 'この結果を書き出す',
