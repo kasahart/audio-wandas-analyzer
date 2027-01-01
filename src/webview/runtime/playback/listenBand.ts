@@ -42,9 +42,11 @@ export function createListenBand(deps: ListenBandDeps) {
     /** A band set is listened through, also the one placed already and switched off (`on`: an undo puts it back as it was). */
     function set(next: ListenBand | null, on = true, less = without, read: string | null = null, went = false): void {
         // (A band of the user's own that is the one read stays theirs.)
-        if (read === null || !same(next)) readOn = next && read;
-        if (same(next) && (next === null || (on === through && less === without))) return;
+        const readNext = read === null || !same(next) ? next && read : readOn;
+        if (same(next) && (next === null || (on === through && less === without))) { readOn = readNext; return; }
+        // (What an undo keeps is read here: the band as it was, and whose.)
         deps.changing(next);
+        readOn = readNext;
         band = next;
         through = next === null || on;
         without = next !== null && less;

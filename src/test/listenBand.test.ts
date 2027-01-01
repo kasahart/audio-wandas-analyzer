@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { LineKey } from '../shared/dataset/datasetTable';
-import { createListenBand } from '../webview/runtime/playback/listenBand';
+import { createListenBand, type ListenBandState } from '../webview/runtime/playback/listenBand';
 import { createComparisonState } from '../webview/state/comparison';
 
 function mount() {
@@ -100,8 +100,8 @@ test('everything but the band is heard while it is chosen: kept while the band m
 });
 
 test('a band read on a difference goes once other recordings are compared, and not when the two change places; the user\'s own stays (#1548)', async () => {
-    const comparison = createComparisonState(), went: boolean[] = [];
-    const band = createListenBand({ audio: { clear: () => undefined }, compared: comparison, changing: () => undefined, changed: gone => { went.push(gone); } });
+    const comparison = createComparisonState(), went: boolean[] = [], undone: boolean[] = [];
+    const band: ListenBandState = createListenBand({ audio: { clear: () => undefined }, compared: comparison, changing: () => { undone.push(band.read()); }, changed: gone => { went.push(gone); } });
     const rule = 'Rule: a band read on a difference is of the recordings it was read on (docs/display-rules/R01.md). Fix: pair() in src/webview/state/comparison.ts, readOn in src/webview/runtime/playback/listenBand.ts';
     const read = { low: 8, high: 39 }, own = { low: 100, high: 200 };
     const slots = (keys: readonly (string | null)[]): void => comparison.setSlots(keys as readonly (LineKey | null)[]);
@@ -138,6 +138,11 @@ test('a band read on a difference goes once other recordings are compared, and n
     assert.deepEqual(await after(() => { band.pick([100, 200]); comparison.setCompared(2); }), own, rule);
     assert.deepEqual(await after(() => { band.set(read); comparison.setCompared(2); }), read, `typed as it is. ${rule}`);
     assert.deepEqual(await after(() => { band.set(own); band.set(own, false, true, true); comparison.setCompared(2); }), own, `the user's own, and read there too. ${rule}`);
+    // What an undo keeps is asked for before the change: the band is still the one read then, whatever takes its place.
+    for (const change of [() => band.set(null), () => band.set(own), () => { band.pick([100, 200]); }]) {
+        await after(() => { undone.length = 0; change(); });
+        assert.deepEqual(undone, [true], `an undo brings back whose band it was. ${rule}`);
+    }
     // A drag taken back: it is the one read again.
     assert.equal(await after(() => { band.pick([100, 200])(); comparison.setCompared(2); }), null, rule);
 });
