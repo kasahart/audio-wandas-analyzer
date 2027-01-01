@@ -559,10 +559,12 @@ test('an opened folder lists its WAV files and checked files load as tracks unde
     const app = harness();
     const folderPicker = app.elements.find(element => element.tag === 'input' && 'webkitdirectory' in element.attributes)!;
     const file = (path: string) => ({ size: 100, name: path.split('/').pop()!, webkitRelativePath: path, arrayBuffer: async () => new ArrayBuffer(100) });
-    folderPicker.files = [file('rec/a.wav'), file('rec/sub/b.WAV'), file('rec/notes.txt')];
+    // The browser gives the files in the disk's own order, which is another on another disk.
+    folderPicker.files = [file('rec/sub/b.WAV'), file('rec/notes.txt'), file('rec/a.wav')];
     folderPicker.onchange!();
     assert.deepEqual(app.received.find(message => message.type === 'directory-selection'),
-        { type: 'directory-selection', rootPath: '/sources/rec', rootLabel: 'rec', filePaths: ['/sources/rec/a.wav', '/sources/rec/sub/b.WAV'], entry: true });
+        { type: 'directory-selection', rootPath: '/sources/rec', rootLabel: 'rec', filePaths: ['/sources/rec/a.wav', '/sources/rec/sub/b.WAV'], entry: true },
+        'Rule: a folder is listed in its paths\' order, whatever the disk\'s. Fix: folderPick.onchange in staticHost.ts');
     const lastUpdate = () => app.received.filter(message => message.type === 'analysis-update').at(-1)!;
     const loadedPaths = () => (lastUpdate().results as Array<{ filePath: string }>).map(result => result.filePath);
 
@@ -698,7 +700,7 @@ test('folder tracks keep their folder path in reports, release unchecks them and
 
     await app.load();
     assert.deepEqual(app.received.filter(message => message.type === 'directory-selection').at(-1),
-        { type: 'directory-selection', rootPath: '/sources', rootLabel: '', filePaths: ['/sources/rec/a_b/c.wav', '/sources/rec/a/b/c.wav', '/sources/selected.wav'] });
+        { type: 'directory-selection', rootPath: '/sources', rootLabel: '', filePaths: ['/sources/rec/a/b/c.wav', '/sources/rec/a_b/c.wav', '/sources/selected.wav'] });
     assert.deepEqual(lastUpdate().selectedFilePaths, ['/sources/rec/a/b/c.wav', '/sources/selected.wav']);
     assert.deepEqual((lastUpdate().results as Array<{ reportSourcePath: string }>).map(result => result.reportSourcePath), ['rec/a/b/c.wav', 'selected.wav']);
 });

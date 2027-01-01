@@ -899,10 +899,11 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             }
         })();
     }
+    // (In their paths' order, as from the other two ways to open a folder: the browser gives the disk's own.)
     folderPick.onchange = (): void => {
         const files = Array.from(folderPick.files || []).filter(file => (isSupportedAudioFile(file.name) || file.name === FINDINGS_NAME) && file.webkitRelativePath);
         folderPick.value = '';
-        openFolderFiles(files[0]?.webkitRelativePath.split('/')[0] ?? '', files.map(file => ({ path: file.webkitRelativePath, file })));
+        openFolderFiles(files[0]?.webkitRelativePath.split('/')[0] ?? '', files.map(file => ({ path: file.webkitRelativePath, file })).sort(byPath));
     };
     // Pyodide boots when its Worker starts, so starting it with the page keeps that wait off the first file load.
     audioWorker.start();
