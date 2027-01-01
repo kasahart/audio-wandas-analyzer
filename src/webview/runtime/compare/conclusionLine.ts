@@ -132,8 +132,10 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             if (line.classList.contains('is-kept')) return;
             const says = now ? conclusionOf(strings, peak, now) : '';
             // Between two pictures (each zoom) it is empty: it keeps the lines it had, or the figures would jump (#1512).
-            if (!says && note.textContent) noteLine.style.minHeight = `${noteLine.getBoundingClientRect().height}px`;
-            else if (says) noteLine.style.minHeight = '';
+            // (Out of sight it has no height to keep: its own least height is there when it is back.)
+            const height = noteLine.getBoundingClientRect().height;
+            if (says || !height) noteLine.style.minHeight = '';
+            else if (note.textContent) noteLine.style.minHeight = `${height}px`;
             const html = now ? conclusionHtml(strings, peak, now) : '';
             if (html !== written) say.innerHTML = written = html;
             note.textContent = says;
