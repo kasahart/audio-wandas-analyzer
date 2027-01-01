@@ -12,7 +12,7 @@ import { hasNumber, roleName } from '../../../shared/gui/roleNames';
 import { HEAD_LEAST, NAME_TAIL, sharedEnd, tailLength } from '../common/nameTail';
 
 type Strings = Pick<UiStrings, 'stageConclusionCompared' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionRead' | 'hintStageConclusionRead' | 'stageConclusionListen' | 'stageConclusionHandOver'
-    | 'ariaStageConclusion' | 'compareReportHint' | 'stageConclusionGroup' | 'stageConclusionGroupMean' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen' | 'hintStageDeltaListen'>;
+    | 'ariaStageConclusion' | 'compareReportHint' | 'stageConclusionGroup' | 'stageConclusionGroupMean' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen' | 'hintStageDeltaListen' | 'findingWrite' | 'hintFindingWrite'>;
 
 /** What is compared. */
 export interface Compared {
@@ -34,6 +34,8 @@ export function conclusionLineHtml(strings: Strings, reportHint: string): string
         + `<span data-stage-conclusion-listen hidden></span>`
         + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen" aria-pressed="false" data-hint="${escapeHtml(strings.hintStageDeltaListen)}" aria-description="${escapeHtml(strings.hintStageDeltaListen)}" hidden></button>`
         + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen-base" aria-pressed="false" data-hint="${escapeHtml(strings.hintStageBaseListen)}" aria-description="${escapeHtml(strings.hintStageBaseListen)}" hidden>▶ ${escapeHtml(strings.entryBase)}</button>`
+        // (Opened by runtime/findings; on a narrow page its pen alone.)
+        + `<button type="button" class="tb-btn" data-action="finding-write" aria-label="${escapeHtml(strings.findingWrite)}" data-hint="${escapeHtml(strings.hintFindingWrite)}" aria-description="${escapeHtml(strings.hintFindingWrite)}"><span aria-hidden="true" class="stage-conclusion-pen">✎</span><span class="stage-conclusion-pen-words">${escapeHtml(strings.findingWrite)}</span></button>`
         + `<button type="button" class="tb-btn" data-action="stage-conclusion-report" data-hint="${escapeHtml(reportHint)}" aria-description="${escapeHtml(reportHint)}">${escapeHtml(strings.stageConclusionHandOver)}</button></div></section>`;
 }
 

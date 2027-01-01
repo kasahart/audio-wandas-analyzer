@@ -330,13 +330,15 @@ flowchart LR
 
 フォルダ表の「レシピをまとめて書き出す」（[batchBundle.ts](../src/shared/batch/batchBundle.ts)）も、同じ校正を targets.csv の factor、unit、reference の列に、校正したときのファイルの中身を content_id の列に書き、`run_recipe.py` が Recipe の前に `with_calibration` で与える（中身が変わったファイルはエラーにする）。校正の値は、ホストがフォルダ表の印と一緒に送る（`entry-probe-result`、`entry-calibration-changed`、`entry-calibration-mark` の `calibrated`）。.wdf が自分で持つ校正は、ファイルと一緒に渡るので列は空にする。README は、校正していない録音の名前と、Recipe に要る wandas の追加の部品（`run_recipe.py` の `EXTRAS`）を書く。
 
-### 7.6 指摘（wavegaze-findings.json）
+### 7.6 気づき（wavegaze-findings.json）
 
 対象: [src/shared/findings/](../src/shared/findings/) / [src/webview/runtime/findings/](../src/webview/runtime/findings/) / [src/extension/findingsFile.ts](../src/extension/findingsFile.ts)
 
-フォルダに置かれた指摘の一覧を 1 件ずつ見て、判断を返す。書き方は [own-data.ja.md](own-data.ja.md)。読むのと判断を書き足すのは `shared/findings/findings.ts` だけで、知らない項目は残す。`ComparisonSessionController` がフォルダを開いたあとに `findings` を送り、`finding-verdict` を順に、毎回ファイルを読み直してから書く。VS Code は開いているフォルダのファイルに書き、Web はブラウザーの保存領域に判断を置いて、ファイルは利用者が保存する（`runtime/web/keptFindings.ts`）。録音は、指摘のファイルがあったフォルダ（`findings` の `folder`）からのパスと完全に一致するものだけを開く。
+フォルダに置かれた気づきの一覧を 1 件ずつ見て判断を返し、比べている 2 つの録音についての気づきを画面で書く（#1531）。書き方は [own-data.ja.md](own-data.ja.md)。読むのと、判断や気づきを書き足すのは `shared/findings/findings.ts` だけで、知らない項目は残す。`ComparisonSessionController` がフォルダを開いたあとに `findings` を送り、`finding-verdict` と `finding-note` を順に、毎回ファイルを読み直してから書く。VS Code は開いているフォルダのファイルに書き、Web はブラウザーの保存領域に判断と、フォルダのファイルと違うところ（`notesApart`）を置いて、ファイルは利用者が保存する（`runtime/web/keptFindings.ts`）。録音は、気づきのファイルがあったフォルダ（`findings` の `folder`）からのパスと完全に一致するものだけを開く。
 
-指摘の文は引用するだけで、画面が言うのは自分で求めた値だけ。値は、印の範囲だけを見る 2 つ目の `DeltaHeadline`（`screens/compareOverlay.ts`）が図のサービスから受け取る。印（`screens/markedPlace.ts`）は図の上の層で、図の宣言にも PNG と CSV にも入らない。
+気づきの文は引用するだけで、画面が言うのは自分で求めた値だけ。値は、印の範囲だけを見る 2 つ目の `DeltaHeadline`（`screens/compareOverlay.ts`）が図のサービスから受け取る。印（`screens/markedPlace.ts`）は図の上の層で、図の宣言にも PNG と CSV にも入らない。
+
+誰が書いたかは `author` と `authorKind`（`person` か `program`）で持つ。文を変えられるのは `person` のものだけで、プログラムのものには判断だけを付ける。フォルダのファイルで名指せない録音どうし（VS Code でフォルダを開いていないとき、フォルダの外の録音）の気づきは、`findingsPanel.ts` が画面を閉じるまで持つ。書き出しの最初のページ（`compare/reportPage.ts`）には、その比較の気づき（`about`）を書いた人と一緒に載せる。
 
 ### 8. Figure（図の部品）と図のサービス
 

@@ -20,7 +20,7 @@ import { compareManifest, COMPARE_MANIFEST_NAME, CSV_SOURCE_NAME, RECOMPUTE_NAME
 import { CSV_SOURCE_PY, RECOMPUTE_PY } from '../../../shared/batch/runRecipeScript';
 import { scriptExtras } from '../../../shared/batch/batchBundle';
 import type { LineOf } from '../../charts/compareOverlay';
-import { reportPageHtml, type ReportPageStrings, type ReportResult } from './reportPage';
+import { reportPageHtml, type ReportNote, type ReportPageStrings, type ReportResult } from './reportPage';
 
 /** A file of the folder: a CSV's or JSON's text, or a PNG's bytes in base64. */
 export type ReportFile = { name: string; text: string } | { name: string; base64: string };
@@ -77,6 +77,8 @@ export interface ReportInput {
     figure?: ReportFigure | null;
     /** What Compare says of the picture on show: the folder then has a page to open first. */
     result?: ReportResult;
+    /** The findings written of it, for that page. */
+    notes?: readonly ReportNote[];
     /** What each recording's analysis answered: the folder then has the file for a program too (compareManifest.ts). */
     manifest?: ManifestInput;
 }
@@ -203,7 +205,7 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
 /** The page to open first (reportPage.ts), of the same rows and region as the CSV. */
 function reportPage(input: ReportInput, result: ReportResult, files: readonly string[], requires: string | null, strings: ReportStrings): string {
     return reportPageHtml({
-        result, files, requires, columns: input.columns.map((column, index) => column || strings.entryColCondition.replace('{n}', String(index + 1))),
+        result, files, requires, notes: input.notes ?? [], columns: input.columns.map((column, index) => column || strings.entryColCondition.replace('{n}', String(index + 1))),
         runSuffix: `${FROM_0}.recipe.json`, now: input.now, png: input.figure?.png ?? null, region: input.region ? regionCells(input.region) : null, offsets: !!input.offsets?.length,
         excluded: (input.excluded ?? []).reduce((sum, item) => sum + item.ids.length, 0),
         recordings: comparedRows(input).map(({ slot, path, condition }) => {

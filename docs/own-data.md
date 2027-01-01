@@ -22,9 +22,12 @@ What to prepare so that what the samples show works on your recordings too. Each
 - Read it with **＋ Add** → **A CSV of values** at the top. The same line of the menu then shows how many recordings matched, such as `12/12`, and how many rows did not. The CSV may sit in the same folder as the recordings.
 - Put the scores an anomaly detector gives into this CSV, and you can listen from the highest score down to check them.
 
-### Look at the findings of a program or a colleague
+### Write findings, and look at those of a program or a colleague
 
-- Put a file named `wavegaze-findings.json` in the folder that is opened, beside the recordings. **Findings** then appears in the row of buttons at the top; pressing it opens the first finding's comparison.
+- **Write one yourself:** press **Write a finding** in Compare, say in your own words what differs, and add your name if you like. In VS Code it goes into the `wavegaze-findings.json` of the folder that is open. The browser version keeps it in the browser, by the folder; **Findings** at the top → **List** → **Export findings** makes the file. Where no file can take it (a recording from outside the folder), it stays until the page closes, and the field says so. **Change** and **Remove** are for those a person wrote.
+- **In an export:** the first page of **Export this result** has the findings of that comparison, each with who wrote it, and a program's with the verdict given on it. With none it says that none was written.
+- A finding is of one recording against one base. A comparison of means cannot have one yet.
+- **Look at those of a program or a colleague:** put a file named `wavegaze-findings.json` in the folder that is opened, beside the recordings. **Findings** then appears in the row of buttons at the top; pressing it opens the first finding's comparison.
 - Each finding names two recordings by their path below that folder, and says in words what was noticed:
 
 ```json
@@ -37,6 +40,8 @@ What to prepare so that what the samples show works on your recordings too. Each
       "text": "fan-09 is higher than fan-01 around 3.5 kHz.",
       "recording": "fan-09.wav",
       "base": "fan-01.wav",
+      "author": "my-detector 1.2",
+      "authorKind": "program",
       "frequencyHz": 3500,
       "differenceDb": 25.8
     }
@@ -44,9 +49,9 @@ What to prepare so that what the samples show works on your recordings too. Each
 }
 ```
 
-- `id` (one of its own for each finding), `text`, `recording` and `base` are needed. `frequencyHz` marks a third of an octave around that frequency; `bandHz: [low, high]` marks a band instead. `differenceDb` is shown beside the largest difference WaveGaze finds in the marked band.
+- `id` (one of its own for each finding), `text`, `recording` and `base` are needed. `frequencyHz` marks a third of an octave around that frequency; `bandHz: [low, high]` marks a band instead. `author` is the name of who wrote it, `authorKind` says whether that is a `person` or a `program` (an AI too), and `writtenAt` when (ISO 8601); a file without them is read as well. `differenceDb` is shown beside the largest difference WaveGaze finds in the marked band.
 - `recipe` (a wandas recipe, as Compare saves it) opens the comparison with those steps; without one, the whole recordings are compared with the steps WaveGaze starts with. A difference depends on the steps and the FFT size, so only a finding with a `recipe` is said to be the same or to differ. `recordingContentId` and `baseContentId` (`sha256:` and the file's SHA-256) let WaveGaze say when a recording is no longer the one the finding was written on.
-- WaveGaze adds `verdict` (`accepted`, `rejected`, `unsure` or `null`), `reason` and `judgedAt` to a finding, and leaves everything else in the file as it is. A browser cannot write into the folder: there, **List** → **Export verdicts** saves the file.
+- WaveGaze adds `verdict` (`accepted`, `rejected`, `unsure` or `null`), `reason` and `judgedAt` to a finding, and leaves everything else in the file as it is. A browser cannot write into the folder: there, **List** → **Export findings** saves the file. The words of a finding change only where a person changes one whose `authorKind` is `person`; a program's never do.
 
 ## 2. Sound while the speed changes (sample set: Development)
 

@@ -11,6 +11,14 @@ export function findingsStyles(narrow: number): string {
         .finding-value [data-finding-mark] { color: var(--accent-text); }
         .finding-value [data-finding-mark][data-same="false"] { color: var(--warn-text, var(--text)); }
         .findings-strip [data-verdict][aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+        .finding-by { flex: none; color: var(--muted); }
+        .finding-by:empty { display: none; }
+        .findings-strip[data-writing="true"] > :not(.finding-form) { display: none; }
+        .finding-form-of { margin: 0; padding: 2px 10px; color: var(--muted); overflow-wrap: anywhere; }
+        .finding-form textarea { display: block; box-sizing: border-box; width: calc(100% - 20px); margin: 2px 10px; padding: 4px 8px; resize: vertical; border: 1px solid var(--ctl-line); border-radius: 5px; background: var(--surface); color: var(--text); font: inherit; }
+        .finding-form label { display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
+        .finding-form input { box-sizing: border-box; width: 14em; height: 28px; padding: 0 8px; border: 1px solid var(--ctl-line); border-radius: 5px; background: var(--surface); color: var(--text); font: inherit; }
+        .finding-where { flex: 1; min-width: 0; color: var(--muted); font-size: 12px; }
         .finding-reason label { flex: 1; display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
         .finding-reason input { flex: 1; min-width: 0; box-sizing: border-box; height: 28px; padding: 0 8px; border: 1px solid var(--ctl-line); border-radius: 5px; background: var(--surface); color: var(--text); font: inherit; }
         .findings-list { display: flex; flex-direction: column; align-items: stretch; max-height: 40vh; overflow-y: auto; margin-top: 4px; border-top: 1px solid var(--line); }
@@ -32,6 +40,6 @@ export function findingsStyles(narrow: number): string {
         .finding-band.is-y > .finding-number { left: 4px; top: 50%; transform: translateY(-50%); }
         @media (max-width: ${narrow}px) {
             .finding-line { flex-wrap: wrap; }
-            .finding-text, .finding-value { flex-basis: 100%; }
+            .finding-text, .finding-value, .finding-where { flex-basis: 100%; }
         }`;
 }

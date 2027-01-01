@@ -1,7 +1,7 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { isRecipeDocument, type RecipeDocument } from '../../../shared/recipe/recipeSelection';
 import type { EntryRegion } from '../../../shared/analysis/entryScan';
-import { channelOfRecipe } from '../../../shared/recipe/channelSelection';
+import { channelOfRecipe, withChannel } from '../../../shared/recipe/channelSelection';
 import { openedRecipe } from '../../../shared/recipe/recipeOpen';
 import type { ComparisonState } from '../../state/comparison';
 import type { StepsState } from '../../state/steps';
@@ -10,14 +10,16 @@ import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import { eventTarget } from '../common/domAdapter';
 import { slotFiles } from '../common/entrySlots';
 import type { HostInboundMessage } from '../common/hostMessaging';
-import type { FindingVerdictMessage } from '../../../shared/findings/findingsMessages';
+import type { FindingNoteMessage, FindingVerdictMessage } from '../../../shared/findings/findingsMessages';
 import { createFindingsPanel, type FindingsPanel } from './findingsPanel';
 import { onSameTerms } from './sameTerms';
+import { reportRecipe } from '../compare/compareReport';
+import { baseName } from '../../../shared/analysis/entryMetadata';
 
 export interface PageFindingsDeps {
     document: Document;
     strings: UiStrings;
-    messaging: { post(message: FindingVerdictMessage): void; onMessage(receive: (message: HostInboundMessage) => void): void };
+    messaging: { post(message: FindingVerdictMessage | FindingNoteMessage): void; onMessage(receive: (message: HostInboundMessage) => void): void };
     tracks: { ofFile(filePath: string): { runtime: { hidden: boolean }; result: { sourceContentId?: string | null; durationSeconds?: number } } | null | undefined; offsets(): ReadonlyMap<string, number> };
     comparison: Pick<ComparisonState, 'slots' | 'groupBase' | 'region'>;
     steps: Pick<StepsState<RecipeDocument>, 'current' | 'standard'>;
@@ -30,9 +32,11 @@ export interface PageFindingsDeps {
     /** Takes recordings off the tracks. */
     takeOff(filePaths: readonly string[]): void;
     redraw(): void;
+    /** The page's settings that stay, of which one is the name last written under a finding. */
+    settings: { author(): string | undefined; keep(patch: { findingAuthor: string }): void };
 }
 
-export interface PageFindings extends Pick<FindingsPanel, 'marked' | 'sync' | 'badges'> {
+export interface PageFindings extends Pick<FindingsPanel, 'marked' | 'sync' | 'badges' | 'about'> {
     /** Puts the button in the top row and the strip under it. */
     mount(): void;
     /** A folder is opened, or the list is cleared. */
@@ -115,6 +119,15 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
         markedChanged() { deps.entryScreen().tracksChanged(); deps.redraw(); },
         save: (name, json) => deps.saving.save({ name, json }, strings.findingsSaved),
         say: text => deps.status(text, 'failed'),
+        nameOf: baseName,
+        stepsNow() {
+            // (A Recipe says no time offset: with one the region would be another part of a recording.)
+            const recipe = deps.steps.current(), files = slotFiles(deps.comparison.slots()).flatMap(filePath => filePath ?? []);
+            if (!recipe || files.some(filePath => deps.tracks.offsets().get(filePath))) return null;
+            const channel = files.length > 1 ? deps.entryScreen().trackRole(files[1])?.ch : null, whole = reportRecipe(recipe, deps.comparison.region());
+            return channel ? withChannel(whole, channel) : whole;
+        },
+        author: { last: () => deps.settings.author() ?? '', keep: name => deps.settings.keep({ findingAuthor: name }) },
     });
     deps.messaging.onMessage(message => {
         panel.handle(message);
@@ -126,7 +139,7 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
         if (pressed?.dataset.action) panel.act(pressed.dataset.action, pressed);
     };
     return {
-        marked: panel.marked, sync: panel.sync, badges: panel.badges,
+        marked: panel.marked, sync: panel.sync, badges: panel.badges, about: panel.about,
         mount() {
             const bar = document.getElementById('selection-toolbar');
             if (!bar) return;
@@ -134,6 +147,8 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
             bar.after(panel.strip);
             panel.button.addEventListener('click', press);
             panel.strip.addEventListener('click', press);
+            // (Its button stands in Compare's first line, which is made with the comparison.)
+            document.addEventListener('click', event => { if (eventTarget(event)?.closest('[data-action="finding-write"]')) press(event); });
         },
         opened(rootPath) { brought = []; waiting = own = null; panel.forget(rootPath ?? ''); },
     };

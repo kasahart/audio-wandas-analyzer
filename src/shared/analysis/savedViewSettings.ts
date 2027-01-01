@@ -19,9 +19,11 @@ export interface ViewSettings {
     frequencyScale?: 'log' | 'linear';
     /** The figures' places (track-rows, cursor-spectrum, compare) with a frequency scale of their own (#882). */
     frequencyScaleOwn?: Record<string, 'log' | 'linear'>;
+    /** The name last written under a finding of the page's own (#1531); absent: none. */
+    findingAuthor?: string;
 }
 
-const VIEW_SETTING_NAMES: ReadonlyArray<keyof ViewSettings> = ['touchPlays', 'stackSpectrograms', 'stepsOpen', 'peakMarks', 'frequencyScale', 'frequencyScaleOwn'];
+const VIEW_SETTING_NAMES: ReadonlyArray<keyof ViewSettings> = ['touchPlays', 'stackSpectrograms', 'stepsOpen', 'peakMarks', 'frequencyScale', 'frequencyScaleOwn', 'findingAuthor'];
 
 /** Whether a change of the page's state is of one of them. */
 export const changesViewSettings = (patch: object): boolean => VIEW_SETTING_NAMES.some(name => name in patch);
@@ -50,6 +52,7 @@ export function savedViewSettings(saved: unknown): ViewSettings {
         ...(typeof raw['peakMarks'] === 'boolean' ? { peakMarks: raw['peakMarks'] } : {}),
         ...(raw['frequencyScale'] === 'log' || raw['frequencyScale'] === 'linear' ? { frequencyScale: raw['frequencyScale'] } : {}),
         ...(own ? { frequencyScaleOwn: own } : {}),
+        ...(typeof raw['findingAuthor'] === 'string' && raw['findingAuthor'].length <= 80 ? { findingAuthor: raw['findingAuthor'] } : {}),
     };
 }
 
