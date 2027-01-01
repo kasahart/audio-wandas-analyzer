@@ -128,6 +128,9 @@ export const wandasVersionOf = ({ lines }: ManifestInput): string | null => {
     return versions.length === 1 ? versions[0] : null;
 };
 
+/** How the backend reads samples (analysis_engine.py): the sample formats, as libsndfile names them, that take 64 bits; every other is exact in 32. */
+const READ_AS = { precision: 'float32', float64Formats: ['DOUBLE', 'PCM_32', 'ALAC_32', 'DWVW_N', 'NMS_ADPCM_16', 'NMS_ADPCM_24', 'NMS_ADPCM_32', 'CSV'] };
+
 /** What a Recipe file is for: `run` repeats the steps in wandas, `open` opens them in the app again; its channel, where the slots compare several. */
 function recipeFile(name: string, { recipes, runSuffix }: ManifestFiles): Record<string, unknown> {
     const channel = /\.ch(\d+)(?:\.from0)?\.recipe\.json$/u.exec(name), toRun = name.endsWith(runSuffix);
@@ -166,6 +169,8 @@ export function compareManifest(input: ReportInput, manifest: ManifestInput, cha
         recordings: lines.map(item => recording(item, input, manifest, base?.channel ?? null)),
         // null: the whole recordings. "shared": of the axis the recordings stand on by their offsetS; "recording": of each one's own time.
         region: input.region ? { startS: input.region.start, endS: input.region.end, axis: input.offsets?.length ? 'shared' : 'recording' } : null,
+        // The precision the samples are read in, and so computed in: it decides what rounding leaves under a sound.
+        readAs: READ_AS,
         // Left out at both ends of each recording by the app; the Recipe files do not do it.
         skippedEndsS: SKIPPED_ENDS_S,
         steps: chain ? recipeSteps(chain).map(step => ({ id: step.id, operation: step.operation, params: step.params })) : [],

@@ -19,7 +19,7 @@ import pytest
 import soundfile as sf
 import wandas as wd
 
-from services.analysis_engine import AnalysisEngine
+from services.analysis_engine import _FLOAT32_EXACT_SUBTYPES, AnalysisEngine
 from services.analysis_service import AnalysisService
 from transport.command_dispatch import dispatch, validate_request
 from transport.protocol_schema import result_violation
@@ -329,6 +329,19 @@ REGION = {"start": 0.5, "end": 2.2}
             1,
             id="measured against the base at its offset",
         ),
+        *(
+            pytest.param(
+                [_take("two.wav", base=True, channel=2), _take("b.wav", offset=offset)],
+                _steps(
+                    _node("wandas.audio.lowpass_filter", 2, "node-l", "node-1", cutoff=100.0),
+                    _node("wandas.audio.transfer_function", 2, "node-2", "node-l", n_fft=2048, hop_length=1024),
+                ),
+                {"paired": True},
+                1,
+                id=f"measured against a shorter base after a filter, {offset} s off",
+            )
+            for offset in (0.0, 0.3)
+        ),
         pytest.param(
             [_take("a.wav", base=True), _take("b.wav")],
             _steps(_node("wandas.audio.rms_trend", 3, "node-2", "node-1", dB=True)),
@@ -428,6 +441,24 @@ def test_a_number_that_is_not_the_recordings_is_said_to_differ(tmp_path: Path, r
 
     ran = _run(_changed(exported, tmp_path / "peak", "wavegaze-compare.json", other_peak), root)
     assert ran.returncode == 1 and "DIFFERS  the largest difference on the page" in ran.stdout, ran.stdout
+
+
+def test_the_ends_the_app_skips_count(tmp_path: Path, root: Path, exported: Path) -> None:
+    def whole(text: str) -> str:
+        said = json.loads(text)
+        said["skippedEndsS"], said["region"] = 0, None
+        return json.dumps(said)
+
+    ran = _run(_changed(exported, tmp_path / "whole", "wavegaze-compare.json", whole), root)
+    assert ran.returncode == 1 and "4 differ" in ran.stdout, ran.stdout
+
+
+def test_the_folder_says_the_precision_the_app_reads_in(exported: Path) -> None:
+    said = json.loads((exported / "wavegaze-compare.json").read_text(encoding="utf-8"))["readAs"]
+    assert said["precision"] == "float32"
+    rule = "Rule: the folder says how its samples are read. Fix: READ_AS in compareManifest.ts"
+    wide = {*said["float64Formats"]}
+    assert not wide & _FLOAT32_EXACT_SUBTYPES and {*sf.available_subtypes()} <= wide | _FLOAT32_EXACT_SUBTYPES, rule
 
 
 def test_what_it_does_not_compute_is_never_said_to_match(tmp_path: Path, root: Path) -> None:

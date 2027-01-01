@@ -42,10 +42,6 @@ SILENT_DB = -250.0
 FLOOR_DB = -300.0
 
 
-#: Sample formats a 32-bit float does not hold exactly.
-FLOAT64_SUBTYPES = ("DOUBLE", "PCM_32", "ALAC_32", "DWVW_N", None)
-
-
 class NotCheckedError(Exception):
     """Why a number cannot be computed here."""
 
@@ -75,7 +71,7 @@ def find(root: Path, recording: dict[str, Any]) -> Path:
     raise NotCheckedError(f"{name.as_posix()}: its content is not the one compared ({found[0]})")
 
 
-def read(path: Path, recording: dict[str, Any]) -> Any:
+def read(path: Path, recording: dict[str, Any], float64_formats: list[str]) -> Any:
     """The recording as a wandas Frame, with the calibration the app gave it."""
     import wandas
 
@@ -86,8 +82,7 @@ def read(path: Path, recording: dict[str, Any]) -> Any:
 
         frame = read_csv(path, dtype=np.float64)
     else:
-        # (In the precision the app reads it in: what rounding leaves under a sound is then the same too.)
-        exact = suffix == ".wdf" or wandas.inspect(path).get("subtype") not in FLOAT64_SUBTYPES
+        exact = suffix == ".wdf" or wandas.inspect(path).get("subtype") not in (*float64_formats, None)
         frame = wandas.load(path) if suffix == ".wdf" else wandas.read(path, dtype=np.float32 if exact else np.float64)
     if recording["calibration"] is None:
         raise NotCheckedError(f"{recording['path']}: the export does not say its calibration")
@@ -134,7 +129,7 @@ class Comparison:
         self._lines: dict[int, Line] = {}
 
     def frame(self, recording: dict[str, Any]) -> Any:
-        return read(find(self.root, recording), recording)
+        return read(find(self.root, recording), recording, self.said["readAs"]["float64Formats"])
 
     @cached_property
     def moved(self) -> bool:
@@ -192,7 +187,7 @@ class Comparison:
             first = {"id": name, "operation": "wandas.frame.get_channel", "version": 1, "inputs": [given]}
             nodes.insert(0, {**first, "params": _params(channel_idx=recording["channel"] - 1)})
 
-    def result(self, recording: dict[str, Any]) -> Any:
+    def result(self, recording: dict[str, Any]) -> tuple[Any, Any]:
         """The Frame of the step shown, of one recording (with the base's, where the steps measure against it)."""
         from wandas.pipeline import RecipePlan
 
@@ -220,7 +215,9 @@ class Comparison:
             # (With no offset of its own, and the whole region in it, a recording is cut by its own time.)
             lengths = [frame.n_samples / frame.sampling_rate for _, frame, *_ in sides]
             placed = region is not None and not (starts[0] >= 0 and ends[0] <= min(lengths))
-        cuts = {node["id"]: node for node in nodes if node["operation"] == SLICE}
+        cuts = [node for node in _before(nodes, last) if node["operation"] == SLICE]
+        if placed and len(sides) > 1 and not cuts:
+            raise NotCheckedError("a step before the region, against a base at another time offset")
         frames: dict[str, Any] = {}
         sliced: list[tuple[dict[str, Any], float | None, float]] = []
         skipped = self.said["skippedEndsS"]
@@ -229,7 +226,7 @@ class Comparison:
             frames[name] = frame.with_source_time_offset(offset) if placed else frame
             starts.append(offset + skipped)
             ends.append(offset + frame.n_samples / frame.sampling_rate - skipped)
-            for cut in cuts.values():
+            for cut in cuts:
                 if cut["id"].endswith("-base") != bool(mark):
                     continue
                 before = self._at(document, cut["inputs"][0], name, frames)
@@ -247,8 +244,11 @@ class Comparison:
             start = begins + math.ceil(round((start - begins) * rate, 6)) / rate
         for cut, begins, _ in sliced:
             if begins is None:
-                cut["params"] = _params(start=start, end=end)
-            elif start < 0:
+                # (Each to its own end: they are made of one length where they are paired, after their steps.)
+                own = end if cut["id"].endswith("-base") else min(ends[0], ends[1])
+                cut["params"] = _params(start=start, end=own)
+                continue
+            if start < 0:
                 # (wandas takes no time before 0: cut from the recording's own start.)
                 cut["params"] = _params(start=max(0.0, start - begins), end=max(0.0, end - begins))
             else:
@@ -257,8 +257,17 @@ class Comparison:
         for side, _, _, mark in sides:
             self.dropped(nodes, side, mark)
         document["nodes"], document["output"] = _before(nodes, last), last
-        plan = RecipePlan.from_dict(document)
-        return plan.apply({item.name: frames[item.id] for item in plan.inputs if item.id in frames})
+
+        def run(to: str) -> Any:
+            part = {**document, "nodes": _before(nodes, to), "output": to}
+            plan = RecipePlan.from_dict(copy.deepcopy(part))
+            return plan.apply({item.name: frames[item.id] for item in plan.inputs})
+
+        made = run(last)
+        # Two sounds measured against one another: the sounds themselves, which say where there is anything to measure.
+        compared = next((node for node in nodes if node["id"] == shown), None)
+        sounds = run(compared["inputs"][0]) if compared and hasattr(made, "pairs") and hasattr(made, "freqs") else None
+        return made, sounds if hasattr(sounds, "welch") else None
 
     def _at(self, document: dict[str, Any], step: str, given: str, frames: dict[str, Any]) -> Any:
         """The sound the time slice cuts, after the steps before it (lazy: nothing is computed)."""
@@ -274,7 +283,12 @@ class Comparison:
         """One recording's line, its channels combined."""
         if index not in self._lines:
             recording = self.recordings[index]
-            made = Line(*line_of(self.result(recording)))
+            frame, sounds = self.result(recording)
+            made = Line(*line_of(frame))
+            if sounds is not None:
+                levels = np.reshape(sounds.welch(n_fft=2 * (len(made.xs) - 1)).dB, (sounds.n_channels, -1))
+                loudest = levels.max(axis=1, keepdims=True)
+                made.quiet |= (levels <= loudest - ROUNDING_DB).any(axis=0)
             if made.over_time and self.moved:
                 raise NotCheckedError("lines over time of recordings with time offsets are not computed by this script")
             self._lines[index] = made
@@ -289,6 +303,10 @@ class Line:
         self.xs = np.asarray(xs, dtype=np.float64)
         self.values = np.asarray(values, dtype=np.float64)
         self.in_db, self.over_time = in_db, over_time
+        #: The points that hold only what rounding left.
+        self.quiet = np.zeros(len(self.values), dtype=bool)
+        if in_db:
+            self.quiet |= self.values <= np.nanmax(self.values, initial=FLOOR_DB) - ROUNDING_DB
 
 
 def _power_mean(rows: Any) -> Any:
@@ -413,9 +431,8 @@ class Computed:
         #: The points where a side holds only what rounding left.
         self.quiet = np.zeros(len(self.values), dtype=bool)
         self.scale = max(float(np.nanmax(np.abs(side), initial=0.0)) for side in sides)
-        if self.in_db:
-            for row in (row for part in parts for row in part):
-                self.quiet |= row <= np.nanmax(row, initial=FLOOR_DB) - ROUNDING_DB
+        for line in every:
+            self.quiet |= line.quiet[: len(self.values)]
         self.difference = bool(said["minus"])
 
 
