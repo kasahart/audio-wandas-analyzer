@@ -21,7 +21,11 @@ export const FOCUS_REST_MS = 120;
 const KEEP_OFF_PX = 16;
 
 /** What the comparison shows: each recording's picture (asked for by being named), or null for a line that is not one recording's. */
-export interface FocusAt { of(path: string): (FocusRecording & { colour: string }) | null }
+export interface FocusAt {
+    /** The lines drawn: a recording taken out of the comparison has none, and its window goes with it. */
+    lines: ReadonlyArray<unknown>;
+    of(path: string): (FocusRecording & { colour: string }) | null;
+}
 
 export interface FocusWindowDeps {
     document: Document;
@@ -105,8 +109,16 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
     const keepOff = (event: PointerEvent): void => {
         if (away) { away = false; askAtRest(); }
         if (pinned || box.hidden) return;
-        const own = box.getBoundingClientRect();
-        if (event.clientX > own.left - KEEP_OFF_PX && event.clientX < own.right + KEEP_OFF_PX && event.clientY > own.top - KEEP_OFF_PX && event.clientY < own.bottom + KEEP_OFF_PX) box.classList.toggle('is-aside');
+        /** How far the pointer is from the window where it stands now (CSS px); 0: under it. */
+        const gap = (): number => {
+            const own = box.getBoundingClientRect();
+            return Math.hypot(Math.max(own.left - event.clientX, event.clientX - own.right, 0), Math.max(own.top - event.clientY, event.clientY - own.bottom, 0));
+        };
+        const here = gap();
+        if (here >= KEEP_OFF_PX) return;
+        // (Only to a side that is farther from the pointer: where neither is, in a small figure, it stays and does not flicker.)
+        box.classList.toggle('is-aside');
+        if (gap() <= here) box.classList.toggle('is-aside');
     };
     const left = (): void => { still(); away = true; if (!pinned && shown !== null) show(null, false); };
     host.addEventListener('pointermove', keepOff);
@@ -139,7 +151,7 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
         hintNow: () => (reading === null ? null : strings.hintStageFocus),
         paint(next) {
             at = next;
-            const of = shown !== null ? next?.of(shown) ?? null : null;
+            const of = shown !== null && next?.lines.includes(shown) ? next.of(shown) : null;
             box.hidden = !of;
             box.dataset.path = of?.path ?? '';
             if (!of) {

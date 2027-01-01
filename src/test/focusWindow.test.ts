@@ -9,10 +9,11 @@ import type { FigureDrawPayload } from '../shared/protocol/generated/backendProt
 import { createFocusWindow, FOCUS_REST_MS, type FocusAt } from '../webview/runtime/compare/focusWindow';
 import { createLineHeard } from '../webview/runtime/tracks/pressedPlay';
 import { scannedAlike } from '../webview/runtime/compare/trackStageModel';
-import { figurePage, pictureGestures } from './helpers/figureStandIn';
+import { figurePage, pictureGestures, rowPicture } from './helpers/figureStandIn';
 
 const FIX = 'Fix: src/webview/runtime/compare/focusWindow.ts';
-const AT: FocusAt = { of: path => (path.startsWith('/d/') ? { path, image: { key: `image-${path}`, state: 'usable', version: '1' }, name: path.slice(3), colour: '#3b82f6' } : null) };
+const LINES = ['/d/a.wav', '/d/b.wav'];
+const AT: FocusAt = { lines: LINES, of: path => (path.startsWith('/d/') ? { path, image: { key: `image-${path}`, state: 'usable', version: '1' }, name: path.slice(3), colour: '#3b82f6' } : null) };
 const wait = (ms: number): Promise<void> => new Promise(done => { setTimeout(done, ms); });
 
 function made() {
@@ -81,7 +82,11 @@ test('leaving the figure takes the window away unless it is kept, and coming bac
 test('where the comparison has no spectrogram of its lines there is no window, and a recording gone from it takes its window away', () => {
     const { focus, box, paint } = made();
     focus.pick('/d/a.wav');
-    paint({ of: () => null });
+    paint({ ...AT, lines: ['/d/b.wav'] });
+    assert.equal(box(), null, `Rule: the window is of a recording of the comparison (docs/display-rules.md R6). ${FIX} paint()`);
+    paint(AT);
+    focus.pick('/d/a.wav');
+    paint({ ...AT, of: () => null });
     assert.equal(box(), null);
     paint(null);
     assert.deepEqual([focus.pick('/d/a.wav'), box(), focus.hintNow()], [undefined, null, null]);
@@ -107,4 +112,46 @@ test('recordings scanned with one spec are asked for together, one with no scan 
     const spec = (key: string) => ({ key, message: {} }) as never;
     const asked = scannedAlike(['a', 'b', 'c', 'd'], path => (path === 'c' ? undefined : spec(path === 'b' ? 'two' : 'one')));
     assert.deepEqual(asked.map(item => item.paths), [['a', 'd'], ['b']]);
+});
+
+test('the part zoomed to stays through the paints of the comparison, and through other conditions of the recording; another recording is shown whole', async () => {
+    const { focus, page, paint } = made();
+    const answered = (): unknown[] => page.draws().map(draw => { const payload = draw.message.payload as FigureDrawPayload; draw.answer(rowPicture(payload)); return payload.view ?? null; });
+    focus.pick('/d/a.wav');
+    answered();
+    const canvas = page.host.querySelector('canvas') as HTMLCanvasElement;
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 320, height: 180, right: 320, bottom: 180, x: 0, y: 0, toJSON: () => ({}) });
+    canvas.dispatchEvent(new page.window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: 180, clientY: 80, deltaY: -100, ctrlKey: true }));
+    await wait(300);
+    const zoomed = answered().at(-1) as { x: number[] };
+    assert.ok(zoomed.x[1] - zoomed.x[0] < 10, JSON.stringify(zoomed));
+    // (As the press that plays does: the comparison is painted again with nothing of this recording changed.)
+    const x = (path: string, key: string): FocusAt => ({ lines: LINES, of: () => ({ path, image: { key, state: 'usable', version: '1' }, name: path, colour: '#3b82f6' }) });
+    paint(AT);
+    await wait(50);
+    assert.deepEqual(answered(), [], `Rule: a paint of the comparison leaves the part zoomed to as it is (docs/display-rules.md R13). Fix: src/webview/screens/focusPicture.ts`);
+    paint(x('/d/a.wav', 'image-other-conditions'));
+    await wait(50);
+    assert.deepEqual((answered().at(-1) as { x: number[] }).x, zoomed.x);
+    paint(AT);
+    await wait(50);
+    answered();
+    focus.pick('/d/b.wav');
+    await wait(50);
+    assert.deepEqual((answered().at(-1) as { x?: unknown } | null)?.x ?? [null, null], [null, null], 'another recording is shown whole');
+    focus.dispose();
+});
+
+test('the window goes to its other side only where that is farther from the pointer: in a figure too small for both it does not flicker', async () => {
+    const { focus, page } = made();
+    focus.read('/d/a.wav');
+    await wait(FOCUS_REST_MS + 40);
+    const own = page.host.querySelector('.stage-focus') as HTMLElement;
+    let places: [[number, number], [number, number]] = [[500, 880], [56, 436]];
+    own.getBoundingClientRect = () => { const [left, right] = places[own.classList.contains('is-aside') ? 1 : 0]; return { left, right, top: 8, bottom: 258, width: right - left, height: 250, x: left, y: 8, toJSON: () => ({}) }; };
+    const at = (x: number): boolean => { page.host.dispatchEvent(new page.window.MouseEvent('pointermove', { clientX: x, clientY: 100 })); return own.classList.contains('is-aside'); };
+    assert.deepEqual([at(600), at(600), at(460), at(300), at(300)], [true, true, true, false, false], `Rule: the window keeps out of the pointer's way (docs/display-rules.md R6). ${FIX} keepOff()`);
+    places = [[380, 760], [56, 436]];
+    assert.equal(new Set([at(408), at(408), at(408), at(408)]).size, 1, `Rule: under the pointer in both places, it stays in one. ${FIX} keepOff()`);
+    focus.dispose();
 });

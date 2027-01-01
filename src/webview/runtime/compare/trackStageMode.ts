@@ -1272,7 +1272,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const pictureOf = (path: string): StageSpec | undefined => { const own = sound ? spectrogramSpec(at.unplaced(path), sound.id, entry?.runRecipe ?? entry?.recipe) : undefined; return own && placedSpec(own, deps.offsets?.(), fileOfKey(path), undefined); };
         const pictured = (path: string): StageSpec => pictureOf(path) ?? at.specFor(path);
         const recording = (path: string, colour: string): StackRecording => ({ path, image: paint.keyOf(path, pictured), name: named(path, role(path)).label + offsetNote(path), short: paint.beside(path), colour });
-        focus.paint(sound ? { of: path => { const own = pictureOf(path); if (!own || sets.isSet(path)) return null; at.want(own, [path]); return recording(path, paint.style(path, allowed.includes(path) ? 'base' : path === comparePath ? 'compare1' : 'compare').colour); } } : null);
+        focus.paint(sound ? { lines: [...recordings.others, ...recordings.base, ...recordings.compare], of: path => { const own = pictureOf(path); if (!own || sets.isSet(path)) return null; at.want(own, [path]); return recording(path, paint.style(path, allowed.includes(path) ? 'base' : path === comparePath ? 'compare1' : 'compare').colour); } } : null);
         if (!sound) { stack.paint(null); return; }
         if (!compared || !comparePath || !(allowed.length + at.unreadable.length || at.gated)) { stack.paint({ none: 'roles' }); return; }
         // (One base recording that cannot be read is no group: the base's heading says why it is left out.)

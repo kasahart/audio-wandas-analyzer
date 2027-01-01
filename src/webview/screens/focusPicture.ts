@@ -6,7 +6,7 @@
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
 import { compareOverlay, imageLaneLine } from '../charts/compareOverlay';
-import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureSpec, type FigureWords } from '../figure/index';
+import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureSpec, type FigureView, type FigureWords } from '../figure/index';
 import { createPictureFrame, type PictureGestures } from './pictureFrame';
 
 /** The recording shown: its row's key, its image's key and its name. */
@@ -49,6 +49,13 @@ export interface FocusPictureScreen {
 export function createFocusPictureScreen(deps: FocusPictureDeps): FocusPictureScreen {
     let figure: Figure | null = null, observer: ResizeObserver | null = null, of: FocusRecording | null = null, spec: FigureSpec | null = null;
     let read: number | null = null;
+    /** The part zoomed to of the recording shown: every paint of the comparison shows it again, until another recording is shown. */
+    let view: FigureView | null = null;
+    /** (Under other conditions the same recording's lane has another name: the range is its one lane's whatever that is.) */
+    const viewOf = (drawn: FigureSpec): FigureView | null => {
+        const own = view?.lanes?.[0];
+        return view && { x: view.x ?? [null, null], ...(own ? { lanes: drawn.lanes.map(lane => ({ ...own, lane: lane.id })) } : {}) };
+    };
     /** Whether the picture on its way is of the recording shown already (under other conditions): it stays meanwhile. */
     let same = false;
     const line = deps.document.createElement('i');
@@ -72,7 +79,7 @@ export function createFocusPictureScreen(deps: FocusPictureDeps): FocusPictureSc
         });
         pictures.attach(made);
         deps.host.append(line);
-        made.on('view', view => { if (spec) made.show(spec, view); });
+        made.on('view', next => { view = next; if (spec) made.show(spec, next); });
         made.on('picture', members => deps.letGo?.(answersLetGo(members?.shown.excluded ?? [], spec?.keys ?? [])));
         made.on('placed', mark);
         if (deps.ResizeObserver) {
@@ -84,11 +91,11 @@ export function createFocusPictureScreen(deps: FocusPictureDeps): FocusPictureSc
     return {
         show(next) {
             same = of?.path === next.path;
-            if (!same) read = null;
+            if (!same) { read = null; view = null; }
             of = next;
             spec = compareOverlay({ others: [next.image.key], base: [], compare: [], delta: false, images: true, keys: [next.image] });
             figure ??= make();
-            if (!(same && next.image.state === 'pending' && figure.hold())) figure.show(spec, null);
+            if (!(same && next.image.state === 'pending' && figure.hold())) figure.show(spec, viewOf(spec));
             mark();
         },
         follow(hz) { read = hz; mark(); },
@@ -99,7 +106,7 @@ export function createFocusPictureScreen(deps: FocusPictureDeps): FocusPictureSc
             pictures.detach();
             line.remove();
             figure?.dispose();
-            figure = null; of = null; spec = null; read = null;
+            figure = null; of = null; spec = null; read = null; view = null;
         },
         inspect: () => figure?.inspect() ?? null,
     };

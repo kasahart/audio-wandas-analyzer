@@ -62,12 +62,13 @@ export function compareStyles(narrow: number): string {
         .track-stage-figure > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
         .track-stage-figure[hidden] { display: none; }
         /* The spectrogram of the recording touched, over the comparison's lines: it takes no room of theirs, and no pointer until it is pinned. */
-        .stage-focus { position: absolute; z-index: 4; top: 8px; right: 10px; display: flex; flex-direction: column; box-sizing: border-box; width: min(380px, 52%); height: min(250px, 62%); min-height: 120px; padding: 4px 6px 2px; border: 1px solid var(--edge); border-radius: 6px; background: var(--surface); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); pointer-events: none; }
+        /* (Half the figure less the two sides' margins and the room kept to the pointer: its two places never both lie by it.) */
+        .stage-focus { position: absolute; z-index: 4; top: 8px; right: 10px; display: flex; flex-direction: column; box-sizing: border-box; width: min(380px, calc(50% - 49px)); height: min(250px, 62%); min-height: 120px; padding: 4px 6px 2px; border: 1px solid var(--edge); border-radius: 6px; background: var(--surface); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35); pointer-events: none; }
         .stage-focus[hidden] { display: none; }
         .stage-focus.is-aside { right: auto; left: 56px; }
         /* (Where there is no room beside it, as wide as the figure, and above or under the pointer.) */
         @media (max-width: 720px) {
-            .stage-focus { left: 6px; right: 6px; width: auto; height: min(220px, 44%); }
+            .stage-focus { left: 6px; right: 6px; width: auto; height: min(220px, 44%, calc(50% - 24px)); }
             .stage-focus.is-aside { left: 6px; right: 6px; top: auto; bottom: 8px; }
         }
         .stage-focus.is-pinned { pointer-events: auto; border-color: var(--text); }

@@ -29,6 +29,13 @@ const frame = (page: Page): Promise<Frame | null> => page.evaluate(() => {
 });
 const sounds = (page: Page): Promise<string> => page.evaluate(() => document.querySelector('[data-entry-rows] [data-action="entry-row-play"].is-playing, [data-entry-rows] [data-action="entry-row-play"][aria-pressed="true"]')?.closest<HTMLElement>('tr')?.dataset.filePath?.split('/').at(-1) ?? '');
 
+/** The host's answer: the recordings that are tracks. */
+async function added(page: Page, ...files: string[]): Promise<void> {
+    await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({
+        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 8000, durationSeconds: 1, channelCount: 1, sampleCount: 8000,
+        channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 0.6], maxT: [0.2, 0.7], absolutePeak: 0.1 } }],
+    })) } })), files);
+}
 /** Six recordings: the first compared (a track), the others the base group, each with its own line. */
 async function open(page: Page): Promise<{ files: string[]; done: () => Promise<void> }> {
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as Record<string, unknown>;
@@ -36,10 +43,7 @@ async function open(page: Page): Promise<{ files: string[]; done: () => Promise<
     await showView(page, 'table');
     await page.locator(`[data-entry-rows] tr[data-file-path="${files[0]}"] .entry-name, [data-entry-rows] tr[data-file-path="${files[0]}"] td`).first().click();
     await page.keyboard.press('1');
-    await page.evaluate(filePath => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: [{
-        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 8000, durationSeconds: 1, channelCount: 1, sampleCount: 8000,
-        channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 0.6], maxT: [0.2, 0.7], absolutePeak: 0.1 } }],
-    }] } })), files[0]);
+    await added(page, files[0]);
     await expect(page.locator('.track-row')).toHaveCount(1);
     await showView(page, 'compare');
     await expect.poll(() => frame(page), { timeout: 30_000, message: 'the comparison is drawn' }).not.toBeNull();
@@ -106,5 +110,56 @@ test('resting on a recording\'s line shows its spectrogram in a small window and
         await page.mouse.move(own.x + 20, own.y + 20);
         await expect.poll(async () => { const now = await page.locator('.stage-focus').boundingBox(); return !now || own.x + 20 > now.x + now.width || own.x + 20 < now.x; }, { message: `Rule: the window keeps out of the pointer's way. ${FIX}` }).toBe(true);
     }
+    // In a narrow figure as well, and it stands still while the pointer does.
+    await page.setViewportSize({ width: 860, height: 800 });
+    await expect.poll(async () => { const now = await frame(page); return !!now && now.width < box.width; }).toBe(true);
+    await rest(page, 0.3);
+    const narrow = (await frame(page))!;
+    for (const across of [0.35, 0.45, 0.5, 0.55, 0.65]) {
+        const at = { x: narrow.left + narrow.width * across, y: narrow.top + 30 };
+        const seen: string[] = [];
+        for (const step of [0, 1, 0, 1]) {
+            await page.mouse.move(at.x + step, at.y);
+            const now = await page.locator('.stage-focus').boundingBox();
+            seen.push(!now ? 'none' : at.x > now.x && at.x < now.x + now.width && at.y > now.y && at.y < now.y + now.height ? 'under' : String(Math.round(now.x)));
+        }
+        expect(seen, `Rule: the window keeps out of the pointer's way, and does not flicker. ${FIX} keepOff()`).not.toContain('under');
+        expect(new Set(seen).size, `${across}: ${seen.join()}`).toBe(1);
+    }
+    await done();
+});
+
+test('a recording taken out of the comparison takes its kept window with it', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(150_000);
+    const { files, done } = await open(page);
+    await showView(page, 'table');
+    const row = (at: number) => page.locator(`[data-entry-rows] tr[data-file-path="${files[at]}"]`);
+    await row(5).locator('.entry-name').click();
+    await page.keyboard.press('0');
+    await row(1).locator('[data-action="entry-row-track"]').click();
+    await added(page, files[0], files[1]);
+    await expect(page.locator('.track-row')).toHaveCount(2);
+    await showView(page, 'compare');
+    await expect.poll(() => frame(page), { timeout: 30_000 }).not.toBeNull();
+    await settled(page);
+    const wanted = files[1].split('/').at(-1)!, box = (await frame(page))!;
+    // Down the plot until the readout names the recording.
+    const readout = page.locator('.track-stage-words .plot-readout');
+    let found: { x: number; y: number } | null = null;
+    for (const across of [0.3, 0.6, 0.1, 0.8]) {
+        for (let step = 2; step < 58 && !found; step += 2) {
+            const at = { x: box.left + box.width * across, y: box.top + box.height * step / 60 };
+            await page.mouse.move(at.x, at.y);
+            if (await expect.poll(() => readout.innerText(), { timeout: 150, intervals: [40] }).toContain(wanted.replace('.wav', '')).then(() => true, () => false)) found = at;
+        }
+    }
+    if (!found) throw new Error(`no line of ${wanted} was read: ${await page.locator('[data-stage-legend]').innerText()}`);
+    await page.mouse.click(found.x, found.y);
+    await expect.poll(async () => (await focus(page))?.pinned).toBe(true);
+    await page.locator(`.track-row[data-file-path="${files[1]}"] [data-action="remove-track"]`).dispatchEvent('click');
+    await expect(page.locator('.track-row')).toHaveCount(1);
+    await settled(page);
+    await expect.poll(() => focus(page), { message: 'Rule: the window is of a recording of the comparison (docs/display-rules.md R6). Fix: src/webview/runtime/compare/focusWindow.ts paint()' }).toBeNull();
     await done();
 });
