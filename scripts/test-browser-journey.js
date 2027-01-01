@@ -321,8 +321,8 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 const exported = path.join(folder, 'exported');
                 for (const [name, bytes] of files) { fs.mkdirSync(path.dirname(path.join(exported, name)), { recursive: true }); fs.writeFileSync(path.join(exported, name), bytes); }
                 const again = spawnSync(python.command, [...python.args, path.join(exported, 'recompute.py'), folder], { encoding: 'utf8', timeout: 120000 });
-                assert.equal(again.status, 0, `recompute.py does not find the page's numbers again. Fix: python-backend/batch/recompute.py\n${again.stdout}${(again.stderr ?? '').slice(-2000)}`);
-                assert.match(again.stdout, /\n3 match, 0 differ, 0 not checked/, again.stdout);
+                assert.equal(again.status, 0, `recompute.py does not find the folder's numbers again. Fix: python-backend/batch/recompute.py\n${again.stdout}${(again.stderr ?? '').slice(-2000)}`);
+                assert.match(again.stdout, /\n2 match, 0 differ, 0 not checked/, again.stdout);
             });
         assert.deepEqual(errors, [], `the page threw: ${errors.join('\n')}`);
         console.log('Journey (open a folder → table → tiles → slots → compare → add a step → region → listen → export → run the Recipe in wandas) passed.');

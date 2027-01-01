@@ -505,6 +505,8 @@ def test_a_signals_delta_is_compare_minus_base_sample_by_sample_over_the_samples
     assert headline["lane"] == "delta" and headline["line"] == "delta"
     assert headline["index"] == largest == at
     assert headline["value"] == float(expected[largest])
+    sides = headline["sides"]
+    assert headline["value"] == pytest.approx(sides["compared"] - sides["base"], abs=1e-6)
     assert headline["x"] == compare.start + largest * step
     # A read of the Δ lane is the Δ's own sample, unrounded.
     read = _read("delta-fig", picture, 1, pointer={"lane": "delta", "x": headline["x"], "y": 0.0, "scale": [300, 180]})

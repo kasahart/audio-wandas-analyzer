@@ -1,9 +1,9 @@
 /**
- * The comparison's first line: the point of largest difference in the range shown (where, which recording is higher and
- * by how much), with what that is the difference of. It is that one point, not a verdict on the recordings (#1404); beside it the two recordings through that band, and the result written out
- * (docs/display-rules.md R7). Every number is the Figure's own text (figure.ts `headlinePeak`): none is worked out here.
+ * The comparison's first line: what is compared, and of what (the step, the region, whether it is calibrated). What was
+ * found is not said here of the app's own accord: where the two differ most follows from a rule, and whether it matters
+ * from the sound (#1530). It is read when asked for, by a button, and then its band can be listened to
+ * (docs/display-rules.md R7); beside it the result written out.
  */
-import type { HeadlinePeak } from '../../figure/index';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { graphemes } from '../../../shared/utils/graphemes';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
@@ -11,10 +11,10 @@ import { ROLE_COLORS } from '../../../shared/gui/roleColors';
 import { hasNumber, roleName } from '../../../shared/gui/roleNames';
 import { HEAD_LEAST, NAME_TAIL, sharedEnd, tailLength } from '../common/nameTail';
 
-type Strings = Pick<UiStrings, 'stageConclusionHigher' | 'stageConclusionLower' | 'stageConclusionOf' | 'stageConclusionMore' | 'stageConclusionUncalibrated' | 'stageConclusionListen' | 'stageConclusionHandOver'
-    | 'ariaStageConclusion' | 'compareReportHint' | 'stageConclusionGroup' | 'stageConclusionGroupMean' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen'>;
+type Strings = Pick<UiStrings, 'stageConclusionCompared' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionRead' | 'hintStageConclusionRead' | 'stageConclusionListen' | 'stageConclusionHandOver'
+    | 'ariaStageConclusion' | 'compareReportHint' | 'stageConclusionGroup' | 'stageConclusionGroupMean' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen' | 'hintStageDeltaListen'>;
 
-/** What the sentence is of, besides the Figure's peak. */
+/** What is compared. */
 export interface Compared {
     /** `colour`: its line's. */
     compared: { name: string; slot: number; colour?: string; };
@@ -28,11 +28,12 @@ export interface Compared {
 export function conclusionLineHtml(strings: Strings, reportHint: string): string {
     return `<section class="stage-conclusion" data-stage-figure-head aria-label="${escapeHtml(strings.ariaStageConclusion)}" hidden>`
         + `<div class="stage-conclusion-words"><p class="stage-conclusion-say" data-stage-conclusion></p></div>`
-        // What the sentence is of; then the Δ as the Figure words it, or why there is none.
-        + `<p class="stage-conclusion-note"><span data-stage-conclusion-of></span> <span data-stage-conclusion-more>${escapeHtml(strings.stageConclusionMore)}</span> <span class="compare-value" data-stage-figure-headline></span></p>`
-        + `<div class="stage-conclusion-acts" data-more="${escapeHtml(strings.stageConclusionMore)}"><span data-stage-conclusion-listen>${escapeHtml(strings.stageConclusionListen)}</span>`
-        + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen" aria-pressed="false"></button>`
-        + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen-base" aria-pressed="false" data-hint="${escapeHtml(strings.hintStageBaseListen)}" aria-description="${escapeHtml(strings.hintStageBaseListen)}">▶ ${escapeHtml(strings.entryBase)}</button>`
+        // What it is of; then where the two differ most, once it was asked for, or why they have no such point.
+        + `<p class="stage-conclusion-note"><span data-stage-conclusion-of></span> <span data-stage-conclusion-largest></span></p>`
+        + `<div class="stage-conclusion-acts"><button type="button" class="tb-btn" data-action="stage-delta-read" data-hint="${escapeHtml(strings.hintStageConclusionRead)}" aria-description="${escapeHtml(strings.hintStageConclusionRead)}">${escapeHtml(strings.stageConclusionRead)}</button>`
+        + `<span data-stage-conclusion-listen hidden></span>`
+        + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen" aria-pressed="false" data-hint="${escapeHtml(strings.hintStageDeltaListen)}" aria-description="${escapeHtml(strings.hintStageDeltaListen)}" hidden></button>`
+        + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen-base" aria-pressed="false" data-hint="${escapeHtml(strings.hintStageBaseListen)}" aria-description="${escapeHtml(strings.hintStageBaseListen)}" hidden>▶ ${escapeHtml(strings.entryBase)}</button>`
         + `<button type="button" class="tb-btn" data-action="stage-conclusion-report" data-hint="${escapeHtml(reportHint)}" aria-description="${escapeHtml(reportHint)}">${escapeHtml(strings.stageConclusionHandOver)}</button></div></section>`;
 }
 
@@ -74,7 +75,7 @@ export function nameCuts(text: string, other: string): { kept: number; differs: 
     return { kept: word, differs: cut(word, differs) };
 }
 
-/** A long name gives way around the part that tells it from the other; on a narrow page its role stands for it (`data-role`, compareStyles.ts). */
+/** A long name gives way around the part that tells it from the other. */
 function nameHtml(strings: Strings, text: string, slot: number, other: string, colour?: string): string {
     const characters = graphemes(text);
     // (The base group's median is no recording's name: its words stay.)
@@ -83,31 +84,30 @@ function nameHtml(strings: Strings, text: string, slot: number, other: string, c
     const head = kept ? `<span class="stage-conclusion-head">${part(0, kept)}</span>` : '';
     // (bdi: the lead is cut at its start by its direction, which must not reorder its characters.)
     const tail = differs > kept ? `<span class="stage-conclusion-lead"><bdi dir="ltr">${part(kept, differs)}</bdi></span><span class="stage-conclusion-differs">${part(differs)}</span>` : part(kept);
-    return `<b class="stage-conclusion-name" data-slot="${slot}"${hasNumber(slot) || !colour ? '' : ` style="box-shadow: inset 0 -3px 0 ${escapeHtml(colour)}"`} data-role="${escapeHtml(roleName(slot, strings))}" title="${escapeHtml(text)}">${head}<span class="stage-conclusion-tail">${tail}</span></b>`;
+    return `<b class="stage-conclusion-name" data-slot="${slot}"${hasNumber(slot) || !colour ? '' : ` style="box-shadow: inset 0 -3px 0 ${escapeHtml(colour)}"`} title="${escapeHtml(text)}">${head}<span class="stage-conclusion-tail">${tail}</span></b>`;
 }
 
-/** The sentence, each recording's name in its role's colour; empty with no peak a sentence can be made of. */
-export function conclusionHtml(strings: Strings, peak: HeadlinePeak | null, of: Compared): string {
-    if (!peak) return '';
-    const parts: Record<string, string> = { compared: nameHtml(strings, of.compared.name, of.compared.slot, of.base.name, of.compared.colour), base: nameHtml(strings, of.base.name, 0, of.compared.name), at: `<b>${escapeHtml(peak.at)}</b>`, amount: `<b>${escapeHtml(peak.amount)}</b>` };
+/** What is compared, each recording's name in its role's colour. */
+export function conclusionHtml(strings: Strings, of: Compared): string {
+    const parts: Record<string, string> = { compared: nameHtml(strings, of.compared.name, of.compared.slot, of.base.name, of.compared.colour), base: nameHtml(strings, of.base.name, 0, of.compared.name) };
     // (Filled in one pass: a recording's name with a brace in it is not a place to fill.)
-    const said = peak.above ? strings.stageConclusionHigher : strings.stageConclusionLower;
-    return escapeHtml(said).replace(/\{(\w+)\}/g, (whole, key: string) => parts[key] ?? whole);
+    return escapeHtml(strings.stageConclusionCompared).replace(/\{(\w+)\}/g, (whole, key: string) => parts[key] ?? whole);
 }
 
-/** What else is in the difference of recordings not calibrated (first: a narrow page cuts the end), then what the sentence is of: the step, the region, the range looked in. */
-export function conclusionOf(strings: Strings, peak: HeadlinePeak | null, of: Compared): string {
-    if (!peak) return '';
-    const what = !of.step ? '' : strings.stageConclusionOf.replace(/\{(step|region|range)\}/g, (_, key: string) => (key === 'step' ? of.step : key === 'range' ? peak.range : of.region ? ` · ${of.region}` : ''));
-    return [...(peak.calibrated ? [] : [strings.stageConclusionUncalibrated]), ...(what ? [what] : [])].join(' ');
+/** What else is in a difference of levels not calibrated (first: a narrow page cuts the end), then the step and the region. */
+export function conclusionOf(strings: Strings, calibrated: boolean, of: Compared): string {
+    const what = of.step ? strings.stageConclusionOf.replace(/\{(step|region)\}/g, (_, key: string) => (key === 'step' ? of.step : of.region ? ` · ${of.region}` : '')) : '';
+    return [...(calibrated ? [] : [strings.stageConclusionUncalibrated]), ...(what ? [what] : [])].join(' ');
 }
+
+/** What the overlay says of where the two differ most (screens/compareOverlay.ts); null: nothing, there is no difference of the two here. */
+export type Largest = { /** Its picture is on its way: what was said before stays. */ waiting: boolean; /** The point, `text` its words; with none, why (empty: not known yet). */ point: unknown; text: string; /** Of levels: whether both are calibrated. */ peak: { calibrated: boolean } | null; /** It was asked for; `bandText`: the band it stands in. */ asked: boolean; bandText: string } | null;
 
 export interface ConclusionLine {
     /** What the line is of now; null: nothing is compared. While a step is `held` the line keeps its room, so the step stays under the pointer (#1285). */
     of(next: Compared | null, held?: boolean): void;
-    /** The Figure's peak, or what is listened to, changed. */
-    paint(peak: HeadlinePeak | null, playing: 'compared' | 'base' | null, band: boolean): void;
-    /** What the line says now, for the report's page: the sentence (empty with none; each recording's name with its line's colour, as painted now), and what it is of, or the Δ as the Figure words it. */
+    paint(largest: Largest, playing: 'compared' | 'base' | null): void;
+    /** What the line says now, for the report's page: what is compared (empty with nothing; each recording's name with its line's colour, as painted now), and of what. */
     words(): { said: ReadonlyArray<{ text: string; color?: string }>; of: string };
 }
 
@@ -117,9 +117,9 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
         if (!found) throw new Error(`the conclusion's line has no ${selector}`);
         return found;
     };
-    const say = query('[data-stage-conclusion]'), delta = query('[data-stage-figure-headline]'), note = query('[data-stage-conclusion-of]'), listen = query('[data-stage-conclusion-listen]'), noteLine = query('.stage-conclusion-note');
-    const compared = query('[data-action="stage-delta-listen"]'), base = query('[data-action="stage-delta-listen-base"]');
-    let now: Compared | null = null, written = '';
+    const say = query('[data-stage-conclusion]'), place = query('[data-stage-conclusion-largest]'), note = query('[data-stage-conclusion-of]'), listen = query('[data-stage-conclusion-listen]');
+    const read = query('[data-action="stage-delta-read"]'), compared = query('[data-action="stage-delta-listen"]'), base = query('[data-action="stage-delta-listen-base"]');
+    let now: Compared | null = null, written = '', none = '', calibrated = true;
     return {
         of(next, held = false) {
             // (Only the room it had: with no line before the press, none is made.)
@@ -127,32 +127,32 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             now = next;
             line.hidden = !next;
         },
-        paint(peak, playing, band) {
+        paint(largest, playing) {
             // (Only its room is kept while a step is held: with other words it could be of another height.)
             if (line.classList.contains('is-kept')) return;
-            const says = now ? conclusionOf(strings, peak, now) : '';
-            // Between two pictures (each zoom) it is empty: it keeps the lines it had, or the figures would jump (#1512).
-            // (Out of sight it has no height to keep: its own least height is there when it is back.)
-            const height = noteLine.getBoundingClientRect().height;
-            if (says || !height) noteLine.style.minHeight = '';
-            else if (note.textContent) noteLine.style.minHeight = `${height}px`;
-            const html = now ? conclusionHtml(strings, peak, now) : '';
+            // (Between two pictures, each zoom, the words stay as they are, or the figures would jump: #1512. Only what was read goes: it was of the range before.)
+            if (!largest?.waiting) { calibrated = largest?.peak?.calibrated !== false; none = largest?.point ? '' : largest?.text ?? ''; }
+            place.textContent = largest?.asked ? largest.text : none;
+            const html = now ? conclusionHtml(strings, now) : '';
             if (html !== written) say.innerHTML = written = html;
-            note.textContent = says;
+            // (In the room of the step and the region, which the figure's title says too: the figures do not move for it.)
+            note.textContent = now ? conclusionOf(strings, calibrated, largest?.asked ? { ...now, step: '' } : now) : '';
+            const band = largest?.asked ? largest.bandText : '';
+            read.setAttribute('aria-disabled', String(!largest?.point));
             compared.textContent = `${playing === 'compared' ? '■' : '▶'} ${roleName(now?.compared.slot ?? 1, strings)}`;
             base.textContent = `${playing === 'base' ? '■' : '▶'} ${strings.entryBase}`;
             compared.setAttribute('aria-pressed', String(playing === 'compared'));
             base.setAttribute('aria-pressed', String(playing === 'base'));
-            // With no band to listen through (a Δ over time) the first button says why (compareOverlay.ts).
-            listen.hidden = !band;
+            listen.textContent = band && strings.stageConclusionListen.replace('{band}', band);
+            listen.hidden = compared.hidden = !band;
             base.hidden = !band || !now?.base.heard;
         },
         words: () => ({
             said: !now ? [] : [...say.childNodes].map(node => {
-                const slot = node instanceof HTMLElement ? node.dataset.slot : undefined;
+                const slot = (node as Partial<HTMLElement>).dataset?.slot;
                 return { text: node.textContent ?? '', ...(slot === undefined ? {} : { color: ROLE_COLORS[Number(slot)] ?? now?.compared.colour }) };
             }),
-            of: !now ? '' : note.textContent ? `${note.textContent} ${strings.stageConclusionMore}` : delta.textContent || '',
+            of: now ? conclusionOf(strings, calibrated, now) : '',
         }),
     };
 }

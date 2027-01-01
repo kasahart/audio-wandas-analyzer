@@ -115,6 +115,8 @@ class BandLine:
     #: The recording it is of; None for a Δ (``answer`` is then the Δ's own samples, compare − base).
     key: str | None
     answer: SignalAnswer
+    #: Of a Δ, the compared and the base's samples it is the difference of, sample for sample with ``answer``'s.
+    sides: tuple[Values, Values] | None = None
 
 
 @dataclass(frozen=True)
@@ -274,6 +276,7 @@ def headline_json(lane: str, headline: Headline) -> dict[str, Any]:
         **({"xStep": headline.x_step} if headline.x_step is not None else {}),
         "value": headline.value,
         **({"band": {"low": headline.band[0], "high": headline.band[1]}} if headline.band is not None else {}),
+        **({"sides": {"compared": headline.sides[0], "base": headline.sides[1]}} if headline.sides is not None else {}),
     }
 
 

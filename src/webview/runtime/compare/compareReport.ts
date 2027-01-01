@@ -20,7 +20,6 @@ import { compareManifest, COMPARE_MANIFEST_NAME, CSV_SOURCE_NAME, RECOMPUTE_NAME
 import { CSV_SOURCE_PY, RECOMPUTE_PY } from '../../../shared/batch/runRecipeScript';
 import { scriptExtras } from '../../../shared/batch/batchBundle';
 import type { LineOf } from '../../charts/compareOverlay';
-import type { LargestDifference } from '../../screens/compareOverlay';
 import { reportPageHtml, type ReportPageStrings, type ReportResult } from './reportPage';
 
 /** A file of the folder: a CSV's or JSON's text, or a PNG's bytes in base64. */
@@ -33,13 +32,11 @@ export interface ReportFigure {
     png: string;
     /** Every answer of its line lanes, unthinned (null: it has no line lane, time signals or images only). */
     table: { header: string[]; rows: string[][]; /** What each line of it is of, in the columns' order; `columns`: how many it has. */ lines?: ReadonlyArray<LineOf & { columns: number }> } | null;
-    /** The difference Compare's sentence names. */
-    difference?: LargestDifference | null;
 }
 
 /** The figure of its two exports, once both are had. */
-export const reportFigure = (png: { dataId: string; dataUrl: string }, table: { header: string[]; rows: string[][]; columns?: ReadonlyArray<{ low?: unknown; high?: unknown }>; lines?: readonly LineOf[]; difference?: LargestDifference | null }): ReportFigure => ({
-    dataId: png.dataId, png: png.dataUrl.slice(png.dataUrl.indexOf(',') + 1), difference: table.difference ?? null,
+export const reportFigure = (png: { dataId: string; dataUrl: string }, table: { header: string[]; rows: string[][]; columns?: ReadonlyArray<{ low?: unknown; high?: unknown }>; lines?: readonly LineOf[] }): ReportFigure => ({
+    dataId: png.dataId, png: png.dataUrl.slice(png.dataUrl.indexOf(',') + 1),
     table: table.header.length ? { header: table.header, rows: table.rows, lines: table.lines?.map((line, at) => ({ ...line, columns: table.columns?.[at]?.low && table.columns[at].high ? 4 : 2 })) } : null,
 });
 
@@ -206,7 +203,7 @@ export function reportDefinitions(input: ReportInput, figureFiles: readonly stri
 /** The page to open first (reportPage.ts), of the same rows and region as the CSV. */
 function reportPage(input: ReportInput, result: ReportResult, files: readonly string[], requires: string | null, strings: ReportStrings): string {
     return reportPageHtml({
-        result, files, requires, difference: !!input.figure?.difference, columns: input.columns.map((column, index) => column || strings.entryColCondition.replace('{n}', String(index + 1))),
+        result, files, requires, columns: input.columns.map((column, index) => column || strings.entryColCondition.replace('{n}', String(index + 1))),
         runSuffix: `${FROM_0}.recipe.json`, now: input.now, png: input.figure?.png ?? null, region: input.region ? regionCells(input.region) : null, offsets: !!input.offsets?.length,
         excluded: (input.excluded ?? []).reduce((sum, item) => sum + item.ids.length, 0),
         recordings: comparedRows(input).map(({ slot, path, condition }) => {
@@ -244,7 +241,7 @@ export function reportRecipes(input: Pick<ReportInput, 'recipe' | 'recipeName' |
 
 /** The programs that make the folder's numbers again from the recordings; none where it has no number, or no step to run. */
 function recomputeFiles(input: ReportInput, manifest: ManifestInput): { files: ReportFile[]; said: ManifestFiles['recompute'] } {
-    if (!input.recipe || !(input.figure?.table?.lines?.length || input.figure?.difference)) return { files: [], said: null };
+    if (!input.recipe || !input.figure?.table?.lines?.length) return { files: [], said: null };
     const reads = (end: string): boolean => manifest.lines.some(item => fileOfKey(item.line).toLowerCase().endsWith(end));
     const files = [{ name: RECOMPUTE_NAME, text: RECOMPUTE_PY }, ...(reads('.csv') ? [{ name: CSV_SOURCE_NAME, text: CSV_SOURCE_PY }] : [])];
     const version = wandasVersionOf(manifest), extras = [...(reads('.wdf') ? ['io'] : []), ...scriptExtras(input.recipe)];

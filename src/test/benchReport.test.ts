@@ -281,7 +281,7 @@ test('the folder has the program that makes its numbers again, which lines are o
     const group = { kind: 'group' as const, group: { column: 'line', name: 'L1' }, channel: null, filters: [], files: ['b1.csv', 'b2.wdf'] };
     const delta = { of: { role: 'compared' as const, rows: ['/d/s.wav'], by: 'recording' as const }, minus: { role: 'base' as const, rows: ['/d/b2.wdf', '/d/s.wav'], by: 'median' as const }, ends: 'difference-95-interval' as const };
     const lines = [{ of: { ...delta.minus, by: 'median' as const }, minus: null, ends: 'min-max' as const, columns: 4 }, { of: { role: null, rows: ['/d/else.wav'], by: 'recording' as const }, minus: null, ends: 'min-max' as const, columns: 2 }, { ...delta, columns: 2 }];
-    const figure = { dataId: 'd1', png: 'iVBORw0=', table: { header: ['Hz'], rows: [['1']], lines }, difference: { ...delta, at: 1000, value: -3.25, within: [20, 8000] as [number, number] } };
+    const figure = { dataId: 'd1', png: 'iVBORw0=', table: { header: ['Hz'], rows: [['1']], lines } };
     const input = reportInput({
         figure, slots: [null, '/d/s.wav', null, null], row: () => ({ ...reportInput().row('/d/run2.wav'), base: group }), result: { said: [], of: '', steps: '', calibrated: null },
         manifest: { appVersion: null, nameOf: path => path.slice(3), lines: linesRead(['/d/b1.csv', '/d/b2.wdf', '/d/s.wav'], [null, '/d/s.wav'], line => scanned(line)) },
@@ -291,16 +291,13 @@ test('the folder has the program that makes its numbers again, which lines are o
         { column: 1, of: { recordings: [1, 2], by: 'median' }, minus: null, ends: 'min-max' }, { column: 5, of: { recordings: [null], by: 'recording' }, minus: null, ends: null },
         { column: 7, of: { recordings: [3], by: 'recording' }, minus: { recordings: [1, 2], by: 'median' }, ends: null },
     ], `a recording compared that is of the base too is told by its role. ${rule}`);
-    assert.deepEqual(said['pageDifference'], { at: 1000, value: -3.25, within: [20, 8000], of: { recordings: [3], by: 'recording' }, minus: { recordings: [1, 2], by: 'median' } }, rule);
+    assert.ok(!('pageDifference' in said), `no difference is named of the app's own accord (#1530). ${rule}`);
     assert.deepEqual([(said['files'] as { programs: unknown }).programs, said['recomputeRequires'], said['stepsPickChannels']], [['recompute.py', 'csv_source.py'], 'wandas[io]==0.17.0', false], rule);
     assert.equal(textOf(files.find(file => file.name === 'recompute.py')!), readFileSync(path.join(repoRoot, 'python-backend', 'batch', 'recompute.py'), 'utf8'), 'Fix: node scripts/generate-run-recipe-script.mjs');
     assert.match(textOf(files[0]), /<pre>pip install "wandas\[io\]==0\.17\.0"\npython recompute\.py &quot;&lt;folder of the recordings&gt;&quot;<\/pre>/u, rule);
     assert.ok(textOf(files[0]).includes(strings.reportPageRecomputeHow), rule);
-    // With no difference named, the page promises the lines alone.
-    const linesAlone = textOf(reportFiles({ ...input, figure: { ...figure, difference: null } }, strings).files[0]);
-    assert.ok(linesAlone.includes(strings.reportPageRecomputeHowLines) && !linesAlone.includes(strings.reportPageRecomputeHow), rule);
     // No number of the figure in the folder (sounds, images): nothing to make again, and no word of it.
-    const pictured = reportFiles({ ...input, figure: { ...figure, table: null, difference: null } }, strings).files;
+    const pictured = reportFiles({ ...input, figure: { ...figure, table: null } }, strings).files;
     assert.ok(!pictured.some(file => file.name.endsWith('.py')) && !textOf(pictured[0]).includes('recompute.py'), rule);
 });
 

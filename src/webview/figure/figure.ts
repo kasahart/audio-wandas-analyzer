@@ -52,6 +52,7 @@ import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf
 import { waitingClick } from './pendingClick';
 import { tableOf, type ExportNames, type FigureTable } from './exportTable';
 import { bandBars, paintSpreads, spreadOutlines, spreadText, type SpreadOutlines, type SpreadWords } from './spread';
+import { largestDelta, type LargestDelta } from './largestDelta';
 import { pictureOf, type DrawnImage, type DrawnLine, type Picture, type PictureBins, type PictureLane } from './picturePoints';
 import { clickReleased, exceedsDragThreshold, forgetClick, pagePresses, pressBegan, secondPress, type PressClick } from './pressArbiter';
 import { alongAxisTicks, colourBarTicks, dateAxisTicks, dateText, dateTickName, PLOT_TEXT_FONT, PLOT_TEXT_PX, spacedTicks, ticksFit, valueAxisTicks } from './ticks';
@@ -126,10 +127,10 @@ export interface FigureWords extends LineAxisWords, SpreadWords {
     plotNoValue: string;
     /** Said after the name of a line uncalibrated on an axis named calibrated (R4: the picture's calibration words). */
     axisUncalibrated: string;
-    /** The Δ lane's headline: where the difference is largest in the confirmed range ({at}, {delta}), or why there is none. */
+    /** Where the Δ is largest in the confirmed range, as a readout: {at}, the two values there ({base}; {compared} of slot {n}) and the Δ ({delta}). */
     stageMaxDelta: string;
-    /** Said after the headline where its point stands in a frequency band: the band's ends ({band}), what a press on the headline plays through. */
-    stageMaxDeltaBand: string;
+    /** The same where one of the two has no value there. */
+    stageMaxDeltaOnly: string;
     stageNoDelta: string;
     /** No Δ: the recordings are at other sample rates (a sample-by-sample Δ), or in other units or references. */
     stageNoDeltaRate: string;
@@ -341,8 +342,6 @@ export interface FigureOptions {
      * (a double click there sets the colours' range: the pointer says so too), or off the Figure (null).
      */
     hint?: (where: FigureHintPlace | null) => void;
-    /** Where the Δ lane's headline is written (第 5 節 オ, in the readout's form); none otherwise. */
-    headlineHost?: HTMLElement;
     /** The canvas's accessible name. */
     label?: string;
     /**
@@ -485,13 +484,8 @@ export function pointMarksOf(points: ReadonlyArray<readonly [number, number] | n
     return points.flatMap((point, at): Array<[number, number]> => (point && far(point, points[at - 1]) && far(point, points[at + 1]) ? [[point[0], point[1]]] : []));
 }
 
-/** Where a Δ of levels is largest, in words: the frequency, the amount without its sign, and whether the compared line is the one above. */
-export interface HeadlinePeak { at: string; amount: string; above: boolean; /** The Δ itself (dB), signed. */ value: number; /** The range across it was looked for in: the one shown. */ range: string; /** Every recording the Δ is taken of is calibrated (R4). */ calibrated: boolean }
-
-export interface HeadlinePoint { line: string; x: number; value: number; within: [number, number] | null; used: readonly string[] }
-
 /** What the Figure drew and reads now, for tests and the browser checks: places in canvas CSS px. */
-export interface FigureInspection {
+export interface FigureInspection extends LargestDelta {
     figureId: string;
     generation: number;
     pictureId: string | null;
@@ -502,17 +496,6 @@ export interface FigureInspection {
     readout: string;
     /** The data id of the picture drawn (null while none): what the screen, the PNG and the CSV of it share. */
     dataId: string | null;
-    /** The Δ lane's headline as written (empty while waiting, or without a Δ lane). */
-    headline: string;
-    /**
-     * The frequency band the headline's point stands in (Hz, low then high), as the picture says it and as the
-     * headline writes it; null while the headline names no point, and for a Δ not over frequency.
-     */
-    headlineBand: [number, number] | null;
-    /** The headline's point of a Δ of levels over frequency, in the headline's own words; null where it is none. */
-    headlinePeak: HeadlinePeak | null;
-    /** The headline's point of any Δ as the figure service gave it, the range across it was looked for in, and the keys the Δ is of. */
-    headlinePoint: HeadlinePoint | null;
     /** The whole axis across (its ends with nothing specified), as the range popover and the zoom steps take it. */
     whole: [number, number] | null;
     /** The box being dragged (canvas CSS px), while one is. */
@@ -622,6 +605,11 @@ export interface Figure {
     refresh(): void;
     /** + / − / R with the pointer on no plot (the screen's keys): the axis across zoomed about its middle, or reset. */
     zoom(action: 'in' | 'out' | 'reset'): void;
+    /**
+     * Reads a line's point at exactly that place across, asked for by the screen and not by the pointer: marked and read
+     * as a point the keys read (← → step on from it).
+     */
+    read(line: string, x: number): void;
     /**
      * Marks a place across given from outside (the point another figure of the same axis reads: FigureSignals.across)
      * with a line down every lane, or takes the mark away (null). A mark only: nothing is read at it, and the readout
@@ -1143,7 +1131,7 @@ export function createFigure(options: FigureOptions): Figure {
         paint();
     };
     /** The arrow keys' read (a step or a name): sent from the selected point, its reply used only while it is the newest. */
-    const keysAsk = (payload: Omit<FigureReadPayload, 'figureId' | 'requestNumber' | 'pictureId'>, steps: number, from: Selected, done: (reply: FigureReadResult, number: number) => void, rows = 0): boolean => {
+    const keysAsk = (payload: Omit<FigureReadPayload, 'figureId' | 'requestNumber' | 'pictureId'>, steps: number, from: Selected | null, done: (reply: FigureReadResult, number: number) => void, rows = 0): boolean => {
         const ticket = send(payload, (reply, number) => {
             // Not the keys' newest read (the pointer moved, a redraw, a long computation dropped it): not used.
             if (keyRead?.number !== number) return;
@@ -1267,52 +1255,11 @@ export function createFigure(options: FigureOptions): Figure {
         }
         return '';
     };
-    /** The point the Δ lane's headline names (第 5 節 オ) with its lane; null while there is none to name. */
-    const headlinePeak = (): { lane: PictureLane; peak: Picture['headlines'][number] } | null => {
-        const picture = current();
-        const lane = picture?.lanes.find(item => item.axis.quantity === 'delta');
-        if (!picture || !lane || !lane.lines.length) return null;
-        // Of an answer gone stale (either side of the Δ: its compared recording or its base), not shown, as the readout
-        // and the mark are not: the same check (readable) as every read of the line.
-        if (!lane.lines.every(line => readable(line.id))) return null;
-        const peak = picture.headlines.find(item => item.lane === lane.id);
-        return peak ? { lane, peak } : null;
-    };
-    /** The band the headline's point stands in, as the picture says it (the figure service's: figures/headline.py). */
-    const headlineBand = (): [number, number] | null => {
-        const band = headlinePeak()?.peak.band;
-        return band ? [band.low, band.high] : null;
-    };
-    /** The headline's point as a sentence takes it: where, and by how much without its sign, which says which side is above. */
-    const headlineWords = (): HeadlinePeak | null => {
-        const found = headlinePeak();
-        if (!found || found.lane.kind !== 'lines' || found.lane.axis.x !== 'frequency' || !inDb(found.lane.axis) || !found.lane.range) return null;
-        const calibrated = lineKeys(found.peak.line).every(key => spec?.keys.find(item => item.key === key)?.calibrated === true);
-        return { at: acrossText(found.lane, found.peak.x, found.peak.xStep), amount: lineValueText(found.lane, found.peak.value).replace(/^[+−]/u, ''), value: found.peak.value, above: found.peak.value > 0, range: `${frequencyText(found.lane.range.x[0])}–${frequencyText(found.lane.range.x[1])}`, calibrated };
-    };
-    const headlinePoint = (): HeadlinePoint | null => {
-        const found = headlinePeak();
-        return found && { line: found.peak.line, x: found.peak.x, value: found.peak.value, within: found.lane.range ? [found.lane.range.x[0], found.lane.range.x[1]] : null, used: lineKeys(found.peak.line) };
-    };
-    /** The Δ lane's headline (第 5 節 オ): its point in the readout's form, or why there is none. Empty while waiting. */
-    const headlineText = (): string => {
-        const picture = current();
-        const lane = picture?.lanes.find(item => item.axis.quantity === 'delta');
-        // No Δ drawn: nothing to head while its base is on its way (計算ア); where the service left a recording out of
-        // the Δ for good (another unit or reference, another axis or sample rate), the headline says why there is none.
-        if (!picture) return '';
-        if (!lane || !lane.lines.length) return noDeltaReason(picture);
-        if (!lane.lines.every(line => readable(line.id))) return '';
-        const peak = headlinePeak()?.peak;
-        if (!peak) return words.stageNoDelta;
-        // A time signal's Δ: its sample's time (to its sample period) and its value, signed, in the signal's unit.
-        const named = deltaWords();
-        if (lane.kind === 'band') return named.stageMaxDelta.replace('{at}', secondsText(peak.x, spacingDecimals(peak.xStep, 2, 6))).replace('{delta}', signedText(peak.value, false, lane.axis.unit));
-        const text = named.stageMaxDelta.replace('{at}', acrossText(lane, peak.x, peak.xStep)).replace('{delta}', lineValueText(lane, peak.value));
-        // The band its point stands in, where it is over frequency: its ends as the picture says them.
-        const band = peak.band;
-        return band ? text + words.stageMaxDeltaBand.replace('{band}', () => `${frequencyText(band.low)}–${frequencyText(band.high)}`) : text;
-    };
+    /** Where the Δ lane is largest, in words (第 5 節 オ). */
+    const largest = (): LargestDelta => largestDelta(current(), {
+        words: deltaWords, readable, none: noDeltaReason, inDb: lane => inDb(lane.axis), acrossText, valueText: lineValueText, levelUnit,
+        calibrated: line => lineKeys(line).every(key => spec?.keys.find(item => item.key === key)?.calibrated === true),
+    });
     /** A lane's level words (its colour axis on an image lane, its axis up on a lane of level lines). */
     const levelName = (lane: PictureLane): string => (lane.kind === 'image' && lane.axis.quantity !== 'level' ? colourAxisName(lane.axis.quantity === 'delta' ? deltaWords() : words, lane.axis) : levelAxisName(words, lane.axis.referenceLabel, lane.axis.calibration));
     /** An image lane of signed values (a cepstrogram's coefficients, a trend's differences from usual) is coloured about zero. */
@@ -1397,7 +1344,7 @@ export function createFigure(options: FigureOptions): Figure {
         const markLane = mark ? lanes.find(lane => lane.id === mark.lane) : undefined;
         return {
             figureId: requests.figureId, generation, pictureId: current()?.pictureId ?? null, waiting: waiting || keptOver, mapped: ((waiting && mapped) || keptOver) && lanes.length > 0, held: held(), failure,
-            readout: readoutText(), headline: headlineText(), headlineBand: headlineBand(), headlinePeak: headlineWords(), headlinePoint: headlinePoint(), dataId: current()?.dataId ?? null, whole: wholeOf(lanes[0], 'x'),
+            readout: readoutText(), ...largest(), dataId: current()?.dataId ?? null, whole: wholeOf(lanes[0], 'x'),
             box: box ? { left: Math.min(box.from.x, box.to.x), top: Math.min(box.from.y, box.to.y), width: Math.abs(box.to.x - box.from.x), height: Math.abs(box.to.y - box.from.y) } : null,
             boxLabel: box?.label ?? null,
             stacks: ((waiting ? (mapped ? last : null) : last)?.lanes ?? []).flatMap(lane => {
@@ -1790,7 +1737,6 @@ export function createFigure(options: FigureOptions): Figure {
         const readLane = seen.mark ? seen.lanes.find(lane => lane.id === seen.mark?.lane) : undefined;
         const readMark = readLane?.bins?.marks.find(mark => mark.id === seen.mark?.line);
         if (ownReadout) readout.style.color = readMark ? markColour(readMark) : readLane?.lines.filter(line => line.id === seen.mark?.line).map(line => line.ink ?? line.colour)[0] ?? '';
-        if (options.headlineHost) options.headlineHost.textContent = seen.headline;
         canvas.dataset.figureGeneration = String(generation);
         canvas.dataset.figureWaiting = seen.waiting ? 'true' : 'false';
         const ratio = doc.defaultView?.devicePixelRatio ?? 1;
@@ -2874,6 +2820,14 @@ export function createFigure(options: FigureOptions): Figure {
             redraw(lanesSame && keys !== 'changed');
         },
         zoom(action) { zoomBy(action); },
+        read(line, x) {
+            const lane = current()?.lanes.find(item => item.lines.some(drawn => drawn.id === line)), drawn = lane?.lines.find(item => item.id === line);
+            if (!lane || !drawn) return;
+            hoverFloor = Math.max(hoverFloor, lastRead?.number ?? 0, shownNumber);
+            pendingSteps = 0;
+            pendingRows = 0;
+            keysAsk({ name: { lane: lane.id, line, ...(drawn.key !== undefined ? { key: drawn.key } : {}), x } }, 0, selected, takeKeysReply);
+        },
         slide(x) {
             if (disposed || (glide === x || (glide && x && glide[0] === x[0] && glide[1] === x[1]))) return;
             glide = x ? [x[0], x[1]] : null;

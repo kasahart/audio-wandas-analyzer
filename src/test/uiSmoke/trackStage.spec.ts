@@ -109,15 +109,15 @@ test('the track view\'s steps mode draws every track as the chosen step\'s Frame
     // holds (第 5 節; the second consequence of 第 1 節): no scan of the part on screen is asked for it.
     const box = (await figure.boundingBox())!;
     const scansBefore = (await stageScans(page)).length;
-    await expect(page.locator('[data-stage-figure-headline]')).not.toHaveText('');
+    await expect(page.locator('[data-action="stage-delta-read"]')).toHaveAttribute('aria-disabled', 'false');
     await page.mouse.move(box.x + 56 + (box.width - 70) * 0.3, box.y + 10 + (box.height * 0.5) * 0.2);
     await page.mouse.down();
     await page.mouse.move(box.x + 56 + (box.width - 70) * 0.6, box.y + 10 + (box.height * 0.5) * 0.7, { steps: 5 });
     await page.mouse.up();
     await expect.poll(async () => { const now = await seen(); return !now.waiting && (now.lanes[0].range?.x[0] ?? 0) > 100; }).toBe(true);
     expect((await stageScans(page)).length, 'no scan of the part on screen').toBe(scansBefore);
-    // The Δ headline of the part on screen, in the readout's form.
-    await expect(page.locator('[data-stage-figure-headline]')).not.toHaveText('');
+    // There is a largest Δ of the part on screen to read.
+    await expect(page.locator('[data-action="stage-delta-read"]')).toHaveAttribute('aria-disabled', 'false');
     // Side by side: every track a lane of its own of the same Figure; the tracks' rows stay out of the way.
     await page.locator('[data-action="stage-layout"]').click();
     await expect(stage).toHaveAttribute('data-layout', 'lanes');

@@ -15,7 +15,7 @@ import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 export type ReportPageStrings = Pick<UiStrings,
     | 'uiLocale' | 'entryColFile' | 'reportDefinitions' | 'entryBase' | 'dsSlotCompare' | 'reportMemo' | 'reportOffset' | 'stepRegion' | 'stepAll'
     | 'reportPage' | 'reportCsv' | 'reportPageNoResult' | 'reportPageRecordings' | 'reportPageOf' | 'reportPageSteps' | 'reportPageCalibration' | 'reportPageCalibrated' | 'stageConclusionUncalibrated'
-    | 'reportPageEnds' | 'reportPageExcluded' | 'reportPageFiles' | 'reportPageRecipe' | 'reportPageRecipeRun' | 'reportPageRecipeApp' | 'reportPageRecipeLacks' | 'reportPageFigure' | 'reportPageTable' | 'reportPageCsv' | 'reportPageDefinitions' | 'reportPageManifest' | 'reportPageRecompute' | 'reportPageRecomputeHow' | 'reportPageRecomputeHowLines' | 'reportPageRecomputeFolder' | 'reportPageProgram' | 'reportPageCsvReader' | 'reportPageMade'>;
+    | 'reportPageEnds' | 'reportPageExcluded' | 'reportPageFiles' | 'reportPageRecipe' | 'reportPageRecipeRun' | 'reportPageRecipeApp' | 'reportPageRecipeLacks' | 'reportPageFigure' | 'reportPageTable' | 'reportPageCsv' | 'reportPageDefinitions' | 'reportPageManifest' | 'reportPageRecompute' | 'reportPageRecomputeHow' | 'reportPageRecomputeFolder' | 'reportPageProgram' | 'reportPageCsvReader' | 'reportPageMade'>;
 
 /** What Compare says of the picture on show, in its own words, taken at the click. */
 export interface ReportResult {
@@ -75,8 +75,6 @@ export interface ReportPageInput {
     runSuffix: string;
     /** The package the folder's program is run with; null without the program. */
     requires: string | null;
-    /** Whether the folder names a difference to compute again, beside the figure's lines. */
-    difference: boolean;
     now: Date;
 }
 
@@ -127,7 +125,7 @@ export function reportPageHtml(input: ReportPageInput, strings: ReportPageString
         + (input.png ? `<img alt="${text(said)}" src="data:image/png;base64,${text(input.png)}">\n` : '')
         + `<h2>${text(strings.reportPageRecordings)}</h2>\n<table>${recordings}</table>\n`
         + `<h2>${text(strings.reportPageOf)}</h2>\n<dl>${facts.map(([name, words]) => `<dt>${text(name)}</dt><dd>${text(words)}</dd>`).join('')}</dl>\n`
-        + (input.requires === null ? '' : `<h2>${text(strings.reportPageRecompute)}</h2>\n<p>${text(input.difference ? strings.reportPageRecomputeHow : strings.reportPageRecomputeHowLines)}</p>\n<pre>pip install "${text(input.requires)}"\npython ${RECOMPUTE_NAME} ${text(strings.reportPageRecomputeFolder)}</pre>\n`)
+        + (input.requires === null ? '' : `<h2>${text(strings.reportPageRecompute)}</h2>\n<p>${text(strings.reportPageRecomputeHow)}</p>\n<pre>pip install "${text(input.requires)}"\npython ${RECOMPUTE_NAME} ${text(strings.reportPageRecomputeFolder)}</pre>\n`)
         + `<h2>${text(strings.reportPageFiles)}</h2>\n<table class="files">${input.files.map(name => row([name, fileWords(name, input, strings)])).join('')}</table>\n`
         + `<footer>${text(fillTemplate(strings.reportPageMade, { when: minuteText(input.now) }))}</footer>\n</body></html>\n`;
 }

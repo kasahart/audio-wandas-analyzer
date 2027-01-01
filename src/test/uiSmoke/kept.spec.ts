@@ -123,7 +123,7 @@ test('a comparison kept under a name comes back whole with one press, goes with 
         // (Its track was taken off meanwhile: read again, it is where it was on the shared time.)
         await analysed(page, [at('base.wav'), at('differs.wav')]);
         await expect(page.locator('.track-stage')).toContainText('+0.250 s');
-        await expect(page.getByText(/Largest Δ at .*differs\.wav/u).first()).toBeVisible({ timeout: 60_000 });
+        await expect(page.getByText(/differs\.wav compared with /u).first()).toBeVisible({ timeout: 60_000 });
         if (process.env.KEPT_SHOT) await page.screenshot({ path: `${process.env.KEPT_SHOT}-back.png` });
 
         // One undo is the whole of it, to the arrangement it was pressed in.

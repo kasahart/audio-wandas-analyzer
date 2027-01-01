@@ -1147,14 +1147,15 @@ test('a Δ the service could not take says why in its headline: another unit or 
     figure.dispose();
 });
 
-test('the Δ headline writes the band its point stands in as the picture says it, and says it to the screen; with none in the picture neither is there; a stale answer hides both', () => {
+test('the band the largest Δ stands in is said to the screen as the picture says it; with none in the picture neither is there; a stale answer hides both', () => {
     const page = figurePage();
     const figure = page.figure(undefined, SCENE_SIZE);
-    const fix = 'Rule: the band of the largest Δ is the figure service\'s (figures/headline.py peak_band), written as it came. Fix: src/webview/figure/figure.ts headlineText / headlineBand.';
+    const fix = 'Rule: the band of the largest Δ is the figure service\'s (figures/headline.py peak_band), written as it came. Fix: src/webview/figure/figure.ts headlineBand / headlineBandText.';
     const headed = (band?: { low: number; high: number }) => ({ lane: 'delta', line: 'delta', index: 23, x: SCENE.lines.delta.xs[23], value: 16, ...(band ? { band } : {}) });
     figure.show(sceneSpec(), null);
     for (const draw of page.draws()) draw.answer({ ...scenePicture(SCENE, draw.message.payload as never, 'banded'), headlines: [headed({ low: 2343.75, high: 2656.25 })] });
-    assert.match(figure.inspect().headline, /^Largest Δ \+16\.0 dB at .* · band 2\.344 kHz–2\.656 kHz$/u, fix);
+    assert.match(figure.inspect().headline, /^Largest Δ \/ .* \/ \+16\.0 dB$/u, fix);
+    assert.equal(figure.inspect().headlineBandText, '2.344 kHz–2.656 kHz', fix);
     assert.deepEqual(figure.inspect().headlineBand, [2343.75, 2656.25], `the band's ends as they came, unrounded. ${fix}`);
     // Calibrated where every recording the Δ is taken of is: one the service left out of it has no say.
     const peakOf = (marked: readonly string[], value = 16) => {
@@ -1179,8 +1180,8 @@ test('the Δ headline writes the band its point stands in as the picture says it
     assert.deepEqual([figure.inspect().headline, figure.inspect().headlineBand], ['', null], fix);
     figure.show(sceneSpec(), null);
     for (let draws = page.draws(); draws.length; draws = page.draws()) for (const draw of draws) draw.answer({ ...scenePicture(SCENE, draw.message.payload as never, 'bandless'), headlines: [headed()] });
-    assert.match(figure.inspect().headline, /^Largest Δ \+16\.0 dB at [^·]*$/u, 'no band in the picture: none written');
-    assert.equal(figure.inspect().headlineBand, null);
+    assert.match(figure.inspect().headline, /^Largest Δ \/ .* \/ \+16\.0 dB$/u);
+    assert.deepEqual([figure.inspect().headlineBand, figure.inspect().headlineBandText], [null, ''], 'no band in the picture: none written');
     figure.dispose();
 });
 
@@ -1191,7 +1192,7 @@ test('S: the Δ headline is not shown once the answer of its line goes stale (ei
     const figure = page.figure(undefined, SCENE_SIZE);
     figure.show(sceneSpec(), null);
     for (const draw of page.draws()) draw.answer({ ...scenePicture(SCENE, draw.message.payload as never, 'headed'), headlines: [{ lane: 'delta', line: 'delta', index: 23, x: SCENE.lines.delta.xs[23], value: 16 }] });
-    assert.match(figure.inspect().headline, /^Largest Δ \+16\.0 dB at /u, 'the headline of the answers drawn');
+    assert.match(figure.inspect().headline, /^Largest Δ \/ .* \/ \+16\.0 dB$/u, 'the headline of the answers drawn');
     // The compared recording's answer went stale (no new one yet): the picture stays, its headline does not.
     figure.show(sceneSpec({ cmp: 'stale' }), null);
     assert.equal(figure.inspect().headline, '');

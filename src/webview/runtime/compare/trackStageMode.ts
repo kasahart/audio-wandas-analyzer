@@ -377,7 +377,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         stepsNeeded = needed;
         fold.paint(stepBar.chain(), needed || stepBar.opened(), held);
     }
-    // Where the two differ most, from the first look on, the Δ drawn or not (deltaHeadline.ts): the first line says it.
+    // What is compared; where the two differ most is read when asked for, the Δ drawn or not (deltaHeadline.ts).
     const conclusion = createConclusionLine(query<HTMLElement>('[data-stage-figure-head]'), strings);
     /** The recordings of the comparison on show, and what the levels are in: the Δ's two sides, and the other compare slots' (none with no figure drawn). */
     let reported: ReportSources = { sides: [], slotted: [], lines: () => [] };
@@ -407,8 +407,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const filterCurve = barFilterCurve(document, stepBar, strings, (of, frequencies) => deps.filterGains?.(of, frequencies));
     const overlayScreen = createCompareOverlayScreen({
         over: filterCurve,
-        document, place: 'compare', host: query<HTMLElement>('[data-stage-figure]'), readout: query<HTMLElement>('.track-stage-controls [data-plot-readout]'), headlineHost: query<HTMLElement>('[data-stage-figure-headline]'),
-        headlineButton: { element: query<HTMLElement>('[data-action="stage-delta-listen"]'), listen: strings.hintStageDeltaListen, none: strings.hintStageDeltaNoBand },
+        document, place: 'compare', host: query<HTMLElement>('[data-stage-figure]'), readout: query<HTMLElement>('.track-stage-controls [data-plot-readout]'),
         headlineChanged: () => syncDeltaListen(),
         gestures: deps.gestures, tableView: createStageTable(document, query<HTMLElement>('[data-stage-figure]'), strings),
         zoomAttributes: root, drawnAttribute: stepBar.element, legendElement: query<HTMLElement>('[data-stage-legend]'),
@@ -535,21 +534,21 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             write(reportFigure(png, table));
         }, dropped);
     }
-    /** The band the Δ's headline names (the figure service's), while the headline shows it. */
+    /** The band the largest Δ stands in (the figure service's), once that point was asked for. */
     const deltaBand = (): { low: number; high: number } | null => {
-        const band = overlayScreen.headline()?.band;
+        const said = overlayScreen.headline(), band = said?.asked ? said.band : null;
         return band ? { low: band[0], high: band[1] } : null;
     };
-    /** Whether a recording plays through the headline's band now: its button in the first line is pressed then. */
+    /** Whether a recording plays through that band now: its button in the first line is pressed then. */
     const listeningTo = (path: string | null | undefined): boolean => {
         const band = deltaBand(), through = deps.listenBand?.();
         return !!band && !!through && !through.without && band.low === through.low && band.high === through.high && !!path && deps.playing?.() === fileOfKey(path);
     };
-    const syncDeltaListen = (): void => conclusion.paint(overlayScreen.headline()?.peak ?? null, listeningTo(shownCompare.path) ? 'compared' : listeningTo(basePath) ? 'base' : null, !!deltaBand());
-    /** The headline pressed: listen to a recording of the two through the band of the largest Δ; with no band, say why. */
+    const syncDeltaListen = (): void => conclusion.paint(overlayScreen.headline(), listeningTo(shownCompare.path) ? 'compared' : listeningTo(basePath) ? 'base' : null);
+    /** Listen to a recording of the two through the band of the largest Δ. */
     function listenToDelta(path: string | null): void {
         const band = deltaBand();
-        if (!band || !path || !deps.listenThrough) { deps.hint(strings.hintStageDeltaNoBand); return; }
+        if (!band || !path || !deps.listenThrough) return;
         // From the start: on from where a sound was last stopped, only its last instant might be left to hear.
         deps.listenThrough(path, band, true);
         syncDeltaListen();
@@ -569,6 +568,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         else if (action === 'stage-diff') { state.showDiff = !state.showDiff; deps.rerender(); }
         else if (action === 'stage-spread') { const pressed = (event.target as HTMLElement).closest<HTMLElement>('[data-spread]'); if (pressed?.getAttribute('aria-disabled') !== 'true') { state.spread = pressed?.dataset.spread as typeof state.spread; deps.rerender(); } }
         else if (action === 'stage-band-of') { state.bandOf = (event.target as HTMLElement).closest<HTMLElement>('[data-band-of]')?.dataset.bandOf as typeof state.bandOf ?? 'range'; deps.rerender(); }
+        else if (action === 'stage-delta-read') overlayScreen.readLargest();
         else if (action === 'stage-delta-listen') listenToDelta(shownCompare.path);
         else if (action === 'stage-delta-listen-base') listenToDelta(basePath);
         else if (action === 'stage-conclusion-report') report();

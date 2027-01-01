@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { ROLE_COLORS } from '../../shared/gui/roleColors';
 import { getStrings } from '../../shared/i18n/strings';
-import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
+import { backendRequired, openEntry, readLargest, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 
 /**
@@ -195,11 +195,16 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     await expect.poll(async () => (await roleStrokes()).length, { timeout: 15_000 }).toBe(2);
     expect(await roleStrokes(), 'the lines are stroked in the declared order: the base, then compare 1 over it (R6). Fix: the Figure\'s painter must stroke lane.lines in their order (src/webview/figure/figure.ts)').toEqual(['#3b82f6', '#d4b20f']);
     expect(now.lanes[0].axisNames).toEqual({ x: 'Frequency [Hz]', y: expect.stringMatching(/^Level.*\[dBFS\]$/u) as unknown as string });
-    // Where the two differ most is said from the first look on, the Δ not drawn yet (R7).
-    const said = 'Rule: the largest Δ is said over the plots from the first look on, the Δ lane drawn or not (docs/display-rules.md R7). Fix: src/webview/screens/deltaHeadline.ts, trackStageMode.ts [data-stage-figure-head]';
-    const headline = page.locator('[data-stage-figure-headline]');
-    await expect(headline, said).toHaveText(/^largest Δ \(Compare 1 − Base\) 1\.5\d* kHz \+\d+\.\d dB · ▶ 1\.4\d* kHz–1\.5\d* kHz$/u, { timeout: 30_000 });
-    const [first, before] = [await headline.textContent(), (await page.locator('[data-stage-figure-head]').boundingBox())!];
+    // Where the two differ most is said only when asked for, the Δ drawn or not (R7, #1530).
+    const said = 'Rule: the largest Δ is read only when asked for, the Δ lane drawn or not (docs/display-rules.md R7). Fix: readLargest in src/webview/screens/compareOverlay.ts';
+    await expect(page.locator('[data-stage-figure-head]'), said).not.toContainText(/Hz|dB/u);
+    await expect(page.locator('[data-action="stage-delta-listen"]'), said).toBeHidden();
+    const first = (await (await readLargest(page)).textContent())!, before = (await page.locator('[data-stage-figure-head]').boundingBox())!;
+    expect(first, said).toMatch(/^Largest Δ: 1\.5\d* kHz · Base −\d+\.\d dBFS · Compare 1 −\d+\.\d dBFS · Δ \+\d+\.\d dB$/u);
+    await expect(page.locator('[data-stage-conclusion-listen]')).toHaveText(/^Listen to 1\.4\d* kHz–1\.5\d* kHz$/u);
+    // It is the compared line's own point, marked where it is: ← → go on from it, as from any point read.
+    const marked = (await seen(page)).mark!;
+    expect([marked.line, marked.x > 1450 && marked.x < 1550], said).toEqual(['compare1', true]);
     // Δ: a lane under the overlay, sharing the axis across.
     await page.locator('[data-action="stage-diff"]').click();
     await expect.poll(async () => (await seen(page)).lanes.map(lane => lane.id), { timeout: 30_000 }).toEqual(['overlay', 'delta']);
@@ -207,9 +212,7 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     const both = await seen(page);
     expect(both.lanes[1].range!.x).toEqual(both.lanes[0].range!.x);
     expect(both.lanes[1].axisNames.y).toBe('Δ = Compare 1 − Base [dB]');
-    // The Δ headline: where the difference is largest, the narrow tone, in the readout's form, then the band it stands in.
-    await expect(headline, 'the same words with the Δ drawn').toHaveText(first!);
-    // It stands in the row of buttons over the plots, where it stood before the Δ was drawn (R7): on no plot.
+    await expect(await readLargest(page), 'the same words with the Δ drawn').toHaveText(first);
     const canvasBox = (await page.locator(FIGURE).boundingBox())!;
     const headBox = (await page.locator('[data-stage-figure-head]').boundingBox())!;
     expect(headBox.y + headBox.height, said).toBeLessThanOrEqual(canvasBox.y + 1);
@@ -218,28 +221,29 @@ test('the spectrum overlay is one Figure on the new path: the old overlay and Δ
     const compared = page.locator(`[data-stage-legend] details.role-chip[data-file-path^="${files![1].filePath}"]`).first();
     await compared.locator('summary').click();
     await compared.locator('[data-action="track-role-set"][data-slot="2"]').click();
-    await expect(headline, `${said}, by the role it has now`).toHaveText(/^largest Δ \(Compare 2 − Base\) 1\.5/u, { timeout: 30_000 });
+    await expect(await readLargest(page), `${said}, by the role it has now`).toHaveText(/^Largest Δ: 1\.5.* · Compare 2 −/u);
     expect(await stop(), 'the backend answered every request').toEqual([]);
-    // Another step asked for, its answers not in: the picture before stays, and the sentence with what it is of.
+    // Another step asked for, its answers not in: the picture before stays, and the line with what it is of.
     const sentence = page.locator('[data-stage-conclusion]'), of = page.locator('[data-stage-conclusion-of]');
-    await expect(of).toContainText('Average spectrum');
+    await expect(of).toContainText('Not calibrated');
     const whole = [await sentence.textContent(), await of.textContent()];
-    expect(whole[0]).toMatch(/ higher than /u);
+    expect(whole[0]).toMatch(/^compare\.wav compared with base\.wav$/u);
     await page.locator('.track-stage-bar [data-step-hold="node-input"]').click();
     await expect(page.locator('.track-stage-bar')).toHaveAttribute('data-stage', 'node-input');
-    expect([await sentence.textContent(), await of.textContent()], 'Rule: the sentence says what its own numbers are of, not what is still being computed (docs/display-rules.md R1). Fix: conclusion.of in paintFigure (compare/trackStageMode.ts), show in screens/compareOverlay.ts').toEqual(whole);
+    expect([await sentence.textContent(), await of.textContent()], 'Rule: the first line says what the picture on show is of, not what is still being computed (docs/display-rules.md R1). Fix: conclusion.of in paintFigure (compare/trackStageMode.ts), show in screens/compareOverlay.ts').toEqual(whole);
 });
 
-test('the largest Δ headline is a button: a press plays the compared recording through the band the figure service says that Δ stands in, again stops, the bottom bar says that band; a Δ over time has no button', async ({ page }) => {
+test('once the largest Δ is read, a button plays the compared recording through the band the figure service says it stands in, again stops, the bottom bar says that band; a Δ over time has no band', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     test.setTimeout(180_000);
-    const fix = 'Rule: docs/display-rules.md R1 (最大 Δ の見出しを押すと、その山の帯で比較の録音が鳴る). Fix: python-backend/figures/headline.py peak_band, src/webview/figure/figure.ts headlineBand, src/webview/runtime/compare/trackStageMode.ts listenToDelta, src/webview/runtime/tracks/pressedPlay.ts lineThrough.';
+    const fix = 'Rule: docs/display-rules.md R1 (最大の差を読んだあと、▶ でその山の帯が鳴る). Fix: python-backend/figures/headline.py peak_band, src/webview/figure/largestDelta.ts, src/webview/runtime/compare/trackStageMode.ts listenToDelta, src/webview/runtime/tracks/pressedPlay.ts lineThrough.';
     // (Each track with a sound to play: a WAV of no samples stands for the recording's own, which is never played here.)
     const stop = await openComparison(page, `data:audio/wav;base64,${Buffer.concat([Buffer.from('RIFF'), Buffer.from([36, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x80, 0x3e, 0, 0, 0, 0x7d, 0, 0, 2, 0, 16, 0]), Buffer.from('data'), Buffer.from([0, 0, 0, 0])]).toString('base64')}`);
     await page.locator('[data-action="stage-diff"]').click();
     const button = page.locator('[data-action="stage-delta-listen"]');
-    await expect(page.locator('[data-stage-figure-headline]'), fix).toHaveText(/ · ▶ 1\.4\d* kHz–1\.5\d* kHz$/u, { timeout: 30_000 });
-    await expect(button).toHaveAttribute('aria-disabled', 'false');
+    await expect(button, fix).toBeHidden();
+    await readLargest(page);
+    await expect(page.locator('[data-stage-conclusion-listen]'), fix).toHaveText(/ 1\.4\d* kHz–1\.5\d* kHz$/u);
     await expect(button).toHaveAttribute('aria-pressed', 'false');
     await expect(button).toHaveAttribute('data-hint', /compared recording from its start through this band/u);
     // The band is the backend's own (figures/headline.py), not the page's: the same declaration asked of it apart from the page.
@@ -283,21 +287,17 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await expect.poll(async () => (await asks()).length, { message: fix }).toBe(1);
     const [ask] = await asks();
     expect([ask.filePath, ask.lowHz, ask.highHz], fix).toEqual([files![1].filePath, band.low, band.high]);
-    // The line says the same difference as a sentence, and what it is of (R1).
+    // The line says what is compared and of what (R1), and nothing of the difference read.
     const line = page.locator('[data-stage-conclusion]');
-    await expect(line, 'Fix: src/webview/runtime/compare/conclusionLine.ts').toHaveText(/^Largest Δ at 1\.5\d* kHz: compare\.wav is \d+\.\d dB higher than base\.wav$/u);
-    const amount = /\+(\d+\.\d dB)/u.exec((await page.locator('[data-stage-figure-headline]').textContent())!)![1];
-    await expect(line, 'the number is the headline\'s own').toContainText(` ${amount} `);
-    await expect(page.locator('[data-stage-conclusion-of]')).toHaveText(/^Not calibrated: a different recording gain shows as a difference too\. One point of: Average spectrum( \d+)?, within the 0 Hz–8 kHz shown\.$/u);
-    // The sentence names one point only: where the rest is seen stands beside it, on a narrow page too (#1518).
-    await expect(page.locator('[data-stage-conclusion-more]')).toBeVisible();
-    await expect(page.locator('[data-stage-conclusion-more]')).toHaveText('For others, see the figure.');
+    await expect(line, 'Fix: src/webview/runtime/compare/conclusionLine.ts').toHaveText('compare.wav compared with base.wav');
+    await expect(page.locator('[data-stage-conclusion-of]')).toHaveText('Not calibrated: a different recording gain shows as a difference too.');
     // Exported from the button beside it, the folder's first page says the same (#1131).
     await page.locator('[data-action="stage-conclusion-report"]').click();
     const folder = (): Promise<Array<{ name: string; text?: string }> | undefined> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; files?: Array<{ name: string; text?: string }> }> }).__uiSmokePostedMessages.find(message => message.type === 'save-report-folder')?.files);
     await expect.poll(async () => (await folder())?.[0].name, { timeout: 30_000 }).toBe('0-result.html');
     const heading = /<h1>(.*)<\/h1>/u.exec((await folder())![0].text!)![1];
-    expect((await folder())![0].text, 'Fix: words() in src/webview/runtime/compare/conclusionLine.ts').toContain('within the 0 Hz–8 kHz shown. For others, see the figure.</p>');
+    for (const file of (await folder())!.filter(item => item.text && !item.name.endsWith('.py'))) expect(file.text, `Rule: an export has no difference of the app's own choosing, read or not (#1530): ${file.name}`).not.toMatch(/[Ll]argest Δ|pageDifference/u);
+    expect((await folder())![0].text, 'what it is of, whatever is read on the page. Fix: words() in src/webview/runtime/compare/conclusionLine.ts').toMatch(/<p class="warn">Not calibrated: [^<]* Average spectrum( \d+)?<\/p>/u);
     expect(heading.replace(/<[^>]*>/gu, ''), 'Fix: src/webview/runtime/compare/reportPage.ts').toBe(await line.textContent());
     expect([...heading.matchAll(/<b style="border-color:(#\w+)">([^<]*)</gu)].map(([, color, name]) => [name, color]), 'each name has its line\'s colour. Fix: words() in src/webview/runtime/compare/conclusionLine.ts')
         .toEqual([['compare.wav', ROLE_COLORS[1]], ['base.wav', ROLE_COLORS[0]]]);
@@ -309,8 +309,8 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await page.evaluate(message => window.postMessage(message, '*'), { ...made, type: 'band-audio-result', requestId: ask.requestId });
     await expect(button, fix).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
     await expect(page.locator('[data-stage-legend] [data-action="compare-play"][aria-pressed="true"]')).toHaveCount(1);
-    // Everything but the band: the compared recording goes on with it, the Δ and its band are as they were, and the headline's button is no longer of what sounds; pressed, it asks for the band alone.
-    const said = [await line.textContent(), await page.locator('[data-stage-figure-headline]').textContent()];
+    // Everything but the band: the compared recording goes on with it, the Δ and its band are as they were, and the button is no longer of what sounds; pressed, it asks for the band alone.
+    const said = await page.locator('[data-stage-conclusion-listen]').textContent();
     await page.locator('[data-action="play-band-without"]').click();
     await expect.poll(async () => (await asks()).length, { message: fix }).toBe(2);
     const less = (await asks())[1] as Ask & { without?: boolean };
@@ -319,7 +319,7 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await page.evaluate(message => window.postMessage(message, '*'), { ...rest, type: 'band-audio-result', requestId: less.requestId });
     await expect(button, 'Rule: docs/display-rules.md R1. Fix: listeningTo in src/webview/runtime/compare/trackStageMode.ts').toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('[data-stage-legend] [data-action="compare-play"][aria-pressed="true"]')).toHaveCount(1);
-    expect([await line.textContent(), await page.locator('[data-stage-figure-headline]').textContent()], 'Rule: only what is heard changes, the comparison\'s numbers stay (docs/display-rules.md R1)').toEqual(said);
+    expect(await page.locator('[data-stage-conclusion-listen]').textContent(), 'Rule: only what is heard changes, the comparison\'s numbers stay (docs/display-rules.md R1)').toBe(said);
     await button.click();
     await expect.poll(async () => (await asks()).length, { message: fix }).toBe(3);
     const alone = (await asks())[2] as Ask & { without?: boolean };
@@ -335,7 +335,7 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     // Without a mouse: Shift+Tab from the comparison's controls reaches it, the footer says what it does, Space plays the band, Enter stops it.
     await page.locator('[data-action="stage-diff"]').focus();
     await expect(async () => { await page.keyboard.press('Shift+Tab'); await expect(button).toBeFocused({ timeout: 50 }); }).toPass({ intervals: [0], timeout: 10_000 });
-    await expect(page.locator('#hint-footer'), 'Fix: attachFocusHint for the headline (comparisonRuntime.ts)').toHaveText(/compared recording from its start through this band/u);
+    await expect(page.locator('#hint-footer'), 'Fix: attachFocusHint for the first line (comparisonRuntime.ts)').toHaveText(/compared recording from its start through this band/u);
     await page.keyboard.press('Space');
     await expect(button, fix).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
     await page.keyboard.press('Enter');
@@ -361,18 +361,13 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     await page.locator('[data-action="play-band-clear"]').click();
     await expect(chip).toBeHidden();
 
-    // A Δ over time (the input's samples): its headline names a time, no band, and is no button to press; no sentence is made of it.
+    // A Δ over time (the input's samples): what is largest is at a time, in no band, so there is nothing to listen through.
     await page.locator('.track-stage-bar [data-step-hold="node-input"]').click();
-    await expect(page.locator('[data-stage-figure-headline]')).toHaveText(/^largest Δ .* s .*$/u, { timeout: 30_000 });
-    await expect(page.locator('[data-stage-figure-headline]')).toBeVisible();
-    await expect(page.locator('[data-stage-figure-headline]')).not.toHaveText(/▶/u);
-    await expect(line).toHaveText('');
+    await expect.poll(async () => (await seen(page)).lanes[1]?.axisNames.x, { timeout: 30_000 }).toBe('Time [s]');
+    await expect(button, 'of another step it is asked for again').toBeHidden();
+    await expect(await readLargest(page)).toHaveText(/^Largest Δ: [\d.]+ s · Base .* · Δ [+−].*$/u);
     await expect(base).toBeHidden();
-    await expect(button, fix).toHaveAttribute('aria-disabled', 'true');
-    await expect(button).toHaveAttribute('data-hint', /not over frequency/u);
-    // (Pressed all the same, as a pointer can: Playwright itself waits for a button not marked disabled.)
-    await button.click({ force: true });
-    await expect(page.locator('#hint-footer'), 'the press says why nothing plays').toHaveText(/not over frequency/u);
+    await expect(button, fix).toBeHidden();
     await expect(chip).toBeHidden();
     expect((await asks()).length, 'no band: nothing more is asked').toBe(4);
     expect(await stop(), 'the backend answered every request').toEqual([]);
@@ -381,7 +376,7 @@ test('the largest Δ headline is a button: a press plays the compared recording 
 test('the largest Δ is always heard from the recording\'s start, wherever a sound was last stopped: by mouse, Enter and Space alike; the ordinary ▶ still goes on from there', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the narrow fixture: ${fixtureError}`);
     test.setTimeout(180_000);
-    const fix = 'Rule: docs/display-rules.md R1 (最大 Δ の見出しは、いつも録音の始めから). Fix: listenToDelta in src/webview/runtime/compare/trackStageMode.ts, listenFromStart in playbackController.ts.';
+    const fix = 'Rule: docs/display-rules.md R1 (最大の差の帯は、いつも録音の始めから). Fix: listenToDelta in src/webview/runtime/compare/trackStageMode.ts, listenFromStart in playbackController.ts.';
     const stop = await openComparison(page, `data:audio/wav;base64,${Buffer.concat([Buffer.from('RIFF'), Buffer.from([36, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.from([16, 0, 0, 0, 1, 0, 1, 0, 0x80, 0x3e, 0, 0, 0, 0x7d, 0, 0, 2, 0, 16, 0]), Buffer.from('data'), Buffer.from([0, 0, 0, 0])]).toString('base64')}`);
     // (An element counts as playing from its play() to its pause(); its time is the test's, so a stop falls where the test says.)
     await page.evaluate(() => {
@@ -395,7 +390,7 @@ test('the largest Δ is always heard from the recording\'s start, wherever a sou
     const time = (): Promise<number> => sound.evaluate(audio => (audio as HTMLAudioElement).currentTime);
     await page.locator('[data-action="stage-diff"]').click();
     const button = page.locator('[data-action="stage-delta-listen"]');
-    await expect(button).toHaveAttribute('aria-disabled', 'false', { timeout: 30_000 });
+    await readLargest(page);
     // The compared recording listened to by its ordinary ▶ and stopped near its end.
     const play = page.locator(`[data-stage-legend] [data-action="compare-play"][data-path="${files![1].filePath}"]`);
     await play.click();

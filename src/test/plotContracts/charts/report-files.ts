@@ -33,17 +33,17 @@ export const reportFiles: ChartContract = {
             ],
         },
         {
-            id: 'report-files.page', value: 'export', what: '0-結果.html（結論の文、図、録音と基準、区間、手順、校正、メモ、ほかのファイルの役目）',
+            id: 'report-files.page', value: 'export', what: '0-結果.html（何と何を比べたかの文、図、録音と基準、区間、手順、校正、メモ、ほかのファイルの役目）',
             computedIn: ['src/webview/runtime/compare/reportPage.ts:reportPageHtml'],
-            from: 'input', trace: '結論の文は「重ねる」のいちばん上の行の字をそのまま、図は図.png と同じバイト、録音と区間は報告.csv と同じ言葉。このモジュールは数を作らない。',
+            from: 'input', trace: '文は「重ねる」のいちばん上の行の字をそのまま、図は図.png と同じバイト、録音と区間は報告.csv と同じ言葉。このモジュールは数を作らない。',
             tests: [
                 t('src/test/benchReport.test.ts', 'the first file to open is one page: Compare\'s own sentence, the figure in it, what it is of, and which files repeat the calculation; with no words of Compare the folder is as it was (#1131)'),
             ],
         },
         {
-            id: 'report-files.manifest', value: 'export', what: 'wavegaze-compare.json（プログラムが読む条件: 録音と中身のハッシュ、校正、基準、区間、手順、版、図.csv の各線がどの録音のものか、結果ページの差）',
+            id: 'report-files.manifest', value: 'export', what: 'wavegaze-compare.json（プログラムが読む条件: 録音と中身のハッシュ、校正、基準、区間、手順、版、図.csv の各線がどの録音のものか）',
             computedIn: ['src/webview/runtime/compare/compareManifest.ts:compareManifest'],
-            from: 'input', trace: '比較台が持つ各録音の scan の答え（中身のハッシュ、長さ、校正の状態、単位と基準値）と、入口の表の言葉、利用者の区間と手順を写す。解析の値は、結果ページの文が名指す差（図のサービスの見出しの点）だけで、そのまま写す。このモジュールは数を作らない。',
+            from: 'input', trace: '比較台が持つ各録音の scan の答え（中身のハッシュ、長さ、校正の状態、単位と基準値）と、入口の表の言葉、利用者の区間と手順を写す。解析の値は入れない。このモジュールは数を作らない。',
             tests: [
                 t('src/test/benchReport.test.ts', 'wavegaze-compare.json says the comparison for a program: the same in every language but for the other files\' names (#1396)'),
                 t('src/test/benchReport.test.ts', 'wavegaze-compare.json against one recording, with nothing analysed yet: slot 0 is the base, its files say which Recipe to run, and the rest of the folder is as it was (#1396)'),

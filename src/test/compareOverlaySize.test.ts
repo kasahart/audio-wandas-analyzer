@@ -62,7 +62,7 @@ test('the overlay\'s Figure follows its host\'s size as the ResizeObserver tells
     Object.defineProperty(host, 'clientHeight', { get: () => height });
     const observer = fakeObserver(() => ({ width: 1034, height }));
     const screen = createCompareOverlayScreen({
-        document: doc, host, readout: el(), headlineHost: el(), headlineButton: { element: el(), listen: '', none: '' }, zoomAttributes: el(), drawnAttribute: el(), legendElement: el(), answers: page.answers, words: WORDS, label: 'overlay', gestures: pictureGestures().gestures,
+        document: doc, host, readout: el(), zoomAttributes: el(), drawnAttribute: el(), legendElement: el(), answers: page.answers, words: WORDS, label: 'overlay', gestures: pictureGestures().gestures,
         zoom: () => ({}), freshZoom: () => ({}), rerender: () => undefined, ResizeObserver: observer.ResizeObserver,
     });
     const answer = (): void => { for (const draw of page.draws()) draw.answer(pictureFor(draw.message.payload as FigureDrawPayload)); };

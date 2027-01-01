@@ -16,12 +16,12 @@ import { secondsText } from '../../shared/utils/numberText';
 import type { FigureAnswers } from '../answers/figureRequests';
 import { answersLetGo } from '../answers/figureKeys';
 import { createFigurePngs, type FigurePng } from './figurePng';
-import { createDeltaHeadline } from './deltaHeadline';
+import { createDeltaHeadline, type DeltaHeadline } from './deltaHeadline';
 import { createConditionTable, type ConditionTableView } from './conditionTable';
 import { conditionTable } from '../charts/conditionTable';
 import { createPlaceMarks } from './markedPlace';
 import { createPictureFrame, type PictureGestures } from './pictureFrame';
-import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureSpec, type FigureTable, type FigureView, type FigureWords, type HeadlinePeak } from '../figure/index';
+import { createFigure, type Figure, type FigureInspection, type FigureKey, type FigureLine, type FigureLineName, type FigureMembers, type FigureSpec, type FigureTable, type FigureView, type FigureWords } from '../figure/index';
 
 /** A condition compared: its line, and its recordings by path (the ones no picture can be had of too). */
 export interface ComparedSet { readonly line: string; readonly members: readonly string[] }
@@ -110,14 +110,7 @@ export interface CompareOverlayDeps {
     host: HTMLElement;
     /** The readout of the row above the plots (R7): the Figure writes the point it reads there. */
     readout: HTMLElement;
-    /** Where the largest Δ is written, whether or not the Δ is drawn (deltaHeadline.ts). */
-    headlineHost: HTMLElement;
-    /**
-     * The headline's button (in Compare's first line, conclusionLine.ts): a press listens through the band its point stands
-     * in. What it says when pointed at: with a band, and where the Δ has none (not over frequency, no button to press).
-     */
-    headlineButton: { element: HTMLElement; listen: string; none: string };
-    /** Told when the headline's words or its band are others. */
+    /** Told when where the two differ most, or whether it was asked for, is another. */
     headlineChanged?(): void;
     /** Where the test attributes go: the part of each whole axis shown (data-x-window, …), the lines drawn, the memos. */
     zoomAttributes: HTMLElement;
@@ -157,10 +150,7 @@ export interface CompareOverlayDeps {
 }
 
 /** The table of what is shown; `lines`: what each of its columns is of, in their order. */
-export type OverlayTable = FigureTable & { lines?: readonly LineOf[]; /** The point the headline named when it was asked. */ difference?: LargestDifference | null };
-
-/** The point a comparison's headline names: where (`at`, on the axis across), how much, and the range it is the largest in. */
-export interface LargestDifference extends LineOf { at: number; value: number; within: [number, number] | null }
+export type OverlayTable = FigureTable & { lines?: readonly LineOf[]; };
 
 export interface CompareOverlayScreen {
     /** Shows the overlay of these recordings, at the comparison's range. */
@@ -173,8 +163,10 @@ export interface CompareOverlayScreen {
     marks(): void;
     /** + / − / R with the pointer on no plot: the overlay's axis across zoomed, or reset. False when hidden. */
     zoomKey(action: 'in' | 'out' | 'reset'): boolean;
-    /** Where the two differ most, in words, and the band that point stands in; null where there is no Δ. */
-    headline(): { text: string; band: [number, number] | null; peak: HeadlinePeak | null } | null;
+    /** Where the two differ most, in words (with no `point`: why none), and the band that point stands in; null where there is no Δ. */
+    headline(): (NonNullable<ReturnType<DeltaHeadline['said']>> & { /** That point was asked for (`readLargest`), and is still the one. */ asked: boolean }) | null;
+    /** That point is asked for: it is marked on the figure, and the first line says both values and the difference there. */
+    readLargest(): void;
     /** What the base group's line and band shown are (charts/compareOverlay.ts); null without one. */
     baseDrawn(): ReturnType<typeof baseDrawn>;
     /** The recordings the picture on show is without, each with the figure service's reason. */
@@ -242,8 +234,6 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     let recordings: OverlayRecordings = { others: [], base: [], compare: [], delta: false };
     /** The spec last shown, for an export of it. */
     let lastSpec: ReturnType<typeof compareOverlay> | null = null;
-    /** The headline's Δ as declared. */
-    let headlineSpec: ReturnType<typeof compareOverlay> | null = null;
     /** The PNG export on its way: settled (rejected) when a newer one takes its place or the screen is hidden. */
     const pngs = createFigurePngs({ document: deps.document, answers: deps.answers, place: deps.place });
 
@@ -255,7 +245,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     let coming = false;
     /** The largest Δ in the marked place's band, as the first line says it of the range shown. */
     const atPlace = createDeltaHeadline({
-        document: deps.document, ...(deps.place ? { place: deps.place } : {}), host: deps.document.createElement('div'), answers: deps.answers, words: deps.words,
+        document: deps.document, ...(deps.place ? { place: deps.place } : {}), answers: deps.answers, words: deps.words,
         deltaSlot: () => recordings.comparedSlot, changed: () => sayPlace(),
     });
 
@@ -376,26 +366,13 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         return paint.style(path, line.id === OVERLAY_LINE.compare(1) ? 'compare1' : line.id.startsWith('compare') ? 'compare' : 'other');
     };
 
-    /** The headline's button says whether its point stands in a band: with none it is not pressable and says why. */
-    const headed = (): void => {
-        const button = deps.headlineButton;
-        const said = headline.said(), hint = said?.band ? button.listen : button.none;
-        button.element.hidden = !said;
-        button.element.setAttribute('aria-disabled', String(!said?.band));
-        for (const name of ['data-hint', 'aria-description']) button.element.setAttribute(name, hint);
-        // (Its words whole at the pointer too: in a narrow window the headline is cut short.)
-        button.element.setAttribute('title', `${said?.text ?? ''}\n${hint}`);
-        deps.headlineChanged?.();
-    };
+    /** The point asked for, and the picture it was largest in: of another range or other recordings it is asked for again. */
+    let askedFor: string | null = null;
     const headline = createDeltaHeadline({
-        document: deps.document, ...(deps.place ? { place: deps.place } : {}), host: deps.headlineHost, answers: deps.answers, words: deps.words,
-        deltaSlot: () => recordings.comparedSlot, changed: headed,
+        document: deps.document, ...(deps.place ? { place: deps.place } : {}), answers: deps.answers, words: deps.words,
+        deltaSlot: () => recordings.comparedSlot, changed: () => deps.headlineChanged?.(),
     });
-    /** The headline's Δ as numbers, and what it is the difference of. */
-    const largest = (): LargestDifference | null => {
-        const point = headline.said()?.point, line = headlineSpec?.lanes.flatMap(lane => lane.lines).find(item => item.id === point?.line);
-        return point && line ? { ...lineOf(line, point.used, pathFor), at: point.x, value: point.value, within: point.within } : null;
-    };
+    const pointNow = (): string | null => { const said = headline.said(); return said?.point ? JSON.stringify([said.point, said.text, recordings.compare[0], recordings.base]) : null; };
     const table = deps.tableView ? createConditionTable({ document: deps.document, ...(deps.place ? { place: deps.place } : {}), answers: deps.answers, words: deps.words, view: deps.tableView }) : null;
     /** What the table is of: the spec's sets, while a condition is compared with a base as lines over one another. */
     let tabled: { spec: FigureSpec; compare: readonly string[] } | null = null;
@@ -575,7 +552,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             deps.over?.paint();
             if (next.deltaSaid && base.length && compare.length) {
                 const named = new Set([...base, ...compare.slice(0, 1).flat()]);
-                headlineSpec = compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.spread ? { spread: next.spread } : {}), ...(next.bandOf ? { bandOf: next.bandOf } : {}), ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) });
+                const headlineSpec = compareOverlay({ others: [], base, compare: [compare[0]], delta: true, ...(next.spread ? { spread: next.spread } : {}), ...(next.bandOf ? { bandOf: next.bandOf } : {}), ...(next.signals ? { signals: true } : {}), keys: [...keys.values()].filter(entry => named.has(entry.key)) });
                 headline.show(headlineSpec, viewNow());
             } else headline.hide();
             tabled = !each && base.length && next.compare.some(item => typeof item !== 'string') ? { spec: conditionTable({ base, compare, keys: [...keys.values()] }), compare: next.compare.map(lineName) } : null;
@@ -592,6 +569,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         },
         hide() {
             deps.host.hidden = true;
+            askedFor = null;
             headline.hide();
             table?.hide();
             tabled = null;
@@ -615,17 +593,23 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             return true;
         },
         inspect: () => figure?.inspect() ?? null,
-        // (0 is no difference to head the comparison with.)
-        headline: () => { const said = headline.said(); return said?.peak?.value === 0 ? { ...said, peak: null } : said; },
+        headline: () => { const said = headline.said(); return said && { ...said, asked: askedFor !== null && askedFor === pointNow() }; },
+        readLargest() {
+            const said = headline.said(), now = pointNow();
+            if (!said?.point || !now) return;
+            askedFor = now;
+            figure?.read(OVERLAY_LINE.compare(1), said.point.x);
+            deps.headlineChanged?.();
+        },
         baseDrawn: () => (lastSpec ? baseDrawn(lastSpec) : null),
         leftOut: () => (countsNow()?.shown.excluded ?? []).flatMap(item => { const path = pathFor(item.key); return path ? [{ path, reason: item.reason }] : []; }),
         exportCsv: async () => {
             if (!figure) return { status: 'none' as const };
             // (Taken now, as the table's names are: the reply is of the lines declared when it was asked.)
-            const lines = new Map((lastSpec?.lanes ?? []).flatMap(lane => lane.lines.map(line => [line.id, line] as const))), rows = new Map(pathOfKey), difference = largest();
+            const lines = new Map((lastSpec?.lanes ?? []).flatMap(lane => lane.lines.map(line => [line.id, line] as const))), rows = new Map(pathOfKey);
             const table = await figure.exportTable();
             if (table.status !== 'rows') return table;
-            return { ...table, difference, lines: table.columns.flatMap(column => { const line = lines.get(column.line); return line ? [lineOf(line, table.used.get(column.line) ?? [], key => rows.get(key))] : []; }) };
+            return { ...table, lines: table.columns.flatMap(column => { const line = lines.get(column.line); return line ? [lineOf(line, table.used.get(column.line) ?? [], key => rows.get(key))] : []; }) };
         },
         exportPng(size, purpose = 'png', conditions = '') {
             const shown = figure?.inspect();

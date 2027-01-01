@@ -213,7 +213,7 @@ test('the calibration words and the Δ headline are the picture\'s: an uncalibra
     }));
     const headline = figure.inspect().headline;
     // Its place written to the digits its data step tells apart, as a readout writes it (frequencyText).
-    assert.equal(headline, 'Largest Δ +4.3 dB at 1.234 kHz');
+    assert.equal(headline, 'Largest Δ / 1.234 kHz / +4.3 dB');
     const [read] = page.reads();
     assert.equal(read, undefined, 'nothing read without a pointer');
     page.mouse(figure.canvas, 'mousemove', FRAME.left + 300, FRAME.top + 100, { buttons: 0 });
@@ -276,7 +276,7 @@ test('the Δ headline is in the readout\'s form: its place and value written as 
     const payload = hover.message.payload as { figureId: string; pictureId: string; requestNumber: number };
     hover.answer({ status: 'point', figureId: payload.figureId, pictureId: payload.pictureId, requestNumber: payload.requestNumber, lane: 'delta', line: 'delta', role: 'compare1', version: 'delta@v1', point: { index: peak.index, x: peak.x, xStep: peak.xStep, value: peak.value } });
     const [, at, delta] = figure.inspect().readout.split(' / ');
-    assert.equal(figure.inspect().headline, `Largest Δ ${delta} at ${at}`);
+    assert.equal(figure.inspect().headline, `Largest Δ / ${at} / ${delta}`);
     figure.dispose();
 });
 
@@ -300,15 +300,34 @@ test('目安の線 (guide lines) of a picture are drawn at their place on one ax
 test('the Δ\'s headline and axis name the slot the screen says is compared, not always slot 1 (#848)', () => {
     const page = figurePage();
     let slot: number | undefined = 2;
-    const words = { ...WORDS, deltaPair: 'Compare {n} − Base', axisDelta: 'Δ = {pair} [dB]', stageMaxDelta: 'Largest Δ ({pair}) {delta} at {at}' };
+    const words = { ...WORDS, deltaPair: 'Compare {n} − Base', axisDelta: 'Δ = {pair} [dB]', stageMaxDelta: 'Largest Δ / {at} / Base {base} / Compare {n} {compared} / Δ {delta}' };
     const figure = page.figure(undefined, { ...SCENE_SIZE, words, deltaSlot: () => slot });
     figure.show(sceneSpec(), null);
-    answer(page, picture => ({ ...picture, headlines: [{ lane: 'delta', line: 'delta', index: 3, x: 1234, xStep: 10, value: 4.26 }] }));
+    answer(page, picture => ({ ...picture, headlines: [{ lane: 'delta', line: 'delta', index: 3, x: 1234, xStep: 10, value: 4.26, sides: { compared: -42.5, base: -46.76 } }] }));
     // Slot 2 tapped (or slot 1 empty): the Δ is compare 2 − the base, and says so (trackStageModel.ts comparedPath).
-    assert.equal(figure.inspect().headline, 'Largest Δ (Compare 2 − Base) +4.3 dB at 1.234 kHz');
+    assert.equal(figure.inspect().headline, 'Largest Δ / 1.234 kHz / Base −46.8 dBFS / Compare 2 −42.5 dBFS / Δ +4.3 dB');
     assert.equal(figure.inspect().lanes.find(lane => lane.id === 'delta')?.axisNames.y, 'Δ = Compare 2 − Base [dB]');
     // No slot said: slot 1, the compared one by default.
     slot = undefined;
-    assert.equal(figure.inspect().headline, 'Largest Δ (Compare 1 − Base) +4.3 dB at 1.234 kHz');
+    assert.equal(figure.inspect().headline, 'Largest Δ / 1.234 kHz / Base −46.8 dBFS / Compare 1 −42.5 dBFS / Δ +4.3 dB');
+    figure.dispose();
+});
+
+test('a point the screen asks for is marked and read where it is; the pointer takes the readout back (#1530)', () => {
+    const page = figurePage();
+    const { figure } = drawn(page);
+    const reply = (index: number, x: number): void => {
+        const [read] = page.reads(), payload = read.message.payload as { figureId: string; pictureId: string; requestNumber: number };
+        read.answer({ status: 'point', figureId: payload.figureId, pictureId: payload.pictureId, requestNumber: payload.requestNumber, lane: 'overlay', line: 'other', version: 'other@v1', point: { index, x, value: -40, key: 'oth' } });
+    };
+    const rule = 'Rule: the largest Δ is marked where it is once it is asked for (docs/display-rules.md R7). Fix: Figure.read in src/webview/figure/figure.ts';
+    figure.read('other', 500);
+    reply(2, 500);
+    assert.deepEqual([figure.inspect().readout, figure.inspect().mark?.line], ['other / 500 Hz / −40.0 dBFS', 'other'], rule);
+    page.mouse(figure.canvas, 'mousemove', FRAME.left + 300, FRAME.top + 100, { buttons: 0 });
+    reply(3, 800);
+    assert.equal(figure.inspect().readout, 'other / 800 Hz / −40.0 dBFS', rule);
+    figure.read('no-such-line', 500);
+    assert.equal(page.reads().length, 0, 'a line not drawn is not asked for');
     figure.dispose();
 });

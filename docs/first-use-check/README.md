@@ -57,7 +57,7 @@ Copy the [template](./report-template.md), one file for each version, and fill i
 - **Find where they got stuck from the log and the pictures, not from the agents' reports alone.** An agent often does not notice that it went the wrong way. Look for: a command repeated with no change on screen, a view opened and left at once, `Escape` or undo, a long `wait`, the same place clicked at slightly different points.
 - **Leave out what only the commands cause**, such as a click that missed by a few pixels, unless the control is too small for a person too.
 - An agent that already knew WaveGaze, looked at its source or was helped does not count: run another.
-- An agent passes when it compared the two recordings and exported the result without help. An export passes when both curves agree within 0.05 dB and the largest difference is the same.
+- An agent passes when it compared the two recordings and exported the result without help. An export passes when both curves agree within 0.05 dB and the largest difference between them is the same.
 - Open an issue for each place where an agent could not go on, or where two or more hesitated, unless there is one, and link it in the report.
 
 The pictures and logs stay out of the repository. Put those an issue needs into the issue.

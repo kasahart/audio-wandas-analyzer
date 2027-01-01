@@ -144,8 +144,6 @@ def _export(
     draw = {"figureId": f"recompute-{next(_figures)}", "generation": 1, "requestNumber": 1, "spec": spec}
     picture = _ask("figure-draw", None, **draw, width=640, height=240, view=None, selection=None)
     reply = _ask("figure-export", None, spec=spec, dataId=picture["dataId"])
-    lane = next((lane for lane in picture["lanes"] if lane["id"] == "delta"), None)
-    peak = next(({**item, "within": lane["range"]["x"]} for item in picture["headlines"]), None) if lane else None
     files = _webview(
         "folder",
         language=language,
@@ -153,7 +151,6 @@ def _export(
         lines=lines,
         spec=spec,
         reply=reply,
-        peak=peak,
         region=region,
         offsets=offsets,
         root=str(root),
@@ -251,47 +248,47 @@ REGION = {"start": 0.5, "end": 2.2}
 @pytest.mark.parametrize(
     ("takes", "recipe", "over", "count"),
     [
-        pytest.param([_take("a.wav", base=True), _take("b.wav")], _steps(WELCH), {}, 4, id="whole recordings"),
+        pytest.param([_take("a.wav", base=True), _take("b.wav")], _steps(WELCH), {}, 3, id="whole recordings"),
         pytest.param(
             [_take("a.wav", base=True), _take("two.wav", channel=2), _take("two.wav", channel=1)],
             _steps(WELCH),
             {"region": {"start": 0.5, "end": 1.8}},
-            5,
+            4,
             id="a region, two channels of one file",
         ),
         pytest.param(
             [_take("own.wdf", base=True), _take("b.wav")],
             _steps(WELCH),
             {"calibrations": {"b.wav": _pascal(7.3)}, "embedded": {"own.wdf": _pascal(4.0)}, "region": REGION},
-            4,
+            3,
             id="calibrated, one by its own file",
         ),
         pytest.param(
             [_take("a.wav", base=True), _take("b.wav", offset=-0.25), _take("c.wav", offset=0.4)],
             _steps(WELCH),
             {"region": {"start": 0.1, "end": 2.0}},
-            5,
+            4,
             id="time offsets",
         ),
         pytest.param(
             [_take("a.wav", base=True), _take("b.wav", offset=-2.0)],
             _steps(WELCH),
             {"region": {"start": -1.5, "end": 0.9}},
-            4,
+            3,
             id="a region before 0",
         ),
         pytest.param(
             [*(_take(name, base=True) for name in ("a.wav", "b.wav", "c.wav")), _take("L1/d.wav")],
             _steps(WELCH),
             {"spread": "both", "region": REGION},
-            7,
+            6,
             id="a group's median and its range",
         ),
         pytest.param(
             [*(_take(name, base=True) for name in ("a.wav", "b.wav", "c.wav")), _take("L1/d.wav")],
             _steps(WELCH),
             {"spread": "band", "bandOf": "interval"},
-            7,
+            6,
             id="a group's mean and its interval",
         ),
         pytest.param(
@@ -312,7 +309,7 @@ REGION = {"start": 0.5, "end": 2.2}
                 _node("wandas.audio.welch", 3, "node-2", "node-m", n_fft=1024),
             ),
             {"region": {"start": 0.3, "end": 2.6}},
-            4,
+            3,
             id="events left out",
         ),
         pytest.param(
@@ -346,7 +343,7 @@ REGION = {"start": 0.5, "end": 2.2}
             [_take("a.wav", base=True), _take("b.wav")],
             _steps(_node("wandas.audio.rms_trend", 3, "node-2", "node-1", dB=True)),
             {"region": REGION},
-            4,
+            3,
             id="a level over time",
         ),
         pytest.param(
@@ -362,10 +359,10 @@ REGION = {"start": 0.5, "end": 2.2}
                 **_steps(_node("wandas.audio.sharpness_din", 1, "node-2", "node-1")),
             },
             {"region": {"start": 0.5, "end": 1.6}},
-            4,
+            3,
             id="a sharpness over time, its start trimmed",
         ),
-        pytest.param([_take("sensor.csv", base=True), _take("sensor.csv")], _steps(WELCH), {}, 4, id="a CSV"),
+        pytest.param([_take("sensor.csv", base=True), _take("sensor.csv")], _steps(WELCH), {}, 3, id="a CSV"),
     ],
 )
 def test_the_folder_gives_its_numbers_again(
@@ -396,7 +393,7 @@ def test_a_recording_that_is_missing_or_is_another_stops_it_by_name_before_any_n
 ) -> None:
     # Handed over without their folders, the recordings are still found.
     given = _recordings(root, tmp_path / "given", flat=True)
-    assert _said(_run(exported, given)) == _matches(4)
+    assert _said(_run(exported, given)) == _matches(3)
     shutil.copy(root / "c.wav", given / "b.wav")
     (given / "d.wav").unlink()
     ran = _run(exported, given)
@@ -432,27 +429,7 @@ def test_a_number_that_is_not_the_recordings_is_said_to_differ(tmp_path: Path, r
     ran = _run(_changed(exported, tmp_path / "cell", "figure.csv", other_cell), root)
     assert ran.returncode == 1, ran.stdout + ran.stderr
     assert "DIFFERS  compare1: 1 of 2049 values differ, at most 0.02 dB off" in ran.stdout, ran.stdout
-    assert "3 match, 1 differ, 0 not checked" in ran.stdout, ran.stdout
-
-    def other_peak(text: str) -> str:
-        said = json.loads(text)
-        said["pageDifference"]["value"] -= 0.1
-        return json.dumps(said)
-
-    ran = _run(_changed(exported, tmp_path / "peak", "wavegaze-compare.json", other_peak), root)
-    assert ran.returncode == 1 and "DIFFERS  the largest difference on the page" in ran.stdout, ran.stdout
-
-
-def test_a_difference_named_without_its_range_is_said_not_to_be_checked(
-    tmp_path: Path, root: Path, exported: Path
-) -> None:
-    def no_range(text: str) -> str:
-        said = json.loads(text)
-        said["pageDifference"]["within"] = None
-        return json.dumps(said)
-
-    ran = _run(_changed(exported, tmp_path / "range", "wavegaze-compare.json", no_range), root)
-    assert ran.returncode == 2 and "does not say the range" in ran.stdout, ran.stdout
+    assert "2 match, 1 differ, 0 not checked" in ran.stdout, ran.stdout
 
 
 def test_the_ends_the_app_skips_count(tmp_path: Path, root: Path, exported: Path) -> None:
@@ -462,7 +439,7 @@ def test_the_ends_the_app_skips_count(tmp_path: Path, root: Path, exported: Path
         return json.dumps(said)
 
     ran = _run(_changed(exported, tmp_path / "whole", "wavegaze-compare.json", whole), root)
-    assert ran.returncode == 1 and "4 differ" in ran.stdout, ran.stdout
+    assert ran.returncode == 1 and "3 differ" in ran.stdout, ran.stdout
 
 
 def test_the_folder_says_the_precision_the_app_reads_in(exported: Path) -> None:
@@ -492,7 +469,7 @@ def test_a_sound_filtered_to_rounding_matches_where_it_sounds(tmp_path: Path) ->
     recipe = _steps(low, _node("wandas.audio.welch", 3, "node-2", "node-l", n_fft=1024))
     folder = _export(tmp_path / "out", root, [_take("one.wav", base=True), _take("other.wav")], recipe)
     ran = _run(folder, root)
-    assert _said(ran) == _matches(4)
+    assert _said(ran) == _matches(3)
     assert "too quiet to tell from rounding" in ran.stdout
 
 
@@ -507,7 +484,7 @@ def test_a_channel_outside_the_pair_shown_excuses_no_value(tmp_path: Path) -> No
     pair = _node("wandas.audio.transfer_function", 2, "node-2", "node-1", n_fft=1024, hop_length=512)
     folder = _export(tmp_path / "out", root, [_take("one.wav", base=True), _take("other.wav")], _steps(pair))
     ran = _run(folder, root)
-    assert _said(ran) == _matches(4)
+    assert _said(ran) == _matches(3)
     assert "too quiet" not in ran.stdout, ran.stdout
 
 
@@ -515,4 +492,4 @@ def test_the_tables_language_does_not_matter(tmp_path: Path, root: Path) -> None
     takes = [_take("a.wav", base=True), _take("b.wav")]
     folder = _export(tmp_path / "out", root, takes, _steps(WELCH), language="ja")
     assert (folder / "図.csv").exists()
-    assert _said(_run(folder, root)) == _matches(4)
+    assert _said(_run(folder, root)) == _matches(3)
