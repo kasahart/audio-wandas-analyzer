@@ -152,7 +152,7 @@ test('opened with no role, the comparison starts with the first two tracks as ba
     await expect(page.locator('[data-action="stage-diff"]')).toBeEnabled();
 });
 
-test('a role held by a file not shown as a track keeps the comparison from setting roles: none is taken from it', async ({ page }) => {
+test('a base not shown as a track stays the base: opening the comparison sets compare 1 alone, and the base comes beside it', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const tracks = await twoTracks(page);
     // A row further down, not shown as a track, takes the base.
@@ -165,9 +165,52 @@ test('a role held by a file not shown as a track keeps the comparison from setti
     const [first] = tracks;
     await showView(page, 'compare');
     await expect(page.locator('.track-stage')).toBeVisible();
-    await expect(page.locator(`[data-stage-legend] details.role-chip[data-file-path="${first}"] summary`)).toHaveText(`${STR.roleChoose} ▾`);
     await expect(slotText(page, 0)).toHaveAttribute('data-file-path', otherPath!);
-    await expect(page.locator('[data-entry-rows] .entry-badge')).toHaveCount(1);
+    await expect(slotText(page, 1)).toHaveAttribute('data-file-path', first);
+    await expect(page.locator('[data-entry-rows] .entry-badge')).toHaveCount(2);
+    await expect.poll(async () => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths, 'Rule: the base chosen is drawn too. Fix: setTrackRole() in src/webview/runtime/entry/entryRuntime.ts').toContain(otherPath);
+});
+
+for (const [at, name] of ['first', 'second'].entries()) test(`with the ${name} recording chosen as the base, the comparison opens on the other as compare 1 and the base stays (#1511)`, async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const tracks = await twoTracks(page);
+    const key = await page.locator(`[data-entry-rows] tr.entry-row[data-file-path="${tracks[at]}"]`).first().getAttribute('data-key');
+    await setCondition(page, 'entry-base', `row:${key}`);
+    await expect(slotText(page, 0)).toHaveAttribute('data-file-path', tracks[at]);
+    await showView(page, 'compare');
+    const rule = 'Rule: the comparison opens on something compared, and a base chosen stays. Fix: firstRoles() in src/webview/runtime/compare/comparisonView.ts';
+    await expect(page.locator('.track-stage'), rule).toHaveAttribute('data-compared', '1');
+    await expect(slotText(page, 0), rule).toHaveAttribute('data-file-path', tracks[at]);
+    await expect(slotText(page, 1), rule).toHaveAttribute('data-file-path', tracks[1 - at]);
+    await expect(page.locator('[data-stage-headline]')).not.toHaveText(STR.stageChooseRoles);
+});
+
+test('with several recordings ticked as the base, the comparison opens on another compared with them, and they stay the base (#1511)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const [first, second] = await twoTracks(page);
+    const base = page.locator('[data-action="entry-base"]'), box = (name: string) => page.locator('[data-entry-bpick] label', { hasText: name }).locator('input');
+    await base.selectOption('pick');
+    for (const input of await page.locator('[data-entry-bpick] label input:checked').all()) await input.uncheck();
+    for (const name of [first.split('/').pop()!, 'L1_900rpm_run003.wav']) await box(name).check();
+    await page.locator('[data-action="entry-base-pick"]').click();
+    await expect(page.locator('[data-entry-bpick]')).toHaveCount(0);
+    const chosen = await base.inputValue();
+    await showView(page, 'compare');
+    const rule = 'Rule: the comparison opens on something compared, and a base chosen stays. Fix: firstRoles() in src/webview/runtime/compare/comparisonView.ts';
+    await expect(page.locator('.track-stage'), rule).toHaveAttribute('data-compared', '1');
+    await expect(base, rule).toHaveValue(chosen);
+    await expect(page.locator(`[data-stage-legend] details.role-chip[data-file-path^="${second}"] summary`), rule).toHaveText(`${STR.dsSlotCompare.replace('{n}', '1')} ▾`);
+});
+
+test('with a group chosen as the base, the comparison opens on a recording compared with it, and the group stays the base', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const [first] = await twoTracks(page);
+    await setCondition(page, 'entry-group', 'prefix');
+    await setCondition(page, 'entry-base', 'group:L2');
+    await showView(page, 'compare');
+    await expect(page.locator('.track-stage')).toHaveAttribute('data-compared', '1');
+    await expect(page.locator('[data-action="entry-base"]')).toHaveValue('group:L2');
+    await expect(page.locator(`[data-stage-legend] details.role-chip[data-file-path^="${first}"] summary`)).toHaveText(`${STR.dsSlotCompare.replace('{n}', '1')} ▾`);
 });
 
 test('with the rows grouped, the group\'s median is the base already: opening the comparison sets compare 1 alone', async ({ page }) => {
