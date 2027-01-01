@@ -1,9 +1,11 @@
 import * as assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { batchFolderName } from '../shared/batch/batchBundle';
 import { getStrings } from '../shared/i18n/strings';
 import { parsePanelMessage } from '../shared/protocol/panelMessages';
 import { recipeFileName } from '../shared/recipe/recipeFileName';
 import { RECIPE_PRESETS } from '../shared/recipe/recipePresets';
+import { reportFolderName } from '../webview/runtime/compare/compareReport';
 import { presetName } from '../webview/runtime/steps/stepBar';
 
 const rule = 'Rule: an export and its recipe file are named as the page names the recipe, in a name every disk takes. Fix: recipeFileName in src/shared/recipe/recipeFileName.ts';
@@ -17,8 +19,12 @@ test('a file is named as the page names the recipe, without what a disk refuses'
         [' .hidden. ', 'hidden'],
         ['...', 'recipe'],
         ['', 'recipe'],
-        ['🔊'.repeat(100), '🔊'.repeat(80)],
+        ['🔊'.repeat(100), '🔊'.repeat(45)],
+        ['音'.repeat(80) + '.recipe.json', '音'.repeat(60)],
     ]) assert.equal(recipeFileName(name), file, rule);
+    // With the longest endings an export gives it, a name is within the 255 bytes a disk allows.
+    const longest = recipeFileName('音'.repeat(200)), now = new Date(2027, 0, 1);
+    for (const name of [`${batchFolderName(longest, now)} (10).zip`, `${reportFolderName(longest, now)} (10).zip`, `${longest}.ch128.from0.recipe.json`]) assert.ok(Buffer.byteLength(name) <= 255, `${Buffer.byteLength(name)} bytes. ${rule}`);
 });
 
 test('a recipe opened from a file is not given the file\'s ending twice', () => {
