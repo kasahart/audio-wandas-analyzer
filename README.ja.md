@@ -32,7 +32,7 @@
 
 **この結果を書き出す** を押すと、1 つのフォルダができます。最初のページには、あなたや AI が書いた気づき、図、比べた録音、区間、手順、校正したかどうかが載ります。ふつうのブラウザーで開けるので、受け取る人に WaveGaze は要りません。図の線のすべての値の CSV と、スクリプトや AI が読める条件のファイルも入ります。同じ値を録音から計算し直して、合うかを表示する小さなプログラム（`recompute.py`）も入るので、受け取った人は Python と wandas だけで確かめられます。録音そのものは入りません。
 
-![書き出したフォルダの最初のページ。見出しは「fan-01.wav と fan-09.wav の比較」。その下に、未校正という注意、平均スペクトルの図、比べた録音の表、区間・手順・校正の説明が続く](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-report.ja.png)
+![書き出したフォルダの最初のページ。見出しは「fan-01.wav と fan-09.wav の比較」。その下に、未校正という注意、解析者が書いた気づき（3.5 kHz 付近に 0.25 秒おきのカチカチ）、平均スペクトルの図、比べた録音の表、区間・手順・校正の説明が続く](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-report.ja.png)
 
 ### 決めた手順を、Python で続ける
 

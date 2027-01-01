@@ -226,10 +226,12 @@ export function compareStyles(narrow: number): string {
         /* (As wide as with the ▶ that come once the largest Δ is read: nothing goes to another row, or is cut shorter, for them.) */
         .stage-conclusion-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; min-width: min(690px, 100%); font-size: 12px; }
         .stage-conclusion-acts > [hidden], .stage-conclusion-pen { display: none; }
+        /* They come on the side with room: the button pressed stays under the pointer, and a second press does not play. */
+        .stage-conclusion-acts > :is([data-stage-conclusion-listen], .stage-delta-listen) { order: -1; }
         /* A line less wide: the names take the room of the words before ▶, which the buttons say themselves. */
         @container stage-conclusion (width < 1200px) { .stage-conclusion-acts { min-width: min(505px, 100%); } .stage-conclusion-acts > [data-stage-conclusion-listen] { display: none; } }
         /* Under the words: from their left side. */
-        @container stage-conclusion (width < 841px) { .stage-conclusion-acts { flex: 1 1 100%; justify-content: flex-start; } }
+        @container stage-conclusion (width < 841px) { .stage-conclusion-acts { flex: 1 1 100%; justify-content: flex-start; } .stage-conclusion-acts > .stage-delta-listen { order: 0; } }
         /* On a narrow page the figures keep their room (design-spec.md D03): a line for each part. */
         @media (max-width: ${narrow}px) {
             .stage-conclusion { gap: 0; padding: 0 var(--page-side); }

@@ -32,7 +32,7 @@ Recorded each design, setting or day several times? Group the recordings by fold
 
 **Export this result** makes one folder. Its first page has what you, or an AI, wrote about the difference, the figure, the recordings compared, the region, the steps, and whether the levels were calibrated. It opens in any browser, so whoever receives it does not need WaveGaze. A CSV with every value of the figure's lines and a file of the conditions for a script or an AI agent are in it too, and a small program, `recompute.py`, that computes the same values again from the recordings with Python and wandas alone and says whether they match. The recordings themselves are not.
 
-![The first page of an exported folder, headed fan-09.wav compared with fan-01.wav; below it a note that the recordings are not calibrated, the figure of the average spectra, a table of the recordings compared, and the region, steps and calibration](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-report.png)
+![The first page of an exported folder, headed fan-09.wav compared with fan-01.wav; below it a note that the recordings are not calibrated, the finding an analyst wrote (ticks every 0.25 s near 3.5 kHz), the figure of the average spectra, a table of the recordings compared, and the region, steps and calibration](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-report.png)
 
 ### Carry the steps on in Python
 
