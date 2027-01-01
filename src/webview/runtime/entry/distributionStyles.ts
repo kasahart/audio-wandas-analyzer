@@ -48,7 +48,7 @@ export function distributionStyles(): string {
         .entry-leaf-link path { stroke: var(--text); stroke-width: 2; }
         .entry-leaf-link path[hidden] { display: none; }
         .entry-leaf-tray { position: relative; overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none; }
-        .entry-leaf { position: absolute; left: 50%; top: 8px; box-sizing: border-box; background: var(--bg); box-shadow: 0 0 0 1px var(--line); }
+        .entry-leaf { position: absolute; left: 50%; top: 8px; box-sizing: border-box; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
         .entry-leaf.has-role { box-shadow: 0 0 0 2px var(--role); }
         .entry-leaf.is-chosen { box-shadow: 0 0 0 2px var(--text); cursor: pointer; }
         .entry-leaf.is-chosen.has-role { box-shadow: 0 0 0 2px var(--text), 0 0 0 5px var(--role); }
