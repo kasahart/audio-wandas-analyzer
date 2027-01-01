@@ -287,6 +287,7 @@ class Comparison:
             made = Line(*line_of(frame))
             if sounds is not None:
                 levels = np.reshape(sounds.welch(n_fft=2 * (len(made.xs) - 1)).dB, (sounds.n_channels, -1))
+                levels = levels[list(_pair_of(frame)[:2])]
                 loudest = levels.max(axis=1, keepdims=True)
                 made.quiet |= (levels <= loudest - ROUNDING_DB).any(axis=0)
             if made.over_time and self.moved:
@@ -316,6 +317,15 @@ def _power_mean(rows: Any) -> Any:
         return 10 * np.log10(np.mean(10 ** (floored / 10), axis=0))
 
 
+def _pair_of(frame: Any) -> tuple[int, int, int]:
+    """Of a Frame of channel pairs, the pair shown: its two channels, and its row."""
+    pairs = [(pair.input.index, pair.output.index, row) for row, pair in enumerate(frame.pairs)]
+    crossed = [pair for pair in pairs if pair[0] != pair[1]]
+    if not crossed:
+        raise NotCheckedError("the step compares two channels, and there is one")
+    return min(crossed)
+
+
 def line_of(frame: Any) -> tuple[Any, Any, bool, bool]:
     """The places and the values of a wandas Frame that is a line, its channels combined (levels by their power, other
     values by their mean; of channel pairs the first one of two channels), whether they are in dB, and over time."""
@@ -323,11 +333,7 @@ def line_of(frame: Any) -> tuple[Any, Any, bool, bool]:
 
     pairwise = (frames.CoherenceFrame, frames.CrossSpectralFrame, frames.TransferFunctionFrame)
     if isinstance(frame, (*pairwise, frames.CrossCorrelationFrame)):
-        pairs = [(pair.input.index, pair.output.index, row) for row, pair in enumerate(frame.pairs)]
-        crossed = [pair for pair in pairs if pair[0] != pair[1]]
-        if not crossed:
-            raise NotCheckedError("the step compares two channels, and there is one")
-        row = min(crossed)[2]
+        row = _pair_of(frame)[2]
         if isinstance(frame, frames.CrossCorrelationFrame):
             return frame.lags, np.reshape(frame.coefficients, (-1, frame.n_lags))[row], False, False
         if isinstance(frame, frames.CoherenceFrame):
@@ -473,6 +479,8 @@ def check_line(comparison: Comparison, said: dict[str, Any], header: list[str], 
     if count != len(computed.xs) or not np.allclose(places[:count], computed.xs, rtol=1e-6, atol=1e-6):
         print(f"DIFFERS  {header[first + 1]}: other points ({count} in the table, {len(computed.xs)} computed)")
         return False
+    if computed.quiet.all():
+        raise NotCheckedError(f"{header[first + 1]} is too quiet to tell from rounding")
     told = [(first + 1, computed.values)]
     if computed.ends:
         told += [(first + 2, computed.ends[0]), (first + 3, computed.ends[1])]

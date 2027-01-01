@@ -484,6 +484,21 @@ def test_a_sound_filtered_to_rounding_matches_where_it_sounds(tmp_path: Path) ->
     assert "too quiet to tell from rounding" in ran.stdout
 
 
+def test_a_channel_outside_the_pair_shown_excuses_no_value(tmp_path: Path) -> None:
+    root = tmp_path / "three"
+    root.mkdir()
+    t = np.arange(2 * RATE) / RATE
+    for seed, name in enumerate(("one", "other")):
+        noise = 0.1 * np.random.default_rng(seed).standard_normal((len(t), 2))
+        tone = 0.1 * np.sin(2 * np.pi * 375 * t)
+        sf.write(root / f"{name}.wav", np.column_stack([noise, tone]), RATE, subtype="DOUBLE")
+    pair = _node("wandas.audio.transfer_function", 2, "node-2", "node-1", n_fft=1024, hop_length=512)
+    folder = _export(tmp_path / "out", root, [_take("one.wav", base=True), _take("other.wav")], _steps(pair))
+    ran = _run(folder, root)
+    assert _said(ran) == _matches(4)
+    assert "too quiet" not in ran.stdout, ran.stdout
+
+
 def test_the_tables_language_does_not_matter(tmp_path: Path, root: Path) -> None:
     takes = [_take("a.wav", base=True), _take("b.wav")]
     folder = _export(tmp_path / "out", root, takes, _steps(WELCH), language="ja")
