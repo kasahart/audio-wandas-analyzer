@@ -10,6 +10,9 @@ export interface WorkerOnlyResults {
     unload: Record<never, never>;
     clear: Record<never, never>;
     'export-plan': Record<never, never>;
+    /** A region written to a picked file (staticWavFile.ts), a part at a time; `export-end` gives one up. */
+    'export-part': ExportPart;
+    'export-end': Record<never, never>;
     /** The recording strip (#874): a take's newest samples in, the snapshot's kept answers (their keys) out. */
     live: RecordLiveResult;
     'live-end': Record<never, never>;
@@ -17,6 +20,18 @@ export interface WorkerOnlyResults {
     'summary-kind': { kind: string };
     summarize: { rows: SummaryRow[] };
     trend: SummaryTrendResult;
+}
+/** The next part of a region's WAV. */
+export interface ExportPart {
+    /** Where in the WAV each run of `bytes` belongs, one run after another. */
+    writes: Array<{ position: number; length: number }>;
+    bytes: Uint8Array<ArrayBuffer>;
+    /** How much of the region is made (0..1), and whether that is all of it. */
+    share: number;
+    ended: boolean;
+    sampleRate: number;
+    startSeconds: number;
+    durationSeconds: number;
 }
 /** Python's answers for one channel of a recording (summary_index.Summary; the page only keeps them), or why it has none. */
 export interface SummaryRow { summary: Record<string, unknown> | null; reason: string }
@@ -30,12 +45,23 @@ const isEmptyReply = (value: unknown): value is Record<never, never> => isJsonOb
 
 export const isSummaryRow = (value: unknown): value is SummaryRow => isJsonObject(value) && typeof value['reason'] === 'string' && (value['summary'] === null || isJsonObject(value['summary']));
 
+const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
+function isExportPart(value: unknown): value is ExportPart {
+    if (!isJsonObject(value) || !(value['bytes'] instanceof Uint8Array) || !Array.isArray(value['writes']) || typeof value['ended'] !== 'boolean') return false;
+    const writes: unknown[] = value['writes'];
+    return ['share', 'sampleRate', 'startSeconds', 'durationSeconds'].every(key => Number.isFinite(value[key]))
+        && writes.every((one): one is ExportPart['writes'][number] => isJsonObject(one) && isCount(one['position']) && isCount(one['length']))
+        && writes.reduce<number>((sum, one) => sum + Number((one as { length: number }).length), 0) === value['bytes'].length;
+}
+
 const WORKER_ONLY_VALIDATORS: { [K in keyof WorkerOnlyResults]: (value: unknown) => value is WorkerOnlyResults[K] } = {
     load: (value): value is { filePath: string } => isJsonObject(value) && typeof value['filePath'] === 'string' && value['filePath'] !== ''
         && Object.keys(value).every(key => key === 'filePath' || value[key] === undefined),
     unload: isEmptyReply,
     clear: isEmptyReply,
     'export-plan': isEmptyReply,
+    'export-part': isExportPart,
+    'export-end': isEmptyReply,
     live: (value): value is RecordLiveResult => schemaViolation('RecordLiveResult', value) === null,
     'live-end': isEmptyReply,
     'summary-kind': (value): value is { kind: string } => isJsonObject(value) && typeof value['kind'] === 'string',

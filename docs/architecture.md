@@ -59,6 +59,9 @@ Web host（`staticHost.ts`）は port 実装と組み立てを持ち、Worker �
   入口のヘッダの読み取り、比較の走査、WAV 書き出しがこれを通る（`panelController.ts`）。
 - `exportWavRegions` は区間計画・順序・衝突しない名前を共有する。sink は書込み先と
   失敗方針を提供する。native は個別失敗後も継続し、Web は予算検証後に失敗で中断する。
+  Web でファイルを選べるブラウザー（Chrome、Edge）では、`staticWavFile.ts` が選ばれたファイルへ少しずつ書く。WAV の
+  バイト列は Python の `services/wav_pieces.py` が作り（一度に作ったものと同じ）、ページは 1 つ書き終えてから次を頼む。
+  失敗や中止は `WavExportPlan.abandon` で書きかけを捨てる。native も同じ `region_pieces` で一時ファイルに書く。
 - spectrogram 設定は `SpectrogramSettingsStore.get/update` を通す。
   workspaceState と localStorage、校正の realpath と永続化、保存ダイアログと Blob/ZIP は adapter に残す。
 - Python の `command_dispatch.py` は検証と service 呼出しだけを持つ。

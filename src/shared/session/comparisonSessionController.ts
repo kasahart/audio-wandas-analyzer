@@ -85,6 +85,8 @@ export interface WavExportPlan {
     sink: WavExportSink;
     /** Runs after every region settled, e.g. to summarize or download an archive. */
     complete?(): Promise<void> | void;
+    /** Runs when the export failed or is no longer wanted, in place of `complete` (or after it failed). */
+    abandon?(): Promise<void>;
 }
 
 export interface ReportArtifactFile { name: string; content: string; type: string }
@@ -587,8 +589,13 @@ export class ComparisonSessionController {
     private async exportWav(message: ExportWavLoopMessage, scope: SessionScope): Promise<void> {
         const plan = await this.ports.wavExport(message, scope);
         if (!plan) return;
-        await exportWavRegions(message, plan.sources, plan.sink);
-        if (scope.isCurrent()) { const pending = plan.complete?.(); if (thenable(pending)) await pending; }
+        let completed = false;
+        try {
+            await exportWavRegions(message, plan.sources, plan.sink);
+            if (!scope.isCurrent()) return;
+            const pending = plan.complete?.(); if (thenable(pending)) await pending;
+            completed = true;
+        } finally { if (!completed) await plan.abandon?.(); }
     }
 
     private async saveRecipe({ type: _type, ...analysis }: SaveRecipeMessage): Promise<void> {

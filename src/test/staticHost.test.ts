@@ -742,6 +742,39 @@ test('a dropped folder is walked through its entries and listed beside dropped f
     assert.deepEqual(app.received.filter(message => message.type === 'analysis-update').at(-1)!.selectedFilePaths, ['/sources/loose.wav']);
 });
 
+test('a WAV export goes to the file picked, and one that fails leaves none (#1476)', async () => {
+    const download = harness();
+    assert.match(download.browser.__APP_STRINGS__.btnExportWavTitle, /Up to 32 MiB in this browser/, 'Rule: a browser that cannot write to a file says its limit where the export is offered. Fix: staticHost.ts strings');
+    const app = harness();
+    await app.load();
+    const done: string[] = [];
+    (app.browser as unknown as Record<string, unknown>).showSaveFilePicker = async () => ({
+        name: 'picked.wav', getFile: async () => ({ size: 0 }), remove: async () => { done.push('remove'); },
+        createWritable: async () => ({ write: async () => { done.push('write'); }, truncate: async () => undefined, close: async () => { done.push('close'); }, abort: async () => { done.push('abort'); } }),
+    });
+    const worker = app.workers[0], parts = () => worker.commands.filter(command => command.cmd === 'export-part');
+    const part = { writes: [{ position: 0, length: 3 }], bytes: new Uint8Array(3), sampleRate: 8000, startSeconds: 0.1, durationSeconds: 0.2 };
+    const exporting = async (): Promise<void> => {
+        app.host.postMessage({ type: 'export-wav-loop', filePaths: [app.sourcePath], startNorm: 0.2, endNorm: 0.5 });
+        await flush();
+        worker.reply(parts().at(-1)!, { ...part, share: 0.5, ended: false });
+        await flush(); await flush();
+    };
+    await exporting();
+    worker.reply(parts().at(-1)!, { ...part, share: 1, ended: true });
+    await flush(); await flush();
+    assert.deepEqual(done, ['write', 'write', 'close']);
+    assert.equal(app.status, app.browser.__APP_STRINGS__.browserExported);
+    assert.ok(!worker.commands.some(command => command.cmd === 'export-plan' || command.cmd === 'export-wav-loop'), 'nothing is made whole');
+    done.length = 0;
+    await exporting();
+    worker.reply(parts().at(-1)!, {}, 'the file changed');
+    await flush(); await flush();
+    assert.deepEqual(done, ['write', 'abort', 'remove'], 'Rule: a failed export leaves no file. Fix: comparisonSessionController.ts exportWav, staticWavFile.ts abandon');
+    assert.match(app.status, /the file changed/);
+    assert.equal(worker.commands.at(-1)!.cmd, 'export-end');
+});
+
 test('Open Folder walks the File System Access picker and ignores a cancelled pick', async () => {
     const app = harness();
     const openFolder = { onclick: () => app.host.postMessage({ type: 'select-target', targetKind: 'directory' }) };

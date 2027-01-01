@@ -13,6 +13,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Changed**
 
+- Browser version: **a WAV export of any length** in Chrome and Edge on a computer. The region is written to a file you pick, a part at a time, with its progress, and the page stays usable; an export that fails or is cleared leaves no finished-looking file. Other browsers download up to 64 MiB as before, and the button says so. In VS Code an export no longer holds the whole region in memory (#1476).
 - Browser version: **recordings of hours open.** A WAV, AIFF or FLAC may be up to 2 GiB instead of 80 MiB (about 3 hours of 16-bit 48 kHz stereo, before about 7 minutes), and the files compared have no limit in total. A file is read where it is and no longer copied into the page's memory first. Whether a step fits in the memory is told before it is computed: a filter over a whole recording takes about 20 minutes of stereo, and a region of a recording of any length. A CSV may be up to 48 MiB. Memory no longer needed is given back when the page is still for a moment (#1470, #1473).
 - **Long recordings take far less memory**, in VS Code and in the browser version: a long WAV, AIFF or FLAC stays in its file, only an outline of its waveform is kept, and what is zoomed into, read or played is read from the file, with the same values. CSV, MP3 and OGG are kept in memory whole, as before (#1472).
 - **Trend** says about how long an update has left, from the recordings read so far (#1475).
