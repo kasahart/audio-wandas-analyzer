@@ -13,7 +13,7 @@ import type { HostInboundMessage } from '../common/hostMessaging';
 import type { FindingNoteMessage, FindingVerdictMessage } from '../../../shared/findings/findingsMessages';
 import { createFindingsPanel, type FindingsPanel } from './findingsPanel';
 import { onSameTerms } from './sameTerms';
-import { reportRecipe } from '../compare/compareReport';
+import { reportRecipe } from '../../../shared/recipe/regionRecipe';
 import { baseName } from '../../../shared/analysis/entryMetadata';
 
 export interface PageFindingsDeps {

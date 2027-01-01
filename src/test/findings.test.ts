@@ -9,7 +9,8 @@ import { createVerdictWriter, openFindings, type FindingNoteMessage, type Findin
 import { getStrings } from '../shared/i18n/strings';
 import { parsePanelMessage } from '../shared/protocol/panelMessages';
 import { isHostInboundMessage } from '../webview/runtime/common/hostMessaging';
-import { authorWords, valueWords } from '../webview/runtime/findings/findingsPanel';
+import { authorWords } from '../shared/findings/findingWords';
+import { valueWords } from '../webview/runtime/findings/findingsPanel';
 import { createKeptFindings } from '../webview/runtime/web/keptFindings';
 import { markOnLane } from '../webview/screens/markedPlace';
 

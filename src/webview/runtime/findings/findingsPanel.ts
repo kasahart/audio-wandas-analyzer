@@ -6,10 +6,11 @@
  * quoted, and no finding is said to be right. A person writes one of the comparison on screen here too (#1531): what
  * differs is theirs to say, or a program's, and never the page's own.
  */
-import { AUTHOR_MOST, readFindings, TEXT_MOST, withVerdicts, type Author, type Finding, type FindingNote, type FindingsFault, type FindingVerdict, type Verdict, FINDINGS_NAME, VERDICTS } from '../../../shared/findings/findings';
+import { AUTHOR_MOST, readFindings, TEXT_MOST, withVerdicts, type Finding, type FindingNote, type FindingsFault, type FindingVerdict, type Verdict, FINDINGS_NAME, VERDICTS } from '../../../shared/findings/findings';
 import type { FindingNoteMessage, FindingsMessage, FindingVerdictMessage, FindingVerdictResultMessage } from '../../../shared/findings/findingsMessages';
 import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 import { signedText } from '../../../shared/utils/numberText';
+import { authorWords, type ComparedFinding } from '../../../shared/findings/findingWords';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import type { HeadlinePeak } from '../../figure/index';
 import type { MarkedPlace } from '../../screens/pictureFrame';
@@ -48,9 +49,6 @@ export interface FindingsPanelDeps {
     author: { last(): string; keep(name: string): void };
 }
 
-/** A finding of the comparison on screen, for what is written out of it. */
-export interface ComparedFinding { text: string; author: Author | null; writtenAt: string | null; verdict: Verdict | null; reason: string; /** The recording it is about. */ recording: string; /** That recording or the base is another than when it was written. */ changed: boolean }
-
 export interface FindingsPanel {
     /** The strip, for the top of the results. */
     strip: HTMLElement;
@@ -67,13 +65,6 @@ export interface FindingsPanel {
     /** The findings about these recordings against this base, those rejected last. */
     about(this: void, base: string, recordings: readonly string[]): ComparedFinding[];
     marked: { place(): MarkedPlace | null; said(peak: HeadlinePeak | null | undefined): void };
-}
-
-/** Who wrote a finding, in words; empty where nothing is said of it. */
-export function authorWords(strings: Pick<UiStrings, 'findingByPerson' | 'findingByProgram' | 'findingBy' | 'findingNoName'>, author: Author | null): string {
-    if (!author) return '';
-    const words = author.kind === 'person' ? strings.findingByPerson : author.kind === 'program' ? strings.findingByProgram : strings.findingBy;
-    return fillTemplate(words, { name: author.name || strings.findingNoName });
 }
 
 /** The finding's difference beside the page's own, in words; whether the two are the same only where both are of the same steps (`alike`), as other settings alone make other numbers. */

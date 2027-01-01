@@ -9,7 +9,8 @@ import { recipeNodes, recipeSteps, withDefaults } from '../shared/recipe/recipeS
 
 import { getStrings } from '../shared/i18n/strings';
 import { excludedList, SKIPPED_ENDS_S } from '../shared/recipe/eventExclusion';
-import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipe, reportRecipes, type ReportFile, type ReportInput } from '../webview/runtime/compare/compareReport';
+import { reportCsv, reportDefinitions, reportFiles, reportFolderName, reportRecipes, type ReportFile, type ReportInput } from '../webview/runtime/compare/compareReport';
+import { reportRecipe } from '../shared/recipe/regionRecipe';
 import { COMPARE_MANIFEST_NAME, linesRead, localIsoTime, type ManifestInput } from '../webview/runtime/compare/compareManifest';
 import { reportCalibrated } from '../webview/runtime/compare/reportPage';
 import type { ReportRow } from '../webview/runtime/common/reportRow';

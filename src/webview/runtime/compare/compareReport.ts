@@ -7,9 +7,9 @@
  */
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { SKIPPED_ENDS_S } from '../../../shared/recipe/eventExclusion';
-import { SETTLING_S, settles, settlesBeforeSlice, withSettledStart } from '../../../shared/recipe/settledStart';
+import { SETTLING_S, settles } from '../../../shared/recipe/settledStart';
 import type { RecipeDocument } from '../../../shared/recipe/recipeSelection';
-import { recipeNodes, recipeSteps, withDefaults, withParam, TIME_SLICE } from '../../../shared/recipe/recipeSteps';
+import { recipeNodes, recipeSteps } from '../../../shared/recipe/recipeSteps';
 import { withBaseInput, withChannel } from '../../../shared/recipe/channelSelection';
 import type { EntryRegion } from '../../../shared/analysis/entryScan';
 import { baseName } from '../../../shared/analysis/entryMetadata';
@@ -19,6 +19,7 @@ import { calibrationsByFile, regionCells, type BaseDefinition, type ReportRow } 
 import { compareManifest, COMPARE_MANIFEST_NAME, CSV_SOURCE_NAME, RECOMPUTE_NAME, wandasVersionOf, type ManifestFiles, type ManifestInput } from './compareManifest';
 import { CSV_SOURCE_PY, RECOMPUTE_PY } from '../../../shared/batch/runRecipeScript';
 import { scriptExtras } from '../../../shared/batch/batchBundle';
+import { reportRecipe } from '../../../shared/recipe/regionRecipe';
 import type { LineOf } from '../../charts/compareOverlay';
 import { reportPageHtml, type ReportNote, type ReportPageStrings, type ReportResult } from './reportPage';
 
@@ -93,24 +94,6 @@ export function baseDefinitionText(definition: BaseDefinition, strings: Pick<UiS
 export function reportFolderName(recipeName: string, now: Date): string {
     const pad = (value: number): string => String(value).padStart(2, '0');
     return `${recipeName}_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-}
-
-/**
- * The chain with the region compared as its time slice and every default written out, so wandas replays it as asked.
- * `placed`: a recording has a time offset, and the region is of the tracks' timeline. One Recipe is for every recording,
- * so it holds none of theirs: its slice is of source time, which a Frame given its own offset is cut by at its own part.
- * The start of a sharpness is trimmed as on screen; after one, the region is of source time too.
- * `later`: how much later (s) than the region its slice is (`laterBy`).
- */
-export function reportRecipe(recipe: RecipeDocument, region: EntryRegion | null, placed = false, later = 0): RecipeDocument {
-    const full = withSettledStart(withDefaults(recipe));
-    const slice = recipeSteps(full).find(step => step.operation === TIME_SLICE);
-    if (!slice || !region) return full;
-    const cut = withParam(withParam(full, slice.id, { name: 'start', kind: 'float' }, region.start + later), slice.id, { name: 'end', kind: 'float' }, region.end + later);
-    if (!placed && !settlesBeforeSlice(recipe)) return cut;
-    const sourced = withParam(cut, slice.id, { name: 'reference', kind: 'str' }, 'source');
-    // (A slice of source times is version 2's.)
-    return { ...sourced, nodes: recipeNodes(sourced).map(node => (node.id === slice.id ? { ...node, version: 2 } : node)) };
 }
 
 /**

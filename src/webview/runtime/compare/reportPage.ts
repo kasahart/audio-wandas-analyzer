@@ -104,10 +104,11 @@ function fileWords(name: string, { files, runSuffix, offsets, excluded }: Report
     return name.startsWith(strings.reportCsv) ? strings.reportPageCsv : strings.reportPageTable;
 }
 
-/** The minute it was written, in the machine's own time, the same in every language. */
+const two = (value: number): string => String(value).padStart(2, '0');
+/** The day and the minute it was written, in the machine's own time, the same in every language. */
+export const dayText = (at: Date): string => `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
 function minuteText(at: Date): string {
-    const two = (value: number): string => String(value).padStart(2, '0');
-    return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}:${two(at.getMinutes())}`;
+    return `${dayText(at)} ${two(at.getHours())}:${two(at.getMinutes())}`;
 }
 
 export function reportPageHtml(input: ReportPageInput, strings: ReportPageStrings): string {

@@ -11,11 +11,11 @@ import type { ComparisonState } from '../../state/comparison';
 import type { ReportRows } from '../common/reportRow';
 import type { StepBarStrings } from '../steps/stepBarModel';
 import { stepChipLabel } from '../steps/stepLabels';
-import { authorWords, type ComparedFinding } from '../findings/findingsPanel';
+import { authorWords, type ComparedFinding } from '../../../shared/findings/findingWords';
 import { slotFiles } from '../common/entrySlots';
 import { baseName } from '../../../shared/analysis/entryMetadata';
 import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
-import type { ReportNote } from './reportPage';
+import { dayText, type ReportNote } from './reportPage';
 import { reportFiles, reportFolderName, reportRecipes, type ReportFile, type ReportInput, type ReportStrings } from './compareReport';
 import type { TrackStageDeps } from './trackStageMode';
 
@@ -71,7 +71,7 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
         return deps.findings(base, compared).map(finding => ({
             text: finding.text,
             by: [
-                ...(compared.length > 1 ? [baseName(finding.recording)] : []), authorWords(strings, finding.author), finding.writtenAt?.slice(0, 10) ?? '',
+                ...(compared.length > 1 ? [baseName(finding.recording)] : []), authorWords(strings, finding.author), finding.writtenAt ? dayText(new Date(finding.writtenAt)) : '',
                 finding.verdict ? fillTemplate(strings.reportPageVerdict, { verdict: verdicts[finding.verdict] }) : '', finding.reason, finding.changed ? strings.findingChanged : '',
             ].filter(Boolean),
         }));
