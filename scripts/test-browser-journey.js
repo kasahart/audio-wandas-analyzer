@@ -269,7 +269,11 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 files = unzip(fs.readFileSync(await download.path()));
                 // The files are named in the page's language (strings.ts reportFigure, reportDefinitions, reportCsv).
                 for (const name of [`${S.reportFigure}.png`, `${S.reportFigure}.csv`, `${S.reportDefinitions}.json`, `${S.reportCsv}.csv`]) assert.ok(files.has(name), `the report holds ${name} (it holds ${[...files.keys()].join(', ')})`);
-                assert.ok([...files.keys()].some(name => name.endsWith('.recipe.json')), 'the report holds the chain as a .recipe.json');
+                // Named as the page names the chain: the recipe it started from, with a step added.
+                const called = S.stepPresetEdited.replace('{name}', S.presetSpectrumName);
+                assert.equal(await page.locator('.step-preset').textContent(), S.stepPresetButton.replace('{name}', called));
+                assert.ok(files.has(`${called}.recipe.json`), `the report holds the chain as ${called}.recipe.json, in recipeFileName.ts (it holds ${[...files.keys()].join(', ')})`);
+                assert.ok(download.suggestedFilename().startsWith(called), download.suggestedFilename());
             });
 
         await step('check what was exported', 'opened the exported files',

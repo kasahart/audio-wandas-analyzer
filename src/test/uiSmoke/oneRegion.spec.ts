@@ -294,7 +294,7 @@ test('Compare\'s recipe menu saves the steps on the bar, and the file opened aga
     const files = async () => (await posted(page)).filter(message => message.type === 'save-file') as unknown as Array<{ name: string; text: string }>;
     await expect.poll(async () => (await files()).length).toBe(1);
     const [file] = await files();
-    expect(file.name).toBe(`${STR.stepRecipeName}.recipe.json`);
+    expect(file.name).toBe(`${STR.presetOctaveName}.recipe.json`);
     // Another chain, then the file: the saved steps are back, on the same region.
     await bar(page).locator('[data-action="step-preset-open"]').click();
     await bar(page).locator('[data-preset="spectrogram"]').click();
@@ -309,8 +309,9 @@ test('Compare\'s recipe menu saves the steps on the bar, and the file opened aga
     await expect.poll(async () => (await files()).length).toBe(2);
     const [, second] = await files();
     expect(second.text).not.toContain('a_weighting');
+    expect(second.name, 'Rule: a saved Recipe is named as the button names the chain. Fix: recipeName in stepBar.ts').toBe(`${STR.stepPresetEdited.replace('{name}', STR.presetOctaveName)}.recipe.json`);
     await expect(page.locator('body'), 'Rule: a step left out of a saved Recipe is said (#1150). Fix: saveRecipe in comparisonReport.ts')
-        .toContainText(STR.stepsSavedWithout.replace('{name}', file.name).replace('{steps}', STR.stepAWeighting));
+        .toContainText(STR.stepsSavedWithout.replace('{name}', second.name).replace('{steps}', STR.stepAWeighting));
     await regionIs(page, 0.5, 1);
 });
 

@@ -15,8 +15,10 @@ import { reportFiles, reportFolderName, reportRecipes, type ReportFile, type Rep
 import type { TrackStageDeps } from './trackStageMode';
 
 export interface ComparisonReportDeps {
-    strings: ReportStrings & { reportSaved: string; stepRecipeName: string; stepsSaved: string; stepsSavedWithout: string; stepsSavedOneWay: string; stepsSavedEvents: string } & StepBarStrings;
+    strings: ReportStrings & { reportSaved: string; stepsSaved: string; stepsSavedWithout: string; stepsSavedOneWay: string; stepsSavedEvents: string } & StepBarStrings;
     comparison: Pick<ComparisonState, 'slots'>;
+    /** What the files call a chain: the recipe button's name of it, as a file can have it. */
+    recipeName(recipe: RecipeDocument | null): string;
     /** The table's words of the recordings, and its Recipe. */
     entry: ReportRows & {
         /** A condition's recordings, by their rows' keys. */
@@ -48,7 +50,7 @@ export function createComparisonReport(deps: ComparisonReportDeps): Pick<TrackSt
         const conditions = new Map(slots.flatMap(key => (key && isCondition(key) ? [[key, { name: deps.entry.reportRow(key).label, members: deps.entry.members(key).map(member => member.key) }] as const] : [])));
         const rows = slots.flatMap(key => (!key ? [] : isCondition(key) ? conditions.get(key)?.members ?? [] : [key])).map(path => ({ path, row: deps.entry.reportRow(path, shown.groupBase, shown.compared) }));
         return {
-            slots, conditions, region, recipe: runs ?? deps.runRecipe() ?? data.recipe ?? null, recipeName: strings.stepRecipeName, now: new Date(),
+            slots, conditions, region, recipe: runs ?? deps.runRecipe() ?? data.recipe ?? null, recipeName: deps.recipeName(data.recipe ?? null), now: new Date(),
             columns: [...deps.entry.conditionColumns()], row: (path: string) => rows.find(item => item.path === path)?.row ?? deps.entry.reportRow(path, shown.groupBase, shown.compared), selection: deps.entry.selection(),
             slotReference: activeSlotReferenced(data.recipe), stage: shown.stage, excluded: excludedList(data.recipe).filter(item => shown.eventsOut.has(eventsKey(item.trigger, item.path, item.channel, item.part))),
             offsets: deps.offsets(slots, shown.groupBase),

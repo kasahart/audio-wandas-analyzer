@@ -8,6 +8,11 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 - **Whoever receives an exported comparison can compute its values again without WaveGaze** (#1488). The folder holds a small program, `recompute.py`, and its first page says in two lines how to run it with Python and wandas. It first makes sure the recordings are the ones compared (by their content) and stops with the file's name when one is missing or changed; then it computes each line of the figure and the difference named on the page again, and says for each whether it matches (levels within 0.01 dB). Calibration, time offsets, the region and events left out are taken from `wavegaze-compare.json`. It says so where it cannot check a value: a line over time of recordings with time offsets, and figures without a table of values (waveforms, spectrograms).
 
+**Fixed**
+
+- An exported comparison, an exported batch and a saved recipe are **named after the recipe as the page calls it** (`Average spectrum`, or `Average spectrum (edited)` after a change), no longer `Standard` (#1513).
+- Browser version: a folder opened in a browser without a folder dialog of its own (Firefox, Safari) is listed, and read by **Trend**, in the order of its names, not the disk's.
+
 ## 0.7.1
 
 **New**
