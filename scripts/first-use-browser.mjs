@@ -36,7 +36,9 @@ if (!url || !folderArg) {
     process.exit(2);
 }
 const folder = path.resolve(folderArg), log = `${folder}.log.jsonl`;
-if (!path.relative(path.join(CHECK, '../..'), folder).startsWith('..')) {
+// (On Windows the way to another drive is a whole path; `..name` is a name inside.)
+const fromRoot = path.relative(path.join(CHECK, '../..'), folder);
+if (!path.isAbsolute(fromRoot) && fromRoot.split(path.sep)[0] !== '..') {
     console.error(`${folder} is inside the repository, where the agent could read the answers: name a folder outside it.`);
     process.exit(2);
 }
