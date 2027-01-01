@@ -4,11 +4,11 @@
 
 **Where do two recordings differ, and by how much? Hear it in your browser, and hand over the answer with its evidence.**
 
-For anyone who compares recordings and has to explain the difference to someone else. Open a folder of sound or vibration recordings and see them all as pictures. Pick the one that catches your eye and compare it with your base: their spectra and spectrograms are laid over each other. One press reads the point where they differ most, with both levels and the difference in dB, and plays you just that band of each. Then export the figure, the values and the conditions together.
+For anyone who compares recordings and has to explain the difference to someone else. Open a folder of sound or vibration recordings and see them all as pictures. Pick the one that catches your eye and compare it with your base: WaveGaze names the frequency where they differ most, gives the difference in dB, and plays you just that band of each. Then export the figure, the values and the conditions together.
 
 **[▶ Try it in your browser](https://kasahart.github.io/audio-wandas-analyzer/)** with the built-in samples. Free, nothing to install, and your audio never leaves your device. For long recordings and folders that keep growing there is the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=audio-wandas-analyzer.audio-wandas-analyzer).
 
-![The Inspection sample's twelve fans as spectrogram tiles on one color scale, with fan-09's ticks and fan-04's whine in sight; a press on fan-09's tile plays it and takes it into the comparison with the base, fan-01; Compare, in the row of buttons at the top, says above the figures what is compared with what; a press on Read the largest Δ marks 3.5 kHz and gives both levels and the difference, 25.8 dB; the two spectrograms, laid over each other, keep the color of the band near 3.5 kHz where they differ](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
+![The Inspection sample's twelve fans as spectrogram tiles on one color scale, with fan-09's ticks and fan-04's whine in sight; a press on fan-09's tile plays it and takes it into the comparison with the base, fan-01; Compare, in the row of buttons at the top, says above the figures that the largest difference is 25.8 dB at 3.5 kHz; the two spectrograms, laid over each other, keep the color of the band near 3.5 kHz where they differ](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-hero.gif)
 
 *Twelve synthetic fan sounds, from pictures to a number: 25.8 dB at 3.5 kHz. The recordings are not calibrated, so a different recording gain would be part of that difference.*
 
@@ -30,9 +30,9 @@ Recorded each design, setting or day several times? Group the recordings by fold
 
 ### Hand over the difference with its evidence
 
-**Export this result** makes one folder. Its first page has the figure, the recordings compared, the region, the steps, and whether the levels were calibrated. It opens in any browser, so whoever receives it does not need WaveGaze. A CSV with every value of the figure's lines and a file of the conditions for a script or an AI agent are in it too, and a small program, `recompute.py`, that computes the same values again from the recordings with Python and wandas alone and says whether they match. The recordings themselves are not.
+**Export this result** makes one folder. Its first page has the largest difference, the figure, the recordings compared, the region, the steps, and whether the levels were calibrated. It opens in any browser, so whoever receives it does not need WaveGaze. A CSV with every value of the figure's lines and a file of the conditions for a script or an AI agent are in it too, and a small program, `recompute.py`, that computes the same values again from the recordings with Python and wandas alone and says whether they match. The recordings themselves are not.
 
-![The first page of an exported folder, headed fan-09.wav compared with fan-01.wav; below it a note that the recordings are not calibrated, the figure of the average spectra, a table of the recordings compared, and the region, steps and calibration](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-report.png)
+![The first page of an exported folder, headed Largest Δ at 3.5 kHz: fan-09.wav is 25.8 dB higher than fan-01.wav; below it a note that the recordings are not calibrated, the figure of the average spectra, a table of the recordings compared, and the region, steps and calibration](https://raw.githubusercontent.com/kasahart/audio-wandas-analyzer/main/media/readme-report.png)
 
 ### Carry the steps on in Python
 

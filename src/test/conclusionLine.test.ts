@@ -62,7 +62,7 @@ test('the line\'s words stay while a picture is on its way, and the ▶ through 
     const line = new JSDOM(conclusionLineHtml(en, '')).window.document.querySelector<HTMLElement>('.stage-conclusion')!;
     const view = createConclusionLine(line, en), part = (name: string): HTMLElement => line.querySelector<HTMLElement>(name)!;
     const read = part('[data-action="stage-delta-read"]'), plays = ['[data-stage-conclusion-listen]', '[data-action="stage-delta-listen"]', '[data-action="stage-delta-listen-base"]'].map(part);
-    const note = (): string => part('.stage-conclusion-note').textContent!.trim(), known = { waiting: false, point: {} as object | null, text: 'Largest Δ', peak: { calibrated: false } as { calibrated: boolean } | null, asked: false, bandText: '2.5 kHz–3.5 kHz' };
+    const note = (): string => part('.stage-conclusion-note').textContent.trim(), known = { waiting: false, point: {} as object | null, text: 'Largest Δ', peak: { calibrated: false } as { calibrated: boolean } | null, asked: false, bandText: '2.5 kHz–3.5 kHz' };
     const rule = 'Rule: the figures under the first line do not jump, and it names no place of its own accord (docs/design-spec.md D03, docs/display-rules.md R7). Fix: paint in src/webview/runtime/compare/conclusionLine.ts';
     view.of(of);
     view.paint({ ...known, waiting: true, peak: null, point: null, text: '' }, null);
