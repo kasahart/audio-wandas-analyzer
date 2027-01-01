@@ -143,6 +143,8 @@ A long WAV, RF64, W64, AIFF or FLAC (samples over 32 MiB in memory: about 90 sec
 
 Use a desktop browser for the full set of mouse controls. Exported notebooks refer to the audio by file name, so place copies of the audio beside the notebook.
 
+The browser version is published together with Pyodide and Python packages: [their licenses and sources](https://kasahart.github.io/audio-wandas-analyzer/runtime/licenses/).
+
 ## Links
 
 *WaveGaze Audio Analyzer was formerly published as Audio Wandas Analyzer: the same extension under a name that says what it is for.*

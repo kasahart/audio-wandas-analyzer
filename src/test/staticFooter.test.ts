@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
-import { createStaticFooter } from '../webview/runtime/web/staticFooter';
+import { createStaticFooter, LICENSES_PAGE } from '../webview/runtime/web/staticFooter';
 
 const strings = getStrings('en');
 
@@ -60,12 +60,12 @@ test('About closes on Escape, giving focus back to its toggle, and on a press ou
     const about = document.querySelector<HTMLDetailsElement>('[data-browser-about]')!;
     const toggle = about.querySelector<HTMLElement>('summary')!;
     assert.equal(toggle.textContent, strings.browserAbout);
-    assert.equal(about.querySelectorAll('li').length, 7);
-    // The last item links to the guide on what to record for one's own data, in a new tab.
-    const guide = about.querySelector<HTMLAnchorElement>('li:last-child a')!;
-    assert.equal(guide.textContent, strings.ownDataGuide);
-    assert.equal(guide.href, strings.ownDataGuideUrl);
-    assert.equal(guide.target, '_blank');
+    assert.equal(about.querySelectorAll('li').length, 8);
+    // The last items link, in a new tab, to the guide on what to record for one's own data and to the licenses.
+    assert.deepEqual(Array.from(about.querySelectorAll('a'), link => [link.textContent, link.getAttribute('href'), link.target]), [
+        [strings.ownDataGuide, strings.ownDataGuideUrl, '_blank'],
+        [strings.browserAboutLicenses, LICENSES_PAGE, '_blank'],
+    ]);
     about.open = true;
     dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
     assert.equal(about.open, false);

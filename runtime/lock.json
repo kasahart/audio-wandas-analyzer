@@ -5,6 +5,7 @@
   "wandasVersion": "0.19.0",
   "upstreamHarness": "https://github.com/kasahart/wandas/blob/v0.19.0/scripts/run_pyodide_tests.mjs",
   "upstreamCommit": "66b1566bfaf53cc711e5ddc0efdcd896e1ffd914",
+  "pyodideRecipes": "https://github.com/pyodide/pyodide-recipes/tree/314-20260629",
   "nativePackages": [
     "attrs",
     "certifi",
@@ -357,55 +358,426 @@
   "notices": [
     {
       "path": "PYODIDE-LICENSE",
+      "component": "pyodide",
+      "name": "Pyodide",
+      "version": "314.0.3",
+      "license": "MPL-2.0",
+      "source": "https://github.com/pyodide/pyodide/tree/314.0.3",
       "url": "https://raw.githubusercontent.com/pyodide/pyodide/314.0.3/LICENSE",
       "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
     },
     {
       "path": "CPYTHON-LICENSE",
-      "url": "https://raw.githubusercontent.com/python/cpython/v3.14.0/LICENSE",
+      "component": "pyodide",
+      "name": "Python",
+      "version": "3.14.2",
+      "license": "PSF-2.0",
+      "source": "https://www.python.org/ftp/python/3.14.2/Python-3.14.2.tgz",
+      "url": "https://raw.githubusercontent.com/python/cpython/v3.14.2/LICENSE",
       "sha256": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231"
     },
     {
+      "path": "CPYTHON-INCORPORATED",
+      "component": "pyodide",
+      "name": "Software inside Python (Expat, libmpdec and others)",
+      "version": "3.14.2",
+      "license": "Various",
+      "source": "https://www.python.org/ftp/python/3.14.2/Python-3.14.2.tgz",
+      "url": "https://raw.githubusercontent.com/python/cpython/v3.14.2/Doc/license.rst",
+      "sha256": "c695d550b135e53e38807e76496d1db17d22c40e461d1f3f354c86188d3305dd"
+    },
+    {
+      "path": "HACL-LICENSE",
+      "component": "pyodide",
+      "name": "HACL*",
+      "version": "3.14.2 (in Python)",
+      "license": "MIT",
+      "source": "https://www.python.org/ftp/python/3.14.2/Python-3.14.2.tgz",
+      "url": "https://raw.githubusercontent.com/python/cpython/v3.14.2/Modules/_hacl/Hacl_Hash_MD5.h",
+      "sha256": "a34534ef36bc8428ac1169ca5f4f1c17a0817507ebae388e3dd825d1a331f28d"
+    },
+    {
       "path": "EMSCRIPTEN-LICENSE",
+      "component": "pyodide",
+      "name": "Emscripten",
+      "version": "5.0.3",
+      "license": "MIT OR NCSA",
+      "source": "https://github.com/emscripten-core/emscripten/tree/5.0.3",
       "url": "https://raw.githubusercontent.com/emscripten-core/emscripten/5.0.3/LICENSE",
       "sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86"
     },
     {
+      "path": "MUSL-COPYRIGHT",
+      "component": "pyodide",
+      "name": "musl",
+      "version": "5.0.3 (in Emscripten)",
+      "license": "MIT",
+      "source": "https://github.com/emscripten-core/emscripten/tree/5.0.3/system/lib/libc/musl",
+      "url": "https://raw.githubusercontent.com/emscripten-core/emscripten/5.0.3/system/lib/libc/musl/COPYRIGHT",
+      "sha256": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af"
+    },
+    {
+      "path": "HIWIRE-LICENSE",
+      "component": "pyodide",
+      "name": "hiwire",
+      "version": "6a1e672",
+      "license": "MPL-2.0",
+      "source": "https://github.com/pyodide/hiwire/tree/6a1e67280a15d929ebeceee54a6358c9c8d5f697",
+      "url": "https://raw.githubusercontent.com/pyodide/hiwire/6a1e67280a15d929ebeceee54a6358c9c8d5f697/LICENSE",
+      "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
+    },
+    {
+      "path": "LIBFFI-LICENSE",
+      "component": "pyodide",
+      "name": "libffi",
+      "version": "f08493d",
+      "license": "MIT",
+      "source": "https://github.com/libffi/libffi/tree/f08493d249d2067c8b3207ba46693dd858f95db3",
+      "url": "https://raw.githubusercontent.com/libffi/libffi/f08493d249d2067c8b3207ba46693dd858f95db3/LICENSE",
+      "sha256": "2c9c2acb9743e6b007b91350475308aee44691d96aa20eacef8e199988c8c388"
+    },
+    {
+      "path": "ZLIB-LICENSE",
+      "component": "pyodide",
+      "name": "zlib",
+      "version": "1.3.1",
+      "license": "Zlib",
+      "source": "https://github.com/madler/zlib/archive/refs/tags/v1.3.1.tar.gz",
+      "url": "https://raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE",
+      "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+    },
+    {
+      "path": "BZIP2-LICENSE",
+      "component": "pyodide",
+      "name": "bzip2",
+      "version": "1.0.6",
+      "license": "bzip2-1.0.6",
+      "source": "https://github.com/emscripten-ports/bzip2/archive/1.0.6.zip",
+      "url": "https://raw.githubusercontent.com/emscripten-ports/bzip2/1.0.6/LICENSE",
+      "sha256": "4919cfb14a73cd64fcef67b107613970cf1659a09aa675dba31314f373bc7204"
+    },
+    {
+      "path": "XZ-COPYING",
+      "component": "pyodide",
+      "name": "liblzma (XZ Utils)",
+      "version": "5.2.2",
+      "license": "Public domain",
+      "source": "https://github.com/xz-mirror/xz/releases/download/v5.2.2/xz-5.2.2.tar.gz",
+      "url": "https://raw.githubusercontent.com/tukaani-project/xz/v5.2.2/COPYING",
+      "sha256": "c4f8e14fafe458d84808a4cd8b69f94673ebe2bf8fc992291629a69ac12218f8"
+    },
+    {
+      "path": "ZSTD-LICENSE",
+      "component": "pyodide",
+      "name": "Zstandard",
+      "version": "1.5.7",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/python/cpython-source-deps/archive/refs/tags/zstd-1.5.7.tar.gz",
+      "url": "https://raw.githubusercontent.com/facebook/zstd/v1.5.7/LICENSE",
+      "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+    },
+    {
+      "path": "SQLITE-LICENSE",
+      "component": "pyodide",
+      "name": "SQLite",
+      "version": "3.39.0",
+      "license": "Public domain",
+      "source": "https://www.sqlite.org/2022/sqlite-autoconf-3390000.tar.gz",
+      "url": "https://raw.githubusercontent.com/sqlite/sqlite/version-3.39.0/LICENSE.md",
+      "sha256": "9c6479123f32a1ed50d9a0af203dfe8972e65035b0cdeef436b5f8d0924517fe"
+    },
+    {
       "path": "LIBSNDFILE-COPYING",
+      "component": "soundfile",
+      "name": "libsndfile",
+      "version": "1.2.0",
+      "license": "LGPL-2.1-or-later",
+      "source": "https://github.com/libsndfile/libsndfile/releases/download/1.2.0/libsndfile-1.2.0.tar.xz",
       "url": "https://raw.githubusercontent.com/libsndfile/libsndfile/1.2.0/COPYING",
       "sha256": "ad01ea5cd2755f6048383c8d54c88459cd6fcb17757c5c8892f8c5ea060f6140"
     },
     {
-      "path": "FLAC-COPYING.Xiph",
-      "url": "https://raw.githubusercontent.com/xiph/flac/1.4.2/COPYING.Xiph",
-      "sha256": "6e58d3036f05e2a0d58af854c12a505ddbe75011d71a598a2170987f3b15408d"
-    },
-    {
-      "path": "OPUS-COPYING",
-      "url": "https://raw.githubusercontent.com/xiph/opus/v1.3.1/COPYING",
-      "sha256": "8338ce8d922bb4416ce3dd1e5680173332435e3f0755007ac7801ccd674fe682"
-    },
-    {
-      "path": "OGG-COPYING",
-      "url": "https://raw.githubusercontent.com/xiph/ogg/v1.3.5/COPYING",
-      "sha256": "d2ab5758336489da61c12cc5bb757da5339c4ae9001f9bb0562b4370249af814"
-    },
-    {
-      "path": "VORBIS-COPYING",
-      "url": "https://raw.githubusercontent.com/xiph/vorbis/v1.3.7/COPYING",
-      "sha256": "ec1815db59fcd302846df949d7424876cb2e2dc5ed1606c5fb0b36787b1cf43a"
+      "path": "MPG123-COPYING",
+      "component": "soundfile",
+      "name": "mpg123",
+      "version": "1.26.2",
+      "license": "LGPL-2.1-only",
+      "source": "https://www.mpg123.de/download/mpg123-1.26.2.tar.bz2",
+      "url": "https://www.mpg123.de/download/mpg123-1.26.2.tar.bz2",
+      "archiveMember": "mpg123-1.26.2/COPYING",
+      "sha256": "f40e0dd86b27b52e429b693a87b3ca63ae0a98a4d142e77207aa6bdf1db7a295"
     },
     {
       "path": "LAME-COPYING",
+      "component": "soundfile",
+      "name": "LAME",
+      "version": "3.100",
+      "license": "LGPL-2.0-or-later",
+      "source": "https://download.videolan.org/pub/contrib/lame/lame-3.100.tar.gz",
       "url": "https://download.videolan.org/pub/contrib/lame/lame-3.100.tar.gz",
       "archiveMember": "lame-3.100/COPYING",
       "sha256": "bfe4a52dc4645385f356a8e83cc54216a293e3b6f1cb4f79f5fc0277abf937fd"
     },
     {
-      "path": "MPG123-COPYING",
-      "url": "https://www.mpg123.de/download/mpg123-1.26.2.tar.bz2",
-      "archiveMember": "mpg123-1.26.2/COPYING",
-      "sha256": "f40e0dd86b27b52e429b693a87b3ca63ae0a98a4d142e77207aa6bdf1db7a295"
+      "path": "FLAC-COPYING.Xiph",
+      "component": "soundfile",
+      "name": "FLAC",
+      "version": "1.4.2",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/xiph/flac/releases/download/1.4.2/flac-1.4.2.tar.xz",
+      "url": "https://raw.githubusercontent.com/xiph/flac/1.4.2/COPYING.Xiph",
+      "sha256": "6e58d3036f05e2a0d58af854c12a505ddbe75011d71a598a2170987f3b15408d"
+    },
+    {
+      "path": "OGG-COPYING",
+      "component": "soundfile",
+      "name": "Ogg",
+      "version": "1.3.5",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/xiph/ogg/releases/download/v1.3.5/libogg-1.3.5.zip",
+      "url": "https://raw.githubusercontent.com/xiph/ogg/v1.3.5/COPYING",
+      "sha256": "d2ab5758336489da61c12cc5bb757da5339c4ae9001f9bb0562b4370249af814"
+    },
+    {
+      "path": "VORBIS-COPYING",
+      "component": "soundfile",
+      "name": "Vorbis",
+      "version": "1.3.7",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/xiph/vorbis/releases/download/v1.3.7/libvorbis-1.3.7.zip",
+      "url": "https://raw.githubusercontent.com/xiph/vorbis/v1.3.7/COPYING",
+      "sha256": "ec1815db59fcd302846df949d7424876cb2e2dc5ed1606c5fb0b36787b1cf43a"
+    },
+    {
+      "path": "OPUS-COPYING",
+      "component": "soundfile",
+      "name": "Opus",
+      "version": "1.3.1",
+      "license": "BSD-3-Clause",
+      "source": "https://downloads.xiph.org/releases/opus/opus-1.3.1.tar.gz",
+      "url": "https://raw.githubusercontent.com/xiph/opus/v1.3.1/COPYING",
+      "sha256": "8338ce8d922bb4416ce3dd1e5680173332435e3f0755007ac7801ccd674fe682"
+    },
+    {
+      "path": "SCIPY-BUNDLED",
+      "component": "scipy",
+      "name": "Software inside SciPy",
+      "version": "1.18.0",
+      "license": "Various",
+      "source": "https://files.pythonhosted.org/packages/source/s/scipy/scipy-1.18.0.tar.gz",
+      "url": "https://raw.githubusercontent.com/scipy/scipy/v1.18.0/LICENSES_bundled.txt",
+      "sha256": "45b1a2cf4eb57277812fcbca2b6af7d84e98c942a5e4dcc360610f49de16c63f"
+    },
+    {
+      "path": "OPENBLAS-LICENSE",
+      "component": "scipy",
+      "name": "OpenBLAS",
+      "version": "0.3.28",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.28/OpenBLAS-0.3.28.tar.gz",
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/LICENSE",
+      "sha256": "190b5a9c8d9723fe958ad33916bd7346d96fab3c5ea90832bb02d854f620fcff"
+    },
+    {
+      "path": "LAPACK-LICENSE",
+      "component": "scipy",
+      "name": "LAPACK",
+      "version": "0.3.28 (in OpenBLAS)",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/OpenMathLib/OpenBLAS/releases/download/v0.3.28/OpenBLAS-0.3.28.tar.gz",
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/lapack-netlib/LICENSE",
+      "sha256": "978539245c405775bf347b1256c36df4daf8b69a64b099e94b1d53742201621e"
+    },
+    {
+      "path": "F2C-NOTICE",
+      "component": "scipy",
+      "name": "libf2c",
+      "version": "CLAPACK 3.2.1",
+      "license": "SMLNJ",
+      "source": "https://www.netlib.org/clapack/clapack.tgz",
+      "url": "http://archive.ubuntu.com/ubuntu/pool/universe/libf/libf2c2/libf2c2_20090411.orig.tar.gz",
+      "archiveMember": "libf2c2-20090411.orig/Notice",
+      "sha256": "44561c447e91203ddc747beeca5cc2794d95ee982c17c578670e4f0408bc3904"
+    },
+    {
+      "path": "FREETYPE-FTL.TXT",
+      "component": "matplotlib",
+      "name": "FreeType",
+      "version": "2.13.3",
+      "license": "FTL",
+      "source": "https://github.com/freetype/freetype/archive/VER-2-13-3.zip",
+      "url": "https://raw.githubusercontent.com/freetype/freetype/VER-2-13-3/docs/FTL.TXT",
+      "sha256": "08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1"
+    },
+    {
+      "path": "QHULL-COPYING.txt",
+      "component": "matplotlib",
+      "name": "Qhull",
+      "version": "2020.2",
+      "license": "Qhull",
+      "source": "https://github.com/qhull/qhull/archive/refs/tags/2020.2.tar.gz",
+      "url": "https://raw.githubusercontent.com/qhull/qhull/2020.2/COPYING.txt",
+      "sha256": "106d55c931fd6a84822e5345d900273d059f1c27310d02567ccb313c5d18c55d"
+    },
+    {
+      "path": "AGG-COPYING",
+      "component": "matplotlib",
+      "name": "Anti-Grain Geometry",
+      "version": "2.4",
+      "license": "AGG 2.4 license",
+      "source": "https://files.pythonhosted.org/packages/source/m/matplotlib/matplotlib-3.10.8.tar.gz",
+      "url": "https://raw.githubusercontent.com/matplotlib/matplotlib/v3.10.8/extern/agg24-svn/src/copying",
+      "sha256": "8142eedcb45844b6d082766cb02caef344ae444b806607d50d0f2bb8b5e8719c"
+    },
+    {
+      "path": "BAKOMA-LICENSE",
+      "component": "matplotlib",
+      "name": "BaKoMa fonts",
+      "version": "3.10.8 (in Matplotlib)",
+      "license": "BaKoMa Fonts Licence",
+      "source": "https://files.pythonhosted.org/packages/source/m/matplotlib/matplotlib-3.10.8.tar.gz",
+      "url": "https://raw.githubusercontent.com/matplotlib/matplotlib/v3.10.8/LICENSE/LICENSE_BAKOMA",
+      "sha256": "93adb2b53c02b7ce06b26bff41358c21248f42fed287b633ec4c31038377cdbb"
+    },
+    {
+      "path": "COLORBREWER-LICENSE",
+      "component": "matplotlib",
+      "name": "ColorBrewer",
+      "version": "3.10.8 (in Matplotlib)",
+      "license": "Apache-style",
+      "source": "https://files.pythonhosted.org/packages/source/m/matplotlib/matplotlib-3.10.8.tar.gz",
+      "url": "https://raw.githubusercontent.com/matplotlib/matplotlib/v3.10.8/LICENSE/LICENSE_COLORBREWER",
+      "sha256": "01173653fe745ce2124ec156d78b460582d2a719d2d9212804267e95fd2c97e7"
+    },
+    {
+      "path": "SOLARIZED-LICENSE",
+      "component": "matplotlib",
+      "name": "Solarized",
+      "version": "3.10.8 (in Matplotlib)",
+      "license": "MIT",
+      "source": "https://files.pythonhosted.org/packages/source/m/matplotlib/matplotlib-3.10.8.tar.gz",
+      "url": "https://raw.githubusercontent.com/matplotlib/matplotlib/v3.10.8/LICENSE/LICENSE_SOLARIZED",
+      "sha256": "12d5327fbc4df845a86883de99ed5fdf4198445d56dbacdf5fad8f0efdc97513"
+    },
+    {
+      "path": "YORICK-LICENSE",
+      "component": "matplotlib",
+      "name": "Yorick colormaps",
+      "version": "3.10.8 (in Matplotlib)",
+      "license": "BSD-style",
+      "source": "https://files.pythonhosted.org/packages/source/m/matplotlib/matplotlib-3.10.8.tar.gz",
+      "url": "https://raw.githubusercontent.com/matplotlib/matplotlib/v3.10.8/LICENSE/LICENSE_YORICK",
+      "sha256": "cab753d38c093651e8deb5abb684e3ed68020e0e418034f94d79e890dc7ae84d"
+    },
+    {
+      "path": "LIBJPEG-README",
+      "component": "pillow",
+      "name": "libjpeg (this software is based in part on the work of the Independent JPEG Group)",
+      "version": "9f",
+      "license": "IJG",
+      "source": "https://storage.googleapis.com/webassembly/emscripten-ports/jpegsrc.v9f.tar.gz",
+      "url": "https://raw.githubusercontent.com/libjpeg-turbo/ijg/jpeg-9f/README",
+      "sha256": "7c25493a9f64fed34d01445467341bda77bc1cdbeccbe33558659ef173fb9ff2"
+    },
+    {
+      "path": "LIBPNG-LICENSE",
+      "component": "pillow",
+      "name": "libpng",
+      "version": "1.6.55",
+      "license": "libpng-2.0",
+      "source": "https://storage.googleapis.com/webassembly/emscripten-ports/libpng-1.6.55.tar.gz",
+      "url": "https://raw.githubusercontent.com/pnggroup/libpng/v1.6.55/LICENSE",
+      "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526"
+    },
+    {
+      "path": "LIBTIFF-COPYRIGHT",
+      "component": "pillow",
+      "name": "LibTIFF",
+      "version": "4.4.0",
+      "license": "libtiff",
+      "source": "https://gitlab.com/libtiff/libtiff/-/tree/v4.4.0",
+      "url": "https://gitlab.com/libtiff/libtiff/-/raw/v4.4.0/COPYRIGHT",
+      "sha256": "fbd6fed7938541d2c809c0826225fc85e551fdbfa8732b10f0c87e0847acafd7"
+    },
+    {
+      "path": "LIBWEBP-COPYING",
+      "component": "pillow",
+      "name": "libwebp",
+      "version": "1.2.2",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/webmproject/libwebp/archive/refs/tags/v1.2.2.tar.gz",
+      "url": "https://raw.githubusercontent.com/webmproject/libwebp/v1.2.2/COPYING",
+      "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+    },
+    {
+      "path": "PILLOW-FREETYPE-FTL.TXT",
+      "component": "pillow",
+      "name": "FreeType",
+      "version": "2.13.3",
+      "license": "FTL",
+      "source": "https://github.com/freetype/freetype/archive/VER-2-13-3.zip",
+      "url": "https://raw.githubusercontent.com/freetype/freetype/VER-2-13-3/docs/FTL.TXT",
+      "sha256": "08c135755dd589039470f1fdbb400daaabaaa50d0b366d19cebff4d22986baa1"
+    },
+    {
+      "path": "LIBYAML-LICENSE",
+      "component": "pyyaml",
+      "name": "LibYAML",
+      "version": "0.2.1",
+      "license": "MIT",
+      "source": "https://github.com/yaml/libyaml/archive/0.2.1.zip",
+      "url": "https://raw.githubusercontent.com/yaml/libyaml/0.2.1/LICENSE",
+      "sha256": "bfcb6a7dfbfd30e0ccc8bb34ab712bd1568586ad8c5b078ccae443b04e79749e"
+    },
+    {
+      "path": "KLIB-LICENSE",
+      "component": "pandas",
+      "name": "klib",
+      "version": "3.0.2 (in pandas)",
+      "license": "MIT",
+      "source": "https://files.pythonhosted.org/packages/source/p/pandas/pandas-3.0.2.tar.gz",
+      "url": "https://raw.githubusercontent.com/pandas-dev/pandas/v3.0.2/LICENSES/KLIB_LICENSE",
+      "sha256": "7463172c3a23321c1838896eba437f70a6de80ac5a840b2960966c8c5444abf1"
+    },
+    {
+      "path": "ULTRAJSON-LICENSE",
+      "component": "pandas",
+      "name": "UltraJSON",
+      "version": "3.0.2 (in pandas)",
+      "license": "BSD-3-Clause",
+      "source": "https://files.pythonhosted.org/packages/source/p/pandas/pandas-3.0.2.tar.gz",
+      "url": "https://raw.githubusercontent.com/pandas-dev/pandas/v3.0.2/LICENSES/ULTRAJSON_LICENSE",
+      "sha256": "2bfbb5bb8ec66d136ec62d836ddc0c0019d44ef4d9389f1f6cab1c1109d774a2"
+    },
+    {
+      "path": "PANDAS-MUSL-LICENSE",
+      "component": "pandas",
+      "name": "musl",
+      "version": "3.0.2 (in pandas)",
+      "license": "MIT",
+      "source": "https://files.pythonhosted.org/packages/source/p/pandas/pandas-3.0.2.tar.gz",
+      "url": "https://raw.githubusercontent.com/pandas-dev/pandas/v3.0.2/LICENSES/MUSL_LICENSE",
+      "sha256": "50a343c1ce9e27cd6c58023f13b91d2cd679861fe7fb6bbbbfbec3dcafc3583f"
+    },
+    {
+      "path": "HAVEN-LICENSE",
+      "component": "pandas",
+      "name": "haven",
+      "version": "3.0.2 (in pandas)",
+      "license": "MIT",
+      "source": "https://files.pythonhosted.org/packages/source/p/pandas/pandas-3.0.2.tar.gz",
+      "url": "https://raw.githubusercontent.com/pandas-dev/pandas/v3.0.2/LICENSES/HAVEN_LICENSE",
+      "sha256": "48216b40b3d1b19452923dd6fd74655bf5c0df9d76b51eb0efade7e0b88bfbcc"
+    },
+    {
+      "path": "SAS7BDAT-LICENSE",
+      "component": "pandas",
+      "name": "sas7bdat",
+      "version": "3.0.2 (in pandas)",
+      "license": "MIT",
+      "source": "https://files.pythonhosted.org/packages/source/p/pandas/pandas-3.0.2.tar.gz",
+      "url": "https://raw.githubusercontent.com/pandas-dev/pandas/v3.0.2/LICENSES/SAS7BDAT_LICENSE",
+      "sha256": "458d5fd4175825440ad32d6bf6af45d1a19d4adb316b557d869c6560b6692e00"
     }
   ]
 }

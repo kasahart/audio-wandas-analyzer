@@ -99,7 +99,7 @@ npm run build:browser
 python3 -m http.server 8080 --directory browser-dist
 ```
 
-Open `http://localhost:8080` over HTTP. Runtime preparation downloads hash-locked assets and upstream notices; the build writes relative URLs into `browser-dist/`.
+Open `http://localhost:8080` over HTTP. Runtime preparation downloads hash-locked assets and upstream notices, and writes the licenses page from `runtime/lock.json`. A wheel's own license texts are found by themselves; a library compiled into a wheel or into Pyodide needs its entry in `notices` there, with its text in `runtime/licenses/`; the build writes relative URLs into `browser-dist/`.
 
 Run `AWA_VERIFY_BROWSER=1 npm run verify` after preparation to include browser asset integrity and native/Worker numerical parity checks. Use `npm run test:ui` for Chromium UI tests and `npm run verify:e2e` for VS Code extension-host tests.
 
