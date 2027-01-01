@@ -200,7 +200,8 @@ export function withKeptNotes(own: string | null, kept: readonly KeptNote[]): st
     for (const { id, item, at } of kept) {
         const index = read.items.findIndex(each => isObject(each) && each['id'] === id), there = index < 0 ? undefined : read.items[index] as Json;
         if (there && Date.parse(String(there['writtenAt'])) > Date.parse(at)) continue;
-        if (item && there) read.items[index] = { ...there, ...item };
+        // (Whole: an author taken off stays off, and a verdict of the file's was on the words before.)
+        if (item && there) read.items[index] = item;
         else if (item) read.items.push(item);
         else if (there) read.items.splice(index, 1);
     }

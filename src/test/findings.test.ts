@@ -157,13 +157,18 @@ test('the browser: findings written are kept by the folder, with or without a fi
     kept.opened(new File([fileOf([own])], FINDINGS_NAME), folder);
     await write({ type: 'finding-verdict', requestId: '2', rootPath: folder, folder, given: given() });
     assert.deepEqual(await now(), [['a', one.text, 'accepted'], ['n', 'the whine is gone', null]]);
-    await put({ id: 'a', text: 'higher at 3.4 kHz', was: one.text });
+    await put({ id: 'a', text: 'higher at 3.4 kHz', was: one.text, author: '' });
+    assert.deepEqual(itemsIn((await openFindings(kept.ports, folder)).file).map(item => [item['author'], item['authorKind']])[0], [undefined, 'person'], 'an author taken off stays off when the folder is read again');
     await put({ text: null, was: 'the whine is gone' });
     assert.deepEqual(await now(), [['a', 'higher at 3.4 kHz', null]]);
     await put({ id: 'a', text: null, was: 'higher at 3.4 kHz' });
     assert.deepEqual(await now(), [], 'one of the file\'s own stays away');
     kept.opened(new File([fileOf([{ ...own, text: 'again', writtenAt: '2100-01-01T00:00:00Z' }])], FINDINGS_NAME), folder);
     assert.deepEqual(await now(), [['a', 'again', null]], 'the file\'s later word stands');
+    // A verdict the file itself has is of its words: not of those written over them.
+    kept.opened(new File([fileOf([{ ...own, verdict: 'rejected', judgedAt: DAY }])], FINDINGS_NAME), '/sources/judged');
+    await write({ type: 'finding-note', requestId: '3', rootPath: '/sources/judged', folder: '/sources/judged', note: noteOf({ id: 'a', text: 'higher at 3.3 kHz', was: one.text }) });
+    assert.deepEqual(itemsIn((await openFindings(kept.ports, '/sources/judged')).file).map(item => [item['text'], item['verdict'] ?? null]), [['higher at 3.3 kHz', null]]);
 });
 
 test('only whole messages cross', () => {

@@ -120,11 +120,11 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
         save: (name, json) => deps.saving.save({ name, json }, strings.findingsSaved),
         say: text => deps.status(text, 'failed'),
         nameOf: baseName,
-        stepsNow() {
+        stepsNow(pair) {
             // (A Recipe says no time offset: with one the region would be another part of a recording.)
-            const recipe = deps.steps.current(), files = slotFiles(deps.comparison.slots()).flatMap(filePath => filePath ?? []);
+            const recipe = deps.steps.current(), files = [pair.base, pair.recording];
             if (!recipe || files.some(filePath => deps.tracks.offsets().get(filePath))) return null;
-            const channel = files.length > 1 ? deps.entryScreen().trackRole(files[1])?.ch : null, whole = reportRecipe(recipe, deps.comparison.region());
+            const channel = deps.entryScreen().trackRole(pair.recording)?.ch, whole = reportRecipe(recipe, deps.comparison.region());
             return channel ? withChannel(whole, channel) : whole;
         },
         author: { last: () => deps.settings.author() ?? '', keep: name => deps.settings.keep({ findingAuthor: name }) },

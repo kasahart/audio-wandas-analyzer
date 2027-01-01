@@ -43,8 +43,8 @@ export interface FindingsPanelDeps {
     say(text: string): void;
     /** A recording's name as the page calls it. */
     nameOf(filePath: string): string;
-    /** The steps, the region and the channel the comparison on screen is of, as a Recipe that opens it again; null: none that one can say. */
-    stepsNow(): Finding['recipe'];
+    /** The steps, the region and the channel these two are compared with on screen, as a Recipe that opens it again; null: none that one can say. */
+    stepsNow(files: { base: string; recording: string }): Finding['recipe'];
     /** The name last written under a finding, kept with the page's settings. */
     author: { last(): string; keep(name: string): void };
 }
@@ -95,6 +95,8 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
     let writing: { files: { base: string; recording: string }; of: Finding | null; request?: string } | null = null;
     /** A finding being taken away, by its request; and the one whose button asks once more. */
     let removing = '', surely = '';
+    /** The findings written, changed or taken away on their way to the host, by request: each answer is taken in, its form closed or not. */
+    const sent = new Set<string>();
 
     const button = document.createElement('button');
     button.type = 'button';
@@ -277,27 +279,31 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         paint();
         words.focus();
     }
-    function done(id: string | null): void {
-        writing = null;
+    function settled(): void {
         surely = '';
-        if (id !== null) { shown = true; at = Math.max(0, findings.findIndex(finding => finding.id === id)); }
         if (!findings.length) shown = false;
         paint();
         deps.markedChanged();
+    }
+    function done(id: string | null): void {
+        writing = null;
+        if (id !== null) { shown = true; at = Math.max(0, findings.findIndex(finding => finding.id === id)); }
+        settled();
         if (id !== null) document.querySelector<HTMLElement>('[data-action="finding-write"]')?.focus();
     }
     /** What is written goes to the folder's file or the browser's keeping by way of the host, or stays on the page. */
     function put(files: { base: string; recording: string }, of: Finding | null, said: string | null, author: string): string | null {
         const own = onPage.find(item => item === of), id = of?.id ?? `note-${Date.now().toString(36)}-${(asked += 1).toString(36)}`;
         if (own || (!of && !keeps(files))) {
-            const finding = { ...(of ?? { id, recording: files.recording, base: files.base, band: null, differenceDb: null, recipe: deps.stepsNow(), recordingContent: null, baseContent: null }), text: said ?? '', verdict: null, reason: '', author: { name: author, kind: 'person' as const }, writtenAt: new Date().toISOString(), files };
+            const finding = { ...(of ?? { id, recording: files.recording, base: files.base, band: null, differenceDb: null, recipe: deps.stepsNow(files), recordingContent: null, baseContent: null }), text: said ?? '', verdict: null, reason: '', author: { name: author, kind: 'person' as const }, writtenAt: new Date().toISOString(), files };
             onPage = said === null ? onPage.filter(item => item !== own) : own ? onPage.map(item => (item === own ? finding : item)) : [...onPage, finding];
             numbersAgain();
             return null;
         }
         const requestId = `finding-note-${asked += 1}`;
         const note: FindingNote = of ? { id, text: said, was: of.text, author, recording: of.recording, base: of.base, recipe: null, recordingContent: null, baseContent: null }
-            : { id, text: said, was: null, author, recording: nameOf(files.recording) ?? '', base: nameOf(files.base) ?? '', recipe: deps.stepsNow(), recordingContent: deps.contentOf(files.recording) ?? null, baseContent: deps.contentOf(files.base) ?? null };
+            : { id, text: said, was: null, author, recording: nameOf(files.recording) ?? '', base: nameOf(files.base) ?? '', recipe: deps.stepsNow(files), recordingContent: deps.contentOf(files.recording) ?? null, baseContent: deps.contentOf(files.base) ?? null };
+        sent.add(requestId);
         deps.post({ type: 'finding-note', requestId, rootPath, folder, note });
         return requestId;
     }
@@ -313,8 +319,8 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
     /** The host's answer to a finding written, changed or taken away; whether it was one. */
     function noteAnswered(answer: FindingVerdictResultMessage): boolean {
         const mine = writing?.request === answer.requestId;
-        if (!mine && removing !== answer.requestId) return false;
-        if (!mine) removing = '';
+        if (!sent.delete(answer.requestId)) return false;
+        if (removing === answer.requestId) removing = '';
         if ('error' in answer) {
             // (What was typed stays in the form.)
             if (writing && mine) delete writing.request;
@@ -324,7 +330,8 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         }
         const before = new Set(findings.map(item => item.id)), of = mine ? writing?.of?.id : undefined;
         take(answer.file);
-        done(mine ? of ?? findings.find(item => !before.has(item.id))?.id ?? null : null);
+        // (Its form was closed, or another is open by now: that one stays as it is.)
+        if (mine) done(of ?? findings.find(item => !before.has(item.id))?.id ?? null); else settled();
         return true;
     }
     // (The page's own keys are not for what is typed here.)
@@ -341,6 +348,7 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
             rootPath = root;
             findings = []; inFile = []; onPage = []; ready = false; writing = null; removing = ''; surely = ''; fault = null; file = ''; written = ''; at = 0; shown = false; listed = false; rejectedToo = false; here = undefined;
             given.clear();
+            sent.clear();
             reason.dataset.typed = 'false';
             delete reason.dataset.of;
             paint();

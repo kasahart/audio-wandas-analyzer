@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { withChannel } from '../../shared/recipe/channelSelection';
+import { channelOfRecipe, withChannel } from '../../shared/recipe/channelSelection';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { withNote, type FindingNote } from '../../shared/findings/findings';
 import { expect, test, type Page } from './canvasAudit';
@@ -157,7 +157,7 @@ test('a finding whose steps pick the second channel is compared on that channel'
         test.skip(!written.out, `no Python backend: ${written.error}`);
         // The first channels are the same sound; the second ones differ by 12 dB at 1200 Hz.
         const [base, differs] = ['base.wav', 'differs.wav'].map(name => path.join(folder, name));
-        const pair = [['one_base.wav', base], ['two_differs.wav', differs]].map(([name, second]) => { const file = path.join(folder, name); writeFileSync(file, twoChannels(base, second)); return file; });
+        const pair = [['one_base.wav', base], ['two_differs.wav', differs], ['zed_base.wav', base]].map(([name, second]) => { const file = path.join(folder, name); writeFileSync(file, twoChannels(base, second)); return file; });
         const recipe = JSON.parse(readFileSync(path.join(repoRoot, 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
         backend = new RealBackend();
         const files: ScannedFile[] = [];
@@ -169,8 +169,25 @@ test('a finding whose steps pick the second channel is compared on that channel'
         const file = fileOf([{ ...about, id: 'second', text: 'on the second channel', recipe: withChannel(recipe, 2) }, { ...about, id: 'none', text: 'on no channel named', recipe }]);
         await page.evaluate(data => { window.postMessage(data, '*'); }, { type: 'findings', file, folder, verdictsGo: 'file' });
         await page.locator('.findings-button').click();
-        await analysed(page, files, 2);
+        await analysed(page, files.slice(0, 2), 2);
         await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen −(?:11\.9|12\.0|12\.1) dB ✓ Same$/, { timeout: 60_000 });
+        // A finding written of another slot's recording is of that one's channel, not of the first slot's (#1531).
+        const zed = page.locator('[data-entry-rows] [data-action="entry-row-track"][data-key$="zed_base.wav#ch1"]');
+        await zed.click();
+        await analysed(page, files, 2);
+        for (const [slot, name, channel] of [['2', 'zed_base.wav', 1], ['1', 'two_differs.wav', 2]] as const) {
+            await page.locator('.track-stage').click({ position: { x: 3, y: 3 } });
+            await page.keyboard.press(slot);
+            await expect(page.locator('.track-stage')).toHaveAttribute('data-compared', slot);
+            await page.locator('[data-action="finding-write"]').click();
+            await strip(page).locator('[data-finding-words]').fill(name);
+            await press(page, 'finding-save');
+            const { note } = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; note: { recording: string; recipe: unknown } }> }).__uiSmokePostedMessages.filter(message => message.type === 'finding-note').at(-1)!);
+            expect([note.recording, channelOfRecipe(note.recipe as RecipeDocument)]).toEqual([name, channel]);
+            await press(page, 'finding-cancel');
+        }
+        await zed.click();
+        await analysed(page, files.slice(0, 2), 2);
         // Steps that take every channel are not what one channel's figures show: the two numbers are not held against each other.
         await press(page, 'finding-next');
         await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen [+−]?0\.0 dB $/, { timeout: 60_000 });
@@ -246,6 +263,22 @@ test('a person writes a finding of the two recordings compared, changes it and t
         await page.keyboard.press('Control+Enter');
         expect(await answer()).toMatchObject({ text: 'the 3 kHz band is louder', was: 'the 2 kHz band is louder', author: 'Aoi' });
         await expect(strip(page).locator('.finding-text')).toHaveText('the 3 kHz band is louder');
+
+        // Closed before the host answers, the page still takes the answer in, and another form opened meanwhile keeps what is typed.
+        await press(page, 'finding-edit');
+        await words.fill('the 3 kHz band is louder by far');
+        await press(page, 'finding-save');
+        await press(page, 'finding-cancel');
+        await write.click();
+        await words.fill('half a thought');
+        await answer();
+        await expect(words).toHaveValue('half a thought');
+        await press(page, 'finding-cancel');
+        await expect(strip(page).locator('.finding-text')).toHaveText('the 3 kHz band is louder by far');
+        await press(page, 'finding-edit');
+        await words.fill('the 3 kHz band is louder');
+        await press(page, 'finding-save');
+        await answer();
 
         // The first page of an export: what was written, whose it is, and what a person said of a program's.
         await page.locator('[data-action="stage-conclusion-report"]').click();
