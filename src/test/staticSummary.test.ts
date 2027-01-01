@@ -18,7 +18,7 @@ class Reader {
     static usual = (command: Command): object | undefined => (
         command.cmd === 'summary-kind' ? { result: { kind: 'k1' } }
             : command.cmd === 'load' ? { result: { filePath: `/sources/${String(command.sourceId)}` } }
-                : command.cmd === 'summarize' ? { result: { rows: [{ summary: { of: command.filePath }, reason: '' }, { summary: null, reason: 'silent' }] } } : { result: {} });
+                : command.cmd === 'summarize' ? { result: { rows: [{ summary: { of: command.filePath }, reason: '' }, { summary: { of: 'ch2' }, reason: '' }] } } : { result: {} });
     commands: Command[] = [];
     terminated = false;
     onmessage?: (event: { data: unknown }) => void;
@@ -40,11 +40,11 @@ function page(files: Record<string, File>, store = new Map<string, unknown>(), s
     Reader.answer = Reader.usual;
     const folder = new Map(Object.entries(files).map(([name, file]) => [`/sources/${name}`, file]));
     const trends: Array<{ recordings: Array<{ path: string; rows: unknown[] }>; channels: unknown[]; calibrations: Array<{ path: string }> }> = [];
-    let clock = 0;
+    let clock = 0, writing = false, held: Promise<void> | undefined;
     const calibrated = new Set<string>();
     const summary = createStaticSummary({
         Worker: Reader as unknown as typeof Worker, folder, limits: LIMITS, strings: STR,
-        store: { read: async key => structuredClone(store.get(key)), write: async (key, value) => { store.set(key, structuredClone(value)); } },
+        store: { read: async key => structuredClone(store.get(key)), write: async (key, value) => { writing = true; await held; store.set(key, structuredClone(value)); } },
         settings: { read: key => settings.get(key), write: (key, value) => { settings.set(key, value); } },
         calibration: path => (calibrated.has(path) ? { mode: 'factor' } as never : undefined),
         ask: (async (command: { cmd: string; asked?: string }) => {
@@ -66,7 +66,7 @@ function page(files: Record<string, File>, store = new Map<string, unknown>(), s
         }
     };
     const update = async (): Promise<SummaryStatusResult> => { await step('start'); return until(now => !now.running); };
-    return { summary, folder, store, settings, trends, calibrated, step, plan, status, until, update };
+    return { summary, folder, store, settings, trends, calibrated, step, plan, status, until, update, writing: () => writing, /** Rows are written once `until` settles. */ hold: (until: Promise<void>) => { held = until; } };
 }
 
 test('an update reads each recording once, one at a time in a Worker of its own, and a later visit reads only what is new or written again', { timeout: 20_000 }, async () => {
@@ -109,6 +109,16 @@ test('Stop ends the reading at once and keeps what was read; the next update goe
     await app.step('start');
     app.summary.end();
     assert.equal((await app.status()).running, false);
+    // Stopped while a recording's rows are being written.
+    const slow = page({ 'm/a.wav': recording('one'), 'm/b.wav': recording('two') });
+    let written: (() => void) | undefined;
+    slow.hold(new Promise(resolve => { written = resolve; }));
+    await slow.step('start');
+    while (!slow.writing()) await new Promise(resolve => setTimeout(resolve, 2));
+    await slow.step('stop');
+    written!();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(Reader.all.length, 1, `Rule: nothing starts a Python after a stop. ${FIX} run`);
 });
 
 test('a recording that fails is one failed row with why, and the rest are read, by another Worker where it ended the first', { timeout: 20_000 }, async () => {
@@ -127,6 +137,17 @@ test('a recording that fails is one failed row with why, and the rest are read, 
     await app.step('trend');
     assert.deepEqual(app.trends[0].recordings.map(one => [one.path, (one.rows[0] as { reason: string }).reason]).slice(0, 2), [['a.wav', 'Unable to read audio'], ['b.wav', 'MemoryError']]);
     assert.match((app.trends[0].recordings[4].rows[0] as { reason: string }).reason, /MiB/);
+});
+
+test('a channel without an answer is not kept for the next visit, and a recording without any is a failed one', { timeout: 20_000 }, async () => {
+    const files = { 'm/a.wav': recording('one'), 'm/b.wav': recording('two'), 'm/c.wav': recording('three') };
+    const app = page(files), none = { summary: null, reason: 'MemoryError: ' };
+    Reader.answer = command => (command.cmd !== 'summarize' || command.filePath === '/sources/m/c.wav' ? Reader.usual(command)
+        : { result: { rows: [command.filePath === '/sources/m/a.wav' ? none : { summary: { of: 'b' }, reason: '' }, none] } });
+    assert.deepEqual([(await app.update()).failed, (await app.plan()).new, (await app.plan()).failed, (await app.plan()).unchanged], [1, 0, 1, 2]);
+    await app.step('trend');
+    assert.deepEqual(app.trends[0].recordings.map(one => one.rows.length), [2, 2, 2], 'each channel says why in the trend');
+    assert.deepEqual([(await page(files, app.store).plan()).new, app.store.size], [2, 1], `Rule: a failure may have been the memory: read again on the next visit. ${FIX} run`);
 });
 
 test('a Python that does not start ends the update with its reason; a file that cannot be read is counted as not found', { timeout: 20_000 }, async () => {

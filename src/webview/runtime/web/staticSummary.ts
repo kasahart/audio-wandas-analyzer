@@ -77,8 +77,9 @@ export function createStaticSummary(deps: StaticSummaryDeps): StaticSummary {
     /** Each File's key (a File stands for the file as it was listed), and the rows read so far, by key. */
     const keys = new WeakMap<File, string>();
     const known = new Map<string, SummaryRow[]>();
-    /** Why a recording has no rows, by key: tried again on the page's next visit only (as the VS Code version keeps failures). */
-    const failures = new Map<string, string>();
+    /** The rows (why there is none) of a recording without an answer, by key: tried again on the page's next visit, as it may have been the memory. */
+    const failures = new Map<string, SummaryRow[]>();
+    const fail = (key: string, reason: string): void => { failures.set(key, [{ summary: null, reason }]); };
     let kind: Promise<string> | undefined;
     const kindOf = (): Promise<string> => {
         const asked = kind ??= deps.ask({ cmd: 'summary-kind' }).then(answer => answer.kind);
@@ -93,7 +94,7 @@ export function createStaticSummary(deps: StaticSummaryDeps): StaticSummary {
             keys.set(file, key);
         }
         const failure = failures.get(key);
-        if (failure !== undefined) return { path, file, key, rows: [{ summary: null, reason: failure }], failed: true };
+        if (failure) return { path, file, key, rows: failure, failed: true };
         let rows = known.get(key);
         if (!rows) {
             rows = keptRows(await store.read(ROWS_KEY + key), of);
@@ -143,6 +144,8 @@ export function createStaticSummary(deps: StaticSummaryDeps): StaticSummary {
         let seconds = 0, bytes = 0;
         try {
             for (const one of todo) {
+                // (Stopped while the last one's rows were written: no Python is started for the next.)
+                if (!status.running) return;
                 if (!mine.reader) {
                     // (Its first answer comes when Python has started; a Python that cannot start ends the update.)
                     mine.reader = startReader();
@@ -152,16 +155,18 @@ export function createStaticSummary(deps: StaticSummaryDeps): StaticSummary {
                 if (!status.running) return;
                 const began = now();
                 const tooLarge = inputTooLarge(one.file, deps.limits, strings);
-                if (tooLarge) { failures.set(one.key, tooLarge); status.failed++; status.done++; continue; }
+                if (tooLarge) { fail(one.key, tooLarge); status.failed++; status.done++; continue; }
                 try {
                     const rows = await rowsOf(mine.reader, one);
                     if (!status.running) return;
-                    known.set(one.key, rows);
-                    await store.write(ROWS_KEY + one.key, { kind: of, rows } satisfies KeptRows);
+                    if (rows.every(row => row.summary === null)) { failures.set(one.key, rows); status.failed++; }
+                    else known.set(one.key, rows);
+                    // (With a channel that failed, the recording is read again on the next visit.)
+                    if (rows.every(row => row.summary !== null)) await store.write(ROWS_KEY + one.key, { kind: of, rows } satisfies KeptRows);
                 } catch (error) {
                     if (!status.running) return;
                     const reason = error instanceof Error ? error.message : String(error);
-                    failures.set(one.key, reason);
+                    fail(one.key, reason);
                     status.failed++;
                     // Refused is an answer of a Python that works; anything else may have left it without memory, or ended it.
                     if (reason !== strings.browserFileChanged && backendErrorCode(error) !== 'input-error') { mine.reader.reset(new Error('Replaced')); mine.reader = undefined; }
