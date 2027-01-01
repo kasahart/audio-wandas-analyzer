@@ -11,6 +11,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 **Fixed**
 
 - Browser version: **About the browser version** no longer says that Trend is not available, nor the hint of **Calibrate all** that it is for VS Code only: both have worked there since 0.7.0 (#1508).
+- Compare: the line under the largest difference is never cut. It says that the recordings are not calibrated and in which range the difference was looked for, and now stands over the whole width, on more lines on a narrow page. Any other line cut with "…", and a button's hint the page has no room for, can be read whole by resting the pointer on it (#1512).
 
 ## 0.7.0
 

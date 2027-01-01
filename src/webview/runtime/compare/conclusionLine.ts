@@ -27,9 +27,9 @@ export interface Compared {
 
 export function conclusionLineHtml(strings: Strings, reportHint: string): string {
     return `<section class="stage-conclusion" data-stage-figure-head aria-label="${escapeHtml(strings.ariaStageConclusion)}" hidden>`
-        + `<div class="stage-conclusion-words"><p class="stage-conclusion-say" data-stage-conclusion></p>`
+        + `<div class="stage-conclusion-words"><p class="stage-conclusion-say" data-stage-conclusion></p></div>`
         // What the sentence is of; then the Δ as the Figure words it, or why there is none.
-        + `<p class="stage-conclusion-note"><span data-stage-conclusion-of></span> <span class="compare-value" data-stage-figure-headline></span></p></div>`
+        + `<p class="stage-conclusion-note"><span data-stage-conclusion-of></span> <span class="compare-value" data-stage-figure-headline></span></p>`
         + `<div class="stage-conclusion-acts"><span data-stage-conclusion-listen>${escapeHtml(strings.stageConclusionListen)}</span>`
         + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen" aria-pressed="false"></button>`
         + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen-base" aria-pressed="false" data-hint="${escapeHtml(strings.hintStageBaseListen)}" aria-description="${escapeHtml(strings.hintStageBaseListen)}">▶ ${escapeHtml(strings.entryBase)}</button>`
@@ -117,7 +117,7 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
         if (!found) throw new Error(`the conclusion's line has no ${selector}`);
         return found;
     };
-    const say = query('[data-stage-conclusion]'), delta = query('[data-stage-figure-headline]'), note = query('[data-stage-conclusion-of]'), listen = query('[data-stage-conclusion-listen]');
+    const say = query('[data-stage-conclusion]'), delta = query('[data-stage-figure-headline]'), note = query('[data-stage-conclusion-of]'), listen = query('[data-stage-conclusion-listen]'), noteLine = query('.stage-conclusion-note');
     const compared = query('[data-action="stage-delta-listen"]'), base = query('[data-action="stage-delta-listen-base"]');
     let now: Compared | null = null, written = '';
     return {
@@ -130,9 +130,13 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
         paint(peak, playing, band) {
             // (Only its room is kept while a step is held: with other words it could be of another height.)
             if (line.classList.contains('is-kept')) return;
+            const says = now ? conclusionOf(strings, peak, now) : '';
+            // Between two pictures (each zoom) it is empty: it keeps the lines it had, or the figures would jump (#1512).
+            if (!says && note.textContent) noteLine.style.minHeight = `${noteLine.getBoundingClientRect().height}px`;
+            else if (says) noteLine.style.minHeight = '';
             const html = now ? conclusionHtml(strings, peak, now) : '';
             if (html !== written) say.innerHTML = written = html;
-            note.textContent = now ? conclusionOf(strings, peak, now) : '';
+            note.textContent = says;
             compared.textContent = `${playing === 'compared' ? '■' : '▶'} ${roleName(now?.compared.slot ?? 1, strings)}`;
             base.textContent = `${playing === 'base' ? '■' : '▶'} ${strings.entryBase}`;
             compared.setAttribute('aria-pressed', String(playing === 'compared'));
