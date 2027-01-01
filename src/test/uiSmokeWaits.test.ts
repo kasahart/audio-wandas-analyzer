@@ -29,6 +29,7 @@ const TIMED: ReadonlyArray<{ file: string; line: string; why: string }> = [
     { file: 'trackCompare.spec.ts', line: 'await page.waitForTimeout(300);', why: 'a slot key held longer than a tap' },
     { file: 'trackRowFigures.spec.ts', line: 'await new Promise(resolve => setTimeout(resolve, 60));', why: 'a scroll held on: one move every 60 ms, faster than a picture comes back' },
     { file: 'trackSwipe.spec.ts', line: 'await page.waitForTimeout(300);', why: 'a pause between swipes, which starts a new one' },
+    { file: 'analysisWindow.spec.ts', line: 'host.__uiSmokeFigure = async request => { const reply = await answer(request); await new Promise(resolve => { setTimeout(resolve, 150); }); return reply; };', why: 'a figure service slower than the cursor steps is what is tested: every picture takes 150 ms more' },
 ];
 
 /** Every fixed wait in the ui-smoke sources: Playwright's waitForTimeout, or a promise resolved by a timer. */

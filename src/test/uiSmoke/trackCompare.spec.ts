@@ -71,8 +71,9 @@ async function openComparison(page: Page, language = 'en', files: ScannedFile[] 
 /** After Enter: the host analyses the slotted files as tracks; the steps mode asks for its pictures and gets them. */
 async function showTracks(page: Page, paths: string[], rates: readonly number[] = []): Promise<void> {
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
-    // The slotted files are analysed as tracks.
-    await expect.poll(async () => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths).toEqual(paths);
+    // The slotted files are analysed as tracks, in either order: where the keys rested on a row on the way, the first
+    // recording's track left and came back after the second's (#1503). Their roles are what the keys said.
+    await expect.poll(async () => (await posted(page)).filter(message => message.type === 'analyze-selected-files').at(-1)?.filePaths.slice().sort()).toEqual(paths.slice().sort());
     await page.evaluate(({ paths, rates }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map((filePath, index) => ({
         filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: rates[index] ?? 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],

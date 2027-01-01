@@ -393,6 +393,20 @@ test('static page: while Python starts, the inspection\'s pictures page and its 
     await expect(tile('fan-12')).toBeAttached();
 });
 
+test('static page: while Python starts, About gives way in the bar at the bottom and stands over nothing (#1502)', async ({ page }) => {
+    await openStaticPage(page, 'window.__pythonStarting = true;');
+    await openInspection(page);
+    await expect(page.locator('[data-python-loading]')).toBeVisible();
+    for (const width of [1000, 1200, 1400, 1800]) {
+        await page.setViewportSize({ width, height: 900 });
+        const about = (await page.locator('[data-action="browser-about"]').boundingBox())!, dot = (await page.locator('[data-python-indicator]').boundingBox())!, help = (await page.locator('#help-open-btn').boundingBox())!;
+        const rule = `Rule: what stands in the bar never covers what is beside it (${width} px). Fix: about, aboutToggle in staticFooter.ts.`;
+        expect(about.x + about.width, rule).toBeLessThanOrEqual(dot.x);
+        expect(dot.x + dot.width, rule).toBeLessThanOrEqual(help.x);
+        expect(about.width, 'it can still be pressed').toBeGreaterThan(40);
+    }
+});
+
 test('static page prompts in the empty results pane and keeps limits behind the About disclosure', async ({ page }) => {
     await openStaticPage(page);
     const strings = await page.evaluate(() => (window as typeof window & { __APP_STRINGS__: Record<string, string> }).__APP_STRINGS__);
