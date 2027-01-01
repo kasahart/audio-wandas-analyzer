@@ -622,8 +622,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
 
     /**
      * The mouse on a recording's picture, as on every spectrogram (R13): a drag places the page's frame, a drag on it
-     * moves it or an edge, an Alt+drag zooms (every tile). A click is the tile's own (touched()): a recording is chosen
-     * here, so it plays from its start, or the frame alone, from the place clicked in it. What sounded goes on through the frame as it is now.
+     * moves it or an edge, an Alt+drag zooms (every tile). A click plays
+     * the recording from the time clicked. What sounded goes on through the frame as it is now.
      */
     const mouse = (row: TileRow, slot = false): { gestures?: PictureGestures; hint?(on: boolean): void } => {
         const frame = deps.frame;
@@ -642,17 +642,15 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         return {
             ...(deps.hint ? { hint: (on: boolean): void => deps.hint?.(on) } : {}),
             gestures: {
-                // With a frame placed a click has a place: inside the frame it is heard from there, also while it plays.
+                // From the time clicked, also while it plays; outside the frame its region goes first (what sounds stops with it), as on a track's row (R1).
                 touched(_recording, seconds) {
-                    const region = frame.heardRegion(row.filePath);
-                    if (!region || deps.touchPlays?.() !== true) return () => undefined;
-                    const at = seconds >= region.start && seconds < region.end ? seconds : null;
-                    // Past this recording's own end the frame has no sound here: nothing sounds, as on a track's row (R1).
-                    const ends = lengthOf(row);
-                    if (at !== null && ends !== null && region.start < ends && at >= ends) { stopSound(); return () => undefined; }
-                    if (playingKey === row.key && at === null) { stopSound(); return () => undefined; }
-                    startSound(row.key, false, slot, at);
-                    return () => { if (playingKey === row.key) stopSound(); };
+                    if (deps.touchPlays?.() !== true) return () => undefined;
+                    const region = frame.heardRegion(row.filePath), ends = lengthOf(row);
+                    const back = region && !(seconds >= region.start && seconds <= region.end) ? frame.lift() : undefined;
+                    // Past this recording's own end nothing sounds.
+                    if (ends !== null && seconds >= ends) { stopSound(); return () => back?.(); }
+                    startSound(row.key, false, slot, Math.max(0, seconds));
+                    return () => { if (playingKey === row.key) stopSound(); back?.(); };
                 },
                 region: () => frame.region(row.filePath),
                 band: () => frame.band(),
@@ -1352,17 +1350,16 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     let pressedAt: { key: string; x: number; y: number } | null = null;
     let touchStarted: string | null = null;
     /**
-     * A tile touched (a press let go on its picture, with "touch plays" on): it plays, or stops when
-     * it is the one playing. With the frame placed its picture tells the click, with its place (mouse()), by where the press began; a tile whose
-     * picture is not there (on its way, or none can be drawn) is played from here. The second press of a double
+     * A tile touched (a press let go on it, with "touch plays" on) where its picture is not there (on its way, or none can be
+     * drawn) or beside its plot: it plays from its start, or stops when it is the one playing. On the picture the click is the
+     * picture's, with its time (mouse()), by where the press began. The second press of a double
      * click (which opens the larger view) takes back what the first did and starts nothing: one touch never sounds twice.
      */
     const touched = (key: string, event: MouseEvent, figure: TileFigure | null, slot = false): void => {
         const pressed = pressedAt;
         pressedAt = null;
         if (deps.touchPlays?.() !== true) return;
-        const file = rowOf(key)?.filePath;
-        if (file !== undefined && deps.frame?.heardRegion(file) && pressed && figure?.pictureUnder({ clientX: pressed.x, clientY: pressed.y })) { touchStarted = null; return; }
+        if (deps.frame && pressed && figure?.pictureUnder({ clientX: pressed.x, clientY: pressed.y })) { touchStarted = null; return; }
         if (event.detail > 1) { if (touchStarted === key && playingKey === key) stopSound(); touchStarted = null; return; }
         if (!pressed || pressed.key !== key || Math.abs(event.clientX - pressed.x) > TOUCH_SLACK_PX || Math.abs(event.clientY - pressed.y) > TOUCH_SLACK_PX) return;
         if (playingKey === key) { stopSound(); touchStarted = null; return; }
