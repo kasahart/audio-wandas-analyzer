@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { batchFolderName } from '../shared/batch/batchBundle';
 import { getStrings } from '../shared/i18n/strings';
 import { parsePanelMessage } from '../shared/protocol/panelMessages';
-import { recipeFileName } from '../shared/recipe/recipeFileName';
+import { recipeFileName, withoutRecipeEnding } from '../shared/recipe/recipeFileName';
 import { RECIPE_PRESETS } from '../shared/recipe/recipePresets';
 import { reportFolderName } from '../webview/runtime/compare/compareReport';
 import { presetName } from '../webview/runtime/steps/stepBar';
@@ -19,22 +19,31 @@ test('a file is named as the page names the recipe, without what a disk refuses'
         [' .hidden. ', 'hidden'],
         ['...', 'recipe'],
         ['', 'recipe'],
-        ['🔊'.repeat(100), '🔊'.repeat(45)],
-        ['音'.repeat(80) + '.recipe.json', '音'.repeat(60)],
+        ['🔊'.repeat(100), `${'🔊'.repeat(28)}…${'🔊'.repeat(16)}`],
+        ['音'.repeat(60), '音'.repeat(60)],
+        ['aux', 'aux_'],
+        ['Com1.old', 'Com1_.old'],
+        ['console', 'console'],
     ]) assert.equal(recipeFileName(name), file, rule);
+    // A name cut short still says that the recipe was edited: it is not its file's own name.
+    for (const edited of [' (edited)', '（変更あり）']) {
+        const long = '音'.repeat(90);
+        assert.ok(recipeFileName(long + edited).endsWith(edited) && recipeFileName(long + edited) !== recipeFileName(long), rule);
+    }
     // With the longest endings an export gives it, a name is within the 255 bytes a disk allows.
     const longest = recipeFileName('音'.repeat(200)), now = new Date(2027, 0, 1);
     for (const name of [`${batchFolderName(longest, now)} (10).zip`, `${reportFolderName(longest, now)} (10).zip`, `${longest}.ch128.from0.recipe.json`]) assert.ok(Buffer.byteLength(name) <= 255, `${Buffer.byteLength(name)} bytes. ${rule}`);
 });
 
 test('a recipe opened from a file is not given the file\'s ending twice', () => {
-    for (const [name, file] of [
+    for (const [file, name] of [
         ['mine.recipe.json', 'mine'],
         ['mine.json', 'mine'],
-        ['mine.recipe.json (edited)', 'mine (edited)'],
-        ['自分.ch2.from0.recipe.json（変更あり）', '自分（変更あり）'],
+        ['自分.ch2.from0.recipe.json', '自分'],
         ['v1.2 test.recipe.json', 'v1.2 test'],
-    ]) assert.equal(recipeFileName(name), file, rule);
+        ['data.json export.recipe.json', 'data.json export'],
+        ['mine (edited).recipe.json', 'mine (edited)'],
+    ]) assert.equal(withoutRecipeEnding(file), name, 'Rule: an ending is taken off the end alone. Fix: withoutRecipeEnding in src/shared/recipe/recipeFileName.ts');
 });
 
 test('the host takes every preset\'s name, changed or not, in both languages', () => {

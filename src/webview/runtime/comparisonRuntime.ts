@@ -96,7 +96,7 @@ import { createEntryScreen } from './entry/entryRuntime';
 import { trackLevelInput } from './compare/comparePanes';
 import { createComparedTracks } from './compare/comparedTracks';
 import { createComparisonReport } from './compare/comparisonReport';
-import { recipeFileName } from '../../shared/recipe/recipeFileName';
+import { recipeFileName, withoutRecipeEnding } from '../../shared/recipe/recipeFileName';
 import { type RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { LIGHT_THEME_BODY_SELECTORS, ownColor, useLightRoleColors } from '../../shared/gui/roleColors';
 import { useLightLevelColors } from '../shell/levelColours';
@@ -317,7 +317,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // 'stage': every lane draws one step of the scan Recipe (trackStageMode.ts); it is not kept across sessions.
     /** The steps mode (created once the entry table it reads its Recipe from exists). */
     let stageMode: TrackStageMode | null = null;
-    const nameOfRecipe = (recipe: RecipeDocument | null): string => recipeFileName(stageMode?.recipeName(recipe) ?? '');
+    const nameOfRecipe = (recipe: RecipeDocument | null): string => recipeFileName(stageMode?.recipeName(recipe, withoutRecipeEnding) ?? '');
     /** What a channel's levels are of (unit, reference, the reference's name): channels of another are on another scale (R4). */
     const levelOf = (ch: ChannelSummary | undefined): string => levelKeyOf(trackLevelInput([ch], undefined));
     const linkedScales = createLinkedScales({

@@ -81,8 +81,8 @@ export interface StepBar {
     conditions(): string;
     /** The steps that run up to the one on screen, in words. */
     chain(): string;
-    /** What the recipe button calls a chain of the app's: a preset's name, the one it was edited from, or Custom. */
-    recipeName: (recipe: RecipeDocument | null) => string;
+    /** What the recipe button calls a chain of the app's: a preset's name, the one it was edited from, or Custom; `ofFile`: the name of a recipe file, where it is not the file's own. */
+    recipeName: (recipe: RecipeDocument | null, ofFile?: (file: string) => string) => string;
     /** Whether a step's settings, a menu or the list of steps is open: Esc then closes that, and is no key of the screen. */
     opened(): boolean;
     /**
@@ -554,12 +554,12 @@ export function createStepBar(deps: {
         if (menu && element.querySelector(`.step-menu-item[data-op="${CSS.escape(TRIGGER)}"]:not(.is-off)`)) state.peak?.();
     }
     /** A chain's name: the preset it is, the one it was edited from, or Custom. */
-    function recipeName(recipe: RecipeDocument | null): string {
+    function recipeName(recipe: RecipeDocument | null, ofFile = (file: string): string => file): string {
         const matched = presetOf(recipe);
         const edited = (of: string): string => strings.stepPresetEdited.replace('{name}', () => of);
         return matched ? presetName(matched.id, strings) : !origin ? strings.stepPresetCustom
             : typeof origin === 'string' ? edited(presetName(origin, strings))
-            : recipeKey(recipe ?? undefined) === origin.chain ? origin.file : edited(origin.file);
+            : recipeKey(recipe ?? undefined) === origin.chain ? ofFile(origin.file) : edited(ofFile(origin.file));
     }
     /** What the recipe button reads. */
     function presetLabel(): string {
