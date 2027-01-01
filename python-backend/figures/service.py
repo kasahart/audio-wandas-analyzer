@@ -51,7 +51,7 @@ from figures.answers import (
     whole_points,
 )
 from figures.budget import Budget, Verdict
-from figures.headline import BAND_FLOOR_DB, Headline, delta_peak, other_peaks, peak_band, signal_peak
+from figures.headline import BAND_FLOOR_DB, Headline, delta_peak, peak_band, signal_peak
 from figures.levels import SILENT_DB
 from figures.members import Excluded, Members, bin_counts, laid_over, members, rows_picked, rows_shown
 from figures.pick import (
@@ -514,14 +514,6 @@ class FigureService:
         #: numbers each, no sample.
         self._whole_bands: OrderedDict[tuple[tuple[str, str], ...], ConfirmedRange] = OrderedDict()
 
-    def _scatter(self, used: Sequence[Answer]) -> Values | None:
-        """The scatter of a Δ of levels, compare − base, where the two do not differ: of the compared recording's answer
-        and, after it, the base's; None where one of them does not say how many looks it is the mean of."""
-        averages = [answer.averages for answer in used if answer.averages is not None]
-        if len(averages) < len(used) or any(answer.quantity != "level" for answer in used):
-            return None
-        return self._ops.delta_scatter(averages[0], averages[1:])
-
     # --- Steps 1 and 2, and step 3's ranges and headline --------------------------------------------------------
 
     def _prepare(self, spec_raw: object, view_raw: object, selection_raw: object, closed: object = False) -> _Prepared:
@@ -774,19 +766,6 @@ class FigureService:
                             floor=BAND_FLOOR_DB if in_db else None,
                         )
                         peak = replace(peak, band=band)
-                        scatter = self._scatter([answers[key] for key in found.lines[plan.id].used]) if in_db else None
-                        if scatter is not None:
-                            peak = replace(
-                                peak,
-                                others=other_peaks(
-                                    plan.xs,
-                                    plan.values,
-                                    scatter,
-                                    peak,
-                                    confirmed.x,
-                                    log_cells=target.x_kind == "band" and log,
-                                ),
-                            )
                     if peak is not None:
                         headlines.setdefault(lane.id, peak)
             plans.append(

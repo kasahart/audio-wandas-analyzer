@@ -206,15 +206,12 @@ export function compareStyles(narrow: number): string {
         @container stage-conclusion (width < 1330px) { .stage-conclusion-say { font-size: 17px; } }
         @container stage-conclusion (width < 970px) { .stage-conclusion-say { font-size: 16px; } }
         .stage-conclusion-say > * { flex: none; }
-        /* Where else the two differ, under the sentence: its line is kept while it is empty (conclusionLine.ts). */
-        .stage-conclusion-also { order: 1; display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; margin: -2px 0 0; min-height: 28px; font-size: 13px; line-height: 28px; white-space: pre; }
-        .stage-conclusion-also[hidden] { display: none; }
-        .stage-conclusion-also > .tb-btn { box-sizing: border-box; height: 28px; padding: 0 6px; font-size: 13px; }
         /* Under both the sentence and the buttons, and never cut (#1512). Its usual lines are kept while it is empty: nothing below it moves. */
         .stage-conclusion-note { order: 1; flex: 1 0 100%; margin: -6px 0 0; min-height: 1.5em; font-size: 12px; line-height: 1.5; color: var(--muted); }
         @container stage-conclusion (width < 860px) { .stage-conclusion-note { min-height: 3em; } }
         /* The sentence has said it: the Δ as the Figure words it stands only where no sentence can be made. */
         .stage-conclusion:has([data-stage-conclusion]:not(:empty)) [data-stage-figure-headline] { display: none; }
+        .stage-conclusion:has([data-stage-conclusion]:empty) [data-stage-conclusion-more] { display: none; }
         /* Each recording's name over a line in its role's colour, as in the table and the legend. */
         .stage-conclusion-say > .stage-conclusion-name { display: flex; flex: 0 1 auto; min-width: 3ch; overflow: hidden; }
         /* A long name gives way around what tells it from the other (nameCuts, conclusionLine.ts): its head first, then the lead, cut at its start. */
@@ -244,14 +241,11 @@ export function compareStyles(narrow: number): string {
             .stage-conclusion-note { margin: 0; min-height: 15px; line-height: 15px; }
             .stage-conclusion-acts { flex-wrap: nowrap; }
             .stage-conclusion-acts > :not(button) { display: none; }
-            /* Where else they differ is beside the two to hear, for the figures' room: in few words, scrolled where there are more. The result is written out from the page's own menu then. */
-            .stage-conclusion-also { flex: 1 1 0; flex-wrap: nowrap; min-width: 0; margin: 0; overflow-x: auto; scrollbar-width: none; font-size: 12px; }
-            .stage-conclusion-also > * { flex: none; }
-            .stage-conclusion-also > .tb-btn { padding: 0 4px; font-size: 12px; }
-            .stage-conclusion-also-lead { margin-left: 8px; }
-            .stage-conclusion-also-lead::before { content: attr(data-short); }
-            .stage-conclusion-also-lead > span { display: none; }
-            .stage-conclusion:has(> .stage-conclusion-also:not(:empty)) [data-action="stage-conclusion-report"] { display: none; }
+            /* Where the other differences are seen (#1518): beside the buttons, where there is room for it. */
+            [data-stage-conclusion-more] { display: none; }
+            .stage-conclusion-acts > button { flex: none; }
+            .stage-conclusion:has([data-stage-conclusion]:not(:empty)) .stage-conclusion-acts::after { content: attr(data-more); flex: 1 1 0; min-width: 0; max-height: 28px; overflow: hidden; font-size: 11px; line-height: 14px; color: var(--muted); }
+            @container stage-conclusion (width < 350px) { .stage-conclusion .stage-conclusion-acts::after { display: none; } }
         }
         .stage-delta-listen[aria-disabled="true"] { opacity: 0.5; cursor: default; }
         .stage-delta-listen[aria-pressed="true"] { border-color: #1f6feb; box-shadow: inset 0 0 0 1px #1f6feb; }

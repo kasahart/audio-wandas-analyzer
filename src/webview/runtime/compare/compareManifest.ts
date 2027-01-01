@@ -161,7 +161,7 @@ export function compareManifest(input: ReportInput, manifest: ManifestInput, cha
     const difference = input.figure?.difference;
     return {
         format: 'wavegaze.compare',
-        version: '1.3',
+        version: '1.2',
         createdAt: localIsoTime(input.now),
         appVersion: manifest.appVersion,
         wandasVersion: wandasVersionOf(manifest),
@@ -181,8 +181,8 @@ export function compareManifest(input: ReportInput, manifest: ManifestInput, cha
         stepsPickChannels: !!input.recipe && !input.slotReference?.length && withChannel(input.recipe, 1) === input.recipe,
         figureDataId: input.figure?.dataId ?? null,
         figureLines: figureLines(input.figure?.table ?? null, lines),
-        // The point the page's sentence names: its place on the axis across, the difference there, and the range shown, where it is the largest; then where else they differ there, largest first (null: that cannot be told), and how many more such places the page counts.
-        pageDifference: difference ? { at: difference.at, value: difference.value, within: difference.within, others: difference.others?.named ?? null, othersMore: difference.others?.more ?? null, ...lineOfRecordings(difference, lines), ends: undefined } : null,
+        // The point the page's sentence names: its place on the axis across, the difference there, and the range shown, where it is the largest.
+        pageDifference: difference ? { at: difference.at, value: difference.value, within: difference.within, ...lineOfRecordings(difference, lines), ends: undefined } : null,
         files: {
             page: files.page, table: files.table, definitions: files.definitions, figure: files.figure, figureTable: files.figureTable,
             recipes: files.recipes.map(name => recipeFile(name, files)), programs: files.recompute?.programs ?? [],

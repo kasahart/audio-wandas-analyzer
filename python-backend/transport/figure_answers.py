@@ -94,7 +94,6 @@ def answer_of(key: str, data: StageData) -> Answer | None:
         pair=dict(view["pair"]) if "pair" in view else None,
         begins=data.begins,
         partial=data.partial,
-        averages=data.averages,
     )
 
 
@@ -404,9 +403,6 @@ class CombineOps:
 
     def level_delta(self, compare: Values, base: Values) -> Values:
         return combine_ops.level_delta(compare, base)
-
-    def delta_scatter(self, compare: Values, base: Sequence[Values]) -> Values:
-        return combine_ops.delta_scatter(compare, base)
 
     def difference(self, compare: Values, base: Values) -> Values:
         return combine_ops.difference(compare, base)

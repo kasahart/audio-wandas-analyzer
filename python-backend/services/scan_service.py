@@ -498,16 +498,12 @@ def welch_in_parts(plan: RecipePlan, frame: wd.ChannelFrame, params: Mapping[str
         return None
     power: np.ndarray | None = None
     first: wd.SpectralFrame | None = None
-    history: list[Mapping[str, object]] = []
     for start_segment in range(0, total, WELCH_PART_SEGMENTS):
         count = min(WELCH_PART_SEGMENTS, total - start_segment)
         start = start_segment * hop
-        region = frame[:, start : start + (count - 1) * hop + win]
-        part = plan.apply({"region": region})
+        part = plan.apply({"region": frame[:, start : start + (count - 1) * hop + win]})
         amplitude = np.asarray(part.data).reshape(frame.n_channels, -1)
-        if first is None:
-            # The steps of the result: the frame's own, then the plan's (without the cut into parts).
-            first, history = part, [*frame.operation_history, *part.operation_history[len(region.operation_history) :]]
+        first = first or part
         # The step's spectrum is an amplitude whose square is proportional to the segments' mean power.
         weighted = np.abs(amplitude) ** 2 * count
         power = weighted if power is None else power + weighted
@@ -520,7 +516,6 @@ def welch_in_parts(plan: RecipePlan, frame: wd.ChannelFrame, params: Mapping[str
         label=first.label,
         metadata=dict(first.metadata),
         channel_metadata=list(first.channels),
-        operation_history_prefix=history,
         win_length=getattr(first, "win_length", None),
     )
 

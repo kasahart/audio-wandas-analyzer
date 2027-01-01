@@ -74,16 +74,16 @@ const seen = (page: Page): Promise<Seen> => page.locator(FIGURE).evaluate(canvas
  * The base recording in slot 0, the compared one in slot 1, the comparison opened on the Welch spectrum, drawn.
  * `audioSource`: what each track plays (none by default: the tracks have no ▶).
  */
-async function openComparison(page: Page, audioSource = '', shown = files!): Promise<() => Promise<string[]>> {
+async function openComparison(page: Page, audioSource = ''): Promise<() => Promise<string[]>> {
     await page.setViewportSize({ width: 1280, height: 900 });
-    await openEntry(page, shown, { language: 'en', recipe });
+    await openEntry(page, files!, { language: 'en', recipe });
     const stop = await bridgeComparison(page, backend!, recipe);
     await page.keyboard.press('0');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('1');
     await page.keyboard.press('Enter');
     await expect(page.locator('#entry-screen')).not.toHaveClass(/is-max/);
-    const paths = shown.map(file => file.filePath);
+    const paths = files!.map(file => file.filePath);
     await page.evaluate(({ paths, audioSource }) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({
         filePath, fileName: filePath.split('/').at(-1), audioSource, sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
         channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 1.1], maxT: [0.4, 1.4], absolutePeak: 0.1 } }],
@@ -289,11 +289,15 @@ test('the largest Δ headline is a button: a press plays the compared recording 
     const amount = /\+(\d+\.\d dB)/u.exec((await page.locator('[data-stage-figure-headline]').textContent())!)![1];
     await expect(line, 'the number is the headline\'s own').toContainText(` ${amount} `);
     await expect(page.locator('[data-stage-conclusion-of]')).toHaveText(/^Not calibrated: a different recording gain shows as a difference too\. One point of: Average spectrum( \d+)?, within the 0 Hz–8 kHz shown\.$/u);
+    // The sentence names one point only: where the rest is seen stands beside it, on a narrow page too (#1518).
+    await expect(page.locator('[data-stage-conclusion-more]')).toBeVisible();
+    await expect(page.locator('[data-stage-conclusion-more]')).toHaveText('For others, see the figure.');
     // Exported from the button beside it, the folder's first page says the same (#1131).
     await page.locator('[data-action="stage-conclusion-report"]').click();
     const folder = (): Promise<Array<{ name: string; text?: string }> | undefined> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; files?: Array<{ name: string; text?: string }> }> }).__uiSmokePostedMessages.find(message => message.type === 'save-report-folder')?.files);
     await expect.poll(async () => (await folder())?.[0].name, { timeout: 30_000 }).toBe('0-result.html');
     const heading = /<h1>(.*)<\/h1>/u.exec((await folder())![0].text!)![1];
+    expect((await folder())![0].text, 'Fix: words() in src/webview/runtime/compare/conclusionLine.ts').toContain('within the 0 Hz–8 kHz shown. For others, see the figure.</p>');
     expect(heading.replace(/<[^>]*>/gu, ''), 'Fix: src/webview/runtime/compare/reportPage.ts').toBe(await line.textContent());
     expect([...heading.matchAll(/<b style="border-color:(#\w+)">([^<]*)</gu)].map(([, color, name]) => [name, color]), 'each name has its line\'s colour. Fix: words() in src/webview/runtime/compare/conclusionLine.ts')
         .toEqual([['compare.wav', ROLE_COLORS[1]], ['base.wav', ROLE_COLORS[0]]]);
@@ -997,47 +1001,4 @@ test('「One lane per track」 shows the same lines a lane a recording on the on
     await expect.poll(async () => { const back = await seen(page); return !back.waiting && back.lanes.map(lane => lane.id).join(); }, { timeout: 30_000 }).toBe('overlay');
     await expect(stage).toHaveAttribute('data-layout', 'overlay');
     expect(await stop(), 'the backend answered every request').toEqual([]);
-});
-
-test('where else the two differ stands under the first line and in the folder exported; a press on a place shows it, and R the whole range again (#1518)', async ({ page }) => {
-    test.skip(!ready(), `no Python backend: ${fixtureError}`);
-    test.setTimeout(120_000);
-    const fix = 'Rule: a second difference is said, not left to the curves (docs/display-rules/R01.md). Fix: other_peaks in python-backend/figures/headline.py, conclusionAlso in src/webview/runtime/compare/conclusionLine.ts';
-    // (Two recordings known to differ in two places: 2.0 to 2.8 kHz 12 dB higher, 500 Hz 8 dB lower.)
-    const two: ScannedFile[] = [];
-    for (const name of ['recording-1.wav', 'recording-2.wav']) {
-        const filePath = path.join(repoRoot, 'docs', 'first-use-check', 'recordings', name);
-        two.push({ filePath, result: await backend!.request({ cmd: 'scan', filePath, recipe, stage: String(recipe.output) }) });
-    }
-    await openComparison(page, '', two);
-    const line = page.locator('[data-stage-conclusion]'), also = page.locator('[data-stage-conclusion-also]'), place = also.locator('button');
-    await expect(line).toHaveText(/^Largest Δ at 2\.\d+ kHz: recording-2\.wav is 1\d\.\d dB higher than recording-1\.wav$/u);
-    await expect(also, fix).toHaveText(/^Also different: (49|50)\d(\.\d+)? Hz \([78]\.\d dB lower\)$/u);
-    const said = await also.textContent(), plot = page.locator('[data-stage-figure]');
-    // (An export pressed while the figure is drawn again, as when this line has just taken its room, is refused and says so.)
-    await settled(page);
-    await expect.poll(async () => (await seen(page)).waiting).toBe(false);
-    await page.locator('[data-action="stage-conclusion-report"]').click();
-    const folder = (): Promise<Array<{ name: string; text?: string }> | undefined> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; files?: Array<{ name: string; text?: string }> }> }).__uiSmokePostedMessages.find(message => message.type === 'save-report-folder')?.files);
-    await expect.poll(async () => (await folder())?.[0].name, { timeout: 30_000 }).toBe('0-result.html');
-    const written = (await folder())!;
-    expect(written[0].text, fix).toContain(`</h1>\n<p>${said}</p>`);
-    const { others, othersMore } = (JSON.parse(written.find(file => file.name === 'wavegaze-compare.json')!.text!) as { pageDifference: { others: Array<{ at: number; value: number }>; othersMore: number } }).pageDifference;
-    expect([others.length, othersMore, Math.round(others[0].at / 10)], fix).toEqual([1, 0, 50]);
-    expect(said, 'the page and the file say one value').toContain(`(${Math.abs(others[0].value).toFixed(1)} dB lower)`);
-
-    await settled(page);
-    const top = (await plot.boundingBox())!.y;
-    await place.click();
-    await expect(line, fix).toHaveText(/^Largest Δ at (49|50)\d(\.\d+)? Hz: recording-2\.wav is [78]\.\d dB lower than recording-1\.wav$/u);
-    await expect(also, 'none other in the range shown: nothing is said of it').toHaveText('');
-    expect((await plot.boundingBox())!.y, 'the figures do not move').toBe(top);
-    await page.keyboard.press('r');
-    await expect(also, fix).toHaveText(said!);
-    // On a narrow page it is whole too.
-    await page.setViewportSize({ width: 390, height: 800 });
-    await expect(place).toBeVisible();
-    const box = (await place.boundingBox())!;
-    expect(box.x >= 0 && box.x + box.width <= 390, fix).toBe(true);
-    await settled(page);
 });
