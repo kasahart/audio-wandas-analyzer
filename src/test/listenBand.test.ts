@@ -112,7 +112,7 @@ test('a band read on a difference goes once other recordings are compared, and n
         slots(['a', 'b', 'd', null]);
         comparison.setCompared(1);
         await Promise.resolve();
-        band.set(read, false, true, true);
+        band.setRead(read);
         change();
         await Promise.resolve();
         return band.now();
@@ -137,12 +137,15 @@ test('a band read on a difference goes once other recordings are compared, and n
     assert.equal(await after(() => { band.listenThrough(false); comparison.setCompared(2); }), null, rule);
     assert.deepEqual(await after(() => { band.pick([100, 200]); comparison.setCompared(2); }), own, rule);
     assert.deepEqual(await after(() => { band.set(read); comparison.setCompared(2); }), read, `typed as it is. ${rule}`);
-    assert.deepEqual(await after(() => { band.set(own); band.set(own, false, true, true); comparison.setCompared(2); }), own, `the user's own, and read there too. ${rule}`);
+    assert.deepEqual(await after(() => { band.set(own); band.setRead(own); comparison.setCompared(2); }), own, `the user's own, and read there too. ${rule}`);
     // What an undo keeps is asked for before the change: the band is still the one read then, whatever takes its place.
     for (const change of [() => band.set(null), () => band.set(own), () => { band.pick([100, 200]); }]) {
         await after(() => { undone.length = 0; change(); });
         assert.deepEqual(undone, [true], `an undo brings back whose band it was. ${rule}`);
     }
+    // A kept comparison gone back to says whose its band is, also where another's of the same width was placed.
+    assert.deepEqual(await after(() => { slots(['a', 'c', null, null]); band.set(read, false, true, true); }), read, `put back with its recordings. ${rule}`);
+    assert.equal(await after(() => { band.set(read); band.set(read, false, true, true); comparison.setCompared(2); }), null, `put back over the user's own. ${rule}`);
     // A drag taken back: it is the one read again.
     assert.equal(await after(() => { band.pick([100, 200])(); comparison.setCompared(2); }), null, rule);
 });

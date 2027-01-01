@@ -18,7 +18,7 @@ export interface ListenBandDeps {
     changing(next: ListenBand | null): void;
     /**
      * The band has changed: what plays through the old one stops, and what shows it is drawn again. `went`: it went with
-     * the recordings it was read on, by a press that may play another of them: that one plays on without it.
+     * the recordings it was read on, by a press that may play another of them: what plays, or is about to, goes on without it.
      */
     changed(went: boolean): void;
 }
@@ -41,8 +41,7 @@ export function createListenBand(deps: ListenBandDeps) {
     const same = (next: ListenBand | null): boolean => next?.low === band?.low && next?.high === band?.high;
     /** A band set is listened through, also the one placed already and switched off (`on`: an undo puts it back as it was). */
     function set(next: ListenBand | null, on = true, less = without, read: string | null = null, went = false): void {
-        // (A band of the user's own that is the one read stays theirs.)
-        const readNext = read === null || !same(next) ? next && read : readOn;
+        const readNext = next && read;
         if (same(next) && (next === null || (on === through && less === without))) { readOn = readNext; return; }
         // (What an undo keeps is read here: the band as it was, and whose.)
         deps.changing(next);
@@ -84,6 +83,8 @@ export function createListenBand(deps: ListenBandDeps) {
         read: (): boolean => readOn !== null,
         /** `less`: everything but it is heard, or it alone; left out, as it was. `on`: whether it is listened through. `read`: it is of the recordings compared now. */
         set: (next: ListenBand | null, less?: boolean, on = true, read = false): void => set(next, on, less, read ? pair() : null),
+        /** The band of a difference just read on the recordings compared, listened to alone. (Where the user's own is the same one, it stays theirs.) */
+        setRead: (next: ListenBand): void => set(next, true, false, same(next) && readOn === null ? null : pair()),
         /** The band between two frequencies dragged over, in either order; the answer takes it back (a double click's first press). */
         pick(x: readonly [number, number]): () => void {
             const before = band, beforeOn = through, beforeWithout = without, beforeRead = readOn;

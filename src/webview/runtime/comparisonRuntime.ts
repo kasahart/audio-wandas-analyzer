@@ -442,7 +442,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         audio: bandAudio, compared: comparison,
         changing(next) { comparison.changing(); listenedFrame.bandChanging(next); },
         changed(went) {
-            playback.bandChanged();
+            playback[went ? 'heardChanged' : 'bandChanged']();
             tilePanel?.[went ? 'heardChanged' : 'frameChanged']();
             bottom.controls?.sync();
             rowsWindow.syncSelectionButton();

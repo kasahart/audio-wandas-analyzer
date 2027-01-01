@@ -13,7 +13,7 @@ function mount(withTiles = true) {
         sounds: { player: { waitingTrackId: null, playingTrackId: () => (page.sounds ? 'one' : null), toggle: say('toggle'), toggleFromStart: say('start'), listenFromStart: say('listen'), stop: say('stop') }, playingFile: () => page.sounds, globalNorm: (_index: number, seconds: number) => seconds / 10, playInstead: (id: string, at: number) => { calls.push(`instead ${id} ${at}`); } },
         tracks: { ofFile: (path: string) => (path === '/a.wav' ? { id: 'one', runtime: { hidden: page.hidden } } : undefined), indexOf: () => 0, offsets: () => new Map([['/a.wav', 2]]) },
         region: { event: () => page.heard, show: () => { calls.push('region'); }, hear: (event: Heard, at: { start: number; end: number }) => { calls.push(`hear ${at.start}-${at.end}`); } },
-        band: { heard: () => page.band, set: (band: { low: number }, less?: boolean) => { calls.push(`band ${band.low}${less === false ? '' : ' as it was'}`); } },
+        band: { heard: () => page.band, setRead: (band: { low: number }) => { calls.push(`band ${band.low}`); } },
         tableOpen: () => page.tableOpen, redraw: () => undefined,
         tiles: () => (withTiles ? { shown: page.tiles, playing: () => page.tile, play: say('tile'), stopSound: () => { calls.push('tile stops'); }, playPicture: say('picture') } : undefined),
     } as unknown as PressedPlayDeps);

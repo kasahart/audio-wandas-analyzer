@@ -48,13 +48,13 @@ const tracksRead = (page: Page, which: readonly number[]): Promise<unknown> => p
         filePath, fileName: path.basename(filePath), audioSource: sound(filePath), sampleRateHz: 16000, durationSeconds: 2, channelCount: 1, sampleCount: 32000,
         channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 1.1], maxT: [0.4, 1.4], absolutePeak: 0.1 } }],
     })));
-/** base.wav and the first recording compared on their spectrum, the third in the list; the band of their largest Δ is what ▶ plays. */
-async function openRead(page: Page): Promise<() => Promise<unknown>> {
+/** base.wav and the first recording compared on their spectrum, the third in the list (`third`: compared too); the band of their largest Δ is what ▶ plays. */
+async function openRead(page: Page, third = false): Promise<() => Promise<unknown>> {
     await page.setViewportSize({ width: 1280, height: 900 });
     await openEntry(page, files!, { language: 'en', recipe });
     const stop = await bridgeComparison(page, backend!, recipe);
-    for (const key of ['0', 'ArrowDown', '1', 'Enter']) await page.keyboard.press(key);
-    await tracksRead(page, [0, 1]);
+    for (const key of ['0', 'ArrowDown', '1', ...(third ? ['ArrowDown', '2', 'ArrowUp'] : []), 'Enter']) await page.keyboard.press(key);
+    await tracksRead(page, third ? [0, 1, 2] : [0, 1]);
     await expect(page.locator('.track-stage')).toBeVisible();
     const bar = page.locator('.track-stage-bar'), welch = bar.locator('[data-step-hold="node-2"]');
     await expect(async () => {
@@ -66,6 +66,13 @@ async function openRead(page: Page): Promise<() => Promise<unknown>> {
     await expect.poll(() => asks(page)).toEqual([files![1].filePath]);
     return stop;
 }
+/** (The page under test plays nothing by itself: an element counts as playing from its play() to its pause().) */
+const playable = (page: Page): Promise<void> => page.evaluate(() => {
+    const playing = new WeakSet<HTMLMediaElement>();
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { playing.add(this); return Promise.resolve(); };
+    HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) { playing.delete(this); };
+    Object.defineProperty(HTMLMediaElement.prototype, 'paused', { configurable: true, get(this: HTMLMediaElement) { return !playing.has(this); } });
+});
 const said = (page: Page) => page.locator('[data-bc-band-said]');
 const row = (page: Page, at: number) => page.locator('[data-entry-rows] tr.entry-row').nth(at).locator('.entry-nm');
 const compared = (page: Page, at: number) => page.locator(`[data-entry-rows] tr.entry-row.is-compared[data-file-path="${files![at].filePath}"]`);
@@ -75,13 +82,7 @@ test('the band of the largest Δ stays for the two it was read on, goes with ano
     test.skip(!files && !backendRequired(), `no Python backend with wandas for the narrow fixture: ${why}`);
     test.setTimeout(120_000);
     const stop = await openRead(page);
-    // (The page under test plays nothing by itself: an element counts as playing from its play() to its pause().)
-    await page.evaluate(() => {
-        const playing = new WeakSet<HTMLMediaElement>();
-        HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { playing.add(this); return Promise.resolve(); };
-        HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) { playing.delete(this); };
-        Object.defineProperty(HTMLMediaElement.prototype, 'paused', { configurable: true, get(this: HTMLMediaElement) { return !playing.has(this); } });
-    });
+    await playable(page);
     const band = (await said(page).textContent())!.replace('…', '');
     expect(band, RULE).toMatch(/kHz/u);
     // The base in turn, through the same band.
@@ -122,6 +123,18 @@ test('the band of the largest Δ stays for the two it was read on, goes with ano
     await expect(compared(page, 1)).toBeVisible();
     await expect(said(page), 'Rule: a band the user set stays, whatever is compared (docs/display-rules/R01.md)').toHaveText(/^1\.?0*–2\.?0* kHz/u);
     expect(await stop()).toEqual([]);
+});
+
+test('with three compared, the role of another pressed below plays it at once, without the band read on the one before (#1548)', async ({ page }) => {
+    test.skip(!files && !backendRequired(), `no Python backend with wandas for the narrow fixture: ${why}`);
+    test.setTimeout(120_000);
+    const stop = await openRead(page, true);
+    await playable(page);
+    await expect(said(page)).toBeVisible();
+    await page.locator('#bottom-controls [data-action="role-chip"][data-slot="2"]').click();
+    await expect(said(page), RULE).toBeHidden();
+    await expect(played(page, 2), `${RULE}, heardChanged in src/webview/runtime/playback/playbackController.ts`).toHaveText('■');
+    await stop();
 });
 
 const sounding = (page: Page): Promise<string> => page.evaluate(() => document.querySelector('audio[data-tiles-sound]')?.getAttribute('src')?.slice(0, 14) ?? '');
