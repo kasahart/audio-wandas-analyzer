@@ -694,7 +694,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         painted: () => { keptComparisons.sync(); tilePanel?.rowsChanged(); chosenRecording.followTable(); arrangementSeen(); bottom.controls?.sync(); }, tileColumns: () => tilePanel?.columns() ?? null,
         // The table's small pictures: in the Web version too, whose Worker takes them behind all other work (staticHost.ts tileEntryFile), so that a comparison waits for one picture at most.
         thumbs: (...args: Parameters<TilePanel['thumbs']>) => tilePanel?.thumbs(...args),
-        ...(browserHost ? { distributionDots: true } : { pictureTouched: (row: ThumbRow) => (layout.touchPlays ? tilePanel?.playPicture(row) : undefined) }), tileGrouped: () => tilePanel?.grouped() ?? false, tileBeside: (key: string, step: -1 | 1) => tilePanel?.beside(key, step) ?? null, closeTileLarge: () => tilePanel?.closeLarge() ?? false,
+        ...(browserHost ? { distributionDots: true } : { pictureTouched: (row: ThumbRow) => (layout.touchPlays ? tilePanel?.playPicture(row) : undefined) }), rowSound: { touchPlays: () => layout.touchPlays, play: (row, part) => { tilePanel?.playPicture(row, part); }, stop: () => tilePanel?.pictureGone(), playing: () => tilePanel?.playing() ?? null, part: () => tilePanel?.soundingPart() ?? null }, tileGrouped: () => tilePanel?.grouped() ?? false, tileBeside: (key: string, step: -1 | 1) => tilePanel?.beside(key, step) ?? null, closeTileLarge: () => tilePanel?.closeLarge() ?? false,
         document, figures, window, comparison,
         // (Not from the list beside the tracks, which is the table whatever arrangement was left.)
         showTable: () => { if (['trend', 'distribution', 'tiles'].includes(arrangements.now())) arrangements.goTo('table'); },
@@ -788,7 +788,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             frame: createTileFrame({ offsetOf: filePath => tracks.offsetOf(filePath), comparison, band: listenBand, regionOff: () => regionInView.off(),
                 clip: ask => bandAudio.clip(ask), paint: (...given) => pictureTouch.gestures.paint(...given), redraw: scheduleRender }),
             hint: on => { if (on) hintFooter.show(pictureTouch.tileHint()); else hintFooter.clearIfShowing(pictureTouch.tileHint()); },
-            playingChanged: sounds.syncFile, soundMoved: sounds.showTime,
+            playingChanged: () => { sounds.syncFile(); entryScreen.under.soundMoved(); }, soundMoved: () => { sounds.showTime(); entryScreen.under.soundMoved(); }, besideEnded: key => entryScreen.under.soundEnded(key),
             openChanged: () => { arrangementSeen(); bottom.controls?.sync(); }, thumbsMost: LARGE_BASE, thumbsAudio: LARGE_BASE_S,
             after: (run, ms) => { const timer = window.setTimeout(run, ms); return () => window.clearTimeout(timer); },
             ...(browserHost ? {} : { timers: { setTimeout: (run: () => void, ms: number) => window.setTimeout(run, ms), clearTimeout: (id: number) => window.clearTimeout(id) } }) })

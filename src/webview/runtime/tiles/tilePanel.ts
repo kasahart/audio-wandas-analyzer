@@ -27,7 +27,7 @@ import { levelIdentityOf } from '../common/figureModel';
 import { createTileMaking, type TileMaking, type TileMakingDeps } from './tileMaking';
 import { endsOf, filledEnds, inOrder, longestOf, tileAcross, type TileEnds, type TileFit } from './tileRanges';
 import { createSharedScale } from '../common/sharedScale';
-import { TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tileOneLine, tilePlace, tileWindow, type TileChoice, type TileSection, type TileSize, type TileSizeName } from '../common/tileLayout';
+import { LARGE_ACROSS, LARGE_GAP, LARGE_HEIGHT, LARGE_MIN_WIDTH, LARGE_RIGHT, LARGE_STACKED_HEIGHT, TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tileOneLine, tilePlace, tileWindow, type TileChoice, type TileSection, type TileSize, type TileSizeName } from '../common/tileLayout';
 import { createRowThumbs, type RowThumbs, type ThumbPlace, type ThumbRow } from '../common/rowThumbs';
 import { graphemes } from '../../../shared/utils/graphemes';
 import { HEAD_LEAST, listedNames, listedParts, type ListedNames } from '../common/nameTail';
@@ -36,16 +36,6 @@ import { HEAD_LEAST, listedNames, listedParts, type ListedNames } from '../commo
 const RESIZE_REST_MS = 150;
 /** How many pictures are asked of the host at a time: the rest of the screen's wait their turn. */
 const ASKING = 4;
-/** The height of a picture in the larger view (CSS px), under its caption and over its time axis. */
-const LARGE_HEIGHT = 200;
-/** In a narrow panel the larger view's pictures lie one over the other, lower. */
-const LARGE_STACKED_HEIGHT = 130;
-/** The narrowest picture side by side, the room between the two, and the room right of a picture for its last time tick (CSS px). */
-const LARGE_MIN_WIDTH = 160;
-const LARGE_GAP = 16;
-/** The room under a picture of the larger view for its time axis (CSS px): as tileFigure.ts leaves it. */
-const LARGE_ACROSS = 30;
-const LARGE_RIGHT = 14;
 /** How near the end of the time shown (s) a pause of the sound counts as its end there. */
 const SPAN_SLACK = 0.05;
 /** A time of a media fragment (s): the end of the range as it is drawn, not rounded. */
@@ -89,6 +79,8 @@ export interface TilePanelDeps {
     soundStarts(): void;
     /** The tile playing changed (the table's ▶ of its row turns to ■, and back). */
     playingChanged(): void;
+    /** A recording played by its picture outside the tiles came to its end, with 「続けて再生する」 on. */
+    besideEnded?(key: string): void;
     /** The tile's sound went on: where it is (soundingAt) is written again. */
     soundMoved(): void;
     /** Whether a press on a tile's picture plays it (the screen's "touch plays"); left out: it does not. */
@@ -151,15 +143,18 @@ export interface TilePanel {
     play(filePath: string): void;
     /**
      * Plays a recording whose picture was pressed outside the tiles (the distribution's), or stops it when it plays:
-     * whole, with nothing after it, and without making it a track. The answer takes a start back.
+     * whole, and without making it a track (what follows it is besideEnded's). `part`: from that part (0–1) of its
+     * time, and it goes on from there where it plays. The answer takes a start back.
      */
-    playPicture(row: ThumbRow): () => void;
+    playPicture(row: ThumbRow, part?: number): () => void;
     /** Stops a recording played by its picture outside the tiles, as those pictures go. */
     pictureGone(): void;
     /** The recording whose tile plays (or is about to); null: none. */
     playing(): string | null;
     /** Where the tile that plays is (s of its recording); null: nothing sounds yet. */
     soundingAt(): number | null;
+    /** The same as a part (0–1) of its recording's time; null too where its length is not known. */
+    soundingPart(): number | null;
     /** The same, or where the sound on its way was asked from; null: from the start of what is played. */
     placeAt(): number | null;
     /** Stops a tile's sound (a track starts playing). */
@@ -1166,6 +1161,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             stopSound();
             // A slot played by its button is listened to alone, as is a tile the person has left: nothing follows it.
             if (chain && open && from !== null && !slot) playNext(from);
+            else if (chain && from !== null && from === beside?.key) deps.besideEnded?.(from);
         };
         made.addEventListener('ended', () => { if (made.getAttribute('src') && playingKey !== null) finished(); });
         made.addEventListener('pause', () => {
@@ -1588,17 +1584,22 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const key = picked !== null && tiles.find(row => row.key === picked)?.filePath === filePath ? picked : tiles.find(row => row.filePath === filePath)?.key;
             if (key !== undefined) startSound(key);
         },
-        playPicture(row) {
-            const same = playingKey === row.key && beside?.key === row.key;
+        playPicture(row, part) {
+            const same = part === undefined && playingKey === row.key && beside?.key === row.key;
             if (playingKey !== null) stopSound();
             if (same) { beside = null; return () => undefined; }
             beside = { ...row, value: '', slot: -1, memo: '', group: '' };
-            startSound(row.key, false, true);
+            const seconds = part === undefined ? null : lengthOf(beside);
+            startSound(row.key, false, true, seconds === null ? null : (part ?? 0) * seconds);
             return () => { if (playingKey === row.key) stopSound(); };
         },
         pictureGone() { if (beside && playingKey === beside.key) stopSound(); beside = null; },
         playing: () => (playingKey === null ? null : rowOf(playingKey)?.filePath ?? null),
         soundingAt,
+        soundingPart() {
+            const at = soundingAt(), row = playingKey === null ? undefined : rowOf(playingKey), seconds = row ? lengthOf(row) : null;
+            return at === null || seconds === null ? null : at / seconds;
+        },
         placeAt,
         stopSound,
         playSlot(slot, at = null) {

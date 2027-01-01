@@ -17,7 +17,7 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0�
 
 ## More functions
 
-- **Many files:** the table lists each file's length, sample rate and calibration to sort, filter and group, and takes an attribute CSV (designs, conditions, measured values, scores…) to narrow the list; **Distribution** shows how a column's values spread by group, each recording as a small picture at its value, and Alt+drag on it picks a range. Nothing is analyzed until you pick the recordings to compare.
+- **Many files:** the table lists each file's length, sample rate and calibration to sort, filter and group, and takes an attribute CSV (designs, conditions, measured values, scores…) to narrow the list; **Distribution** shows how a column's values spread by group, each recording as a small picture at its value, and Alt+drag on it picks a range. With many recordings, and in the browser version, the pictures stand in a row under it in the order of the value: press or drag across the distribution, flick the row or press `←` / `→`, and the recording it stops at plays. Nothing is analyzed until you pick the recordings to compare.
 - **Reference track:** transfer function and coherence from one track to the others.
 - **Peaks and harmonics:** the spectrum at the cursor marks its peaks; click one to draw lines at its multiples (1× to 10×).
 - **Listen to one band:** the frame's height, or Alt+drag across the spectrum at the cursor, picks the only frequency band ▶ plays (made by wandas). **Without**, beside the band in the bar at the bottom, plays everything but it.

@@ -14,9 +14,11 @@ import { uiNumber } from '../../../shared/utils/format';
 import type { EntryOpenMessage, EntryProbeCancelMessage, EntryProbeMessage, EntryProbePublication, EntryPublication, EntrySaveSessionMessage } from '../../../shared/analysis/entryScan';
 import { csvColumnTitle, type ExclusionReason, type FigureSet } from '../common/figureModel';
 import { batchBundle, batchCount } from '../../../shared/batch/batchBundle';
+import { distributionGroups, distributionSizes, leafGroups } from './distributionGroups';
+import { createDistributionUnder, type DistributionUnder, type RowSound } from './distributionUnder';
 import { compareGroupNames, groupLabels } from '../../../shared/dataset/distribution';
 import type { FigureAnswers } from '../../answers/figureRequests';
-import { BINS_LANE_ID, createDistributionFigure, distributionHeight, distributionLane, type RowsShown } from '../../screens/distributionFigure';
+import { BINS_LANE_ID, createDistributionFigure } from '../../screens/distributionFigure';
 import { createFilterPopover } from './entryFilterPopover';
 import { createEntryConditions, folderStopOf, type FolderStop } from './entryConditions';
 import { rowsInView, THUMB, THUMB_COLUMN_PX, THUMB_NAME_LEAST_PX, THUMB_REST_MS, type ThumbPlace, type ThumbRow } from '../common/rowThumbs';
@@ -44,7 +46,7 @@ import { setHint } from '../common/hintFooter';
 import { ENTRY_KEYS, keyAction } from '../common/shortcuts';
 import {
     annotatedCsv, datasetRows, fileOfKey, folderLevels, groupOf as datasetGroupOf, isInfo, matchCsv, readDatasetCsv, tableCsv, valueOf, visibleRows,
-    type ColumnId, type DatasetCsv, type DatasetFilter, type DatasetRow, type FileInfo, type GroupId, type InfoId, type LineKey, type ValueId,
+    type ColumnId, type DatasetCsv, type DatasetFilter, type DatasetRow, type FileInfo, type GroupId, type LineKey, type ValueId,
     type ValueRange,
     lineKey, recordingKey, rowTitle,
 } from '../../../shared/dataset/datasetTable';
@@ -62,17 +64,13 @@ import { createEntryPools } from './entryPools';
 import { createEntryBaseField } from './entryBaseField';
 import { createEntryAtFigure, type EntryAtFigure } from './entryAtFigure';
 import { isCondition, setOf, subjectOf } from '../../../shared/dataset/conditions';
-import { closesEntryDialog, rowTaken, filterChipText, focusedLine, neighbourOf, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, distributionLegendHtml, batchPopHtml, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetColumn, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
+import { closesEntryDialog, rowTaken, filterChipText, focusedLine, neighbourOf, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, distributionLegendHtml, batchPopHtml, infoColumns, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
 import { ENTRY_ROW_HEIGHT } from '../common/listSizes';
 import { writeKeptRows } from './keptRows';
 import type { TracksStand } from '../common/types';
 
 /** Scan results are redrawn at most this often (entryRedraw.ts' createThrottle). */
 const REDRAW_MS = 250;
-/** A lane of the distribution's Figure (CSS px): low above the table, between these on the right. */
-const DIST_FIGURE_STRIP_LANE = 40, DIST_FIGURE_LANE_MIN = 64, DIST_FIGURE_LANE_MAX = 150;
-/** On its own (the table out of the way) a group's lane may be this high. */
-const DIST_FIGURE_ALONE_LANE_MAX = 360;
 /** From this width of the window the distribution stands beside the table without being asked for (docs/design-spec.md D02, D05). */
 const DIST_BESIDE_FROM_PX = 1200;
 /** The table's rows are this tall, exactly (CSS: .entry-table tr.entry-row), so only the rows on screen are drawn. */
@@ -172,8 +170,9 @@ export interface EntryScreenDeps {
      * pictures it keeps); `rest`: the table has come to rest, so the pictures not kept are asked for. None: no pictures.
      */
     thumbs?(items: readonly ThumbPlace[], rest: boolean, most?: number): void;
-    /** The distribution on its own draws dots and bars, never the pictures (the Web version). */
+    /** The distribution on its own has no pictures at their values (the Web version): its recordings are in the row under it. */
     distributionDots?: boolean;
+    rowSound?: RowSound;
     /** A recording's picture on the distribution was pressed: it plays where a press on a picture does ("touch plays"); the answer takes it back. */
     pictureTouched?(row: ThumbRow): (() => void) | void;
     /** Whether the tile view lays the tiles in rows of their own for each group: the tiles are then given group after group. */
@@ -253,6 +252,8 @@ export interface EntryScreen extends ReportRows, EntryOpened, KeptOfFolder {
     fileTitle(path: string): string;
     /** Maximized, shows the distribution alone over the whole window (the table hidden, its filters and picked row kept), or the table beside it again. */
     setDistributionOnly(only: boolean): void;
+    /** The recordings leafed through under the distribution. */
+    under: Pick<DistributionUnder, 'shown' | 'soundMoved' | 'soundEnded'>;
     distributionOnly(): boolean;
     /** Whether the recordings' small pictures are wanted (the choice of the folder). */
     picturesWanted(): boolean;
@@ -403,26 +404,26 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     };
     const pickDistributionRow = (key: string, picture: boolean): (() => void) => {
         const back = tableNow(), touched = picture ? thumbRowOf(key) : null;
+        if (under.shown()) { under.row.toRow(key); return back; }
+        focusRecording(key);
+        picking.press(focus.key);
+        const quiet = touched ? deps.pictureTouched?.(touched) : undefined;
+        return () => { quiet?.(); back(); };
+    };
+    /** The table goes to a recording picked on the distribution. */
+    const focusRecording = (key: string): void => {
         // The very row the readout read (R7, R13), filters off if they hide it: never another row of its file. A
         // dot of a recording (a value of the file, not of a channel) goes to the file's row (focusFile).
         if (rows.some(row => row.key === key)) {
             if (!shownRows.some(row => row.key === key)) choose({ mode: 'all', filters: [], tracksOnly: false });
             focusRow(lineKey(key), true);
         } else focusFile(fileOfKey(key));
-        picking.press(focus.key);
-        const quiet = touched ? deps.pictureTouched?.(touched) : undefined;
-        return () => { quiet?.(); back(); };
     };
-    const thumbRowOf = (key: string): ThumbRow | null => { const row = rowOf(key); return row ? { key, filePath: row.filePath, channel: row.ch - 1, name: rowName(key) } : null; };
+    const thumbRowOf = (key: string): ThumbRow | null => { const row = rowOf(key); return row ? { key, filePath: row.filePath, channel: row.ch - 1, name: rowName(key), seconds: headers.info.get(row.filePath)?.durationS } : null; };
     /** The recordings the distribution alone shows as pictures, where each is. */
     let distPictures: ThumbPlace[] = [];
-    /** How the distribution shows its recordings now, said in the row over it. */
-    let distShown: RowsShown = { as: 'counts', inView: 0 };
     const writeDistNote = (): void => {
-        const ways = [
-            distShown.as === 'pictures' ? strings.dsDistPictures : distShown.as === 'many' ? strings.dsDistMany.replace('{n}', uiNumber(distShown.inView, strings.uiLocale)) : distShown.as === 'dots' ? strings.dsDistDots : '',
-            valueRange() || screen.classList.contains('is-dist-strip') ? '' : strings.dsDistDrag,
-        ];
+        const ways = [...under.words(), valueRange() || screen.classList.contains('is-dist-strip') ? '' : strings.dsDistDrag];
         const note = query<HTMLElement>('[data-entry-dist-note]'), text = ways.filter(Boolean).join(strings.dsDistNoteJoin);
         if (note.textContent !== text) note.textContent = text;
     };
@@ -435,6 +436,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     /** Nothing to draw: the Figure off, and why in its place (nothing said while folded above the table). */
     const noDistribution = (why: string): false => {
         distFigure?.hide();
+        under.row.hide();
         distHost.hidden = true;
         for (const part of ['count', 'legend', 'note']) query<HTMLElement>(`[data-entry-dist-${part}]`).textContent = '';
         distEmpty.textContent = why;
@@ -448,17 +450,30 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         pickRange: range => pickValueRange(range), pickRow: pickDistributionRow, roleColour: role => roleColorOf(role) ?? unnumberedColour(slots()[Number(role?.slice('compare'.length))]),
         pictures: items => {
             if (!items.length && !distPictures.length) return;
-            distPictures = items.flatMap(({ row, host, size }) => { const own = thumbRowOf(row); if (own) host.dataset.filePath = own.filePath; return own ? [{ row: own, host, size }] : []; });
+            distPictures = under.places(items);
             placeThumbs();
         },
-        shownAs: shown => { distShown = shown; writeDistNote(); },
+        goTo: ({ group, value, row, done }) => {
+            const back = tableNow(), stood = under.row.toValue(group, value, row, done);
+            return () => { stood(); back(); };
+        },
+        shownAs: shown => under.shownAs(shown),
         drawn: () => {
+            under.row.marks();
             if (!distToSlot || !screen.classList.contains('is-dist-strip')) return;
             distToSlot = false;
             const lane = distFigure?.inspect()?.lanes.find(item => item.bins?.marks.length);
             if (lane) distHost.scrollTop = Math.max(0, lane.frame.top - 10);
         },
     }) : null;
+    const under = createDistributionUnder({
+        document, window, host: query<HTMLElement>('[data-entry-dist-row]'), plot: distHost, strings, always: deps.distributionDots === true, sound: deps.rowSound,
+        asked: () => !screen.hidden && distributionOnly && pictures && !!deps.thumbs, playing: () => deps.playing?.() ?? null, recording: key => thumbRowOf(key),
+        nameOf: key => rowName(key), valueOf: item => `${valueLabel(chosen.value)} ${formatValue(item.value)}`, place: key => distFigure?.place(key) ?? null,
+        colourOf: key => { const slot = slots().findIndex(own => !!own && subjectOf(own) === fileOfKey(key)); return slot < 0 ? undefined : roleColorOf(slot === 0 ? 'base' : `compare${slot}`) ?? unnumberedColour(slots()[slot]); },
+        placed: () => placeThumbs(), changed: scheduleDistribution, noted: () => writeDistNote(),
+        choose: key => { if (focus.key !== lineKey(key)) { focusRecording(key); compareSettled(true); } deps.announce(rowName(key)); },
+    });
     /** The column last handed to the figure service, as text, and its version: another text is another version (compared whole, never by a hash of it). */
     let columnText = '', columnVersion = 0;
     /**
@@ -469,7 +484,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
      */
     const paintColumn = (): boolean => {
         const value = chosen.value;
-        if (screen.hidden || !withDistribution()) { distFigure?.hide(); return false; }
+        if (screen.hidden || !withDistribution()) { distFigure?.hide(); under.row.hide(); return false; }
         if (value === 'none') return noDistribution(attached.csv ? strings.dsDistNoNumber : strings.dsDistNoCsv);
         if (!distFigure) return noDistribution(strings.dsDistEmpty);
         const poolRows = distributionRows();
@@ -477,25 +492,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // The column's version: its rows and values as text (a table edited or filtered is another version).
         const text = [value, poolRows.map(row => row.key).join('\n'), values.join(',')].join('\u0000');
         if (text !== columnText) { columnText = text; columnVersion += 1; }
-        const groups = new Map<string, string[]>();
-        // The row that stands for a recording in a group (its first), by the recording and the group.
-        const once = new Map<string, string>();
-        // Each row's own stand-in: a slot on another channel of the recording is that recording's line.
-        const standIn = new Map<string, string>();
-        // The groups with a number at all (no lane of a group with none).
-        const numbered = new Set<string>();
-        for (const row of poolRows) {
-            const name = datasetGroupOf(row, chosen.group);
-            if (Number.isFinite(valueOf(row, value))) numbered.add(name);
-            // A CSV value is the recording's: each recording once a group (its first row). A row with a blank is the
-            // group's too: the service counts it (its `blank`), the screen does not leave it out.
-            const first = once.get(`${row.filePath}\u0000${name}`);
-            standIn.set(row.key, first ?? row.key);
-            if (first !== undefined) continue;
-            once.set(`${row.filePath}\u0000${name}`, row.key);
-            groups.set(name, [...(groups.get(name) ?? []), row.key]);
-        }
-        const shown = [...groups.entries()].filter(([name]) => numbered.has(name)).sort(([a], [b]) => compareGroupNames(a, b)).map(([name, keys]) => ({ name, rows: keys }));
+        const { shown, standIn } = distributionGroups(poolRows, row => datasetGroupOf(row, chosen.group), row => valueOf(row, value));
         if (!shown.length) return noDistribution(strings.dsDistEmpty);
         distEmpty.hidden = true;
         const range = valueRange();
@@ -512,18 +509,21 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // so the table under it is where it was.
         distHost.hidden = false;
         // (On its own it leaves less room under it: the bar of controls stands right below, and its lanes keep their height.)
-        const available = Math.max(0, query<HTMLElement>('[data-entry-dist-area]').clientHeight - distHost.offsetTop - (distributionOnly ? 4 : 16));
-        const lane = strip ? DIST_FIGURE_STRIP_LANE : Math.max(DIST_FIGURE_LANE_MIN, Math.min(distributionOnly ? DIST_FIGURE_ALONE_LANE_MAX : DIST_FIGURE_LANE_MAX, distributionLane(available, shown.length)));
-        distHost.style.height = strip ? `${distributionHeight(Math.min(2, shown.length), lane)}px` : '';
-        distHost.style.maxHeight = strip ? '' : `${Math.max(available, distributionHeight(1, DIST_FIGURE_LANE_MIN))}px`;
+        const room = Math.max(0, query<HTMLElement>('[data-entry-dist-area]').clientHeight - distHost.offsetTop - (distributionOnly ? 4 : 16));
+        const width = Math.max(240, distHost.clientWidth || distBox.clientWidth || 400);
+        const { leaves, lane, pictureLane, height, maxHeight } = distributionSizes(room, distBox.clientWidth || width, shown.length, { strip, alone: distributionOnly, under: under.shown() });
+        Object.assign(distHost.style, { height, maxHeight });
+        const groupLabel = (name: string): string => (chosen.group === 'none' ? strings.dsDistAll : `${prefix}${labels.get(name) ?? name}` || strings.dsFilterBlank);
+        const middle = standIn.get(focus.key ?? '') ?? null;
         distFigure.show({
             column: { key: `column:${value}`, version: `v${columnVersion}`, rows: poolRows.map(row => row.key), values },
             columnName: csvColumnTitle(value.slice(4), strings),
             groups: shown,
-            groupLabel: name => (chosen.group === 'none' ? strings.dsDistAll : `${prefix}${labels.get(name) ?? name}` || strings.dsFilterBlank),
+            groupLabel,
             roles: slots().flatMap((key, slot) => { const row = key ? standIn.get(key) : undefined; return row ? [{ row, role: slot === 0 ? 'base' : `compare${slot}` }] : []; }),
-            rowName, selection: range, axes: `${value}|${chosen.group}`, pictures: distributionOnly && pictures && picturesOffered(), chosen: standIn.get(focus.key ?? '') ?? null,
-        }, Math.max(240, distHost.clientWidth || distBox.clientWidth || 400), lane);
+            rowName, selection: range, axes: `${value}|${chosen.group}`, pictures: distributionOnly && pictures && !!deps.thumbs && !deps.distributionDots, pictureLane, goes: leaves !== null, chosen: middle,
+        }, width, lane);
+        if (leaves) under.row.show(leafGroups(shown, groupLabel, key => { const row = rowOf(key); return row ? valueOf(row, value) : null; }, range), middle, leaves); else under.row.hide();
         return true;
     };
     // The chain is edited where the analysis is decided: the track view's steps (trackStageMode.ts). The table
@@ -648,6 +648,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const tileLine = (key: LineKey): LineKey => [slots()[comparison.compared()], ...slots().slice(1), slots()[0]].find(own => own && subjectOf(own) === subjectOf(key)) ?? key;
     /** The row the keys and the bar act on, only while it is listed: one a filter hides plays nothing and takes no role. */
     const listedFocus = (): LineKey | null => (focus.key && listedRows().some(row => row.key === focus.key) ? focus.key : null);
+    /** The same, or with the recordings leafed through under the distribution the one in the middle. */
+    const atHand = (): LineKey | null => { const key = under.at(); return key === null ? listedFocus() : lineKey(key); };
     /** A row the user picked takes the focus; `inSet`: as it is listed under that set, not its own line. */
     function focusOn(key: LineKey | null, inSet?: string): void {
         Object.assign(focus, { key, picked: true, inSet });
@@ -677,12 +679,6 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const csv = attached.csv;
         return (csv?.attributes ?? []).filter(column => csv?.numeric[column]).map(column => ({ id: `csv:${column}` as ValueId, label: column }));
     }
-    /** The columns of a file's own information, as the table names them. */
-    const infoColumns = (): Array<DatasetColumn & { id: InfoId }> => [
-        { id: 'duration', label: strings.entryColDuration, numeric: true },
-        { id: 'fs', label: strings.entryColRate, numeric: true, title: strings.entryColRateTitle },
-        { id: 'calibration', label: strings.entryColCalibration, numeric: false },
-    ];
     /** A row's file information: what the header says, and whether the host has a calibration for the row's channel (any channel, while the header has not said how many there are), in the screen's word. */
     const infoOf = (filePath: string, channel?: number): FileInfo => {
         const { calibrated: channels, ...info } = headers.info.get(filePath) ?? {};
@@ -702,7 +698,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const valueLabel = (id: ValueId): string => (id === 'none' ? strings.dsValueNone : id.slice(4));
     const groupLabel = (id: GroupId): string => groupOptions().find(option => option.id === id)?.label ?? id;
     const columnLabel = (column: ColumnId): string => (column === 'name' ? strings.entryColFile : column === 'ch' ? strings.dsCh
-        : column === 'none' ? strings.dsGroupNone : isInfo(column) ? (infoColumns().find(item => item.id === column)?.label ?? column)
+        : column === 'none' ? strings.dsGroupNone : isInfo(column) ? (infoColumns(strings).find(item => item.id === column)?.label ?? column)
             : column.startsWith('csv:') ? column.slice(4) : groupLabel(column));
     /** A column of numbers (a range filter, numeric order): a CSV column of numbers, a file's length or sample rate. */
     const numericColumn = (column: ColumnId): boolean => (column.startsWith('csv:') ? !!attached.csv?.numeric[column.slice(4)] : column === 'duration' || column === 'fs');
@@ -714,7 +710,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             columns: {
                 name: { id: 'name', label: strings.entryColFile, numeric: false },
                 ch: { id: 'ch', label: strings.dsCh, numeric: true },
-                info: infoColumns(),
+                info: infoColumns(strings),
                 ...(chosen.group === 'none' ? {} : { group: { id: chosen.group, label: groupLabel(chosen.group), numeric: false } }),
                 ...(chosen.value === 'none' ? {} : { value: { id: chosen.value, label: valueLabel(chosen.value), numeric: true } }),
             },
@@ -835,7 +831,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         syncDistribution();
         // Asked for but with no room: the choice stays, greyed, and says why.
         picturesInput.disabled = pictures && !picturesFit && !distributionOnly;
-        const picturesHint = picturesInput.disabled ? strings.hintCondPicturesNoRoom : distributionOnly ? strings.hintCondPicturesDist : strings.hintCondPictures;
+        const picturesHint = picturesInput.disabled ? strings.hintCondPicturesNoRoom : distributionOnly ? (deps.distributionDots ? strings.hintCondPicturesRow : strings.hintCondPicturesDist) : strings.hintCondPictures;
         if (picturesPick.dataset.hint !== picturesHint) setHint(picturesPick, picturesHint);
         const chips = filterChipsHtml(chosen.filters, columnLabel, formatColumn, text, chosen.mode === 'all' ? { count: new Set(rows.filter(row => view.shown?.has(row.filePath)).map(row => row.filePath)).size + slots().filter(key => key && isCondition(key)).length, only: chosen.tracksOnly } : undefined);
         if (chipsBox.innerHTML !== chips) chipsBox.innerHTML = chips;
@@ -934,7 +930,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         else distFigure?.hide();
     }
     /** Whether the arrangement on screen can show the pictures at all. */
-    const picturesOffered = (): boolean => !!deps.thumbs && !(distributionOnly && deps.distributionDots);
+    const picturesOffered = (): boolean => !!deps.thumbs;
     /** Whether the table is wide enough for them: the file's name keeps THUMB_NAME_LEAST_PX beside the pictures' column. */
     let picturesFit = true;
     const picturesOn = (): boolean => pictures && picturesFit && maximized && !!deps.thumbs && chosen.mode !== 'unmatched';
@@ -996,10 +992,11 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             items.push({ row: { key: row.key, filePath: row.filePath, channel: row.ch - 1, name: rowName(row.key), seconds: headers.info.get(row.filePath)?.durationS }, line, host });
         }
         for (const [key, host] of [...thumbHosts]) if (!keep.has(key)) { host.remove(); thumbHosts.delete(key); }
-        // The distribution on its own: its pictures are what was gone to, so all it shows are asked for (as the tiles are).
-        if (distributionOnly && !screen.hidden) items.push(...distPictures);
+        // The distribution on its own: its pictures are what was gone to, so all it shows are asked for (as the tiles are);
+        // of the row under it, which passes by many, as few unasked as of the table.
+        if (distributionOnly && !screen.hidden) items.push(...(under.shown() ? under.pictures() : distPictures));
         // Whether the person turned the pictures off is in the folder's session: nothing is asked for before it is back.
-        deps.thumbs?.(items, rest && session.loaded, distributionOnly ? items.length : undefined);
+        deps.thumbs?.(items, rest && session.loaded, distributionOnly && !under.shown() ? items.length : undefined);
         if (!rest && items.length) thumbsRest = window.setTimeout(() => { thumbsRest = undefined; placeThumbs(true); }, THUMB_REST_MS);
     }
     /** Only the rows on screen are drawn (rowWindow): the rest are spacers. */
@@ -1482,7 +1479,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
 
     // ---- the column filter: like a spreadsheet's ▾ (sort, clear, search + a check list or a range, OK / Cancel)
     const filterPop = createFilterPopover({
-        screen, head, chipsBox, text, rows: () => rows, excluded, infoColumns, csv: () => attached.csv, groupOptions,
+        screen, head, chipsBox, text, rows: () => rows, excluded, infoColumns: () => infoColumns(strings), csv: () => attached.csv, groupOptions,
         filters: () => chosen.filters, sort: () => chosen.sort, group: () => chosen.group, value: () => chosen.value,
         columnLabel, numericColumn, formatColumn, choose, after: fn => redraw.after(fn), renderPopovers: () => renderPopovers(),
         announce: message => deps.announce(message), shownCount: () => shownRows.length, through: filters => pools.through(filters), makeSet: (name, of) => setActions.make(name, of),
@@ -1570,6 +1567,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (line && focus.key === key && focus.inSet !== inSet) { focus.inSet = inSet; render(); }
     };
     const actions: Record<string, (target: HTMLElement) => void> = {
+        'entry-leaf-back': () => under.row.page(-1), 'entry-leaf-on': () => under.row.page(1),
         'entry-filters-clear': () => { choose({ mode: 'all', filters: [], tracksOnly: false }, true); query<HTMLElement>('[data-entry-table]').focus({ preventScroll: true }); },
         'entry-list-width': target => deps.setListWidth?.(Number(target.dataset.width)),
         'entry-view-unmatched': () => { const open = chosen.mode === 'unmatched' && conditions.inspect().stop === 'table'; choose({ mode: open ? 'all' : 'unmatched' }, true); if (!open) deps.showTable?.(); },
@@ -1788,14 +1786,15 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if ((ownKeys(event) && !slotOnRuler(event) && !pickedInTrend(event)) || event.ctrlKey || event.metaKey || event.altKey) return true;
             const action = keyAction(ENTRY_KEYS, event.key);
             const columns = deps.tileColumns?.() ?? null;
-            // ← and → are the tile view's: in the table they stay the browser's (its sideways scroll).
+            if ((action === 'tile-left' || action === 'tile-right') && columns === null && under.shown()) { event.preventDefault(); under.row.step(action === 'tile-right' ? 1 : -1); return true; }
+            // ← and → are the tile view's and the distribution's row's: in the table they stay the browser's (its sideways scroll).
             if ((action === 'tile-left' || action === 'tile-right') && columns === null) return true;
             if (action) event.preventDefault();
             // In the tile view a tile is a recording, shown by its first listed row: the keys act on that row, the one the
             // tile's caption and tools are of (the table may have left the focus on another channel's row).
             if (action && columns !== null) { const tile = tileRows().picked; if (tile !== null) focus.key = lineKey(tile); }
             if (action === 'slot') {
-                const key = listedFocus(), slot = Number(event.key);
+                const key = atHand(), slot = Number(event.key);
                 // (Pressed again it stays the compared one of that number: × takes it off.)
                 if (event.repeat || !key) return true;
                 if (slot > 0 && slots()[slot] === key) picking.pin(); else setSlot(slot, key);
@@ -1803,7 +1802,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // (Not waiting for the row the keys have just stopped on.)
             else if (action === 'open') { picking.settleNow(); openSlotted(); }
             // (A condition's recordings are heard one at a time: Space lists them, as the button in ▶'s place does.)
-            else if (action === 'play') { const key = listedFocus(); if (key && isCondition(key)) { entryLines.toggle(key); render(); } else if (key) deps.play?.(subjectOf(key)); }
+            else if (action === 'play') { const key = atHand(); if (key && isCondition(key)) { entryLines.toggle(key); render(); } else if (key && !under.play(subjectOf(key))) deps.play?.(subjectOf(key)); }
             else if (action === 'memo') { const key = listedFocus(); if (key && !isCondition(key)) openMemo(key); }
             else if (action === 'track') { const key = listedFocus(); if (key && chosen.mode === 'all') { toggleTrack(columns === null ? key : tileLine(key)); render(); } }
             else if (action === 'exclude') { if (!event.repeat) excludeFocused(); }
@@ -1821,7 +1820,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     });
 
     return {
-        dispose() { removeKeys(); picking.cancel(); if (thumbsRest !== undefined) window.clearTimeout(thumbsRest); deps.thumbs?.([], false); conditions.dispose(); distFigure?.dispose(); },
+        dispose() { removeKeys(); picking.cancel(); if (thumbsRest !== undefined) window.clearTimeout(thumbsRest); deps.thumbs?.([], false); conditions.dispose(); distFigure?.dispose(); under.row.dispose(); },
         open(paths: string[], root = '', maximize = false, csv?: { name: string; text: string }): void {
             opening += 1;
             headers.clear();
@@ -1886,16 +1885,17 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         pickHidden: () => !screen.hidden && focus.picked && listedFocus() === null,
         playTarget() {
             // In the tile view the picked tile's row, as the keys there take it.
-            const key = (deps.tileColumns?.() ?? null) !== null ? tileRows().picked ?? listedFocus() : listedFocus();
+            const key = (deps.tileColumns?.() ?? null) !== null ? tileRows().picked ?? listedFocus() : atHand();
             return screen.hidden || !key || isCondition(key) ? null : fileOfKey(key);
         },
         playPicked() {
             const filePath = this.playTarget();
-            if (filePath !== null) deps.play?.(filePath);
+            if (filePath !== null && !under.play(filePath)) deps.play?.(filePath);
             return filePath !== null;
         },
         fileTitle,
         roleNames: () => [slots()[0] ?? picking.baseCondition(), ...slots().slice(1)].map(key => (key ? rowName(key) : null)), baseCondition: picking.baseCondition,
+        under,
         setDistributionOnly: next => { if (!screen.hidden) setDistributionOnly(next); },
         distributionOnly: () => !screen.hidden && maximized && distributionOnly,
         picturesWanted: () => pictures,

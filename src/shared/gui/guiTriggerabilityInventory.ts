@@ -176,6 +176,8 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'entry-fsort',
     'entry-sort',
     'entry-pictures',
+    'entry-leaf-back',
+    'entry-leaf-on',
     'entry-dist-beside',
     'entry-group',
     'entry-memo-close',
@@ -654,6 +656,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         label: 'Show the levels of the folder\'s recordings over the time each was made, from the folder\'s summary table (updated only on its button, with counts and an estimate first; stoppable); the band pictures as levels or as each recording\'s difference from the median of each band (said beside them), with the recordings farthest from it listed; a row pressed marks its recording\'s column and draws its difference from the median band by band',
         entryPoints: ['selection-toolbar'],
         triggers: ['arrange-stop', 'trend-update', 'trend-stop', 'trend-bands-level', 'trend-bands-spread', 'trend-far-pick'],
+        regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'distribution-row',
+        label: 'Leaf through the recordings in the order of a value, under the distribution alone in the window, where their pictures do not stand at their values (more than 60 in view, values too close together, or the browser version): the one in the middle is the one chosen, marked on the distribution, and plays where "Touch plays" is on. A press or a drag on the distribution, a flick, the wheel, ← / →, a press on a neighbour or a button at either end goes along them; a press on the middle picture plays from there',
+        entryPoints: ['selection-toolbar', 'canvas-gesture', 'keyboard'],
+        triggers: ['arrange-stop', 'entry-pictures', 'entry-leaf-back', 'entry-leaf-on', 'entry-tiles-chain', 'Drag', '← / →'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

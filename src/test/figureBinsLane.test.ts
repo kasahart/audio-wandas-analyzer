@@ -307,3 +307,31 @@ test('rows the screen shows as pictures: no bar, dot, tick or count axis is pain
     hover(page, figure, 'A', 60, 3.9, { line: 'A:compare1', role: 'compare1', point: { index: 1, x: 60, value: 4, key: 'r3' } });
     assert.equal(figure.inspect().readout, 'three.wav / 60.0', 'a role\'s line is drawn over the pictures, and read');
 });
+
+test('on a lane the screen goes along, a click and a plain drag tell the place, a click on a row tells the row, and neither picks a bar nor zooms; Alt+drag still picks a range', () => {
+    const page = figurePage();
+    const { figure } = shown(page, null, undefined, { scrubs: () => true });
+    const { ranges, picks } = signals(figure);
+    const rule = 'Rule: with the row of recordings under it a press or a drag on the distribution goes to a recording (docs/display-rules.md R4). Fix: src/webview/figure/figure.ts scrub';
+    const told: Array<{ lane: string; x: number | null; row?: string; done: boolean }> = [];
+    let back = 0;
+    figure.on('scrub', at => { told.push({ ...at, x: at.x === null ? null : Math.round(at.x) }); return () => { back += 1; }; });
+    hover(page, figure, 'A', 62, 2, { line: 'A:bars', point: { index: 2, x: 62.5, value: 3, xStep: 25 } });
+    click(page, figure, 'A', 62, 2);
+    assert.deepEqual(told.splice(0), [{ lane: 'A', x: 62, done: true }], `${rule}: on a bar, the value under the pointer.`);
+    hover(page, figure, 'A', 60, 3.9, { line: 'A:compare1', role: 'compare1', point: { index: 1, x: 60, value: 4, key: 'r3' } });
+    click(page, figure, 'A', 60, 3.9);
+    assert.deepEqual(told.splice(0), [{ lane: 'A', x: 60, row: 'r3', done: true }], `${rule}: on a row, that row.`);
+    const before = figure.inspect().lanes[0].range;
+    page.mouse(figure.canvas, 'mousedown', xPx(20), yPx('A', 1));
+    page.mouse(figure.canvas, 'mousemove', xPx(50), yPx('A', 1), { buttons: 1 });
+    page.mouse(figure.canvas, 'mousemove', xPx(70), yPx('A', 2), { buttons: 1 });
+    page.mouse(page.document, 'mouseup', xPx(70), yPx('A', 2));
+    assert.deepEqual(told.splice(0), [{ lane: 'A', x: 50, done: false }, { lane: 'A', x: 70, done: false }, { lane: 'A', x: 70, done: true }], rule);
+    assert.deepEqual([picks, ranges, figure.inspect().lanes[0].range, figure.inspect().box], [[], [], before, null], 'nothing picked, no box drawn, no zoom');
+    page.mouse(figure.canvas, 'mousedown', xPx(20), yPx('A', 1), { altKey: true });
+    page.mouse(figure.canvas, 'mousemove', xPx(70), yPx('A', 1), { buttons: 1, altKey: true });
+    page.mouse(page.document, 'mouseup', xPx(70), yPx('A', 1), { altKey: true });
+    assert.deepEqual([told, ranges.length], [[], 1]);
+    assert.equal(back, 0);
+});

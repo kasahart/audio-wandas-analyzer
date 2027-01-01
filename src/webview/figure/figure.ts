@@ -49,6 +49,7 @@ import { placeLineNames, type PlacedName } from './lineNames';
 import { fitted } from './pngLegend';
 import { axisInk, levelColorsAreLight, levelInk, onLevelColors } from '../shell/levelColours';
 import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf, noValueColour, paintColourBar, paintStackBars, paintStackRows, stackPixelsOf, stackTintsOf, upScale, type ImagePalette, type ImagePixels, type StackTints } from './imageLane';
+import { FRAME_GRIP_PX, frameDragged, gripCursor, type FigureFrame, type FigureFramePart, type FrameGrip, type FrameMade } from './frameGrip';
 import { waitingClick } from './pendingClick';
 import { tableOf, type ExportNames, type FigureTable } from './exportTable';
 import { bandBars, paintSpreads, spreadOutlines, spreadText, type SpreadOutlines, type SpreadWords } from './spread';
@@ -160,22 +161,6 @@ export interface FigurePlacedLane {
     events?: { used: number; total: number; missing?: 'pending' | 'stale' | 'failed' | 'evicted' | 'too-large' };
 }
 
-/**
- * The frame the screen shows on a lane (what a picking drag placed there: a Tracks row's loop and listening band), in
- * the lane's values: its stretch across, and on an image lane its stretch up. Null: it has none on that axis.
- */
-export interface FigureFrame {
-    x: readonly [number, number] | null;
-    y: readonly [number, number] | null;
-}
-/** The edges of a frame a press grabbed; none of them: its inside (the frame is moved whole). */
-export interface FigureFramePart { left: boolean; right: boolean; top: boolean; bottom: boolean }
-
-/** A frame's edge is grabbed within this far of it (CSS px) on either side: a hit area 10 px wide. */
-export const FRAME_GRIP_PX = 5;
-/** A frame is never dragged narrower or lower than this (CSS px): its edges stay apart, and its height stays a band. */
-export const FRAME_MIN_PX = 9;
-
 /** Alt+drag: a stretch of the axis across, in its values. */
 export interface FigureRange {
     lane: string;
@@ -260,6 +245,13 @@ export interface FigureSignals {
      * to take it back (the second press of a double click).
      */
     place: (at: { lane: string; x: number }) => (() => void) | void;
+    /**
+     * A click on a lane the screen goes along (FigureOptions.scrubs), or a drag across it: the place across under the
+     * pointer, at every move and once more at the release (`done`); `row`: the table row read at a click (its dot, its
+     * role's line), which is the one meant however close another is. `x` is null when the drag was abandoned. For a
+     * click the screen may return how to take it back.
+     */
+    scrub: (at: { lane: string; x: number | null; row?: string; done: boolean }) => (() => void) | void;
     /**
      * A picture was drawn, or none could be: what it showed and counted (計算ア's sets, as the service returned them),
      * for the screen to write beside it (a legend's n); null while there is none.
@@ -454,6 +446,11 @@ export interface FigureOptions {
      * clicks are those of a Figure whose screen listens to neither. Not asked where it is left out.
      */
     picksRange?: (lane: string) => boolean | null;
+    /**
+     * Whether a click or a plain drag on a lane goes along its axis across (FigureSignals.scrub), in the place of a
+     * pick, of a bar's stretch and of the box zoom. Alt+drag still picks a stretch; the wheel and the axis's field zoom.
+     */
+    scrubs?: (lane: string) => boolean;
     /** A plain drag zoomed into its box while `picksRange` said no: the screen's Zoom ends with it. */
     dragZoomed?: () => void;
     /**
@@ -828,9 +825,6 @@ interface LaneView {
     up: AxisScale;
 }
 
-/** A press on the screen's frame: the part grabbed and the frame's box at the press (CSS px; null: no stretch on that axis). */
-type FrameGrip = { part: FigureFramePart; x: [number, number] | null; y: [number, number] | null; frame: FigureFrame };
-
 /**
  * The selected point: its name as the service gave it (lane, line, role, recording key,
  * the line's answer version, the point: index, place, answer, step), the read that gave it, and the picture it was
@@ -872,7 +866,7 @@ export function createFigure(options: FigureOptions): Figure {
     if (!options.readout) { readout.className = 'plot-readout figure-readout'; (options.readoutHost ?? options.host).append(readout); }
     const presses = pagePresses(doc);
     const token = {};
-    const listeners: { [K in keyof FigureSignals]: Set<FigureSignals[K]> } = { pick: new Set(), view: new Set(), range: new Set(), picture: new Set(), read: new Set(), across: new Set(), reset: new Set(), placed: new Set(), shift: new Set(), ranging: new Set(), framing: new Set(), place: new Set() };
+    const listeners: { [K in keyof FigureSignals]: Set<FigureSignals[K]> } = { pick: new Set(), view: new Set(), range: new Set(), picture: new Set(), read: new Set(), across: new Set(), reset: new Set(), placed: new Set(), shift: new Set(), ranging: new Set(), framing: new Set(), place: new Set(), scrub: new Set() };
     /** The line last told as read (`lane line`; empty: none). */
     let toldRead = '';
     let toldPlaced = '';
@@ -932,7 +926,7 @@ export function createFigure(options: FigureOptions): Figure {
     let lastRead: { number: number; lane: string; x: number; y: number; row: string | null; ticket: ReturnType<FigureRequests['read']> } | null = null;
     /** The pointer over the canvas (CSS px from its top left), null when it is not over it. */
     let pointer: { x: number; y: number } | null = null;
-    let press: { x: number; y: number; clientX: number; clientY: number; lane: LaneView; isDrag: boolean; to: { x: number; y: number }; alt: boolean; shift: boolean; read: PressRead; acrossOnly?: boolean; armed?: boolean; grip?: FrameGrip; handle?: true } | null = null;
+    let press: { x: number; y: number; clientX: number; clientY: number; lane: LaneView; isDrag: boolean; to: { x: number; y: number }; alt: boolean; shift: boolean; read: PressRead; acrossOnly?: boolean; armed?: boolean; scrub?: boolean; grip?: FrameGrip; handle?: true } | null = null;
     /** `band`: an Alt+drag boxing an image lane (a stretch across and up picked, FigureRange.y), drawn unlike a zoom's box. */
     let box: { lane: string; from: { x: number; y: number }; to: { x: number; y: number }; band?: boolean; label?: string } | null = null;
     const popover: RangePopover = installRangePopover(doc, {
@@ -2219,17 +2213,22 @@ export function createFigure(options: FigureOptions): Figure {
         else read.arrive = got => click.arrived(held() ? null : got);
         return () => () => click.takeBack();
     };
+    /** The value across under a place of the canvas, held to the lane's ends. */
+    const acrossAt = (lane: LaneView, x: number): number => lane.x.at(Math.max(0, Math.min(1, (x - lane.frame.left) / lane.frame.width)));
     /**
      * A click where the screen takes its place across (FigureSignals.place): the place of the point read at the press
      * (R7, R13: a click acts on what the readout reads; a read on its way is waited for), and where nothing is read
      * (off the recording, a lane with no readout) the place under the pointer.
      */
-    const placeTap = (done: { x: number; lane: LaneView; read: PressRead }, stands: () => boolean): PressClick | void => {
+    const placeTap = (done: { x: number; lane: LaneView; read: PressRead; scrub?: boolean }, stands: () => boolean): PressClick | void => {
         const lane = done.lane;
-        const under = lane.x.at(Math.max(0, Math.min(1, (done.x - lane.frame.left) / lane.frame.width)));
+        const under = acrossAt(lane, done.x);
         const tell = (got: Hit | null): (() => void) | void => {
-            const at = { lane: lane.id, x: got && 'pick' in got && got.pick.lane === lane.id ? got.pick.point.x : under };
-            const undos = [...listeners.place].map(listener => listener(at)).filter((undo): undo is () => void => typeof undo === 'function');
+            const point = got && 'pick' in got && got.pick.lane === lane.id ? got.pick.point : null;
+            const told = done.scrub
+                ? [...listeners.scrub].map(listener => listener({ lane: lane.id, x: under, ...(point?.key !== undefined ? { row: point.key } : {}), done: true }))
+                : [...listeners.place].map(listener => listener({ lane: lane.id, x: point ? point.x : under }));
+            const undos = told.filter((undo): undo is () => void => typeof undo === 'function');
             return undos.length ? () => { for (const undo of undos) undo(); } : undefined;
         };
         const read = done.read;
@@ -2318,55 +2317,10 @@ export function createFigure(options: FigureOptions): Figure {
         if (!edge && !(x && y)) return null;
         return { part, ...on };
     };
-    /** The pointer a press on that part of the frame is shown with. */
-    const gripCursor = (part: FigureFramePart): string => {
-        const across = part.left || part.right, up = part.top || part.bottom;
-        if (across && up) return (part.left && part.top) || (part.right && part.bottom) ? 'nwse-resize' : 'nesw-resize';
-        return across ? 'ew-resize' : up ? 'ns-resize' : 'move';
-    };
-    /**
-     * The frame a drag of `grip` makes with the pointer `dx`, `dy` px from its press: the box on screen, and its
-     * values. `lock`: a move whole keeps to the axis it went further along (Shift held).
-     */
-    const framed = (lane: LaneView, grip: FrameGrip, dx: number, dy: number, lock: boolean): { box: { left: number; right: number; top: number; bottom: number }; x: [number, number] | null; y: [number, number] | null } => {
-        const box = lane.frame, part = grip.part;
-        const whole = !part.left && !part.right && !part.top && !part.bottom;
-        if (whole && lock) { if (Math.abs(dx) >= Math.abs(dy)) dy = 0; else dx = 0; }
-        let left = grip.x ? grip.x[0] : box.left, right = grip.x ? grip.x[1] : box.left + box.width;
-        let top = grip.y ? grip.y[0] : box.top, bottom = grip.y ? grip.y[1] : box.top + box.height;
-        // (A frame already smaller than the least is not made larger by the drag: it is drawn in to half of itself.)
-        const least = (size: number): number => Math.min(FRAME_MIN_PX, size / 2);
-        if (grip.x) {
-            const min = least(right - left);
-            if (whole) { left += dx; right += dx; }
-            else if (part.left) left = Math.min(left + dx, right - min);
-            else if (part.right) right = Math.max(right + dx, left + min);
-        }
-        // (An end held that did not move stays: a foot at 0 Hz has no place of its own on a logarithmic axis.)
-        const wasTop = top, wasBottom = bottom;
-        let movedUp = false;
-        if (grip.y) {
-            // Up, the frame stays inside the lane's whole axis: moved whole it keeps its height on screen. A frame that
-            // already reaches over an end (a band placed on a recording of a higher rate) is not pushed back inside by it.
-            const ends = wholeOf(lane, 'y') ?? lane.range.y;
-            const highest = upPx(lane, Math.max(ends[0], ends[1])), lowest = upPx(lane, Math.min(ends[0], ends[1]));
-            if (whole) {
-                const by = Math.max(Math.min(0, highest - top), Math.min(Math.max(0, lowest - bottom), dy));
-                top += by; bottom += by;
-                movedUp = by !== 0;
-            } else {
-                const min = least(bottom - top);
-                if (part.top) top = Math.max(highest, Math.min(top + dy, bottom - min));
-                if (part.bottom) bottom = Math.min(lowest, Math.max(bottom + dy, top + min));
-            }
-        }
-        // An edge that did not move keeps its value as the screen gave it.
-        const across = (px: number): number => lane.x.at((px - box.left) / box.width);
-        const up = (px: number): number => lane.up.at(1 - (px - box.top) / box.height);
-        const was = grip.frame;
-        const x: [number, number] | null = grip.x && was.x ? [(whole && dx !== 0) || part.left ? across(left) : was.x[0], (whole && dx !== 0) || part.right ? across(right) : was.x[1]] : null;
-        const y: [number, number] | null = grip.y && was.y ? [movedUp || bottom !== wasBottom ? up(bottom) : was.y[0], movedUp || top !== wasTop ? up(top) : was.y[1]] : null;
-        return { box: { left, right, top, bottom }, x, y };
+    /** The frame a drag of `grip` makes (frameGrip.ts), up within the lane's whole axis. */
+    const framed = (lane: LaneView, grip: FrameGrip, dx: number, dy: number, lock: boolean): FrameMade => {
+        const ends = wholeOf(lane, 'y') ?? lane.range.y;
+        return frameDragged(lane, grip, dx, dy, lock, [upPx(lane, Math.max(...ends)), upPx(lane, Math.min(...ends))]);
     };
     /** What a frame dragged reads: its stretch across, and its stretch up where it has one (as a stretch picked is written). */
     const framedText = (lane: LaneView, x: [number, number] | null, y: [number, number] | null): string => {
@@ -2405,6 +2359,13 @@ export function createFigure(options: FigureOptions): Figure {
                     if (label) box.label = label;
                 }
                 paint();
+                return;
+            }
+            // A drag along a lane the screen goes along (scrub): told the place, and no box is drawn.
+            if (press.isDrag && press.scrub) {
+                press.to = at;
+                pointer = at;
+                tellScrub(press.lane, acrossAt(press.lane, at.x), false);
                 return;
             }
             // Shift+drag where the screen takes one: told how far, and no box is drawn (nothing is zoomed).
@@ -2488,6 +2449,7 @@ export function createFigure(options: FigureOptions): Figure {
         const by = abandoned ? null : lane.x.at((drag.to.x - lane.frame.left) / lane.frame.width) - lane.x.at((drag.x - lane.frame.left) / lane.frame.width);
         for (const listener of listeners.shift) listener({ lane: lane.id, by, done });
     };
+    const tellScrub = (lane: LaneView, x: number | null, done: boolean): void => { for (const listener of [...listeners.scrub]) listener({ lane: lane.id, x, done }); };
     const onDown = (event: MouseEvent): void => {
         if (event.button !== 0 || disposed) return;
         const at = placeOf(event);
@@ -2506,7 +2468,7 @@ export function createFigure(options: FigureOptions): Figure {
         const armed = !shift && !alt && !event.altKey && taken && options.picksRange?.(lane.id) === false;
         // A picking drag pressed on the screen's frame grabs it.
         const grip = alt && listeners.framing.size > 0 ? frameGripAt(lane, at) : null;
-        press = { ...at, clientX: event.clientX, clientY: event.clientY, lane, isDrag: false, to: at, alt, shift, read, ...(armed ? { armed: true } : {}), ...(grip ? { grip } : {}) };
+        press = { ...at, clientX: event.clientX, clientY: event.clientY, lane, isDrag: false, to: at, alt, shift, read, ...(armed ? { armed: true } : {}), ...(!alt && !shift && !event.altKey && listeners.scrub.size > 0 && options.scrubs?.(lane.id) ? { scrub: true } : {}), ...(grip ? { grip } : {}) };
         event.preventDefault();
     };
     const abandon = (): void => {
@@ -2515,6 +2477,7 @@ export function createFigure(options: FigureOptions): Figure {
         box = null;
         presses.dragging = false;
         if (done?.isDrag && done.shift) tellShift(done, true, true);
+        if (done?.isDrag && done.scrub) tellScrub(done.lane, null, true);
         if (done?.isDrag && done.grip) tellFraming(null);
         else rangingDropped(done);
         // Its release lost: nothing is done; a click waiting is no longer current.
@@ -2531,7 +2494,7 @@ export function createFigure(options: FigureOptions): Figure {
         presses.dragging = false;
         if (!done.isDrag && done.handle) return;
         if (!done.isDrag) {
-            clickReleased(presses, token, event.detail, current => (listeners.place.size && options.picksRange?.(done.lane.id) !== null ? placeTap(done, current) : tap(done.read, current)), resetView);
+            clickReleased(presses, token, event.detail, current => (done.scrub || (listeners.place.size && options.picksRange?.(done.lane.id) !== null) ? placeTap(done, current) : tap(done.read, current)), resetView);
             // Let go a few pixels from the press (within the drag threshold): what is read from now is read where it was let go.
             const at = placeOf(event);
             if (event.target === canvas && (at.x !== done.x || at.y !== done.y)) { pointer = at; readAt(at.x, at.y); }
@@ -2539,6 +2502,7 @@ export function createFigure(options: FigureOptions): Figure {
         }
         box = null;
         if (done.shift) { tellShift(done, true); return; }
+        if (done.scrub) { tellScrub(done.lane, acrossAt(done.lane, done.to.x), true); paint(); readWhereLetGo(event); return; }
         if (done.grip) {
             const made = framed(done.lane, done.grip, done.to.x - done.x, done.to.y - done.y, event.shiftKey);
             tellFraming({ lane: done.lane.id, part: done.grip.part, x: made.x, y: made.y, done: true });
@@ -2751,8 +2715,10 @@ export function createFigure(options: FigureOptions): Figure {
                 // Shift+← → is the screen's where it takes it (the Tracks cursor's coarse step), never a step along the line.
                 if (event.shiftKey) return false;
                 // A row that takes the focus at a press (pressFocuses) keeps ← → for the screen while it has the focus: they
-                // move the Tracks cursor (where to listen), not the readout (docs/display-rules.md R7's one exception).
+                // move the Tracks cursor (where to listen), not the readout (an exception to docs/display-rules.md R7).
                 if (options.pressFocuses && doc.activeElement === canvas) return false;
+                // So does one the screen goes along (scrubs): they go to the recording beside the one chosen.
+                if (laneViews().some(lane => options.scrubs?.(lane.id))) return false;
                 // Focused from the keyboard with no point read yet: the first key reads the point at the middle of the
                 // first lane, as a pointer put there would; the keys after it step from that point.
                 if (focused && !valid(selected)) {
