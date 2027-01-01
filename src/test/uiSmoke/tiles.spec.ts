@@ -1010,7 +1010,7 @@ test('a tile plays only the time shown; a filled role plays from its chip in the
     }
 });
 
-test('a click on a tile\'s picture picks it and plays it, again stops it; its caption picks without a sound; a double click opens the larger view and leaves nothing playing; with "touch plays" off a click only picks (R1)', async ({ page }) => {
+test('a click on a tile\'s picture picks it and plays it from the time clicked, also while it plays; its caption picks without a sound; a double click opens the larger view and leaves nothing playing; with "touch plays" off a click only picks (R1)', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -1034,22 +1034,34 @@ test('a click on a tile\'s picture picks it and plays it, again stops it; its ca
         expect(await source(), `${rule} (nothing sounds before a press)`).toBe('');
         const picture = (index: number) => tileOf(index).locator('canvas[data-figure]');
         const box = (await picture(1).boundingBox())!;
-        const on = { position: { x: box.width - 20, y: box.height / 2 } };
+        // (All lie on the longest one's 8 s: 0.5 s is near the left of each.)
+        const place = async (index: number, seconds: number): Promise<{ position: { x: number; y: number } }> => {
+            const frame = await picture(index).evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { lanes: Array<{ frame: { left: number; width: number } }> } }).__figureInspect().lanes[0].frame);
+            return { position: { x: frame.left + frame.width * seconds / 8, y: box.height / 2 } };
+        };
+        const on = await place(1, 0.5);
         // A click on the second tile's picture: it is picked and plays.
         await picture(1).click(on);
         await expect(tileOf(1), `${rule} (a click picks)`).toHaveClass(/is-picked/);
         await expect(playingTiles, `${rule} (and plays)`).toHaveCount(1);
         await expect(playingTiles).toHaveAttribute('data-key', new RegExp(`^${files[1].filePath.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}`, 'u'));
-        expect(await source()).toMatch(/^data:audio\/wav;base64,/);
+        expect(await source(), `${rule} (from the time clicked)`).toMatch(/^data:audio\/wav;base64,.*#t=0\.[45]\d*$/);
         // Another tile's picture: that one plays instead (one sound at a time).
         await picture(2).click(on);
         await expect(tileOf(2)).toHaveClass(/is-picked/);
         await expect(playingTiles).toHaveCount(1);
         await expect(tileOf(2), `${rule} (the tile touched is the one that plays)`).toHaveClass(/is-playing/);
-        // The playing tile's picture again: it stops.
-        await picture(2).click(on);
-        await expect(playingTiles, `${rule} (a click on the playing tile stops it)`).toHaveCount(0);
+        // The playing tile's picture again, further on: it goes on from there, and Space stops it.
+        await picture(2).click(await place(2, 4));
+        await expect.poll(source, { message: `${rule} (a click on the playing tile plays from there)` }).toMatch(/#t=(?:3\.9|4)\d*(?:\.\d+)?$/);
+        await expect(tileOf(2)).toHaveClass(/is-playing/);
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(0);
         expect(await source()).toBe('');
+        // Past a recording's own end there is no sound: it is picked alone.
+        await picture(1).click(await place(1, 5));
+        await expect(tileOf(1)).toHaveClass(/is-picked/);
+        await expect(playingTiles, `${rule} (past its end)`).toHaveCount(0);
         // A tile's caption picks without a sound.
         await tileOf(0).locator('[data-tile-caption]').click();
         await expect(tileOf(0)).toHaveClass(/is-picked/);
@@ -1142,8 +1154,8 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         expect((await ranges()).slice(0, 3), `${rule}: a plain drag zooms nothing`).toEqual([[0, 2], [0, 2], [0, 2]]);
         await expect(playingTiles).toHaveCount(0);
 
-        // Another tile clicked: it plays the frame alone, through its band (wandas' own, made by the backend).
-        await page.mouse.click(...await at(1, 0.1, 200));
+        // Another tile clicked in the frame: it plays the frame alone, through its band (wandas' own, made by the backend).
+        await page.mouse.click(...await at(1, 0.7, 200));
         await expect(playingTiles).toHaveCount(1);
         await expect.poll(async () => (await asks()).length).toBe(1);
         const [ask] = await asks();
@@ -1204,21 +1216,40 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         await expect.poll(source, { message: `${rule}: a click is where its press began` }).toMatch(/^blob:.*#t=0\.(?:09|1)/);
         await expect(playingTiles, `${rule}: one click sounds once`).toHaveCount(1);
 
-        // The larger view is the same picture: the frame is on it, and a click plays the recording through it.
+        // The larger view is the same picture: the frame is on it, and a click plays the recording through it. (The double click
+        // is outside the frame: what its first click took away is back.)
+        const kept = await region.textContent();
         await page.mouse.dblclick(...await at(1, 0.1, 200));
         const large = page.locator('[data-tiles-large] canvas[data-figure]').first();
         await expect(large).toBeVisible();
         await expect(page.locator('[data-tiles-large] canvas.picture-frame-layer')).toHaveCount(1);
         await expect(playingTiles).toHaveCount(0);
-        await large.click({ position: { x: 120, y: 40 } });
+        await expect(region, `${rule}: a double click leaves the frame as it was`).toHaveText(kept!);
+        const inLarge = async (seconds: number): Promise<{ position: { x: number; y: number } }> => {
+            const frame = await large.evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { lanes: Array<{ frame: { left: number; width: number } }> } }).__figureInspect().lanes[0].frame);
+            return { position: { x: frame.left + frame.width * seconds / 2, y: 40 } };
+        };
+        await expect.poll(() => large.evaluate(canvas => (canvas as HTMLCanvasElement & { __figureInspect: () => { waiting: boolean; lanes: unknown[] } }).__figureInspect().lanes.length)).toBe(1);
+        // (The double click's first click asked for the whole recording through the band: the frame's stretch may be asked for again.)
+        const sentBefore = (await asks()).length;
+        await large.click(await inLarge(1));
         await expect(tileOf(1), `${rule} (the larger view)`).toHaveClass(/is-playing/);
-        await large.click({ position: { x: 120, y: 40 } });
-        await expect(playingTiles, `${rule} (the larger view, again)`).toHaveCount(0);
+        await expect.poll(async () => (await asks()).length > sentBefore || /^blob:/.test(await source()), { message: rule }).toBe(true);
+        if ((await asks()).length > sentBefore) {
+            const { requestId } = (await asks()).slice(-1)[0];
+            await page.evaluate(message => window.postMessage(message, '*'), { ...again, type: 'band-audio-result', requestId });
+        }
+        await expect.poll(source, { message: rule }).toMatch(/^blob:.*#t=0\.[01]/);
+        await large.click(await inLarge(1.3));
+        await expect.poll(source, { message: `${rule} (the larger view, again: from there)` }).toMatch(/^blob:.*#t=0\.[34]/);
+        await expect(region, rule).toHaveText(kept!);
+        // (Little of the frame is left there, and the next tile may have begun meanwhile: Space stops whichever it is.)
+        await expect.poll(async () => { if (await playingTiles.count()) await page.keyboard.press('Space'); return playingTiles.count(); }, { intervals: [300] }).toBe(0);
         await page.keyboard.press('Escape');
         await expect(page.locator('[data-tiles-large]')).toBeHidden();
 
         // The third recording (0.5 s) has nothing in the frame, and says so.
-        await page.mouse.click(...await at(2, 0.2, 500));
+        await tileOf(2).locator('[data-action="entry-row-play"]').click();
         await expect(playingTiles).toHaveCount(0);
         await expect.poll(() => page.locator('#a11y-announce').evaluate(element => element.textContent ?? '')).toContain(STR.nothingInFrame.replace('{name}', '').trim());
 
@@ -1253,6 +1284,18 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         await expect(tileOf(0), `${rule}: a press the picture did not hear`).toHaveClass(/is-playing/);
         await tileOf(0).locator('[data-action="entry-row-play"]').click();
         await expect(playingTiles).toHaveCount(0);
+
+        // A click outside the frame, as on a track: its time goes, its band stays, and the tile plays from there.
+        await page.mouse.click(...await at(1, 0.1, 2000));
+        await expect(region, `${rule}: a click outside takes the time away`).toBeHidden();
+        await expect(band, rule).toBeVisible();
+        await expect(tileOf(1), rule).toHaveClass(/is-playing/);
+        await expect.poll(async () => { const last = (await asks()).slice(-1)[0]; return [last.filePath, last.startNorm, last.endNorm]; }, { message: rule }).toEqual([files[1].filePath, 0, 1]);
+        await page.keyboard.press('Space');
+        await expect(playingTiles).toHaveCount(0);
+        // (Begun off the band's edges, which would be grabbed.)
+        await drag(await at(0, 0.3, 500), await at(0, 1.4, 3000));
+        await expect(region, rule).toBeVisible();
 
         // An Alt+drag is the box zoom of every tile; the frame stays.
         const said = [await region.textContent(), await band.textContent()];

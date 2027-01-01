@@ -25,6 +25,8 @@ export interface TileFrame {
     heardBand(): HeardBand | null;
     /** Places it as a drag on that recording's tile gives it; null: that part stays as it is. */
     place(filePath: string, region: { start: number; end: number } | null, band: readonly [number, number] | null): void;
+    /** Takes the region away (the band stays), as a click outside it does; returns how to put it back. */
+    lift(): () => void;
     /** A recording's stretch through the band (bandAudio.ts). */
     clip(ask: BandClipAsk): Promise<BandClip>;
     paint: PictureGestures['paint'];
@@ -60,6 +62,12 @@ export function createTileFrame(deps: TileFrameDeps): TileFrame {
             if (region) comparison.setRegion({ start: region.start + at, end: region.end + at });
             if (hz) band.pick(hz);
             deps.redraw();
+        },
+        lift() {
+            const was = comparison.region();
+            comparison.setRegion(null);
+            deps.redraw();
+            return () => { comparison.setRegion(was); deps.redraw(); };
         },
         clip: deps.clip,
         paint: deps.paint,
