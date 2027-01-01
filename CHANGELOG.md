@@ -2,6 +2,16 @@
 
 User-visible changes per release. Pull requests add a line under **Unreleased**; the release PR turns it into the version heading (the tag `vX.Y.Z` must match `package.json`).
 
+## Unreleased
+
+**New**
+
+- Browser version: **the licenses of the software published with it.** **About the browser version** links to a page that names each component with its version, its license, where its source is, and its license text. Texts that were not published before, such as those of OpenBLAS, FreeType and libjpeg, are there too (#1506).
+
+**Fixed**
+
+- Browser version: **About the browser version** no longer says that Trend is not available, nor the hint of **Calibrate all** that it is for VS Code only: both have worked there since 0.7.0 (#1508).
+
 ## 0.7.0
 
 **New**
