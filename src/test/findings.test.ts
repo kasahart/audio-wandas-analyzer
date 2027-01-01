@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,6 +8,10 @@ import { findingsFile } from '../extension/findingsFile';
 import { FINDINGS_NAME, notOvertaken, readFindings, withNote, withVerdicts, type FindingNote } from '../shared/findings/findings';
 import { createVerdictWriter, openFindings, type FindingNoteMessage, type FindingVerdictMessage } from '../shared/findings/findingsMessages';
 import { getStrings } from '../shared/i18n/strings';
+import { openedRecipe } from '../shared/recipe/recipeOpen';
+import type { RecipeDocument } from '../shared/recipe/recipeSelection';
+import { recipeChain, recipeUpTo } from '../shared/recipe/recipeSteps';
+import { reportRecipe } from '../shared/recipe/regionRecipe';
 import { parsePanelMessage } from '../shared/protocol/panelMessages';
 import { isHostInboundMessage } from '../webview/runtime/common/hostMessaging';
 import { authorWords } from '../shared/findings/findingWords';
@@ -169,6 +174,16 @@ test('the browser: findings written are kept by the folder, with or without a fi
     kept.opened(new File([fileOf([{ ...own, verdict: 'rejected', judgedAt: DAY }])], FINDINGS_NAME), '/sources/judged');
     await write({ type: 'finding-note', requestId: '3', rootPath: '/sources/judged', folder: '/sources/judged', note: noteOf({ id: 'a', text: 'higher at 3.3 kHz', was: one.text }) });
     assert.deepEqual(itemsIn((await openFindings(kept.ports, '/sources/judged')).file).map(item => [item['text'], item['verdict'] ?? null]), [['higher at 3.3 kHz', null]]);
+});
+
+test('the steps kept with a finding end at the step on show, and open again on it with the region (#1531)', () => {
+    const recipe = JSON.parse(readFileSync(path.join(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
+    const part = recipeUpTo(recipe, 'node-1');
+    assert.deepEqual([recipeChain(part).map(node => node.id), part.output], [['node-0', 'node-1'], 'node-1']);
+    assert.equal(recipeUpTo(recipe, 'gone'), recipe);
+    assert.deepEqual(recipeUpTo(recipe, 'node-2'), recipe);
+    const opened = openedRecipe(reportRecipe(part, { start: 1, end: 2 }));
+    assert.deepEqual('recipe' in opened && [opened.recipe.output, opened.range], ['node-1', { start: 1, end: 2 }]);
 });
 
 test('only whole messages cross', () => {

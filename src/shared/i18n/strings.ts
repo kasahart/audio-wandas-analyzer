@@ -141,7 +141,7 @@ export interface UiStrings {
     /** Who wrote a finding ({name}); `findingNoName`: in its place, where none was given. */
     findingByPerson: string; findingByProgram: string; findingBy: string; findingNoName: string;
     /** Where a finding written here is kept: the folder's file ({file}), the browser, or the page alone. */
-    findingWhereFile: string; findingWhereBrowser: string; findingWherePage: string;
+    findingWhereFile: string; findingWhereBrowser: string; findingWherePage: string; findingWhereNoSteps: string;
     /** On the first page of an export. */
     reportPageNoFindings: string; reportPageVerdict: string;
     findings: string; hintFindings: string; findingCount: string; findingName: string; findingPrevious: string; findingNext: string; findingList: string; findingOpen: string; findingVerdict: string; findingAccept: string; findingReject: string; findingUnsure: string; findingRejected: string; findingReason: string; findingReasonSave: string; findingValue: string; findingHere: string; findingSame: string; findingOther: string; findingNoValue: string; findingWaiting: string; findingChanged: string; findingNoFile: string; findingSteps: string; findingNotKept: string; findingGone: string; findingsSave: string; hintFindingsSave: string; findingsSaved: string; findingsNotJson: string; findingsNotFormat: string; findingsNotFinding: string;
@@ -1676,6 +1676,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         findingWhereFile: 'Saved in the folder\'s {file}',
         findingWhereBrowser: 'Kept in this browser for this folder',
         findingWherePage: 'Kept until this page closes: export the result to keep it',
+        findingWhereNoSteps: 'Without the steps: they cannot say two different channels or a time offset',
         reportPageNoFindings: 'None was written.',
         reportPageVerdict: 'Verdict: {verdict}',
         findings: 'Findings',
@@ -3166,6 +3167,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         findingWhereFile: 'フォルダの {file} に保存します',
         findingWhereBrowser: 'このブラウザーに、フォルダごとに残ります',
         findingWherePage: 'この画面を閉じるまで残ります。残すには結果を書き出してください',
+        findingWhereNoSteps: '手順は一緒に残りません（チャンネルが違うか、時刻をずらしているため）',
         reportPageNoFindings: '書かれていません。',
         reportPageVerdict: '人の判断：{verdict}',
         findings: '気づき',

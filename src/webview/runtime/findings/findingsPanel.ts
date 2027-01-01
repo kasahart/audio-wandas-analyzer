@@ -275,7 +275,8 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         words.value = of?.text ?? '';
         by.value = of?.author?.name ?? deps.author.last();
         write(part('[data-finding-form-of]'), fillTemplate(strings.stageConclusionCompared, { compared: deps.nameOf(files.recording), base: deps.nameOf(files.base) }));
-        write(part('[data-finding-where]'), onPage.some(item => item === of) || !keeps(files) ? strings.findingWherePage : fillTemplate(goes === 'kept' ? strings.findingWhereBrowser : strings.findingWhereFile, { file: FINDINGS_NAME }));
+        const goesTo = onPage.some(item => item === of) || !keeps(files) ? strings.findingWherePage : fillTemplate(goes === 'kept' ? strings.findingWhereBrowser : strings.findingWhereFile, { file: FINDINGS_NAME });
+        write(part('[data-finding-where]'), of || deps.stepsNow(files) ? goesTo : `${goesTo} · ${strings.findingWhereNoSteps}`);
         paint();
         words.focus();
     }

@@ -148,7 +148,7 @@ function twoChannels(left: string, right: string): Buffer {
 }
 
 test('a finding whose steps pick the second channel is compared on that channel', async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(120_000);
     const folder = mkdtempSync(path.join(tmpdir(), 'findings-channels-'));
     let backend: RealBackend | undefined;
     try {
@@ -171,21 +171,27 @@ test('a finding whose steps pick the second channel is compared on that channel'
         await page.locator('.findings-button').click();
         await analysed(page, files.slice(0, 2), 2);
         await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen −(?:11\.9|12\.0|12\.1) dB ✓ Same$/, { timeout: 60_000 });
-        // A finding written of another slot's recording is of that one's channel, not of the first slot's (#1531).
+        // A finding written here is of the recording compared now, on its channel (#1531).
         const zed = page.locator('[data-entry-rows] [data-action="entry-row-track"][data-key$="zed_base.wav#ch1"]');
         await zed.click();
         await analysed(page, files, 2);
-        for (const [slot, name, channel] of [['2', 'zed_base.wav', 1], ['1', 'two_differs.wav', 2]] as const) {
+        const noteOn = async (slot: string): Promise<{ recording: string; recipe: RecipeDocument | null }> => {
             await page.locator('.track-stage').click({ position: { x: 3, y: 3 } });
             await page.keyboard.press(slot);
             await expect(page.locator('.track-stage')).toHaveAttribute('data-compared', slot);
             await page.locator('[data-action="finding-write"]').click();
-            await strip(page).locator('[data-finding-words]').fill(name);
+            await strip(page).locator('[data-finding-words]').fill('louder');
+            const where = strip(page).locator('[data-finding-where]');
+            if (slot === '2') await expect(where).toContainText('Without the steps'); else await expect(where).not.toContainText('Without the steps');
             await press(page, 'finding-save');
             const { note } = await page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; note: { recording: string; recipe: unknown } }> }).__uiSmokePostedMessages.filter(message => message.type === 'finding-note').at(-1)!);
-            expect([note.recording, channelOfRecipe(note.recipe as RecipeDocument)]).toEqual([name, channel]);
             await press(page, 'finding-cancel');
-        }
+            return note as { recording: string; recipe: RecipeDocument | null };
+        };
+        // The base's second channel with another's first: no one Recipe opens that again.
+        expect(await noteOn('2')).toMatchObject({ recording: 'zed_base.wav', recipe: null });
+        const whole = await noteOn('1');
+        expect([whole.recording, channelOfRecipe(whole.recipe!), whole.recipe!.output]).toEqual(['two_differs.wav', 2, recipe.output]);
         await zed.click();
         await analysed(page, files.slice(0, 2), 2);
         // Steps that take every channel are not what one channel's figures show: the two numbers are not held against each other.

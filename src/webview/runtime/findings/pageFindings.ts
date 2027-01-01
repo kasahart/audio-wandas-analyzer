@@ -13,6 +13,7 @@ import type { HostInboundMessage } from '../common/hostMessaging';
 import type { FindingNoteMessage, FindingVerdictMessage } from '../../../shared/findings/findingsMessages';
 import { createFindingsPanel, type FindingsPanel } from './findingsPanel';
 import { onSameTerms } from './sameTerms';
+import { activeSlotReferenced, recipeUpTo } from '../../../shared/recipe/recipeSteps';
 import { reportRecipe } from '../../../shared/recipe/regionRecipe';
 import { baseName } from '../../../shared/analysis/entryMetadata';
 
@@ -120,12 +121,15 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
         save: (name, json) => deps.saving.save({ name, json }, strings.findingsSaved),
         say: text => deps.status(text, 'failed'),
         nameOf: baseName,
-        stepsNow(pair) {
+        stepsNow({ base, recording }) {
             // (A Recipe says no time offset: with one the region would be another part of a recording.)
-            const recipe = deps.steps.current(), files = [pair.base, pair.recording];
-            if (!recipe || files.some(filePath => deps.tracks.offsets().get(filePath))) return null;
-            const channel = deps.entryScreen().trackRole(pair.recording)?.ch, whole = reportRecipe(recipe, deps.comparison.region());
-            return channel ? withChannel(whole, channel) : whole;
+            const recipe = deps.steps.current(), channels = [base, recording].map(filePath => deps.entryScreen().trackRole(filePath)?.ch ?? null);
+            if (!recipe || [base, recording].some(filePath => deps.tracks.offsets().get(filePath))) return null;
+            // (Nor two channels: it is opened again with one, for both recordings.)
+            if (base === recording || (channels[0] ?? 1) !== (channels[1] ?? 1)) return null;
+            // (As far as the step on show, which is what is seen: a Recipe opened again shows its last one.)
+            const shown = recipeUpTo(recipe, deps.stageMode()?.bar.dataset.stage), channel = channels[1] ?? channels[0], whole = reportRecipe(shown, deps.comparison.region());
+            return channel ? withChannel(whole, channel, activeSlotReferenced(shown).length > 0) : whole;
         },
         author: { last: () => deps.settings.author() ?? '', keep: name => deps.settings.keep({ findingAuthor: name }) },
     });
