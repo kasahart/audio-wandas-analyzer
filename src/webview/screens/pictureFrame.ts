@@ -40,8 +40,8 @@ export interface PictureGestures {
     framed(region: PictureStretch, band: readonly [number, number] | null): void;
     /** A drag on the frame put it here; `part`: the edges that moved (none: the whole frame). */
     moved(region: PictureStretch | null, band: readonly [number, number] | null, part: FigureFramePart): void;
-    /** A click on a recording's picture at a time (and a frequency, where its rows are those); returns how to take it back. Left out: a click is the screen's own (a tile's, which chooses a recording). */
-    touched?(recording: string, seconds: number, hz?: number): () => void;
+    /** A click on a recording's picture at a time (and a frequency, where its rows are those); returns how to take it back. Left out: a click is the screen's own (a tile's, which chooses a recording). `readout`: the picture's own, where it has one beside the screen's. */
+    touched?(recording: string, seconds: number, hz?: number, readout?: HTMLElement): () => void;
     /** `said`: the stretch the frame's corners say, in the seconds of the axis under it (left out: the region as it is; null: nothing is said). */
     paint(layer: HTMLCanvasElement, size: { width: number; height: number }, lanes: readonly PictureMarks[], said?: PictureStretch | null): void;
 }

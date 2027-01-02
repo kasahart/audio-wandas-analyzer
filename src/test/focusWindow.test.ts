@@ -107,7 +107,7 @@ test('a recording that is no track is heard from the tiles\' player and made no 
     touch = false;
     heard.touched('/d/b.wav', 4);
     assert.deepEqual([mouse.told, played], [[['touched', '/d/track.wav', 1]], [['/d/b.wav', 3]]], 'Rule: with Touch plays off a click plays nothing (docs/display-rules.md R1). Fix: createLineHeard in src/webview/runtime/tracks/pressedPlay.ts');
-    assert.deepEqual(pressed, [440], 'Rule: a press that plays tells its frequency, one that plays nothing does not (playback/bandMissed.ts). Fix: createLineHeard in src/webview/runtime/tracks/pressedPlay.ts');
+    assert.deepEqual(pressed, [440, null], 'Rule: a press that plays tells its frequency, one that plays nothing takes the words of the one before away (playback/bandMissed.ts). Fix: createLineHeard in src/webview/runtime/tracks/pressedPlay.ts');
     assert.deepEqual([heard.cursor('/d/b.wav'), heard.cursor('/d/c.wav'), heard.cursor('/d/track.wav')], [2.5, null, null]);
 });
 

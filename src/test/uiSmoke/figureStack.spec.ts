@@ -214,6 +214,32 @@ test('a pair of which two heights differ: both spectrograms in one lane, the hei
     expect(await stop(), 'the backend answered every request').toEqual([]);
 });
 
+test('a height the band leaves out, pressed on the two laid over one another, is said to be missing in that picture\'s own row (#1580)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas for the stackPair fixture: ${fixtureError}`);
+    test.setTimeout(150_000);
+    const rule = 'Rule: what a press says stands in the row of the figure pressed (docs/display-rules.md R7). Fix: gestures in src/webview/runtime/compare/stageStack.ts';
+    const stop = await openComparison(page, 'differs');
+    const stack = await drawnStack(page), [lane] = stack.lanes, box = (await page.locator(STACK).boundingBox())!;
+    const down = (part: number): [number, number] => [box.x + lane.frame.left + lane.frame.width / 2, box.y + lane.frame.top + lane.frame.height * part];
+    if (!await page.locator('#bottom-controls [data-stretch="band"]').isVisible()) await page.locator('[data-action="play-band-open"]').or(page.locator('[data-action="play-details"]')).first().click();
+    const ends = page.locator('#bottom-controls [data-stretch="band"] input');
+    await ends.nth(0).fill('2000');
+    await ends.nth(1).fill('3500');
+    await page.locator('[data-action="play-band-set"]').click();
+    await page.keyboard.press('Escape');
+    await settled(page);
+    await page.mouse.click(...down(0.05));
+    await expect(page.locator('.track-stage-stack .band-missed'), rule).toContainText(/Hz.*2–3\.5 kHz/u);
+    await expect(page.locator('.track-stage-words .band-missed'), rule).toHaveCount(0);
+    expect((await page.locator(STACK).boundingBox())!, 'Rule: words at the readout move no plot (docs/display-rules.md R7). Fix: .band-missed in toolbarStyles.ts').toEqual(box);
+    await shot(page, 'missed-stack');
+    // (Its switch is folded under Details here.) Silent, a press says nothing, and what the one before said goes.
+    await page.locator('#bottom-controls [data-action="touch-plays"]').dispatchEvent('click');
+    await page.mouse.click(...down(0.06));
+    await expect(page.locator('.band-missed'), rule).toHaveCount(0);
+    expect(await stop(), 'the backend answered every request').toEqual([]);
+});
+
 test('Compare opens with the two spectrograms laid over one another, its lines not waiting for them; turned off it stays off', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas for the stackPair fixture: ${fixtureError}`);
     test.setTimeout(180_000);

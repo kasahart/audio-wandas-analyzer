@@ -156,7 +156,7 @@ export function compareStyles(narrow: number): string {
             .track-stage-panel > .track-stage-words { flex: none; padding: 0 4px; }
             :is(.track-stage-words, .track-stage-lanes-row) > .stage-figure-title { margin-right: auto; font-family: var(--font-ui); }
             .stage-figure-title:has(~ .plot-readout:not([hidden])) { display: none; }
-            .track-stage-stack .track-stage-lanes-row > .plot-readout[hidden] { flex: 0 0 0; min-width: 0; }
+            .track-stage-stack .track-stage-lanes-row > .plot-readout[hidden]:not(:has(> .band-missed)) { flex: 0 0 0; min-width: 0; }
         }
         /* What is not in the picture stands in the picture's own row where it has the room. */
         @container (width >= 900px) {

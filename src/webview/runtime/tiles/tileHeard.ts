@@ -26,7 +26,7 @@ export interface TileFrame {
     heardBand(filePath: string): HeardBand | null;
     /** Places it as a drag on that recording's tile gives it; null: that part stays as it is. */
     place(filePath: string, region: { start: number; end: number } | null, band: readonly [number, number] | null): void;
-    /** A press on a tile began a sound, at that frequency (playback/bandMissed.ts); returns how to take back what it said. */
+    /** A press on a tile, with the frequency of the sound it began, null where it began none (playback/bandMissed.ts); returns how to take back what it said. */
     pressed(hz: number | null): () => void;
     /** Takes the region away (the band stays), as a click outside it does; returns how to put it back. */
     lift(): () => void;

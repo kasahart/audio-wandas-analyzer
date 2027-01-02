@@ -231,7 +231,8 @@ export function createStageStack(deps: StageStackDeps): StageStack {
         hint: where => { if (where) deps.hint(where === 'plot' ? deps.pictureHint() : strings.compareHintAxis); },
         ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}),
         told,
-        gestures: deps.gestures,
+        // (What a press says stands in this picture's own row.)
+        gestures: { ...deps.gestures, touched: (path, seconds, hz) => deps.gestures.touched?.(path, seconds, hz, part('[data-plot-readout]')) ?? ((): void => undefined) },
         letGo: keys => deps.letGo?.(keys),
     });
     const notWritten = (status: string): void => { deps.failed?.(status === 'changed' ? strings.stageExportChanged : status === 'too-large' ? strings.stageTooLarge : strings.stageExportNone); };

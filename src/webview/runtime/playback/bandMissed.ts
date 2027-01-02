@@ -27,8 +27,11 @@ export interface BandMissedDeps {
 }
 
 export interface BandMissed {
-    /** A press began a sound: at that frequency (Hz), or null where it has none (a waveform). Returns how to take its words back. */
-    pressed(this: void, hz: number | null): () => void;
+    /**
+     * A press on a picture: the sound it began is at that frequency (Hz), null where it has none (a waveform) or began
+     * no sound. `readout`: the figure's own, where it is not the arrangement's. Returns how to take its words back.
+     */
+    pressed(this: void, hz: number | null, readout?: HTMLElement): () => void;
     /** The band, or how it is heard, has changed. */
     sync(this: void): void;
 }
@@ -36,6 +39,8 @@ export interface BandMissed {
 export function createBandMissed(deps: BandMissedDeps): BandMissed {
     const { strings } = deps;
     let at: number | null = null;
+    /** The readout of the figure pressed, for as long as the arrangement is the one it was pressed in. */
+    let own: { readout: HTMLElement; beside: HTMLElement | null } | null = null;
     const note = deps.document.createElement('span');
     note.className = 'band-missed';
     note.innerHTML = `<span class="band-missed-text"></span><button type="button" class="tb-btn" data-action="band-missed-off"${hintAttr(strings.hintBandMissedOff)}>${escapeHtml(strings.bandMissedOff)}</button>`;
@@ -45,7 +50,7 @@ export function createBandMissed(deps: BandMissedDeps): BandMissed {
         const band = deps.heard();
         if (at === null || !band || !bandLacks(band, at)) { at = null; note.remove(); return; }
         const text = strings.bandMissed.replace('{hz}', () => frequencyText(at ?? 0)).replace('{band}', () => heardBandText(band, strings.bandWithout));
-        const host = deps.readout();
+        const usual = deps.readout(), host = own && own.beside === usual && !own.readout.parentElement?.closest('[hidden]') ? own.readout : usual;
         // (After the name and the values, which the Figure writes by their places.)
         if (host && note.parentElement !== host) host.append(note);
         if (words.textContent === text) return;
@@ -53,8 +58,9 @@ export function createBandMissed(deps: BandMissedDeps): BandMissed {
         words.title = text;
         deps.announce(text);
     };
-    const pressed = (hz: number | null): (() => void) => {
+    const pressed = (hz: number | null, readout?: HTMLElement): (() => void) => {
         at = hz;
+        own = readout ? { readout, beside: deps.readout() } : null;
         words.textContent = '';
         sync();
         return () => { at = null; note.remove(); };

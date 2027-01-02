@@ -31,8 +31,8 @@ export interface PictureTouchDeps {
     sounding(): TrackId | null;
     recordOf(filePath: string): { id: TrackId; runtime: { hidden: boolean } } | null | undefined;
     moveCursor(norm: number): void;
-    /** A press began a sound, at that frequency (playback/bandMissed.ts); returns how to take back what it said. */
-    pressed(hz: number | null): () => void;
+    /** A press, with the frequency of the sound it began, null where it began none, and the figure's own readout (playback/bandMissed.ts); returns how to take back what it said. */
+    pressed(hz: number | null, readout?: HTMLElement): () => void;
     /** The spectra at the cursor are asked for at once. */
     askAtCursor(): void;
     placeFrame(loop: LoopRegion | null, band: readonly [number, number] | null): void;
@@ -83,7 +83,7 @@ export function createPictureTouch(deps: PictureTouchDeps) {
      * how to take it back, for the second press of a double click (R13): the cursor and the loop as they were, and
      * the sound this press started stopped (a sound it stopped is not started again: one press never sounds twice).
      */
-    function touched(norm: number, trackId: TrackId, hz?: number): () => void {
+    function touched(norm: number, trackId: TrackId, hz?: number, readout?: HTMLElement): () => void {
         const cursorBefore = view.cursor, loopBefore = view.loop, regionBefore = comparison.region(), clickedBefore = clicked;
         // (On its very end the loop stays too; no sound of it is left after that place, so it plays from its start.)
         const inside = !!loopBefore && norm >= loopBefore.start && norm <= loopBefore.end;
@@ -95,7 +95,7 @@ export function createPictureTouch(deps: PictureTouchDeps) {
         if (inside) clicked = { ...loopBefore }; else if (region.off()) region.show(); else region.setLoop(null);
         deps.askAtCursor();
         if (deps.layout.touchPlays && sounds) { playback.playFrom(trackId); started = true; }
-        const unsaid = deps.pressed(started ? hz ?? null : null);
+        const unsaid = deps.pressed(started ? hz ?? null : null, readout);
         return () => {
             unsaid();
             if (started && (playback.trackId === trackId || playback.waitingTrackId === trackId)) playback.stop(trackId, { keepCursor: true });
@@ -130,10 +130,10 @@ export function createPictureTouch(deps: PictureTouchDeps) {
             const across = part.left || part.right, up = part.top || part.bottom;
             deps.placeFrame(up && !across ? null : next, hz && (up || !across) && !(heard && heard.low === hz[0] && heard.high === hz[1]) ? hz : null);
         },
-        touched(recording, seconds, hz) {
+        touched(recording, seconds, hz, readout) {
             const record = deps.recordOf(fileOfKey(recording));
             if (!record || record.runtime.hidden) return () => undefined;
-            const undo = touched(region.normAt(seconds), record.id, hz);
+            const undo = touched(region.normAt(seconds), record.id, hz, readout);
             deps.redraw();
             return () => { undo(); deps.redraw(); };
         },

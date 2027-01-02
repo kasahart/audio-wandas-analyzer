@@ -47,3 +47,24 @@ test('the words stand in the readout after the name and the values, go with the 
     assert.equal(offs, 2);
     assert.equal(said.length, 8, 'Rule: what is said is announced once. Fix: sync() in bandMissed.ts');
 });
+
+test('pressed on a figure with a readout of its own, the words stand there, until the arrangement is another or that figure is gone', () => {
+    const { document } = new JSDOM('<span id="usual"></span><div id="stack"><span id="own" hidden></span></div><span id="other"></span>').window;
+    const fix = 'Rule: what a press says stands in the row of the figure pressed (docs/display-rules.md R7). Fix: sync() in src/webview/runtime/playback/bandMissed.ts';
+    let at = 'usual';
+    const own = document.getElementById('own') as HTMLElement, stack = document.getElementById('stack') as HTMLElement;
+    const missed = createBandMissed({ document, strings: getStrings('en'), heard: () => BAND, readout: () => document.getElementById(at), switchOff: () => undefined, announce: () => undefined });
+    const where = (): string | undefined => document.querySelector('.band-missed')?.parentElement?.id;
+    missed.pressed(1313, own);
+    assert.equal(where(), 'own', fix);
+    stack.hidden = true;
+    missed.sync();
+    assert.equal(where(), 'usual', fix);
+    stack.hidden = false;
+    missed.pressed(1313, own);
+    at = 'other';
+    missed.sync();
+    assert.equal(where(), 'other', fix);
+    missed.pressed(1313);
+    assert.equal(where(), 'other', fix);
+});

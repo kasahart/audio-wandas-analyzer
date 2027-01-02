@@ -1229,6 +1229,13 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
             await expect.poll(async () => { const now = await source(); return now !== was && /^blob:.*#t=/.test(now); }, { message: lessRule }).toBe(true);
             await expect(playingTiles).toHaveCount(1);
         }
+        // (Its switch may be folded under Details.) A press that plays nothing says nothing, and what the one before said goes.
+        await page.mouse.click(...await at(1, 1, 200));
+        await expect(missed, missedRule).toBeVisible();
+        await page.locator('#bottom-controls [data-action="touch-plays"]').dispatchEvent('click');
+        await page.mouse.click(...await at(1, 1.1, 200));
+        await expect(missed, missedRule).toHaveCount(0);
+        await page.locator('#bottom-controls [data-action="touch-plays"]').dispatchEvent('click');
         // The same click let go just over the picture's edge is still one click of the picture: it goes on sounding, from there.
         const [edgeX, edgeY] = await at(1, 1, 4000);
         await page.mouse.move(edgeX, edgeY + 1);
