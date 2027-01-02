@@ -69,7 +69,7 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
         .kept-title, .kept-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .kept-title { font-weight: 600; }
         .kept-what { color: var(--muted); }
-        .kept-what.is-missing { color: var(--warn-text, var(--text)); white-space: normal; overflow-wrap: anywhere; }
+        .kept-what.is-missing { color: var(--text); white-space: normal; overflow-wrap: anywhere; }
         .kept-go[aria-disabled="true"] > .kept-title { opacity: 0.6; }
         .kept-name { flex: 1; min-width: 0; box-sizing: border-box; height: 28px; padding: 0 8px; border: 1px solid var(--ctl-line); border-radius: 3px; background: var(--surface); color: var(--text); font: 12px var(--font-ui); }
         .kept-new { padding-top: 8px; border-top: 1px solid var(--line); }

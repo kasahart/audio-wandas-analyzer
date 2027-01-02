@@ -46,7 +46,7 @@ export function compareStyles(narrow: number): string {
         .stage-spread > .tb-btn[aria-disabled="true"] { opacity: 0.5; cursor: default; }
         .track-stage-panel { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 220px; margin: 0 var(--page-side) 4px; position: relative; }
         .stage-base-more { border: none; background: none; color: var(--muted); padding: 0 2px; cursor: pointer; }
-        .track-stage-base-info { position: absolute; z-index: 5; left: 8px; top: 28px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel, var(--bg)); font-size: 12px; line-height: 1.7; }
+        .track-stage-base-info { position: absolute; z-index: 5; left: 8px; top: 28px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); font-size: 12px; line-height: 1.7; }
         .track-stage-base-info[hidden] { display: none; }
         .track-stage-base-choice { display: block; margin-top: 4px; }
         .track-stage-base-choice[hidden] { display: none; }
@@ -88,12 +88,12 @@ export function compareStyles(narrow: number): string {
         .track-stage-figure > .filter-curve-layer { z-index: 2; color: var(--text); pointer-events: none; }
         .filter-curve-layer[hidden] { display: none; }
         .filter-handle { position: absolute; z-index: 3; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; cursor: ew-resize; touch-action: none; user-select: none; }
-        .filter-handle::before { content: ''; position: absolute; inset: 7px; box-sizing: border-box; border: 2px solid var(--text); border-radius: 50%; background: var(--bg); }
+        .filter-handle::before { content: ''; position: absolute; inset: 7px; box-sizing: border-box; border: 2px solid var(--text); border-radius: 50%; background: var(--surface); }
         .filter-handle:hover::before, .filter-handle:focus-visible::before { inset: 5px; }
         .filter-handle:focus { outline: none; }
         .filter-handle:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
         .filter-handle.is-outside::before { border-style: dashed; }
-        .filter-handle > span { position: absolute; left: 26px; top: 5px; padding: 0 4px; border-radius: 3px; background: var(--bg); color: var(--text); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .filter-handle > span { position: absolute; left: 26px; top: 5px; padding: 0 4px; border-radius: 3px; background: var(--surface); color: var(--text); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .filter-handle.is-left > span { left: auto; right: 26px; }
         /* The table under a comparison of conditions: its rows whole up to a few, the rest scrolled; the names stay in sight as the bands scroll. */
         .stage-table { flex: 0 0 auto; padding: 4px 0 2px; font-size: 12px; min-width: 0; }
@@ -109,8 +109,8 @@ export function compareStyles(narrow: number): string {
         .stage-table-scroll { overflow: auto; max-height: 164px; }
         .stage-table table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
         .stage-table th, .stage-table td { padding: 2px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); font-weight: normal; }
-        .stage-table thead > tr > * { position: sticky; top: 0; z-index: 1; background: var(--bg); color: var(--muted); }
-        .stage-table tr > :first-child { position: sticky; left: 0; z-index: 2; max-width: 22em; overflow: hidden; text-overflow: ellipsis; text-align: left; background: var(--bg); color: var(--text); }
+        .stage-table thead > tr > * { position: sticky; top: 0; z-index: 1; background: var(--surface); color: var(--muted); }
+        .stage-table tr > :first-child { position: sticky; left: 0; z-index: 2; max-width: 22em; overflow: hidden; text-overflow: ellipsis; text-align: left; background: var(--surface); color: var(--text); }
         .stage-table thead tr > :first-child { z-index: 3; }
         .stage-table td.is-apart { background: color-mix(in srgb, var(--entry-delta) 22%, transparent); }
         .stage-table .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

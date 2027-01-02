@@ -9,7 +9,7 @@ export function findingsStyles(narrow: number): string {
         .finding-text { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
         .finding-value { flex: 1; min-width: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
         .finding-value [data-finding-mark] { color: var(--accent-text); }
-        .finding-value [data-finding-mark][data-same="false"] { color: var(--warn-text, var(--text)); }
+        .finding-value [data-finding-mark][data-same="false"] { color: var(--text); }
         .findings-strip [data-verdict][aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
         .finding-by { flex: none; color: var(--muted); }
         .finding-by:empty { display: none; }

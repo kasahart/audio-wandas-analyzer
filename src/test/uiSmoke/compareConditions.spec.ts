@@ -289,6 +289,13 @@ test('of bands, the table under the figure has the mean level of the base and of
             expect(apart, `Rule: marked where the interval leaves 0 out. ${FIX_TABLE} (${title})`).toBe(ends![1][0] === ends![2][0]);
         }
         expect(marks.filter(([apart]) => apart).length).toBeGreaterThan(20);
+        // Scrolled, the values pass under the heading row and the first column: both stand on the page's own ground.
+        for (const theme of ['dark', 'light']) {
+            await page.evaluate(kind => { document.body.dataset.themeKind = kind; }, theme);
+            const grounds = await table.evaluate(element => ['thead td', 'thead th', 'tbody tr > :first-child'].map(cell => getComputedStyle(element.querySelector(cell)!).backgroundColor));
+            const ground = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+            expect(grounds, `Rule: no value shows through the headings, in the ${theme} theme (#1544). Fix: .stage-table in src/webview/runtime/compare/compareStyles.ts`).toEqual([ground, ground, ground]);
+        }
         const button = table.locator('[data-action="stage-table"]');
         await button.click();
         await expect(button).toHaveAttribute('aria-expanded', 'false');
