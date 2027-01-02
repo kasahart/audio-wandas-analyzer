@@ -157,7 +157,7 @@ test('the window goes to its other side only where that is farther from the poin
 });
 
 test('another recording sounds: a kept window goes to it, one that is not kept stays and has no line of where the sound is (#1562)', async () => {
-    const { focus, box, told, page } = made(), rule = `Rule: what is heard and the picture with the playback line belong together (docs/display-rules.md R6). ${FIX} followSound(), otherSounds()`;
+    const { focus, box, told, page, paint } = made(), rule = `Rule: what is heard and the picture with the playback line belong together (docs/display-rules.md R6). ${FIX} followSound(), otherSounds()`;
     focus.read('/d/a.wav');
     await wait(FOCUS_REST_MS + 40);
     for (const draw of page.draws()) draw.answer(rowPicture(draw.message.payload as FigureDrawPayload));
@@ -177,6 +177,20 @@ test('another recording sounds: a kept window goes to it, one that is not kept s
     told.sounds = '/d/b.wav';
     focus.marks();
     assert.deepEqual(box(), { path: '/d/b.wav', pinned: true }, rule);
+    // Two channels of the one that sounds are compared: the channel seen stays, else the first of them.
+    paint({ ...AT, lines: ['/d/a.wav#ch2', '/d/c.wav#ch1', '/d/c.wav#ch2', '/d/b.wav'] });
+    for (const [from, to] of [['/d/a.wav#ch2', '/d/c.wav#ch2'], ['/d/b.wav', '/d/c.wav#ch1']]) {
+        told.sounds = null;
+        focus.pick(from);
+        focus.marks();
+        told.sounds = '/d/c.wav';
+        focus.marks();
+        assert.equal(box()?.path, to, rule);
+    }
+    paint(AT);
+    told.sounds = null;
+    focus.pick('/d/b.wav');
+    focus.marks();
     // One with no line here: the window stays as it is.
     told.sounds = '/d/elsewhere.wav';
     told.cursorAsked = 0;
