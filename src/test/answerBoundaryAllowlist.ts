@@ -114,6 +114,8 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/web/staticSummary.ts#known': notAnswer('the browser version\'s summary table (VS Code: a SQLite file of the backend\'s): the rows as IndexedDB has them, by the recording\'s content and the summary\'s version; the trend made of them is asked each time'),
     'src/webview/runtime/web/staticSummary.ts#failures': notAnswer('why a recording has no summary rows, by its content, until the page\'s next visit (the summary table\'s failed rows)'),
     'src/webview/runtime/web/staticSources.ts#byMessage': notAnswer('load failures grouped by message, for one notice'),
+    'src/webview/runtime/web/staticSources.ts#left': notAnswer('the files of one batch that are no tracks, for one notice'),
+    'src/webview/runtime/common/sampleNote.ts#observed': notAnswer('the lines under the top row whose height is watched'),
     'src/webview/runtime/web/staticDownloads.ts#entries': notAnswer('files of one download being written'),
     'src/webview/runtime/web/staticWavFile.ts#entries': notAnswer('where the WAVs written to one ZIP lie in it, for the list at its end'),
     'src/webview/runtime/web/staticWavFile.ts#open': notAnswer('the names of the exports Python still has parts of'),

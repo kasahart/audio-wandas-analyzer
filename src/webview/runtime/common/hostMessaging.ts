@@ -1,5 +1,5 @@
 import type { PanelMessage, SaveFileResultMessage } from '../../../shared/protocol/panelMessages';
-import type {
+import type { LeftOutMessage,
     AnalysisUpdateMessage,
 } from '../../../shared/analysis/analysisTypes';
 import type { BandAudioPublication, FilterResponsePublication, PairSpectrumPublication, RegionPeakPublication } from '../../../shared/session/comparisonSessionController';
@@ -35,6 +35,7 @@ export interface LazyResponseIdentity {
 }
 
 export type HostInboundMessage =
+    | LeftOutMessage
     | SaveFileResultMessage
     | (LazyResponseIdentity & { type: 'track-detail-error'; error: string })
     | (LazyResponseIdentity & { type: 'spectrum-slice-error'; error: string })
@@ -277,6 +278,8 @@ export function isHostInboundMessage(value: unknown): value is HostInboundMessag
             if (typeof value.failed === 'string') return value.result === undefined;
             try { parseBackendResult(value.command, value.result); return true; } catch { return false; }
         }
+        case 'files-left-out':
+            return Array.isArray(value.filePaths) && value.filePaths.every(path => typeof path === 'string') && (value.text === null || typeof value.text === 'string');
         case 'analysis-update':
             return Array.isArray(value.results) && (value.selectedFilePaths === undefined
                 || Array.isArray(value.selectedFilePaths) && value.selectedFilePaths.every(path => typeof path === 'string'));

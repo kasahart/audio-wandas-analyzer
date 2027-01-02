@@ -115,7 +115,7 @@ test('the spectrogram lane draws the summary on the first line and the backend t
 
 test('a browser load failure is announced with the localized summary and the Worker text', () => {
     const failures = new LoadFailures();
-    failures.add('a.wav', new BackendRequestError('input-error', 'unreadable-file', 'Unable to read audio: invalid or unsupported data'));
+    failures.add('a.wav', new BackendRequestError('input-error', 'unreadable-file', 'Unable to read audio: invalid or unsupported data'), '/sources/a.wav');
 
     assert.equal(failures.announcement(ja, 'a.wav', 0), ja.browserFileFailed.replace('{file}', 'a.wav')
         .replace('{error}', `${ja.errorUnreadableFile}\nUnable to read audio: invalid or unsupported data`));

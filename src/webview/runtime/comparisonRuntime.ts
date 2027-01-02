@@ -1076,7 +1076,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         attachToolbarActions(document.getElementById('toolbar'), toolbarHandlers);
         conditionBar.attach();
         holdForPage(() => conditionBar.dispose());
-        for (const id of ['ruler-spacer', 'spectrum-zoom-toolbar', 'spectrum-section-header', 'spectrum-overlay-header', 'sample-note']) attachToolbarActions(document.getElementById(id), toolbarHandlers);
+        for (const id of ['ruler-spacer', 'spectrum-zoom-toolbar', 'spectrum-section-header', 'spectrum-overlay-header', 'sample-note', 'left-out-note']) attachToolbarActions(document.getElementById(id), toolbarHandlers);
         document.getElementById('spectrum-section-header')?.addEventListener('click', function (e) {
             const target = eventTarget(e);
             if (layout.spectrumCollapsed && !(target && typeof target.closest === 'function' && target.closest('[data-action]'))) {
@@ -1213,6 +1213,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'zoom-drag': zoomDrag.toggle,
             'touch-plays': () => layout.setTouchPlays(!layout.touchPlays),
             'sample-note-close': () => pendingSampleOpening?.close(),
+            'left-out-close': () => sampleNote.leftOut(null),
             'sample-answer': () => pendingSampleOpening?.answer(),
             'zoom-to-selection': rowsWindow.toSelection,
             'save-recipe': () => recipeFiles.save(),
@@ -1339,12 +1340,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             regionInView.keepTimes(false);
             cursorPlace.showNow();
         },
+        leftOut(filePaths, text) { entryScreen.notAdded(filePaths); sampleNote.leftOut(text); },
         updated() { keptComparisons.settle(); entryScreen.tracksChanged(); scheduleRender(); cursorAnswers.schedule('immediate'); testBridge.publishAfterFrame(); },
     });
     messaging.onMessage(function (msg) {
-        if (!msg) {
-            return;
-        }
+        if (!msg) return;
         if (msg.type === 'sample-opening') {
             sampleOpening.begin(msg);
             return;

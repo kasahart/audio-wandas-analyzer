@@ -758,7 +758,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             failed: ({ file, sourceId }, error) => {
                 if (error === superseded) return false;
                 pendingTreePaths.delete(`/sources/${sourceId}`);
-                failures.add(file.name, error);
+                failures.add(file.name, error, `/sources/${sourceId}`);
                 return true;
             },
         });
@@ -769,7 +769,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         snapshot();
         const last = files.at(-1);
         const lastTitle = last ? recordingTitles(Array.from(folder.keys())).get(`/sources/${last.sourceId}`) ?? last.file.name : '';
-        announce(lead + failures.announcement(strings, lastTitle, sources.size), !failures.none ? 'failed' : lead ? 'said' : 'quiet');
+        // (The line under the top row says what was left out, and stays: the status line need not show it as well.)
+        emit(failures.leftOut(strings, files.length));
+        announce(lead + failures.announcement(strings, lastTitle, sources.size), lead ? 'said' : 'quiet');
     }
     /** Adds individually opened files to the list beside what is already listed and loads them as checked tracks. */
     function openFiles(files: File[], lead = ''): void {

@@ -103,13 +103,19 @@ test('the limit checks name the Worker limits in MiB', () => {
 test('a batch reports its failures grouped by reason, else the last file and the track count', () => {
     assert.equal(new LoadFailures().announcement(strings, 'b.wav', 2), `b.wav: ${strings.browserReady.replace('{count}', '2')}`);
     const failures = new LoadFailures();
-    failures.add('a.wav', new Error('full'));
-    failures.add('b.wav', new Error('full'));
-    failures.add('c.wav', 'broken');
+    failures.add('a.wav', new Error('full'), '/sources/a.wav');
+    failures.add('b.wav', new Error('full'), '/sources/b.wav');
+    failures.add('c.wav', 'broken', '/sources/c.wav');
     assert.equal(failures.announcement(strings, 'c.wav', 0), [
         strings.browserFileFailed.replace('{file}', 'a.wav (+1)').replace('{error}', 'full'),
         strings.browserFileFailed.replace('{file}', 'c.wav').replace('{error}', 'broken'),
     ].join(' | '));
+    // The line that stays under the top row (#1565): how many were added, each that was not by its name, and why.
+    const told = failures.leftOut(strings, 5);
+    assert.deepEqual(told.filePaths, ['/sources/a.wav', '/sources/b.wav', '/sources/c.wav']);
+    assert.equal(told.text, '2 added. Not added (3): a.wav, b.wav, c.wav. full broken');
+    assert.equal(failures.leftOut(strings, 3).text, 'Not added (3): a.wav, b.wav, c.wav. full broken', 'none was added: nothing is said of 0');
+    assert.deepEqual(new LoadFailures().leftOut(strings, 3), { type: 'files-left-out', filePaths: [], text: null }, 'all were added: the line goes');
 });
 
 /** Each visit opens the folder `rec` with these files, on what the visits before stored. */

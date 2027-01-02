@@ -25,7 +25,7 @@ function mount() {
         selection: { noteAnswer: () => undefined, adoptHostSelection: paths => paths.filter(path => path === '/new.wav'), showListing: (label, paths, folder) => { calls.push(`list ${label} ${paths.length} ${folder}`); } },
         sources: { shown: say('seen'), countListed: say('count'), listed: say('listed'), offer: say('offer') },
         busy: (on, text) => { calls.push(`busy ${on} ${text ?? ''}`.trim()); }, forgetChoices: say('forget choices'), forgetAnswers: say('forget answers'),
-        renewed: say('renewed'), rebuild: reordered => { calls.push(`rebuild ${reordered}`); }, announce: text => { calls.push(text); }, redraw: say('redraw'), updated: say('updated'),
+        renewed: say('renewed'), rebuild: reordered => { calls.push(`rebuild ${reordered}`); }, announce: text => { calls.push(text); }, redraw: say('redraw'), leftOut: (paths, text) => { calls.push(`left out ${paths.join()} ${text ?? 'nothing'}`); }, updated: say('updated'),
     });
     return { results, calls, take: () => calls.splice(0) };
 }
@@ -40,6 +40,12 @@ test('new results: the answers of the old are given up before the tracks change,
     assert.deepEqual(take(), rest, 'a page that lists no files has no choice to follow');
 });
 
+test('files asked for that are no tracks are compared in no place, and a line says so until it is closed (#1565)', () => {
+    const { results, take } = mount();
+    results.received({ type: 'files-left-out', filePaths: ['/i.wav', '/j.wav'], text: '8 added.' }, true);
+    assert.deepEqual(take(), ['left out /i.wav,/j.wav 8 added.']);
+});
+
 test('how far an analysis is, is said as it runs', () => {
     const { results, take } = mount();
     results.received({ type: 'reanalyze-start', count: 3 }, true);
@@ -51,7 +57,7 @@ test('how far an analysis is, is said as it runs', () => {
 test('another folder, or the list cleared, forgets what was chosen; files listed beside keep it', () => {
     const { results, take } = mount();
     results.listed(['/a.wav'], 'motor', true);
-    assert.deepEqual(take(), ['forget choices', 'forget places', 'list motor 1 true', 'listed', 'offer', 'redraw']);
+    assert.deepEqual(take(), ['forget choices', 'forget places', 'left out  nothing', 'list motor 1 true', 'listed', 'offer', 'redraw']);
     results.listed(['/a.wav'], 'motor', false);
     assert.deepEqual(take(), ['list motor 1 false', 'listed', 'redraw']);
     results.listed([], 'motor', false);

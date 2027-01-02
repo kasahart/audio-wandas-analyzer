@@ -46,7 +46,7 @@ function harness(early = 0) {
     const pass = (ms: number): void => { clock += ms; for (const timer of timers.splice(0)) if (timer.at <= clock) timer.run(); else timers.push(timer); };
     const tour = createSampleTour({
         document, strings, page: () => ({ ...page }), requestAnimationFrame: run => run(), now: () => clock, after: (run, ms) => { timers.push({ at: clock + ms - (ms === HEARD_MS ? early : 0), run }); },
-        note: { show: (text, way) => { said.push({ text: text ?? '', ...way }); } },
+        note: { leftOut: () => undefined, show: (text, way) => { said.push({ text: text ?? '', ...way }); } },
     });
     return {
         tour, said, pass, last: () => said.at(-1)!,
