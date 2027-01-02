@@ -39,6 +39,7 @@ import type { BesideSteps } from '../common/keptComparison';
 import { pictureSummary } from '../common/pictureSummary';
 import { chosenStage, scannedAlike, comparedPath as comparedPathOf, holdStageSpec, initialStageState, openStageState, pairPlaced, placedSpec, spectrogramSpec, spectrumOfSound, spreadOfGroup, stageSpec, watchedChannel, WHOLE_ZOOM } from './trackStageModel';
 import { conclusionLineHtml, createConclusionLine } from './conclusionLine';
+import type { NearestRecording } from './nearestRecording';
 import { reportCalibrated, type ReportResult, type ReportSources } from './reportPage';
 import { stageControlsHtml, stagePanelHtml } from './stageControls';
 import { createStepsFold, stepsFoldHtml } from './stepsFold';
@@ -165,8 +166,8 @@ export interface TrackStageDeps {
     playing?(): string | null;
     /** A recording heard from its picture, a track or not (tracks/pressedPlay.ts), and where its sound is. */
     heard?: LineHeard;
-    /** Stops what sounds or waits to sound, wherever it was started; false: nothing did. */
-    stopSound?(): boolean;
+    /** Stops what sounds or waits to sound, wherever it was started; false: nothing did. `nearest`: what is heard for a median that is the base. */
+    stopSound?(): boolean; nearest?: Pick<NearestRecording, 'now' | 'press'>;
     /**
      * The Δ headline pressed: the band becomes the one every ▶ plays through and the compared recording plays
      * through it (over the region when one is set), `fromStart` as `play`; pressed again while that plays, it stops.
@@ -373,7 +374,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     /** The recordings of the comparison on show, and what the levels are in: the Δ's two sides, and the other compare slots' (none with no figure drawn). */
     let reported: ReportSources = { sides: [], slotted: [], lines: () => [] };
     /** The base's line, where it is one recording: what its ▶ in the first line plays. */
-    let basePath: string | null = null;
+    let basePath: string | null = null, baseHeard: string | null = null;
     // The comparison's Figure (screens/compareOverlay.ts): the overlay and its Δ lane, or a lane a recording; under a
     // trigger's events, a second Figure of the recordings as the trigger takes them (screens/triggerLanes.ts).
     /** The event's line the Figure's pointer reads now (a trigger's events on the new path), or none. */
@@ -541,7 +542,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const band = deltaBand(), through = deps.listenBand?.();
         return !!band && !!through && !through.without && band.low === through.low && band.high === through.high && !!path && deps.playing?.() === fileOfKey(path);
     };
-    const syncDeltaListen = (): void => conclusion.paint(overlayScreen.headline(), listeningTo(shownCompare.path) ? 'compared' : listeningTo(basePath) ? 'base' : null);
+    const syncDeltaListen = (): void => conclusion.paint(overlayScreen.headline(), listeningTo(shownCompare.path) ? 'compared' : listeningTo(baseHeard) ? 'base' : null);
     /** Listen to a recording of the two through the band of the largest Δ. */
     function listenToDelta(path: string | null): void {
         const band = deltaBand();
@@ -567,9 +568,10 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         else if (action === 'stage-band-of') { state.bandOf = (event.target as HTMLElement).closest<HTMLElement>('[data-band-of]')?.dataset.bandOf as typeof state.bandOf ?? 'range'; deps.rerender(); }
         else if (action === 'stage-delta-read') overlayScreen.readLargest();
         else if (action === 'stage-delta-listen') listenToDelta(shownCompare.path);
-        else if (action === 'stage-delta-listen-base') listenToDelta(basePath);
+        else if (action === 'stage-delta-listen-base') listenToDelta(baseHeard);
         else if (action === 'stage-conclusion-report') report();
         else if (focus.act(action) || stack.act(action, (event.target as HTMLElement).closest<HTMLElement>('[data-action]'))) return;
+        else if (action === 'stage-base-nearest') deps.nearest?.press(shownCompare.path, comparison.groupBase(), state.baseAllowed.has(state.gateKey ?? ''));
         else if (action === 'compare-play') { const path = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path; if (path) deps.play?.(path); }
         // A large base group is scanned only when asked (a folder of 10,000 files is not analysed by opening a comparison).
         else if (action === 'stage-base-scan') { if (state.gateKey) state.baseAllowed.add(state.gateKey); deps.rerender(); }
@@ -747,11 +749,8 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             return takeBack;
         };
     }
-    /** A recording's ▶ in the legend (■ while it plays); the base group has none. */
-    /** The legend's markup as last written. */
-    let legendWritten = '';
-    function playable(path: string): Pick<LegendItem, 'path' | 'playing'> {
-        // A line plays its file (every channel of it).
+    let legendWritten = ''; // The legend's markup as last written.
+    function playable(path: string): Pick<LegendItem, 'path' | 'playing'> { // (A line plays its file, every channel of it.)
         return deps.play && !isCondition(path) ? { path: fileOfKey(path), playing: deps.playing?.() === fileOfKey(path) } : {};
     }
     /** A heading's channel word ("ch1", "· ch2") as the pair on show, where the step is of a recording's own pair. */
@@ -1142,11 +1141,12 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         // Sounds have a Δ against one recording only (no median is taken of them).
         const canDiff = !at.images && !at.apart && !at.events && compared && allowed.length > 0 && (!at.signals || (allowed.length + at.unreadable.length === 1 && compareOf.length === 1));
         const withDiff = canDiff && state.showDiff;
-        // (Of two sounds it is one sample's: said only beside their Δ, where it can be seen for what it is.)
-        // (A difference of two means names no point of its own accord: its numbers are read where the pointer is.)
+        // (Of two sounds it is one sample's: said only beside their Δ, where it can be seen for what it is. A difference of two means names no point of its own accord: its numbers are read where the pointer is.)
         const said = at.signals ? withDiff : canDiff && !ofSet;
         root.dataset.figure = 'true';
-        // (The base's line only where it is one recording: a group has no one sound.)
+        // (The base's line only where it is one recording. A group's median has no sound of its own: its nearest recording is heard; a mean has none.)
+        const median = !!comparePath && !at.referencePath && !ofSet && at.spread?.bandOf !== 'interval' && (comparison.groupBase() || !comparison.slots()[0]);
+        const near = median ? deps.nearest?.now(comparePath, comparison.groupBase(), state.baseAllowed.has(state.gateKey ?? '')) : undefined;
         basePath = allowed.length === 1 && !at.unreadable.length && !at.gated ? allowed[0] : null;
         // (Every slot is a row of the report, its track hidden or not; a base recording not counted yet is not known.)
         reported = {
@@ -1243,7 +1243,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                     ...(allowed.length === 1 && role(allowed[0]) === 0 ? { recording: allowed[0], recordingTitle: baseTitle.startsWith(`${strings.entryBase} · `) ? baseTitle.slice(`${strings.entryBase} · `.length) : baseTitle } : {}),
                     // A group's recordings are not named here: how many of them stand at a time offset is said by the group.
                     ...(moved ? { offset: { text: strings.stageOffsetCount.replace('{n}', String(moved)), hint: strings.hintStageOffset } } : {}),
-                    aggregate: at.aggregate, gated: at.gated, count: at.count, held: state.held !== null, playable: at.playable,
+                    ...(near ? { near: { ...near, playing: near.state === 'ready' && deps.playing?.() === near.file } } : {}), aggregate: at.aggregate, gated: at.gated, count: at.count, held: state.held !== null, playable: at.playable,
                 });
                 legendWritten = writeStageLegend(query<HTMLElement>('[data-stage-legend]'), legendHtml(items, strings), legendWritten, document);
                 // (Drawn with the legend's ■: whenever what plays changes.)
@@ -1255,11 +1255,11 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         if (screen.show(recordings, paint)) {
             writeFigureTitle(query<HTMLElement>('[data-stage-figure-title]'), at.step ? stepChipLabel(at.step, strings, comparison.region()) : '');
             const region = comparison.region();
-            // (Played by its file, every channel of it: a base that is no track, or another channel of the compared file, has no sound of its own.)
-            const heard = !!basePath && !!comparePath && !!trackOf(basePath) && fileOfKey(basePath) !== fileOfKey(comparePath);
+            // (Played by its file, every channel of it: a base that is no track, or another channel of the compared file, has no sound of its own. For a median its nearest recording is heard.)
+            baseHeard = near?.state === 'ready' ? near.file : !near && !!comparePath && !!basePath && !!trackOf(basePath) && fileOfKey(basePath) !== fileOfKey(comparePath) ? basePath : null;
             conclusion.of(said && comparePath ? {
                 compared: { name: named(comparePath, role(comparePath)).label, slot: slotOf(comparePath) ?? 1, colour: colorOf(role, comparePath, trackOf(comparePath)?.color ?? ROLE_COLORS[1]) },
-                base: { name: basePath ? named(basePath, role(basePath)).label : at.spread?.bandOf === 'interval' ? strings.stageConclusionGroupMean : strings.stageConclusionGroup, heard },
+                base: { name: basePath ? named(basePath, role(basePath)).label : at.spread?.bandOf === 'interval' ? strings.stageConclusionGroupMean : strings.stageConclusionGroup, heard: baseHeard !== null },
                 step: at.step ? stepChipLabel(at.step, strings, region) : '',
                 region: region ? `${strings.stepRegion} ${secondsSpanText(region.start, region.end)}` : null,
             } : null, !!state.heldStep);

@@ -413,6 +413,9 @@ class CombineOps:
     def signal_difference(self, compare: Values, base: Values) -> Values:
         return combine_ops.signal_difference(compare, base)
 
+    def nearest_to_median(self, rows: Sequence[Values]) -> tuple[int, float] | None:
+        return combine_ops.nearest_to_median(rows)
+
 
 #: The process's one budget (第 5 節): the answers the store keeps, what the Figures hold and what the draws
 #: running now reserved, together. Its size is the store's own (smaller in the browser, browser_service.py) and the

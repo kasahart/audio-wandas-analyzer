@@ -258,6 +258,12 @@ def handle_figure_count(_service: AnalysisService, command: Command) -> Mapping[
     return _figure(FIGURES.count, command)
 
 
+def handle_figure_nearest(_service: AnalysisService, command: Command) -> Mapping[str, object]:
+    from transport.figure_answers import FIGURES
+
+    return _figure(FIGURES.nearest, command)
+
+
 # Calibrate all (the folder table): one file's content id and channels' factor ranges, outside the analysis cache.
 def handle_calibration_survey(service: AnalysisService, command: Command) -> Mapping[str, object]:
     return service.calibration_survey(str(command["filePath"]))
@@ -415,6 +421,7 @@ COMMANDS: dict[str, CommandHandler] = {
     "figure-export": handle_figure_export,
     "figure-release": handle_figure_release,
     "figure-count": handle_figure_count,
+    "figure-nearest": handle_figure_nearest,
     "calibration-survey": handle_calibration_survey,
     "record-inputs": handle_record_inputs,
     "record-start": handle_record_start,

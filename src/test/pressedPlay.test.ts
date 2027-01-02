@@ -15,7 +15,7 @@ function mount(withTiles = true) {
         region: { event: () => page.heard, show: () => { calls.push('region'); }, hear: (event: Heard, at: { start: number; end: number }) => { calls.push(`hear ${at.start}-${at.end}`); } },
         band: { heard: () => page.band, setRead: (band: { low: number }, of: readonly string[]) => { calls.push(`band ${band.low}${of.length ? ` of ${of.join()}` : ''}`); } },
         tableOpen: () => page.tableOpen, redraw: () => undefined,
-        tiles: () => (withTiles ? { shown: page.tiles, playing: () => page.tile, play: say('tile'), stopSound: () => { calls.push('tile stops'); }, playPicture: say('picture') } : undefined),
+        tiles: () => (withTiles ? { shown: page.tiles, playing: () => page.tile, play: say('tile'), stopSound: () => { calls.push('tile stops'); }, playPicture: (path: string, at?: number) => { calls.push(`picture ${path}${at === undefined ? '' : ` at ${at}`}`); } } : undefined),
     } as unknown as PressedPlayDeps);
     return { play, page, calls };
 }
@@ -81,4 +81,27 @@ test('a recording of the table plays as its track, by its tile in the tiles, and
     const web = mount(false);
     web.play.listed('/b.wav');
     assert.deepEqual(web.calls, []);
+});
+
+test('the recording heard for a median is played as its own track, or only listened to where it is none or the tiles show; again it stops (#1561)', () => {
+    const rule = 'Rule: what is heard for a median is made no track and changes nothing on show (see docs/display-rules/R01.md). Fix: src/webview/runtime/tracks/pressedPlay.ts near, lineThrough';
+    const { play, page, calls } = mount();
+    play.near('/a.wav', null);
+    play.near('/a.wav', 4);
+    play.near('/b.wav', null);
+    play.near('/b.wav', 4);
+    assert.deepEqual(calls.splice(0), ['toggle one', 'instead one 4', 'picture /b.wav', 'picture /b.wav at 4'], rule);
+    page.tiles = true;
+    play.near('/a.wav', 4);
+    assert.deepEqual(calls.splice(0), ['picture /a.wav at 2'], rule + ' (from the same time: its offset taken off)');
+    page.tile = '/b.wav';
+    play.near('/b.wav', null);
+    assert.deepEqual(calls.splice(0), ['tile stops'], rule);
+    // Through the band of a difference: what it sounds as now stops, and it starts through the band.
+    Object.assign(page, { tiles: false, tile: null });
+    play.lineThrough('/b.wav', { low: 100, high: 200 }, true);
+    assert.deepEqual(calls.splice(0), ['tile stops', 'band 100', 'picture /b.wav'], rule);
+    Object.assign(page, { sounds: '/b.wav', tile: '/b.wav', band: { low: 100, high: 200 } });
+    play.lineThrough('/b.wav', { low: 100, high: 200 }, true);
+    assert.deepEqual(calls, ['tile stops'], rule);
 });

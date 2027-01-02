@@ -1512,6 +1512,29 @@ DEFINITIONS: dict[str, Schema] = {
         "required": ["members"],
         "properties": {"members": {"$ref": "#/$defs/FigureMembers"}},
     },
+    "FigureNearestPayload": {
+        "type": "object",
+        "required": ["spec"],
+        # A spec with one ``median`` line (of levels: a spectrum).
+        "properties": {"spec": {"$ref": "#/$defs/FigureSpec"}},
+    },
+    "FigureNearestResult": {
+        "type": "object",
+        "required": ["members"],
+        "properties": {
+            "members": {"$ref": "#/$defs/FigureMembers"},
+            # Absent where no median is taken: ``members`` says why.
+            "nearest": {
+                "type": "object",
+                "required": ["key", "differenceDb"],
+                "properties": {
+                    "key": {"type": "string"},
+                    # The mean of the absolute difference from the median over the line's points (dB).
+                    "differenceDb": _NUMBER,
+                },
+            },
+        },
+    },
     "ScanInput": {
         "type": "object",
         "required": [
@@ -2173,6 +2196,7 @@ COMMANDS: dict[str, dict[str, str]] = {
     "figure-export": {"payload": "FigureExportPayload", "result": "FigureExportResult"},
     "figure-release": {"payload": "FigureReleasePayload", "result": "FigureReleaseResult"},
     "figure-count": {"payload": "FigureCountPayload", "result": "FigureCountResult"},
+    "figure-nearest": {"payload": "FigureNearestPayload", "result": "FigureNearestResult"},
     "calibration-survey": {"payload": "CalibrationSurveyPayload", "result": "CalibrationSurveyResult"},
     "record-inputs": {"payload": "RecordInputsPayload", "result": "RecordInputsResult"},
     "record-start": {"payload": "RecordStartPayload", "result": "RecordStartResult"},

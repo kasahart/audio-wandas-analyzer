@@ -23,6 +23,8 @@ The rules are 第 1 節「答えを作る順序」 of the design:
   have one (``median_of_present``): a recording that lacks a band does not take that band's usual from the others;
 - how far one recording is from another over many points (a trend's recording from the usual) is the root mean
   square of their level Δ over the points that have one (``delta_rms``);
+- the recording nearest to the median of several is the one whose level Δ from it has the least mean magnitude over the
+  points, the first of several as near (``nearest_to_median``: whose sound stands for a median's, #1561);
 - a Δ of plain values (an RMS over time, a coherence, a cepstrum, a correlation) is compare − base of the values;
 - over time, recordings of other lengths are combined over the part every one of them has, from their first point
   (``common_length``); on any other axis they are combined only on the same points (the 2 層目 sees to that);
@@ -155,6 +157,25 @@ def difference(compare: np.ndarray, base: np.ndarray) -> np.ndarray:
     """The Δ of plain values, compare − base, point by point (NaN where either has none), float64. The arithmetic
     is ``level_delta``'s; the name says what is subtracted (values, not levels)."""
     return np.asarray(compare, dtype=np.float64) - np.asarray(base, dtype=np.float64)
+
+
+#: Two recordings whose mean differences are this close (dB) are as near as one another: between them only the last
+#: digits of the arithmetic differ (of two recordings, each lies as far from their median as the other).
+AS_NEAR_DB = 1e-9
+
+
+def nearest_to_median(rows: Sequence[np.ndarray]) -> tuple[int, float] | None:
+    """Which of the recordings' levels (dB, a row each) lies nearest to their point-by-point median, and how far: the
+    mean of the absolute level Δ over the points that have a median. The first in order of several as near; None where
+    no point has a median."""
+    middle = median(rows)
+    keep = np.isfinite(middle)
+    if not keep.any():
+        return None
+    apart = [float(np.mean(np.abs(level_delta(np.asarray(row)[keep], middle[keep])))) for row in rows]
+    least = min(apart)
+    index = next(at for at, value in enumerate(apart) if value <= least + AS_NEAR_DB)
+    return index, apart[index]
 
 
 def signal_difference(compare: np.ndarray, base: np.ndarray) -> np.ndarray:

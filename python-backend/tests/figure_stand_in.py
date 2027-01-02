@@ -58,6 +58,9 @@ class CombineOps:
     def signal_difference(self, compare: Any, base: Any) -> Any:
         return combine_ops.signal_difference(compare, base)
 
+    def nearest_to_median(self, rows: Any) -> Any:
+        return combine_ops.nearest_to_median(rows)
+
 
 def _edges(xs: Any, log: bool) -> list[float]:
     """The axis across of a picture with no xLimits, as the recorded cases were drawn: on a log axis

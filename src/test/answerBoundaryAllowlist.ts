@@ -20,6 +20,10 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     // ── Requests on their way (routing: which callback or screen an answer goes to, never the answer) ──
     'src/webview/runtime/common/hostRequests.ts#known': inLayer('requests on their way by id (which slot an answer is for)'),
     'src/webview/runtime/common/hostRequests.ts#current': inLayer('each slot\'s current request id'),
+    'src/webview/runtime/compare/nearestRecording.ts#asked': notAnswer('the large base groups the user asked to have read for the recording nearest to their median'),
+    'src/webview/runtime/compare/nearestRecording.ts#again': inLayer('the keys (the store\'s) of the answers asked once more after the backend had let go what they are of'),
+    'src/webview/runtime/compare/nearestRecording.ts#files': notAnswer('which file each key of one request is of, until its answer comes'),
+    'src/webview/runtime/compare/nearestRecording.ts#keys': notAnswer('the keys one request declares, until its answer comes'),
     'src/webview/runtime/compare/stageSource.ts#needed': inLayer('the keys of the specs read since the comparison last started to draw: whose answers the store never lets go'),
     'src/webview/runtime/compare/stageSource.ts#refused': inLayer('the keys (the store\'s) of the answers last refused for the memory: asked again after the store\'s pause, but not waited for, and whether the picture on show reads each'),
     'src/webview/runtime/findings/findingsPanel.ts#given': notAnswer('verdicts on their way to the host by request id: what the person pressed, shown until the file\'s answer comes'),
@@ -227,6 +231,7 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
 export const FILELESS_KEYS: Record<string, Listed> = {
     'src/webview/runtime/common/regionPeak.ts#key': inLayer('the request as sent: each track\'s file, its sourceVersion and its calibration signature (a region\'s peak over several recordings)'),
     'src/webview/runtime/common/filterResponses.ts#key': inLayer('the request as sent: the filter\'s settings, the sampling rate and the frequencies (a filter\'s curve is of no file)'),
+    'src/webview/runtime/compare/nearestRecording.ts#key': inLayer('the request as sent: the data keys of the recordings\' spectra, each made anew for another version or calibration of its file'),
     'src/webview/runtime/compare/pairSpectrumPanel.ts#pairKey': inLayer('the request as sent: each file\'s sourceVersion, plus each channel\'s calibration signature'),
 };
 

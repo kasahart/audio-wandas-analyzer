@@ -9,6 +9,7 @@ import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import type { ComparisonState } from '../../state/comparison';
 import type { BottomControlsAction, BottomControlsState, Stretch, StretchKind } from '../common/bottomControls';
 import type { LayoutSettings } from '../common/layoutSettings';
+import type { Nearest } from '../common/nearest';
 import type { LoopRegion, TrackId } from '../common/types';
 import { bandText } from './bandAudio';
 import type { ListenBandState } from './listenBand';
@@ -38,6 +39,8 @@ export interface BottomBarDeps {
     };
     /** The comparison, once it is made; the tiles, where the page has them. */
     compare(): { hasRegion(): boolean; playTarget(): string | null; play(line?: string, at?: number | null): boolean } | null;
+    /** What is heard for the median that is the base, compared with this line, and a press for it (compare/nearestRecording.ts). */
+    nearest: { now(compared: string | null): Nearest; press(compared: string | null, byGroup: undefined, allowed: undefined, at: number | null): void };
     tiles: { playing(): string | null; stopSound(): void; chains(): boolean; setChain(on: boolean): void; playSlot(slot: number, at: number | null): void; heardChanged(): void } | undefined;
     /** The recording that sounds as a track, the track that does or waits to, and the event heard alone. */
     playingPath(): string | null;
@@ -62,6 +65,13 @@ export interface BottomBarDeps {
 
 export function createBottomBar(deps: BottomBarDeps) {
     const { strings, playback, band, region, comparison, layout, tracks: trackStore, entry, tiles } = deps;
+    /** The line the base is measured against: the one Compare compares now, else the first compared. */
+    const comparedNow = (): string | null => deps.compare()?.playTarget() ?? comparison.slots().slice(1).find(key => key && !isCondition(key)) ?? null;
+    /** The median the user chose as the base, in the bar: its name, and the recording heard for it. */
+    function medianRole(name: string, playing: string | null): BottomControlsState['roles'][number] {
+        const near = deps.nearest.now(comparedNow());
+        return { name, playing: near.state === 'ready' && near.file === playing, median: 'chosen', near };
+    }
     function state(): BottomControlsState {
         const heard = band.now();
         const stop = deps.arrangement();
@@ -79,7 +89,7 @@ export function createBottomBar(deps: BottomBarDeps) {
             follow: playback.follow,
             loopRefused: stop === 'tiles' ? strings.playModeTiles : stop === 'compare' ? strings.playModeCompare : null,
             touchPlays: layout.touchPlays,
-            roles: lines.map((line, slot) => (line ? { name: names[slot] ?? '', playing: playing !== null && playing === fileOfKey(line) } : slot === 0 && median !== null ? { name: median.name, playing: false, median: median.chosen ? 'chosen' as const : 'taken' as const } : null)),
+            roles: lines.map((line, slot) => (line ? { name: names[slot] ?? '', playing: playing !== null && playing === fileOfKey(line) } : slot !== 0 || median === null ? null : median.chosen ? medianRole(median.name, playing) : { name: median.name, playing: false, median: 'taken' as const })),
             chain: (stop === 'tiles' || (stop === 'distribution' && entry.under.shown())) && tiles ? tiles.chains() : null,
             region: placed && { from: placed.start, to: placed.end },
             band: heard && { from: heard.low, to: heard.high },
@@ -180,14 +190,14 @@ export function createBottomBar(deps: BottomBarDeps) {
      * plays it: in Tracks and Compare after going to it, among the tiles in place of going. While another recording
      * sounds, it goes on in its place from the same time, for one moment of both to be compared by ear; the one that
      * sounds stops. An empty one gives the role to the recording chosen. A median the user chose as the base is no empty
-     * role: it stays the base, and what is compared with it stays (#1555).
+     * role: it stays the base, and what is compared with it stays (#1555); the recording nearest to it plays (#1561).
      */
     function roleAtHand(slot: number) {
         const line = comparison.slots()[slot] ?? (slot === 0 ? entry.baseCondition() : null);
         // (A condition is gone to in the list, where its recordings are heard one at a time.)
         if (line && isCondition(line)) { deps.choose(line, line); return; }
         const median = line || slot !== 0 ? null : entry.baseMedian();
-        if (median?.chosen) { deps.say(strings.roleBarMedian.replace('{name}', () => median.name)); return; }
+        if (median?.chosen) { deps.nearest.press(comparedNow(), undefined, undefined, deps.sharedTime()); return; }
         if (!line) {
             // (Picked in the folder and hidden by a filter since, no row says it is chosen: it is given no role.)
             const chosen = entry.pickedLine() ?? (entry.pickHidden() ? null : deps.chosen() ?? (playback.trackId !== null ? trackStore.require(playback.trackId).result.filePath : null));

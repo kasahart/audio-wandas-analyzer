@@ -15,6 +15,8 @@ export interface ListenBandDeps {
     audio: Pick<BandAudio, 'clear'>;
     /** What is compared: a band read on it is of no other. */
     compared?: Pick<ComparisonState, 'pair' | 'onPair' | 'slots'>;
+    /** Whether the recording is the one heard for a median compared (compare/nearestRecording.ts): the band read is of it too. */
+    standsFor?(filePath: string): boolean;
     /** Before the band changes: what sounds through the one before still does. */
     changing(next: ListenBand | null): void;
     /**
@@ -74,7 +76,7 @@ export function createListenBand(deps: ListenBandDeps) {
          */
         heardOn(filePath: string): HeardBand | null {
             const of = readOn, slots = deps.compared?.slots() ?? [];
-            if (of === null || readOf.includes(filePath) || slots.some(key => key && subjectOf(key) === filePath)) return heard();
+            if (of === null || readOf.includes(filePath) || slots.some(key => key && subjectOf(key) === filePath) || deps.standsFor?.(filePath)) return heard();
             queueMicrotask(() => { if (readOn === of) set(null, true, false, null, true); });
             return null;
         },

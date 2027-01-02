@@ -252,7 +252,7 @@ export interface EntryScreen extends ReportRows, EntryOpened, KeptOfFolder {
     /** The name of the recording in each role 0–3 as its row shows it (null: the role is empty). */
     roleNames(): Array<string | null>; baseCondition(): string | null; baseMedian(): BaseMedian | null;
     /** A file's name as every screen writes it: with its folder where another opened recording has the same name (recordingTitles.ts). */
-    fileTitle(path: string): string;
+    fileTitle(this: void, path: string): string;
     /** Maximized, shows the distribution alone over the whole window (the table hidden, its filters and picked row kept), or the table beside it again. */
     setDistributionOnly(only: boolean): void;
     /** The recordings leafed through under the distribution. */
@@ -311,7 +311,7 @@ export interface EntryScreen extends ReportRows, EntryOpened, KeptOfFolder {
     /** How many channels a line's file has (its rows' count); undefined for a file the table does not list. */
     channelCount(line: string): number | undefined;
     /** The channel a line (a channel row's key or a file's path) is drawn with when `comparePath` is compared (null: its channels together). */
-    stageChannel(path: string, comparePath: string | null, group?: boolean): number | null;
+    stageChannel(this: void, path: string, comparePath: string | null, group?: boolean): number | null;
     /** How much audio these files are and about how long reading them takes, by the lengths their headers say. */
     cost(paths: readonly string[]): { seconds: number; ms: number };
     /** A compared file's name (with its channel), its value on show and its memo. */

@@ -77,6 +77,9 @@ export function bottomStyles(): string {
         .bc-name-gap, .bc-name-ext { overflow: hidden; text-overflow: ellipsis; }
         .bc-name-keep.is-long { flex: 0 1 auto; min-width: 3ch; overflow: hidden; }
         .bc-name-gap { flex: 0 1000 auto; min-width: 1em; }
+        .bc-near { margin-left: 5px; text-overflow: ellipsis; }
+        /* A median and the recording heard for it: two names in one button. */
+        @media (min-width: 1100px) { .bottom-controls .bc-role:has(.bc-near) { flex: 2 1 240px; max-width: 320px; } }
         .bc-name-ext { flex: 0 1000000 auto; min-width: 0; }
         /* Several such parts, and no room for them all: the last of them (the run number) stays, as in a track's header. One alone is cut at its end. */
         .bc-name:has(> .bc-name-keep ~ .bc-name-keep) { justify-content: flex-end; }

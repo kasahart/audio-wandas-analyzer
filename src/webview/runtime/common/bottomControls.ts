@@ -1,4 +1,5 @@
 import { roleName } from '../../../shared/gui/roleNames';
+import { nearestWords, type Nearest, type NearestStrings } from './nearest';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { formatClockTime } from '../../../shared/utils/format';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
@@ -43,8 +44,8 @@ export interface BottomControlsState {
     /** Why Repeat and Play through cannot be chosen in this arrangement (said when one is pressed), or null. */
     loopRefused: string | null;
     touchPlays: boolean;
-    /** The recording in each role 0–3 (its name, whether it is the one playing), or null for a role nobody has. `median`: the base is a median, which has a name and no sound: the one the user chose, or the one taken for want of a base. */
-    roles: ReadonlyArray<{ name: string; playing: boolean; median?: 'chosen' | 'taken' } | null>;
+    /** The recording in each role 0–3 (its name, whether it is the one playing), or null for a role nobody has. `median`: the base is a median, a calculated line: the one the user chose, or the one taken for want of a base. `near`: the recording heard for the one chosen. */
+    roles: ReadonlyArray<{ name: string; playing: boolean; median?: 'chosen' | 'taken'; near?: Nearest } | null>;
     /** In Tiles: whether the next tile plays after one has ended; null in the other arrangements. */
     chain: boolean | null;
     /** The app's one region (seconds of the tracks' shared time) and the band every ▶ plays through (Hz); null: none. */
@@ -82,9 +83,9 @@ export type BottomControlsAction =
     /** The two ends typed (null: taken off, the whole recordings or the whole sound). */
     | { kind: 'stretch'; of: StretchKind; ends: Stretch | null };
 
-type BottomStrings = Pick<UiStrings, 'bottomControlsLabel' | 'playBarPlay' | 'playBarStop' | 'hintPlayBar' | 'playModesLabel' | 'playModeRepeat' | 'playModeThrough' | 'playModeFollow'
+type BottomStrings = NearestStrings & Pick<UiStrings, 'bottomControlsLabel' | 'playBarPlay' | 'playBarStop' | 'hintPlayBar' | 'playModesLabel' | 'playModeRepeat' | 'playModeThrough' | 'playModeFollow'
     | 'hintPlayModeRepeat' | 'hintPlayModeThrough' | 'btnFollowCursorTitle' | 'btnTouchPlays' | 'hintTouchPlays' | 'roleBarLabel' | 'roleBarCompare' | 'entryBase' | 'dsSlotCompare'
-    | 'hintRoleBarFilled' | 'roleBarMedian' | 'hintRoleBarMedianTaken' | 'hintRoleBarEmpty' | 'playBarDetails' | 'hintPlayBarDetails' | 'playBarDetailsLimits' | 'playBarStopBack' | 'hintPlayBarStopBack' | 'tilesChain'
+    | 'hintRoleBarFilled' | 'roleBarMedian' | 'roleBarMedianShort' | 'hintRoleBarMedianTaken' | 'hintRoleBarEmpty' | 'playBarDetails' | 'hintPlayBarDetails' | 'playBarDetailsLimits' | 'playBarStopBack' | 'hintPlayBarStopBack' | 'tilesChain'
     | 'typedRegion' | 'typedBand' | 'typedFrom' | 'typedTo' | 'typedLow' | 'typedHigh' | 'typedSet' | 'typedRegionClear' | 'typedBandClear' | 'typedInvalid' | 'hintTypedRegion' | 'hintTypedBand' | 'hintTypedRegionClear' | 'hintTypedBandClear' | 'soundAsRecorded' | 'regionThrough' | 'bandThrough' | 'hintRegionThrough' | 'hintBandThrough' | 'bandHeardLabel' | 'bandHeardOnly' | 'bandHeardWithout' | 'hintBandHeardOnly' | 'hintBandHeardWithout'
     | 'playbackDisplayTitle' | 'chipRegion' | 'chipEvent' | 'chipBand' | 'chipRegionWhole' | 'chipBandWhole' | 'chipBandMaking' | 'hintChipRegion' | 'hintChipBand' | 'hintPlayBarAt'>;
 
@@ -343,17 +344,19 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
             const said = button.querySelector<HTMLElement>('.bc-role-name');
             if (!said) return;
             button.classList.toggle('is-empty', !role);
-            const own = roleName(slot, strings);
+            const own = roleName(slot, strings), near = role?.near && nearestWords(role.near, strings);
             if (role && !role.median) {
                 write(said, barNameHtml(role.name, shown));
                 pressed(button, role.playing);
             } else {
-                write(said, `<span class="bc-name-gap">${escapeHtml(role?.name ?? (slot === 0 ? strings.entryBase : strings.roleBarCompare))}</span>`);
-                button.removeAttribute('aria-pressed');
+                // (A median heard by its nearest recording is "Median" here: that recording's name is what must be read, and the median's own is in the hint and the label.)
+                const text = role?.near ? strings.roleBarMedianShort : role?.name ?? (slot === 0 ? strings.entryBase : strings.roleBarCompare);
+                write(said, `<span class="bc-name-gap">${escapeHtml(text)}</span>${near ? `<span class="bc-name-keep is-long bc-near">${escapeHtml(near.label)}</span>` : ''}`);
+                if (role?.near) pressed(button, role.playing); else button.removeAttribute('aria-pressed');
             }
-            const hint = fill(role?.median === 'chosen' ? strings.roleBarMedian : role?.median ? strings.hintRoleBarMedianTaken : role ? strings.hintRoleBarFilled : strings.hintRoleBarEmpty, { slot: String(slot), role: own, name: role?.name ?? '' });
+            const hint = fill(role?.median === 'chosen' ? strings.roleBarMedian : role?.median ? strings.hintRoleBarMedianTaken : role ? strings.hintRoleBarFilled : strings.hintRoleBarEmpty, { slot: String(slot), role: own, name: role?.name ?? '', near: near?.hint ?? '' });
             if (button.dataset.hint !== hint) setHint(button, hint);
-            const label = role ? `${slot} ${own}: ${role.name}` : `${slot} ${own}`;
+            const label = role ? `${slot} ${own}: ${role.name}${near ? `, ${near.label}` : ''}` : `${slot} ${own}`;
             if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
         });
         // (The row goes away under the keyboard's focus: it stays in the bar.)
