@@ -52,12 +52,12 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         }
     }
     /** Back to how it stood before a change; what was chosen since (`since`: the one compared now, the median as the base, the group that is the base) stays. */
-    function standAgain({ was, after }: { was: Stood; after: Stood }, since: Set<keyof Stood>): void {
+    function standAgain({ was, after }: { was: Stood; after: Stood }, since: Partial<Record<keyof Stood, boolean>>): void {
         const now = stood();
-        if (now.compared !== after.compared) since.add('compared');
-        if (now.groupBase !== after.groupBase) since.add('groupBase');
-        if (now.baseGroup !== after.baseGroup || now.baseOwn !== after.baseOwn) since.add('baseGroup');
-        const own = (field: keyof Stood): Stood => (since.has(field) ? now : was), group = own('baseGroup');
+        if (now.compared !== after.compared) since.compared = true;
+        if (now.groupBase !== after.groupBase) since.groupBase = true;
+        if (now.baseGroup !== after.baseGroup || now.baseOwn !== after.baseOwn) since.baseGroup = true;
+        const own = (field: keyof Stood): Stood => (since[field] ? now : was), group = own('baseGroup');
         comparison.setGroupBase(own('groupBase').groupBase);
         comparison.setBaseGroup(group.baseGroup, group.baseOwn);
         comparison.setSlots(was.slots);
@@ -68,7 +68,7 @@ export function createEntryCompared(deps: EntryComparedDeps) {
      * took is its recording's again, as is the base. No edit of the user's: ↶ would only ask for them again.
      */
     function notAdded(files: readonly string[]): void {
-        const isOut = (key: LineKey | null | undefined): boolean => !!key && files.includes(subjectOf(key)), before = slotsNow(), requests = asked, since = new Set<keyof Stood>();
+        const isOut = (key: LineKey | null | undefined): boolean => !!key && files.includes(subjectOf(key)), before = slotsNow(), requests = asked, since = {};
         asked = [];
         if (!slots().some(isOut)) return;
         comparison.quietly(() => {
