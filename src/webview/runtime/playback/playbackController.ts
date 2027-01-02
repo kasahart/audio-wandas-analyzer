@@ -1,5 +1,5 @@
 import { FADE_SECONDS, type AudioFader } from './audioFade';
-import { endMargin, LEAST_HEARD_SECONDS, loopRestartTime, passFadeSeconds, playbackEndFade, playbackStartTime, trackTimeFromGlobalNorm, type TrackTimeMapping } from './playback';
+import { AUDIO_THERE, endMargin, LEAST_HEARD_SECONDS, loopRestartTime, passFadeSeconds, playbackEndFade, playbackStartTime, trackTimeFromGlobalNorm, type TrackTimeMapping } from './playback';
 import { attachTrackAudioListeners } from './trackAudioEvents';
 import type { LoopRegion, TrackId } from '../common/types';
 
@@ -132,6 +132,11 @@ export class PlaybackController {
     /** Audible: neither paused nor fading out to a pause. */
     isRunning(): boolean {
         return this.element !== null && (this.swapping || (!this.element.paused && !this.deps.fader.isPausing(this.element)));
+    }
+
+    /** Running, and its audio is there to be heard: not only asked for, or being read. */
+    isHeard(): boolean {
+        return this.isRunning() && (this.element?.readyState ?? 0) >= AUDIO_THERE;
     }
 
     playingTrackId(): TrackId | null {

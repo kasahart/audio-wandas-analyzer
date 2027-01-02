@@ -30,7 +30,7 @@ export interface TrackSoundsDeps extends PlayerPage {
     /** The page's region (s) every recording is heard in; none while it is switched off, or an event is heard. */
     region(): { start: number; end: number } | null;
     /** A tile's sound, which is no track's: one sounds at a time. */
-    tile(): { playing(): string | null; soundingAt(): number | null; placeAt(): number | null; stopSound(): void } | undefined;
+    tile(): { playing(): string | null; soundingAt(): number | null; placeAt(): number | null; isHeard(): boolean; stopSound(): void } | undefined;
     /** How far a recording is moved on the tracks' shared time (s). */
     offsetOf(filePath: string): number;
     /** Said beside the control pressed; a failure is said by the host too. */
@@ -164,10 +164,10 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
         const norm = player.soundingAt(), span = trackStore.globalSpan();
         return norm === null ? null : span.startSec + norm * span.spanSec;
     }
-    /** Whether what sounds is heard yet, and not only being read or made (a track not analysed yet sounds without a place). */
+    /** Whether what sounds is heard yet, and not only asked for, made or being read. */
     function begun(): boolean {
         const tile = deps.tile();
-        return tile && tile.playing() !== null ? tile.placeAt() !== null : player.isRunning();
+        return tile && tile.playing() !== null ? tile.isHeard() : player.isHeard();
     }
     /** The track is heard in place of what sounds, from the second `at` of the shared time. */
     function playInstead(trackId: TrackId, at: number): void {

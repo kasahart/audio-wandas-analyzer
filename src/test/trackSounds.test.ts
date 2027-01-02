@@ -22,14 +22,14 @@ function mount() {
     Object.defineProperty(window.HTMLMediaElement.prototype, 'paused', { get(this: Element) { return !playing.has(this); } });
     window.HTMLMediaElement.prototype.play = function () { playing.add(this); this.dispatchEvent(new window.Event('play')); return Promise.resolve(); };
     window.HTMLMediaElement.prototype.pause = function () { if (playing.delete(this)) this.dispatchEvent(new window.Event('pause')); };
-    const page = { region: null as { start: number; end: number } | null, tile: null as string | null, tileAt: null as number | null, frame: (): void => undefined };
+    const page = { region: null as { start: number; end: number } | null, tile: null as string | null, tileAt: null as number | null, tileHeard: false, frame: (): void => undefined };
     const sounds = createTrackSounds({
         document, strings: getStrings('en'), trackStore: store, bandAudio: { clip: () => Promise.reject(new Error('not asked')) },
         resultAt: index => results[index], loopRegion: () => null, cursorNorm: () => 0, moveCursor: () => undefined, centerOn: () => false,
         invalidateSpectrumRequests: () => undefined, scheduleRender: () => undefined, refreshSpectrum: () => undefined,
         requestAnimationFrame: callback => { page.frame = callback; return 1; }, cancelAnimationFrame: () => undefined,
         band: () => ({ heard: () => null, heardOn: () => null, sounding: () => undefined }), region: () => page.region,
-        tile: () => ({ playing: () => page.tile, soundingAt: () => page.tileAt, placeAt: () => page.tileAt, stopSound() { if (page.tile) calls.push('tile stops'); page.tile = null; } }),
+        tile: () => ({ playing: () => page.tile, soundingAt: () => page.tileAt, placeAt: () => page.tileAt, isHeard: () => page.tileHeard, stopSound() { if (page.tile) calls.push('tile stops'); page.tile = null; } }),
         offsetOf: path => (path === '/b.wav' ? 10 : 0), say: text => { calls.push(text); }, failed: text => { calls.push(text); }, syncBar: () => undefined, fileChanged: () => { calls.push('file'); },
     });
     sounds.attach();
@@ -134,4 +134,17 @@ test('a track taken off, or gone from new results, is quiet; in another order th
     sounds.replaceAll(() => audios);
     assert.notEqual(document.getElementById('track-audio-1'), before);
     assert.equal(document.querySelectorAll('#audio-host audio').length, 2);
+});
+
+test('what sounds has begun once its audio is there: a track that runs while it is read has not, nor a tile on its way to a time asked for (#1559)', () => {
+    const rule = 'Rule: a recording counts as heard from when its sound begins, not from the press (docs/display-rules/R01.md). Fix: src/webview/runtime/tracks/trackSounds.ts begun';
+    const { document, sounds, a, page } = mount();
+    sounds.player.toggle(a);
+    assert.equal(sounds.begun(), false, rule);
+    Object.defineProperty(document.getElementById('track-audio-0'), 'readyState', { value: 4, configurable: true });
+    assert.equal(sounds.begun(), true);
+    Object.assign(page, { tile: '/b.wav', tileAt: 2.5 });
+    assert.equal(sounds.begun(), false, rule);
+    page.tileHeard = true;
+    assert.equal(sounds.begun(), true);
 });

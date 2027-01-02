@@ -19,6 +19,7 @@ import { installRangePopover } from '../../shell/rangePopover';
 import type { FigureTypedAxis, FigureView } from '../../figure/index';
 import { loopAfterDrag, loopAfterGrip } from '../../screens/loopDrag';
 import type { PictureGestures } from '../../screens/pictureFrame';
+import { AUDIO_THERE } from '../playback/playback';
 import { createTileHeard, type TileFrame } from './tileHeard';
 import { soundLength } from './soundLength';
 import { answerKey, createAnswerStore, type AnswerKey } from '../common/answerStore';
@@ -157,6 +158,8 @@ export interface TilePanel {
     soundingPart(): number | null;
     /** The same, or where the sound on its way was asked from; null: from the start of what is played. */
     placeAt(): number | null;
+    /** Whether its sound is heard yet: not only asked for, made or being read. */
+    isHeard(): boolean;
     /** Stops a tile's sound (a track starts playing). */
     stopSound(): void;
     /**
@@ -1598,7 +1601,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const at = soundingAt(), row = playingKey === null ? undefined : rowOf(playingKey), seconds = row ? lengthOf(row) : null;
             return at === null || seconds === null ? null : at / seconds;
         },
-        placeAt,
+        placeAt, isHeard: () => soundingAt() !== null && (sound?.readyState ?? 0) >= AUDIO_THERE,
         stopSound,
         playSlot(slot, at = null) {
             const row = slotRows[slot];
