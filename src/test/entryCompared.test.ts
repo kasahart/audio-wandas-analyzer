@@ -236,6 +236,22 @@ test('what no track was left for waits with the place it was given; the tracks w
     refused(1, d);
     tracks.delete(a);
     assert.deepEqual(picking.waiting(), [d], rule);
+    // Two channels of one recording wait with both their places, and count once; what came in since waits no longer.
+    picking.notAdded([]);
+    for (const key of [a, b]) tracks.add(key);
+    const [left, right] = ['/x.wav#ch1', '/x.wav#ch2'].map(lineKey);
+    comparison.setSlots([null, null, null, null]);
+    picking.put(0, left);
+    picking.put(1, right);
+    tracks.delete(x);
+    picking.notAdded([x], [x]);
+    refused(2, y);
+    assert.deepEqual([[...comparison.slots()], picking.waiting()], [[null, null, null, null], [x, y]], rule);
+    tracks.add(y);
+    picking.notAdded([d], [d]);
+    assert.deepEqual(picking.waiting(), [x, d], `${rule}: one that came in would lose its place to a second put`);
+    picking.makeRoom();
+    assert.deepEqual([...comparison.slots()].slice(0, 2), [left, right], rule);
     // The next that is added leaves nothing waiting, nor does a file refused for another reason.
     picking.notAdded([]);
     assert.deepEqual(picking.waiting(), []);

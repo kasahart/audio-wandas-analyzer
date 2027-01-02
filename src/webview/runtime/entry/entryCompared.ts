@@ -39,6 +39,7 @@ export function createEntryCompared(deps: EntryComparedDeps) {
     const stood = (): Stood => ({ slots: [...slots()], compared: comparison.compared(), groupBase: comparison.groupBase(), baseGroup: comparison.baseGroup(), baseOwn: comparison.baseOwn() });
     /** What was asked for while every track was taken, until the host adds all it is asked for: with the place it was to have (from OTHER_CELL on: none of its own; null: a track alone). */
     let waiting: Array<{ key: LineKey; slot: number | null }> = [];
+    const filesWaiting = (): string[] => [...new Set(waiting.map(({ key }) => subjectOf(key)))];
     const slotsNow = (): string => slots().join('\n');
     /** A change of what is compared, kept until the recordings it asks for are tracks, or are not added (`notAdded`). `key`: what is given a place by it; null: whatever comes into one. */
     function noted<T>(key: LineKey | null, change: () => T): T {
@@ -70,11 +71,14 @@ export function createEntryCompared(deps: EntryComparedDeps) {
      * took is its recording's again, as is the base. `full`: those of them for which no track was left. No edit of the user's: ↶ would only ask for them again.
      */
     function notAdded(files: readonly string[], full: readonly string[] = []): void {
+        // (Each place it was given: two channels of one recording can be compared with one another.)
         for (const file of full) {
-            const at = slots().findIndex(key => !!key && subjectOf(key) === file), slot = at < 0 ? null : Math.min(at, OTHER_CELL);
-            waiting = [...waiting.filter(other => subjectOf(other.key) !== file && (slot === null || slot === OTHER_CELL || other.slot !== slot)), { key: slots()[at] ?? lineKey(file), slot }];
+            const places = slots().flatMap((key, at) => (key && subjectOf(key) === file ? [{ key, slot: Math.min(at, OTHER_CELL) }] : []));
+            for (const { key, slot } of places) waiting = [...waiting.filter(other => other.key !== key && (slot === OTHER_CELL || other.slot !== slot) && (other.slot !== null || subjectOf(other.key) !== file)), { key, slot }];
+            if (!places.length && !filesWaiting().includes(file)) waiting = [...waiting, { key: lineKey(file), slot: null }];
         }
-        if (!files.length) waiting = [];
+        // (What came in of the others waits no longer, nor does anything once all that was asked for is there.)
+        waiting = files.length ? waiting.filter(({ key }) => files.includes(subjectOf(key)) || !deps.shownFiles().has(subjectOf(key))) : [];
         const isOut = (key: LineKey | null | undefined): boolean => !!key && files.includes(subjectOf(key)), before = slotsNow(), requests = asked, since = {};
         asked = [];
         if (!slots().some(isOut)) return;
@@ -176,7 +180,7 @@ export function createEntryCompared(deps: EntryComparedDeps) {
     const loose = (): string[] => stand().files.filter(file => deps.shownFiles().has(file) && !slotsOfFile(slots(), file).length);
     /** The tracks without a number go, and what was waiting for one comes, as many as there is room for, each in the place it was asked for. */
     function makeRoom(): number {
-        const gone = loose(), coming = waiting.slice(0, gone.length);
+        const gone = loose(), files = filesWaiting().slice(0, gone.length), coming = waiting.filter(({ key }) => files.includes(subjectOf(key)));
         waiting = [];
         show(gone, false);
         for (const { key, slot } of coming) if (slot === null) show([subjectOf(key)], true); else put(slot, key);
@@ -239,7 +243,7 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         addAll(filePaths: readonly string[]): void { show(filePaths, true); },
         loose, makeRoom,
         /** The recordings that wait for a track, as many as the tracks without a number would leave room for. */
-        waiting: (): string[] => waiting.slice(0, loose().length).map(({ key }) => subjectOf(key)),
+        waiting: (): string[] => filesWaiting().slice(0, loose().length),
         /** These are no tracks any more; they are compared in no place. */
         drop(filePaths: readonly string[]): void { show(filePaths, false); },
         /** One more of each of these conditions, or, all of them compared, none of them. */
