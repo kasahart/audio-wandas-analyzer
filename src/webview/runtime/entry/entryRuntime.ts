@@ -526,7 +526,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             roles: slots().flatMap((key, slot) => { const row = key ? standIn.get(key) : undefined; return row ? [{ row, role: slot === 0 ? 'base' : `compare${slot}` }] : []; }),
             rowName, selection: range, axes: `${value}|${chosen.group}`, pictures: distributionOnly && pictures && !!deps.thumbs && !deps.distributionDots, pictureLane, goes: leaves !== null, chosen: middle,
         }, width, lane);
-        if (leaves) under.row.show(leafGroups(shown, groupLabel, key => { const row = rowOf(key); return row ? valueOf(row, value) : null; }, range), middle, leaves); else under.row.hide();
+        if (leaves) under.show(leafGroups(shown, groupLabel, key => { const row = rowOf(key); return row ? valueOf(row, value) : null; }), middle, leaves); else under.row.hide();
         return true;
     };
     // The chain is edited where the analysis is decided: the track view's steps (trackStageMode.ts). The table

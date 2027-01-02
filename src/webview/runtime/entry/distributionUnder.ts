@@ -7,7 +7,8 @@ import type { RowsShown } from '../../screens/distributionFigure';
 import { uiNumber } from '../../../shared/utils/format';
 import { inValueRange, type ValueRange } from '../../../shared/dataset/datasetTable';
 import type { ThumbPlace, ThumbRow } from '../common/rowThumbs';
-import { createDistributionRow, type DistributionRow, type DistributionRowDeps } from './distributionRow';
+import { leavesIn, leftOutPast } from './distributionGroups';
+import { createDistributionRow, type DistributionRow, type DistributionRowDeps, type LeafGroup, type LeafSize } from './distributionRow';
 
 /** The sound of the row: a recording played whole, or from a part (0–1) of its time, and stopped as the row leaves it; what plays so (its file), and at which part. */
 export interface RowSound { touchPlays(): boolean; play(row: ThumbRow, part?: number): void; stop(): void; playing(): string | null; part(): number | null }
@@ -43,7 +44,9 @@ export interface DistributionUnder {
     /** The recording in the middle of the row; null: there is none. */
     at(): string | null;
     shownAs(shown: RowsShown): void;
-    /** A key's step along the row; past the last recording the range leaves, it says so. */
+    /** Shows the row of the recordings drawn that the range leaves (DistributionRow.show). */
+    show(drawn: readonly LeafGroup[], chosen: string | null, size: LeafSize): void;
+    /** A key's step along the row; past the last recording the range leaves, where it left out others, it says so. */
     step(by: number): void;
     /** The range is another, or off: what was said of it goes. */
     ranged(): void;
@@ -65,6 +68,8 @@ export function createDistributionUnder(deps: DistributionUnderDeps): Distributi
     /** The pictures do not stand at their values: too many in view, or too close together. */
     let crowded = false;
     let pictures: ThumbPlace[] = [];
+    /** The recordings of the distribution, those the range leaves out too. */
+    let all: readonly LeafGroup[] = [];
     const shown = (): boolean => deps.asked() && (deps.always || crowded);
     const at = (): string | null => (shown() ? row.at() : null);
     const places: DistributionUnder['places'] = items => items.flatMap(({ row: key, host, size }) => {
@@ -105,10 +110,11 @@ export function createDistributionUnder(deps: DistributionUnderDeps): Distributi
             if (more !== crowded) { crowded = more; deps.changed(); }
             deps.noted();
         },
+        show(drawn, chosen, size) { all = drawn; row.show(leavesIn(all, deps.range()), chosen, size); },
         step(by) {
             const before = row.at();
             row.step(by);
-            if (row.at() === before && deps.range()) refuse(true);
+            if (row.at() === before && leftOutPast(all, deps.range(), before, by)) refuse(true);
         },
         ranged() { if (refused !== null && (refused !== rangeNow() || !shown())) refuse(false); },
         words() {

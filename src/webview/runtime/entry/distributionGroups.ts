@@ -2,7 +2,7 @@
 import { compareGroupNames } from '../../../shared/dataset/distribution';
 import { inValueRange, type DatasetRow, type ValueRange } from '../../../shared/dataset/datasetTable';
 import { distributionHeight, distributionLane } from '../../screens/distributionFigure';
-import { leafOrder, leafSize, type LeafGroup, type LeafSize } from './distributionRow';
+import { leafOrder, leafSize, type LeafGroup, type LeafItem, type LeafSize } from './distributionRow';
 
 export interface DistributionGroup { name: string; rows: string[] }
 
@@ -25,14 +25,27 @@ export function distributionGroups(rows: readonly DatasetRow[], groupOf: (row: D
     return { shown: [...groups].filter(([name]) => numbered.has(name)).sort(([a], [b]) => compareGroupNames(a, b)).map(([name, keys]) => ({ name, rows: keys })), standIn };
 }
 
-/** The groups as the row under the distribution goes along them: the recordings with a number, those of a range picked where there is one. */
-export function leafGroups(groups: readonly DistributionGroup[], label: (name: string) => string, valueOf: (key: string) => number | null, range: ValueRange | null): LeafGroup[] {
+/** The groups as the row under the distribution goes along them: the recordings with a number, a range picked or not (leavesIn narrows them to it). */
+export function leafGroups(groups: readonly DistributionGroup[], label: (name: string) => string, valueOf: (key: string) => number | null): LeafGroup[] {
     return groups.map(({ name, rows }) => ({
         name, label: label(name), items: leafOrder(rows.flatMap(key => {
             const value = valueOf(key);
-            return value !== null && Number.isFinite(value) && (!range || inValueRange(value, range)) ? [{ key, value }] : [];
+            return value !== null && Number.isFinite(value) ? [{ key, value }] : [];
         })),
     })).filter(group => group.items.length > 0);
+}
+
+/** Those of the groups' recordings that a range leaves, where one is picked. */
+export const leavesIn = (groups: readonly LeafGroup[], range: ValueRange | null): readonly LeafGroup[] => (!range ? groups
+    : groups.map(group => ({ ...group, items: group.items.filter(item => inValueRange(item.value, range)) })).filter(group => group.items.length > 0));
+
+/** Whether the range leaves out a recording of the same group further on from `key`, up the values or down them; from none (null): any at all. */
+export function leftOutPast(groups: readonly LeafGroup[], range: ValueRange | null, key: string | null, by: number): boolean {
+    if (!range) return false;
+    const out = (item: LeafItem): boolean => !inValueRange(item.value, range);
+    if (key === null) return groups.some(group => group.items.some(out));
+    const items = groups.find(group => group.items.some(item => item.key === key))?.items ?? [], at = items.findIndex(item => item.key === key);
+    return (by > 0 ? items.slice(at + 1) : items.slice(0, Math.max(0, at))).some(out);
 }
 
 /** A lane of the distribution's Figure (CSS px): low above the table, between these on the right. */

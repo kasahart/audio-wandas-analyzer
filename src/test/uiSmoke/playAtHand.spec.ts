@@ -86,7 +86,7 @@ test('a row or a tile gone to by the arrow keys is what Space plays, right after
         await expect(sounds(page)).toContainText('fan-02');
         await page.keyboard.press('Space');
         await page.evaluate(() => { for (const [key, code] of [['ArrowDown', 'ArrowDown'], [' ', 'Space']]) document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true })); });
-const picked = page.locator(view === 'table' ? '.entry-row.is-focused' : '.entry-tile.is-picked');
+        const picked = page.locator(view === 'table' ? '.entry-row.is-focused' : '.entry-tile.is-picked');
         await expect(picked, 'the key went to another one').not.toHaveAttribute('data-key', /fan-02/);
         const file = (await picked.getAttribute('data-key'))!.split('/').at(-1)!;
         await expect(sounds(page), `${view}. ${FIX}, followTable in tracks/chosenRecording.ts`).toContainText(file);

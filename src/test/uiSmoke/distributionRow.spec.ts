@@ -205,7 +205,7 @@ test('in the browser version the row is there for a few recordings too, in group
     await expect.poll(async () => (await row(page)).words, { message: 'Rule: a range with no recording in it empties the row and breaks nothing (docs/display-rules.md R4). Fix: clear in src/webview/runtime/entry/distributionRow.ts' }).toBe('');
     await expect(page.locator('.entry-leaf')).toHaveCount(0);
     await range(0.5, 0.98);
-    await expect.poll(async () => (await row(page)).words, { message: `Rule: a range picked narrows the row as it does the table. Fix: leafGroups in src/webview/runtime/entry/distributionGroups.ts` }).toMatch(/line \d: \d \/ 2$/u);
+    await expect.poll(async () => (await row(page)).words, { message: `Rule: a range picked narrows the row as it does the table. Fix: leavesIn in src/webview/runtime/entry/distributionGroups.ts` }).toMatch(/line \d: \d \/ 2$/u);
     await done();
 });
 
@@ -254,5 +254,20 @@ test('with the values narrowed, a press or a drag where the filter leaves no rec
     await rest(page);
     await page.mouse.click(outside.x, outside.y);
     await standsAt(page, 'fan_11.wav');
+    // A range up to the highest value: past that recording there is none that the filter took away, and nothing is said.
+    const end = await placeOf(page, 12.9 / 13), last = await placeOf(page, 12 / 13);
+    await page.keyboard.down('Alt');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await expect.poll(async () => (await row(page)).words).toMatch(/ \/ 7$/u);
+    await rest(page);
+    await page.mouse.click(last.x, last.y);
+    await standsAt(page, 'fan_12.wav');
+    await rest(page);
+    await page.keyboard.press('ArrowRight');
+    await expect(off, 'Rule: → at the last recording says nothing of the filter where it took none away past it (docs/display-rules.md R4). Fix: leftOutPast in src/webview/runtime/entry/distributionGroups.ts').toBeHidden();
     await done();
 });
