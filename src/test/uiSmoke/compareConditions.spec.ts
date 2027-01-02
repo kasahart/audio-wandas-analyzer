@@ -221,6 +221,39 @@ test('a small window shows the recording touched, of a compared condition and of
     }
 });
 
+test('the median of every recording stays the base when the grouping changes; a group\'s goes with its grouping, and the page says which and puts it back (#1560)', async ({ page }) => {
+    const rule = 'Rule: the median of every recording stays the base whatever the table is grouped by; a group\'s goes with its grouping, and the page says so with the way back (docs/design-spec.md D11). Fix: regroup() in src/webview/runtime/entry/entryBaseField.ts';
+    await openEntry(page, files!, { language: 'en', recipe, csv: csv() });
+    const base = page.locator('[data-action="entry-base"]'), shown = (): Promise<string> => base.evaluate(select => (select as HTMLSelectElement).selectedOptions[0]?.text ?? '');
+    const all = STR.dsBaseGroupMedian.replace('{group}', STR.dsDistAll), bar = page.locator('[data-entry-undo]');
+    await setCondition(page, 'entry-group', 'none');
+    await roleCell(recordings(page).first(), 1).click();
+    await expect.poll(shown).toBe(all);
+    for (const group of ['csv:plan', 'csv:load', 'none', 'csv:plan']) {
+        await setCondition(page, 'entry-group', group);
+        await expect.poll(shown, `${rule} (${group})`).toBe(all);
+        await expect(bar, rule).toBeHidden();
+    }
+    // A condition as the base is of its grouping.
+    await base.selectOption({ label: 'orig' });
+    await expect.poll(shown).toBe('orig');
+    const before = await slots(page);
+    await setCondition(page, 'entry-group', 'csv:load');
+    await expect(bar.locator('.entry-undo-text'), rule).toContainText(STR.dsBaseGone.replace('{name}', 'orig'));
+    await expect.poll(shown, rule).toBe(STR.dsBaseAsk);
+    await bar.locator('[data-action="entry-undo-base"]').click();
+    await expect.poll(shown, rule).toBe('orig');
+    await expect(page.locator('[data-action="entry-group"]')).toHaveValue('csv:plan');
+    expect(await slots(page), 'what is compared is as it was').toEqual(before);
+    await expect(bar).toBeHidden();
+    // Another base chosen meanwhile: the one that went is offered no more.
+    await setCondition(page, 'entry-group', 'csv:load');
+    await expect(bar).toBeVisible();
+    await base.selectOption({ label: all });
+    await expect(bar, rule).toBeHidden();
+    await expect.poll(shown, rule).toBe(all);
+});
+
 test('two conditions are drawn as their means: half the amplitude in every recording is 6.02 dB lower, a quarter 12.04; the report names each recording under its condition', async ({ page }) => {
     test.setTimeout(180_000);
     await open(page);

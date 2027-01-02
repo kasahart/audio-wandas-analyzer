@@ -4,7 +4,7 @@
  * row (compare/keptComparisons.ts); here is the table's part of one: read from what is compared now, checked against
  * the recordings listed now, and put back. A recording is known by its row's key, a set the user made by its rows.
  */
-import { conditionKey, conditionOf, conditionRows, isCondition, makesConditions, setKey, setOf } from '../../../shared/dataset/conditions';
+import { ALL_BASE, conditionKey, conditionOf, conditionRows, isCondition, makesConditions, setKey, setOf } from '../../../shared/dataset/conditions';
 import { fileOfKey, groupOf, lineKey, type DatasetFilter, type DatasetRow, type GroupId, type LineKey, type ValueId } from '../../../shared/dataset/datasetTable';
 import { isRecipeChain } from '../../../shared/recipe/recipeSteps';
 import type { ComparisonState } from '../../state/comparison';
@@ -137,7 +137,7 @@ export function createEntryKept(deps: EntryKeptDeps): EntryKept {
         });
         const group = place.base?.group ?? null;
         if (group !== null && setOf(group) !== null) { if (!setHere(group)) missing(setOf(group) ?? ''); }
-        else if (group !== null && place.table && place.table.group !== 'none') {
+        else if (group !== null && group !== ALL_BASE && place.table && place.table.group !== 'none') {
             const by = place.table.group;
             const left = deps.rows().some(row => groupOf(row, by) === group) && groupHere(conditionKey(by, group), baseFilters(place.table));
             if (!left) missing(group || deps.blank);

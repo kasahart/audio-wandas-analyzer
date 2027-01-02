@@ -18,6 +18,9 @@ export const conditionKey = (group: GroupId | typeof SET, name: string): Conditi
 export const setKey = (name: string): ConditionKey => conditionKey(SET, name);
 export const setOf = (key: string): string | null => { const of = conditionOf(key); return of?.group === SET ? of.name : null; };
 
+/** Stands for a group's name where the base is the median of every recording though the table is grouped. */
+export const ALL_BASE: string = conditionKey('none', '');
+
 export const isCondition = <K extends string>(key: K): key is K & ConditionKey => key.startsWith(MARK);
 
 /** What a line is known by where a file's path is asked for: its recording's file; a condition, which has none, by its own key. */

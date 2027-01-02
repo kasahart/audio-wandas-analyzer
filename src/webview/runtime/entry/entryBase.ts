@@ -6,7 +6,7 @@
  * (docs/design-spec.md D11). The entry only says which recordings a base is: it holds no answer of them. What is counted, drawn and left
  * out of a base is the figure service's (its picture's set), which a heading is written with.
  */
-import { isCondition, setOf, subjectOf } from '../../../shared/dataset/conditions';
+import { ALL_BASE, isCondition, setOf, subjectOf } from '../../../shared/dataset/conditions';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { baseGroupMembers, fileOfKey, groupOf, type DatasetRow, type GroupId, type LineKey } from '../../../shared/dataset/datasetTable';
 import { comparedKeys, roleKey } from '../common/entrySlots';
@@ -92,13 +92,15 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
         if (compared !== null && isCondition(compared)) return deps.group() !== 'none' || !deps.baseOwn();
         return deps.listsConditions() && !deps.baseOwn() && !byGroup;
     };
+    /** The base is every recording's median, whatever the table is grouped by. */
+    const ofAll = (): boolean => deps.baseGroup() === ALL_BASE;
     /** The set the user made that is the base, by its key. */
     const baseSet = (): string | null => { const chosen = deps.baseGroup(); return chosen !== null && setOf(chosen) !== null ? chosen : null; };
     function resolve(compared: string, byGroup = false): EntryBaseOf {
         const slots = deps.slots();
         const comparePath = fileOfKey(compared);
         // (A set the user made is what it was made of: no grouping and no filter of the table is in it.)
-        const setBase = deps.slots()[0] && !byGroup ? null : baseSet(), group = setBase === null ? deps.group() : 'none';
+        const setBase = deps.slots()[0] && !byGroup ? null : baseSet(), group = setBase === null && !ofAll() ? deps.group() : 'none';
         const compareRow = compareRowOf(compared);
         const channel = channelOfRow(compareRow);
         const pool = setBase === null ? deps.pool() : deps.setRows(setBase), narrowedBy = setBase === null ? deps.narrowedBy() : [];
@@ -143,7 +145,7 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
     function groupName(): string | null {
         const slots = deps.slots();
         const group = deps.group();
-        if (slots[0] || group === 'none' || baseSet() !== null) return null;
+        if (slots[0] || group === 'none' || ofAll() || baseSet() !== null) return null;
         const chosen = deps.baseGroup();
         if (chosen !== null) return chosen;
         const line = anchorSlot();
@@ -170,6 +172,7 @@ export function createEntryBase(deps: EntryBaseDeps): EntryBase {
             if (slots[0]) return deps.rowName(slots[0]);
             if (undecided(anchorSlot())) return '';
             if (slots[1]) return resolve(subjectOf(slots[1])).name;
+            if (ofAll()) return strings.dsDistAll;
             const set = baseSet(), name = groupName();
             if (set !== null) return setOf(set) ?? '';
             return name === null ? strings.entryBaseGroup : named(deps.group(), name);
