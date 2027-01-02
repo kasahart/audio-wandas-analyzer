@@ -770,7 +770,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     const trendScreen = document.querySelector<HTMLElement>('[data-entry-screen]');
     trendPanel = trendScreen
-        ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), narrowed: () => entryScreen.narrowed(), timed: () => namesWithTime(entryScreen.tileRows().tiles.map(row => row.filePath)), openChanged: () => arrangementSeen(), picked: (name, channel) => entryScreen.pickNamed(name, channel), fileOf: name => entryScreen.fileNamed(name) })
+        ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), narrowed: () => entryScreen.narrowed(), timed: () => namesWithTime(entryScreen.trendFiles()), openChanged: () => arrangementSeen(), picked: (name, channel) => entryScreen.pickNamed(name, channel), fileOf: name => entryScreen.fileNamed(name) })
         : undefined;
     if (trendPanel) messaging.onMessage(trendPanel.follow);
 

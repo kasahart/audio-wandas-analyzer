@@ -214,6 +214,7 @@ export const NOT_ANSWER_WRITES: Record<string, Listed> = {
     'src/webview/panels/ComparisonPanel.ts#ComparisonPanel.testSnapshot': notAnswer('the test bridge\'s last snapshot, read by the tests only'),
     'src/webview/panels/ComparisonPanel.ts#panel.webview.options': notAnswer('the webview\'s resource roots: the folders of the files analysed, so their audio can be played (no answer kept)'),
     'src/webview/runtime/trend/trendPanel.ts#let pace': notAnswer('when and how far the summary\'s update was seen last, for the time left'),
+    'src/webview/runtime/trend/trendPanel.ts#let kept': notAnswer('whether the last reading found a summary, for the words while the next one is under way'),
     'src/webview/runtime/web/staticSummary.ts#let build': notAnswer('how far the summary\'s update is, and the Worker that reads its recordings'),
     'src/webview/runtime/web/staticCalibration.ts#let ofThePage': notAnswer('the calibrations the user entered, while the browser\'s storage takes none (settings, not an answer)'),
     'src/webview/runtime/tiles/tileMaking.ts#let todo': notAnswer('how many tiles the last count left to make: whether Make the rest is offered, set again by each count (a count of tiles, no answer of a file)'),

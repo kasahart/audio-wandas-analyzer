@@ -534,8 +534,14 @@ test('fewer than two names with a time: the view says so, and how a name has to 
     p.trend.refresh();
     await p.answer({ plan: { ...plan, unchanged: 12 }, trend: { ...NO_TREND, rows: 12, untimed: 11 } });
     assert.equal(p.trend.inspect().empty, few);
-    named = 2;
+    // Other files while a reading has not ended (Python starting): the words follow at once.
     p.trend.refresh();
+    named = 0;
+    p.trend.narrowedChanged();
+    assert.equal(p.trend.inspect().empty, STR.trendFewTimed.replace('{named}', '0').replace('{all}', '12'), 'Rule: the names counted are of the files as they are now. Fix: sayNames() in src/webview/runtime/trend/trendPanel.ts');
+    named = 2;
+    p.trend.narrowedChanged();
+    assert.equal(p.trend.inspect().empty, '');
     await p.answer({ plan: { ...plan, new: 1 }, trend: NO_TREND });
     assert.equal(p.trend.inspect().empty, STR.trendNoSummary);
 });
