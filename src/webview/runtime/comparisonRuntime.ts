@@ -658,7 +658,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document, table: { pickedFile: () => entryScreen.pickedFile(), pickFile: (filePath, line) => entryScreen.pickFile(filePath, line) },
         showCompared: (filePath, line) => stageMode?.showCompared(filePath, line),
         pickedInTable: filePath => trendPanel?.pickedElsewhere(filePath),
-        chose: filePath => bottom.bar?.chose(filePath), marked: () => spectrumPanel.writeHeld(),
+        chose(filePath) { bottom.bar?.chose(filePath); bottom.controls?.sync(); }, marked: () => spectrumPanel.writeHeld(),
     });
     /** The arrangement on screen may be another one: the switch shows it, and the recordings travel to one a key or a button went to. */
     let arrangementLast: ArrangeStop | null = null;

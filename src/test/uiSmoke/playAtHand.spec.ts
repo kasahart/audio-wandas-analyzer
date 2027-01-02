@@ -54,3 +54,23 @@ test('the name of what Play plays stays in the bar at 390 px with all four roles
     expect(box!.width, `readable. ${FIX}`).toBeGreaterThan(35);
     expect(box!.y >= bar!.y && box!.y + box!.height <= bar!.y + bar!.height, `in the row. ${FIX}`).toBe(true);
 });
+
+test('the name follows a press on the recording chosen already, and a track taken off is named no more (#1564)', async ({ page }) => {
+    await openStaticPage(page);
+    await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    await showView(page, 'table');
+    const row = (fan: string) => page.locator(`.entry-row[data-key$="${fan}.wav"]`);
+    const track = page.locator('.track-row[data-file-path$="fan-02.wav"]');
+    await row('fan-02').locator('[data-action="entry-row-slot"][data-slot="1"]').click();
+    await row('fan-09').locator('[data-action="entry-row-play"]').click();
+    await expect(sounds(page)).toContainText('fan-09');
+    await play(page).click();
+    await showView(page, 'tracks');
+    await expect(name(page)).toContainText('fan-09');
+    await track.locator('.track-name').click();
+    await playsNamed(page, 'fan-02', 'tracks, chosen once more');
+    await track.locator('.track-name').click();
+    await track.locator('[data-action="remove-track"]').click();
+    await expect(track).toHaveCount(0);
+    await expect(name(page), FIX).not.toContainText('fan-02');
+});

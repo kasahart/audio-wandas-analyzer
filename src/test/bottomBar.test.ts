@@ -95,6 +95,11 @@ test('a track taken off is no longer what ▶ plays (#1564)', () => {
     assert.equal(hand.file(), '/a.wav');
     track = false;
     assert.equal(hand.file(), null, 'Fix: src/webview/runtime/playback/atHand.ts');
+    // The press on its ✕ chooses it, and nothing asks for it until it is gone.
+    track = true;
+    hand.chose('/a.wav');
+    track = false;
+    assert.equal(hand.file(), null, 'chosen by the press that takes it off. Fix: src/webview/runtime/playback/atHand.ts chose');
 });
 
 test('a role with a recording is gone to, and heard where a press plays; one without is given to the recording chosen', () => {

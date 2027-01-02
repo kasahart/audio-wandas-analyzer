@@ -21,7 +21,8 @@ export function createAtHand(deps: {
         chose(filePath) {
             // (What began to sound before the choice was heard before it.)
             heard = deps.sounding();
-            hand = { file: filePath, track: false };
+            // (A track as it is chosen: the press that takes it off chooses it first.)
+            hand = { file: filePath, track: deps.isTrack(filePath) };
         },
         file() {
             const now = deps.sounding();
