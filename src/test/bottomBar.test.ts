@@ -13,7 +13,7 @@ const strings = getStrings('en');
 /** Two recordings as tracks, /a.wav and /b.wav, 10 s long; every part notes what it is asked. */
 function mount(options: { stop?: string; touchPlays?: boolean; hidden?: string[]; tilePlaying?: string } = {}) {
     const calls: string[] = [];
-    const page = { loop: null as LoopRegion | null, sounding: null as TrackId | null, chosen: null as string | null, tile: options.tilePlaying ?? null, path: null as string | null, at: null as number | null };
+    const page = { loop: null as LoopRegion | null, sounding: null as TrackId | null, chosen: null as string | null, tile: options.tilePlaying ?? null, path: null as string | null, at: null as number | null, median: null as { name: string; chosen: boolean } | null };
     const tracks = ['a', 'b'].map(name => ({ id: name as unknown as TrackId, result: { filePath: `/${name}.wav` }, runtime: { hidden: options.hidden?.includes(name) === true } }));
     const comparison = createComparisonState();
     const layout = { touchPlays: options.touchPlays === true, setTouchPlays(next: boolean) { layout.touchPlays = next; } };
@@ -27,7 +27,7 @@ function mount(options: { stop?: string; touchPlays?: boolean; hidden?: string[]
         band, region: { off: () => !through, listenThrough: on => { through = on; calls.push(`region ${on ? 'on' : 'off'}`); } },
         tracks: { displayOrder: tracks.map(track => track.id), require: id => tracks.find(track => track.id === id)!, activeIds: () => tracks.map(track => track.id), globalSpan: () => ({ startSec: 0, spanSec: 10 }) },
         recordOf: filePath => tracks.find(track => track.result.filePath === filePath),
-        entry: { isListed: () => true, under: { shown: () => false }, roleNames: () => ['Base'], baseCondition: () => null, fileTitle: filePath => filePath.slice(1), playTarget: () => '/b.wav', playPicked: () => false, pickedLine: () => null, pickHidden: () => false, setTrackRole: (filePath, slot) => { calls.push(`role ${slot} ${filePath}`); } },
+        entry: { isListed: () => true, under: { shown: () => false }, roleNames: () => ['Base'], baseCondition: () => null, baseMedian: () => page.median, fileTitle: filePath => filePath.slice(1), playTarget: () => '/b.wav', playPicked: () => false, pickedLine: () => null, pickHidden: () => false, setTrackRole: (filePath, slot) => { calls.push(`role ${slot} ${filePath}`); } },
         compare: () => ({ hasRegion: () => false, playTarget: () => '/a.wav#ch1', play: (line, at) => { calls.push(`compare plays ${line ?? 'its own'}${at ? ` at ${at}` : ''}`); return true; } }),
         tiles: { playing: () => page.tile, stopSound: () => { calls.push('tile stopped'); page.tile = null; }, chains: () => true, setChain: () => undefined, playSlot: (slot, at) => { calls.push(`tile of role ${slot}${at === null ? '' : ` at ${at}`}`); }, heardChanged: () => { calls.push('tile goes on'); } },
         playingPath: () => page.path, sounding: () => page.sounding, sharedTime: () => page.at, playInstead: (id, at) => { calls.push(`${String(id)} instead at ${at}`); }, eventHeard: () => null,
@@ -73,6 +73,22 @@ test('a role with a recording is gone to, and heard where a press plays; one wit
     page.chosen = '/a.wav';
     bar.act({ kind: 'role', slot: 2 });
     assert.deepEqual(calls, [`said ${strings.roleBarNoChosen}`, 'role 2 /a.wav', 'shown /a.wav']);
+});
+
+test('a median the user chose as the base has its name in role 0, and a press leaves the base and what is compared as they are (#1555)', () => {
+    const rule = 'Rule: a median chosen as the base is no empty role (see docs/display-rules/R01.md). Fix: src/webview/runtime/playback/bottomBar.ts roleAtHand, state';
+    const { bar, calls, page, comparison } = mount({ stop: 'compare', touchPlays: true });
+    comparison.setSlots(lineKeys(null, '/b.wav', null, null));
+    Object.assign(page, { median: { name: 'Median of All', chosen: true }, chosen: '/b.wav' });
+    assert.deepEqual(bar.state().roles[0], { name: 'Median of All', playing: false, median: 'chosen' }, rule);
+    bar.act({ kind: 'role', slot: 0 });
+    assert.deepEqual(calls, [`said ${strings.roleBarMedian.replace('{name}', 'Median of All')}`], rule);
+    // No base chosen yet: the median taken is named, and the role is given to the recording chosen.
+    page.median = { name: 'Median of All', chosen: false };
+    assert.deepEqual(bar.state().roles[0], { name: 'Median of All', playing: false, median: 'taken' });
+    calls.length = 0;
+    bar.act({ kind: 'role', slot: 0 });
+    assert.deepEqual(calls, ['role 0 /b.wav', 'shown /b.wav']);
 });
 
 test('a role pressed while another recording sounds is heard in its place from the same time; the one that sounds stops', () => {

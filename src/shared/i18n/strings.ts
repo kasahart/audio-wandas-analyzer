@@ -1052,6 +1052,8 @@ export interface UiStrings {
     hintRoleBarFilled: string;
     hintRoleBarEmpty: string;
     roleBarNoChosen: string;
+    /** Role 0 in the bar while the base is a median the user chose: its hint, and what a press says; and its hint while none was chosen. */
+    roleBarMedian: string; hintRoleBarMedianTaken: string;
     playBarDetails: string;
     hintPlayBarDetails: string;
     playBarDetailsLimits: string;
@@ -2630,6 +2632,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRoleBarFilled: 'Role {slot} ({role}): {name}. Press to go to it. With Touch plays on, Tracks and Compare also play it, and Tiles play it where you are (again stops). While another recording plays, it goes on from the same time',
         hintRoleBarEmpty: 'Role {slot} ({role}) is empty. Press to give it to the chosen recording',
         roleBarNoChosen: 'Pick a recording first (a row, a tile or a track): the role goes to it.',
+        hintRoleBarMedianTaken: 'No base was chosen: it is {name}. Press to make the chosen recording the base',
+        roleBarMedian: 'Base: {name}. It is no recording, so it has no sound of its own. Another base is chosen in Base, over the list',
         playBarDetails: 'Details',
         hintPlayBarDetails: 'Playback controls used less often, and those this bar has no room for',
         playBarDetailsLimits: 'Details: a region or a band is set (its times and frequencies are here)',
@@ -4142,6 +4146,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRoleBarFilled: '役割 {slot}（{role}）: {name}。押すとこの録音へ移ります。「触れると鳴る」がオンなら、並べる・重ねるでは移って鳴らし、タイルでは今の場所のまま鳴らします（もう一度で止める）。ほかの録音が鳴っている間に押すと、同じ時刻から続けます',
         hintRoleBarEmpty: '役割 {slot}（{role}）は空です。押すと、選んでいる録音に付けます',
         roleBarNoChosen: '先に録音を選んでください（行・タイル・トラック）。役割はその録音に付きます。',
+        hintRoleBarMedianTaken: '基準はまだ選んでいないので、{name} です。押すと、選んでいる録音を基準にします',
+        roleBarMedian: '基準は {name} です。録音ではないので、音はありません。替えるときは、一覧の上の「基準」で選びます',
         playBarDetails: '詳しく',
         hintPlayBarDetails: 'あまり使わない再生の操作と、この行に入りきらないもの',
         playBarDetailsLimits: '詳しく：区間か帯が決まっています（時間と周波数はこの中）',

@@ -24,6 +24,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- **With a median as the base, pressing 0 in the bar at the bottom no longer takes the compared recording away** (#1555). It called the base empty and made the compared recording the base. It now names the median and leaves the comparison as it is. Choosing **Median of All** also says so; it named another base.
 - **Every hint can be read in full** (#1541). A hint too long for its line ended in the middle of a word. Rest the pointer, and the whole of it is shown there, over a picture too; it goes when the pointer moves on.
 - **Compare: values no longer show through the headings of the table of levels** (#1544). Its heading row and first column had no ground of their own, nor did the filter's handles and the text field of the browser version's dialogs.
 - **Compare: the band of the largest Δ no longer stays when another recording is chosen** (#1548). **▶** played the new recording only through the band picked for the one before, so a difference outside it was not heard. The band goes with its recordings, and ↶ brings back both. A band you set yourself stays.

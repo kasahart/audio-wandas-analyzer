@@ -61,7 +61,7 @@ import { createEntrySets, createSetActions } from './entrySets';
 import { createBasePicker } from './entryBasePicker';
 import { createLeftOut } from './entryUndo';
 import { createEntryPools } from './entryPools';
-import { createEntryBaseField } from './entryBaseField';
+import { createEntryBaseField, type BaseMedian } from './entryBaseField';
 import { createEntryAtFigure, type EntryAtFigure } from './entryAtFigure';
 import { isCondition, setOf, subjectOf } from '../../../shared/dataset/conditions';
 import { closesEntryDialog, rowTaken, filterChipText, focusedLine, neighbourOf, rowWindow, tableLines, datasetColsHtml, datasetHeadHtml, datasetRowsHtml, entryScreenHtml, filterChipsHtml, formatValue, leadHtml, markHtml, toolsHtml, distributionLegendHtml, batchPopHtml, infoColumns, groupOptionsHtml, memoPopHtml, slotMenuHtml, notListedRowsHtml, sortOptionsHtml, tracksConfirmHtml, valueOptionsHtml, type DatasetScreenView, type EntryStrings } from './entryTableHtml';
@@ -247,7 +247,7 @@ export interface EntryScreen extends ReportRows, EntryOpened, KeptOfFolder {
     /** The file playPicked plays (the picked row's or tile's), or null. */
     playTarget(): string | null;
     /** The name of the recording in each role 0–3 as its row shows it (null: the role is empty). */
-    roleNames(): Array<string | null>; baseCondition(): string | null;
+    roleNames(): Array<string | null>; baseCondition(): string | null; baseMedian(): BaseMedian | null;
     /** A file's name as every screen writes it: with its folder where another opened recording has the same name (recordingTitles.ts). */
     fileTitle(path: string): string;
     /** Maximized, shows the distribution alone over the whole window (the table hidden, its filters and picked row kept), or the table beside it again. */
@@ -1894,7 +1894,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             return filePath !== null;
         },
         fileTitle,
-        roleNames: () => [slots()[0] ?? picking.baseCondition(), ...slots().slice(1)].map(key => (key ? rowName(key) : null)), baseCondition: picking.baseCondition,
+        roleNames: () => [slots()[0] ?? picking.baseCondition(), ...slots().slice(1)].map(key => (key ? rowName(key) : null)), baseCondition: picking.baseCondition, baseMedian: baseField.median,
         under,
         setDistributionOnly: next => { if (!screen.hidden) setDistributionOnly(next); },
         distributionOnly: () => !screen.hidden && maximized && distributionOnly,
