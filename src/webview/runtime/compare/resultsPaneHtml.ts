@@ -26,7 +26,7 @@ export type ResultsPaneStrings = Pick<UiStrings,
     | 'ariaSpecZoomOut' | 'ariaSpecZoomIn' | 'ariaSpecZoomReset' | 'btnSpecZoomReset'
     | 'hintSpecZoomOut' | 'hintSpecZoomIn' | 'hintSpecZoomReset' | 'btnSpectrumSettingsTitle' | 'btnAnalysisSettings' | 'hintSpectrumHeightResizer' | 'hintWheelGestures' | 'hintSpectrumPlot'
     | 'hintSpectrumFft' | 'hintSpectrumOctave1' | 'hintSpectrumOctave3' | 'btnPeakMarks' | 'hintPeakMarks' | 'btnHarmonicsClear' | 'hintHarmonicsClear' | 'hintHoldClear'
-    | 'pairSectionTitle' | 'pairFigureName' | 'hintPairDivider' | 'hintPairPlot' | 'samplesChoose' | 'sampleStartHere' | 'ownDataGuide' | 'ownDataGuideUrl' | 'emptyAdd'> & SampleSetStrings & PanelCollapseStrings;
+    | 'pairSectionTitle' | 'pairFigureName' | 'hintPairDivider' | 'hintPairPlot' | 'samplesChoose' | 'sampleStartHere' | 'ownDataGuide' | 'ownDataGuideUrl' | 'emptyAdd' | 'browserAboutPrivacy' | 'browserAboutFileLimits'> & SampleSetStrings & PanelCollapseStrings;
 
 function spectrumBandsButtons(selected: SpectrumBandsSetting, strings: ResultsPaneStrings): string {
     const state = (bands: SpectrumBandsSetting) => (bands === selected ? ' is-active" aria-pressed="true"' : '" aria-pressed="false"');
@@ -56,6 +56,8 @@ export function resultsPaneHtml(parts: ResultsPaneParts, strings: ResultsPaneStr
         + '  <div id="stacked-wrap">' + parts.tracksHtml + '</div>'
         + '  <div id="empty-state"><p>' + escapeHtml(parts.emptyMessage) + '</p>'
         + '<button type="button" class="tb-btn empty-add" data-action="open-file">' + escapeHtml(strings.emptyAdd) + '</button>'
+        // Before a recording is chosen, the browser version says where its sound stays and how large it may be (#1491).
+        + (parts.samples === 'browser' ? '<div class="empty-facts"><span>' + escapeHtml(strings.browserAboutPrivacy) + '</span> ' + escapeHtml(strings.browserAboutFileLimits) + '</div>' : '')
         + (parts.samples ? samplesHtml(parts.samples, strings)
             + '<a class="own-data-guide" href="' + escapeHtml(strings.ownDataGuideUrl) + '" target="_blank" rel="noopener">' + escapeHtml(strings.ownDataGuide) + '</a>' : '')
         + '</div>'

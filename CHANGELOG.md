@@ -25,6 +25,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - **Browser version: a `.wdf` recording opens**, the file wandas saves a recording in, with the calibration it holds, as in VS Code (#1477). What it is read with (1.7 MB) is downloaded with the first one opened.
 - Browser version: **a link can open a sample**, such as `?sample=designs`, with its comparison already on screen. The links are in the README's list of samples and keep working in later versions (#1490).
 - **With a median as the base you can hear it: ▶ of the base in Compare, and 0 in the bar at the bottom, play the recording nearest to the median** (#1561). Its name is always beside ▶, such as “nearest: fan-06.wav”. It is the one whose averaged spectrum differs least from the median's, as the mean difference in dB over all frequencies, calculated from every sample. The base and what is compared stay as they are. Of more than 30 recordings it is looked for when you press.
+- Browser version: **the first screen says that your audio is never uploaded, and how large a file can be** (#1491). It was inside **About the browser version**.
 
 **Fixed**
 
