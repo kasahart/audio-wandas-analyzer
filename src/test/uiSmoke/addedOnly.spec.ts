@@ -24,6 +24,8 @@ const notAdded = (added: number, names: string[]): string => fillTemplate(added 
 test('twelve recordings added where eight can be: only the eight drawn are marked, the line says which four are not and stays; so it is with a role given, and with files opened at once (#1565)', async ({ page }) => {
     await openStaticPage(page);
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    // (The set's tour arranges the list as it starts: gone on before it, the rows stand grouped.)
+    await expect(page.locator('#sample-note')).toBeVisible();
     await showView(page, 'table');
     await expect(rowOf(page, 'fan-12.wav')).toBeVisible();
     await page.locator('[data-action="entry-tracks-all"]').click();
