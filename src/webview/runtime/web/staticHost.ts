@@ -219,6 +219,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
      * files still there from before, it would take them for its own choice and ask for them again with the next.
      */
     let asked: ReadonlySet<string> | null = null;
+    /** The one the page shows for a look: it takes no track's place, whatever brings the track (the list, a file opened or dropped, a take). */
+    let look: string | undefined;
+    const looking = (): string | undefined => (look !== undefined && sources.get(look) ? look : undefined);
     /** Advanced by Clear, so a folder walk that started before it does not list its files afterwards. */
     let listGeneration = 0;
     const snapshot = (): void => {
@@ -572,8 +575,10 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             const myGeneration = sourceGeneration.current;
             const myRequest = ++selectionRequests;
             const wanted = new Set(message.filePaths.filter(path => tree.has(path))), { passing } = message;
+            look = passing;
             // The one shown for a look gives its place to a track asked for.
-            if (passing !== undefined && sources.get(passing) && wanted.size > limit.maxSources) wanted.delete(passing);
+            const shown = looking();
+            if (shown !== undefined && wanted.size > limit.maxSources) wanted.delete(shown);
             asked = wanted;
             const isLatest = (): boolean => myRequest === selectionRequests;
             enqueueBatch(async () => {
@@ -731,8 +736,13 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 if (!isLatest()) throw superseded;
                 let loadedPath: string | undefined;
                 try {
-                    const refused = inputTooLarge(file, limit, strings), full = refused ? undefined : sessionFull(sources.size, limit, strings);
+                    const refused = inputTooLarge(file, limit, strings), over = looking();
                     if (refused) throw new Error(refused);
+                    if (over !== undefined && sessionFull(sources.size, limit, strings)) {
+                        sources.delete(over);
+                        await audioWorker.request({ cmd: 'unload', filePath: over });
+                    }
+                    const full = sessionFull(sources.size, limit, strings);
                     if (full) throw new NoTrackLeft(full);
                     const loaded = await audioWorker.load(sourceId, file);
                     if (!sourceGeneration.isCurrent(myGeneration)) throw new Error('Analysis cancelled');
@@ -785,6 +795,8 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         const added = listOpenedFiles(folder, readable, path => !sources.get(path) && !pendingTreePaths.has(path));
         const myRequest = ++selectionRequests;
         asked = null;
+        // (Opened by hand, it is a track.)
+        if (added.some(({ sourceId }) => `/sources/${sourceId}` === look)) look = undefined;
         emitListing();
         added.forEach(({ sourceId }) => pendingTreePaths.add(`/sources/${sourceId}`));
         snapshot();
@@ -812,7 +824,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
         window, document, strings,
         budget: async () => {
             // A take needs a source left.
-            const refused = sessionFull(sources.size, limit, strings);
+            const refused = sessionFull(sources.size - (looking() === undefined ? 0 : 1), limit, strings);
             return { maxBytes: limit.maxRecordingBytes, maxSampleRateHz: limit.maxSampleRateHz, refused };
         },
         deliver: addRecording,

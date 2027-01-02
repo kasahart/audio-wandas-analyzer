@@ -142,6 +142,16 @@ test('directory selection uses live result updates with resource URIs, cache reu
         await tick();
         assert.deepEqual([messages.at(-1)!.results.map(result => result.filePath), messages.at(-1)!.selectedFilePaths], [['/retention/c.wav'], ['/retention/c.wav']],
             'Rule: a recording shown for a look is no track (docs/design-spec.md D11). Fix: handlePanelReady in src/extension/panelController.ts');
+        // Nor does a file added beside it make it one.
+        receive!({ type: 'analyze-selected-files', requestId: `selection-${++sequence}`, filePaths: ['/retention/c.wav', '/retention/a.wav'], passing: '/retention/a.wav' });
+        await tick();
+        picked = [uri('/retention/sub/b.wav')];
+        receive!({ type: 'select-target', targetKind: 'file' });
+        for (let wait = 0; wait < 5; wait++) await tick();
+        receive!({ type: 'comparison-panel-ready', calibrationRevisions: [] });
+        await tick();
+        assert.deepEqual([...messages.at(-1)!.selectedFilePaths!].sort(), ['/retention/c.wav', '/retention/sub/b.wav'],
+            'Rule: a file added leaves the recording shown for a look no track (docs/design-spec.md D11). Fix: addFiles in src/extension/panelController.ts');
         await select(before);
         let finishRefresh!: () => void;
         analysisGate = new Promise<void>(resolve => { finishRefresh = resolve; });

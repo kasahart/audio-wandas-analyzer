@@ -924,6 +924,8 @@ export class PanelController implements vscode.Disposable {
             type: 'analyze-selected-files',
             requestId: `add-files-${Date.now()}`,
             filePaths: [...selection.selectedFilePaths, ...shown.filter((filePath) => !selection.selectedFilePaths.includes(filePath))],
+            // (The one shown for a look stays one: the page did not keep it.)
+            ...(selection.passing === undefined ? {} : { passing: selection.passing }),
         });
     }
 

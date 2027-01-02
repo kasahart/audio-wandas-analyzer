@@ -699,6 +699,12 @@ test('the recording shown for a look gives its place to a track asked for, and t
     assert.deepEqual(await ask([...seven, at(8), at(9)], at(9)), [...seven, at(8)], rule);
     assert.doesNotMatch(app.status, /Not added/, 'Rule: nothing asked for was left out.');
     assert.deepEqual(await ask([...seven, at(8), at(10)], at(10)), [...seven, at(8)], rule);
+    // A file opened with the picker (as one dropped, or a recording made) is a track asked for as well.
+    assert.deepEqual(await ask([...seven, at(9)], at(9)), [...seven, at(9)]);
+    await app.load();
+    for (let n = 0; n < 12; n++) await flush();
+    const after = app.received.filter(message => message.type === 'analysis-update').at(-1)!.selectedFilePaths as string[];
+    assert.deepEqual([...after].sort(), [...seven, '/sources/selected.wav'].sort(), `${rule}; loadBatch there for files opened by hand`);
 });
 
 test('folder tracks keep their folder path in reports, release unchecks them and a file pick joins the list', async () => {
