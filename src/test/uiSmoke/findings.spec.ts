@@ -305,6 +305,8 @@ test('a person writes a finding of the two recordings compared, changes it and t
         expect(await table(), 'Rule: a notes CSV read back changes no finding. Fix: applyCsv in src/webview/runtime/entry/entryRuntime.ts').toEqual(said);
 
         // The first page of an export: what was written, whose it is, and what a person said of a program's.
+        // (Before the two spectra are drawn there is nothing to write, and the page says so.)
+        await expect(page.locator('.track-stage-bar')).toHaveAttribute('data-drawn', '2', { timeout: 60_000 });
         await page.locator('[data-action="stage-conclusion-report"]').click();
         const folderAsked = (): Promise<{ files: Array<{ name: string; text?: string }> } | undefined> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; files: Array<{ name: string; text?: string }> }> }).__uiSmokePostedMessages.find(message => message.type === 'save-report-folder'));
         await expect.poll(async () => !!(await folderAsked()), { timeout: 60_000 }).toBe(true);
