@@ -612,6 +612,8 @@ export interface UiStrings {
     dsFilterOn: string;
     dsChipRemove: string;
     dsBaseReset: string;
+    dsBaseGone: string;
+    dsBaseBack: string;
     dsCh: string;
     dsCancel: string;
     dsProbing: string;
@@ -2276,7 +2278,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsFilterHead: 'Sort or filter by this column',
         dsFilterOn: 'Filtered: press to change',
         dsChipRemove: 'Remove this filter',
-        dsBaseReset: 'The base was reset to the group median of the new grouping',
+        dsBaseReset: 'The base is now the median of Compare 1\'s group in the new grouping',
+        dsBaseGone: 'The base “{name}” was taken off: the new grouping has no such group.',
+        dsBaseBack: 'Put it back',
         dsCh: 'ch',
         dsCancel: 'Cancel',
         dsProbing: 'Reading channels {done} / {n}',
@@ -3808,7 +3812,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsFilterHead: 'この列で並べ替え・絞り込み',
         dsFilterOn: '絞り込み中。押すと直せます',
         dsChipRemove: 'この絞り込みを解除',
-        dsBaseReset: '群を変えたので、基準を群の中央値に戻しました',
+        dsBaseReset: '基準は、新しいまとめ方で比較 1 と同じ群の中央値になりました',
+        dsBaseGone: '基準「{name}」を外しました。新しいまとめ方には、その群がないためです。',
+        dsBaseBack: '元に戻す',
         dsCh: 'ch',
         dsCancel: 'キャンセル',
         dsProbing: 'チャンネル数を読み込み中 {done} / {n}',

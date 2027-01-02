@@ -3,7 +3,7 @@
  * one: its recordings, base, region, band and steps, as one edit ↶ takes back. One whose recording is not listed now
  * says which, and changes nothing. The table's part of one is entry/entryKept.ts; the session keeps them.
  */
-import { conditionOf } from '../../../shared/dataset/conditions';
+import { ALL_BASE, conditionOf } from '../../../shared/dataset/conditions';
 import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 import { presetOf } from '../../../shared/recipe/recipePresets';
 import { recipeKey } from '../../../shared/recipe/recipeSteps';
@@ -182,7 +182,7 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
     const nameOf = (key: string): string => { const of = conditionOf(key); return of ? of.name || strings.dsFilterBlank : deps.entry().rowInfo(key).label; };
     function comparedText(place: ComparedPlace): { compared: string; base: string } {
         const own = place.slots[0], group = place.base?.group ?? null;
-        return { compared: join(comparedKeys(place.slots).map(nameOf)), base: own && !place.groupBase ? nameOf(own) : group !== null ? (conditionOf(group)?.name ?? group) || strings.dsFilterBlank : place.members.some(([key, files]) => key === '' && files.length) ? strings.entryBaseGroup : '' };
+        return { compared: join(comparedKeys(place.slots).map(nameOf)), base: own && !place.groupBase ? nameOf(own) : group === ALL_BASE ? strings.dsBaseGroupMedian.replace('{group}', strings.dsDistAll) : group !== null ? (conditionOf(group)?.name ?? group) || strings.dsFilterBlank : place.members.some(([key, files]) => key === '' && files.length) ? strings.entryBaseGroup : '' };
     }
     /** What a kept comparison is of, in one line. */
     function describe({ place, view }: KeptComparison): string {

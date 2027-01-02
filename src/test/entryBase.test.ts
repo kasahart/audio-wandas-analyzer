@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getStrings } from '../shared/i18n/strings';
-import { conditionKey, conditionRows, onePerFile, setKey, setOf } from '../shared/dataset/conditions';
+import { ALL_BASE, conditionKey, conditionRows, onePerFile, setKey, setOf } from '../shared/dataset/conditions';
 import { datasetRows, fileOfKey, type DatasetRow, type GroupId, type LineKey } from '../shared/dataset/datasetTable';
 import { channelOfRow, createEntryBase, type EntryBase } from '../webview/runtime/entry/entryBase';
 import { regionCells } from '../webview/runtime/common/reportRow';
@@ -60,6 +60,17 @@ test('a group chosen on the base select is the base whatever the compared row\'s
     assert.deepEqual(all.base.resolve('/d/run4.wav').members, ['/d/run1.wav', '/d/run2.wav', '/d/run3.wav', '/d/run5.wav', '/d/run6.wav']);
     assert.equal(all.base.resolve('/d/run4.wav').name, 'Base group All');
     assert.equal(all.base.groupName(), null);
+});
+
+test('the median of every recording is the base whatever the table is grouped by, with conditions listed too (#1560)', () => {
+    const rule = 'Rule: the median of all stays the base when the grouping changes (docs/design-spec.md D11). Fix: ofAll() in src/webview/runtime/entry/entryBase.ts';
+    const plain = table({ slots: [null, 'run4', null, null] }).base.resolve('/d/run4.wav');
+    for (const conditions of [false, true]) {
+        const { base } = table({ slots: [null, 'run4', null, null], group: 'csv:line', baseGroup: ALL_BASE, conditions });
+        const { members, name, definition } = base.resolve('/d/run4.wav');
+        assert.deepEqual({ members, name, definition }, { members: plain.members, name: plain.name, definition: plain.definition }, rule);
+        assert.deepEqual([base.asked(), base.groupName()], [false, null], rule);
+    }
 });
 
 test('the base is taken within the table\'s filters and exclusions (the pool), and its name says which', () => {

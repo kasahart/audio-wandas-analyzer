@@ -6,7 +6,7 @@ import { getStrings } from '../../shared/i18n/strings';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { answerProbe, backendRequired, openEntry, roleCell, pickCsv, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
-import { setCondition, showView } from './viewSwitch';
+import { KEPT_MENU, setCondition, showView } from './viewSwitch';
 
 /**
  * A condition (several recordings of one folder, one value of a table's column, one beginning of the file name) is
@@ -219,6 +219,57 @@ test('a small window shows the recording touched, of a compared condition and of
     } finally {
         await stop();
     }
+});
+
+test('the median of every recording stays the base when the grouping changes; a group\'s goes with its grouping, and the page says which and puts it back (#1560)', async ({ page }) => {
+    const rule = 'Rule: the median of every recording stays the base whatever the table is grouped by; a group\'s goes with its grouping, and the page says so with the way back (docs/design-spec.md D11). Fix: regroup() in src/webview/runtime/entry/entryBaseField.ts';
+    await openEntry(page, files!, { language: 'en', recipe, csv: csv() });
+    const base = page.locator('[data-action="entry-base"]'), shown = (): Promise<string> => base.evaluate(select => (select as HTMLSelectElement).selectedOptions[0]?.text ?? '');
+    const all = STR.dsBaseGroupMedian.replace('{group}', STR.dsDistAll), bar = page.locator('[data-entry-undo]');
+    await setCondition(page, 'entry-group', 'none');
+    await roleCell(recordings(page).first(), 1).click();
+    await expect.poll(shown).toBe(all);
+    for (const group of ['csv:plan', 'csv:load', 'none', 'csv:plan']) {
+        await setCondition(page, 'entry-group', group);
+        await expect.poll(shown, `${rule} (${group})`).toBe(all);
+        await expect(bar, rule).toBeHidden();
+    }
+    // A condition as the base is of its grouping.
+    await base.selectOption({ label: 'orig' });
+    await expect.poll(shown).toBe('orig');
+    const before = await slots(page);
+    await setCondition(page, 'entry-group', 'csv:load');
+    await expect(bar.locator('.entry-undo-text'), rule).toContainText(STR.dsBaseGone.replace('{name}', 'orig'));
+    await expect.poll(shown, rule).toBe(STR.dsBaseAsk);
+    await bar.locator('[data-action="entry-undo-base"]').click();
+    await expect.poll(shown, rule).toBe('orig');
+    await expect(page.locator('[data-action="entry-group"]')).toHaveValue('csv:plan');
+    expect(await slots(page), 'what is compared is as it was').toEqual(before);
+    await expect(bar).toBeHidden();
+    // Another base chosen meanwhile: the one that went is offered no more.
+    await setCondition(page, 'entry-group', 'csv:load');
+    await expect(bar).toBeVisible();
+    await base.selectOption({ label: all });
+    await expect(bar, rule).toBeHidden();
+    await expect.poll(shown, rule).toBe(all);
+    // (A comparison kept with it is named by it, not as a group without a name.)
+    await roleCell(conditions(page).first(), 1).click();
+    await page.locator(`${KEPT_MENU} > summary`).click();
+    await expect(page.locator('#kept-new-name'), 'Fix: comparedText in src/webview/runtime/compare/keptComparisons.ts').toHaveValue(new RegExp(`${all}$`, 'u'));
+    await page.keyboard.press('Escape');
+    // So it is with one chosen by its cell 0.
+    await base.selectOption((await base.locator('option[value^="group:"]').last().getAttribute('value')));
+    const went = await shown();
+    await setCondition(page, 'entry-group', 'csv:plan');
+    await expect(bar.locator('.entry-undo-text'), rule).toContainText(went);
+    await roleCell(conditions(page).nth(1), 0).click();
+    await expect(bar, `${rule}; baseNow in src/webview/runtime/entry/entryUndo.ts`).toBeHidden();
+    // Another CSV takes the grouping away by itself: the field still names the base.
+    await base.selectOption({ label: all });
+    await expect.poll(shown, rule).toBe(all);
+    await pickCsv(page, 'numbers.csv', `audio_file,score\n${files!.map((file, index) => `${path.basename(file.filePath)},${index}`).join('\n')}\n`);
+    await expect(page.locator('[data-action="entry-group"]')).toHaveValue('none');
+    await expect.poll(shown, `${rule}; paint() in src/webview/runtime/entry/entryBaseField.ts`).toBe(all);
 });
 
 test('two conditions are drawn as their means: half the amplitude in every recording is 6.02 dB lower, a quarter 12.04; the report names each recording under its condition', async ({ page }) => {

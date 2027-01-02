@@ -4,7 +4,7 @@
  * by its cells or its key (docs/design-spec.md D11). Nothing is given a number by itself. The slots themselves are held
  * in state/comparison.ts; what is compared is always shown as a track, and one that loses its number stays one.
  */
-import { conditionKey, conditionOf, setOf, subjectOf } from '../../../shared/dataset/conditions';
+import { ALL_BASE, conditionKey, conditionOf, setOf, subjectOf } from '../../../shared/dataset/conditions';
 import { lineKey, type DatasetRow, type GroupId, type LineKey } from '../../../shared/dataset/datasetTable';
 import type { ComparisonState, Slots } from '../../state/comparison';
 import { addedSlot, slotFiles, slotsOfFile, withoutFile, withSlot } from '../common/entrySlots';
@@ -55,7 +55,8 @@ export function createEntryCompared(deps: EntryComparedDeps) {
     /** The condition or the set that is the base of what is measured against a group, by its key; and that is the base now. */
     function groupBase(): LineKey | null {
         const group = deps.listed(), name = comparison.baseGroup();
-        if (name === null || setOf(name) !== null) return name === null ? null : lineKey(name);
+        if (name === null || name === ALL_BASE) return null;
+        if (setOf(name) !== null) return lineKey(name);
         return group && conditionKey(group, name);
     }
     const baseCondition = (): LineKey | null => (slots()[0] ? null : groupBase());

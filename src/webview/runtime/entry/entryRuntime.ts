@@ -1102,6 +1102,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const baseField = createEntryBaseField({
         select: baseSelect, strings, comparison, base: entryBase, group: () => chosen.group, groupLabel, listsConditions: () => entryLines.grouping() !== null, pool: distributionPool, listed: () => shownRows, rowName: key => rowName(key),
         sets: () => entrySets.keys(), makeBase: key => picking.makeBase(lineKey(key)), noRecording: () => setSlot(0, null), pick: () => { deps.foldList?.(false); shutAll(); basePicker.open(); }, toTick: () => rows.some(row => !excluded.has(row.key)), changed: () => rebuild(), announce: message => deps.announce(message),
+        setGroup: id => choose({ group: entryLines.pick(id) }), gone: (text, back) => takenOut.baseGone(text, back),
     });
     /** A line's row in the table's words: a channel row's key names that row (#1027), a path its slot's or first row. */
     function rowInfo(line: string): { label: string; value: string; memo: string } {
@@ -1306,7 +1307,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     }
     const handOver = (gone: ReadonlySet<string>): void => picking.handOver(gone, [...new Set([...gone].map(key => subjectOf(lineKey(key))))].filter(file => rows.every(row => row.filePath !== file || excluded.has(row.key))));
     const takenOut = createLeftOut({
-        bar: query<HTMLElement>('[data-entry-undo]'), strings, excluded, chosen, changing: () => comparison.changing(), settled: key => settled(lineKey(key)), rebuild,
+        bar: query<HTMLElement>('[data-entry-undo]'), strings, excluded, chosen, changing: () => comparison.changing(), settled: key => settled(lineKey(key)), rebuild, baseNow: () => JSON.stringify([slots()[0], comparison.baseGroup(), comparison.baseOwn(), chosen.group]),
         // One channel's row of a file is named with its channel: the file's other rows are still there.
         nameOf: keys => (keys.length === 1 ? rowName(keys[0]) : keys.length ? fileTitle(fileOfKey(keys[0])) : ''),
     });
@@ -1635,6 +1636,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (deps.tileColumns?.() != null || (chosen.mode === 'all' && ((focus.picked && key === focus.key) || key === slots()[comparison.compared()]))) { Object.assign(focus, { key, inSet: target.closest('tr')?.dataset.inSet }); excludeFocused(); return; }
             takenOut.leaveOut({ keys: [key], focus: { key: focus.key, inSet: focus.inSet } }); rebuild(); handOver(new Set([key]));
         }),
+        'entry-undo-base': () => { takenOut.baseBack(); focusList(); },
         'entry-undo-exclude': () => {
             const back = takenOut.takeBack(); if (!back) return;
             Object.assign(focus, back.focus);
@@ -1706,12 +1708,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             return;
         }
         if (target === groupSelect) {
-            const before = entryBase.text();
-            // (What is compared may go with the grouping it is of: ↶ puts both back.)
-            comparison.changing();
-            if (setOf(comparison.baseGroup() ?? '') === null) comparison.setBaseGroup(null);
-            choose({ group: entryLines.pick(groupSelect.value as GroupId) });
-            baseField.regrouped(before);
+            baseField.regroup(() => choose({ group: entryLines.pick(groupSelect.value as GroupId) }));
             return;
         }
         if (target === sortSelect) {
