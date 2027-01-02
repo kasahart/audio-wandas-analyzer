@@ -35,7 +35,8 @@ const fan = (n: string, slot: number) => ({ filePath: `/s/fan-${n}.wav`, key: `/
 
 // (jsdom has no CSS.escape; the keys here need none.)
 Object.assign(globalThis, { CSS: { escape: (text: string) => text } });
-function harness() {
+/** `early`: how much before its time (ms) the timer of the second heard fires. */
+function harness(early = 0) {
     const { document } = new JSDOM('<div data-entry-tiles></div><button data-action="entry-row-play" data-key="/s/fan-09.wav" data-slot="play"></button><button data-action="entry-row-slot" data-key="/s/fan-09.wav" data-slot="1" data-stop="its 1"></button><button data-action="role-chip" data-slot="0"></button><button data-action="role-chip" data-slot="1"></button><button data-action="arrange-stop" data-stop="compare"></button>').window;
     for (const item of document.querySelectorAll('*')) Object.defineProperty(item, 'getClientRects', { value: () => [{}] });
     const page: TourPage = { arrangement: 'tiles', rolePlays: true, picked: null, compared: null, base: fan('01', 0), sounding: null, making: false, band: false };
@@ -44,11 +45,11 @@ function harness() {
     const timers: Array<{ at: number; run(): void }> = [];
     const pass = (ms: number): void => { clock += ms; for (const timer of timers.splice(0)) if (timer.at <= clock) timer.run(); else timers.push(timer); };
     const tour = createSampleTour({
-        document, strings, page: () => ({ ...page }), requestAnimationFrame: run => run(), now: () => clock, after: (run, ms) => { timers.push({ at: clock + ms, run }); },
+        document, strings, page: () => ({ ...page }), requestAnimationFrame: run => run(), now: () => clock, after: (run, ms) => { timers.push({ at: clock + ms - (ms === HEARD_MS ? early : 0), run }); },
         note: { show: (text, way) => { said.push({ text: text ?? '', ...way }); } },
     });
     return {
-        tour, said, last: () => said.at(-1)!,
+        tour, said, pass, last: () => said.at(-1)!,
         /** The page changes, and stays so for this long: what sounds is heard by then. */
         set(patch: Partial<TourPage>, ms = HEARD_MS) { Object.assign(page, patch); tour.sync(); pass(ms); },
         marked: () => [...document.querySelectorAll<HTMLElement>('[data-next]')].map(item => item.dataset.stop ?? item.dataset.slot ?? 'tiles'),
@@ -109,6 +110,13 @@ test('a listening step goes on only once the sound has played for a second, in o
     assert.deepEqual(late.marked(), ['play'], rule);
     late.set({}, 200);
     assert.deepEqual(late.marked(), ['0'], rule);
+    // A timer that fires a little before its second is looked at once more, with nothing else happening on the page.
+    const early = harness(0.1);
+    early.tour.begin(TOUR);
+    early.set({ picked: fan('09', -1), sounding: '/s/fan-09.wav' }, HEARD_MS - 0.1);
+    assert.deepEqual(early.marked(), ['play'], rule);
+    early.pass(100);
+    assert.deepEqual(early.marked(), ['0'], rule);
     // The band is listened to for itself: what the recording played before it was put there does not count.
     h.set({ compared: fan('09', 1), arrangement: 'compare', sounding: '/s/fan-09.wav' });
     h.set({ band: true }, 500);

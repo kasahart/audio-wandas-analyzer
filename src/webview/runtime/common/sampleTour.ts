@@ -126,7 +126,8 @@ export function createSampleTour(deps: SampleTourDeps): SampleTourGuide {
             deps.after(() => { if (since === own) sync(); }, HEARD_MS);
             return;
         }
-        if (deps.now() - since.at < HEARD_MS) return;
+        // (Looked at a little early, as a timer can be: once more, or nothing would ask again.)
+        if (deps.now() - since.at < HEARD_MS) { again(); return; }
         heard.add(since.file);
         if (band) heardBand.add(since.file);
     }
