@@ -203,12 +203,16 @@ test('a recording opened alone while Python was not ready is shown when its tab 
 test('a folder opened again keeps the recordings ticked, and those added whose analysis was cancelled; opened over by another folder, it adds nothing there', async () => {
     const env = folderPanel();
     await env.controller.analyzeTarget(uri(env.root) as vscode.Uri);
-    const { openings, sessions } = env.controller as unknown as { openings: Map<object, () => Promise<void>>; sessions: Map<object, { directorySelection: { rootPath: string; selectedFilePaths: string[]; extraFilePaths?: string[]; cancelledFilePaths?: string[] } | null }> };
+    const { openings, sessions } = env.controller as unknown as { openings: Map<object, () => Promise<void>>; sessions: Map<object, { directorySelection: { rootPath: string; selectedFilePaths: string[]; extraFilePaths?: string[]; cancelledFilePaths?: string[]; passing?: string } | null }> };
     const session = sessions.get(env.panel)!, again = [...openings.values()][0];
     const FIX = 'Fix: this.openings in src/extension/panelController.ts';
     session.directorySelection = { ...session.directorySelection!, selectedFilePaths: [env.inside], extraFilePaths: [env.outside], cancelledFilePaths: [env.outside] };
     await again();
     assert.deepEqual(session.directorySelection?.selectedFilePaths, [env.inside, env.outside], FIX);
+    // One shown for a look was never ticked (#1589): it stays listed, and is no track.
+    session.directorySelection = { ...session.directorySelection, selectedFilePaths: [env.inside, env.outside], passing: env.outside };
+    await again();
+    assert.deepEqual([session.directorySelection?.selectedFilePaths, session.directorySelection?.extraFilePaths], [[env.inside], [env.outside]], `Rule: the temporary recording is no track (docs/design-spec.md D11). ${FIX}`);
     const other = { ...session.directorySelection, rootPath: '/another', selectedFilePaths: [], extraFilePaths: [] };
     const running = again();
     // (Another folder answered first.)
