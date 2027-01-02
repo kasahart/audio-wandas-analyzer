@@ -96,15 +96,18 @@ test('where the comparison has no spectrogram of its lines there is no window, a
 test('a recording that is no track is heard from the tiles\' player and made no track; a track as on its own row', () => {
     const mouse = pictureGestures(), played: unknown[][] = [];
     let touch = true;
+    const pressed: Array<number | null> = [];
     const heard = createLineHeard({
+        pressed: hz => { pressed.push(hz); return () => undefined; },
         isTrack: path => path === '/d/track.wav', touchPlays: () => touch, gestures: mouse.gestures, rowOf: path => ({ key: path, filePath: path, name: path } as never),
         panel: () => ({ playPicture: (row, _part, seconds) => { played.push([(row as unknown as { filePath: string }).filePath, seconds]); return () => undefined; }, playing: () => '/d/b.wav', soundingAt: () => 2.5 }),
     });
     heard.touched('/d/track.wav', 1);
-    heard.touched('/d/b.wav', 3);
+    heard.touched('/d/b.wav', 3, 440);
     touch = false;
     heard.touched('/d/b.wav', 4);
     assert.deepEqual([mouse.told, played], [[['touched', '/d/track.wav', 1]], [['/d/b.wav', 3]]], 'Rule: with Touch plays off a click plays nothing (docs/display-rules.md R1). Fix: createLineHeard in src/webview/runtime/tracks/pressedPlay.ts');
+    assert.deepEqual(pressed, [440], 'Rule: a press that plays tells its frequency, one that plays nothing does not (playback/bandMissed.ts). Fix: createLineHeard in src/webview/runtime/tracks/pressedPlay.ts');
     assert.deepEqual([heard.cursor('/d/b.wav'), heard.cursor('/d/c.wav'), heard.cursor('/d/track.wav')], [2.5, null, null]);
 });
 

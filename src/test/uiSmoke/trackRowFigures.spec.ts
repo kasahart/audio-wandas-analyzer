@@ -405,6 +405,25 @@ test('a box dragged on a row\'s spectrogram is the frame: its width is the loop,
     await page.mouse.up();
     await expect.poll(() => loopText(page)).toMatch(/0:00\.20 – 0:00\.40/);
     expect(await page.locator('[data-bc-band-said]').textContent()).toBe(said);
+    // A press at a frequency the band leaves out says so at the readout; one in it, or on the waveform, does not (#1580).
+    const missed = page.locator('#plot-readout .band-missed'), missedRule = 'Rule: a press at a frequency the band leaves out says so, with the way to switch the band off (docs/display-rules.md R1). Fix: src/webview/runtime/playback/bandMissed.ts';
+    const press = async (lane: string, up: number) => { const place = await pointOnLane(page, ROW, lane, 0.15, up); await page.mouse.click(place.x, place.y); };
+    const room = await page.locator('#plot-readout').boundingBox();
+    await press('spectrogram', 0.1);
+    await expect(missed, missedRule).toContainText(/Hz/);
+    if (process.env.AWA_SHOT) await page.screenshot({ path: `${process.env.AWA_SHOT}/missed-tracks.png` });
+    expect((await page.locator('#plot-readout').boundingBox())!.height, 'Rule: words at the readout move nothing (docs/display-rules.md R7). Fix: .band-missed in toolbarStyles.ts').toBe(room!.height);
+    await press('spectrogram', 0.5);
+    await expect(missed, missedRule).toHaveCount(0);
+    await press('spectrogram', 0.1);
+    await expect(missed).toBeVisible();
+    await press('wave', 0.5);
+    await expect(missed, missedRule).toHaveCount(0);
+    await press('spectrogram', 0.1);
+    await missed.locator('button').click();
+    await expect(missed, missedRule).toHaveCount(0);
+    await expect(page.locator('[data-action="play-band-through"]'), `${missedRule}: the band stays placed`).toHaveAttribute('aria-checked', 'false');
+    expect(await page.locator('[data-bc-band-said]').textContent()).toBe(said);
     expect(await stop()).toEqual([]);
 });
 

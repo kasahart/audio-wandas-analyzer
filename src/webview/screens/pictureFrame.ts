@@ -40,8 +40,8 @@ export interface PictureGestures {
     framed(region: PictureStretch, band: readonly [number, number] | null): void;
     /** A drag on the frame put it here; `part`: the edges that moved (none: the whole frame). */
     moved(region: PictureStretch | null, band: readonly [number, number] | null, part: FigureFramePart): void;
-    /** A click on a recording's picture at a time; returns how to take it back. Left out: a click is the screen's own (a tile's, which chooses a recording). */
-    touched?(recording: string, seconds: number): () => void;
+    /** A click on a recording's picture at a time (and a frequency, where its rows are those); returns how to take it back. Left out: a click is the screen's own (a tile's, which chooses a recording). */
+    touched?(recording: string, seconds: number, hz?: number): () => void;
     /** `said`: the stretch the frame's corners say, in the seconds of the axis under it (left out: the region as it is; null: nothing is said). */
     paint(layer: HTMLCanvasElement, size: { width: number; height: number }, lanes: readonly PictureMarks[], said?: PictureStretch | null): void;
 }
@@ -100,7 +100,7 @@ export function createPictureFrame(document: Document, host: HTMLElement, gestur
                 if (was !== moving) paint();
                 if (drag?.done) gestures.moved(drag.x && { start: drag.x[0], end: drag.x[1] }, drag.y, drag.part);
             });
-            if (gestures.touched) made.on('place', at => { const of = recording(at.lane); return of === null ? undefined : gestures.touched?.(of, at.x); });
+            if (gestures.touched) made.on('place', at => { const of = recording(at.lane); return of === null ? undefined : gestures.touched?.(of, at.x, at.hz); });
             made.on('placed', paint);
         },
         paint,

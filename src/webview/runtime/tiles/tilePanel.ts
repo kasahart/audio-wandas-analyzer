@@ -646,14 +646,14 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             ...(deps.hint ? { hint: (on: boolean): void => deps.hint?.(on) } : {}),
             gestures: {
                 // From the time clicked, also while it plays; outside the frame its region goes first (what sounds stops with it), as on a track's row (R1).
-                touched(_recording, seconds) {
+                touched(_recording, seconds, hz) {
                     if (deps.touchPlays?.() !== true) return () => undefined;
                     const region = frame.heardRegion(row.filePath), ends = lengthOf(row);
                     const back = region && !(seconds >= region.start && seconds <= region.end) ? frame.lift() : undefined;
                     // Past this recording's own end nothing sounds.
                     if (ends !== null && seconds >= ends) { stopSound(); return () => back?.(); }
                     startSound(row.key, false, slot, Math.max(0, seconds));
-                    return () => { if (playingKey === row.key) stopSound(); back?.(); };
+                    const unsaid = frame.pressed(hz ?? null); return () => { unsaid(); if (playingKey === row.key) stopSound(); back?.(); };
                 },
                 region: () => frame.region(row.filePath),
                 band: () => frame.band(),

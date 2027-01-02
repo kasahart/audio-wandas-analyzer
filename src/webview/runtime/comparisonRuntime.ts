@@ -27,7 +27,7 @@ import { rowHint, rowSays, showRowFigures } from './tracks/rowsOnPage';
 import { createTrackSounds } from './tracks/trackSounds';
 import { createBottomBar, type BottomBar } from './playback/bottomBar';
 import { createNearestRecording } from './compare/nearestRecording';
-import { createListenBand } from './playback/listenBand';
+import { createBandMissed } from './playback/bandMissed'; import { createListenBand } from './playback/listenBand';
 import { createListenedFrame } from './tracks/listenedFrame';
 import { watchTheme } from './common/themeWatch';
 import { createPageLayout } from './common/pageLayout';
@@ -405,7 +405,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         ...shownRows.frames,
         ...rowsWindow.axes,
         linked: linkedScales.linked,
-        seek: (norm, row) => pictureTouch.touched(norm, row.id as TrackId),
+        seek: (norm, row, hz) => pictureTouch.touched(norm, row.id as TrackId, hz),
         loop: (start, end) => {
             const before = comparison.region();
             disableFollowCursor();
@@ -441,13 +441,14 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     /** A sample set's opening on its way (made below, with the messages): the cursor spectrum's picture may be what it waits for. */
     let pendingSampleOpening: PageSampleOpening | null = null;
+    const bandMissed = createBandMissed({ document, strings: STR, announce, heard: () => listenBand.heard(), readout: () => document.querySelector(({ compare: '.track-stage-controls [data-plot-readout]', tiles: '[data-tiles-readout]' } as Record<string, string>)[arrangements.now()] ?? '#plot-readout'), switchOff: () => bottomBar.act({ kind: 'through', of: 'band', on: false }) });
     const listenBand = createListenBand({
         audio: bandAudio, compared: comparison, standsFor: filePath => nearest.stands(filePath),
         changing(next) { comparison.changing(); listenedFrame.bandChanging(next); },
         changed(went) {
             playback[went ? 'heardChanged' : 'bandChanged']();
             tilePanel?.[went ? 'heardChanged' : 'frameChanged']();
-            bottom.controls?.sync();
+            bottom.controls?.sync(); bandMissed.sync();
             rowsWindow.syncSelectionButton();
             spectrumPanel.draw();
             // Every row's spectrogram draws the band's edges across it.
@@ -499,7 +500,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     const pictureTouch = createPictureTouch({
         window, strings: STR, layout, view: viewState, comparison, region: regionInView, band: listenBand, playback,
-        sounding: sounds.sounding, recordOf: tracks.ofFile, moveCursor: cursorPlace.move,
+        sounding: sounds.sounding, recordOf: tracks.ofFile, moveCursor: cursorPlace.move, pressed: bandMissed.pressed,
         askAtCursor: () => cursorAnswers.schedule('immediate'),
         placeFrame: listenedFrame.placed,
         redraw: scheduleRender,
@@ -785,7 +786,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             soundStarts: () => { const trackId = sounds.sounding(); if (trackId !== null) playback.stop(trackId, { keepCursor: true }); },
             touchPlays: () => layout.touchPlays,
             frame: createTileFrame({ offsetOf: filePath => tracks.offsetOf(filePath), comparison, band: listenBand, regionOff: () => regionInView.off(),
-                clip: ask => bandAudio.clip(ask), paint: (...given) => pictureTouch.gestures.paint(...given), redraw: scheduleRender }),
+                clip: ask => bandAudio.clip(ask), paint: (...given) => pictureTouch.gestures.paint(...given), redraw: scheduleRender, pressed: bandMissed.pressed }),
             hint: on => { if (on) hintFooter.show(pictureTouch.tileHint()); else hintFooter.clearIfShowing(pictureTouch.tileHint()); },
             playingChanged: () => { sounds.syncFile(); entryScreen.under.soundMoved(); stageMode?.soundMoved(); }, soundMoved: () => { sounds.showTime(); entryScreen.under.soundMoved(); stageMode?.soundMoved(); }, besideEnded: key => entryScreen.under.soundEnded(key),
             openChanged: () => { arrangementSeen(); bottom.controls?.sync(); }, thumbsMost: LARGE_BASE, thumbsAudio: LARGE_BASE_S,
@@ -818,7 +819,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         showTrack: filePath => trackActions.setShown([filePath], true),
         loop: () => regionInView.heardLoop(),
         heardChanged() {
-            bottom.controls?.sync();
+            bottom.controls?.sync(); bandMissed.sync();
             spectrumPanel.draw();
             scheduleRender();
         },
@@ -930,7 +931,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         inFront: () => !entryScreen.isOpen(),
         back: compareView.back,
         regionReached: regionInView.reached,
-        play: pressedPlay.line, heard: createLineHeard({ isTrack: file => { const own = tracks.ofFile(file); return !!own && !own.runtime.hidden; }, touchPlays: () => layout.touchPlays, gestures: pictureTouch.gestures, rowOf: path => entryScreen.recording(fileOfKey(path)), panel: () => tilePanel }),
+        play: pressedPlay.line, heard: createLineHeard({ isTrack: file => { const own = tracks.ofFile(file); return !!own && !own.runtime.hidden; }, touchPlays: () => layout.touchPlays, pressed: bandMissed.pressed, gestures: pictureTouch.gestures, rowOf: path => entryScreen.recording(fileOfKey(path)), panel: () => tilePanel }),
         playing: sounds.soundingFile,
         stopSound: bottomBar.stopWhatSounds, playAtHand: bottomBar.playAtHand,
         gestures: { ...pictureTouch.gestures, marked: findings.marked }, pictureHint: pictureTouch.pictureHint,

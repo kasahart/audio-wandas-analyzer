@@ -99,6 +99,8 @@ export function createPressedPlay(deps: PressedPlayDeps) {
 export interface LineHeardDeps {
     isTrack(filePath: string): boolean;
     touchPlays(): boolean;
+    /** A press began a sound, at that frequency (playback/bandMissed.ts). */
+    pressed(hz: number | null): () => void;
     gestures: PictureGestures;
     /** The recording as the tile panel plays it; undefined: the table has no such row. */
     rowOf(path: string): ThumbRow | undefined;
@@ -107,10 +109,13 @@ export interface LineHeardDeps {
 
 export function createLineHeard(deps: LineHeardDeps): LineHeard {
     return {
-        touched(path, seconds) {
-            if (deps.isTrack(fileOfKey(path))) return deps.gestures.touched?.(path, seconds);
+        touched(path, seconds, hz) {
+            if (deps.isTrack(fileOfKey(path))) return deps.gestures.touched?.(path, seconds, hz);
             const row = deps.touchPlays() ? deps.rowOf(path) : undefined;
-            return row && deps.panel()?.playPicture(row, undefined, seconds);
+            const quiet = row && deps.panel()?.playPicture(row, undefined, seconds);
+            if (!quiet) return undefined;
+            const unsaid = deps.pressed(hz ?? null);
+            return () => { quiet(); unsaid(); };
         },
         cursor(path) { const panel = deps.panel(); return !deps.isTrack(fileOfKey(path)) && panel?.playing() === fileOfKey(path) ? panel.soundingAt() : null; },
     };

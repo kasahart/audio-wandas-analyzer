@@ -55,7 +55,7 @@ export interface TrackRowFigureDeps {
     /** A range was asked for on the Figure (a box, a zoom, a pan, a typed range, a reset: null ends). */
     viewed(view: FigureView, typed?: FigureTypedAxis): void;
     /** A click's time on the recording's own axis (s); the screen may return how to take it back. */
-    placed?(seconds: number): (() => void) | void;
+    placed?(seconds: number, hz?: number): (() => void) | void;
     /**
      * Alt+drag: a stretch of time (s). `from`: where the drag began; `to`: where it was let go (before or after it).
      * `band`: the spectrogram boxed, the stretch of frequency (Hz, low to high) the box took too.
@@ -156,7 +156,7 @@ export function createTrackRowFigure(deps: TrackRowFigureDeps): TrackRowFigureSc
         made.on('across', x => deps.read?.(x));
         made.on('reset', () => deps.reset?.());
         made.on('placed', lanes => deps.lanes?.(lanes));
-        if (deps.placed) made.on('place', at => deps.placed?.(at.x));
+        if (deps.placed) made.on('place', at => deps.placed?.(at.x, at.hz));
         if (deps.ranged) made.on('range', range => (range.from === range.x[1] ? deps.ranged?.(range.x[1], range.x[0], range.y) : deps.ranged?.(range.x[0], range.x[1], range.y)));
         if (deps.ranging) made.on('ranging', drag => deps.ranging?.(drag ? { from: drag.from, to: drag.to } : null));
         if (deps.framing) made.on('framing', drag => deps.framing?.(drag ? { part: drag.part, x: drag.x, y: drag.y, done: drag.done } : null));

@@ -82,6 +82,12 @@ export function toolbarStyles(line: { height: number; gap: number }): string {
         .plot-readout[hidden] { visibility: hidden; }
         .plot-readout-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .plot-readout-values { flex-shrink: 0; white-space: pre; }
+        /* What the press's sound lacks (playback/bandMissed.ts): in the readout's own room, which it keeps while nothing is read; what was read gives way first, as the words name the frequency. */
+        .plot-readout:has(> .band-missed) > .plot-readout-values { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .band-missed { height: 16px; display: inline-flex; flex: 0 0.01 auto; align-items: center; gap: 6px; min-width: 0; margin-left: 10px; color: var(--text); font-family: var(--font-ui); visibility: visible; pointer-events: auto; }
+        .band-missed-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        /* (Of the buttons' own height, taller than the row of words, which it does not stretch.) */
+        .band-missed > .tb-btn { flex: none; margin: -6px 0; }
         #playback-display { display: none; }
 
         #app { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }

@@ -14,8 +14,8 @@ export interface FocusRecording { path: string; image: FigureKey; name: string }
 
 /** A recording of the comparison heard from a time of its picture, a track or not. */
 export interface LineHeard {
-    /** With "touch plays" on the recording sounds from that second; returns how to take it back. */
-    touched(path: string, seconds: number): (() => void) | void;
+    /** With "touch plays" on the recording sounds from that second (`hz`: the frequency pressed); returns how to take it back. */
+    touched(path: string, seconds: number, hz?: number): (() => void) | void;
     /** Where its sound is, of one that is no track (s); null: none of it sounds. */
     cursor(path: string): number | null;
 }

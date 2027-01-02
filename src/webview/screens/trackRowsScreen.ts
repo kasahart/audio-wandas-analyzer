@@ -77,7 +77,7 @@ export interface TrackRowsScreenDeps {
     setColour: (row: ScreenRow, channel: number, ends: Ends | null) => void;
     resetZoom: () => void;
     /** The cursor put at a time, the loop set to a stretch: each returns how to take it back. */
-    seek: (norm: number, row: ScreenRow) => () => void;
+    seek: (norm: number, row: ScreenRow, hz?: number) => () => void;
     loop: (start: number, end: number) => () => void;
     /** A spectrogram boxed: ▶ plays through the frequencies it took (Hz, low to high); returns how to take it back. */
     band?: (hz: readonly [number, number]) => () => void;
@@ -215,7 +215,7 @@ export function createTrackRowsScreen(deps: TrackRowsScreenDeps): TrackRowsScree
             words.style.height = lane ? `${lane === TRACK_WAVE_LANE ? heights.wave : heights.spec}px` : '';
         },
         viewed,
-        placed: (track, seconds) => { const row = rowOf(track); return row ? deps.seek(normOf(row, seconds), row) : undefined; },
+        placed: (track, seconds, hz) => { const row = rowOf(track); return row ? deps.seek(normOf(row, seconds), row, hz) : undefined; },
         frame: frameOf,
         // A drag on a row shows its loop while it is dragged (R17): each move makes the loop anew from the press; the
         // release makes it once more; a drag that picks nothing puts the loop at the press back.

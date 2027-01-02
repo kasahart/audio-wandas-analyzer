@@ -1119,6 +1119,10 @@ export interface UiStrings {
     hintBandHeardWithout: string;
     /** All but a band, as a name of what is heard ({band}: its two ends). */
     bandWithout: string;
+    /** A frequency pressed ({hz}) that the sound through the band ({band}, heardBandText) lacks; the button that switches the band off. */
+    bandMissed: string;
+    bandMissedOff: string;
+    hintBandMissedOff: string;
     listenSwitchNothing: string;
     helpRowListenSwitch: string;
     typedRegionClear: string;
@@ -2735,6 +2739,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintBandHeardOnly: 'Every ▶ plays these frequencies alone. What plays goes on from where it is; figures and comparison stay as they are',
         hintBandHeardWithout: 'Every ▶ plays the sound without these frequencies. What plays goes on from where it is; figures and comparison stay as they are',
         bandWithout: 'all but {band}',
+        bandMissed: '{hz} is not heard: playing {band}',
+        bandMissedOff: 'Band off',
+        hintBandMissedOff: 'Play every frequency; the band stays where it is, to be switched on again',
         listenSwitchNothing: 'No region and no band to switch: drag on a spectrogram to place the frame.',
         helpRowListenSwitch: 'hear it with and without the frame: the region and the band off, and on again as they were. What plays goes on from where it is',
         typedRegionClear: 'Clear the region',
@@ -4288,6 +4295,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintBandHeardOnly: 'どの ▶ もこの周波数だけを鳴らします。鳴っている音は同じ位置から続きます。図と比較は変わりません',
         hintBandHeardWithout: 'どの ▶ もこの周波数を消した音を鳴らします。鳴っている音は同じ位置から続きます。図と比較は変わりません',
         bandWithout: '{band} 以外',
+        bandMissed: '{hz} は鳴っていません（再生は {band}）',
+        bandMissedOff: '帯を切る',
+        hintBandMissedOff: 'すべての周波数を鳴らす。帯は置いたままで、あとで入れ直せる',
         listenSwitchNothing: '入／切する区間も帯もありません。スペクトログラムをドラッグして枠を置いてください。',
         helpRowListenSwitch: '枠あり・なしを聞き比べる。区間と帯を切り、もう一度押すと同じ区間と帯に戻る。鳴っている音は同じ位置から続く',
         typedRegionClear: '区間を解除',

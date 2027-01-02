@@ -30,6 +30,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- **Pressing a frequency that the band leaves out says so** (#1580). A peak of a line in Compare, or a place on any spectrogram, pressed outside the band that plays (or inside one played **Without**) gave a sound without it, and nothing said why. The page now writes it beside the values read, with **Band off**.
 - **Compare: the small spectrogram window shows the recording you hear** (#1562). A window kept open goes to the recording that begins to sound; one that only follows the pointer draws no playback line over another recording's picture. **⇄** moves a kept window to the other side of the plot, and one opened by **Read the largest Δ** stands off the point read.
 - **Browser version: only recordings that were added are marked as added** (#1565). With more than 8 chosen at once, or a file that cannot be read, a line under the top row says how many were added and names the others. It stays until you close it or the next recordings are all added. One that was left out keeps no number in the comparison either.
 - **With a median as the base, pressing 0 in the bar at the bottom no longer takes the compared recording away** (#1555). It called the base empty and made the compared recording the base. It now names the median and leaves the comparison as it is. Choosing **Median of All** also says so; it named another base.

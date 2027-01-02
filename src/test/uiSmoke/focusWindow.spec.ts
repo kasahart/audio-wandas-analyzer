@@ -207,3 +207,41 @@ test('a kept window goes to the recording that sounds, however it was started in
     await expect.poll(async () => Math.abs((await page.locator('.stage-focus').boundingBox())!.x - before.x), { message: `Rule: a kept window can be moved off the lines it covers. ${FIX}` }).toBeGreaterThan(before.width / 2);
     await done();
 });
+
+test('a line pressed at a frequency the band leaves out says that it is not heard, with the way to switch the band off; with all but the band, one in it (#1580)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(150_000);
+    const rule = 'Rule: a press at a frequency the sound lacks says so at the readout, and none else does (docs/display-rules.md R1). Fix: src/webview/runtime/playback/bandMissed.ts';
+    const { done } = await open(page);
+    const before = await frame(page), missed = page.locator('.track-stage-words .band-missed'), through = page.locator('[data-action="play-band-through"]');
+    const typed = async (from: string, to: string) => {
+        if (!await page.locator('#bottom-controls [data-stretch="band"]').isVisible()) await page.locator('[data-action="play-band-open"]').or(page.locator('[data-action="play-details"]')).first().click();
+        const ends = page.locator('#bottom-controls [data-stretch="band"] input');
+        await ends.nth(0).fill(from);
+        await ends.nth(1).fill(to);
+        await page.locator('[data-action="play-band-set"]').click();
+    };
+    // (The plot is 0–4 kHz across.)
+    await typed('2000', '3500');
+    await page.keyboard.press('Escape');
+    const low = await rest(page, 0.25);
+    await page.mouse.click(low.x, low.y);
+    await expect(missed, rule).toContainText(/Hz.*2–3\.5 kHz/u);
+    if (process.env.AWA_SHOT) await page.screenshot({ path: `${process.env.AWA_SHOT}/missed-compare.png` });
+    expect(await frame(page), 'Rule: words at the readout move no plot (docs/display-rules.md R7). Fix: .band-missed in toolbarStyles.ts').toEqual(before);
+    // (The window kept goes first: the next line's is looked for.)
+    await page.keyboard.press('Escape');
+    await page.mouse.move(5, 5);
+    const high = await rest(page, 0.7);
+    await page.mouse.click(high.x, high.y);
+    await expect(missed, rule).toHaveCount(0);
+    await page.locator('[data-action="play-band-without"]').click();
+    await page.mouse.click(low.x, low.y);
+    await expect(missed, rule).toHaveCount(0);
+    await page.mouse.click(high.x, high.y);
+    await expect(missed, rule).toBeVisible();
+    await missed.locator('[data-action="band-missed-off"]').click();
+    await expect(missed, rule).toHaveCount(0);
+    await expect(through, `${rule}: the band stays placed`).toHaveAttribute('aria-checked', 'false');
+    await done();
+});
