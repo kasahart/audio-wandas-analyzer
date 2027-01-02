@@ -103,7 +103,8 @@ export function createEntryBaseField(deps: EntryBaseFieldDeps) {
         },
         paint(): void {
             const conditions = deps.listsConditions(), { names, label: named } = groups(), grouping = deps.groupLabel(deps.group());
-            const chosen = comparison.baseGroup(), [base] = comparison.slots(), asked = deps.base.asked();
+            // (With no grouping left, as another CSV can do, the median of all is the one there for want of another: one option, one name.)
+            const own = comparison.baseGroup(), chosen = own === ALL_BASE && deps.group() === 'none' ? null : own, [base] = comparison.slots(), asked = deps.base.asked();
             // (A condition is offered by its name: its line is a mean or a median by what it is compared with, as the figure says.)
             const options = names.map(name => ({ name, label: conditions ? named(name) : medianOf(`${grouping} ${named(name)}`) }));
             const sets = deps.sets().map(key => ({ name: key, label: setOf(key) ?? '' }));

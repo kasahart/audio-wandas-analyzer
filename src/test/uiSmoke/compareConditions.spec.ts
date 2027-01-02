@@ -264,6 +264,12 @@ test('the median of every recording stays the base when the grouping changes; a 
     await expect(bar.locator('.entry-undo-text'), rule).toContainText(went);
     await roleCell(conditions(page).nth(1), 0).click();
     await expect(bar, `${rule}; baseNow in src/webview/runtime/entry/entryUndo.ts`).toBeHidden();
+    // Another CSV takes the grouping away by itself: the field still names the base.
+    await base.selectOption({ label: all });
+    await expect.poll(shown, rule).toBe(all);
+    await pickCsv(page, 'numbers.csv', `audio_file,score\n${files!.map((file, index) => `${path.basename(file.filePath)},${index}`).join('\n')}\n`);
+    await expect(page.locator('[data-action="entry-group"]')).toHaveValue('none');
+    await expect.poll(shown, `${rule}; paint() in src/webview/runtime/entry/entryBaseField.ts`).toBe(all);
 });
 
 test('two conditions are drawn as their means: half the amplitude in every recording is 6.02 dB lower, a quarter 12.04; the report names each recording under its condition', async ({ page }) => {
