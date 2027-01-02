@@ -134,9 +134,9 @@ export class PlaybackController {
         return this.element !== null && (this.swapping || (!this.element.paused && !this.deps.fader.isPausing(this.element)));
     }
 
-    /** Running, and its audio is there to be heard: not only asked for, or being read. */
+    /** Running, and the sound asked for is there to be heard: none is being read, made, or put in place of the one before. */
     isHeard(): boolean {
-        return this.isRunning() && (this.element?.readyState ?? 0) >= AUDIO_THERE;
+        return this.isRunning() && !this.swapping && this.waiting === null && (this.element?.readyState ?? 0) >= AUDIO_THERE;
     }
 
     playingTrackId(): TrackId | null {

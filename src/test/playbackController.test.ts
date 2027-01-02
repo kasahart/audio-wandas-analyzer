@@ -980,3 +980,22 @@ test('a band switched off just before a loop\'s end, which is the recording\'s: 
     faded?.();
     assert.deepEqual([audios[0].src, audios[0].currentTime, playback.playingTrackId()], ['recording.wav', 5, A], GOES_ON);
 });
+
+test('the sound as it was, played on while its band is made and put in its place, is not the one asked for: it is heard from the switch on (#1559)', async () => {
+    const rule = 'Rule: a recording counts as heard from when its sound begins, not from the press (docs/display-rules/R01.md). Fix: isHeard in src/webview/runtime/playback/playbackController.ts';
+    let on = false, resolve: (clip: PlaybackClip) => void = () => undefined, faded: () => void = () => undefined;
+    const { playback, audios, fader } = setup({ band: () => (on ? new Promise<PlaybackClip>(done => { resolve = done; }) : null) });
+    Object.assign(audios[0], { readyState: 4 });
+    playback.toggle(A);
+    assert.equal(playback.isHeard(), true);
+    on = true;
+    playback.heardChanged();
+    assert.deepEqual([playback.isRunning(), playback.isHeard()], [true, false], `its band is being made. ${rule}`);
+    fader.pauseSmoothly = (el, after) => { faded = () => { el.pause(); after?.(); }; };
+    resolve({ url: 'blob:band', startSeconds: 2, durationSeconds: 8 });
+    await settled();
+    assert.deepEqual([playback.isRunning(), playback.isHeard()], [true, false], `the sound before fades out. ${rule}`);
+    faded();
+    await settled();
+    assert.deepEqual([audios[0].src, playback.isHeard()], ['blob:band', true]);
+});
