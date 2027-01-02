@@ -62,6 +62,8 @@ export interface FindingsPanel {
     sync(this: void): void;
     /** The numbers of a recording's findings that are not rejected, for its row in the table. */
     badges(this: void, filePath: string): string;
+    /** The words of the same findings, each after its number, for the table written as CSV. */
+    words(this: void, filePath: string): string;
     /** The findings about these recordings against this base, those rejected last. */
     about(this: void, base: string, recordings: readonly string[]): ComparedFinding[];
     marked: { place(): MarkedPlace | null; said(peak: HeadlinePeak | null | undefined): void };
@@ -135,6 +137,11 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
     const slashed = (path: string): string => path.replaceAll('\\', '/');
     /** Where a recording named by a finding is: below the folder of the findings, and nowhere else. */
     const pathOf = (name: string): string => `${folder}/${name}`;
+    /** A recording's findings that are not rejected, by their numbers in the list. One kept on the page alone names its file itself. */
+    const standing = (filePath: string): Array<{ number: number; text: string }> => findings.flatMap((finding, index) => {
+        const own = onPage.find(item => item === finding)?.files.recording ?? pathOf(finding.recording);
+        return finding.verdict !== 'rejected' && slashed(own) === slashed(filePath) ? [{ number: index + 1, text: finding.text }] : [];
+    });
     const filesOf = (finding: Finding): { base: string; recording: string } | null => {
         const own = onPage.find(item => item === finding);
         if (own) return own.files;
@@ -178,7 +185,7 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
         button.setAttribute('aria-pressed', String(shown && !deps.covered()));
         const broken = fault && !findings.length ? fault : null;
         strip.hidden = !writing && (!shown || (!finding && !fault));
-        strip.dataset.fault = String(!!broken);
+        strip.dataset.fault = String(!!broken && !writing);
         strip.dataset.writing = String(!!writing);
         part('[data-finding-form]').hidden = !writing;
         if (writing) return;
@@ -419,10 +426,9 @@ export function createFindingsPanel(deps: FindingsPanelDeps): FindingsPanel {
             }
         },
         sync: paint,
+        words: filePath => standing(filePath).map(({ number, text }) => `${number}: ${text}`).join('; '),
         badges(filePath) {
-            const path = slashed(filePath);
-            const numbers = findings.flatMap((finding, index) => (finding.verdict !== 'rejected' && pathOf(finding.recording) === path ? [index + 1] : []));
-            return numbers.map(number => `<span class="finding-number" title="${escapeHtml(fillTemplate(strings.findingName, { n: number }))}">${number}</span>`).join('');
+            return standing(filePath).map(({ number }) => `<span class="finding-number" title="${escapeHtml(fillTemplate(strings.findingName, { n: number }))}">${number}</span>`).join('');
         },
         about(base, recordings) {
             const order = (finding: Finding): number => (finding.verdict === 'rejected' ? 1 : 0);

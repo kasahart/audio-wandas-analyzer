@@ -109,7 +109,7 @@ test('the table shows each file\'s own information from its header (length, samp
     await expect.poll(async () => (await info(0))[0]).toBe('22.0');
     const lengths = await rows(page).evaluateAll(items => items.map(row => Number(row.querySelector('.entry-col-info')?.textContent)));
     expect(lengths).toEqual([...lengths].sort((a, b) => b - a));
-    // The table's CSV: the file, its channel and information, then the slot, the memo and the exclusion.
+    // The table's CSV: the file, its channel and information, then the slot, the memo, the exclusion and the findings.
     await page.locator('#export-menu > summary').click();
     await page.locator('#export-menu [data-action="entry-export-csv"]').click();
     const text = await page.evaluate(async () => {
@@ -119,9 +119,9 @@ test('the table shows each file\'s own information from its header (length, samp
     });
     expect(text.name).toBe('entry-table.csv');
     const lines = text.text.replace(/^\uFEFF/, '').trimEnd().split('\r\n');
-    expect(lines[0]).toBe([STR.entryColFile, STR.dsCh, STR.entryColDuration, STR.entryColRate, STR.entryColCalibration, STR.entryCsvSlot, STR.entryCsvMemo, STR.entryCsvExcluded].join(','));
+    expect(lines[0]).toBe([STR.entryColFile, STR.dsCh, STR.entryColDuration, STR.entryColRate, STR.entryColCalibration, STR.entryCsvSlot, STR.entryCsvMemo, STR.entryCsvExcluded, STR.entryCsvFindings].join(','));
     expect(lines.length - 1).toBe((await snapshot(page)).rows);
-    expect(lines.find(line => line.startsWith(`${base(second)},1,`))).toBe(`${base(second)},1,${Number(before[0])},${before[1]},${STR.entryCalibrated},,,`);
+    expect(lines.find(line => line.startsWith(`${base(second)},1,`))).toBe(`${base(second)},1,${Number(before[0])},${before[1]},${STR.entryCalibrated},,,,`);
 });
 
 test('a recording whose file ends before the length its header says is marked in the table, with both lengths in the footer; the length shown is what is there (#1240)', async ({ page }) => {

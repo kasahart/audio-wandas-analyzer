@@ -37,7 +37,7 @@ export interface PageFindingsDeps {
     settings: { author(): string | undefined; keep(patch: { findingAuthor: string }): void };
 }
 
-export interface PageFindings extends Pick<FindingsPanel, 'marked' | 'sync' | 'badges' | 'about'> {
+export interface PageFindings extends Pick<FindingsPanel, 'marked' | 'sync' | 'badges' | 'words' | 'about'> {
     /** Puts the button in the top row and the strip under it. */
     mount(): void;
     /** A folder is opened, or the list is cleared. */
@@ -143,7 +143,7 @@ export function createPageFindings(deps: PageFindingsDeps): PageFindings {
         if (pressed?.dataset.action) panel.act(pressed.dataset.action, pressed);
     };
     return {
-        marked: panel.marked, sync: panel.sync, badges: panel.badges, about: panel.about,
+        marked: panel.marked, sync: panel.sync, badges: panel.badges, words: panel.words, about: panel.about,
         mount() {
             const bar = document.getElementById('selection-toolbar');
             if (!bar) return;

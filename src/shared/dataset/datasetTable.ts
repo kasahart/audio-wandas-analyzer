@@ -340,17 +340,17 @@ export function annotatedCsv(csv: DatasetCsv | null, match: CsvMatch | null, fil
 
 /**
  * 「表を CSV に書き出す」: the table's every row (a channel a row) with its file's own information, the picked CSV's
- * columns, the slot it is in, its memo and whether it is left out (1). No analysis value: the entry computes none.
+ * columns, the slot it is in, its memo, whether it is left out (1) and, last, the findings about its recording (#1582). No analysis value: the entry computes none.
  */
 export function tableCsv(rows: readonly DatasetRow[], attributes: readonly string[],
-    labels: { file: string; ch: string; duration: string; rate: string; calibration: string; slot: string; memo: string; excluded: string },
-    slotOf: (key: string) => string, memo: ReadonlyMap<string, string>, excluded: ReadonlySet<string>): string {
+    labels: { file: string; ch: string; duration: string; rate: string; calibration: string; slot: string; memo: string; excluded: string; findings: string },
+    slotOf: (key: string) => string, memo: ReadonlyMap<string, string>, excluded: ReadonlySet<string>, findingsOf: (filePath: string) => string): string {
     const number = (value: number | null): string => (value === null ? '' : String(value));
     return csvFile(
-        [labels.file, labels.ch, labels.duration, labels.rate, labels.calibration, ...attributes, labels.slot, labels.memo, labels.excluded],
+        [labels.file, labels.ch, labels.duration, labels.rate, labels.calibration, ...attributes, labels.slot, labels.memo, labels.excluded, labels.findings],
         rows.map(row => [
             [...row.folders, row.name].join('/'), String(row.ch), number(infoNumber(row, 'duration')), number(infoNumber(row, 'fs')), row.info?.calibration ?? '',
-            ...attributes.map(column => row.attributes?.[column] ?? ''), slotOf(row.key), memo.get(row.key) ?? '', excluded.has(row.key) ? '1' : '',
+            ...attributes.map(column => row.attributes?.[column] ?? ''), slotOf(row.key), memo.get(row.key) ?? '', excluded.has(row.key) ? '1' : '', findingsOf(row.filePath),
         ]),
     );
 }
