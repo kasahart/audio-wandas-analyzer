@@ -948,7 +948,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     trackRole = filePath => entryScreen.trackRole(filePath);
     // A role chip (a track's header, the comparison's legend) sets the entry table's slots; the track stays.
     attachRoleChips(document, {
-        setRole(filePath, slot) { entryScreen.setTrackRole(filePath, slot); scheduleRender(); },
+        setRole(filePath, slot, from) { entryScreen.setTrackRole(filePath, slot, from); scheduleRender(); },
         others: slot => entryScreen.atFigure.othersFor(slot),
         choose(slot, value) { entryScreen.atFigure.chooseFor(slot, value); scheduleRender(); },
     }, STR);

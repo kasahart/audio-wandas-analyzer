@@ -531,6 +531,25 @@ test('a row\'s slot menu puts its file\'s ch1 in Base and ch2 in Compare 1 in on
     expect(STR.dsSlotPair).toBeTruthy();
 });
 
+test('a cell of a track\'s header takes off the number pressed alone: of two channels of one file in Base and Compare 1, the base stays (#1558)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openEntry(page, scanned!);
+    await page.locator('[data-entry-table]').focus();
+    const first = (await page.locator('[data-entry-rows] tr.is-focused').getAttribute('data-key'))!, filePath = first.replace(/#ch1$/, '');
+    for (const key of ['0', 'ArrowDown', '1']) await page.keyboard.press(key);
+    await showView(page, 'tracks');
+    await page.evaluate(path => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: [{
+        filePath: path, fileName: path.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 2, sampleCount: 32000,
+        channels: [0, 1].map(index => ({ label: `ch${index + 1}`, peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } })),
+    }] } })), filePath);
+    const cell = page.locator('.track-header .track-roles [data-slot="1"]');
+    await expect(cell).toHaveAttribute('aria-pressed', 'true');
+    await cell.click();
+    const rule = 'Rule: a cell takes off its own number and no other (docs/design-spec.md D11). Fix: src/webview/runtime/entry/roleChip.ts setCell, src/webview/runtime/entry/entryRuntime.ts setTrackRole';
+    await expect(page.locator('.track-header .track-roles [data-slot="0"]'), rule).toHaveAttribute('aria-pressed', 'true');
+    await expect(cell, rule).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('two channels of one file in Base and Compare 1 are two lines, each scanned as its own channel (#1027)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));

@@ -294,9 +294,9 @@ export interface EntryScreen extends ReportRows, EntryOpened, KeptOfFolder {
     trackRole(filePath: string): { slot: number; ch: number | null } | undefined;
     /**
      * Puts a track's file in a slot (its slotted row if it has one, else its first row), or takes it out of every
-     * slot; the track stays on the track view either way.
+     * slot (`from`: of that one alone); the track stays on the track view either way.
      */
-    setTrackRole(filePath: string, slot: number | null): void;
+    setTrackRole(filePath: string, slot: number | null, from?: number): void;
     /** The tracks without a number, and what takes them off. */
     looseTracks(): string[]; dropLoose(): void;
     /** The recordings of a condition compared, as lines (their rows' keys): those of its filters, one that could not be read among them. */
@@ -2005,16 +2005,16 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             return slot === undefined ? undefined : { slot, ch: channelOfRow(rowOf(slots()[slot])) };
         },
         looseTracks: () => picking.loose(), dropLoose: () => redraw.batch(() => { const files = picking.loose(); picking.drop(files); deps.announce(strings.looseTaken.replace('{n}', uiNumber(files.length, strings.uiLocale))); }),
-        setTrackRole(named, slot) {
+        setTrackRole(named, slot, from) {
             const line = lineKey(named);
             // A comparison line's chip names its row (#1027: a channel row's key), so it moves that row; a track's
             // chip names its file, and moves the row trackRole shows (compare slots first).
             const filePath = subjectOf(line);
-            const own = slots().includes(line) ? line : roleKey(slots(), filePath) ?? slots().find(key => key && subjectOf(key) === filePath);
+            const of = slots().find((key, at) => key && at === from && subjectOf(key) === filePath), own = of ?? (slots().includes(line) ? line : roleKey(slots(), filePath) ?? slots().find(key => key && subjectOf(key) === filePath));
             if (slot === null) {
                 if (!own) return;
                 deps.announce(strings.roleTaken.replace('{name}', () => rowName(own)));
-                setSlots(own === line && line !== filePath ? withSlot(slots(), -1, line) : withoutFile(slots(), filePath));
+                setSlots(own === of || (own === line && line !== filePath) ? withSlot(slots(), -1, own) : withoutFile(slots(), filePath));
                 return;
             }
             // (A channel's row named by its key is that row, whichever of the recording's others has a role.)

@@ -40,7 +40,8 @@ export function roleChipMenuHtml(current: number | null, strings: RoleChipString
 }
 
 export interface RoleChipHost {
-    setRole(filePath: string, slot: number | null): void;
+    /** `from`: only the number of that slot is taken off; without it, every one the recording has. */
+    setRole(filePath: string, slot: number | null, from?: number): void;
     /** What else can have the role of `slot`: a select's options and the one chosen; null: none is offered. And another chosen for it. */
     others(slot: number): { html: string; value: string } | null;
     choose(slot: number, value: string): void;
@@ -59,7 +60,8 @@ export function attachRoleChips(root: Document, host: RoleChipHost, strings: Rol
     /** A cell of a track's header pressed, or its key: the number it has goes, but the base's, which another takes. */
     const setCell = (cells: HTMLElement, slot: number): void => {
         const filePath = cells.dataset.filePath ?? '', on = cells.querySelector(`[data-slot="${slot}"]`)?.getAttribute('aria-pressed') === 'true';
-        host.setRole(filePath, on && slot > 0 ? null : slot);
+        // (Of a recording whose channels have two numbers, the one pressed goes and the other stays.)
+        if (on && slot > 0) host.setRole(filePath, null, slot); else host.setRole(filePath, slot);
         keepFocus(`.track-header .track-roles[data-file-path="${CSS.escape(filePath)}"] [data-slot="${slot}"]`);
     };
     const cellsOf = (target: EventTarget | null): HTMLElement | null => (target as Element | null)?.closest?.<HTMLElement>('.track-roles') ?? null;
