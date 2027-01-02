@@ -6,6 +6,7 @@ import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { TIME_SLICE } from '../shared/recipe/recipeSteps';
 import { createRecipeFiles, type RecipeFilesDeps } from '../webview/runtime/compare/recipeFiles';
+import { tracksForRecipe } from '../webview/runtime/tracks/trackExports';
 
 const strings = getStrings('en');
 const entry = readFileSync(path.resolve(__dirname, '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8');
@@ -56,4 +57,13 @@ test('the Recipe saved is for the lowest sample rate shown; a pair\'s names both
     const none = mount();
     none.files.save();
     assert.deepEqual(none.posted, [{ type: 'show-info', message: strings.recipeSaveNoData }]);
+});
+
+test('the recording shown for a look decides nothing of the Recipe saved, nor does a hidden track or one not read (#1589)', () => {
+    const track = (filePath: string, sampleRateHz: number, more: { hidden?: boolean; error?: string } = {}) => ({ runtime: { hidden: !!more.hidden }, result: { filePath, sampleRateHz, error: more.error } });
+    const tracks = [track('/a.wav', 48000), track('/look.wav', 8000), track('/hidden.wav', 8000, { hidden: true }), track('/bad.wav', 0, { error: 'no' })];
+    const store = { activeIds: () => tracks.map((_, index) => index), isPassing: (id: number) => id === 1, require: (id: number) => tracks[id] } as unknown as Parameters<typeof tracksForRecipe>[0];
+    const saved = mount({ shownRecordings: () => tracksForRecipe(store) });
+    saved.files.save();
+    assert.deepEqual(saved.posted, [{ type: 'save-recipe', filePath: '/a.wav' }], 'Rule: the temporary recording is in no export (docs/design-spec.md D11). Fix: tracksForRecipe in src/webview/runtime/tracks/trackExports.ts');
 });

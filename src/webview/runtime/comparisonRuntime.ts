@@ -1,5 +1,5 @@
 import { createFileSaving } from './common/fileSaving';
-import { createTrackExports } from './tracks/trackExports';
+import { createTrackExports, tracksForRecipe } from './tracks/trackExports';
 import { createPairExports } from './compare/pairExports';
 import { createRecipeFiles } from './compare/recipeFiles';
 import { createComparisonState } from '../state/comparison';
@@ -1258,7 +1258,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const exportPair = createPairExports({ strings: STR, panel: pairPanel, saving, taskStatus, redraw: scheduleRender });
     const recipeFiles = createRecipeFiles({
         document, strings: STR, messaging, taskStatus,
-        shownRecordings: () => trackStore.activeIds().map(trackId => trackStore.require(trackId)).filter(item => !item.runtime.hidden && !item.result.error).map(item => item.result),
+        shownRecordings: () => tracksForRecipe(trackStore),
         timeline: () => ({ ...trackStore.globalSpan(), empty: !trackStore.activeIds().length }),
         pair: () => pairPanel.sources(),
         bandsPerOctave: spectrumBands.now,

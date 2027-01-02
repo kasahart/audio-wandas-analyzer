@@ -21,6 +21,10 @@ import type { TrackStore } from './trackStore';
 /** How long an export waits for what it asked for (ms). */
 const EXPORT_WAIT_MS = 30000;
 
+/** The tracks a saved Recipe is for: those on screen that could be read, not the one shown for a look (#1589). */
+export const tracksForRecipe = (store: Pick<TrackStore, 'activeIds' | 'isPassing' | 'require'>) => store.activeIds().filter(id => !store.isPassing(id))
+    .map(id => store.require(id)).filter(({ runtime, result }) => !runtime.hidden && !result.error).map(({ result }) => result);
+
 export interface TrackExportsDeps {
     document: Document;
     window: Pick<Window, 'setTimeout'>;
