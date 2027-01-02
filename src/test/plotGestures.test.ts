@@ -33,6 +33,7 @@ const SHARED: Record<string, string> = {
  */
 const NOT_PLOTS: Record<string, { sites: readonly string[]; why: string }> = {
     'runtime/entry/distributionRow.ts': { sites: ['tray:pointerdown', 'tray:pointermove', 'tray:pointerup', 'tray:pointercancel', 'tray:wheel', 'button:mousedown'], why: 'the row of recordings under the distribution (#1536): a flick, a press on a picture and the wheel go along it; its pictures have no axis and no readout, and the distribution over it keeps its own gestures (figure.ts scrubs)' },
+    'runtime/common/sampleTour.ts': { sites: ['document:click'], why: 'the button for the frequency axis\'s scale pressed: the sample\'s line says what is next (#1586); no plot' },
     'runtime/playback/bandMissed.ts': { sites: ['note.querySelector(\'button\')?:click'], why: 'Band off, beside the words on a frequency the band leaves out (#1580): a button in the readout\'s row, no plot' },
     'runtime/common/pressedSettings.ts': { sites: ['document.querySelector(\'[data-entry-conds][data-action="frequency-scale"]\')?:click'], why: 'a press on the tiles\' button for the frequency axis\'s scale (a button, no plot)' },
     'runtime/common/globalKeyboardEvents.ts': { sites: ['view:pointerdown', 'view:pointerup'], why: 'a press or a release anywhere with Alt held only sends a key that does nothing, so VS Code does not take Alt for its menu bar (#1206); it takes no event from a plot' },

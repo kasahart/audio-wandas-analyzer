@@ -18,8 +18,8 @@ export interface SampleOpeningMessage {
     compare?: { basePath: string; comparedPath: string; operation: string };
     /** Groups by the beginning of the recordings' names: names, not paths. */
     groups?: { base: string; compared: string[]; operation: string };
-    /** The set opens on its pictures and leads from there (SampleTour): the base, the recordings a sound was added to, and the opening "Show the answer" asks for. */
-    tour?: { basePath: string; addedPaths: string[]; answer: SampleOpeningMessage };
+    /** The set opens on its pictures and leads from there (SampleTour): the base, the recordings a sound was added to, the one of them whose sound is low, and the opening "Show the answer" asks for. */
+    tour?: { basePath: string; addedPaths: string[]; lowPath?: string; answer: SampleOpeningMessage };
 }
 
 /** The message for `set`, its files' names turned into paths by `pathOf` (every set has one: its note at least). */
@@ -27,7 +27,7 @@ export function sampleOpeningMessage(set: SampleSet, pathOf: (file: string) => s
     const { tour } = set;
     return {
         ...openingMessage(set.id, set.firstTracks, set.opening, pathOf),
-        ...(tour ? { tour: { basePath: pathOf(tour.base), addedPaths: tour.added.map(pathOf), answer: openingMessage(set.id, tour.answer.tracks, tour.answer.opening, pathOf) } } : {}),
+        ...(tour ? { tour: { basePath: pathOf(tour.base), addedPaths: tour.added.map(pathOf), ...(tour.low ? { lowPath: pathOf(tour.low) } : {}), answer: openingMessage(set.id, tour.answer.tracks, tour.answer.opening, pathOf) } } : {}),
     };
 }
 
@@ -68,5 +68,5 @@ export function isSampleOpeningMessage(value: unknown): value is SampleOpeningMe
         && (groups === undefined || (typeof groups === 'object' && groups !== null && typeof groups.base === 'string'
             && Array.isArray(groups.compared) && groups.compared.every(name => typeof name === 'string') && typeof groups.operation === 'string'))
         && (tour === undefined || (typeof tour === 'object' && tour !== null && typeof tour.basePath === 'string'
-            && Array.isArray(tour.addedPaths) && tour.addedPaths.every(path => typeof path === 'string') && isSampleOpeningMessage(tour.answer)));
+            && Array.isArray(tour.addedPaths) && tour.addedPaths.every(path => typeof path === 'string') && (tour.lowPath === undefined || typeof tour.lowPath === 'string') && isSampleOpeningMessage(tour.answer)));
 }

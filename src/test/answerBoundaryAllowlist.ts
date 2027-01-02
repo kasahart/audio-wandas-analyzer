@@ -134,6 +134,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/webview/runtime/tiles/tilePanel.ts#shown': notAnswer('the tiles on screen: each one\'s element and Figure (a drawing, taken off when it scrolls away)'),
     'src/webview/runtime/tiles/tilePanel.ts#thumbsLost': notAnswer('the keys of the table rows\' pictures the figure service let go once (asked again once), not answers'),
     'src/webview/runtime/entry/entryRuntime.ts#thumbHosts': notAnswer('the elements the table\'s rows in view have for their small pictures, by row: elements, no answer'),
+    'src/webview/runtime/common/sampleTour.ts#found': notAnswer('which of the sample\'s recordings with an added sound were picked so far: paths alone'),
     'src/webview/runtime/common/sampleTour.ts#heard': notAnswer('which of the two recordings compared were heard since they are compared: paths alone'),
     'src/webview/runtime/common/sampleTour.ts#heardBand': notAnswer('the same, heard through a band'),
     'src/webview/runtime/common/sharedScale.ts#known': notAnswer('which recordings the folder\'s pictures take their one colour range from: the names (keys) of their extents, no value; let go with the pictures the tile panel keeps'),
