@@ -89,6 +89,9 @@ export interface UiStrings {
     browserRemoveFailed: string;
     browserFolderReadFailed: string;
     browserFileFailed: string;
+    /** Files asked for that are no tracks: how many were added, which were not, and why. */
+    leftOutSome: string;
+    leftOutNone: string;
     browserPythonStarting: string;
     browserPythonReady: string;
     browserPythonFailed: string;
@@ -1841,6 +1844,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserRemoveFailed: 'Could not remove the track: {error}',
         browserFolderReadFailed: 'Could not read the folder: {error}',
         browserFileFailed: '{file} could not be opened: {error}',
+        leftOutSome: '{added} added. Not added ({count}): {names}. {reasons}',
+        leftOutNone: 'Not added ({count}): {names}. {reasons}',
         browserPythonStarting: 'Python: starting…',
         browserPythonReady: 'Python: ready',
         browserPythonFailed: 'Python: failed to start',
@@ -3388,6 +3393,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserRemoveFailed: 'トラックを外せませんでした: {error}',
         browserFolderReadFailed: 'フォルダを読めませんでした: {error}',
         browserFileFailed: '{file} を開けませんでした: {error}',
+        leftOutSome: '{added}件を加えました。加えられなかった録音（{count}件）: {names}。{reasons}',
+        leftOutNone: '加えられなかった録音（{count}件）: {names}。{reasons}',
         browserPythonStarting: 'Python: 起動中…',
         browserPythonReady: 'Python: 準備完了',
         browserPythonFailed: 'Python: 起動に失敗',

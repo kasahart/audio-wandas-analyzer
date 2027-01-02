@@ -1,0 +1,58 @@
+import { expect, test, type Page } from '@playwright/test';
+import { fillTemplate, getStrings } from '../../shared/i18n/strings';
+import { BROWSER_LIMITS } from '../../shared/protocol/generated/browserLimits';
+import { openStaticPage, tinyWav } from './staticPage';
+import { showView } from './viewSwitch';
+
+const STR = getStrings('en'), LIMIT = BROWSER_LIMITS.maxSources;
+const RULE = 'Rule: × and a role are of recordings that are tracks; the ones left out are named in a line that stays until it is closed (docs/display-rules.md R1). Fix: leftOut in src/webview/runtime/web/staticSources.ts, notAdded in src/webview/runtime/entry/entryRuntime.ts';
+const note = (page: Page) => page.locator('#left-out-note');
+const rowOf = (page: Page, name: string) => page.locator(`.entry-row[data-key$="${name}"]`);
+/** The recordings the list marks as added (× or a role), and those with a track. */
+const marked = (page: Page): Promise<string[]> => page.locator('.entry-row').evaluateAll(rows => rows
+    .filter(row => row.querySelector('[data-action="entry-row-track"]')?.getAttribute('aria-checked') === 'true' || row.querySelector('[data-action="entry-row-slot"].is-on'))
+    .map(row => row.getAttribute('data-key')!.split('/').pop()!).sort());
+const drawn = (page: Page): Promise<string[]> => page.locator('.track-row').evaluateAll(rows => rows.map(row => row.textContent.match(/[\w-]+\.wav/u)?.[0] ?? '').sort());
+async function agrees(page: Page, message: string): Promise<void> {
+    await expect.poll(async () => (await marked(page)).join(), { message: `${message}. ${RULE}` }).toBe((await drawn(page)).join());
+    expect((await drawn(page)).length, message).toBe(LIMIT);
+}
+const notAdded = (added: number, names: string[]): string => fillTemplate(added ? STR.leftOutSome : STR.leftOutNone, {
+    added, count: names.length, names: names.join(', '), reasons: fillTemplate(STR.browserAggregateLimit, { count: LIMIT }),
+});
+
+test('twelve recordings added where eight can be: only the eight drawn are marked, the line says which four are not and stays; so it is with a role given, and with files opened at once (#1565)', async ({ page }) => {
+    await openStaticPage(page);
+    await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    await showView(page, 'table');
+    await expect(rowOf(page, 'fan-12.wav')).toBeVisible();
+    await page.locator('[data-action="entry-tracks-all"]').click();
+    await expect(note(page)).toContainText(notAdded(7, ['fan-09.wav', 'fan-10.wav', 'fan-11.wav', 'fan-12.wav']));
+    await agrees(page, '＋ in the head of the list');
+    // The line covers nothing and stays through another arrangement, until its ✕.
+    for (const view of ['tiles', 'table'] as const) { await showView(page, view); await expect(note(page), RULE).toBeVisible(); }
+    const line = (await note(page).boundingBox())!, screen = (await page.locator('#entry-screen').boundingBox())!;
+    expect(screen.y, 'Fix: --sample-note-height (src/webview/runtime/common/sampleNote.ts) is of both lines').toBeGreaterThanOrEqual(line.y + line.height - 1);
+    await note(page).locator('[data-action="left-out-close"]').click();
+    await expect(note(page)).toBeHidden();
+    // A role for a ninth: it is no track, so it has no role either.
+    await rowOf(page, 'fan-12.wav').locator('[data-action="entry-row-slot"][data-slot="1"]').click();
+    await expect(note(page)).toContainText(notAdded(0, ['fan-12.wav']));
+    await agrees(page, 'a role given to a ninth recording');
+    await expect(page.locator('#bottom-controls [data-action="role-chip"]').nth(1), RULE).toHaveClass(/is-empty/u);
+    // One taken off leaves room: what is added next is, and the line goes.
+    await rowOf(page, 'fan-02.wav').locator('[data-action="entry-row-track"]').click();
+    await rowOf(page, 'fan-12.wav').locator('[data-action="entry-row-track"]').click();
+    await expect(note(page)).toBeHidden();
+    await agrees(page, 'one taken off, another added');
+});
+
+test('ten files opened at once in the browser version: the eight that are tracks are marked, and the line names the other two (#1565)', async ({ page }) => {
+    await openStaticPage(page);
+    const names = Array.from({ length: LIMIT + 2 }, (_, index) => `s-${String(index + 1).padStart(2, '0')}.wav`);
+    await page.locator('input[type="file"]:not([webkitdirectory]):not([data-entry-csv-input])').first().setInputFiles(names.map(name => ({ name, mimeType: 'audio/wav', buffer: tinyWav() })));
+    await expect(note(page)).toContainText(notAdded(LIMIT, names.slice(LIMIT)));
+    await expect(page.getByRole('status').filter({ hasText: fillTemplate(STR.browserAggregateLimit, { count: LIMIT }) }), 'Rule: a failure is read out once: the status line does, the line under the top row is no live region. Fix: left-out-note in src/webview/runtime/common/selectionLayoutHtml.ts').toHaveCount(1);
+    await showView(page, 'table');
+    await agrees(page, 'files opened at once');
+});

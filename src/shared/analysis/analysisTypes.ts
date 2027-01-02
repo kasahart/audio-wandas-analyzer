@@ -120,3 +120,10 @@ export interface AnalysisUpdateMessage {
     results: AnalysisResultWithError[];
     selectedFilePaths?: string[];
 }
+
+/** The browser version, once files asked for were read: those that are no tracks (too many, or not read), and the line that says so; null where all were added. */
+export interface LeftOutMessage {
+    type: 'files-left-out';
+    filePaths: string[];
+    text: string | null;
+}

@@ -1,4 +1,5 @@
-import type { UiStrings } from '../../../shared/i18n/strings';
+import type { LeftOutMessage } from '../../../shared/analysis/analysisTypes';
+import { fillTemplate, type UiStrings } from '../../../shared/i18n/strings';
 import type { BrowserLimits } from '../../../shared/protocol/generated/backendProtocolSchema';
 import { userErrorText } from '../../../shared/protocol/backendProtocol';
 import { FINDINGS_NAME } from '../../../shared/findings/findings';
@@ -125,17 +126,33 @@ export function sessionFull(loaded: number, limits: BrowserLimits, strings: UiSt
     return loaded >= limits.maxSources ? strings.browserAggregateLimit.replace('{count}', String(limits.maxSources)) : undefined;
 }
 
+/** So many of the files left out are named. */
+const LEFT_OUT_NAMED = 12;
+
 /** Failures of one load batch; files that fail for the same reason (the session limit, for many at once) are told once, with their count. */
 export class LoadFailures {
     private readonly byMessage = new Map<string, { first: string; error: unknown; count: number }>();
+    private readonly left: Array<{ path: string; name: string }> = [];
 
-    add(fileName: string, error: unknown): void {
+    /** `path`: where the file is listed. */
+    add(fileName: string, error: unknown, path: string): void {
+        this.left.push({ path, name: fileName });
         const message = error instanceof Error ? error.message : String(error);
         const group = this.byMessage.get(message);
         if (group) group.count++; else this.byMessage.set(message, { first: fileName, error, count: 1 });
     }
 
     get none(): boolean { return !this.byMessage.size; }
+
+    /** What the page is told once the batch ends: the files that are no tracks, and the line on them, with how many of the `asked` ones were added. */
+    leftOut(strings: UiStrings, asked: number): LeftOutMessage {
+        const { left } = this, added = asked - left.length, names = left.slice(0, LEFT_OUT_NAMED).map(({ name }) => name).join(', ') + (left.length > LEFT_OUT_NAMED ? ` (+${left.length - LEFT_OUT_NAMED})` : '');
+        const reasons = [...this.byMessage.values()].map(({ error }) => userErrorText(error, strings)).join(' ');
+        return {
+            type: 'files-left-out', filePaths: left.map(({ path }) => path),
+            text: this.none ? null : fillTemplate(added > 0 ? strings.leftOutSome : strings.leftOutNone, { added, count: left.length, names, reasons }),
+        };
+    }
 
     /** What the status line says once the batch ends: the failures, else the last file and the track count. */
     announcement(strings: UiStrings, lastFileName: string, trackCount: number): string {

@@ -210,6 +210,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'help-close',
     'open-samples',
     'sample-note-close',
+    'left-out-close',
     'sample-answer',
     'findings-show',
     'finding-open',
@@ -572,6 +573,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         entryPoints: ['results-toolbar'],
         triggers: ['sample-note-close'],
         regressionLayers: ['ui-smoke'],
+    },
+    {
+        id: 'left-out-close',
+        label: 'In the browser version, files asked for that are no tracks (past the limit, or not read) are named in a line under the top row, with how many were added; its ✕ takes the line off',
+        entryPoints: ['results-toolbar'],
+        triggers: ['left-out-close'],
+        regressionLayers: ['node:test', 'ui-smoke'],
     },
     {
         id: 'sample-tour',
