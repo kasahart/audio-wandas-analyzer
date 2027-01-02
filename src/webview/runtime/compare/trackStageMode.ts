@@ -167,7 +167,7 @@ export interface TrackStageDeps {
     /** A recording heard from its picture, a track or not (tracks/pressedPlay.ts), and where its sound is. */
     heard?: LineHeard;
     /** Stops what sounds or waits to sound, wherever it was started; false: nothing did. `nearest`: what is heard for a median that is the base. */
-    stopSound?(): boolean; nearest?: Pick<NearestRecording, 'now' | 'press' | 'none'>;
+    stopSound?(): boolean; playAtHand?(): void; nearest?: Pick<NearestRecording, 'now' | 'press' | 'none'>;
     /**
      * The Δ headline pressed: the band becomes the one every ▶ plays through and the compared recording plays
      * through it (over the region when one is set), `fromStart` as `play`; pressed again while that plays, it stops.
@@ -665,12 +665,12 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
                 // A focused button (a legend ▶ among them) takes Space as its own press: the tracks' playback key leaves it alone.
                 return true;
             } else if (action === 'play') {
-                // Space stops what sounds or is on its way, a tile too, else plays the recording compared (the legend's ▶ plays any of them).
-                if (deps.stopSound?.()) { event.preventDefault(); return true; }
-                const path = playTarget();
-                if (!path || !deps.play) return false;
+                // Space stops what sounds or is on its way, a tile too, else plays what the bar names (held down, a number's recording).
+                const path = playTarget(), stopped = deps.stopSound?.();
+                if (!stopped && deps.playAtHand && state.held === null) deps.playAtHand();
+                else if (!stopped && path && deps.play) deps.play(path);
+                else if (!stopped) return false;
                 event.preventDefault();
-                deps.play(path);
             } else if (action === 'back') {
                 event.preventDefault();
                 // What is open over the plot closes first; the next Esc goes back.

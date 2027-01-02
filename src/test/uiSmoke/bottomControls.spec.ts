@@ -79,7 +79,7 @@ test('the bar is one line, 44 px high and the only one at the bottom of a wide p
             // (The bar lays itself out a frame after the window's new width.)
             await expect.poll(async () => (await laid(page)).oneLine, { message: `${RULE} One line at ${width} px (${arrangement}).` }).toBe(true);
             const seen = await laid(page);
-            expect(seen.row).toEqual(['play', 'at', 'modes', 'touch', 'roles', 'region', 'band'].filter(name => !seen.more.includes(name)));
+            expect(seen.row).toEqual(['play', 'at', 'time', 'modes', 'touch', 'roles', 'region', 'band'].filter(name => !seen.more.includes(name)));
             expect(seen.oneLine, `${RULE} One line at ${width} px (${arrangement}).`).toBe(true);
             expect(seen.height, 'the bar\'s height (D01)').toBe(width === 1400 ? 44 : 40);
             expect(seen.above, 'the bar stands right above the footer, or holds the footer\'s buttons at its end (D01)').toBe(width !== 1400);
@@ -91,8 +91,8 @@ test('the bar is one line, 44 px high and the only one at the bottom of a wide p
     await expect.poll(async () => (await laid(page)).more.length, { message: 'at 320 px some parts wait under Details' }).toBeGreaterThan(0);
     await expect.poll(async () => (await laid(page)).oneLine, { message: 'what stays is on one line inside the bar' }).toBe(true);
     const narrow = await laid(page);
-    expect(narrow.row.slice(0, 1).concat(narrow.row.filter(name => name === 'roles')), `${RULE} Play / Stop and the roles never leave the row.`).toEqual(['play', 'roles']);
-    expect([...narrow.row, ...narrow.more].sort(), 'no part is lost').toEqual(['at', 'band', 'modes', 'play', 'region', 'roles', 'touch']);
+    expect(narrow.row.slice(0, 2).concat(narrow.row.filter(name => name === 'roles')), `${RULE} Play / Stop, the name of what it plays and the roles never leave the row.`).toEqual(['play', 'at', 'roles']);
+    expect([...narrow.row, ...narrow.more].sort(), 'no part is lost').toEqual(['at', 'band', 'modes', 'play', 'region', 'roles', 'time', 'touch']);
     expect(narrow.oneLine, 'what stays is on one line inside the bar').toBe(true);
     expect(narrow.actions.sort(), 'every control is there, once').toEqual([...EVERY].sort());
     await expect(bar(page).locator('[data-bc-more] > summary'), 'Details says it holds parts of the row').toHaveClass(/is-holding/);
@@ -371,8 +371,8 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
 
     // The picked recording hidden (the list of excluded ones holds another): ▶ and an empty role do not act on it unseen.
     const unseen = `Rule: ▶ and an empty role act on the recording picked only while a row shows it. Fix: listedFocus in src/webview/runtime/entry/entryRuntime.ts`;
-    await rows.nth(3).hover();
-    await rows.nth(3).locator('[data-action="entry-row-exclude"]').click();
+    await rows.nth(1).hover();
+    await rows.nth(1).locator('[data-action="entry-row-exclude"]').click();
     const excluded = page.locator('[data-action="entry-view-excluded"]');
     await excluded.click();
     await expect(rows).toHaveCount(1);

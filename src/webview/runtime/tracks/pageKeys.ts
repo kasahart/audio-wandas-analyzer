@@ -9,7 +9,6 @@ import { attachGlobalKeyboardListeners, keepAltDragFromMenuBar } from '../common
 import type { LayoutSettings } from '../common/layoutSettings';
 import { arrowCursorStep, isTextEntryTag, type GlobalShortcutAction } from '../common/shortcuts';
 import { plotUnderPointer } from '../common/trackPointerEvents';
-import type { TrackId } from '../common/types';
 import type { PlaybackController } from '../playback/playbackController';
 import type { ListenedFrame } from './listenedFrame';
 
@@ -85,12 +84,9 @@ export function attachClosingKeys(router: Pick<KeyRouter, 'add'>, deps: ClosingK
 
 export interface TrackKeysDeps {
     document: Document;
-    playback: Pick<PlaybackController, 'toggle'>;
     act: (action: GlobalShortcutAction) => void;
-    /** The track that sounds, or whose sound is being made; the one a ▶ that names none plays; the one an element belongs to. */
-    sounding(): TrackId | null;
-    trackAtHand(): TrackId | undefined;
-    trackOf(element: Pick<Element, 'getAttribute'>): TrackId | null;
+    /** As Play in the bar: what sounds stops, else the recording heard last, or chosen since, plays. */
+    playAtHand(): void;
     /** The tracks' time span (s), and the part of it on screen (0..1). */
     spanSeconds(): number;
     zoom: { readonly start: number; readonly end: number };
@@ -106,16 +102,8 @@ export function attachTrackKeys(router: Pick<KeyRouter, 'add'>, deps: TrackKeysD
     const removeKeys = attachGlobalKeyboardListeners(router, deps.document, {
         helpOverlay: () => deps.document.getElementById('help-overlay'),
         runShortcut: deps.act,
-        togglePlayback(target, active) {
-            // What sounds stops, whichever row has the focus (a frame dragged on another row takes it), as Stop in the bar does.
-            // Else the focused canvas's recording, which is named on the row that holds it.
-            const trackId = deps.sounding() ?? (target === 'focused-track'
-                ? active && deps.trackOf(active.closest?.('[data-track-id]') ?? active)
-                : deps.trackAtHand());
-            if (trackId) {
-                deps.playback.toggle(trackId);
-            }
-        },
+        // (Whichever row has the focus: it was chosen as it took it.)
+        togglePlayback: () => { deps.playAtHand(); },
         stepCursor(direction, shiftKey, active) {
             if (!active) {
                 return;

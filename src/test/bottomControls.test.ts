@@ -141,7 +141,7 @@ test('every control of the bar carries a footer hint, and each part that may lea
     const p = page();
     for (const slot of [0, 1, 2, 3]) assert.ok(p.$(`[data-slot="${slot}"]`).dataset.hint, 'a role\'s chip says what a press does');
     const keep = Object.fromEntries([...p.controls.element.querySelectorAll<HTMLElement>('[data-bc]')].map(item => [item.dataset.bc, item.dataset.keep]));
-    assert.deepEqual(keep, { play: undefined, at: '30', modes: '20', touch: '10', roles: undefined, region: '50', band: '45' }, `Rule: Play / Stop and the roles never leave the row; the others go to Details the least needed first. ${FIX} bottomControlsHtml (data-keep)`);
+    assert.deepEqual(keep, { play: undefined, at: undefined, time: '30', modes: '20', touch: '10', roles: undefined, region: '50', band: '45' }, `Rule: Play / Stop and the roles never leave the row; the others go to Details the least needed first. ${FIX} bottomControlsHtml (data-keep)`);
 });
 
 test('Esc closes Details; Space and Enter on a focused control of the bar are that control\'s press, not the playback key of the screen behind', () => {

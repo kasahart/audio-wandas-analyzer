@@ -3,6 +3,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { createComparisonState } from '../webview/state/comparison';
+import { createAtHand } from '../webview/runtime/playback/atHand';
 import { createBottomBar } from '../webview/runtime/playback/bottomBar';
 import { createListenBand } from '../webview/runtime/playback/listenBand';
 import type { Nearest } from '../webview/runtime/common/nearest';
@@ -28,10 +29,11 @@ function mount(options: { stop?: string; touchPlays?: boolean; hidden?: string[]
         band, region: { off: () => !through, listenThrough: on => { through = on; calls.push(`region ${on ? 'on' : 'off'}`); } },
         tracks: { displayOrder: tracks.map(track => track.id), require: id => tracks.find(track => track.id === id)!, activeIds: () => tracks.map(track => track.id), globalSpan: () => ({ startSec: 0, spanSec: 10 }) },
         recordOf: filePath => tracks.find(track => track.result.filePath === filePath),
-        entry: { isListed: () => true, under: { shown: () => false }, roleNames: () => ['Base'], baseCondition: () => null, baseMedian: () => page.median, fileTitle: filePath => filePath.slice(1), playTarget: () => '/b.wav', playPicked: () => false, pickedLine: () => null, pickHidden: () => false, setTrackRole: (filePath, slot) => { calls.push(`role ${slot} ${filePath}`); } },
+        entry: { isListed: () => true, under: { shown: () => false }, roleNames: () => ['Base'], baseCondition: () => null, baseMedian: () => page.median, fileTitle: filePath => filePath.slice(1), playTarget: hand => hand ?? '/b.wav', playPicked: hand => { if (hand) calls.push(`picked plays ${hand}`); return !!hand; }, pickedLine: () => null, pickHidden: () => false, setTrackRole: (filePath, slot) => { calls.push(`role ${slot} ${filePath}`); } },
         compare: () => ({ hasRegion: () => false, playTarget: () => '/a.wav#ch1', play: (line, at) => { calls.push(`compare plays ${line ?? 'its own'}${at ? ` at ${at}` : ''}`); return true; } }),
         tiles: { playing: () => page.tile, stopSound: () => { calls.push('tile stopped'); page.tile = null; }, chains: () => true, setChain: () => undefined, playSlot: (slot, at) => { calls.push(`tile of role ${slot}${at === null ? '' : ` at ${at}`}`); }, heardChanged: () => { calls.push('tile goes on'); } },
         nearest: { now: () => page.near, none: () => undefined, press: (_place, compared, _group, _allowed, at) => { calls.push(`nearest for ${compared}${at === null ? '' : ` at ${at}`}`); } },
+        play: filePath => { calls.push(`plays ${filePath}`); }, inList: filePath => filePath !== '/gone.wav',
         playingPath: () => page.path, sounding: () => page.sounding, sharedTime: () => page.at, playInstead: (id, at) => { calls.push(`${String(id)} instead at ${at}`); }, eventHeard: () => null,
         chosen: () => page.chosen, choose: filePath => { calls.push(`chose ${filePath}`); }, showTrack: filePath => { calls.push(`shown ${filePath}`); },
         loop: () => page.loop, heardChanged: () => undefined, toggleFollow: () => { calls.push('follow'); },
@@ -55,7 +57,44 @@ test('▶ stops what sounds; else it plays what the arrangement on screen has at
     const tiles = mount({ stop: 'tiles', tilePlaying: '/a.wav' });
     tiles.bar.act({ kind: 'play' });
     tiles.bar.act({ kind: 'play' });
-    assert.deepEqual(tiles.calls, ['tile stopped', `said ${strings.playBarNothing}`]);
+    assert.deepEqual(tiles.calls, ['tile stopped', 'picked plays /a.wav']);
+    const none = mount({ stop: 'tiles' });
+    none.bar.act({ kind: 'play' });
+    assert.deepEqual(none.calls, [`said ${strings.playBarNothing}`]);
+});
+
+test('▶ plays the recording heard last, or the one chosen since, in every arrangement, and the bar names it before the press (#1564)', () => {
+    const rule = 'Rule: Stop then Play is the same recording, a choice since then is the one (docs/display-rules/R01.md). Fix: src/webview/runtime/playback/atHand.ts';
+    for (const stop of ['trend', 'distribution', 'table', 'tiles', 'tracks', 'compare']) {
+        const plays = stop === 'tracks' || stop === 'compare' ? 'plays' : 'picked plays', { bar, calls, page } = mount({ stop });
+        const press = (): unknown => { const named = bar.state().at; bar.act({ kind: 'play' }); return [named, calls.splice(0)]; };
+        // Heard from the list, where it is no track: stopped, it is the one.
+        page.tile = '/c.wav';
+        bar.state();
+        assert.deepEqual(press(), ['c.wav', ['tile stopped']]);
+        assert.deepEqual(press(), ['c.wav', [`${plays} /c.wav`]], `${stop}. ${rule}`);
+        bar.chose('/b.wav');
+        assert.deepEqual(press(), ['b.wav', [`${plays} /b.wav`]], `${stop}: chosen since. ${rule}`);
+        // Chosen while another sounds: that one is stopped, and the chosen one plays next.
+        page.tile = '/c.wav';
+        bar.state();
+        bar.chose('/a.wav');
+        assert.deepEqual(press(), ['c.wav', ['tile stopped']]);
+        assert.deepEqual(press(), ['a.wav', [`${plays} /a.wav`]], `${stop}. ${rule}`);
+    }
+    const { bar, calls } = mount();
+    bar.chose('/gone.wav');
+    bar.act({ kind: 'play' });
+    assert.deepEqual(calls, ['toggle a'], 'one that is neither listed nor a track is not asked for');
+});
+
+test('a track taken off is no longer what ▶ plays (#1564)', () => {
+    let track = true;
+    const hand = createAtHand({ sounding: () => null, isTrack: () => track, playable: () => true });
+    hand.chose('/a.wav');
+    assert.equal(hand.file(), '/a.wav');
+    track = false;
+    assert.equal(hand.file(), null, 'Fix: src/webview/runtime/playback/atHand.ts');
 });
 
 test('a role with a recording is gone to, and heard where a press plays; one without is given to the recording chosen', () => {

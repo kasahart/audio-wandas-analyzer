@@ -21,6 +21,8 @@ export function createChosenRecording(deps: {
     showCompared(filePath: string, line?: string): void;
     /** The table's row was picked by hand there: the trend's lists show its recording as picked. */
     pickedInTable(filePath: string): void;
+    /** A recording was chosen, another or the same again. */
+    chose(filePath: string): void;
     /** Another recording may be the chosen one: what names it is written again. */
     marked(): void;
 }): ChosenRecording {
@@ -35,6 +37,7 @@ export function createChosenRecording(deps: {
         deps.marked();
     }
     function choose(filePath: string, from: 'entry' | 'tracks' | 'compare' | 'bar', line?: string): void {
+        deps.chose(filePath);
         // (Another channel of the recording already chosen: its role's chip names the row.)
         if (filePath === file) {
             if (line) { deps.showCompared(filePath, line); deps.table.pickFile(filePath, line); }
