@@ -271,7 +271,8 @@ export function paintListened(
     }
     ctx.restore();
     paintPlacedFrame(ctx, W, box, ratio);
-    if (!words) return;
+    // (A plate would hide what is in a narrow band, as its edges would.)
+    if (!words || narrow) return;
     const plate = (PLOT_TEXT_PX + 4) * ratio, pad = 4 * ratio, edge = 2 * ratio;
     ctx.save();
     ctx.font = `${PLOT_TEXT_PX * ratio}px sans-serif`;

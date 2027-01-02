@@ -113,6 +113,13 @@ test('a narrow band is marked at its ends, clear of it: no line along it, and no
             if (name === 'fillRect') assert.deepEqual([to[1], to[3]], [0, 80 * ratio], `${fix} Only the time outside the loop is dimmed.`);
         }
     }
+    // The plates with what it spans have room from 36 px on, and stay out of a band until it has its outline (40 px).
+    for (const height of [36, 39, 40]) for (const without of [false, true]) {
+        const { ctx, calls } = recordingContext();
+        (ctx as unknown as { measureText(text: string): { width: number } }).measureText = text => ({ width: 6 * text.length });
+        paintListened(ctx, 400, 200, { left: 20, right: 380, top: 50, bottom: 50 + height }, 1, { time: '1.00–2.00 s', band: '1–2 kHz' }, without);
+        assert.equal(calls.filter(([name]) => name === 'fillText').length, height < 40 ? 0 : 2, `${fix} No words in a band of ${height} px.`);
+    }
 });
 
 test('analysisWindowWeight follows the named window and treats boxcar as flat', () => {
