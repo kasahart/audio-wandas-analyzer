@@ -79,6 +79,8 @@ export interface UiStrings {
     recordingLiveName: string;
     browserAboutRecording: string;
     browserPreparing: string;
+    /** A link asked for a sample set (`?sample=…`) that no set is named. */
+    browserSampleNotFound: string;
     browserInputTooLarge: string;
     browserCsvTooLarge: string;
     browserAggregateLimit: string;
@@ -1802,6 +1804,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserCsvTooLarge: 'Each CSV file must be {mib} MiB or smaller.',
         browserAggregateLimit: 'Browser session limit: up to {count} files. Remove a track first.',
         browserPreparing: 'Preparing local Python Worker / adding files…',
+        browserSampleNotFound: 'No sample is named “{name}”. Choose one of these samples.',
         browserReady: 'waveform ready. {count} tracks; add more files to compare. No automatic playback.',
         browserWorkerFailed: 'Audio Worker failed; select the files again.',
         browserRemoveFailed: 'Could not remove the track: {error}',
@@ -3313,6 +3316,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserCsvTooLarge: 'CSVは1ファイル{mib} MiB以下を選択してください。',
         browserAggregateLimit: 'ブラウザーで比べられるのは{count}件までです。先にトラックを外してください。',
         browserPreparing: 'ローカルPython Workerを準備・ファイルを追加しています…',
+        browserSampleNotFound: '「{name}」というサンプルはありません。次のサンプルから選んでください。',
         browserReady: '波形の準備完了。{count}トラック。ファイルを追加して比較できます。自動再生は行いません。',
         browserWorkerFailed: '音声Workerで障害が発生しました。ファイルを選択し直してください。',
         browserRemoveFailed: 'トラックを外せませんでした: {error}',

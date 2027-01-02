@@ -32,6 +32,7 @@ import { createStaticSummary } from './staticSummary';
 import { wavFileExport, writesToFiles } from './staticWavFile';
 import { createStaticFooter } from './staticFooter';
 import { SAMPLE_SETS, type SampleSet } from '../../../shared/samples/sampleSet';
+import { linkedSample } from '../../../shared/samples/sampleLink';
 import { sampleOpeningMessage } from '../../../shared/samples/sampleOpeningMessage';
 import { createBrowserCapture } from './browserCapture';
 import { clockText } from '../../../shared/utils/recordingFile';
@@ -660,6 +661,17 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             read: async key => (folderKeys.isFolderKey(key) ? folderKeys.read(key) : readSaved(key)),
             write: async (key, value) => (folderKeys.isFolderKey(key) ? folderKeys.write(key, value) : save(key, value)),
         },
+    };
+    // A link may name a sample set (#1490): once the page can show it, it opens as its button does, and no sound starts.
+    ports.panelReady = async () => {
+        const linked = linkedSample(window.location?.search ?? '');
+        if (!linked) return;
+        if ('set' in linked) { host.openSamples?.(linked.set); return; }
+        // Said where the samples to choose from are, and on the status line for screen readers.
+        const notFound = fillTemplate(strings.browserSampleNotFound, { name: linked.unknown });
+        const heading = document.getElementById('sample-sets-heading');
+        if (heading) { heading.textContent = notFound; heading.style.color = 'var(--text)'; }
+        announce(notFound, 'failed');
     };
     const controller = new ComparisonSessionController(ports);
     const host: WebviewHostApi = {

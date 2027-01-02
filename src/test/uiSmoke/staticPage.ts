@@ -71,13 +71,13 @@ function staticResponse(name: string, init: string): { contentType: string; body
     return { contentType: 'text/javascript', body: (name === 'staticHost.js' ? init : '') + readFileSync(file, 'utf8') };
 }
 
-/** Serves the Pages build (static host + modular runtime) with a fixture Worker in place of Pyodide. */
-export async function openStaticPage(page: Page, extraInit = '', detail: 'spectrogram' | 'none' = 'spectrogram'): Promise<void> {
+/** Serves the Pages build (static host + modular runtime) with a fixture Worker in place of Pyodide. `query`: of the address it is opened at. */
+export async function openStaticPage(page: Page, extraInit = '', detail: 'spectrogram' | 'none' = 'spectrogram', query = ''): Promise<void> {
     const init = staticWorkerInit(detail) + extraInit;
     await page.route('http://awa.test/**', async route => {
         await route.fulfill(staticResponse(new URL(route.request().url()).pathname.slice(1), init));
     });
-    await page.goto('http://awa.test/');
+    await page.goto(`http://awa.test/${query}`);
 }
 
 /**
