@@ -32,11 +32,12 @@ test('keyboard shortcut dialog traps focus on Tab and closes on Escape', async (
     await page.keyboard.press('?');
     await expect(page.locator('#help-close-btn')).toBeFocused();
 
-    await page.keyboard.press('Tab');
-    await expect(page.locator('#help-close-btn')).toBeFocused();
-
-    await page.keyboard.press('Shift+Tab');
-    await expect(page.locator('#help-close-btn')).toBeFocused();
+    // The link to the feedback form and Close, round and round, both ways.
+    const link = page.locator('[data-help-feedback]'), close = page.locator('#help-close-btn');
+    for (const key of ['Tab', 'Shift+Tab']) for (const next of [link, close]) {
+        await page.keyboard.press(key);
+        await expect(next, `Rule: ${key} stays within the dialog. Fix: src/webview/runtime/common/helpOverlay.ts`).toBeFocused();
+    }
 
     await page.keyboard.press('Escape');
     await expect(page.locator('#help-overlay')).toBeHidden();

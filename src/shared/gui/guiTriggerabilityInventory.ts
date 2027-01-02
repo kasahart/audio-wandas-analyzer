@@ -839,7 +839,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         label: 'Open the one help (the flow in three lines, the keys of each view with the one on show first, the symbols) from ? / F1 or the footer\'s "? Help" button, and dismiss it; its link opens a short public form on GitHub for a comment or a problem, with the version filled in',
         entryPoints: ['keyboard', 'dialog', 'status-bar'],
         triggers: ['help-open', 'help-close', '? / F1', 'Esc'],
-        regressionLayers: ['ui-smoke'],
+        regressionLayers: ['node:test', 'ui-smoke'],
     },
     {
         id: 'static-browser-source',
