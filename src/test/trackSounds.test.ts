@@ -28,7 +28,7 @@ function mount() {
         resultAt: index => results[index], loopRegion: () => null, cursorNorm: () => 0, moveCursor: () => undefined, centerOn: () => false,
         invalidateSpectrumRequests: () => undefined, scheduleRender: () => undefined, refreshSpectrum: () => undefined,
         requestAnimationFrame: callback => { page.frame = callback; return 1; }, cancelAnimationFrame: () => undefined,
-        band: () => ({ heard: () => null, sounding: () => undefined }), region: () => page.region,
+        band: () => ({ heard: () => null, heardOn: () => null, sounding: () => undefined }), region: () => page.region,
         tile: () => ({ playing: () => page.tile, soundingAt: () => page.tileAt, placeAt: () => page.tileAt, stopSound() { if (page.tile) calls.push('tile stops'); page.tile = null; } }),
         offsetOf: path => (path === '/b.wav' ? 10 : 0), say: text => { calls.push(text); }, failed: text => { calls.push(text); }, syncBar: () => undefined, fileChanged: () => { calls.push('file'); },
     });

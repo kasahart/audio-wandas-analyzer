@@ -20,12 +20,8 @@ export interface TrackRowsBoxDeps {
     trackStore: TrackStore;
     /** A recording's name as every screen writes it. */
     titleOf: (result: Pick<ComparisonTrackState, 'fileName' | 'filePath'>) => string;
-    roleChip: {
-        /** A recording's role chip; `index`: the track it is of, whose own colour it has without a role. */
-        html(filePath: string, index: number | null): string;
-        /** What its face shows: the slot's number ('' for none) and the words. */
-        shown(filePath: string): { slot: string; text: string };
-    };
+    /** A recording's number as its cells (trackRoles.ts); `index`: the track it is of, whose own colour it has without a number. */
+    roles: { html(filePath: string, index: number | null): string; stale(cells: HTMLElement): boolean };
     rolesChanged(): void;
     /** The button that takes a channel as the base of the transfer function. */
     pairReferenceButton(trackId: TrackId, channelIndex: number): string;
@@ -43,8 +39,8 @@ export interface TrackRowsBox {
     audioHtml(): string;
     /** Each header's name drawn again against the tracks shown now (a track taken off or hidden may have been what one differed from). */
     syncNames(): void;
-    /** The role chips follow the slots (set here, on the entry table or on the comparison's legend). */
-    syncRoleChips(): void;
+    /** The cells follow the slots (set here, on the entry table or on the comparison's legend). */
+    syncRoles(): void;
     /** Each track whose file changed after it was analysed shows its "analyse again" button; the others hide it. */
     syncSourceChanged(): void;
     /** A track that could not be analysed says why over its row. */
@@ -82,7 +78,7 @@ export function createTrackRowsBox(deps: TrackRowsBoxDeps): TrackRowsBox {
             durationSeconds: result.durationSeconds,
             declaredSeconds: result.declaredSeconds,
             channels,
-            roleChipHtml: deps.roleChip.html(result.filePath, trackIndex),
+            roleCellsHtml: deps.roles.html(result.filePath, trackIndex),
             playable: !!result.audioSource,
             lanesHtml: channels.map((_, channelIndex) => laneHtml(record, channelIndex)).join(''),
             referenceButtonHtml: channels.length === 1 ? deps.pairReferenceButton(trackId, 0) : undefined,
@@ -172,17 +168,14 @@ export function createTrackRowsBox(deps: TrackRowsBoxDeps): TrackRowsBox {
                 name.replaceWith(drawn);
             });
         },
-        syncRoleChips() {
+        syncRoles() {
             let roleChanged = false;
-            document.querySelectorAll<HTMLDetailsElement>('.track-header details.role-chip').forEach(chip => {
-                const filePath = chip.dataset.filePath ?? '';
-                const shown = deps.roleChip.shown(filePath);
-                const face = chip.querySelector<HTMLElement>('.role-chip-face');
-                if (chip.open || !face || (face.dataset.role === shown.slot && face.textContent === shown.text)) return;
-                if (face.dataset.role !== shown.slot) roleChanged = true;
-                // The chip's own track (a file opened twice is two tracks, each its own colour).
-                const trackId = chip.closest<HTMLElement>('.track-row')?.dataset.trackId as TrackId | undefined;
-                chip.outerHTML = deps.roleChip.html(filePath, trackId ? trackStore.protocolIndexForId(trackId) : null);
+            document.querySelectorAll<HTMLElement>('.track-header .track-roles').forEach(cells => {
+                if (!deps.roles.stale(cells)) return;
+                roleChanged = true;
+                // The cells' own track (a file opened twice is two tracks, each its own colour).
+                const trackId = cells.closest<HTMLElement>('.track-row')?.dataset.trackId as TrackId | undefined;
+                cells.outerHTML = deps.roles.html(cells.dataset.filePath ?? '', trackId ? trackStore.protocolIndexForId(trackId) : null);
             });
             if (roleChanged) deps.rolesChanged();
         },

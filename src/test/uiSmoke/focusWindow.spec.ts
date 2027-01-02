@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { backendError, openAlone, ready, withRecordings } from './distributionAlone';
+import { roleCell } from './entryHelpers';
 import { showView } from './viewSwitch';
 
 /**
@@ -137,7 +138,7 @@ test('a recording taken out of the comparison takes its kept window with it', as
     const row = (at: number) => page.locator(`[data-entry-rows] tr[data-file-path="${files[at]}"]`);
     await row(5).locator('.entry-name').click();
     await page.keyboard.press('0');
-    await row(1).locator('[data-action="entry-row-track"]').click();
+    await roleCell(row(1), 1).click();
     await added(page, files[0], files[1]);
     await expect(page.locator('.track-row')).toHaveCount(2);
     await showView(page, 'compare');

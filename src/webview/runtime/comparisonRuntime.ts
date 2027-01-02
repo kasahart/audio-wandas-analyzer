@@ -103,7 +103,8 @@ import { useLightLevelColors } from '../shell/levelColours';
 import { createTrackStageMode, type TrackStageMode } from './compare/trackStageMode';
 import { LARGE_BASE, LARGE_BASE_S, withinUnasked } from './common/unaskedLimit';
 import { slotOfLine } from './common/entrySlots';
-import { attachRoleChips, roleChipHtml, roleChipText, type RoleChipRole } from './entry/roleChip';
+import { attachRoleChips, roleChipHtml } from './entry/roleChip';
+import { createTrackRoles } from './tracks/trackRoles';
 import { createFigureAnswers } from '../answers/figureRequests';
 import { watchLongComputations } from '../answers/longComputations';
 import { createPageRecording } from './recording/pageRecording';
@@ -255,7 +256,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const trackStore = new TrackStore(state.results, () => ({ offsetSeconds: 0, hidden: false }));
     const tracks = createTrackLookup(trackStore, () => { scheduleRender(); testBridge.publishAfterFrame(); });
     /** The folder's table says a file's name and role, once it is made (the first tracks are drawn before it, and named again after: rowsBox.syncNames). */
-    let entryTitle: (path: string) => string = () => '', trackRole: (filePath: string) => RoleChipRole | undefined = () => undefined;
+    let entryTitle: (path: string) => string = () => '', trackRole: (filePath: string) => { slot: number; ch: number | null } | undefined = () => undefined;
     const looks = createTrackLooks({ recordAt: tracks.recordAt, entryTitle: path => entryTitle(path), role: path => stageMode?.role(path) });
     const cursorPlace = createCursorPlace({
         document, store: trackStore, view: () => viewState,
@@ -560,12 +561,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function currentSettingsSignature() {
         return spectrogramSettings.dataSignature;
     }
+    const trackRoles = createTrackRoles({ document, strings: STR, comparison, role: filePath => trackRole(filePath), nameOf: filePath => entryTitle(filePath), loose: () => entryScreen.looseTracks(), rowOf: filePath => document.querySelector(`.track-row[data-track-id="${tracks.ofFile(filePath)?.id}"]`) });
     const rowsBox = createTrackRowsBox({
         document, strings: STR, trackStore, titleOf: looks.title,
-        roleChip: {
-            html: (filePath, index) => roleChipHtml(filePath, trackRole(filePath), index !== null ? looks.own(index) : ownColor(0), STR),
-            shown(filePath) { const role = trackRole(filePath); return { slot: String(role?.slot ?? ''), text: roleChipText(role) }; },
-        },
+        roles: { html: (filePath, index) => trackRoles.html(filePath, index !== null ? looks.own(index) : ownColor(0)), stale: cells => trackRoles.stale(cells) },
         // The cursor spectra are drawn in each track's role colour: repaint them (without asking for slices) when a role changes.
         rolesChanged() { if (!compareView.spectraHeld()) cursorAnswers.repaint(); },
         pairReferenceButton: (trackId, channelIndex) => referenceButtonHtml(trackId, channelIndex, STR),
@@ -701,7 +700,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         steps,
         strings: STR,
         dock: document.getElementById('entry-dock'),
-        foldList: folded => sources.fold(folded),
+        foldList: folded => sources.fold(folded), inTracks: () => arrangements.now() === 'tracks', revealTrack: filePath => trackRoles.reveal(filePath),
         maximizedChanged(maximized) {
             // Beside the figures the folder is the list of names, whichever of its arrangements was left; back over the window it is that one again.
             if (maximized) { if (tilesLeft) tilePanel?.setOpen(true); tilesLeft = false; }
@@ -894,10 +893,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             // its own). A line's role is its row's slot (#1027); a file's path, its file's.
             const slot = slotOfLine(comparison.slots(), line), role = slot !== undefined ? { slot } : trackRole(line);
             // The chip names the line (its row key), so its menu moves that row and not its file's first.
-            return roleChipHtml(line, role && { slot: role.slot, ch: null }, '', STR, true);
+            return roleChipHtml(line, role, STR);
         },
         cost: lines => entryScreen.cost([...new Set(lines.map(fileOfKey))]),
-        showCompared: () => entryScreen.showCompared(),
+        showCompared: () => entryScreen.showCompared(), listed: () => entryScreen.isListed(),
         setRole: (path, slot) => entryScreen.setTrackRole(path, slot),
         baseChoices: () => entryScreen.atFigure.baseChoices(),
         chooseBase: value => entryScreen.atFigure.chooseBase(value),
@@ -1016,7 +1015,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         renderStackedTracks();
         // Back from the comparison: the spectra are drawn from what is held, and the cursor's slices asked for if missing.
         if (compareView.takeSpectra()) { refreshSpectrumViews(); cursorAnswers.schedule('interactive'); }
-        rowsBox.syncRoleChips();
+        rowsBox.syncRoles(); trackRoles.drawn();
         rowsBox.syncSourceChanged();
         updateVisibility();
         rowsBox.syncOffsets();
@@ -1073,10 +1072,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         attachToolbarActions(document.getElementById('toolbar'), toolbarHandlers);
         conditionBar.attach();
         holdForPage(() => conditionBar.dispose());
-        attachToolbarActions(document.getElementById('spectrum-zoom-toolbar'), toolbarHandlers);
-        attachToolbarActions(document.getElementById('spectrum-section-header'), toolbarHandlers);
-        attachToolbarActions(document.getElementById('spectrum-overlay-header'), toolbarHandlers);
-        attachToolbarActions(document.getElementById('sample-note'), toolbarHandlers);
+        for (const id of ['ruler-spacer', 'spectrum-zoom-toolbar', 'spectrum-section-header', 'spectrum-overlay-header', 'sample-note']) attachToolbarActions(document.getElementById(id), toolbarHandlers);
         document.getElementById('spectrum-section-header')?.addEventListener('click', function (e) {
             const target = eventTarget(e);
             if (layout.spectrumCollapsed && !(target && typeof target.closest === 'function' && target.closest('[data-action]'))) {
@@ -1154,8 +1150,8 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         watchTheme(document, isLightTheme, light => {
             useLightRoleColors(light);
             useLightLevelColors(light);
-            document.querySelectorAll('.track-header .role-chip-face').forEach(function (face) { face.removeAttribute('data-role'); });
-            rowsBox.syncRoleChips();
+            document.querySelectorAll('.track-header .track-roles').forEach(function (cells) { cells.removeAttribute('data-role'); });
+            rowsBox.syncRoles();
             trendPanel?.themeChanged();
             arrange.travel?.forget();
             arrange.ahead?.forget();
@@ -1189,7 +1185,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'open-file': () => messaging.post({ type: 'select-target', targetKind: 'file' }),
             'open-folder': () => messaging.post({ type: 'select-target', targetKind: 'directory' }),
             'select-python-environment': () => messaging.post({ type: 'select-python-environment' }),
-            'content-waveform': compareView.showTracks,
+            'content-waveform': compareView.showTracks, 'tracks-drop-loose': () => entryScreen.dropLoose(),
             'content-stage': compareView.openFromTracks,
             'zoom-in': rowsWindow.zoomIn,
             'zoom-out': rowsWindow.zoomOut,

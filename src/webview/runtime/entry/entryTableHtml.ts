@@ -13,7 +13,7 @@ import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hoverHintAttr, titledHintAttr as hintAttr } from '../common/hintFooter';
 import { hasNumber, roleName } from '../../../shared/gui/roleNames';
 import { setOf } from '../../../shared/dataset/conditions';
-import { slotsOfFile } from '../common/entrySlots';
+import { roleCellsHtml } from '../common/roleCells';
 import { cutBadgeHtml } from '../common/cutBadge';
 import { withMinus } from '../../../shared/utils/numberText';
 import { summarizeAudioCandidates } from '../../../shared/dataset/asdData';
@@ -26,7 +26,7 @@ import { groupOf, infoNumber, middleEllipsis, rowTitle, valueOf, type ColumnId, 
 export type EntryStrings = UiStrings;
 
 /** The side panel's widths to press, for who does not drag its edge (docs/design-spec.md, D02 and D16). */
-export const LIST_WIDTHS = [{ px: 240, word: 'entryListNarrow' }, { px: 288, word: 'entryListUsual' }, { px: 400, word: 'entryListWide' }] as const;
+export const LIST_WIDTHS = [{ px: 240, word: 'entryListNarrow' }, { px: 336, word: 'entryListUsual' }, { px: 400, word: 'entryListWide' }] as const;
 
 /** A column of the table, as its header names it. */
 export interface DatasetColumn { id: ColumnId; label: string; numeric: boolean; title?: string }
@@ -378,18 +378,16 @@ export function nameHtml(name: string, title: string, listed: ListedNames = NO_N
 
 /**
  * What a recording's name is led by, in this order wherever a recording is named: (＋ or ×, the table's first column,) its
- * role once it is compared, and ▶. Always in sight: which recordings are drawn, which are compared and what plays is read down the rows.
+ * number's cells (roleCells.ts), and ▶. Always in sight: which recordings are drawn, which are compared and what plays is read down the rows.
  * `at`: whether Tab stops on them (the picked recording's alone, so a long list is one stop and not three a row).
  */
-export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' | 'playing' | 'slots' | 'current' | 'colour'>, at: boolean, strings: EntryStrings): string {
+export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' | 'playing' | 'slots' | 'colour'>, at: boolean, strings: EntryStrings): string {
     if (view.mode === 'excluded') return '';
     const key = escapeHtml(row.key);
     const playing = view.playing === row.filePath;
     const slot = view.slots.indexOf(row.key);
-    // (One without a number has its line's colour alone.)
-    const colour = slot >= 0 && !hasNumber(slot) ? view.colour?.(row.filePath) : undefined, tab = at ? '' : ' tabindex="-1"';
-    const badge = `<span class="entry-badge entry-slot-${hasNumber(slot) ? slot : 'more'}"${colour ? ` style="background:${escapeHtml(colour)}"` : ''}>${hasNumber(slot) ? slot : ''}</span>`;
-    const role = slot < 0 ? '<span class="entry-role-room"></span>' : `<button type="button" class="entry-rbtn entry-rbtn-slot is-on slot-${slot}${row.key === view.current ? ' is-compared' : ''}" data-action="entry-row-slotmenu" data-key="${key}"${tab} aria-haspopup="menu" aria-label="${escapeHtml(`${roleName(slot, strings)} · ${strings.dsRowSlot}`)}"${hintAttr(strings.dsRowSlot)}>${badge}</button>`;
+    const tab = at ? '' : ' tabindex="-1"';
+    const role = roleCellsHtml({ key: row.key, name: rowTitle(row), slot, of: 'row', colour: slot >= 0 && !hasNumber(slot) ? view.colour?.(row.filePath) : undefined, tab: at }, strings);
     // (A condition has in ▶'s place what lists its recordings: they are heard one at a time.)
     if (row.condition) {
         const { open } = row.condition, hint = open ? strings.hintConditionClose : strings.hintConditionOpen;
@@ -399,23 +397,22 @@ export function leadHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' |
     return `<span class="entry-lead">${role}<button type="button" class="entry-rbtn entry-rbtn-play${playing ? ' is-on' : ''}" data-action="entry-row-play" data-key="${key}"${tab} aria-pressed="${playing}" aria-label="${escapeHtml(`${playHint}: ${rowTitle(row)}`)}"${hintAttr(playHint)}>${playing ? '■' : '▶'}</button></span>`;
 }
 
-/**
- * Whether a row is among what is compared (its ＋ is then ×): it holds a slot, or its file is a track with none of its
- * rows in one (drawn beside the compared ones, in its own colour).
- */
-export const rowTaken = (row: DatasetRow, slots: readonly (LineKey | null)[], onTrack: boolean): boolean => slots.includes(row.key) || (onTrack && !slotsOfFile(slots, row.filePath).length);
+/** Whether a row's ＋ is ×: its recording is a track, or it is compared. */
+export const rowTaken = (row: DatasetRow, slots: readonly (LineKey | null)[], onTrack: boolean): boolean => onTrack || slots.includes(row.key);
 
 /** The ＋ or × of a recording outside the table (a tile): the table's own is its row's first cell. */
 export function markHtml(row: DatasetRow, shown: boolean, strings: EntryStrings): string {
     return `<button type="button" class="entry-rbtn entry-rbtn-mark${shown ? ' is-on' : ''}" data-action="entry-row-track" data-key="${escapeHtml(row.key)}" role="checkbox" aria-checked="${shown}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${row.name}`)}"${hintAttr(strings.dsTrackMark)}>${shown ? '×' : '＋'}</button>`;
 }
 
-/** A row's tools right after its name: ✎, 外す; a memo that is there always shows. */
+/** A row's tools right after its name: ⋯, ✎, 外す; a memo that is there always shows. */
 export function toolsHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' | 'memo'>, strings: EntryStrings): string {
     const key = escapeHtml(row.key);
     if (view.mode === 'excluded') return `<button type="button" class="entry-rbtn" data-action="entry-row-restore" data-key="${key}"${hintAttr(strings.dsRowRestore)}>${escapeHtml(strings.dsRowRestore)}</button>`;
     const memo = view.memo.get(row.key);
-    return `<button type="button" class="entry-rbtn${memo ? ' is-on' : ' is-hover'}" data-action="entry-row-memo" data-key="${key}" aria-label="${escapeHtml(strings.dsRowMemo)}"${hintAttr(memo ?? strings.dsRowMemo)}>✎</button>`
+    // (The menu of what has no button of its own here: the two beside it where there is no room, a file's two channels.)
+    return `<button type="button" class="entry-rbtn is-hover entry-rbtn-menu${(row.channels ?? 1) > 1 ? ' has-pair' : ''}" data-action="entry-row-slotmenu" data-key="${key}" aria-haspopup="menu" aria-label="${escapeHtml(strings.dsRowSlot)}"${hintAttr(strings.dsRowSlot)}>⋯</button>`
+        + `<button type="button" class="entry-rbtn${memo ? ' is-on' : ' is-hover'}" data-action="entry-row-memo" data-key="${key}" aria-label="${escapeHtml(strings.dsRowMemo)}"${hintAttr(memo ?? strings.dsRowMemo)}>✎</button>`
         + `<button type="button" class="entry-rbtn is-hover entry-rbtn-exclude" data-action="entry-row-exclude" data-key="${key}" aria-label="${escapeHtml(strings.dsRowExclude)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeShort)}</button>`;
 }
 
@@ -423,7 +420,7 @@ export function toolsHtml(row: DatasetRow, view: Pick<DatasetScreenView, 'mode' 
 function conditionRowHtml(row: DatasetRow, view: DatasetScreenView, strings: EntryStrings): string {
     const { count = 0, span = null } = row.condition ?? {}, key = escapeHtml(row.key), tools = setOf(row.key) === null ? '' : `<span class="entry-rowtools"><button type="button" class="entry-rbtn is-hover" data-action="entry-set-dissolve" data-key="${key}"${hintAttr(strings.hintSetDissolve)}>${escapeHtml(strings.dsSetDissolve)}</button></span>`, slot = view.slots.indexOf(row.key), focused = row.key === view.focused, current = row.key === view.current, name = rowTitle(row);
     const taken = slot > 0, several = strings.conditionCount.replace('{n}', uiNumber(count, strings.uiLocale));
-    const mark = slot === 0 ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${key}" role="checkbox" tabindex="${focused ? 0 : -1}" aria-checked="${taken}" aria-label="${escapeHtml(`${strings.dsTrackMark}: ${name}`)}">${taken ? '×' : '＋'}</td>`;
+    const mark = slot === 0 ? '<td class="entry-mark"></td>' : `<td class="entry-mark" data-action="entry-row-track" data-key="${key}" role="checkbox" tabindex="${focused ? 0 : -1}" aria-checked="${taken}" aria-label="${escapeHtml(`${strings.dsConditionMark}: ${name}`)}">${taken ? '×' : '＋'}</td>`;
     const value = !view.columns.value ? '' : `<td class="entry-num entry-col-value"><bdi dir="ltr">${!span || span.low === span.high ? formatValue(span?.low ?? null) : `${formatValue(span.low)}–${formatValue(span.high)}`}</bdi></td>`;
     return `<tr class="entry-row is-condition${focused ? ' is-focused' : ''}${taken ? ' is-shown' : ''}${current ? ' is-compared' : ''}" data-key="${key}" aria-selected="${focused}"${current ? ' aria-current="true"' : ''}>${mark}${view.pictures ? '<td class="entry-thumb-cell"></td>' : ''}`
         + `<td class="entry-name" aria-label="${escapeHtml(`${name} · ${several}`)}"><span class="entry-ncell">${leadHtml(row, view, focused, strings)}${nameHtml(name, name)}<span class="entry-condition-n">${escapeHtml(several)}</span>${tools}</span></td>`
@@ -511,19 +508,14 @@ export function checkListHtml(values: ReadonlyArray<[string, number]>, checked: 
 }
 
 /**
- * A row's menu: its slot, its memo and taking it out (beside the tracks a row has no buttons of its own for those two: the
+ * A row's "⋯" menu: its memo and taking it out (beside the tracks a row has no buttons of its own for those two: the
  * name keeps the room). A row of a file of several channels (`channels`) also puts its ch1 and ch2 side by side (#1027).
  */
-export function slotMenuHtml(key: string, slots: readonly (string | null)[], strings: EntryStrings, channels = 1, condition = false, set = false): string {
-    const at = slots.indexOf(key);
+export function slotMenuHtml(key: string, strings: EntryStrings, channels = 1): string {
     return `<div class="entry-slotmenu" role="menu" aria-label="${escapeHtml(strings.dsRowSlot)}" data-entry-slotmenu>`
-        + [0, 1, 2, 3].map(slot => `<button type="button" role="menuitemradio" aria-checked="${at === slot}" class="entry-mi" data-action="entry-row-slot" data-slot="${slot}" data-key="${escapeHtml(key)}"><span class="entry-badge entry-slot-${slot}">${slot}</span> ${escapeHtml(roleName(slot, strings))}<kbd>${slot}</kbd></button>`).join('')
-        + (at >= 0 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot" data-slot="-1" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotOut)}</button>` : '')
         + (channels > 1 ? `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-slot-pair" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsSlotPair)}</button>` : '')
-        // (A condition is no recording: it has no memo, and is not left out.)
-        + (condition ? '' : `<button type="button" role="menuitem" class="entry-mi entry-mi-apart" data-action="entry-row-memo" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsRowMemo)}</button>`
-        + `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-exclude" data-key="${escapeHtml(key)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeMenu)}</button>`)
-        + (set ? `<button type="button" role="menuitem" class="entry-mi entry-mi-apart" data-action="entry-set-dissolve" data-key="${escapeHtml(key)}"${hintAttr(strings.hintSetDissolve)}>${escapeHtml(strings.dsSetDissolve)}</button>` : '')
+        + `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-memo" data-key="${escapeHtml(key)}">${escapeHtml(strings.dsRowMemo)}</button>`
+        + `<button type="button" role="menuitem" class="entry-mi" data-action="entry-row-exclude" data-key="${escapeHtml(key)}"${hintAttr(strings.dsRowExclude)}>${escapeHtml(strings.dsRowExcludeMenu)}</button>`
         + '</div>';
 }
 

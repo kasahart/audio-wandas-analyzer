@@ -121,7 +121,7 @@ test('maximizing the spectrum gives its plot the tracks\' room and Esc restores 
 
     await maximize.click();
     await expect(maximize).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(async () => (await canvas.boundingBox())!.height).toBeGreaterThan(400);
+    await expect.poll(async () => (await canvas.boundingBox())!.height).toBeGreaterThan(380);
     const tracksBox = (await tracks.boundingBox())!;
     expect(tracksBox.height).toBeGreaterThan(40);
     expect(tracksBox.height).toBeLessThanOrEqual(900 * 0.3 + 1);

@@ -16,9 +16,9 @@ function mount(files: ReadonlyArray<Partial<ComparisonTrackState> & { filePath: 
     const store = new TrackStore(results, () => ({ offsetSeconds: 0, hidden: false }));
     const box = createTrackRowsBox({
         document, strings, trackStore: store, titleOf: result => result.fileName ?? '',
-        roleChip: {
-            html: (path, index) => `<details class="role-chip" data-file-path="${path}" data-of="${index}"><summary class="role-chip-face" data-role="${roles.get(path) ?? ''}">${roles.get(path) ?? '—'}</summary></details>`,
-            shown: path => ({ slot: roles.get(path) ?? '', text: roles.get(path) ?? '—' }),
+        roles: {
+            html: (path, index) => `<span class="track-roles" data-file-path="${path}" data-of="${index}" data-role="${roles.get(path) ?? ''}"></span>`,
+            stale: cells => cells.dataset.role !== (roles.get(cells.dataset.filePath ?? '') ?? ''),
         },
         rolesChanged: () => { calls.push('roles'); }, pairReferenceButton: () => '', audioHtml: (id, index, source) => `${index}:${source};`,
         emptyText: () => 'nothing here', choosePython: () => { calls.push('python'); },
@@ -47,13 +47,13 @@ test('a header\'s name is drawn again only when the names it is told apart from 
     assert.notEqual(all('.track-name')[0], drawn[0]);
 });
 
-test('a role chip follows its slot, and the spectra are told only when a role changed', () => {
+test('the cells of a track\'s number follow its slot, and the spectra are told only when a role changed', () => {
     const { box, roles, calls, all } = mount([{ filePath: '/a.wav' }]);
-    box.syncRoleChips();
+    box.syncRoles();
     assert.deepEqual(calls, []);
     roles.set('/a.wav', '1');
-    box.syncRoleChips();
-    assert.deepEqual([all('.role-chip-face')[0].textContent, all<HTMLElement>('.role-chip')[0].dataset.of, calls], ['1', '0', ['roles']]);
+    box.syncRoles();
+    assert.deepEqual([all<HTMLElement>('.track-roles')[0].dataset.role, all<HTMLElement>('.track-roles')[0].dataset.of, calls], ['1', '0', ['roles']]);
 });
 
 test('a track that could not be analysed says why over its row, once, until it is analysed', () => {

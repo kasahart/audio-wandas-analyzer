@@ -74,6 +74,9 @@ export interface OpenEntryOptions {
     keptCsv?: { name: string; text: string };
 }
 
+/** The cell of a recording's row, tile or track that gives it a number: 0 is the base, 1 to 3 the compared ones, 4 "other". */
+export const roleCell = (of: Locator, slot: number): Locator => of.locator(`.role-cell[data-slot="${slot}"]`);
+
 /** A calibration of a file's channel (from 0), as the host tells it. */
 export const calibratedAt = (channelIndex: number, factor = 1): AppliedCalibration => ({ channelIndex, source: 'manual', factor, unit: 'Pa', referenceValue: 2e-5 });
 

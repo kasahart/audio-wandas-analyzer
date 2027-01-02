@@ -115,6 +115,8 @@ export function createSourcesPanel(deps: SourcesPanelDeps) {
         list?.addEventListener('pointerdown', () => { if (folding !== undefined) foldSoon(); });
         // (Another thing done in the list, as ＋ on a second row, keeps it open. Heard first: a row pressed asks for the fold again.)
         list?.addEventListener('click', event => {
+            // (Used by hand, it is not folded over what comes of it: more can be chosen one after the other.)
+            offered = false;
             if (event.detail > 1) return;
             clearTimeout(folding);
             folding = undefined;

@@ -14,7 +14,7 @@ export interface ComparisonViewDeps {
     comparison: Pick<ComparisonState, 'slots' | 'baseGroup' | 'baseOwn' | 'quietly'>;
     layout: Pick<LayoutSettings, 'spectrumCollapsed' | 'setSpectrumCollapsed' | 'invalidateCanvasSizes'>;
     /** The folder's table: the row picked, the roles, and the table itself again. */
-    entry(): { pickedLine(): string | null | undefined; grouped(): boolean; baseCondition(): string | null; members(condition: string): ReadonlyArray<{ key: string }>; setTrackRole(filePath: string, slot: number | null): void; show(): void };
+    entry(): { pickedLine(): string | null | undefined; isListed(): boolean; grouped(): boolean; baseCondition(): string | null; members(condition: string): ReadonlyArray<{ key: string }>; setTrackRole(filePath: string, slot: number | null): void; show(): void };
     /** The recording chosen on the page. */
     chosen(): string | null;
     /** The files of the rows shown, each once, in their order. */
@@ -70,10 +70,11 @@ export function createComparisonView(deps: ComparisonViewDeps) {
      * The roles the comparison opens on while nothing is compared, as it would draw every line grey: compare 1 is the
      * first recording shown that is not of the base. A base chosen stays: a recording, a condition or a group, or the
      * median that grouped rows have by themselves; with none, the first recording shown is the base. The legend changes them.
+     * Beside a folder's list no number is given by itself (D11): the comparison asks for a recording's 1 to be pressed there.
      */
     function firstRoles(): Array<[file: string, slot: number]> {
         const files = deps.shownFiles(), entry = deps.entry(), [own, ...compared] = comparison.slots();
-        if (compared.some(Boolean)) return [];
+        if (compared.some(Boolean) || entry.isListed()) return [];
         if (!own && comparison.baseGroup() === null && !comparison.baseOwn() && !entry.grouped()) return files.length >= 2 ? [[files[0], 0], [files[1], 1]] : [];
         const condition = own ? null : entry.baseCondition(), base = own ? [own] : condition === null ? [] : entry.members(condition).map(member => member.key);
         const baseFiles = new Set(base.map(fileOfKey));

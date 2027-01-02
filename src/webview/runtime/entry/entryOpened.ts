@@ -13,7 +13,7 @@ export interface EntryOpenedDeps {
     saveSlots(this: void, slots: Slots): void;
     /** The table's choices as a folder opens on them, grouped by `group`: by hand, so that its groups are listed closed. */
     listAnew(this: void, group?: GroupId): void;
-    setSlots(this: void, slots: Slots, follow?: boolean): void;
+    setSlots(this: void, slots: Slots): void;
     rowKey(this: void, filePath: string, channel?: number | null): LineKey | null;
     /** The comparison on the chain's first step of `operation`. */
     openOn(this: void, operation: string): void;
@@ -41,14 +41,14 @@ export function createEntryOpened({ comparison, slotsFrom, saveSlots, listAnew, 
         },
         openPictures(basePath) { listAnew(); setSlots([rowKey(basePath), null, null, null]); },
         compareOn(basePath, comparedPath, operation, channel) {
-            setSlots([rowKey(basePath, channel), rowKey(comparedPath, channel), null, null], false);
+            setSlots([rowKey(basePath, channel), rowKey(comparedPath, channel), null, null]);
             openOn(operation);
         },
         compareGroups(base, compared, operation) {
             listAnew('prefix');
             comparison.setGroupBase(false);
             comparison.setBaseGroup(base);
-            setSlots(emptySlots().map((none, slot) => (slot && slot <= compared.length ? conditionKey('prefix', compared[slot - 1]) : none)), false);
+            setSlots(emptySlots().map((none, slot) => (slot && slot <= compared.length ? conditionKey('prefix', compared[slot - 1]) : none)));
             openOn(operation);
         },
     };

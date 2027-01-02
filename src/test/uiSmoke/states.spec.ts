@@ -83,7 +83,7 @@ test('conditions that leave no recording say so with the button that takes them 
 test('the list\'s width is chosen in its "…" menu: narrow, usual or wide (D16)', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await openEntry(page, FILES, { docked: true });
-    for (const width of [400, 240, 288]) {
+    for (const width of [400, 240, 336]) {
         await page.locator('#entry-more > summary').click();
         await page.locator(`[data-action="entry-list-width"][data-width="${width}"]`).click();
         await expect.poll(async () => Math.round((await page.locator('#selection-sidebar').boundingBox())!.width)).toBe(width);

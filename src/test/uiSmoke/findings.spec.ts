@@ -6,7 +6,7 @@ import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { withNote, type FindingNote } from '../../shared/findings/findings';
 import { expect, test, type Page } from './canvasAudit';
 import { buildUiSmokeEntryHtml } from './buildHtml';
-import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
+import { backendRequired, openEntry, roleCell, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 import { openStaticPage, tinyWav } from './staticPage';
 import { ADD_MENU, pressInMenu, setCondition, showView } from './viewSwitch';
@@ -172,7 +172,7 @@ test('a finding whose steps pick the second channel is compared on that channel'
         await analysed(page, files.slice(0, 2), 2);
         await expect(strip(page).locator('.finding-value')).toHaveText(/^Finding says −12\.0 dB · This screen −(?:11\.9|12\.0|12\.1) dB ✓ Same$/, { timeout: 60_000 });
         // A finding written here is of the recording compared now, on its channel (#1531).
-        const zed = page.locator('[data-entry-rows] [data-action="entry-row-track"][data-key$="zed_base.wav#ch1"]');
+        const zed = roleCell(page.locator('[data-entry-rows] tr.entry-row[data-key$="zed_base.wav#ch1"]'), 2);
         await zed.click();
         await analysed(page, files, 2);
         const noteOn = async (slot: string): Promise<{ recording: string; recipe: RecipeDocument | null }> => {
@@ -200,7 +200,7 @@ test('a finding whose steps pick the second channel is compared on that channel'
         // A condition compared beside them (its recordings' mean) is no one recording: the figures' Δ is not the finding's.
         await expect(page.locator('.finding-band').first()).toBeVisible();
         await setCondition(page, 'entry-group', 'prefix');
-        await page.locator('[data-entry-rows] tr.is-condition').nth(1).locator('[data-action="entry-row-track"]').click();
+        await roleCell(page.locator('[data-entry-rows] tr.is-condition').nth(1), 2).click();
         await page.locator('.track-stage').click({ position: { x: 3, y: 3 } });
         await page.keyboard.press('2');
         await expect(page.locator('.track-stage')).toHaveAttribute('data-compared', '2');

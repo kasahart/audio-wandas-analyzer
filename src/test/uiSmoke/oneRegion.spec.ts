@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
-import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
+import { entry100Results, openEntry, roleCell, type ScannedFile } from './entryHelpers';
 import { showView, VIEW_SWITCH, viewSwitch } from './viewSwitch';
 import { pressStepTool } from './stepTools';
 
@@ -37,9 +37,7 @@ async function twoTracks(page: Page, seconds: readonly [number, number] = [2, 2]
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
     })) } })), { paths, seconds, audio });
     await expect(page.locator('.track-row')).toHaveCount(2);
-    const role = page.locator(`.track-header details.role-chip[data-file-path="${paths[0]}"]`);
-    await role.locator('summary').click();
-    await role.locator('[data-action="track-role-set"][data-slot="1"]').click();
+    await roleCell(page.locator(`.track-row[data-file-path="${paths[0]}"] .track-header`), 1).click();
     await showView(page, 'tracks');
     return paths;
 }
@@ -121,9 +119,7 @@ test('↶ and ↷ in Compare put the region back for every screen, one set in Tr
 test('the region compared ends with the recording being compared, not with a shorter one in slot 1', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const paths = await twoTracks(page, [1, 2]);
-    const role = page.locator(`.track-header details.role-chip[data-file-path="${paths[1]}"]`);
-    await role.locator('summary').click();
-    await role.locator('[data-action="track-role-set"][data-slot="2"]').click();
+    await roleCell(page.locator(`.track-row[data-file-path="${paths[1]}"] .track-header`), 2).click();
     await frame(page, 0.5, 1.5);
     await showView(page, 'compare');
     const stage = page.locator('.track-stage');
@@ -139,9 +135,8 @@ test('the region compared ends with the recording being compared, not with a sho
 test('a role given in Tracks, Compare opened and 1 pressed at once: it compares slot 1 and gives no role (#1250)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const paths = await twoTracks(page);
-    const chip = page.locator(`.track-header details.role-chip[data-file-path="${paths[1]}"]`);
-    await chip.locator('summary').click();
-    await chip.locator('[data-action="track-role-set"][data-slot="2"]').click();
+    const two = roleCell(page.locator(`.track-row[data-file-path="${paths[1]}"] .track-header`), 2);
+    await two.click();
     // The key comes in the very task the comparison is opened in, as it can where a frame takes long.
     await page.evaluate(stop => new Promise<void>(done => {
         new MutationObserver((_, observer) => {
@@ -154,7 +149,7 @@ test('a role given in Tracks, Compare opened and 1 pressed at once: it compares 
     }), VIEW_SWITCH.compare);
     const why = 'Rule: the side left takes no keys (a digit in Compare compares that slot). Fix: show() in src/webview/runtime/compare/comparisonView.ts';
     await expect(page.locator('.track-stage'), why).toHaveAttribute('data-compared', '1');
-    await expect(chip.locator('.role-chip-face'), why).toHaveAttribute('data-role', '2');
+    await expect(two, why).toHaveAttribute('aria-pressed', 'true');
 });
 
 for (const by of ['pointer', 'Space'] as const) test(`＋ pressed (${by}) as the step bar changes still opens its menu (#1327)`, async ({ page }) => {

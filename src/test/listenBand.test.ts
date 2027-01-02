@@ -143,6 +143,10 @@ test('a band read on a difference goes once other recordings are compared, and n
         await after(() => { undone.length = 0; change(); });
         assert.deepEqual(undone, [true], `an undo brings back whose band it was. ${rule}`);
     }
+    // Played without being compared (a press in the table, a tile, a distribution's picture): it sounds as it is, and the band goes.
+    assert.equal(await after(() => { assert.equal(band.heardOn('c'), null, rule); }), null, `another recording plays. ${rule}`);
+    assert.deepEqual(await after(() => { assert.deepEqual(band.heardOn('b'), read, rule); }), read, `one of those compared plays. ${rule}`);
+    assert.deepEqual(await after(() => { band.set(own); assert.deepEqual(band.heardOn('c'), own, rule); }), own, `the user's own is for every recording. ${rule}`);
     // A kept comparison gone back to says whose its band is, also where another's of the same width was placed.
     assert.deepEqual(await after(() => { slots(['a', 'c', null, null]); band.set(read, false, true, true); }), read, `put back with its recordings. ${rule}`);
     assert.equal(await after(() => { band.set(read); band.set(read, false, true, true); comparison.setCompared(2); }), null, `put back over the user's own. ${rule}`);

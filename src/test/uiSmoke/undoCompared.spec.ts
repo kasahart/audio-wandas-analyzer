@@ -59,9 +59,9 @@ test('another recording, the base and a recording left out are taken back one by
     await expect.poll(() => compared(page), { message: RULE }).toEqual([a, c]);
     // In the table over the whole window, where the bar is not.
     await showView(page, 'table');
-    // The one compared is left out, and the next takes its place: one undo brings back both.
-    await rows(page).nth(4).locator('[data-action="entry-row-slotmenu"]').click();
-    await page.locator('[data-entry-slotmenu] [data-action="entry-row-exclude"]').click();
+    // The one compared is left out, and nothing takes its place: one undo brings it back with its number.
+    await rows(page).nth(4).hover();
+    await rows(page).nth(4).locator('[data-action="entry-row-exclude"]').click();
     await expect.poll(async () => (await entrySeen(page)).excluded, { message: RULE }).toEqual([c]);
     const taken = await compared(page);
     expect(taken).not.toEqual([a, c]);
@@ -167,7 +167,7 @@ async function answered(page: Page): Promise<string[]> {
     });
 }
 
-test('a recording that left what is compared and comes back stands where it did in Tracks, at its time offset: 1, ↓ rested, 2, and ↶ (#1503)', async ({ page }) => {
+test('a recording taken off and brought back stands where it did in Tracks, at its time offset; one that loses its number stays there (#1503, #1558)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const rule = 'Rule: a track that comes back stands where it did, at its offset. Fix: puttingBack() in src/webview/runtime/tracks/trackActions.ts and compare/keptComparisons.ts';
     await openEntry(page, scanned!, { recipe, docked: true });
@@ -177,14 +177,10 @@ test('a recording that left what is compared and comes back stands where it did 
     await expect(page.locator('.track-row')).toHaveCount(1);
     await act(page, [{ action: 'set-track-offset', trackIndex: 0, payload: { offsetSeconds: 0.5 } }]);
     await expect.poll(() => tracks(page)).toEqual([[a, '+0.500s']]);
-    // The keys rest on a row of the next recording: it is compared in the first one's place, whose track goes.
-    await page.locator('[data-entry-table]').focus();
-    for (let step = 0; step < 2; step++) await page.keyboard.press('ArrowDown');
-    await expect.poll(async () => (await answered(page)).join(), { message: 'the row the keys rest on is compared' }).toBe(b);
-    await expect.poll(async () => (await tracks(page)).map(([file]) => file)).toEqual([b]);
-    await page.keyboard.press('2');
-    expect(await answered(page), rule).toEqual([a, b]);
+    // Another one takes its number: both are tracks.
+    await pick(page, 2, '1');
     const both = [[a, '+0.500s'], [b, '+0.000s']];
+    await expect.poll(async () => (await answered(page)).join(), { message: 'Rule: a recording that loses its number keeps its track. Fix: src/webview/runtime/entry/entryCompared.ts' }).toBe([a, b].join());
     await expect.poll(async () => (await tracks(page)), { message: rule }).toEqual(both);
     // The first one taken off by its ×, and that taken back.
     await rows(page).nth(0).locator('[data-action="entry-row-track"]').click();
@@ -195,7 +191,29 @@ test('a recording that left what is compared and comes back stands where it did 
     await expect.poll(async () => (await tracks(page)), { message: rule }).toEqual(both);
 });
 
-test('＋ pressed while the list still scrolls a little compares its recording: the press is not lost (#1483)', async ({ page }) => {
+test('adding to the tracks by a press, taking all without a number off, and a number taken off are each one undo (#1558)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    const [a, b, c] = await open(page);
+    // (The host answers every change of the files chosen.)
+    const files = async (): Promise<string[]> => { await answered(page); return (await tracks(page)).map(([file]) => file); }, own = (key: string): string => key.split('#')[0];
+    await rows(page).nth(4).locator('.entry-nm').click();
+    await rows(page).nth(6).locator('.entry-nm').click();
+    await expect.poll(async () => (await files()).length).toBe(4);
+    await page.locator('[data-action="tracks-drop-loose"]').click();
+    await expect.poll(files, { message: 'Rule: only those without a number go (docs/design-spec.md D11). Fix: src/webview/runtime/tracks/trackRoles.ts' }).toEqual([own(a), own(b)]);
+    await expect(page.locator('[data-action="tracks-drop-loose"]')).toHaveCount(0);
+    await undo(page);
+    await expect.poll(async () => (await files()).length, { message: RULE }).toBe(4);
+    await undo(page);
+    await expect.poll(files, { message: RULE }).toEqual([own(a), own(b), own(c)]);
+    expect(await compared(page)).toEqual([a, b]);
+    await pick(page, 2, '1');
+    await expect.poll(() => compared(page)).toEqual([a, null]);
+    await undo(page);
+    await expect.poll(() => compared(page), { message: RULE }).toEqual([a, b]);
+});
+
+test('＋ pressed while the list still scrolls a little adds its recording to the tracks: the press is not lost (#1483)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { recipe });
     const wrap = page.locator('.entry-table-wrap');
@@ -214,5 +232,5 @@ test('＋ pressed while the list still scrolls a little compares its recording: 
     await wrap.evaluate(element => { element.scrollBy(0, 20); }); // (The pointer is still over the button, lower on it.)
     await expect.poll(() => rows(page).first().getAttribute('data-key'), { message: 'the rows are drawn anew under the press' }).not.toBe(first);
     await page.mouse.up();
-    await expect.poll(async () => (await entrySeen(page)).slots.slice(1, 2).map(key => key?.split('#')[0]), { message: 'Rule: a row kept is not moved, or its button loses the click. Fix: writeKeptRows() in src/webview/runtime/entry/keptRows.ts' }).toEqual([pressed.file]);
+    await expect.poll(() => page.locator('[data-entry-rows] tr.entry-row.is-shown').first().getAttribute('data-file-path').then(file => [file]), { message: 'Rule: a row kept is not moved, or its button loses the click. Fix: writeKeptRows() in src/webview/runtime/entry/keptRows.ts' }).toEqual([pressed.file]);
 });

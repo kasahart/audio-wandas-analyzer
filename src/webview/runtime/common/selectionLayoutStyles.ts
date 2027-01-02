@@ -43,7 +43,7 @@ export function selectionLayoutStyles(): string {
             display: flex;
             flex-direction: column;
             min-height: 0;
-            width: 288px;
+            width: 336px;
             min-width: 240px;
             flex-shrink: 0;
             position: relative;

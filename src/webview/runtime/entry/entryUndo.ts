@@ -6,8 +6,8 @@ import type { LineKey } from '../../../shared/dataset/datasetTable';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 
-/** The rows taken out, the line the keys were on (`inSet`: as listed under that set), and the one compared among them. */
-export interface TakenOut { keys: string[]; focus: { key: LineKey | null; inSet?: string }; compared: LineKey | null }
+/** The rows taken out, and the line the keys were on (`inSet`: as listed under that set). */
+export interface TakenOut { keys: string[]; focus: { key: LineKey | null; inSet?: string } }
 
 /** How long it is offered. */
 const UNDO_SHOWN_MS = 10_000;

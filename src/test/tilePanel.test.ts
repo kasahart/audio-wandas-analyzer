@@ -103,7 +103,9 @@ test('a tile\'s size changes how many lie in a line, not the room of the axis; a
     assert.ok(tileLayout(width, 50, TILE_SIZES.large).columns < 4, FIX);
     const large = tileLayout(roomOf(2, TILE_SIZES.large.width), 50, TILE_SIZES.large);
     assert.deepEqual(tilePlace(1, large), { left: TILE.axis + TILE_SIZES.large.width + TILE.gap, top: 0, width: TILE_SIZES.large.width, axis: 0 });
-    assert.equal(large.rowHeight, TILE_SIZES.large.height + TILE.tools + TILE.gap);
+    assert.equal(large.rowHeight, TILE_SIZES.large.height + TILE.caption + TILE.tools + TILE.gap);
+    const wide = tileLayout(roomOf(1, TILE.oneLine), 50, TILE_SIZES.large);
+    assert.equal(wide.rowHeight, wide.size.height + TILE.tools + TILE.gap);
 });
 
 test('a tile is an image lane of its kept picture, coloured over the one range of the extents every tile names', () => {

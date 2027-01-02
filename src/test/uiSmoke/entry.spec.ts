@@ -5,7 +5,7 @@ import { getStrings } from '../../shared/i18n/strings';
 
 import { FLAG_COLOR } from '../../shared/gui/roleColors';
 import type { AppliedCalibration } from '../../shared/analysis/calibrationModel';
-import { answerProbe, calibratedAt, charactersSeen, entry100Metadata, entry100Results, openEntry, openStepsView, pickCsv, type ScannedFile } from './entryHelpers';
+import { answerProbe, calibratedAt, charactersSeen, entry100Metadata, entry100Results, openEntry, roleCell, openStepsView, pickCsv, type ScannedFile } from './entryHelpers';
 import { MORE_MENU, pressInMenu, toggleTableSize } from './viewSwitch';
 import { paramWords } from '../../webview/runtime/steps/stepLabels';
 import { pressStepTool } from './stepTools';
@@ -292,7 +292,7 @@ test('a row slotted before its channels are known follows its file to ch 1 once 
     const key = (await row.getAttribute('data-key'))!;
     expect(key).not.toContain('#ch');
     await row.hover();
-    await row.locator('[data-action="entry-row-track"]').click();
+    await roleCell(row, 1).click();
     await answerProbe(page, Object.fromEntries(scanned!.map(file => [file.filePath, 2])));
     await expect.poll(async () => (await snapshot(page))?.slots).toEqual([null, `${key}#ch1`, null, null]);
 });
@@ -362,7 +362,7 @@ test('a column not on screen filters through ＋, a name search keeps 1500rpm, �
     await expect(page.locator('[data-entry-rows] .entry-col-group')).not.toContainText(['OK']);
 });
 
-test('beside the tracks the table shows the score picked, a press on its name sorts by it, and the name keeps its room beside the tools: 外す is in the 0–3 menu', async ({ page }) => {
+test('beside the tracks the table shows the score picked, a press on its name sorts by it, and the name keeps its room beside the tools: 外す is in its ⋯', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { language: 'ja' });
     await pickCsv(page, 'scores.csv', scoredCsv(scanned!));
@@ -388,8 +388,7 @@ test('beside the tracks the table shows the score picked, a press on its name so
     expect(shown.width, 'Rule: the name of the row under the mouse can still be read beside its tools. Fix: entryTableStyles.ts .entry-rowtools').toBeGreaterThan(50);
     await expect(row.locator('[data-action="entry-row-exclude"]')).toBeHidden();
     const key = (await row.getAttribute('data-key'))!;
-    // Compared, the row has its role's badge, whose menu has the rest.
-    await row.locator('[data-action="entry-row-track"]').click();
+    // Its ⋯ has the rest.
     await row.locator('[data-action="entry-row-slotmenu"]').click();
     await page.locator('[data-entry-slotmenu] [data-action="entry-row-memo"]').click();
     await page.locator('[data-entry-memo-text]').fill('x');
@@ -409,17 +408,16 @@ test('a row\'s tools: its slot, a memo kept on Esc, and taken out then put back 
     const row = rows(page).nth(1);
     const key = (await row.getAttribute('data-key'))!;
     await row.hover();
-    await row.locator('[data-action="entry-row-track"]').click();
-    await expect(row.locator('.entry-badge.entry-slot-1')).toHaveCount(1);
+    await roleCell(row, 1).click();
+    await expect(row.locator('.role-cell.is-on.slot-1')).toHaveCount(1);
     expect((await snapshot(page))?.slots).toEqual([null, key, null, null]);
-    // A key puts the selected row in, the one before it staying; the row's menu takes it out again (the panel has no slot chips of its own).
+    // A key puts the selected row in, the one before it staying; its cell takes it out again (the panel has no slot chips of its own).
     await expect(page.locator('[data-action="entry-slot"]')).toHaveCount(0);
     await rows(page).nth(4).click();
     const other = (await rows(page).nth(4).getAttribute('data-key'))!;
     await page.keyboard.press('2');
     expect((await snapshot(page))?.slots).toEqual([null, key, other, null]);
-    await rows(page).nth(4).locator('[data-action="entry-row-slotmenu"]').click();
-    await page.locator('[data-action="entry-row-slot"][data-slot="-1"]').click();
+    await roleCell(rows(page).nth(4), 2).click();
     expect((await snapshot(page))?.slots).toEqual([null, key, null, null]);
     // I7: M opens the memo; Esc keeps what was written.
     await rows(page).nth(1).click();
@@ -485,8 +483,8 @@ test('the keyboard alone: ↓ moves, Space plays, 1 slots, Enter compares; keys 
     await page.keyboard.press('ArrowDown');
     const second = (await snapshot(page))?.focused as string;
     expect(second).not.toBe(first);
-    // The keys at rest on it, it is compared (and so a track); Space only plays (R1).
-    await expect.poll(async () => (await snapshot(page))?.slots).toEqual([null, second, null, null]);
+    // The keys only choose it; Space only plays (R1).
+    expect((await snapshot(page))?.slots).toEqual([null, null, null, null]);
     const asked = async (): Promise<number> => (await posted(page)).filter(message => message.type === 'analyze-selected-files').length;
     const before = await asked(), sound = page.locator('audio[data-tiles-sound]'), file = second.replace(/#ch\d+$/, '');
     await page.keyboard.press(' ');
@@ -676,7 +674,7 @@ test('Esc shrinks the maximized table into the side panel, which Table on the sw
     await expect(screen).not.toHaveClass(/is-max/);
     await expect(screen).toBeVisible();
     await expect(page.locator('#entry-dock #entry-screen')).toHaveCount(1);
-    await expect(page.locator('.entry-badge.entry-slot-1')).toHaveCount(1);
+    await expect(page.locator('.role-cell.is-on.slot-1')).toHaveCount(1);
     await expect(page.locator('#entry-screen [data-step-bar]')).toHaveCount(0);
     await expect(page.locator('[data-entry-recipe-chip]')).toHaveCount(0);
     // Narrow, it shows the name and the sorted number; the side plots wait for the width.
@@ -710,17 +708,17 @@ test('? and F1 show the keys and symbols; the footer hints follow the next step 
     await page.keyboard.press('Escape');
     await expect(help).toBeHidden();
     await expect(page.locator('#entry-screen')).toBeVisible();
-    await expect(page.locator('.entry-badge.entry-slot-1')).toHaveCount(0);
+    await expect(page.locator('.role-cell.is-on.slot-1')).toHaveCount(0);
     await page.keyboard.press('F1');
     await expect(help).toBeVisible();
     await page.keyboard.press('F1');
     await expect(help).toBeHidden();
 
-    // A row's slot menu slots it like the key; the bar's button (or Enter) opens the comparison.
+    // A row's cell slots it like the key; the bar's button (or Enter) opens the comparison.
     const row = page.locator('[data-entry-rows] tr.entry-row').nth(1);
     await row.hover();
-    await row.locator('[data-action="entry-row-track"]').click();
-    await expect(row.locator('.entry-badge.entry-slot-1')).toHaveCount(1);
+    await roleCell(row, 1).click();
+    await expect(row.locator('.role-cell.is-on.slot-1')).toHaveCount(1);
     await page.locator('#help-open-btn').click();
     await expect(help).toBeVisible();
     await expect(help.locator('[data-help-section="entry"]')).toHaveAttribute('aria-current', 'true');
@@ -947,7 +945,7 @@ test('the ＋ / × of a row takes T, Enter and Space; widened, the table keeps T
     await expect(page.locator('#selection-results-pane')).not.toHaveAttribute('inert', '');
 });
 
-test('docked, the selected row looks like the others: its name stays readable, its role and ▶ are there, and its other tools are in the role\'s menu', async ({ page }) => {
+test('docked, the selected row looks like the others: its name stays readable, its numbers and ▶ are there, and its other tools are in its ⋯', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { docked: true });
     await page.locator('[data-entry-table]').focus();
@@ -959,7 +957,7 @@ test('docked, the selected row looks like the others: its name stays readable, i
         expect((await row.locator(`[data-action="${action}"]`).boundingBox())?.width ?? 0, action).toBeLessThanOrEqual(1);
     }
     // Its role and ▶ stand before the name on every row, the pointer there or not (R1).
-    for (const action of ['entry-row-slotmenu', 'entry-row-play']) await expect(page.locator(`[data-entry-rows] tr.entry-row [data-action="${action}"]`).first(), 'Rule: ×, role, ▶, name, in this order and always in sight on a row compared, ▶ on every row. Fix: entryTableHtml.ts leadHtml()').toBeVisible();
+    for (const action of ['entry-row-slot', 'entry-row-play']) await expect(page.locator(`[data-entry-rows] tr.entry-row [data-action="${action}"]`).first(), 'Rule: ×, role, ▶, name, in this order and always in sight on a row compared, ▶ on every row. Fix: entryTableHtml.ts leadHtml()').toBeVisible();
     // (Tab stops on the focused row's alone: a list of 100 files is no 300 stops.)
     expect(await page.locator('[data-entry-rows] tr.entry-row:not(.is-focused) .entry-lead button:not([tabindex="-1"])').count(), 'Fix: entryTableHtml.ts leadHtml(at)').toBe(0);
     const name = (await row.locator('.entry-nm').boundingBox())!;
@@ -969,10 +967,10 @@ test('docked, the selected row looks like the others: its name stays readable, i
     const cell = (await row.locator('td.entry-name').boundingBox())!;
     expect(cell.width).toBeGreaterThan(table.width * 0.6);
     expect((await page.locator('th[data-column="name"]').boundingBox())!.width).toBeCloseTo(cell.width, 0);
-    // The memo and taking it out are in its role's menu here. The keyboard alone reaches it: Tab from the row's ＋ / ×.
+    // The memo and taking it out are in its ⋯ here. The keyboard alone reaches it: Tab from the row's ＋ / ×.
     await row.locator('[data-action="entry-row-track"]').focus();
     const menu = row.locator('[data-action="entry-row-slotmenu"]');
-    for (let step = 0; step < 6 && !(await menu.evaluate(element => element === document.activeElement)); step++) await page.keyboard.press('Tab');
+    for (let step = 0; step < 8 && !(await menu.evaluate(element => element === document.activeElement)); step++) await page.keyboard.press('Tab');
     await expect(menu).toBeFocused();
     expect((await menu.boundingBox())!.width).toBeGreaterThan(20);
     const excludedKey = await row.getAttribute('data-key');
@@ -996,7 +994,7 @@ test('docked, Space on a row\'s ＋ / × toggles it each time and never reaches 
     await expect(page.locator('[data-action="toggle-playback"].is-playing')).toHaveCount(0);
 });
 
-test('↓ on a row\'s ＋ / × takes the focus to the next row\'s mark, whose recording is the one compared once the keys rest; Space takes it off', async ({ page }) => {
+test('↓ on a row\'s ＋ / × takes the focus to the next row\'s mark, and adds nothing; Space adds it and takes it off', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { docked: true });
     await page.locator('[data-entry-table]').focus();
@@ -1008,7 +1006,9 @@ test('↓ on a row\'s ＋ / × takes the focus to the next row\'s mark, whose re
     const litMark = page.locator('[data-entry-rows] tr.entry-row.is-focused [data-action="entry-row-track"]');
     await expect(litMark).not.toHaveAttribute('data-key', firstKey ?? '');
     await expect(litMark).toBeFocused();
-    await expect(litMark, 'Rule: ↓ compares the row the keys stop on. Fix: entryCompared.ts settle()').toHaveAttribute('aria-checked', 'true');
+    await expect(litMark, 'Rule: ↓ only chooses (docs/design-spec.md D11). Fix: entryRuntime.ts').toHaveAttribute('aria-checked', 'false');
+    await page.keyboard.press('Space');
+    await expect(litMark).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Space');
     await expect(litMark).toHaveAttribute('aria-checked', 'false');
     await expect(page.locator(`[data-entry-rows] [data-action="entry-row-track"][data-key="${firstKey}"]`)).toHaveAttribute('aria-checked', 'false');

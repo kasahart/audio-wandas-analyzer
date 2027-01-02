@@ -2,6 +2,7 @@ import { expect, settled, test, type Page } from './canvasAudit';
 import { buildUiSmokeTwoRatesHtml, buildUiSmokeHtml, buildUiSmokeSelectionHtml } from './buildHtml';
 import { drawnFigure, drawnRow, laneOf, openRowRange, pointOnLane, rowFigure, ROW_SPECTROGRAM, ROW_WAVE, seenFigure } from './tracksFigures';
 import { getStrings } from '../../shared/i18n/strings';
+import { roleCell } from './entryHelpers';
 import { pressInMenu } from './viewSwitch';
 
 
@@ -386,8 +387,13 @@ test('clicking every track control changes the per-track UI or its side effects'
 
     const offsetBefore = await page.locator('#offset-val-0').textContent();
 
-    // The role chip shows the track's colour without a role, and ＋ on it.
-    await expect(page.locator('.track-header .role-chip-face').first()).toHaveText('＋');
+    // The cells a number is given by, none of them on; one is given and taken off.
+    const one = roleCell(page.locator('.track-header').first(), 1);
+    await expect(page.locator('.track-header .role-cell.is-on')).toHaveCount(0);
+    await one.click();
+    await expect(one).toHaveAttribute('aria-pressed', 'true');
+    await one.click();
+    await expect(one).toHaveAttribute('aria-pressed', 'false');
 
     await domClick(page, '[data-action="toggle-playback"]');
     await expect(page.locator('[data-action="toggle-playback"]')).toHaveClass(/is-playing/);

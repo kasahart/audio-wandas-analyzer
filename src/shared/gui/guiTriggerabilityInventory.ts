@@ -54,6 +54,8 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'select-python-environment',
     'arrange-stop',
     'track-role-set',
+    'track-role-cell',
+    'tracks-drop-loose',
     'stage-layout',
     'stage-view-menu',
     'stage-diff',
@@ -449,9 +451,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'track-roles',
-        label: 'Set a recording\'s compare role (base 0, compare 1–3, none) from its track header\'s chip or the compare legend\'s chip, as the entry table\'s slots; 0–3 on a focused chip; the track stays when its role is taken off; its menu\'s select puts another recording or condition in the role it has',
+        label: 'Set a recording\'s number (base 0, compare 1–3, other) by the cells 0 1 2 3 Other of its track header, as in the entry table, or by the compare legend\'s chip; 0–3 on a focused cell or chip; the track stays when its number is taken off; the button over the track headers takes the tracks without a number off together; the chip\'s select puts another recording or condition in the role it has',
         entryPoints: ['track-control', 'keyboard'],
-        triggers: ['track-role-set'],
+        triggers: ['track-role-set', 'track-role-cell', 'tracks-drop-loose'],
         regressionLayers: ['ui-smoke'],
     },
     {

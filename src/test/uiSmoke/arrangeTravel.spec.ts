@@ -303,9 +303,9 @@ test('beside the tracks what is no track goes to its place in the docked list, n
     test.setTimeout(180_000);
     page.setDefaultTimeout(20_000);
     const { files, done } = await openTiles(page, JSON.parse(readFileSync(path.join(__dirname, '..', '..', '..', 'python-backend', 'recipes', 'entry-scan.recipe.json'), 'utf8')) as Record<string, unknown>);
-    await page.locator('.entry-tile').nth(0).locator('[data-tile-caption]').click();
+    await page.locator(`.entry-tile[data-key^="${files[0]}"]`).locator('[data-tile-caption]').click();
     await page.keyboard.press('0');
-    await page.locator('.entry-tile').nth(5).locator('[data-tile-caption]').click();
+    await page.locator(`.entry-tile[data-key^="${files[5]}"]`).locator('[data-tile-caption]').click();
     await page.keyboard.press('1');
     // To Compare once, so that its picture of both has been drawn; and back.
     await page.keyboard.press('Enter');

@@ -57,7 +57,7 @@ export interface TrackRowSpec {
     playable: boolean;
     lanesHtml: string;
     /** The role chip (roleChip.ts) in place of a plain colour swatch. */
-    roleChipHtml: string;
+    roleCellsHtml: string;
     /** Set on mono tracks, whose one lane has no header of its own. */
     referenceButtonHtml?: string;
     /** The names of the tracks shown: the header keeps every part of its name that tells it from the others. */
@@ -65,7 +65,7 @@ export interface TrackRowSpec {
 }
 
 export type TrackRowStrings = Pick<UiStrings,
-    | 'ariaDragHandle' | keyof ClipBadgeStrings | 'cutBadge' | 'cutBadgeTitle' | 'trackMoreHint' | 'offsetStepUp' | 'offsetStepDown' | 'offsetEdit' | 'offsetReset' | 'trackUp' | 'trackDown'
+    | 'ariaDragHandle' | keyof ClipBadgeStrings | 'cutBadge' | 'cutBadgeTitle' | 'trackMore' | 'trackMoreHint' | 'offsetStepUp' | 'offsetStepDown' | 'offsetEdit' | 'offsetReset' | 'trackUp' | 'trackDown'
     | 'trackPlayTitle' | 'trackNoAudio' | 'ariaTrackPlay' | 'trackStopTitle' | 'ariaTrackStop' | 'ariaRemoveTrack'
     | 'calibrationButtonLabel' | 'calibrationButtonTitle' | 'calibrationButtonAria' | 'reanalyzeChanged' | 'reanalyzeChangedHint'
     | 'trackOffsetResetHint' | 'ariaOffsetValue' | 'ariaOffsetUp' | 'ariaOffsetDown' | 'ariaResizeTrackHeight'
@@ -133,18 +133,17 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + cutBadgeHtml(spec.durationSeconds, spec.declaredSeconds, strings) + clipBadgeHtml(channels, strings)
         + calibrationBadgeHtml(channels, strings) + monoSummary + '</div>'
         + '  <div class="track-btns">'
-        // As everywhere a recording is named: × (off: its row goes), its role (its colour without one: the entry table's 0–3), ▶.
+        // As everywhere a recording is named: × (off: its row goes), its number's cells, ▶.
         + '    <button class="track-btn track-mark" data-action="remove-track" role="checkbox" aria-checked="true" data-track-id="' + trackId + '"' + hintAttr(strings.hintRemoveTrack) + label(strings.ariaRemoveTrack) + '>×</button>'
-        + '    ' + spec.roleChipHtml
+        + '    ' + spec.roleCellsHtml
         + '    <button class="track-btn" data-action="toggle-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackPlayTitle)) + label(strings.ariaTrackPlay) + disabled + '>▶</button>'
         + '    <button class="track-btn" data-action="stop-playback" data-track-id="' + trackId + '"' + hintAttr(playHint(strings.trackStopTitle)) + label(strings.ariaTrackStop) + disabled + '>■</button>'
         + '    ' + calibrationButtonHtml(trackId, strings)
         // Shown only once the file changed on disk after it was analysed (the runtime unhides it): its one way on.
         + '    <button class="track-btn" data-action="reanalyze-changed" data-track-id="' + trackId + '"' + hintAttr(strings.reanalyzeChangedHint) + ' hidden>' + escapeHtml(strings.reanalyzeChanged) + '</button>'
-        + (spec.referenceButtonHtml ? '    ' + spec.referenceButtonHtml : '')
         // The time offset: its steps live in the track's menu, named in words (a bare … said nothing of time); the
         // value shows only while the track is shifted.
-        + '    <details class="track-more"><summary class="track-btn"' + hintAttr(strings.trackMoreHint) + ' aria-label="' + escapeHtml(strings.trackMoreHint) + '">' + escapeHtml(strings.trackMoreHint) + ' ▾</summary><div class="track-more-menu">'
+        + '    <details class="track-more"><summary class="track-btn"' + hintAttr(strings.trackMoreHint) + ' aria-label="' + escapeHtml(strings.trackMoreHint) + '">' + escapeHtml(strings.trackMore) + ' ▾</summary><div class="track-more-menu">'
         + '      <button class="track-btn" data-action="offset-up" data-track-id="' + trackId + '"' + hintAttr(strings.hintOffsetUp) + ' aria-label="' + escapeHtml(strings.ariaOffsetUp) + '">▲ ' + escapeHtml(strings.offsetStepUp) + '</button>'
         + '      <button class="track-btn" data-action="offset-down" data-track-id="' + trackId + '"' + hintAttr(strings.hintOffsetDown) + ' aria-label="' + escapeHtml(strings.ariaOffsetDown) + '">▼ ' + escapeHtml(strings.offsetStepDown) + '</button>'
         + '      <button class="track-btn" data-action="offset-edit" data-track-id="' + trackId + '"' + hintAttr(strings.offsetEdit) + '>' + escapeHtml(strings.offsetEdit) + '</button>'
@@ -153,6 +152,7 @@ export function trackRowHtml(spec: TrackRowSpec, strings: TrackRowStrings): stri
         + '      <button class="track-btn" data-action="track-up" data-track-id="' + trackId + '"' + hintAttr(strings.trackUp) + '>' + escapeHtml(strings.trackUp) + '</button>'
         + '      <button class="track-btn" data-action="track-down" data-track-id="' + trackId + '"' + hintAttr(strings.trackDown) + '>' + escapeHtml(strings.trackDown) + '</button>'
         + '    </div></details>'
+        + (spec.referenceButtonHtml ? '    ' + spec.referenceButtonHtml : '')
         + '  </div>'
         + '  <div class="track-offset">'
         + '    <span class="track-offset-val" id="offset-val-' + i + '" data-track-id="' + trackId + '"' + hintAttr(strings.trackOffsetResetHint) + ' aria-label="' + escapeHtml(strings.ariaOffsetValue) + '">+0.000s</span>'

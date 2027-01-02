@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
-import { backendRequired, openEntry, pickCsv, readLargest, type ScannedFile } from './entryHelpers';
+import { backendRequired, openEntry, roleCell, pickCsv, readLargest, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, bridgeTiles, RealBackend, runFixture } from './realBackend';
 import { setCondition, showView } from './viewSwitch';
 
@@ -74,7 +74,8 @@ const playable = (page: Page): Promise<void> => page.evaluate(() => {
     Object.defineProperty(HTMLMediaElement.prototype, 'paused', { configurable: true, get(this: HTMLMediaElement) { return !playing.has(this); } });
 });
 const said = (page: Page) => page.locator('[data-bc-band-said]');
-const row = (page: Page, at: number) => page.locator('[data-entry-rows] tr.entry-row').nth(at).locator('.entry-nm');
+/** The cell 1 of a recording's row in the list: it is the one compared. */
+const row = (page: Page, at: number) => roleCell(page.locator('[data-entry-rows] tr.entry-row').nth(at), 1);
 const compared = (page: Page, at: number) => page.locator(`[data-entry-rows] tr.entry-row.is-compared[data-file-path="${files![at].filePath}"]`);
 const played = (page: Page, at: number) => page.locator(`[data-stage-legend] [data-action="compare-play"][data-path="${files![at].filePath}"]`);
 

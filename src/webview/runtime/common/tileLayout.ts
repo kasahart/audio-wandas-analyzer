@@ -7,10 +7,11 @@
  * A tile of the usual (medium) size where it is smallest: its picture, its caption's line and the line of its tools under it (CSS px; one line for both from `oneLine` wide on), the
  * room between tiles, the frequency axis left of a row, and a group's heading line above its rows.
  */
-export const TILE = { width: 180, height: 110, caption: 20, tools: 28, gap: 8, axis: 56, head: 24, oneLine: 240 } as const;
+export const TILE = { width: 192, height: 111, caption: 20, tools: 28, gap: 8, axis: 56, head: 24, oneLine: 400, compact: 232 } as const;
 export interface TileSize { width: number; height: number }
-/** Whether a tile's tools, name and value share one line under its picture. */
+/** Whether a tile's tools, name and value share one line under its picture; and whether the cells of its number are narrower, to fit. */
 export const tileOneLine = (size: TileSize): boolean => size.width >= TILE.oneLine;
+export const tileCompact = (size: TileSize): boolean => size.width < TILE.compact;
 /**
  * A size to choose: the least a picture has (`width`, `height`), about how many lie across a wide window (`across`),
  * and the width over which one more is put beside them (`most`). The tiles of a line share its whole width (tileLayout).
@@ -18,7 +19,7 @@ export const tileOneLine = (size: TileSize): boolean => size.width >= TILE.oneLi
 export interface TileChoice extends TileSize { across: number; most: number }
 /** The sizes a tile can have: small to look over many, large to look into one (the same picture, drawn over more room). */
 export const TILE_SIZES = {
-    small: { width: 120, height: 74, across: 7, most: 170 }, medium: { width: TILE.width, height: TILE.height, across: 4, most: 340 }, large: { width: 270, height: 165, across: 2, most: 700 },
+    small: { width: 152, height: 74, across: 7, most: 182 }, medium: { width: TILE.width, height: TILE.height, across: 4, most: 340 }, large: { width: 270, height: 165, across: 2, most: 700 },
 } as const satisfies Record<string, TileChoice>;
 export type TileSizeName = keyof typeof TILE_SIZES;
 /** A picture wider than about 1.7 times its height grows in height with its width. */

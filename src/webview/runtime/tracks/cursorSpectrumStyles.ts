@@ -156,7 +156,6 @@ export function cursorSpectrumStyles(): string {
         .role-chip > summary { list-style: none; cursor: pointer; }
         .role-chip > summary::-webkit-details-marker { display: none; }
         .role-chip-face { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 3px; box-sizing: border-box; border: 1px solid var(--ctl-line); border-radius: 3px; font: 600 12px/1 var(--font-mono); color: #000; white-space: nowrap; }
-        .role-chip-face.is-none { background: var(--role-fallback, transparent); color: #000; }
         .role-chip.is-named .role-chip-face { height: 28px; padding: 0 6px; font: 600 12px/1 var(--font-ui); }
         .role-chip.is-named .role-chip-face.is-none { border: 1px solid var(--ctl-line); background: var(--ctl); color: var(--text); }
         .role-chip-face:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

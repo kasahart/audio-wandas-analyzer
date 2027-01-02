@@ -7,6 +7,7 @@ import { buildUiSmokeHtml } from './buildHtml';
 import { drawnRow, hoverLane, laneOf, pointOnLane, rowFigure, ROW_SPECTROGRAM, ROW_WAVE, seenFigure } from './tracksFigures';
 import { getStrings } from '../../shared/i18n/strings';
 import { LIGHT_OWN_COLORS, LIGHT_ROLE_COLORS } from '../../shared/gui/roleColors';
+import { roleCell } from './entryHelpers';
 import { ADD_MENU, pressInMenu, showView, toggleTableSize } from './viewSwitch';
 
 
@@ -279,7 +280,7 @@ test('static page: Show the answer opens the inspection sorted by score, its top
     await expect(bar.locator('.step-chip.is-current'), `it opens on one step of the chain. ${fix}`).toHaveCount(1);
     await expect(bar.locator('.step-chip.is-current [data-step-hold="node-1"]'), `it opens on the averaged spectrum (welch), not the input. ${fix}`).toHaveCount(1);
     // fan-01 is the base (slot 0) and fan-09 compare 1, nothing else compared.
-    const slotOf = (name: string) => page.locator(`#entry-dock tr.entry-row[data-file-path$="${name}"] [data-action="entry-row-slotmenu"]`);
+    const slotOf = (name: string) => page.locator(`#entry-dock tr.entry-row[data-file-path$="${name}"] .role-cell.is-on`);
     await expect(slotOf('fan-01.wav')).toHaveText('0');
     await expect(slotOf('fan-09.wav')).toHaveText('1');
     await expect(page.locator('#sample-note .sample-note-text'), 'the line says the order now on screen').toContainText('fan-09');
@@ -297,7 +298,7 @@ test('static page: the designs open listed as groups, B and C compared with A as
     await expect(groups.locator('.entry-condition-n')).toHaveText(Array(3).fill(strings.conditionCount.replace('{n}', '3')));
     await expect(page.locator('#entry-dock [data-entry-rows] tr.entry-row:not(.is-condition)'), `closed: the groups alone are listed. ${fix}`).toHaveCount(0);
     await expect(page.locator('[data-action="entry-base"]'), fix).toHaveValue('group:design-A');
-    for (const slot of [0, 1, 2]) await expect(groups.nth(slot).locator('[data-action="entry-row-slotmenu"]'), fix).toHaveText(String(slot));
+    for (const slot of [0, 1, 2]) await expect(groups.nth(slot).locator('.role-cell.is-on'), fix).toHaveText(String(slot));
     await expect(page.locator('.track-stage'), `the comparison opens. ${fix}`).toBeVisible();
     await expect(page.locator('#sample-note .sample-note-text')).toHaveText(strings.sampleDesignsLook);
     // What the user changes stays theirs.
@@ -346,6 +347,9 @@ for (const width of [1400, 390]) {
         }).toPass();
         await tile('fan-04').locator('[data-tile-caption]').click();
         await expect(label, `picked: listen. ${fix}`).toHaveText(/^[23] \/ 5/);
+        await expect(tile('fan-04'), 'Rule: a press gives no number (docs/design-spec.md D11). Fix: entry/entryRuntime.ts pressRow()').not.toHaveClass(/has-slot/);
+        await roleCell(tile('fan-04'), 1).click();
+        await expect(tile('fan-04')).toHaveClass(/slot-1/);
         // Leaving the pictures and coming back leaves the step as it is.
         const said = await text.textContent();
         await showView(page, 'tracks');
@@ -379,7 +383,7 @@ test('static page: ✕ ends the way through the inspection for good, and the fol
     await note.locator('[data-action="sample-note-close"]').click();
     await expect(note).toBeHidden();
     await expect(next).toHaveCount(0);
-    await tile('fan-04').locator('[data-tile-caption]').click();
+    await roleCell(tile('fan-04'), 1).click();
     await expect(tile('fan-04')).toHaveClass(/slot-1/);
     await settled(page);
     await expect(note, 'Rule: closed, the line does not come back by itself. Fix: pageSampleOpening.ts close').toBeHidden();
@@ -506,7 +510,7 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await page.locator('[data-action="remove-track"]').first().click();
     await expect(page.locator('.track-row')).toHaveCount(0);
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(2);
-    // A click on a row compares it: its track is there; × takes it off, ＋ adds it. The empty view says so.
+    // A click on a row adds it to the tracks; × takes it off, ＋ adds it. The empty view says so.
     await expect(page.locator('#empty-state p')).toHaveText(getStrings('en').emptyNoTracks);
     await entryRow(page, '/sources/rec/first.wav').locator('.entry-nm').click();
     await expect(page.locator('.track-row')).toHaveCount(1);
@@ -518,24 +522,22 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('1');
     await expect(entryRow(page, '/sources/rec/first.wav')).toHaveClass(/is-shown/);
-    await expect(entryRow(page, '/sources/rec/first.wav').locator('.entry-badge')).toHaveCount(1);
+    await expect(entryRow(page, '/sources/rec/first.wav').locator('.role-cell.is-on')).toHaveText('1');
     await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
     await expect(entryRow(page, '/sources/rec/first.wav')).not.toHaveClass(/is-shown/);
-    await expect(entryRow(page, '/sources/rec/first.wav').locator('.entry-badge')).toHaveCount(0);
+    await expect(entryRow(page, '/sources/rec/first.wav').locator('.role-cell.is-on')).toHaveCount(0);
     await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
     await expect(page.locator('.track-row')).toHaveCount(1);
-    // A double click on ＋/× counts once and does not open the comparison: on, then off.
+    // A double click on ＋/× counts once: on, then off.
     await entryRow(page, '/sources/rec/day2/second.wav').locator('td.entry-mark').dblclick();
     await expect(entryRow(page, '/sources/rec/day2/second.wav')).toHaveClass(/is-shown/);
-    await expect(entryRow(page, '/sources/rec/day2/second.wav').locator('.entry-badge')).toHaveCount(1);
     await entryRow(page, '/sources/rec/day2/second.wav').locator('td.entry-mark').dblclick();
     await expect(entryRow(page, '/sources/rec/day2/second.wav')).not.toHaveClass(/is-shown/);
-    await expect(entryRow(page, '/sources/rec/day2/second.wav').locator('.entry-badge')).toHaveCount(0);
     await entryRow(page, '/sources/rec/day2/second.wav').locator('td.entry-mark').click();
     await entryRow(page, '/sources/rec/day2/second.wav').locator('td.entry-mark').click();
     await expect(entryRow(page, '/sources/rec/day2/second.wav').locator('td.entry-mark')).toHaveText('＋');
     // The row and its lane light up together under the mouse, from either side.
-    await entryRow(page, '/sources/rec/first.wav').locator('.entry-col-ch').hover();
+    await entryRow(page, '/sources/rec/first.wav').locator('.entry-nm').hover();
     await expect(page.locator('.track-row.is-linked')).toHaveCount(1);
     await page.locator('.track-row .track-header').first().hover();
     await expect(entryRow(page, '/sources/rec/first.wav')).toHaveClass(/is-linked/);
@@ -572,7 +574,10 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await expect(page.locator('.track-row')).toHaveCount(0);
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(2);
     await toggleTableSize(page);
+    // Over the whole window a press only chooses; ＋ adds.
     await entryRow(page, '/sources/rec/first.wav').locator('.entry-nm').click();
+    await expect(entryRow(page, '/sources/rec/first.wav')).not.toHaveClass(/is-shown/);
+    await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
     await expect(entryRow(page, '/sources/rec/first.wav')).toHaveClass(/is-shown/);
     await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
     await expect(entryRow(page, '/sources/rec/first.wav')).not.toHaveClass(/is-shown/);
@@ -680,16 +685,16 @@ test('the table shows where a recording goes, keeps its exports reachable by key
     await pressInMenu(page.locator(`${ADD_MENU} [data-action="open-folder"]`));
     await (await chooser).setFiles(join(folder, 'rec'));
     await leaveEntryTable(page);
-    // Nothing compared yet: Enter lights up the selected row's ＋, which compares it.
+    // Nothing compared yet: over the window, Enter lights up the selected row's 1, which compares it.
+    await toggleTableSize(page);
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('Enter');
-    await expect(page.locator('[data-entry-rows] tr.entry-row').first().locator('[data-action="entry-row-track"]')).toHaveClass(/is-flash/);
+    await expect(roleCell(page.locator('[data-entry-rows] tr.entry-row').first(), 1)).toHaveClass(/is-flash/);
     // The rows drawn again while it is lit (any change of size does that) keep its light.
     await page.locator('.entry-table-wrap').dispatchEvent('scroll');
-    await expect(page.locator('[data-entry-rows] tr.entry-row').first().locator('[data-action="entry-row-track"]')).toHaveClass(/is-flash/, { timeout: 300 });
+    await expect(roleCell(page.locator('[data-entry-rows] tr.entry-row').first(), 1)).toHaveClass(/is-flash/, { timeout: 300 });
 
     // The maximized table's 書き出し opens from the keyboard; Esc closes the menu before it shrinks the table.
-    await toggleTableSize(page);
     const menu = page.locator('#export-menu');
     await menu.locator('summary').focus();
     await page.keyboard.press('Enter');
@@ -1009,11 +1014,11 @@ test('a theme switched while open repaints the rows: the waveform\'s line takes 
     expect(dark).not.toBe(LIGHT_OWN_COLORS[0]);
 });
 
-test('the runtime\'s own body classes do not repaint the lanes or redraw the role chips; a theme change does', async ({ page }) => {
+test('the runtime\'s own body classes do not repaint the lanes or redraw the role cells; a theme change does', async ({ page }) => {
     await page.setContent(buildUiSmokeHtml().replace(/<body([^>]*)>/, '<body$1 data-theme-kind="dark">'), { waitUntil: 'domcontentloaded' });
-    const face = page.locator('.track-header .role-chip-face').first();
+    const face = page.locator('.track-header .role-cell').first();
     await expect(face).toBeVisible();
-    // A marker on the chip's element: a redraw replaces the element, and the marker goes with it.
+    // A marker on the cell's element: a redraw replaces the element, and the marker goes with it.
     await face.evaluate(el => el.setAttribute('data-test-marker', '1'));
     await page.evaluate(() => document.body.classList.add('is-height-resizing', 'is-stage-view'));
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

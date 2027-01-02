@@ -118,14 +118,16 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
             // (A band that went as another of those compared was read: it comes back with the one it was of.)
             const placed = compared || base || (band && before.band?.read === true && was.compared !== is.compared);
             const seconds = new Map(now.offsets), offsets = (before.offsets ?? []).some(([file, own]) => seconds.has(file) && seconds.get(file) !== own);
-            if (!placed && !leftOut && !band && !offsets) return null;
+            // (A recording added to the tracks or taken off them, compared or not.)
+            const added = now.tracks.filter(file => !before.tracks.includes(file)), gone = before.tracks.filter(file => !now.tracks.includes(file)), moved = added.length + gone.length > 0;
+            if (!placed && !leftOut && !band && !offsets && !moved) return null;
             return {
-                what: [...(leftOut ? [strings.editLeftOut] : compared ? [strings.editCompared] : []), ...(base ? [strings.editBase] : []), ...(band ? [strings.editBand] : []), ...(offsets ? [strings.editOffset] : [])],
+                what: [...(leftOut ? [strings.editLeftOut] : compared ? [strings.editCompared] : moved && !base ? [strings.editTracks] : []), ...(base ? [strings.editBase] : []), ...(band ? [strings.editBand] : []), ...(offsets ? [strings.editOffset] : [])],
                 beside: {
-                    opened: before.opened, made: [], shown: [], order: before.order, tracks: placed ? before.tracks.filter(file => !now.tracks.includes(file)) : [],
+                    opened: before.opened, made: [], shown: added, order: before.order, tracks: gone,
                     // (The grouping and the filters come back where they changed with what is compared, and stay as they are by then where not.)
                     ...(placed ? { place: { ...was, table: listed ? was.table : null } } : {}), ...(leftOut ? { leftOut: before.leftOut } : {}),
-                    ...(band ? { band: before.band } : {}), ...(placed || offsets ? { offsets: before.offsets } : {}),
+                    ...(band ? { band: before.band } : {}), ...(placed || offsets || gone.length ? { offsets: before.offsets } : {}),
                 },
             };
         },

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { conditionKey, setKey } from '../../shared/dataset/conditions';
 import { getStrings } from '../../shared/i18n/strings';
 import { expect, settled, test, type Page } from './canvasAudit';
-import { answerProbe, backendRequired, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { answerProbe, backendRequired, openEntry, roleCell, pickCsv, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
 import { setCondition, showView } from './viewSwitch';
 
@@ -125,19 +125,21 @@ test('a folder opens with its recordings listed under their conditions; grouped 
     await expect(conditions(page).locator('.entry-condition-n'), `Rule: a filter applies to every condition. ${FIX}`).toHaveText([3, 2, 2].map(n => STR.conditionCount.replace('{n}', String(n))));
 });
 
-test('a condition pressed is the compared one in place of the last, ＋ adds, × takes off, one button adds all; no base is taken unasked, and a base changes places with the one compared', async ({ page }) => {
+test('a condition\'s cells give its number and take it off, a press only chooses it, ＋ and the button over the list compare without a number; no base is taken unasked, and a base changes places with the one compared', async ({ page }) => {
     await open(page);
     const [orig, a, b] = [plan('orig'), plan('planA'), plan('planB')];
     const base = page.locator('[data-action="entry-base"]');
     await conditions(page).nth(1).locator('.entry-nm').click();
+    expect(await slots(page), RULE).toEqual([null, null, null, null]);
+    await roleCell(conditions(page).nth(1), 1).click();
     await expect.poll(() => slots(page), { message: RULE }).toEqual([null, a, null, null]);
-    await conditions(page).nth(2).locator('.entry-nm').click();
+    await roleCell(conditions(page).nth(2), 1).click();
     await expect.poll(() => slots(page), { message: RULE }).toEqual([null, b, null, null]);
     const asks = 'Rule: listed by condition, the base is asked for and never taken unasked (docs/design-spec.md D11). Fix: src/webview/runtime/entry/entryBase.ts undecided()';
     await expect(base.locator('option:checked'), asks).toHaveText(STR.dsBaseAsk);
-    await expect(page.locator('[data-entry-rows] .entry-slot-0'), asks).toHaveCount(0);
+    await expect(page.locator('[data-entry-rows] .role-cell.is-on.slot-0'), asks).toHaveCount(0);
     await base.selectOption('group:orig');
-    await conditions(page).nth(1).locator('[data-action="entry-row-track"]').click();
+    await roleCell(conditions(page).nth(1), 2).click();
     await expect.poll(() => slots(page), { message: RULE }).toEqual([null, b, a, null]);
     // The one compared made the base: the base there was is compared in its place.
     await base.selectOption('group:planB');
@@ -147,26 +149,26 @@ test('a condition pressed is the compared one in place of the last, ＋ adds, ×
     await page.locator('[data-action="entry-tracks-all"]').click();
     await expect.poll(() => slots(page), { message: 'Rule: all but the base are compared: × takes them all off.' }).toEqual([null, null, null, null]);
     await page.locator('[data-action="entry-tracks-all"]').click();
-    await expect.poll(() => slots(page), { message: RULE }).toEqual([null, a, b, null]);
+    await expect.poll(() => slots(page), { message: 'Rule: a condition has no track: ＋ compares it, without a number. Fix: src/webview/runtime/entry/entryCompared.ts toggleConditions()' }).toEqual([null, null, null, null, a, b]);
     // A recording beside them, of a condition compared too.
     await conditions(page).nth(1).locator('[data-action="entry-condition-open"]').click();
-    await recordings(page).first().locator('[data-action="entry-row-track"]').click();
+    await roleCell(recordings(page).first(), 3).click();
     await expect.poll(async () => (await slots(page))[3], { message: 'Rule: recordings and conditions are compared side by side.' }).toMatch(/planA_1\.wav$/);
 });
 
-test('with a condition the base and what was compared taken off, the comparison names the list, where a press compares another (#1522)', async ({ page }) => {
+test('with a condition the base and what was compared taken off, the comparison names the list, where a press on 1 compares another (#1522)', async ({ page }) => {
     await open(page);
     const stop = await bridgeComparison(page, backend!, recipe);
     try {
         await setCondition(page, 'entry-base', 'group:orig');
-        await conditions(page).nth(1).locator('.entry-nm').click();
+        await roleCell(conditions(page).nth(1), 1).click();
         await showView(page, 'compare');
         await compared(page);
         const headline = page.locator('[data-stage-headline]'), rule = 'Rule: a hint names a control that leads on. Fix: baseAlone in src/webview/runtime/compare/trackStageMode.ts';
         await conditions(page).nth(1).locator('[data-action="entry-row-track"]').click();
         await expect.poll(() => slots(page)).toEqual([null, null, null, null]);
         await expect(headline, rule).toHaveText(STR.stageChooseInList);
-        await conditions(page).nth(1).locator('.entry-nm').click();
+        await roleCell(conditions(page).nth(1), 1).click();
         await expect.poll(() => slots(page), { message: rule }).toEqual([null, plan('planA'), null, null]);
         await compared(page);
         await expect(headline, rule).not.toHaveText(STR.stageChooseInList);
@@ -191,7 +193,7 @@ test('a small window shows the recording touched, of a compared condition and of
         await page.locator('[data-action="entry-fcol"]').selectOption('csv:load');
         await page.locator('[data-entry-fvalue="low"]').uncheck();
         await page.locator('[data-action="entry-fok"]').click();
-        await conditions(page).filter({ hasText: 'orig' }).locator('.entry-nm').click();
+        await roleCell(conditions(page).filter({ hasText: 'orig' }), 1).click();
         await showView(page, 'compare');
         await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'true', { timeout: 60_000 });
         await compared(page);
@@ -225,8 +227,8 @@ test('two conditions are drawn as their means: half the amplitude in every recor
     const stop = await bridgeComparison(page, backend!, recipe);
     try {
         await setCondition(page, 'entry-base', 'group:orig');
-        await conditions(page).nth(1).locator('.entry-nm').click();
-        await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
+        await roleCell(conditions(page).nth(2), 2).click();
+        await roleCell(conditions(page).nth(1), 1).click();
         await showView(page, 'compare');
         await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'true', { timeout: 60_000 });
         await compared(page);
@@ -265,8 +267,8 @@ test('of bands, the table under the figure has the mean level of the base and of
     const FIX_TABLE = 'Fix: src/webview/screens/conditionTable.ts, compareOverlay.ts writeTable(), runtime/compare/stageTable.ts';
     try {
         await setCondition(page, 'entry-base', 'group:orig');
-        await conditions(page).nth(1).locator('.entry-nm').click();
-        await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
+        await roleCell(conditions(page).nth(2), 2).click();
+        await roleCell(conditions(page).nth(1), 1).click();
         await showView(page, 'compare');
         await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'true', { timeout: 60_000 });
         await compared(page);
@@ -313,7 +315,7 @@ test('a lane a recording, of spectra and of spectrograms: the base condition\'s 
     const stop = await bridgeComparison(page, backend!, recipe);
     try {
         await setCondition(page, 'entry-base', 'group:orig');
-        await conditions(page).nth(2).locator('.entry-nm').click();
+        await roleCell(conditions(page).nth(2), 1).click();
         await showView(page, 'compare');
         await expect(page.locator('.track-stage')).toHaveAttribute('data-figure', 'true', { timeout: 60_000 });
         await compared(page);
@@ -333,7 +335,7 @@ test('a lane a recording, of spectra and of spectrograms: the base condition\'s 
 test('conditions compared, their base and the grouping come back when the folder opens again; with none of its recordings there, one does not', async ({ page }) => {
     await open(page);
     await setCondition(page, 'entry-base', 'group:orig');
-    await conditions(page).nth(1).locator('.entry-nm').click();
+    await roleCell(conditions(page).nth(1), 1).click();
     await expect.poll(async () => (await posted<{ session?: { slots?: unknown[]; baseGroup?: string } }>(page, 'entry-save-session')).at(-1)?.session?.slots?.[1] ?? null, { timeout: 5000 }).toBe(plan('planA'));
     const { session } = (await posted<{ session: Record<string, unknown> }>(page, 'entry-save-session')).at(-1)!;
     await openEntry(page, files!, { recipe, session, csv: csv() });
@@ -357,7 +359,7 @@ test('"Compared only" with a condition compared: the distribution counts its rec
     await pickCsv(page, 'scores.csv', ['audio_file,plan,score', ...files!.map(({ filePath }, at) => `${path.basename(filePath)},${path.basename(path.dirname(filePath))},${at / 10}`)].join('\n'));
     await setCondition(page, 'entry-value', 'csv:score');
     await setCondition(page, 'entry-base', 'group:orig');
-    await conditions(page).nth(2).locator('.entry-nm').click();
+    await roleCell(conditions(page).nth(2), 1).click();
     await page.locator('[data-action="entry-tracks-only"]').click();
     await expect(conditions(page)).toHaveCount(2);
     await expect.poll(() => counted(page), { timeout: 15_000, message: 'Rule: the distribution draws the recordings the table lists (docs/display-rules/R06.md). Fix: src/webview/runtime/entry/entryRuntime.ts distributionRows()' }).toEqual([['orig', 5], ['planB', 3]]);
@@ -377,7 +379,7 @@ test('the recordings a filter would leave are made one set: listed and compared 
     await page.locator('[data-entry-fvalue="low"]').uncheck();
     await page.locator('[data-action="entry-fok"]').click();
     await base.selectOption('group:orig');
-    await conditions(page).nth(1).locator('.entry-nm').click();
+    await roleCell(conditions(page).nth(1), 1).click();
     await expect.poll(() => slots(page)).toEqual([null, a, null, null]);
     // Plan A's "low" ones, over two columns.
     await page.locator('[data-action="entry-fchip"]').click();
@@ -518,7 +520,7 @@ test('recordings ticked in the base field are the base together; one alone is th
     const rule = 'Rule: the base is a recording, a condition or any recordings ticked (docs/design-spec.md D11). Fix: src/webview/runtime/entry/entryBasePicker.ts';
     const base = page.locator('[data-action="entry-base"]'), go = page.locator('[data-action="entry-base-pick"]'), box = (name: string) => page.locator('[data-entry-bpick] label', { hasText: name }).locator('input');
     await base.selectOption('group:orig');
-    await conditions(page).nth(1).locator('.entry-nm').click();
+    await roleCell(conditions(page).nth(1), 1).click();
     await base.selectOption('pick');
     // Another popover takes its place.
     await page.locator('[data-action="entry-fadd"]').click();
@@ -534,7 +536,7 @@ test('recordings ticked in the base field are the base together; one alone is th
     await expect(go, 'what is ticked stays so, found by the search or not').toHaveText(STR.dsBasePickGo.replace('{n}', '3'));
     await go.click();
     await expect(conditions(page).first().locator('.entry-nm'), rule).toContainText('orig_1.wav');
-    await expect(conditions(page).first().locator('.entry-slot-0'), rule).toHaveCount(1);
+    await expect(conditions(page).first().locator('.role-cell.is-on.slot-0'), rule).toHaveCount(1);
     await expect(conditions(page)).toHaveCount(4);
     await expect.poll(() => slots(page)).toEqual([null, plan('planA'), null, null]);
     await base.selectOption('pick');
@@ -548,8 +550,8 @@ test('recordings ticked in the base field are the base together; one alone is th
     await expect(base).toHaveValue('row');
 });
 
-for (const width of [900, 390]) test(`on a page ${width} px wide the list folds once one is pressed, stays while it asks for the base, and the base and what is compared are changed at the figure`, async ({ page }) => {
-    const rule = 'Rule: on a narrow page the list closes once one is pressed (docs/design-spec.md D11). Fix: src/webview/runtime/entry/sourcesPanel.ts fold()';
+for (const width of [900, 390]) test(`on a page ${width} px wide the list stays while recordings are given their numbers, folds once one compared already is pressed, and the base and what is compared are changed at the figure`, async ({ page }) => {
+    const rule = 'Rule: on a narrow page the list stays for the next choice, and closes to show one compared already (docs/design-spec.md D02). Fix: src/webview/runtime/entry/entryRuntime.ts, sourcesPanel.ts fold()';
     const atFigure = 'Rule: the base and what is compared can be changed at the figure (docs/design-spec.md D11). Fix: src/webview/runtime/entry/entryAtFigure.ts, roleChip.ts';
     const list = page.locator('#selection-sidebar'), base = page.locator('[data-action="entry-base"]');
     await page.setViewportSize({ width, height: 844 });
@@ -558,39 +560,17 @@ for (const width of [900, 390]) test(`on a page ${width} px wide the list folds 
     await setCondition(page, 'entry-group', 'none');
     await setCondition(page, 'entry-group', 'csv:plan');
     await expect(conditions(page)).toHaveCount(3);
-    await conditions(page).nth(1).locator('.entry-nm').click();
-    await expect.poll(async () => (await slots(page))[1]).toBe(plan('planA'));
-    // (Longer than a press takes to fold it.)
-    await page.waitForTimeout(800);
-    await expect(list, 'Rule: the list is not folded over its question which the base is. Fix: src/webview/runtime/entry/entryRuntime.ts').toBeVisible();
     await base.selectOption('group:orig');
+    await roleCell(conditions(page).nth(1), 1).click();
+    await roleCell(conditions(page).nth(2), 2).click();
+    await expect.poll(() => slots(page)).toEqual([null, plan('planA'), plan('planB'), null]);
+    await expect(list, rule).toBeVisible();
+    await roleCell(conditions(page).nth(2), 2).click();
+    await expect.poll(() => slots(page)).toEqual([null, plan('planA'), null, null]);
+    await expect(list, rule).toBeVisible();
     await conditions(page).nth(1).locator('.entry-nm').click();
     await expect(list, rule).toBeHidden();
     await expect(page.locator('#selection-list-button')).toBeFocused();
-    // ＋ takes in one more, and the list stays for the next.
-    await page.locator('#selection-list-button').click();
-    await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
-    await expect.poll(async () => (await slots(page))[2]).toBe(plan('planB'));
-    await page.waitForTimeout(800);
-    await expect(list).toBeVisible();
-    await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
-    // Also pressed right after a line, before the list folds for that one.
-    await conditions(page).nth(1).locator('.entry-nm').click();
-    await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
-    await expect.poll(async () => (await slots(page))[2]).toBe(plan('planB'));
-    await page.waitForTimeout(800);
-    await expect(list, 'Rule: the list stays while recordings are added with ＋ (docs/design-spec.md D02). Fix: src/webview/runtime/entry/sourcesPanel.ts attach()').toBeVisible();
-    await conditions(page).nth(2).locator('[data-action="entry-row-track"]').click();
-    // A double click compares it and opens Compare, also a slow one: its second click is the list's, not the figure's under it.
-    const name = (await conditions(page).nth(1).locator('.entry-nm').boundingBox())!;
-    await page.mouse.move(name.x + 10, name.y + name.height / 2);
-    await page.mouse.down();
-    await page.mouse.up();
-    await page.waitForTimeout(350);
-    await page.mouse.down({ clickCount: 2 });
-    await page.waitForTimeout(200);
-    await expect(list, 'Rule: a list is not folded under the second click of a double click. Fix: src/webview/runtime/entry/sourcesPanel.ts FOLD_MS').toBeVisible();
-    await page.mouse.up({ clickCount: 2 });
     await showView(page, 'compare');
     await expect(list).toBeHidden();
 

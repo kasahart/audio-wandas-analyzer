@@ -8,7 +8,7 @@ import { lineKeys } from './helpers/lineKeys';
 function mount(shown = ['/a.wav', '/b.wav', '/c.wav']) {
     const { document } = new JSDOM('<!doctype html><body><div data-entry-screen><button id="row"></button></div><button id="switch"></button><div id="stage"><div class="track-stage-controls" tabindex="-1"></div></div></body>').window;
     const calls: string[] = [];
-    const page = { slots: [null, null, null, null] as (string | null)[], grouped: false, baseGroup: null as string | null, baseOwn: false, condition: null as string | null, members: [] as string[], chosen: null as string | null, line: null as string | null, comparing: '/b.wav#1' };
+    const page = { slots: [null, null, null, null] as (string | null)[], grouped: false, baseGroup: null as string | null, baseOwn: false, condition: null as string | null, members: [] as string[], chosen: null as string | null, line: null as string | null, comparing: '/b.wav#1', listed: false };
     const layout = { spectrumCollapsed: false, setSpectrumCollapsed(next: boolean) { layout.spectrumCollapsed = next; }, invalidateCanvasSizes: () => undefined };
     const stage = {
         root: document.getElementById('stage')!, setActive: (on: boolean) => { calls.push(`active ${on}`); }, open: (step?: string) => { calls.push(`open ${step}`); },
@@ -16,7 +16,7 @@ function mount(shown = ['/a.wav', '/b.wav', '/c.wav']) {
     } as unknown as TrackStageMode;
     const view = createComparisonView({
         document, layout, stage: () => stage, comparison: { slots: () => lineKeys(...page.slots), baseGroup: () => page.baseGroup, baseOwn: () => page.baseOwn, quietly: run => run() }, chosen: () => page.chosen, shownFiles: () => shown,
-        entry: () => ({ pickedLine: () => page.line, grouped: () => page.grouped, baseCondition: () => page.condition, members: () => page.members.map(key => ({ key })), setTrackRole: (path, slot) => { calls.push(`role ${path} ${slot}`); }, show: () => { calls.push('table'); } }),
+        entry: () => ({ pickedLine: () => page.line, isListed: () => page.listed, grouped: () => page.grouped, baseCondition: () => page.condition, members: () => page.members.map(key => ({ key })), setTrackRole: (path, slot) => { calls.push(`role ${path} ${slot}`); }, show: () => { calls.push('table'); } }),
         addTracks: paths => { calls.push(`tracks ${paths.join()}`); }, revealRow: path => { calls.push(`row ${path}`); }, endEvent: () => { calls.push('event ends'); }, changed: () => { calls.push('changed'); },
     });
     return { document, page, layout, view, calls, focus: (id: string) => { document.getElementById(id)!.focus(); } };
@@ -37,6 +37,10 @@ test('opened from the tracks with no role, the first two shown are the base and 
     const one = mount(['/a.wav']);
     one.view.openFromTracks();
     assert.equal(one.calls[0], 'active true');
+    const listed = mount();
+    listed.page.listed = true;
+    listed.view.openFromTracks();
+    assert.equal(listed.calls[0], 'active true', 'Rule: beside a folder\'s list no recording is given a number by itself (see docs/design-spec.md D11). Fix: firstRoles() in src/webview/runtime/compare/comparisonView.ts');
 });
 
 test('opened from the tracks with a base chosen and nothing compared, compare 1 is the next recording and the base stays (#1511)', () => {

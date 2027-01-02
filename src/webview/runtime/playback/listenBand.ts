@@ -7,13 +7,14 @@
  * What is heard is the band alone, or everything but it (`without`): kept while the band is moved, and gone with it.
  */
 import type { ComparisonState } from '../../state/comparison';
+import { subjectOf } from '../../../shared/dataset/conditions';
 import type { BandAudio, HeardBand, ListenBand } from './bandAudio';
 
 export interface ListenBandDeps {
     /** The clips made through the band: of no use once it changes. */
     audio: Pick<BandAudio, 'clear'>;
     /** What is compared: a band read on it is of no other. */
-    compared?: Pick<ComparisonState, 'pair' | 'onPair'>;
+    compared?: Pick<ComparisonState, 'pair' | 'onPair' | 'slots'>;
     /** Before the band changes: what sounds through the one before still does. */
     changing(next: ListenBand | null): void;
     /**
@@ -56,6 +57,7 @@ export function createListenBand(deps: ListenBandDeps) {
     const pair = (): string => deps.compared?.pair() ?? '';
     // Once the gesture's changes are all made: two recordings that change places, and ↶, pass by others on the way.
     deps.compared?.onPair(() => { if (readOn !== null) queueMicrotask(() => { if (readOn !== null && readOn !== pair()) set(null, true, false, null, true); }); });
+    const heard = (): HeardBand | null => (through && band ? { ...band, ...(without ? { without } : {}) } : null);
     /** The frequency an edge is kept to: 10 Hz over 1 kHz, 1 Hz under. */
     const round = (hz: number): number => (hz >= 1000 ? Math.round(hz / 10) * 10 : Math.round(hz));
 
@@ -63,7 +65,17 @@ export function createListenBand(deps: ListenBandDeps) {
         /** The band; null: the recordings as they are. */
         now: (): ListenBand | null => band,
         /** The band listened through; null: none is placed, or it is switched off. */
-        heard: (): HeardBand | null => (through && band ? { ...band, ...(without ? { without } : {}) } : null),
+        heard,
+        /**
+         * The band a recording that is about to sound is heard through. One that is not compared is none of those the
+         * page's band was read on: it sounds as it is, and the band goes.
+         */
+        heardOn(filePath: string): HeardBand | null {
+            const of = readOn, slots = deps.compared?.slots() ?? [];
+            if (of === null || slots.some(key => key && subjectOf(key) === filePath)) return heard();
+            queueMicrotask(() => { if (readOn === of) set(null, true, false, null, true); });
+            return null;
+        },
         off: (): boolean => !through,
         without: (): boolean => without,
         /** Listens through the band placed, or not; it stays placed. Who switches tells what plays (bottomBar.ts). */

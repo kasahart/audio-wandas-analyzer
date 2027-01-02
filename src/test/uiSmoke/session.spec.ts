@@ -1,7 +1,7 @@
 import { expect, settled, test, type Page } from './canvasAudit';
 import { fileOfKey } from '../../shared/dataset/datasetTable';
 import { getStrings } from '../../shared/i18n/strings';
-import { entry100Metadata, entry100Results, openConditions, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { entry100Metadata, entry100Results, openConditions, openEntry, roleCell, pickCsv, type ScannedFile } from './entryHelpers';
 
 /**
  * The entry table's session survives a reload: what the user chose is saved to the host a moment after each
@@ -58,7 +58,7 @@ test('the CSV, value, group, filters, base, slots, memo and exclusions are saved
     await openConditions(page);
     const rows = page.locator('[data-entry-rows] tr.entry-row:not(.is-condition)');
     const [first, second] = [await rows.nth(0).getAttribute('data-key'), await rows.nth(1).getAttribute('data-key')];
-    await rows.first().locator('.entry-nm').click();
+    await roleCell(rows.first(), 1).click();
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('m');
     await page.locator('[data-entry-memo-text]').fill('ベアリングかも');

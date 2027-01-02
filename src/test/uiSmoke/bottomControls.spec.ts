@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, settled, test, type Locator, type Page } from './canvasAudit';
 import { buildUiSmokeHtml } from './buildHtml';
-import { charactersSeen, entry100Results, openEntry, type ScannedFile } from './entryHelpers';
+import { charactersSeen, entry100Results, openEntry, roleCell, type ScannedFile } from './entryHelpers';
 import { getStrings } from '../../shared/i18n/strings';
 
 /**
@@ -537,9 +537,7 @@ for (const { names, widths, differs } of [
     test(`the filled roles tell long names apart at the usual widths of a page: ${names.length}, ${names[0]} (#1462)`, async ({ page }) => {
         await openEntry(page, names.map(name => ({ filePath: `/m/${name}`, result: { input: { channels: [{}], durationS: 2, fs: 16000 } } })), { docked: true });
         const rows = page.locator('[data-entry-rows] tr.entry-row');
-        await rows.nth(0).locator('.entry-nm').click();
-        await page.keyboard.press('0');
-        for (let index = 1; index < names.length; index++) await rows.nth(index).locator('.entry-nm').click({ modifiers: ['Control'] });
+        for (let index = 0; index < names.length; index++) await roleCell(rows.nth(index), index).click();
         const chips = bar(page).locator('.bc-role:not(.is-empty) .bc-role-name');
         await expect(chips).toHaveText(names);
         for (const width of widths) {

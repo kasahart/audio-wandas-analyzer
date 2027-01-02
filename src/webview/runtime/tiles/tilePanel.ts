@@ -27,7 +27,7 @@ import { levelIdentityOf } from '../common/figureModel';
 import { createTileMaking, type TileMaking, type TileMakingDeps } from './tileMaking';
 import { endsOf, filledEnds, inOrder, longestOf, tileAcross, type TileEnds, type TileFit } from './tileRanges';
 import { createSharedScale } from '../common/sharedScale';
-import { LARGE_ACROSS, LARGE_GAP, LARGE_HEIGHT, LARGE_MIN_WIDTH, LARGE_RIGHT, LARGE_STACKED_HEIGHT, TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tileOneLine, tilePlace, tileWindow, type TileChoice, type TileSection, type TileSize, type TileSizeName } from '../common/tileLayout';
+import { LARGE_ACROSS, LARGE_GAP, LARGE_HEIGHT, LARGE_MIN_WIDTH, LARGE_RIGHT, LARGE_STACKED_HEIGHT, TILE, TILE_SIZES, tileBeside, tileFollow, tileHeads, tileLayout, tileCompact, tileOneLine, tilePlace, tileWindow, type TileChoice, type TileSection, type TileSize, type TileSizeName } from '../common/tileLayout';
 import { createRowThumbs, type RowThumbs, type ThumbPlace, type ThumbRow } from '../common/rowThumbs';
 import { graphemes } from '../../../shared/utils/graphemes';
 import { HEAD_LEAST, listedNames, listedParts, type ListedNames } from '../common/nameTail';
@@ -872,7 +872,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         const [figure, said, line, tools] = tile.children as unknown as HTMLElement[];
         figure.style.height = said.style.height = `${layout.size.height}px`;
         said.style.left = line.style.marginLeft = tools.style.marginLeft = `${place.axis}px`;
-        tile.classList.toggle('is-one-line', tileOneLine(layout.size));
+        tile.classList.toggle('is-one-line', tileOneLine(layout.size)); tile.classList.toggle('is-compact', tileCompact(layout.size));
     };
     /** Takes back the asking for the pictures at the tiles' new size, while it waits for the size to rest. */
     let resting: (() => void) | null = null;
@@ -1279,7 +1279,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         spanStart = span ? from ?? span[0] : null;
         spanEnd = span ? span[1] : null;
         spanSaid = row ? shownKey(row) : null;
-        const band = row ? bandOf() : null;
+        const band = row ? bandOf(row) : null;
         if (row && band && deps.frame) {
             // Through the frame's band: the stretch is made by the backend, and is what plays, from its start to its end.
             const turn = soundTurn, seconds = lengthOf(row);

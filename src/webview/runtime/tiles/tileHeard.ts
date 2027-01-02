@@ -22,7 +22,8 @@ export interface TileFrame {
     band(): ListenBand | null;
     /** The parts of it listened through: null where none is placed, or it is switched off. */
     heardRegion(filePath: string): { start: number; end: number } | null;
-    heardBand(): HeardBand | null;
+    /** (Of a recording about to sound, or sounding: listenBand.ts heardOn.) */
+    heardBand(filePath: string): HeardBand | null;
     /** Places it as a drag on that recording's tile gives it; null: that part stays as it is. */
     place(filePath: string, region: { start: number; end: number } | null, band: readonly [number, number] | null): void;
     /** Takes the region away (the band stays), as a click outside it does; returns how to put it back. */
@@ -36,7 +37,7 @@ export interface TileFrameDeps {
     /** How far a recording is moved on the tracks' shared time (s). */
     offsetOf(filePath: string): number;
     comparison: Pick<ComparisonState, 'region' | 'setRegion'>;
-    band: Pick<ListenBandState, 'now' | 'heard' | 'pick'>;
+    band: Pick<ListenBandState, 'now' | 'heardOn' | 'pick'>;
     /** The region's switch (regionInView.ts). */
     regionOff(): boolean;
     clip: TileFrame['clip'];
@@ -56,7 +57,7 @@ export function createTileFrame(deps: TileFrameDeps): TileFrame {
         region: filePath => inFile(filePath, comparison.region()),
         band: () => band.now(),
         heardRegion: filePath => inFile(filePath, deps.regionOff() ? null : comparison.region()),
-        heardBand: () => band.heard(),
+        heardBand: filePath => band.heardOn(filePath),
         place(filePath, region, hz) {
             const at = deps.offsetOf(filePath);
             if (region) comparison.setRegion({ start: region.start + at, end: region.end + at });
@@ -89,7 +90,7 @@ export interface TileHeardDeps<Row extends Heard> {
 
 export function createTileHeard<Row extends Heard>({ strings, frame, lengthOf, typed, longest }: TileHeardDeps<Row>) {
     /** The band a tile is heard through. */
-    const bandOf = (): HeardBand | null => frame?.heardBand() ?? null;
+    const bandOf = (row: Row): HeardBand | null => frame?.heardBand(row.filePath) ?? null;
 
     /**
      * The time a tile's sound plays: the page's frame where one is listened through, else the range typed for all tiles
@@ -125,7 +126,7 @@ export function createTileHeard<Row extends Heard>({ strings, frame, lengthOf, t
         return at >= (span?.[0] ?? 0) - 1e-6 && at < (span?.[1] ?? seconds - endMargin(seconds));
     };
     /** What a tile's sound is of, as set: neither a recording's length found out later nor another tile's picture changes it. */
-    const shownKey = (row: Row): string => JSON.stringify([frame?.heardRegion(row.filePath) ?? typed(row), bandOf()]);
+    const shownKey = (row: Row): string => JSON.stringify([frame?.heardRegion(row.filePath) ?? typed(row), bandOf(row)]);
     const nothingShown = (row: Row): string => (frame?.heardRegion(row.filePath) ? strings.nothingInFrame : strings.tilesNothingShown).replace('{name}', () => row.name);
     return { bandOf, shownSpan, shownKey, hasSoundAt, nothingShown };
 }

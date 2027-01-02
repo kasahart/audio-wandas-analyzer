@@ -1,6 +1,8 @@
 import { ENTRY_HEAD_LINE_PX, ENTRY_HEAD_LINES, ENTRY_ROW_HEIGHT } from '../common/listSizes';
 
 /** The folder's table: its columns, rows, tools, filters and pop-ups. (A part of the page's one style sheet: panels/comparisonDocument.ts puts them in order.) */
+import { roleCellStyles } from '../common/roleCells';
+
 export function entryTableStyles(): string {
     return `
         .entry-table { border-collapse: collapse; width: 100%; outline: 1px solid transparent; outline-offset: -1px; }
@@ -12,12 +14,7 @@ export function entryTableStyles(): string {
         .entry-row.is-focused { background: color-mix(in srgb, var(--text) 10%, transparent); box-shadow: inset 2px 0 0 var(--text); }
         .entry-badge { display: inline-block; min-width: 16px; border: 1px solid var(--muted); border-radius: 3px; font-size: 12px; text-align: center; }
         /* The role's colour is the badge's ground, its number black on it (white on the light theme's deep purple: roleColors.ts inkOnRole), as on the role's chip beside a track. */
-        .entry-badge.entry-slot-more { border-color: transparent; background: var(--muted); height: 14px; }
-        .entry-role-room { display: inline-block; width: 28px; }
         .entry-badge.entry-slot-0 { border-color: transparent; background: var(--entry-base); color: #000; font-weight: 700; }
-        .entry-badge.entry-slot-1 { border-color: transparent; background: var(--entry-compare); color: #000; font-weight: 700; }
-        .entry-badge.entry-slot-2 { border-color: transparent; background: var(--entry-slot-2); color: var(--entry-slot-2-ink, #000); font-weight: 700; }
-        .entry-badge.entry-slot-3 { border-color: transparent; background: var(--entry-slot-3); color: #000; font-weight: 700; }
         /* The dataset table: four fixed columns (nothing scrolls sideways); a row's tools right after its name. */
         .entry-table { table-layout: fixed; }
         /* The name takes the width the other columns leave (the filler at the right end then takes none). */
@@ -42,24 +39,38 @@ export function entryTableStyles(): string {
             .entry-screen.is-max .entry-table col.entry-col-group-w { width: 5.2em; }
             .entry-screen.is-max .entry-table td.entry-name { padding-right: 2px; }
             .entry-screen.is-max .entry-ncell { gap: 0; }
+            .entry-screen.is-max .role-cells > .role-cell { min-width: 20px; padding: 0 1px; }
             .entry-screen.is-max .entry-table col.entry-col-ch-w { width: 2.8em; }
             .entry-screen.is-max th[data-column="ch"] .entry-fbtn:not(.is-on) { display: none; }
         }
+        /* Narrower than that the group, which the rows can be listed by, has no column of its own. */
+        @media (max-width: 560px) {
+            .entry-screen.is-max :is(col.entry-col-group-w, .entry-col-group) { display: none; }
+            .entry-screen.is-max .entry-table col.entry-col-value-w { width: 5em; }
+            .entry-screen.is-max .entry-table col.entry-col-ch-w { width: 2.2em; }
+        }
         /* The name's column has what the others leave, so they give way by the width of the table's own box, not of the window: beside
            the distribution a window of 970–1150 px left it nothing. First the wide columns narrow, then the file's own numbers go. */
-        @container entry-table (max-width: 1000px) {
+        @container entry-table (max-width: 1100px) {
             .entry-screen.is-max .entry-table col.entry-col-value-w { width: 6.5em; }
             .entry-screen.is-max .entry-table col.entry-col-group-w { width: 5.2em; }
         }
-        @container entry-table (max-width: 880px) {
+        @container entry-table (max-width: 980px) {
             .entry-screen.is-max .entry-table:has(:is(col.entry-col-value-w, col.entry-col-group-w)) :is(col.entry-col-info-w, .entry-col-info) { display: none; }
         }
-        @container entry-table (max-width: 680px) {
+        @container entry-table (max-width: 780px) {
             .entry-screen.is-max .entry-table :is(col.entry-col-info-w, .entry-col-info) { display: none; }
         }
         /* The name keeps the room of a short file name beside ▶ and the role of the row under the mouse. */
-        .entry-screen:not(.is-max) .entry-table col.entry-col-value-w { width: 6.5em; }
+        .entry-screen:not(.is-max) .entry-table col.entry-col-value-w { width: 5.8em; }
         .entry-screen:not(.is-max) .entry-table td.entry-name { padding-right: 2px; }
+        /* Beside the tracks the name has what the number's cells leave: a folder of one-channel files shows no column of 1s, and the narrowest list its value neither. */
+        .entry-screen.is-one-channel:not(.is-max) :is(col.entry-col-ch-w, .entry-col-ch, th[data-column="ch"]),
+        .entry-screen[data-cols="1"] :is(col.entry-col-value-w, .entry-col-value) { display: none; }
+        .entry-screen[data-cols="1"] .role-cells > .role-cell, .entry-screen:not(.is-max, .is-one-channel) .role-cells > .role-cell { min-width: 20px; padding: 0 1px; }
+        /* A file's channels each have a line: their numbers' column is no wider than one, and the value's gives way too. */
+        .entry-screen:not(.is-max, .is-one-channel) .entry-table col.entry-col-ch-w { width: 2.2em; }
+        .entry-screen:not(.is-max, .is-one-channel) .entry-table col.entry-col-value-w { width: 4.8em; }
         .entry-screen:not(.is-max) .entry-ncell { gap: 0; }
         /* The channel is a digit or two there, and the value's name needs the width of its numbers: a ▾ would take the room of either (＋ in the conditions filters by them). */
         .entry-screen:not(.is-max) .entry-table col.entry-col-ch-w { width: 2.8em; }
@@ -113,14 +124,16 @@ export function entryTableStyles(): string {
         /* Beside the tracks the tools stand close, so the name of the row under the mouse can still be read. */
         .entry-screen:not(.is-max) .entry-rowtools { gap: 0; }
         .entry-screen:not(.is-max) .entry-rbtn { padding: 0 1px; }
-        /* Its memo (until there is one) and taking it out are in the 0–3 menu there (slotMenuHtml). */
+        /* Its memo (until there is one) and taking it out are in the ⋯ menu there (slotMenuHtml). */
         .entry-screen:not(.is-max) .entry-rowtools > :is([data-action="entry-row-memo"].is-hover, [data-action="entry-row-exclude"]) { display: none !important; }
+        /* With the other two beside it, the menu holds no more than a file's two channels side by side. */
+        @media (min-width: 761px) { .entry-screen.is-max [data-entry-rows] .entry-rbtn-menu:not(.has-pair) { display: none; } }
         .entry-screen .entry-rbtn:hover { background: var(--ctl-hover); }
         /* A row's hidden tools take no room at any width, so its name has it: they left "fan-01.wav" to "fan-12.wav" all reading "f…". */
         .entry-screen .entry-row:not(:hover):not(.is-focused) .entry-rbtn.is-hover { display: none; }
         /* The selected row looks like the others: its tools come under the mouse, yet stay in Tab's reach and show while one has the keyboard. */
         .entry-screen .entry-row.is-focused:not(:hover) .entry-rowtools:not(:focus-within) .entry-rbtn.is-hover { position: absolute; width: 1px; min-width: 0; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
-        /* Over a narrow window the row under the mouse keeps its name too: the memo and Exclude are in the 0–3 menu. */
+        /* Over a narrow window the row under the mouse keeps its name too: the memo and Exclude are in the ⋯ menu. */
         @media (max-width: 760px) {
             .entry-screen .entry-rowtools { gap: 0; }
             .entry-screen .entry-rbtn { padding: 0 1px; }
@@ -128,7 +141,7 @@ export function entryTableStyles(): string {
         }
         /* What leads a name (its role and ▶) is always there, quiet where it says nothing yet: a role nobody gave, a ▶ not playing. */
         .entry-lead { display: inline-flex; flex: none; margin-left: -8px; }
-        .entry-screen .entry-rbtn-slot, .entry-screen .entry-rbtn-play, .entry-screen .entry-rbtn-mark { padding: 0; color: var(--muted); }
+        .entry-screen .entry-rbtn-play, .entry-screen .entry-rbtn-mark { padding: 0; color: var(--muted); }
         .entry-screen .entry-rbtn-play.is-on, .entry-screen .entry-rbtn-mark.is-on, .entry-row:is(:hover, .is-focused) .entry-lead > .entry-rbtn, .entry-tile:is(:hover, .is-picked) .entry-lead > .entry-rbtn { color: var(--text); }
         .entry-col-ch.is-single { color: var(--muted); }
         .entry-row.is-stale td:not(.entry-name) { color: var(--muted); }
@@ -184,5 +197,6 @@ export function entryTableStyles(): string {
         .entry-ck-more { color: var(--muted); font-size: 12px; padding: 4px 2px; }
         .entry-fpop-set > button { width: 100%; background: var(--ctl); }
         .entry-fpop-bar { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
+${roleCellStyles()}
 `;
 }
