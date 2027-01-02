@@ -55,7 +55,7 @@ export function readKept(stored: unknown): KeptComparison[] {
             },
             view: {
                 region: region && { start: region[0], end: region[1] },
-                band: band && { low: band[0], high: band[1], ...(isRecord(view.band) && view.band.without === true ? { without: true } : {}), ...(isRecord(view.band) && view.band.off === true ? { off: true } : {}) },
+                band: band && { low: band[0], high: band[1], ...(isRecord(view.band) && view.band.without === true ? { without: true } : {}), ...(isRecord(view.band) && view.band.off === true ? { off: true } : {}), ...(isRecord(view.band) && view.band.read === true ? { read: true } : {}) },
                 offsets: items(view.offsets).filter((own): own is [string, number] => Array.isArray(own) && typeof own[0] === 'string' && typeof own[1] === 'number'),
                 recipe, stage: typeof view.stage === 'string' ? view.stage : null,
             },

@@ -29,7 +29,7 @@ export interface KeptComparisonsDeps {
     strings: UiStrings;
     comparison: ComparisonState;
     steps: Pick<StepsState<RecipeDocument>, 'current'>;
-    band: Pick<ListenBandState, 'now' | 'off' | 'without' | 'set'>;
+    band: Pick<ListenBandState, 'now' | 'off' | 'without' | 'read' | 'set'>;
     /** The files chosen as tracks, read already or not. */
     selection: { readonly paths: readonly string[] };
     tracks: { ofFile(filePath: string): { readonly id: TrackId; readonly result: { error?: unknown }; readonly runtime: { offsetSeconds: number } } | undefined; indexOf(id: TrackId): number; offsetOf(filePath: string): number };
@@ -84,7 +84,7 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
     const popover = (): HTMLElement | null => menu()?.querySelector<HTMLElement>('.tb-menu-popover') ?? null;
 
     const goTo = (stop: string): void => { if (deps.arrangement.now() !== stop) deps.arrangement.goTo(stop); };
-    const bandNow = (): KeptBand | null => { const now = band.now(); return now && { low: now.low, high: now.high, ...(band.without() ? { without: true } : {}), ...(band.off() ? { off: true } : {}) }; };
+    const bandNow = (): KeptBand | null => { const now = band.now(); return now && { low: now.low, high: now.high, ...(band.without() ? { without: true } : {}), ...(band.off() ? { off: true } : {}), ...(band.read() ? { read: true } : {}) }; };
     /** Its recordings, those of its conditions and its base's group among them: each is compared at its track's offset. */
     const filesOf = (place: ComparedPlace): string[] => [...new Set([...slotFiles(place.slots).filter((file): file is string => file !== null), ...place.members.flatMap(([, files]) => files)])];
     const offsetsOf = (files: readonly string[]): Array<[string, number]> => files.map(file => [file, deps.tracks.offsetOf(file)]);
@@ -112,9 +112,11 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
             if (before.opened !== now.opened || !was || !is) return null;
             const said = (value: unknown): string => JSON.stringify(value), listed = said(was.table) !== said(is.table);
             const of = (place: ComparedPlace, base: boolean): ComparedPlace => ({ ...place, table: null, slots: place.slots.map((key, slot) => ((slot === 0) === base ? key : null)), ...(base ? {} : { base: null, groupBase: false, sets: [] }) });
-            const compared = !entry.kept.same(of(was, false), of(is, false)), base = !entry.kept.same(of(was, true), of(is, true)), placed = compared || base;
+            const compared = !entry.kept.same(of(was, false), of(is, false)), base = !entry.kept.same(of(was, true), of(is, true));
             const leftOut = said([...before.leftOut ?? []].sort()) !== said([...now.leftOut ?? []].sort());
             const band = before.band?.low !== now.band?.low || before.band?.high !== now.band?.high;
+            // (A band that went as another of those compared was read: it comes back with the one it was of.)
+            const placed = compared || base || (band && before.band?.read === true && was.compared !== is.compared);
             const seconds = new Map(now.offsets), offsets = (before.offsets ?? []).some(([file, own]) => seconds.has(file) && seconds.get(file) !== own);
             if (!placed && !leftOut && !band && !offsets) return null;
             return {
@@ -151,13 +153,14 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
         if (extra.length) deps.actions.setShown(extra, false);
         here.tracks = here.tracks.filter(file => !deps.selection.paths.includes(file));
         if (target.offsets) setOffsets(target.offsets);
-        if (target.band !== undefined) band.set(target.band && { low: target.band.low, high: target.band.high }, target.band?.without === true, target.band?.off !== true);
         if (target.arrangement !== undefined) goTo(target.arrangement);
         if (target.place) {
             // (Opening the comparison sets both by itself.)
             comparison.setGroupBase(target.place.groupBase);
             comparison.setCompared(target.place.compared);
         }
+        // (After what is compared: one read on a difference is of these recordings.)
+        if (target.band !== undefined) band.set(target.band && { low: target.band.low, high: target.band.high }, target.band?.without === true, target.band?.off !== true, target.band?.read === true);
         return why || undefined;
     }
 

@@ -48,6 +48,13 @@ export interface ComparisonState {
     readonly compared: () => number;
     setCompared(slot: number): void;
     /**
+     * Which recordings are compared, and which two of them are read against each other, whichever is the base: another
+     * one once another recording or group is chosen, the same one where the two change places.
+     */
+    readonly pair: () => string;
+    /** Told after each change that makes `pair` another, the user's or not. A gesture can make it several on its way. */
+    onPair(listener: () => void): void;
+    /**
      * The app's one region (docs/display-rules/R06.md, 区間は一つ), in seconds of the tracks' shared time axis; null: the
      * whole recordings. It is the frame's width in Tracks, the region chip in Compare, what plays, what is computed and
      * what is written out.
@@ -87,6 +94,16 @@ export function createComparisonState(): ComparisonState {
     const changeListeners: Array<(goingOn: boolean) => void> = [];
     let quiet = 0;
     const changing = (goingOn = false): void => { if (!quiet) for (const listener of changeListeners) listener(goingOn); };
+    const pair = (): string => {
+        const group = groupBase || !slots[0] ? JSON.stringify([baseGroup, baseOwn]) : null;
+        return JSON.stringify([slots.filter(Boolean).sort(), group, [group === null ? slots[0] : null, slots[compared] ?? null].sort()]);
+    };
+    const pairListeners: Array<() => void> = [];
+    function repairing(change: () => void): void {
+        const before = pair();
+        change();
+        if (pair() !== before) for (const listener of pairListeners) listener();
+    }
     const tellRegion = (): void => { for (const listener of regionListeners) listener(); };
     return {
         slots: () => slots,
@@ -94,21 +111,25 @@ export function createComparisonState(): ComparisonState {
         setSlots(next) {
             const before = slots, after = closedUp(next);
             if (after.join('\n') !== before.join('\n')) changing();
-            slots = after;
-            compared = followedSlot(before, compared, slots);
+            repairing(() => {
+                slots = after;
+                compared = followedSlot(before, compared, slots);
+            });
         },
         baseGroup: () => baseGroup,
         baseOwn: () => baseOwn,
         setBaseGroup(name, own = false) {
             const next = own && name === null;
             if (name !== baseGroup || next !== baseOwn) changing();
-            baseGroup = name;
-            baseOwn = next;
+            repairing(() => { baseGroup = name; baseOwn = next; });
         },
         groupBase: () => groupBase,
-        setGroupBase(on) { if (on !== groupBase) changing(); groupBase = on; },
+        setGroupBase(on) { if (on !== groupBase) changing(); repairing(() => { groupBase = on; }); },
         compared: () => compared,
-        setCompared(slot) { compared = slot; },
+        // (Told as a change, though alone it is no edit: what goes with the recording compared, a band read on it, comes back with it.)
+        setCompared(slot) { if (slot !== compared) changing(); repairing(() => { compared = slot; }); },
+        pair,
+        onPair(listener) { pairListeners.push(listener); },
         region: () => region,
         setRegion(next) {
             if (next?.start !== region?.start || next?.end !== region?.end) changing();
@@ -123,7 +144,7 @@ export function createComparisonState(): ComparisonState {
             tellRegion();
         },
         onRegionSet(listener) { regionListeners.push(listener); },
-        opened() { groupBase = false; },
+        opened() { repairing(() => { groupBase = false; }); },
         changing,
         quietly(run) {
             quiet += 1;

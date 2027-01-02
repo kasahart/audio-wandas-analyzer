@@ -44,7 +44,8 @@ export interface ComparedPlace {
     members: Array<[string, string[]]>;
 }
 
-export interface KeptBand extends HeardBand { readonly off?: boolean }
+/** `read`: set on a difference read between the recordings compared, it goes once others are (playback/listenBand.ts). */
+export interface KeptBand extends HeardBand { readonly off?: boolean; readonly read?: boolean }
 
 /** How the comparison is looked at: the page's part. */
 export interface KeptView {

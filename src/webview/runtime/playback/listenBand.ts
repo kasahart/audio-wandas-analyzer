@@ -2,17 +2,25 @@
  * The band every ▶ plays through (an Alt+drag on the cursor spectrum, a drag on a picture or a typed one picks it),
  * and how its sound is coming along. The one place that holds it: the screens read it here and are told of a change.
  * It can be switched off and stay placed: `now` is the band placed (what is drawn and moved), `heard` the one listened through.
+ * A band the page set on a difference it read (`read`) is of the recordings compared: it goes once others are. One the
+ * user set, or moved, is theirs and stays (#1548).
  * What is heard is the band alone, or everything but it (`without`): kept while the band is moved, and gone with it.
  */
+import type { ComparisonState } from '../../state/comparison';
 import type { BandAudio, HeardBand, ListenBand } from './bandAudio';
 
 export interface ListenBandDeps {
     /** The clips made through the band: of no use once it changes. */
     audio: Pick<BandAudio, 'clear'>;
+    /** What is compared: a band read on it is of no other. */
+    compared?: Pick<ComparisonState, 'pair' | 'onPair'>;
     /** Before the band changes: what sounds through the one before still does. */
     changing(next: ListenBand | null): void;
-    /** The band has changed: what plays through the old one stops, and what shows it is drawn again. */
-    changed(): void;
+    /**
+     * The band has changed: what plays through the old one stops, and what shows it is drawn again. `went`: it went with
+     * the recordings it was read on, by a press that may play another of them: what plays, or is about to, goes on without it.
+     */
+    changed(went: boolean): void;
 }
 
 /** The sound of a press: being made, or not to be had (`why`). */
@@ -27,19 +35,27 @@ export function createListenBand(deps: ListenBandDeps) {
     let through = true;
     /** Whether everything but the band is heard, in place of the band alone. */
     let without = false;
+    /** The recordings compared whose difference the band was read on; null: it is the user's own. */
+    let readOn: string | null = null;
 
     const same = (next: ListenBand | null): boolean => next?.low === band?.low && next?.high === band?.high;
     /** A band set is listened through, also the one placed already and switched off (`on`: an undo puts it back as it was). */
-    function set(next: ListenBand | null, on = true, less = without): void {
-        if (same(next) && (next === null || (on === through && less === without))) return;
+    function set(next: ListenBand | null, on = true, less = without, read: string | null = null, went = false): void {
+        const readNext = next && read;
+        if (same(next) && (next === null || (on === through && less === without))) { readOn = readNext; return; }
+        // (What an undo keeps is read here: the band as it was, and whose.)
         deps.changing(next);
+        readOn = readNext;
         band = next;
         through = next === null || on;
         without = next !== null && less;
         sound = null;
         deps.audio.clear();
-        deps.changed();
+        deps.changed(went);
     }
+    const pair = (): string => deps.compared?.pair() ?? '';
+    // Once the gesture's changes are all made: two recordings that change places, and ↶, pass by others on the way.
+    deps.compared?.onPair(() => { if (readOn !== null) queueMicrotask(() => { if (readOn !== null && readOn !== pair()) set(null, true, false, null, true); }); });
     /** The frequency an edge is kept to: 10 Hz over 1 kHz, 1 Hz under. */
     const round = (hz: number): number => (hz >= 1000 ? Math.round(hz / 10) * 10 : Math.round(hz));
 
@@ -63,15 +79,19 @@ export function createListenBand(deps: ListenBandDeps) {
             without = less;
             sound = null;
         },
-        /** `less`: everything but it is heard, or it alone; left out, as it was. `on`: whether it is listened through. */
-        set: (next: ListenBand | null, less?: boolean, on = true): void => set(next, on, less),
+        /** Whether the band was read on the recordings compared, and goes with them. */
+        read: (): boolean => readOn !== null,
+        /** `less`: everything but it is heard, or it alone; left out, as it was. `on`: whether it is listened through. `read`: it is of the recordings compared now. */
+        set: (next: ListenBand | null, less?: boolean, on = true, read = false): void => set(next, on, less, read ? pair() : null),
+        /** The band of a difference just read on the recordings compared, listened to alone. (Where the user's own is the same one, it stays theirs.) */
+        setRead: (next: ListenBand): void => set(next, true, false, same(next) && readOn === null ? null : pair()),
         /** The band between two frequencies dragged over, in either order; the answer takes it back (a double click's first press). */
         pick(x: readonly [number, number]): () => void {
-            const before = band, beforeOn = through, beforeWithout = without;
+            const before = band, beforeOn = through, beforeWithout = without, beforeRead = readOn;
             const low = round(Math.max(0, Math.min(x[0], x[1]))), high = round(Math.max(x[0], x[1]));
             // (Dragged to where it is, it stays as it is, switched off too.)
             if (high > low && !same({ low, high })) set({ low, high });
-            return () => set(before, beforeOn, beforeWithout);
+            return () => set(before, beforeOn, beforeWithout, beforeRead);
         },
         /** A press waits for the band's sound, or could not have it; null: neither. */
         sounding(next: ListenBandSound | null): void { sound = next; },
