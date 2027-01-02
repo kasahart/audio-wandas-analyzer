@@ -337,6 +337,8 @@ export interface SampleOpening {
 export interface SampleTour {
     base: string;
     added: readonly string[];
+    /** The one of them whose sound is low: a linear frequency axis has hardly room for it (#1586). */
+    low?: string;
     answer: { tracks: readonly string[]; opening: SampleOpening };
 }
 
@@ -362,7 +364,7 @@ export const SAMPLE_SETS: readonly SampleSet[] = [
     {
         id: 'inspect', browser: true, firstTracks: [fanName(0)],
         tour: {
-            base: fanName(0), added: FANS.flatMap((fan, index) => (fan.fault ? [fanName(index)] : [])),
+            base: fanName(0), added: FANS.flatMap((fan, index) => (fan.fault ? [fanName(index)] : [])), low: fanName(6),
             answer: { tracks: [fanName(0), fanName(3), fanName(8)], opening: { sortByValue: 'descending', compare: { base: fanName(0), compared: fanName(8), operation: 'wandas.audio.welch' } } },
         },
         files: fanFiles,

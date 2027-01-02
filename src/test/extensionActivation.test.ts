@@ -364,6 +364,7 @@ test('Open the samples with the inspection set opens it with its scores CSV atta
             const tour = harness.state.openedOpenings[0]?.tour;
             assert.equal(tour?.basePath, join(folder, 'fan-01.wav'));
             assert.deepEqual(tour?.addedPaths, ['04', '07', '09', '11'].map(fan => join(folder, `fan-${fan}.wav`)));
+            assert.equal(tour?.lowPath, join(folder, 'fan-07.wav'));
             assert.equal(tour?.answer.sortByValue, 'descending');
             assert.deepEqual(tour?.answer.compare, { basePath: join(folder, 'fan-01.wav'), comparedPath: join(folder, 'fan-09.wav'), operation: 'wandas.audio.welch' });
         } finally { harness.restore(); }

@@ -87,6 +87,8 @@ export function createSampleTour(deps: SampleTourDeps): SampleTourGuide {
     let heard = new Set<string>(), heardBand = new Set<string>();
     /** The recording the way is gone with: the last one picked. */
     let last: TourLine | null = null;
+    /** Those with an added sound that were picked or compared so far. */
+    let found = new Set<string>();
     /** What sounds now, and since when. */
     let since: { file: string; band: boolean; at: number } | null = null;
     /** Sounded already as the pair came to be: that press was for something else. */
@@ -167,9 +169,16 @@ export function createSampleTour(deps: SampleTourDeps): SampleTourGuide {
             export: () => fillTemplate(strings.sampleTourSave, { button: strings.stageConclusionHandOver }),
             end: () => fillTemplate(strings.sampleTourEnd, { add: strings.addMenu }),
         };
+        // The last of them differs where a linear axis has no room for it: the axis is changed first, then it is looked for (#1586).
+        for (const line of [page.picked, compared]) if (line?.filePath && addedPaths.includes(line.filePath)) found.add(line.filePath);
+        const axis = shown('[data-entry-conds] [data-action="frequency-scale"]'), { lowPath } = tour;
+        const low = arrangement === 'tiles' && axis && lowPath && !found.has(lowPath) && found.size === addedPaths.length - 1 ? (axis.dataset.frequencyScale === 'log' ? 'find' : 'axis') : null;
+        // (Where the row has no room for it, it is in the row's “…”.)
+        const menu = low === 'axis' ? axis?.closest<HTMLDetailsElement>('[data-entry-more]') ?? null : null;
         const names = [strings.sampleTourFind, strings.sampleTourListen, strings.sampleTourCompare, strings.sampleTourBand, strings.sampleTourExport];
-        const label = fillTemplate(strings.sampleTourStep, { n: String(NUMBER[step]), name: names[NUMBER[step] - 1] }), line = text[step]();
-        if (said !== label + line) { said = label + line; note.show(line, { label, answer: NUMBER[step] < 4 }); }
+        const at = low ? NUMBER.find : NUMBER[step], label = fillTemplate(strings.sampleTourStep, { n: String(at), name: names[at - 1] });
+        const line = low === 'axis' ? fillTemplate(menu ? strings.sampleTourLowMenu : strings.sampleTourLow, { button: strings.btnFrequencyLinear }) : low ? fillTemplate(strings.sampleTourLowFind, words) : text[step]();
+        if (said !== label + line) { said = label + line; note.show(line, { label, answer: at < 4 }); }
         const stop = (name: string): string => `[data-action="arrange-stop"][data-stop="${name}"]`, chip = (slot: number): string => `[data-action="role-chip"][data-slot="${slot}"]`;
         // Where the role's button does not play, the recording's own ▶ does; with that ▶ out of the page, the role's button goes to it.
         const listenTo = (line: TourLine | null, slot: number, byRole: boolean): HTMLElement | null => (byRole || !line ? null : shown(`[data-action="entry-row-play"][data-key="${CSS.escape(line.key)}"]`, `.track-row[data-file-path="${CSS.escape(line.filePath ?? '')}"] [data-action="toggle-playback"]`)) ?? shown(chip(slot));
@@ -185,7 +194,7 @@ export function createSampleTour(deps: SampleTourDeps): SampleTourGuide {
             export: () => shown('[data-action="stage-conclusion-report"]'),
             end: () => null,
         };
-        mark(control[step]());
+        mark(low === 'axis' ? (menu && !menu.open ? menu.querySelector('summary') : axis) : control[low ? 'find' : step]());
     }
     // Two frames: what changed is drawn on the first, and the control to press may come with it.
     function ask(): void {
@@ -198,10 +207,17 @@ export function createSampleTour(deps: SampleTourDeps): SampleTourGuide {
         listen(deps.page());
         ask();
     }
+    // (The axis of the pictures is no change of what is compared or heard: nothing else tells of it.)
+    document.addEventListener('click', event => { if ((event.target as Element | null)?.closest?.('[data-action="frequency-scale"]')) sync(); });
+    // (Nor of the row giving it to its "…", or taking it back, as its room changes.)
+    const over = document.querySelector('[data-entry-more-over]'), Observer = document.defaultView?.MutationObserver;
+    if (over && Observer) new Observer(() => { sync(); }).observe(over, { childList: true });
+    document.addEventListener('toggle', event => { if ((event.target as Element | null)?.matches?.('[data-entry-more]')) sync(); }, true);
     return {
         sync,
         begin(next) {
             tour = next;
+            found = new Set();
             exported = false;
             pair = said = '';
             last = null;

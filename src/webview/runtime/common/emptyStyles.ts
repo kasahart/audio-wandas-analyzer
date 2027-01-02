@@ -43,6 +43,8 @@ export function emptyStyles(narrow: number): string {
         .entry-tiles[data-next] { outline-offset: -2px; }
         [data-next]:focus-visible { outline: 3px solid var(--focus) !important; }
         [data-next]::before { content: attr(data-next); flex: none; margin-inline-end: 5px; padding: 1px 5px; border-radius: 3px; background: var(--accent-text); color: var(--surface); font: 600 12px/1.3 var(--font-ui); }
+        /* (In a row of conditions it takes no room, the outline alone marks it: wider by the word, the control would go into the row's "…", lose the mark there, and come back.) */
+        [data-entry-cond-items] [data-next]::before, [data-entry-more] > summary[data-next]::before { display: none; }
         /* (Among the pictures it takes no height, or they would lie lower than the window of tiles is reckoned from; it stays as they scroll, beside the axis' numbers.) */
         .entry-tiles[data-next]::before { display: block; position: sticky; top: 0; z-index: 3; box-sizing: border-box; width: max-content; height: 18px; margin: 0 0 -18px -8px; padding: 1px 3px; pointer-events: none; }
         #app .sample-note-close { flex: none; min-width: 28px; min-height: 28px; margin: -5px -6px -5px 0; padding: 0 4px; border: 1px solid var(--ctl-line); border-radius: 6px; background: none; color: var(--muted); font: inherit; cursor: pointer; }

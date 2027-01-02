@@ -138,6 +138,8 @@ export interface UiStrings {
     /** The way through a set that opens on its pictures (runtime/common/sampleTour.ts): the step and its name, what to do next, the word on the control to press, and the button to the finished comparison. */
     sampleTourStep: string; sampleTourFind: string; sampleTourListen: string; sampleTourCompare: string; sampleTourBand: string; sampleTourExport: string;
     sampleTourPick: string; sampleTourPlain: string; sampleTourHear: string; sampleTourHearBase: string; sampleTourHearRow: string; sampleTourHearBaseRow: string; sampleTourOverlay: string; sampleTourNumber: string; sampleTourHearBand: string; sampleTourHearOther: string; sampleTourSave: string; sampleTourEnd: string;
+    /** After the others were found, the one whose added sound is low: with the frequency axis linear, then log. */
+    sampleTourLow: string; /** (That button in the row's “…”.) */ sampleTourLowMenu: string; sampleTourLowFind: string;
     sampleTourNext: string; sampleTourAnswer: string;
     /** The one-line note's label, and its ✕ (it goes until another sample set or folder, or a reload). */
     sampleNoteLabel: string; sampleNoteClose: string;
@@ -1746,6 +1748,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleTourHearOther: 'Now the same band of the other one: ▶ {role}.',
         sampleTourSave: 'Press “{button}” to save the figures, the values and the settings together.',
         sampleTourEnd: 'That is the whole way. Your own recordings are compared in the same steps: open them from “{add}”.',
+        sampleTourLow: 'Three found. The fourth differs in its low frequencies, which this axis keeps narrow: press “{button}” above the pictures to widen them.',
+        sampleTourLowMenu: 'Three found. The fourth differs in its low frequencies, which this axis keeps narrow: open “…” above the pictures and press “{button}” to widen them.',
+        sampleTourLowFind: 'This axis gives the low frequencies more room. Press the picture with an unbroken bright band along its bottom edge.',
         sampleTourNext: 'Next', sampleTourAnswer: 'Show the answer',
         hintFindingWrite: 'Write down what you noticed about these two recordings, with your name. It goes into the export',
         hintFindingWriteNot: 'A finding is of one recording against one base: pick one of each',
@@ -3317,6 +3322,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleTourHearOther: '同じ帯を、もう片方の「▶ {role}」でも聴いてください。',
         sampleTourSave: '「{button}」を押すと、図、数値、設定をまとめて保存できます。',
         sampleTourEnd: 'これで一周です。自分の録音も「{add}」から開けば、同じ順で比べられます。',
+        sampleTourLow: '3 本見つかりました。残りの 1 本は、低い周波数が違います。いまの軸では狭くて見えにくいので、絵の上の「{button}」を押して広げてください。',
+        sampleTourLowMenu: '3 本見つかりました。残りの 1 本は、低い周波数が違います。いまの軸では狭くて見えにくいので、絵の上の「…」を開き、「{button}」を押して広げてください。',
+        sampleTourLowFind: 'この軸では、低い周波数が広く見えます。いちばん下の端に、途切れない明るい帯がある絵を押してください。',
         sampleTourNext: '次', sampleTourAnswer: '答えを見る',
         hintFindingWrite: 'この 2 つの録音について気づいたことを、名前を添えて書く。書き出しにも入る',
         hintFindingWriteNot: '気づきは、基準 1 本と比べる録音 1 本について書きます。1 本ずつ選んでください',
