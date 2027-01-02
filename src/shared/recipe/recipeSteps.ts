@@ -6,7 +6,6 @@
  * analyzer lets one be set (kind, unit, bounds, what a new step starts with) is listed here.
  */
 import type { RecipeDocument } from './recipeSelection';
-import { operationGroup } from './operationGuide';
 import { catalogOperation, INPUT_FRAME, isSegments, metricSeries, outputOf, WANDAS_OPERATIONS, type CatalogOperation, type CatalogParam } from './recipeCatalog';
 
 /**
@@ -327,11 +326,14 @@ export const METRIC_RATE: Readonly<Record<string, number>> = {
     'wandas.audio.loudness_zwtv': 500, 'wandas.audio.sharpness_din': 500, 'wandas.audio.roughness_dw': 10,
 };
 
+// (Listed here, not read from the menu's groups: what is listed beside them there, such as a cut at given times, keeps the sound and its rate.)
+const MEASURES: ReadonlySet<string> = new Set(['rms_trend', 'sound_level', 'loudness_zwtv', 'roughness_dw', 'roughness_dw_spec', 'sharpness_din'].map(name => `wandas.audio.${name}`));
+
 /**
  * Whether an operation measures a sound over time (loudness, roughness, sharpness, a level). After another metric it
  * would run, taking that metric's values (sone, asper) for a sound: numbers that mean nothing, so it is refused there (R8).
  */
-export const measuresSound = (operation: string): boolean => operationGroup(operation) === 'time' && !['wandas.audio.trigger', 'wandas.segments.average'].includes(operation);
+export const measuresSound = (operation: string): boolean => MEASURES.has(operation);
 
 /**
  * The sampling rate after a step: a resampling step's target; a metric's series' rate (METRIC_RATE, or the input's
@@ -353,9 +355,8 @@ function rateAfter(node: RecipeNode, rate: number | undefined): number | undefin
         const hop = value('hop_length') ?? 512;
         return rate !== undefined && typeof hop === 'number' && hop > 0 ? rate / hop : undefined;
     }
-    // A level over time and a trigger's segments keep the recording's rate.
-    if (['wandas.audio.sound_level', 'wandas.audio.trigger', 'wandas.segments.average'].includes(node.operation)) return rate;
-    if (operationGroup(node.operation) === 'time') return undefined;
+    // (A level over time keeps the recording's rate.)
+    if (measuresSound(node.operation) && node.operation !== 'wandas.audio.sound_level') return undefined;
     if (node.operation !== 'wandas.audio.resampling') return rate;
     const target = value('target_sr');
     return typeof target === 'number' && Number.isFinite(target) && target > 0 ? target : undefined;

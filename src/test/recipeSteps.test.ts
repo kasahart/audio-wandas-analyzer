@@ -284,6 +284,18 @@ test("after a metric, a filter or an FFT is judged at the metric's series rate a
     assert.deepEqual([rateAt(rough), rateAt(withParam(rough, roughness, overlap, 0)), rateAt(withParam(rough, roughness, overlap, 0.75))], [10, 5, 20]);
 });
 
+test('a cut at given times keeps the rate for what follows, and is no metric, wherever the ＋ menu lists it (#1585)', () => {
+    const rule = 'Rule: a value that cannot run is marked before it runs (docs/display-rules.md R8). Fix: rateAfter and MEASURES (recipeSteps.ts) do not follow the groups of the menu.';
+    const { recipe: cut, id: segments } = withStep(entry, 'node-0', catalogOperation('wandas.audio.segment')!);
+    const { recipe: averaged, id: mean } = withStep(cut, segments, catalogOperation('wandas.segments.average')!);
+    const { recipe, id: high } = withStep(averaged, mean, catalogOperation('wandas.audio.highpass_filter')!, { cutoff: 9000 });
+    const step = recipeSteps(recipe, 16000).find(item => item.id === high)!;
+    assert.deepEqual([step.sampleRate, step.invalid, step.reason], [16000, 'cutoff', { kind: 'below', limit: 8000 }], rule);
+    const { recipe: loud, id: loudness } = withStep(entry, 'node-0', catalogOperation('wandas.audio.loudness_zwtv')!);
+    const series = recipeSteps(loud, 48000).find(item => item.id === loudness)!.series;
+    for (const id of ['segment', 'trigger', 'cross_correlation'].map(name => `wandas.audio.${name}`)) assert.notEqual(addableOperations('ChannelFrame', undefined, undefined, undefined, series).find(item => item.operation.id === id)?.off, 'metric', `${id}. ${rule}`);
+});
+
 test('a metric after a metric is refused: it would take sones or aspers for a sound (R8)', async () => {
     const { catalogOperation } = await import('../shared/recipe/recipeCatalog');
     const { recipe: loud, id: loudness } = withStep(entry, 'node-0', catalogOperation('wandas.audio.loudness_zwtv')!);
