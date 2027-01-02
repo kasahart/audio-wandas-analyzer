@@ -67,10 +67,10 @@ export function createEntryBaseField(deps: EntryBaseFieldDeps) {
          * another. Null with a recording, a condition or a set as the base, or with none chosen and nothing compared.
          */
         median: (): BaseMedian | null => {
-            const [base, ...compared] = comparison.slots(), chosen = comparison.baseGroup();
-            if (base || deps.base.asked() || (!comparison.baseOwn() && !compared.some(Boolean))) return null;
+            const [base, ...compared] = comparison.slots(), chosen = comparison.baseGroup(), own = comparison.baseOwn() || chosen !== null;
+            if (base || deps.base.asked() || (!own && !compared.some(Boolean))) return null;
             const name = chosen === null ? autoName() : setOf(chosen) !== null || deps.listsConditions() ? null : medianOf(`${deps.groupLabel(deps.group())} ${groups().label(chosen)}`);
-            return name === null ? null : { name, chosen: comparison.baseOwn() };
+            return name === null ? null : { name, chosen: own };
         },
         paint(): void {
             const conditions = deps.listsConditions(), { names, label: named } = groups(), grouping = deps.groupLabel(deps.group());

@@ -312,6 +312,16 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     await role(page, 0).click();
     await expect(page.locator('#hint-footer'), kept).toHaveText(STR.roleBarMedian.replace('{name}', median));
     expect((await rendered(page)).entry.slots.map(key => key?.split('#')[0] ?? null), kept).toEqual([null, first, null, null]);
+    // So does a group's own median, chosen by its name.
+    const group = page.locator('[data-action="entry-group"]'), grouped = await group.inputValue();
+    await group.selectOption('ch');
+    const named = (await page.locator('[data-action="entry-base"] option[value^="group:"]').first().getAttribute('value'))!;
+    await page.locator('[data-action="entry-base"]').selectOption(named);
+    await role(page, 0).click();
+    expect((await rendered(page)).entry.slots[0], kept).toBeNull();
+    await expect(page.locator('#hint-footer'), kept).not.toHaveText(STR.roleBarMedian.replace('{name}', median));
+    await page.locator('[data-action="entry-base"]').selectOption('auto');
+    await group.selectOption(grouped);
     await rows.nth(2).locator('.entry-nm').click();
     await role(page, 2).click();
     await expect.poll(async () => ((await rendered(page)).entry.slots[2] ?? '').split('#')[0]).toBe(second);
