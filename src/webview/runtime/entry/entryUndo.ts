@@ -23,13 +23,15 @@ export interface LeftOutDeps {
     /** The row a key is by now; null: it is not listed. */
     settled(key: string): string | null;
     nameOf(keys: readonly string[]): string;
+    /** The base and the grouping it is of, as text: another text is another base. */
+    baseNow(): string;
     rebuild(): void;
 }
 
 export function createLeftOut(deps: LeftOutDeps) {
     const { bar, strings, excluded, chosen } = deps;
     let taken: TakenOut | null = null;
-    let base: (() => void) | null = null;
+    let base: { back: () => void; now: string } | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     function close(): void {
         clearTimeout(timer);
@@ -58,12 +60,10 @@ export function createLeftOut(deps: LeftOutDeps) {
         /** The base that went with its grouping, and how it comes back; and it does. */
         baseGone(text: string, putBack: () => void): void {
             close();
-            base = putBack;
+            base = { back: putBack, now: deps.baseNow() };
             offer(text, 'data-action="entry-undo-base"', strings.dsBaseBack, BASE_SHOWN_MS);
         },
-        baseBack(): void { const back = base; close(); back?.(); },
-        /** Another base is chosen, or the grouping is another: the one that went is offered no more. */
-        baseChosen(): void { if (base) close(); },
+        baseBack(): void { const back = base?.back; close(); back?.(); },
         restore,
         /** The rows just taken out are back; null: none is offered any more. */
         takeBack(): TakenOut | null {
@@ -71,8 +71,8 @@ export function createLeftOut(deps: LeftOutDeps) {
             if (back) { restore(back.keys); close(); }
             return back;
         },
-        /** Once one of them is back another way, they are not offered. */
-        sync(): void { if (taken?.keys.some(key => !excluded.has(key))) close(); },
+        /** Once one of them is back another way, they are not offered; nor is the base that went, with another base or grouping chosen in whatever way. */
+        sync(): void { if (taken?.keys.some(key => !excluded.has(key)) || (base && base.now !== deps.baseNow())) close(); },
         now: (): string[] => [...excluded],
         /** These are left out, and no other (↶ ↷ of the comparison). */
         put(keys: readonly string[]): void {

@@ -6,7 +6,7 @@ import { getStrings } from '../../shared/i18n/strings';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { answerProbe, backendRequired, openEntry, roleCell, pickCsv, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, bridgeTiles, RealBackend } from './realBackend';
-import { setCondition, showView } from './viewSwitch';
+import { KEPT_MENU, setCondition, showView } from './viewSwitch';
 
 /**
  * A condition (several recordings of one folder, one value of a table's column, one beginning of the file name) is
@@ -252,6 +252,18 @@ test('the median of every recording stays the base when the grouping changes; a 
     await base.selectOption({ label: all });
     await expect(bar, rule).toBeHidden();
     await expect.poll(shown, rule).toBe(all);
+    // (A comparison kept with it is named by it, not as a group without a name.)
+    await roleCell(conditions(page).first(), 1).click();
+    await page.locator(`${KEPT_MENU} > summary`).click();
+    await expect(page.locator('#kept-new-name'), 'Fix: comparedText in src/webview/runtime/compare/keptComparisons.ts').toHaveValue(new RegExp(`${all}$`, 'u'));
+    await page.keyboard.press('Escape');
+    // So it is with one chosen by its cell 0.
+    await base.selectOption((await base.locator('option[value^="group:"]').last().getAttribute('value')));
+    const went = await shown();
+    await setCondition(page, 'entry-group', 'csv:plan');
+    await expect(bar.locator('.entry-undo-text'), rule).toContainText(went);
+    await roleCell(conditions(page).nth(1), 0).click();
+    await expect(bar, `${rule}; baseNow in src/webview/runtime/entry/entryUndo.ts`).toBeHidden();
 });
 
 test('two conditions are drawn as their means: half the amplitude in every recording is 6.02 dB lower, a quarter 12.04; the report names each recording under its condition', async ({ page }) => {

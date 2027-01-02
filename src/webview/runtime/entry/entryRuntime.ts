@@ -1307,7 +1307,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     }
     const handOver = (gone: ReadonlySet<string>): void => picking.handOver(gone, [...new Set([...gone].map(key => subjectOf(lineKey(key))))].filter(file => rows.every(row => row.filePath !== file || excluded.has(row.key))));
     const takenOut = createLeftOut({
-        bar: query<HTMLElement>('[data-entry-undo]'), strings, excluded, chosen, changing: () => comparison.changing(), settled: key => settled(lineKey(key)), rebuild,
+        bar: query<HTMLElement>('[data-entry-undo]'), strings, excluded, chosen, changing: () => comparison.changing(), settled: key => settled(lineKey(key)), rebuild, baseNow: () => JSON.stringify([slots()[0], comparison.baseGroup(), comparison.baseOwn(), chosen.group]),
         // One channel's row of a file is named with its channel: the file's other rows are still there.
         nameOf: keys => (keys.length === 1 ? rowName(keys[0]) : keys.length ? fileTitle(fileOfKey(keys[0])) : ''),
     });
@@ -1708,7 +1708,6 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             return;
         }
         if (target === groupSelect) {
-            takenOut.baseChosen();
             baseField.regroup(() => choose({ group: entryLines.pick(groupSelect.value as GroupId) }));
             return;
         }
@@ -1728,7 +1727,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             scheduleDistribution();
             return;
         }
-        if (target === baseSelect) { takenOut.baseChosen(); baseField.chosen(); return; }
+        if (target === baseSelect) { baseField.chosen(); return; }
         if (target.matches('[data-entry-batch-scope]')) { popovers.batch = (target as HTMLInputElement).value as 'filtered' | 'all'; return; }
         if (!basePicker.change(target)) filterPop.change(target);
     }));

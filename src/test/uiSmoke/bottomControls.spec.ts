@@ -358,7 +358,7 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     // So does a group's own median, chosen by its name.
     const group = page.locator('[data-action="entry-group"]'), grouped = await group.inputValue();
     await group.selectOption('ch');
-    const named = (await page.locator('[data-action="entry-base"] option[value^="group:"]').first().getAttribute('value'))!;
+    const named = (await page.locator('[data-action="entry-base"] option[value^="group:"]').last().getAttribute('value'))!;
     await page.locator('[data-action="entry-base"]').selectOption(named);
     await role(page, 0).click();
     expect((await rendered(page)).entry.slots[0], kept).toBeNull();
