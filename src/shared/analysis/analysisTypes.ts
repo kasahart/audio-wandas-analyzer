@@ -126,4 +126,6 @@ export interface LeftOutMessage {
     type: 'files-left-out';
     filePaths: string[];
     text: string | null;
+    /** Those of them for which no track was left. */
+    full?: string[];
 }

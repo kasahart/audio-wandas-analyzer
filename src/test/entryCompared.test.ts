@@ -215,3 +215,46 @@ test('a recording pressed as the base beside a median, and another moved meanwhi
     picking.notAdded([x]);
     assert.deepEqual([[...comparison.slots()], comparison.compared(), comparison.baseGroup(), comparison.groupBase()], [[a, null, c, b], 3, 'A', true], KEPT);
 });
+
+test('what no track was left for waits with the place it was given; the tracks without a number make room for it (#1579)', () => {
+    const rule = 'Rule: the tracks without a number go, and what was asked for comes in the place it was given (docs/display-rules.md R1). Fix: makeRoom in src/webview/runtime/entry/entryCompared.ts';
+    const { comparison, tracks, picking } = setUp(), [a, b, c, d, x, y] = ['a', 'b', 'c', 'd', 'x', 'y'].map(name => lineKey(`/${name}.wav`));
+    for (const key of [c, d]) picking.toggle(key);
+    picking.put(0, a);
+    picking.put(1, b);
+    picking.notAdded([]);
+    assert.deepEqual(picking.waiting(), []);
+    const refused = (slot: number, key: typeof x): void => { picking.put(slot, key); tracks.delete(key); picking.notAdded([key], [key]); };
+    refused(0, x);
+    refused(1, y);
+    assert.deepEqual([[...comparison.slots()], picking.waiting()], [[a, b, null, null], [x, y]], rule);
+    assert.equal(picking.makeRoom(), 2);
+    assert.deepEqual([[...comparison.slots()], [...tracks].sort(), picking.waiting()], [[x, y, null, null], [a, b, x, y], []], rule);
+    // The last one asked for a place has it; of more than there is room for, as many as come in.
+    picking.notAdded([]);
+    refused(1, c);
+    refused(1, d);
+    tracks.delete(a);
+    assert.deepEqual(picking.waiting(), [d], rule);
+    // Two channels of one recording wait with both their places, and count once; what came in since waits no longer.
+    picking.notAdded([]);
+    for (const key of [a, b]) tracks.add(key);
+    const [left, right] = ['/x.wav#ch1', '/x.wav#ch2'].map(lineKey);
+    comparison.setSlots([null, null, null, null]);
+    picking.put(0, left);
+    picking.put(1, right);
+    tracks.delete(x);
+    picking.notAdded([x], [x]);
+    refused(2, y);
+    assert.deepEqual([[...comparison.slots()], picking.waiting()], [[null, null, null, null], [x, y]], rule);
+    tracks.add(y);
+    picking.notAdded([d], [d]);
+    assert.deepEqual(picking.waiting(), [x, d], `${rule}: one that came in would lose its place to a second put`);
+    picking.makeRoom();
+    assert.deepEqual([...comparison.slots()].slice(0, 2), [left, right], rule);
+    // The next that is added leaves nothing waiting, nor does a file refused for another reason.
+    picking.notAdded([]);
+    assert.deepEqual(picking.waiting(), []);
+    picking.notAdded([c]);
+    assert.deepEqual(picking.waiting(), [], rule);
+});

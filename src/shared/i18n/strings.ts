@@ -589,6 +589,9 @@ export interface UiStrings {
     looseTake: string;
     looseTakeHint: string;
     looseTaken: string;
+    /** On the line that names what was not added: {n} tracks without a number go, {names} come. */
+    looseMakeRoom: string;
+    looseMakeRoomHint: string;
     editTracks: string;
     dsTrackMark: string;
     dsTracksOnly: string;
@@ -2276,6 +2279,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         looseTake: 'Take off the {n} without a number',
         looseTaken: '{n} recordings are off the tracks (↶ brings them back)',
         looseTakeHint: 'Takes the recordings compared in no place off the tracks (↶ brings them back)',
+        looseMakeRoom: 'Take off the {n} without a number and add {names}',
+        looseMakeRoomHint: 'The recording asked for becomes a track and gets the number you gave it',
         editTracks: 'tracks',
         dsTrackMark: 'Show in Tracks (＋ adds it, × takes it off)',
         dsTracksOnly: 'Compared only {n}',
@@ -3832,6 +3837,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         looseTake: '番号のない {n} 本を外す',
         looseTaken: '{n} 本をトラックから外しました（↶ で戻せます）',
         looseTakeHint: '比べていない録音をトラックから外します（↶ で戻せます）',
+        looseMakeRoom: '番号のない {n} 本を外して {names} を加える',
+        looseMakeRoomHint: '加えられなかった録音をトラックにして、押した番号も付けます',
         editTracks: 'トラック',
         dsTrackMark: 'トラックに出す・トラックから外す',
         dsTracksOnly: '比較中のみ {n}',

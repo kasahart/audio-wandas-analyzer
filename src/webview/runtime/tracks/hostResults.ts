@@ -24,7 +24,7 @@ export interface HostResultsDeps {
     announce(text: string): void;
     redraw(): void;
     /** Files asked for are no tracks: they are compared in no place, and the line under the top row says so until it is closed (null: off). */
-    leftOut(filePaths: readonly string[], text: string | null): void;
+    leftOut(filePaths: readonly string[], text: string | null, full: readonly string[]): void;
     /** After new results: the table, the cursor's spectra and the tests' view of the page. */
     updated(): void;
 }
@@ -59,7 +59,7 @@ export function createHostResults(deps: HostResultsDeps) {
         listed(this: void, filePaths: string[], label: string, newFolder: boolean): void {
             if (newFolder || !filePaths.length) deps.forgetChoices();
             if (newFolder) store.noneReturns();
-            if (newFolder || !filePaths.length) deps.leftOut([], null);
+            if (newFolder || !filePaths.length) deps.leftOut([], null, []);
             selection.showListing(label, filePaths, newFolder);
             sources.listed();
             if (newFolder) sources.offer();
@@ -70,7 +70,7 @@ export function createHostResults(deps: HostResultsDeps) {
             if (message.type === 'reanalyze-start') deps.busy(true, strings.reanalyzingFiles.replace('{count}', String(typeof message.count === 'number' ? message.count : 0)));
             else if (message.type === 'reanalyze-end') deps.busy(false);
             else if (message.type === 'analysis-file-progress') deps.busy(true, `(${message.current}/${message.total}) ${message.fileName || ''}`);
-            else if (message.type === 'files-left-out') deps.leftOut(message.filePaths, message.text);
+            else if (message.type === 'files-left-out') deps.leftOut(message.filePaths, message.text, message.full ?? []);
             else if (message.type === 'analysis-update' && Array.isArray(message.results)) update(message.results, listing ? message.selectedFilePaths : undefined);
         },
     };

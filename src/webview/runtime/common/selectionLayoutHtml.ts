@@ -74,7 +74,7 @@ export function selectionLayoutHtml(parts: SelectionLayoutParts, strings: Select
         + pythonButton
         + '  </div>'
         // Files asked for that are no tracks (the browser version's limit, a file not read), until its ✕. (No live region: the host's status line reads the failure out.)
-        + '  <div id="left-out-note" hidden><div></div><button type="button" class="sample-note-close" data-action="left-out-close" aria-label="' + escapeHtml(strings.sampleNoteClose) + '"' + hintAttr(strings.sampleNoteClose) + '>✕</button></div>'
+        + '  <div id="left-out-note" hidden><div></div><button type="button" class="tb-btn" data-action="left-out-room"' + hintAttr(strings.looseMakeRoomHint) + ' hidden></button><button type="button" class="sample-note-close" data-action="left-out-close" aria-label="' + escapeHtml(strings.sampleNoteClose) + '"' + hintAttr(strings.sampleNoteClose) + '>✕</button></div>'
         // What a sample set just opened shows, or what to do next in it, in one line over every arrangement (sampleNote.ts).
         + '  <div id="sample-note" hidden><div role="status"><span class="sample-note-label">' + escapeHtml(strings.sampleNoteLabel) + '</span> <span class="sample-note-text"></span></div>'
         + '<button type="button" class="tb-btn" data-action="sample-answer" hidden>' + escapeHtml(strings.sampleTourAnswer) + '</button>'

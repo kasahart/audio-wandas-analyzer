@@ -12,13 +12,15 @@ import { OTHER_CELL, roleCellsHtml, type RoleCellStrings } from '../common/roleC
 
 export interface TrackRolesDeps {
     document: Document;
-    strings: RoleCellStrings & Pick<UiStrings, 'looseTake' | 'looseTakeHint' | 'uiLocale'>;
+    strings: RoleCellStrings & Pick<UiStrings, 'looseTake' | 'looseTakeHint' | 'looseMakeRoom' | 'uiLocale'>;
     comparison: Pick<ComparisonState, 'slots'>;
     /** The number a file's track has, and the channel where it is one channel's. */
     role(filePath: string): { slot: number; ch: number | null } | undefined;
     nameOf(filePath: string): string;
     /** The tracks compared in no place. */
     loose(): string[];
+    /** The recordings that wait for a track, which those would leave room for. */
+    waiting(): string[];
     /** A file's row in the tracks, where there is one. */
     rowOf(filePath: string): Element | null;
 }
@@ -57,6 +59,14 @@ export function createTrackRoles(deps: TrackRolesDeps) {
                     box.innerHTML = text && `<button type="button" class="track-btn" data-action="tracks-drop-loose"${hintAttr(strings.looseTakeHint)}>${escapeHtml(text)}</button>`;
                     box.classList.toggle('has-loose', !!text);
                 }
+            }
+            // (On the line that names what was not added, in every view: the same, and what was asked for comes in their place.)
+            const room = document.querySelector<HTMLElement>('[data-action="left-out-room"]'), waiting = deps.waiting();
+            if (room) {
+                const names = waiting.slice(0, 2).map(file => deps.nameOf(file)).join(', ') + (waiting.length > 2 ? ` (+${waiting.length - 2})` : '');
+                const text = waiting.length ? strings.looseMakeRoom.replace('{n}', uiNumber(files.length, strings.uiLocale)).replace('{names}', () => names) : '';
+                room.hidden = !text;
+                if (room.textContent !== text) room.textContent = text;
             }
             if (!revealing) return;
             const row = deps.rowOf(revealing.filePath);

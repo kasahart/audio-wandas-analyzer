@@ -3,7 +3,7 @@ import test from 'node:test';
 import { getStrings, leftOutText } from '../shared/i18n/strings';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
-    LoadFailures, sessionFull, type FolderEntryHandle, type FoundFile,
+    LoadFailures, NoTrackLeft, sessionFull, type FolderEntryHandle, type FoundFile,
 } from '../webview/runtime/web/staticSources';
 
 const strings = getStrings('en');
@@ -113,9 +113,13 @@ test('a batch reports its failures grouped by reason, else the last file and the
     // The line that stays under the top row (#1565): how many were added, each that was not by its name, and why.
     const told = failures.leftOut(strings, 5);
     assert.deepEqual(told.filePaths, ['/sources/a.wav', '/sources/b.wav', '/sources/c.wav']);
+    assert.deepEqual(told.full, [], 'Rule: only a file for which no track was left can be given one by taking others off (docs/display-rules.md R1). Fix: LoadFailures in src/webview/runtime/web/staticSources.ts');
+    const noTrack = new LoadFailures();
+    noTrack.add('d.wav', new NoTrackLeft('full'), '/sources/d.wav');
+    assert.deepEqual(noTrack.leftOut(strings, 1).full, ['/sources/d.wav']);
     assert.equal(told.text, '2 added. Not added (3): a.wav, b.wav, c.wav. full broken');
     assert.equal(failures.leftOut(strings, 3).text, 'Not added (3): a.wav, b.wav, c.wav. full broken', 'none was added: nothing is said of 0');
-    assert.deepEqual(new LoadFailures().leftOut(strings, 3), { type: 'files-left-out', filePaths: [], text: null }, 'all were added: the line goes');
+    assert.deepEqual(new LoadFailures().leftOut(strings, 3), { type: 'files-left-out', filePaths: [], full: [], text: null }, 'all were added: the line goes');
 });
 
 /** Each visit opens the folder `rec` with these files, on what the visits before stored. */
