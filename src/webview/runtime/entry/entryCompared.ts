@@ -35,43 +35,51 @@ export function createEntryCompared(deps: EntryComparedDeps) {
     let handed: { before: Slots; compared: number; after: string; off: string[]; stood: TracksStand } | null = null;
     /** How the comparison stood before each change that asked for recordings that are no tracks yet (`files`): with one of them not added, it stands so again. */
     interface Stood { slots: Slots; compared: number; groupBase: boolean; baseGroup: string | null; baseOwn: boolean }
-    let asked: Array<{ was: Stood; files: string[]; after: string }> = [], noting = false;
+    let asked: Array<{ was: Stood; files: string[]; after: Stood }> = [], noting = false;
+    const stood = (): Stood => ({ slots: [...slots()], compared: comparison.compared(), groupBase: comparison.groupBase(), baseGroup: comparison.baseGroup(), baseOwn: comparison.baseOwn() });
     const slotsNow = (): string => slots().join('\n');
     /** A change of what is compared, kept until the recordings it asks for are tracks, or are not added (`notAdded`). `key`: what is given a place by it; null: whatever comes into one. */
     function noted<T>(key: LineKey | null, change: () => T): T {
         if (noting) return change();
-        const was: Stood = { slots: [...slots()], compared: comparison.compared(), groupBase: comparison.groupBase(), baseGroup: comparison.baseGroup(), baseOwn: comparison.baseOwn() }, waited = new Set(asked.flatMap(({ files }) => files)), there = new Set([...deps.shownFiles()].filter(file => !waited.has(file)));
+        const was = stood(), waited = new Set(asked.flatMap(({ files }) => files)), there = new Set([...deps.shownFiles()].filter(file => !waited.has(file)));
         noting = true;
         try { return change(); } finally {
             noting = false;
             const placed = key === null ? slotFiles(slots()).filter(file => !slotFiles(was.slots).includes(file)) : slotFiles([key]);
             const files = placed.filter((file): file is string => file !== null && !there.has(file));
             // (Where the host says nothing of what it did not add, VS Code, only the last are kept.)
-            if (files.length && was.slots.join('\n') !== slotsNow()) asked = [...asked.slice(-7), { was, files, after: slotsNow() }];
+            if (files.length && was.slots.join('\n') !== slotsNow()) asked = [...asked.slice(-7), { was, files, after: stood() }];
         }
     }
-    function standAgain(was: Stood): void {
-        comparison.setGroupBase(was.groupBase);
-        comparison.setBaseGroup(was.baseGroup, was.baseOwn);
+    /** Back to how it stood before a change; what was chosen since (`since`: the one compared now, the median as the base, the group that is the base) stays. */
+    function standAgain({ was, after }: { was: Stood; after: Stood }, since: Set<keyof Stood>): void {
+        const now = stood();
+        if (now.compared !== after.compared) since.add('compared');
+        if (now.groupBase !== after.groupBase) since.add('groupBase');
+        if (now.baseGroup !== after.baseGroup || now.baseOwn !== after.baseOwn) since.add('baseGroup');
+        const own = (field: keyof Stood): Stood => (since.has(field) ? now : was), group = own('baseGroup');
+        comparison.setGroupBase(own('groupBase').groupBase);
+        comparison.setBaseGroup(group.baseGroup, group.baseOwn);
         comparison.setSlots(was.slots);
-        comparison.setCompared(was.compared);
+        comparison.setCompared(own('compared').compared);
     }
     /**
      * The host is done with what was asked for, and did not add these files: none of them is compared, and a place one of them
      * took is its recording's again, as is the base. No edit of the user's: ↶ would only ask for them again.
      */
     function notAdded(files: readonly string[]): void {
-        const isOut = (key: LineKey | null | undefined): boolean => !!key && files.includes(subjectOf(key)), before = slotsNow(), requests = asked;
+        const isOut = (key: LineKey | null | undefined): boolean => !!key && files.includes(subjectOf(key)), before = slotsNow(), requests = asked, since = new Set<keyof Stood>();
         asked = [];
         if (!slots().some(isOut)) return;
         comparison.quietly(() => {
-            for (let last = requests.at(-1); last && last.after === slotsNow() && last.files.every(file => files.includes(file)); last = requests.at(-1)) { standAgain(last.was); requests.pop(); }
+            for (let last = requests.at(-1); last && last.after.slots.join('\n') === slotsNow() && last.files.every(file => files.includes(file)); last = requests.at(-1)) { standAgain(last, since); requests.pop(); }
             // (Something else was changed since: each place by itself, where the one that had it has no other by now.)
-            slots().forEach((key, slot) => {
-                if (!isOut(key)) return;
+            // (From the last: the ones without a number close up as one goes.)
+            for (let slot = slots().length - 1; slot >= 0; slot -= 1) {
+                if (!isOut(slots()[slot])) continue;
                 const had = requests.filter(({ was, files: of }) => of.some(file => files.includes(file)) && !isOut(was.slots[slot])).at(-1)?.was.slots[slot] ?? null;
                 comparison.setSlots(slots().map((own, at) => (at === slot ? (had && !slots().includes(had) ? had : null) : own)));
-            });
+            }
         });
         if (slotsNow() === before) return;
         deps.saveSlots([...slots()]);

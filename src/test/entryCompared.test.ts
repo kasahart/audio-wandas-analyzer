@@ -184,3 +184,21 @@ test('something else changed while the recording was on its way stays; the place
     picking.notAdded(['/other.wav']);
     assert.deepEqual([...comparison.slots()], [a, x, b, c], KEPT);
 });
+
+test('two without a number that are not added both go, and what was chosen while one was on its way stays chosen (#1575)', () => {
+    const { comparison, tracks, picking } = setUp(), [a, b, c, d, e, x, y] = ['a', 'b', 'c', 'd', 'e', 'x', 'y'].map(name => lineKey(`/${name}.wav`));
+    for (const [slot, key] of [[0, a], [1, b], [2, c], [3, d]] as const) picking.put(slot, key);
+    picking.put(4, x);
+    picking.put(4, y);
+    picking.put(1, e);
+    for (const key of [x, y]) tracks.delete(key);
+    picking.notAdded([x, y]);
+    assert.deepEqual([...comparison.slots()], [a, e, c, d], KEPT);
+    picking.put(1, x);
+    comparison.setCompared(2);
+    comparison.setBaseGroup('A');
+    comparison.setGroupBase(true);
+    tracks.delete(x);
+    picking.notAdded([x]);
+    assert.deepEqual([[...comparison.slots()], comparison.compared(), comparison.baseGroup(), comparison.groupBase()], [[a, e, c, d], 2, 'A', true], KEPT);
+});
