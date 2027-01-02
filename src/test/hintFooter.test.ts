@@ -85,13 +85,9 @@ test('what is cut can be read whole at the pointer, and only while it is cut (#1
     over(at('named'));
     assert.equal(at('line').hasAttribute('title'), false, 'left: the tooltip goes');
     assert.equal(at('named').title, 'whole name', 'its own title stays');
-    over(at('label'));
-    assert.equal(at('btn').hasAttribute('title'), false, 'the footer shows the whole hint');
     wide(footerEl, 300);
     over(at('label'));
-    assert.equal(at('btn').title, 'Export PNG', rule);
-    at('label').dispatchEvent(new dom.window.MouseEvent('mouseout', { bubbles: true, relatedTarget: null }));
-    assert.equal(at('btn').hasAttribute('title'), false);
+    assert.equal(at('btn').hasAttribute('title'), false, 'a hint cut in its own line is shown whole by the page (wholeHint.ts), not twice');
 });
 
 test('hints are also exposed as accessible descriptions', () => {

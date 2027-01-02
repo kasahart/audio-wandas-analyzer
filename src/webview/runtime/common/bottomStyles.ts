@@ -140,6 +140,9 @@ export function bottomStyles(): string {
             flex: 1; align-self: stretch; min-width: 0; line-height: 27px; padding: 0 10px;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
+        /* The whole of a hint the line has no room for, while the pointer rests (wholeHint.ts). */
+        #hint-whole { position: fixed; z-index: 90; box-sizing: border-box; padding: 6px; font-size: 12px; line-height: 16px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 4px; overflow-wrap: anywhere; pointer-events: none; }
+        #hint-whole[hidden] { display: none; }
         #task-status { flex: 0 1 auto; min-width: 0; padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
         #task-status[hidden] { display: none; }
         #task-status[data-state="busy"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1.5px solid var(--muted); border-top-color: transparent; border-radius: 50%; vertical-align: -1px; animation: awa-spin 0.8s linear infinite; }

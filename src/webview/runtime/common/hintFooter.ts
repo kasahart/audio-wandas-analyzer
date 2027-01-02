@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
+import { attachWholeHint } from './wholeHint';
 
 export interface HintFooter {
     show(text: string): void;
@@ -57,19 +58,16 @@ export function createHintFooter(doc: Document): HintFooter {
  */
 export const HINT_CHANGED_EVENT = 'awa-hint-changed';
 
-const isCut = (el: Element): boolean => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
-
-/** What the pointer is on and cannot be read whole: a line its box cuts with an ellipsis, or a control whose hint the footer has no room for. */
-function cutAt(node: Element | null, footer: HTMLElement | null): { on: Element; text: string } | null {
+/** What the pointer is on and cannot be read whole: a line its box cuts with an ellipsis. (A hint the footer has no room for: wholeHint.ts.) */
+function cutAt(node: Element | null): { on: Element; text: string } | null {
     for (let el = node; el && !el.hasAttribute('title'); el = el.parentElement) {
         if (el.scrollWidth > el.clientWidth + 1 && el.ownerDocument.defaultView?.getComputedStyle(el).textOverflow === 'ellipsis') return { on: el, text: el.textContent?.trim() ?? '' };
     }
-    const control = node?.closest<HTMLElement>('[data-hint]');
-    return control?.matches('button, a, label, select, input, summary') && !control.closest('[title]') && footer && isCut(footer)
-        ? { on: control, text: control.dataset.hint ?? '' } : null;
+    return null;
 }
 
 export function attachHoverHints(doc: Document, footer: HintFooter): void {
+    attachWholeHint(doc);
     // Where the pointer was last seen, and the hint this handler last put in the footer. A mouseover at that same place
     // comes from the page changing under a pointer at rest (a bar drawn again after a click, or a scroll): when a message
     // was written since (a refused value's reason), it stays instead of giving way to the hint of what the pointer rests
@@ -80,7 +78,7 @@ export function attachHoverHints(doc: Document, footer: HintFooter): void {
     let lent: Element | null = null;
     function lendTitle(node: Element | null): void {
         lent?.removeAttribute('title');
-        const cut = cutAt(node, doc.getElementById('hint-footer'));
+        const cut = cutAt(node);
         cut?.on.setAttribute('title', cut.text);
         lent = cut?.on ?? null;
     }
