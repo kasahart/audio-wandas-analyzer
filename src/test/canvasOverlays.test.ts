@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { useLightLevelColors } from '../webview/shell/levelColours';
-import { analysisWindowWeight, CURSOR_LINE_STYLE, drawAnalysisWindowBand, drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintFrameOutline, paintListened, paintLoopRegion, waveformCursorLineStyle } from '../webview/runtime/common/canvasOverlays';
+import { analysisWindowWeight, CURSOR_LINE_STYLE, drawAnalysisWindowBand, drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintFrameOutline, paintListened, paintLoopRegion, paintPlacedFrame, waveformCursorLineStyle } from '../webview/runtime/common/canvasOverlays';
 
 function recordingContext() {
     const calls: Array<[string, unknown[]]> = [];
@@ -94,6 +94,32 @@ test('the frame over a spectrogram is one box: all outside it is dimmed, nothing
     assert.deepEqual(drawn(box, true).dimmed, [[0, 0, 50, 80], [150, 0, 50, 80], [50, 10, 100, 50]], fix);
     assert.deepEqual(drawn({ ...box, bottom: 30 }).said, [], `${fix} (a low box says nothing)`);
     assert.deepEqual(drawn({ ...box, right: 80 }).said, [], `${fix} (nor a narrow one)`);
+});
+
+test('a narrow band is marked at its ends, clear of it: no line along it, and no strip of it left bright, listened through or not (#1584)', () => {
+    const fix = 'Rule: docs/display-rules.md R17 (狭い帯は端の印だけ). Fix: paintBandMarks in src/webview/runtime/common/canvasOverlays.ts.';
+    for (const ratio of [1, 2]) for (const [left, right] of [[-400, 800], [50, 150]]) for (const off of [false, true]) {
+        const { ctx, calls } = recordingContext(), box = { left: left * ratio, right: right * ratio, top: 30 * ratio, bottom: 36 * ratio };
+        if (off) paintPlacedFrame(ctx, 200 * ratio, box, ratio, true); else paintListened(ctx, 200 * ratio, 80 * ratio, box, ratio, null);
+        assert.equal(calls.filter(([name]) => name === 'strokeRect').length, 0, fix);
+        let at = [0, 0];
+        for (const [name, args] of calls) {
+            const to = args as number[];
+            if (name === 'lineTo' && to[1] === at[1]) {
+                assert.ok(Math.abs(to[0] - at[0]) <= 12 * ratio, `${fix} A mark is short.`);
+                assert.ok(to[1] + 2 * ratio < box.top || to[1] - 2 * ratio > box.bottom, `${fix} It lies clear of the band, its halo too.`);
+            }
+            if (name === 'lineTo' || name === 'moveTo') at = to;
+            if (name === 'fillRect') assert.deepEqual([to[1], to[3]], [0, 80 * ratio], `${fix} Only the time outside the loop is dimmed.`);
+        }
+    }
+    // The plates with what it spans have room from 36 px on, and stay out of a band until it has its outline (40 px).
+    for (const height of [36, 39, 40]) for (const without of [false, true]) {
+        const { ctx, calls } = recordingContext();
+        (ctx as unknown as { measureText(text: string): { width: number } }).measureText = text => ({ width: 6 * text.length });
+        paintListened(ctx, 400, 200, { left: 20, right: 380, top: 50, bottom: 50 + height }, 1, { time: '1.00–2.00 s', band: '1–2 kHz' }, without);
+        assert.equal(calls.filter(([name]) => name === 'fillText').length, height < 40 ? 0 : 2, `${fix} No words in a band of ${height} px.`);
+    }
 });
 
 test('analysisWindowWeight follows the named window and treats boxcar as flat', () => {

@@ -9,7 +9,7 @@ import { secondsSpanText } from '../../../shared/utils/numberText';
 import { loopAfterDrag, loopAfterGrip } from '../../screens/loopDrag';
 import type { PictureGestures } from '../../screens/pictureFrame';
 import type { ComparisonState } from '../../state/comparison';
-import { drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintFrameOutline, paintListened, paintLoopRegion, paintOverPlots } from '../common/canvasOverlays';
+import { drawDashedTimeLine, levelCursorLineStyle, levelLoopOutside, paintListened, paintLoopRegion, paintOverPlots, paintPlacedFrame } from '../common/canvasOverlays';
 import type { LayoutSettings } from '../common/layoutSettings';
 import type { LoopRegion, TrackId } from '../common/types';
 import { heardBandText } from '../playback/bandAudio';
@@ -65,7 +65,7 @@ export function createPictureTouch(deps: PictureTouchDeps) {
         const heard = { ...box, ...(timeOff ? { left: null, right: null } : {}), ...(bandOff ? { top: null, bottom: null } : {}) };
         if (heard.top !== null && heard.bottom !== null) paintListened(ctx, width, height, edges(heard), ratio, heard.left === null ? null : words, band.heard()?.without === true);
         else if (heard.left !== null) loopAlone();
-        if (timeOff || bandOff) paintFrameOutline(ctx, edges(box), ratio, true);
+        if (timeOff || bandOff) paintPlacedFrame(ctx, width, edges(box), ratio, true);
     }
     /** The loop a click was made in last, and so put the cursor in: while the loop is that one, it plays from the cursor. */
     let clicked: { start: number; end: number } | null = null;

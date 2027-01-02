@@ -248,19 +248,21 @@ export function paintLoopRegion(
  * What is listened to, on a spectrogram lane where the loop and the band cross: one box, all that is outside it
  * dimmed (over it and under it too), and at two of its corners what it spans (`words`), where they fit in it. `box`:
  * its edges in the lane's own pixels, `ratio` of them to a CSS pixel. `without`: everything but the band is heard: what is
- * dimmed is the box itself and all beside it, and over and under it nothing.
+ * dimmed is the box itself and all beside it, and over and under it nothing. A narrow band is marked beside it only (#1584).
  */
 export function paintListened(
     ctx: CanvasRenderingContext2D, W: number, H: number, box: { left: number; right: number; top: number; bottom: number }, ratio: number, words: { time: string; band: string } | null, without = false,
 ): void {
     const left = Math.max(0, Math.min(W, box.left)), right = Math.max(left, Math.min(W, box.right));
     const top = Math.max(0, Math.min(H, box.top)), bottom = Math.max(top, Math.min(H, box.bottom));
+    // (A strip a few pixels high left undimmed would look like a line of the sound: with a narrow band only the time outside the loop is dimmed.)
+    const narrow = isNarrow(box, ratio);
     ctx.save();
     ctx.fillStyle = levelLoopOutside();
-    if (without) {
+    if (without || narrow) {
         ctx.fillRect(0, 0, left, H);
         ctx.fillRect(right, 0, W - right, H);
-        ctx.fillRect(left, top, right - left, bottom - top);
+        if (without) ctx.fillRect(left, top, right - left, bottom - top);
     } else {
         ctx.fillRect(0, 0, W, top);
         ctx.fillRect(0, bottom, W, H - bottom);
@@ -268,8 +270,9 @@ export function paintListened(
         ctx.fillRect(right, top, W - right, bottom - top);
     }
     ctx.restore();
-    paintFrameOutline(ctx, box, ratio);
-    if (!words) return;
+    paintPlacedFrame(ctx, W, box, ratio);
+    // (A plate would hide what is in a narrow band, as its edges would.)
+    if (!words || narrow) return;
     const plate = (PLOT_TEXT_PX + 4) * ratio, pad = 4 * ratio, edge = 2 * ratio;
     ctx.save();
     ctx.font = `${PLOT_TEXT_PX * ratio}px sans-serif`;
@@ -304,6 +307,35 @@ export function paintFrameOutline(ctx: CanvasRenderingContext2D, box: { left: nu
         ctx.lineWidth = width * ratio;
         ctx.strokeRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
     }
+    ctx.restore();
+}
+
+/** Under this height (CSS px) a band's edges would hide what is in it, or pass for a part of the sound: it has marks at its corners instead. */
+const NARROW_BAND_PX = 40;
+const isNarrow = (box: { top: number; bottom: number }, ratio: number): boolean => box.bottom - box.top < NARROW_BAND_PX * ratio;
+/** How long a mark is, and how far it stays from the band (CSS px). */
+const BAND_MARK_PX = 12, BAND_MARK_GAP_PX = 4;
+
+/** The frame as placed: its outline, or the marks of a narrow band. `off`: placed and not listened through, dashed. */
+export function paintPlacedFrame(ctx: CanvasRenderingContext2D, W: number, box: { left: number; right: number; top: number; bottom: number }, ratio: number, off = false): void {
+    if (isNarrow(box, ratio)) paintBandMarks(ctx, W, box, ratio, off); else paintFrameOutline(ctx, box, ratio, off);
+}
+
+/** A narrow band's corners, clear of it: a short mark over and under it at each end, joined at the loop's ends by its side. */
+function paintBandMarks(ctx: CanvasRenderingContext2D, W: number, box: { left: number; right: number; top: number; bottom: number }, ratio: number, off: boolean): void {
+    if (!(box.right > box.left) || !(box.bottom > box.top)) return;
+    const { ink, halo } = levelInk(), left = Math.max(0, box.left), right = Math.min(W, box.right);
+    const top = box.top - BAND_MARK_GAP_PX * ratio, bottom = box.bottom + BAND_MARK_GAP_PX * ratio, long = Math.min(BAND_MARK_PX * ratio, (right - left) / 3);
+    if (!(right > left)) return;
+    ctx.save();
+    ctx.setLineDash(off ? [3 * ratio, 3 * ratio] : []);
+    ctx.beginPath();
+    for (const [end, inward, side] of [[left, long, box.left >= 0], [right, -long, box.right <= W]] as const) {
+        ctx.moveTo(end + inward, top); ctx.lineTo(end, top);
+        if (side) ctx.lineTo(end, bottom); else ctx.moveTo(end, bottom);
+        ctx.lineTo(end + inward, bottom);
+    }
+    for (const [colour, width] of [[halo, 4], [ink, 2]] as const) { ctx.strokeStyle = colour; ctx.lineWidth = width * ratio; ctx.stroke(); }
     ctx.restore();
 }
 
