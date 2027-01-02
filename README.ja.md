@@ -60,15 +60,15 @@ spectrum = RecipePlan.load("my-analysis.recipe.json").apply(wd.read("fan-09.wav"
 
 ## サンプルを選んで試す
 
-どれも合成した音です。何を入れたかが分かっているので、見つけられたかを答え合わせできます。
+どれも合成した音です。何を入れたかが分かっているので、見つけられたかを答え合わせできます。名前を押すと、そのサンプルがブラウザーで開きます。リンクは変わらないので、記事にも貼れます。
 
 | サンプル | 試せること |
 | --- | --- |
-| **検査**（最初はここから） | ファン 12 台のうち 4 台に音を足してあります。絵で見つけ、聴いて、比べて、書き出すまで、次にすることが上の 1 行に出ます |
-| **はじめて** | ファンの音 2 本。片方に足した高い音を、聴いて見る |
-| **設計案** | A・B・C を 3 本ずつ、平均で比べる |
-| **開発** | 加速する歯車箱。回転とともに上がる音と、共振を見る |
-| **振動試験** | 加振器の入力と応答から、伝達関数とコヒーレンスを見る |
+| **[検査](https://kasahart.github.io/audio-wandas-analyzer/?sample=inspect)**（最初はここから） | ファン 12 台のうち 4 台に音を足してあります。絵で見つけ、聴いて、比べて、書き出すまで、次にすることが上の 1 行に出ます |
+| **[はじめて](https://kasahart.github.io/audio-wandas-analyzer/?sample=start)** | ファンの音 2 本。片方に足した高い音を、聴いて見る |
+| **[設計案](https://kasahart.github.io/audio-wandas-analyzer/?sample=designs)** | A・B・C を 3 本ずつ、平均で比べる |
+| **[開発](https://kasahart.github.io/audio-wandas-analyzer/?sample=run-up)** | 加速する歯車箱。回転とともに上がる音と、共振を見る |
+| **[振動試験](https://kasahart.github.io/audio-wandas-analyzer/?sample=shaker)** | 加振器の入力と応答から、伝達関数とコヒーレンスを見る |
 | **保全**（VS Code 版） | 1 台のファンの 4 か月分と校正器。校正と推移を試す |
 
 **[▶ ブラウザーでサンプルを開く](https://kasahart.github.io/audio-wandas-analyzer/)**。自分の録音で試すときは、[録り方と名前の付け方](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.ja.md) をどうぞ。

@@ -20,6 +20,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 - **Distribution: every recording can be seen and heard, however many there are, and in the browser version too** (#1536). Where the small pictures do not fit at their values, the recordings stand in a row under the distribution, in the order of the value, the one chosen large in the middle. Press or drag across the distribution, flick the row, turn the wheel, or press `←` / `→` to go along them; the one it stops at plays while **Touch plays** is on, a press on its picture plays from there, and **Play the next one after** goes on along the row. A press on a bar there goes to the recording instead of narrowing to the bar's range; Alt+drag still picks a range. **Pictures** off takes the row away.
 - **Browser version: a `.wdf` recording opens**, the file wandas saves a recording in, with the calibration it holds, as in VS Code (#1477). What it is read with (1.7 MB) is downloaded with the first one opened.
+- Browser version: **a link can open a sample**, such as `?sample=designs`, with its comparison already on screen. The links are in the README's list of samples and keep working in later versions (#1490).
 
 **Fixed**
 

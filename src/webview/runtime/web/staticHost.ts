@@ -32,6 +32,7 @@ import { createStaticSummary } from './staticSummary';
 import { wavFileExport, writesToFiles } from './staticWavFile';
 import { createStaticFooter } from './staticFooter';
 import { SAMPLE_SETS, type SampleSet } from '../../../shared/samples/sampleSet';
+import { linkedSample } from '../../../shared/samples/sampleLink';
 import { sampleOpeningMessage } from '../../../shared/samples/sampleOpeningMessage';
 import { createBrowserCapture } from './browserCapture';
 import { clockText } from '../../../shared/utils/recordingFile';
@@ -661,6 +662,23 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             write: async (key, value) => (folderKeys.isFolderKey(key) ? folderKeys.write(key, value) : save(key, value)),
         },
     };
+    /** Something is opened: a link's name that no sample has is over, and the samples have their heading again. */
+    let sampleFound = (): void => {};
+    // A link may name a sample set (#1490): once the page can show it, it opens as its button does, and no sound starts.
+    ports.panelReady = async () => {
+        const linked = linkedSample(window.location?.search ?? '');
+        if (!linked) return;
+        if ('set' in linked) { host.openSamples?.(linked.set); return; }
+        // Said where the samples to choose from are, and on the status line for screen readers.
+        const notFound = fillTemplate(strings.browserSampleNotFound, { name: linked.unknown });
+        const heading = document.getElementById('sample-sets-heading');
+        if (heading) {
+            heading.textContent = notFound;
+            heading.style.color = 'var(--text)';
+            sampleFound = () => { heading.textContent = strings.samplesChoose; heading.style.color = ''; };
+        }
+        announce(notFound, 'failed');
+    };
     const controller = new ComparisonSessionController(ports);
     const host: WebviewHostApi = {
         downloadFile: (content, name, mimeType): void => { downloads.text(content, name, mimeType); },
@@ -842,6 +860,7 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
     }
     acceptDrops(window);
     function emitListing(entry = false, csv?: { name: string; text: string }): void {
+        sampleFound();
         const paths = Array.from(folder.keys());
         emit({ type: 'directory-selection', ...listingRoot(paths), filePaths: paths, ...(entry ? { entry } : {}), ...(csv ? { csv } : {}) });
     }

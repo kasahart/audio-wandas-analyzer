@@ -60,15 +60,15 @@ How each control works: [User guide](https://github.com/kasahart/audio-wandas-an
 
 ## Pick a sample and try
 
-All of them are synthetic, so you know what was put in and can check that you find it.
+All of them are synthetic, so you know what was put in and can check that you find it. Each name opens its sample in the browser; the links stay the same, so an article can use them.
 
 | Sample | What you try |
 | --- | --- |
-| **Inspection** (start here) | A sound was added to four of twelve fans. Find them by eye, listen, compare, export; a line at the top says the next step |
-| **Getting started** | Two fan sounds, one with a high tone added: listen and look |
-| **Design variants** | Designs A, B and C, three takes each, compared by their means |
-| **Development** | A gearbox speeding up: sounds that follow the speed, and a resonance |
-| **Vibration test** | A shaker's input and the response: transfer function and coherence |
+| **[Inspection](https://kasahart.github.io/audio-wandas-analyzer/?sample=inspect)** (start here) | A sound was added to four of twelve fans. Find them by eye, listen, compare, export; a line at the top says the next step |
+| **[Getting started](https://kasahart.github.io/audio-wandas-analyzer/?sample=start)** | Two fan sounds, one with a high tone added: listen and look |
+| **[Design variants](https://kasahart.github.io/audio-wandas-analyzer/?sample=designs)** | Designs A, B and C, three takes each, compared by their means |
+| **[Development](https://kasahart.github.io/audio-wandas-analyzer/?sample=run-up)** | A gearbox speeding up: sounds that follow the speed, and a resonance |
+| **[Vibration test](https://kasahart.github.io/audio-wandas-analyzer/?sample=shaker)** | A shaker's input and the response: transfer function and coherence |
 | **Maintenance** (VS Code) | Four months of one fan and a calibrator: calibration and the trend |
 
 **[▶ Open the samples in your browser](https://kasahart.github.io/audio-wandas-analyzer/)**. Ready for your own? [What to record, and how to name it](https://github.com/kasahart/audio-wandas-analyzer/blob/main/docs/own-data.md).
