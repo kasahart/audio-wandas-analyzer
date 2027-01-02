@@ -167,7 +167,7 @@ export interface TrackStageDeps {
     /** A recording heard from its picture, a track or not (tracks/pressedPlay.ts), and where its sound is. */
     heard?: LineHeard;
     /** Stops what sounds or waits to sound, wherever it was started; false: nothing did. `nearest`: what is heard for a median that is the base. */
-    stopSound?(): boolean; nearest?: Pick<NearestRecording, 'now' | 'press'>;
+    stopSound?(): boolean; nearest?: Pick<NearestRecording, 'now' | 'press' | 'none'>;
     /**
      * The Δ headline pressed: the band becomes the one every ▶ plays through and the compared recording plays
      * through it (over the region when one is set), `fromStart` as `play`; pressed again while that plays, it stops.
@@ -571,7 +571,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         else if (action === 'stage-delta-listen-base') listenToDelta(baseHeard);
         else if (action === 'stage-conclusion-report') report();
         else if (focus.act(action) || stack.act(action, (event.target as HTMLElement).closest<HTMLElement>('[data-action]'))) return;
-        else if (action === 'stage-base-nearest') deps.nearest?.press(shownCompare.path, comparison.groupBase(), state.baseAllowed.has(state.gateKey ?? ''));
+        else if (action === 'stage-base-nearest') deps.nearest?.press('compare', shownCompare.path, comparison.groupBase(), state.baseAllowed.has(state.gateKey ?? ''));
         else if (action === 'compare-play') { const path = (event.target as HTMLElement).closest<HTMLElement>('[data-path]')?.dataset.path; if (path) deps.play?.(path); }
         // A large base group is scanned only when asked (a folder of 10,000 files is not analysed by opening a comparison).
         else if (action === 'stage-base-scan') { if (state.gateKey) state.baseAllowed.add(state.gateKey); deps.rerender(); }
@@ -1146,7 +1146,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         root.dataset.figure = 'true';
         // (The base's line only where it is one recording. A group's median has no sound of its own: its nearest recording is heard; a mean has none.)
         const median = !!comparePath && !at.referencePath && !ofSet && at.spread?.bandOf !== 'interval' && (comparison.groupBase() || !comparison.slots()[0]);
-        const near = median ? deps.nearest?.now(comparePath, comparison.groupBase(), state.baseAllowed.has(state.gateKey ?? '')) : undefined;
+        const near = median ? deps.nearest?.now('compare', comparePath, comparison.groupBase(), state.baseAllowed.has(state.gateKey ?? '')) : deps.nearest?.none('compare');
         basePath = allowed.length === 1 && !at.unreadable.length && !at.gated ? allowed[0] : null;
         // (Every slot is a row of the report, its track hidden or not; a base recording not counted yet is not known.)
         reported = {

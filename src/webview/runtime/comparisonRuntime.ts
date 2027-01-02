@@ -809,7 +809,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** Says a line where a press could not do what it names: to screen readers and in the hint footer. */
     function sayHere(text: string) { announce(text); hintFooter.show(text); }
     const pictureBasis = stageBasis(() => undefined, tracks.analysisOf, path => entryScreen.compareData().fileEpoch?.(path) ?? '');
-    const nearest = createNearestRecording({ strings: STR, post: message => messaging.post(message), figures, basis: pictureBasis, members: (line, group) => entryScreen.basePaths(line ?? '', group), channel: entryScreen.stageChannel, seconds: lines => entryScreen.cost([...new Set(lines.map(fileOfKey))]).seconds,
+    const nearest = createNearestRecording({ strings: STR, post: message => messaging.post(message), figures, basis: pictureBasis, members: (line, group) => entryScreen.basePaths(line ?? '', group), isBase: group => (group ? comparison.groupBase() : !comparison.slots()[0]), channel: entryScreen.stageChannel, seconds: lines => entryScreen.cost([...new Set(lines.map(fileOfKey))]).seconds,
         name: entryScreen.fileTitle, play: pressedPlay.near, say: sayHere, changed() { bottom.controls?.sync(); scheduleRender(); } });
     const bottomBar = createBottomBar({
         document, strings: STR, say: sayHere, nearest, arrangement: arrangements.now, playback, band: listenBand, region: regionInView, comparison, layout, tracks: trackStore, recordOf: tracks.ofFile,

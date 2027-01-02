@@ -40,7 +40,7 @@ export interface BottomBarDeps {
     /** The comparison, once it is made; the tiles, where the page has them. */
     compare(): { hasRegion(): boolean; playTarget(): string | null; play(line?: string, at?: number | null): boolean } | null;
     /** What is heard for the median that is the base, compared with this line, and a press for it (compare/nearestRecording.ts). */
-    nearest: { now(compared: string | null): Nearest; press(compared: string | null, byGroup: undefined, allowed: undefined, at: number | null): void };
+    nearest: { now(place: 'bar', compared: string | null): Nearest; none(place: 'bar'): void; press(place: 'bar', compared: string | null, byGroup: undefined, allowed: undefined, at: number | null): void };
     tiles: { playing(): string | null; stopSound(): void; chains(): boolean; setChain(on: boolean): void; playSlot(slot: number, at: number | null): void; heardChanged(): void } | undefined;
     /** The recording that sounds as a track, the track that does or waits to, and the event heard alone. */
     playingPath(): string | null;
@@ -69,7 +69,7 @@ export function createBottomBar(deps: BottomBarDeps) {
     const comparedNow = (): string | null => deps.compare()?.playTarget() ?? comparison.slots().slice(1).find(key => key && !isCondition(key)) ?? null;
     /** The median the user chose as the base, in the bar: its name, and the recording heard for it. */
     function medianRole(name: string, playing: string | null): BottomControlsState['roles'][number] {
-        const near = deps.nearest.now(comparedNow());
+        const near = deps.nearest.now('bar', comparedNow());
         return { name, playing: near.state === 'ready' && near.file === playing, median: 'chosen', near };
     }
     function state(): BottomControlsState {
@@ -79,6 +79,7 @@ export function createBottomBar(deps: BottomBarDeps) {
         const playing = tilePlaying ?? deps.playingPath();
         const lines = [comparison.slots()[0] ?? entry.baseCondition(), ...comparison.slots().slice(1)];
         const names = entry.roleNames(), median = entry.baseMedian();
+        if (lines[0] || !median?.chosen) deps.nearest.none('bar');
         const placed = comparison.region();
         const event = deps.eventHeard();
         return {
@@ -197,7 +198,7 @@ export function createBottomBar(deps: BottomBarDeps) {
         // (A condition is gone to in the list, where its recordings are heard one at a time.)
         if (line && isCondition(line)) { deps.choose(line, line); return; }
         const median = line || slot !== 0 ? null : entry.baseMedian();
-        if (median?.chosen) { deps.nearest.press(comparedNow(), undefined, undefined, deps.sharedTime()); return; }
+        if (median?.chosen) { deps.nearest.press('bar', comparedNow(), undefined, undefined, deps.sharedTime()); return; }
         if (!line) {
             // (Picked in the folder and hidden by a filter since, no row says it is chosen: it is given no role.)
             const chosen = entry.pickedLine() ?? (entry.pickHidden() ? null : deps.chosen() ?? (playback.trackId !== null ? trackStore.require(playback.trackId).result.filePath : null));

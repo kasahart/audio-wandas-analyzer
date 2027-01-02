@@ -26,6 +26,8 @@ export interface NearestRecordingDeps {
     basis(filePath: string): string;
     /** The recordings the median is taken from, as lines, for this compared one (null: none is), and the channel each is read as. */
     members(compared: string | null, byGroup: boolean): readonly string[];
+    /** Whether a median is the base now, for this compared one. */
+    isBase(byGroup: boolean): boolean;
     channel(this: void, line: string, compared: string | null, byGroup: boolean): number | null;
     /** How much audio these lines are (s). */
     seconds(lines: readonly string[]): number;
@@ -44,6 +46,9 @@ const SPECTRUM = preset.recipe;
 /** The file nearest, or that the recordings are none of them on one scale with the compared one. */
 type Found = { file: string } | { file: null };
 
+/** Where the median that is the base is shown, with what is heard for it: the bar at the bottom, and Compare's legend. */
+export type Place = 'bar' | 'compare';
+
 export type NearestRecording = ReturnType<typeof createNearestRecording>;
 
 export function createNearestRecording(deps: NearestRecordingDeps) {
@@ -58,7 +63,8 @@ export function createNearestRecording(deps: NearestRecordingDeps) {
     /** The answers asked once more, after the backend had let go what they are made of: a second time they stay failed. */
     const again = new Set<string>();
 
-    let standing: string | null = null;
+    /** What each place shows for the median that is the base, while it shows one. */
+    const standing: Record<Place, { file: string; byGroup: boolean; group: string; compared: string | null } | null> = { bar: null, compare: null };
 
     const specOf = (channel: number | null): StageSpec => ({ key: `nearest|${channel ?? '*'}`, message: { stage: String(SPECTRUM.output), recipe: channel === null ? SPECTRUM : withChannel(SPECTRUM, channel) } });
     const groupId = (members: readonly string[]): string => JSON.stringify(members);
@@ -66,14 +72,20 @@ export function createNearestRecording(deps: NearestRecordingDeps) {
     /** The nearest to the median of `members`, compared with `compared`. */
     function find(compared: string | null, members: readonly string[], byGroup: boolean): Nearest {
         const against = compared !== null && !isCondition(compared) ? compared : null;
-        const channelOf = (line: string): number | null => deps.channel(line, compared, byGroup);
+        // (A median's recordings are all read as one channel: asked for once, as each asking goes through the whole table.)
+        const ofBase = members.find(line => line !== against), shared = compared === null || ofBase === undefined ? null : deps.channel(ofBase, compared, byGroup);
+        const own = against === null ? null : deps.channel(against, compared, byGroup);
+        const channelOf = (line: string): number | null => (line === against ? own : shared);
         const files = new Map<string, string>(), keys: FigureKey[] = [];
-        const base: string[] = [];
+        const base = new Set<string>();
         source.drawing();
         let waiting = false;
         const byChannel = new Map<number | null, string[]>();
         // (The compared one's spectrum says which recordings the median is of: those on its axis and its reference.)
-        for (const line of [...members, ...(against === null ? [] : [against])]) byChannel.set(channelOf(line), [...(byChannel.get(channelOf(line)) ?? []), fileOfKey(line)]);
+        for (const line of [...members, ...(against === null ? [] : [against])]) {
+            const channel = channelOf(line), paths = byChannel.get(channel);
+            if (paths) paths.push(fileOfKey(line)); else byChannel.set(channel, [fileOfKey(line)]);
+        }
         for (const [channel, paths] of byChannel) {
             const spec = specOf(channel), lacking = paths.some(path => ['missing', 'pending'].includes(source.answer(spec, path).state));
             // (One asking at a time: the next channel's is asked for once this one's are in.)
@@ -86,9 +98,9 @@ export function createNearestRecording(deps: NearestRecordingDeps) {
             if (!files.has(key)) { files.set(key, file); keys.push(figureKey(key, data === undefined ? 'failed' : 'ready', data ?? '')); }
             return key;
         };
-        for (const line of members) { const key = keyOf(line); if (!base.includes(key)) base.push(key); }
+        for (const line of members) base.add(keyOf(line));
         if (!keys.some(entry => entry.state === 'usable')) return { state: 'none', why: strings.nearestUnread };
-        const lines = [...(against === null ? [] : [{ id: 'compared', of: { key: keyOf(against) }, role: 'compare1' }]), { id: 'median', of: { median: base }, role: 'base' }];
+        const lines = [...(against === null ? [] : [{ id: 'compared', of: { key: keyOf(against) }, role: 'compare1' }]), { id: 'median', of: { median: [...base] }, role: 'base' }];
         const key = answerKey({ ask: ['nearest', lines, keys.map(entry => [entry.key, entry.state])], version: { by: 'request' } });
         if (answers.ask(key)) {
             figure.nearest({ spec: { lanes: [{ id: 'spectrum', kind: 'lines', lines }], keys } }, reply => {
@@ -104,23 +116,28 @@ export function createNearestRecording(deps: NearestRecordingDeps) {
         return answers.state(key) === 'failed' ? { state: 'none', why: strings.nearestFailed } : { state: 'reading' };
     }
 
-    /** What is heard for the median the base is, of this compared line (null: nothing is compared). `allowed`: its recordings are read already, or were asked for. */
-    function now(compared: string | null, byGroup = false, allowed = false): Nearest {
+    function look(compared: string | null, byGroup = false, allowed = false): Nearest {
         const members = deps.members(compared, byGroup);
         if (!members.length) return { state: 'none', why: strings.nearestUnread };
         if (allowed) asked.add(groupId(members));
         else if (!asked.has(groupId(members)) && (members.length > LARGE_BASE || deps.seconds(members) > LARGE_BASE_S)) return { state: 'held', count: members.length };
-        const near = find(compared, members, byGroup);
-        if (near.state === 'ready') standing = near.file;
+        return find(compared, members, byGroup);
+    }
+    /** What is heard for the median `place` shows as the base, of this compared line (null: nothing is compared). `allowed`: its recordings are read already, or were asked for. */
+    function now(place: Place, compared: string | null, byGroup = false, allowed = false): Nearest {
+        const near = look(compared, byGroup, allowed);
+        standing[place] = near.state === 'ready' ? { file: near.file, byGroup, compared, group: groupId(deps.members(compared, byGroup)) } : null;
         return near;
     }
     return {
         now,
-        /** Whether this recording is the one heard for the median shown last. */
-        stands: (filePath: string): boolean => standing === filePath,
+        /** `place` shows no median that is the base (any more). */
+        none(place: Place): undefined { standing[place] = null; },
+        /** Whether this recording is the one heard for a median that is the base now: what a place showed last is not, once the base is another (the place may be drawn later, or not be on show). */
+        stands: (filePath: string): boolean => Object.values(standing).some(of => of?.file === filePath && deps.isBase(of.byGroup) && groupId(deps.members(of.compared, of.byGroup)) === of.group),
         /** ▶ of the median pressed: the nearest plays (or stops, where it is the one that sounds). What is the base and what is compared stay. */
-        press(this: void, compared: string | null, byGroup = false, allowed = false, at: number | null = null): void {
-            const near = now(compared, byGroup, allowed);
+        press(this: void, place: Place, compared: string | null, byGroup = false, allowed = false, at: number | null = null): void {
+            const near = now(place, compared, byGroup, allowed);
             if (near.state === 'ready') deps.play(near.file, at);
             else if (near.state === 'none') deps.say(near.why);
             else if (near.state === 'reading') deps.say(strings.hintNearestReading);
