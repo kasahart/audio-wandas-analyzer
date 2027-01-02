@@ -89,6 +89,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'stage-conclusion-report',
     'stage-steps',
     'stage-focus-close',
+    'stage-focus-side',
     'stage-stack',
     'stage-stack-png',
     'stage-stack-with',
@@ -648,7 +649,7 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         id: 'compare-focus-picture',
         label: 'In Compare, where the step shown is a spectrum of the sound, rest the pointer on a recording\'s line: that recording\'s spectrogram is in a small window over the figure, with a line at the frequency read; a click on the line keeps it open (and plays the recording with Touch plays on), a click on the picture plays from there; ✕ or Esc closes it',
         entryPoints: ['canvas-gesture'],
-        triggers: ['stage-focus-close', 'Click', 'Esc'],
+        triggers: ['stage-focus-close', 'stage-focus-side', 'Click', 'Esc'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

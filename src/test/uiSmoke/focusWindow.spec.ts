@@ -32,10 +32,10 @@ const sounds = (page: Page): Promise<string> => page.evaluate(() => document.que
 
 /** The host's answer: the recordings that are tracks. */
 async function added(page: Page, ...files: string[]): Promise<void> {
-    await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(filePath => ({
-        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 8000, durationSeconds: 1, channelCount: 1, sampleCount: 8000,
+    await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map(([filePath, audioSource]) => ({
+        filePath, fileName: filePath.split('/').at(-1), audioSource, sampleRateHz: 8000, durationSeconds: 1, channelCount: 1, sampleCount: 8000,
         channels: [{ label: 'L', peakAbsolute: 0.1, fullScale: true, waveform: { min: [-0.1, -0.1], max: [0.1, 0.1], minT: [0.1, 0.6], maxT: [0.2, 0.7], absolutePeak: 0.1 } }],
-    })) } })), files);
+    })) } })), files.map(file => [file, `data:audio/wav;base64,${readFileSync(file).toString('base64')}`]));
 }
 /** Six recordings: the first compared (a track), the others the base group, each with its own line. */
 async function open(page: Page): Promise<{ files: string[]; done: () => Promise<void> }> {
@@ -162,5 +162,48 @@ test('a recording taken out of the comparison takes its kept window with it', as
     await expect(page.locator('.track-row')).toHaveCount(1);
     await settled(page);
     await expect.poll(() => focus(page), { message: 'Rule: the window is of a recording of the comparison (docs/display-rules.md R6). Fix: src/webview/runtime/compare/focusWindow.ts paint()' }).toBeNull();
+    await done();
+});
+
+test('a kept window goes to the recording that sounds, however it was started in Compare, and can be moved to its other side (#1562)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(150_000);
+    const rule = 'Rule: a kept window shows the recording that sounds, or no line of where it is (docs/display-rules.md R6). Fix: followSound / otherSounds in src/webview/runtime/compare/focusWindow.ts';
+    const { files, done } = await open(page);
+    await showView(page, 'table');
+    const row = (at: number) => page.locator(`[data-entry-rows] tr[data-file-path="${files[at]}"]`), name = (at: number): string => files[at].split('/').at(-1)!;
+    await row(5).locator('.entry-name').click();
+    await page.keyboard.press('0');
+    await roleCell(row(2), 2).click();
+    await added(page, files[0], files[2], files[5]);
+    await showView(page, 'compare');
+    await expect.poll(() => frame(page), { timeout: 30_000 }).not.toBeNull();
+    await settled(page);
+    const first = await rest(page, 0.3);
+    await page.mouse.click(first.x, first.y);
+    await expect.poll(async () => (await focus(page))?.pinned).toBe(true);
+    const chip = (slot: number) => page.locator('#bottom-controls [data-action="role-chip"]').nth(slot);
+    const ways: Array<[string, () => Promise<void>, number]> = [
+        ['role 2 in the bar', () => chip(2).click(), 2],
+        ['role 0 in the bar', () => chip(0).click(), 5],
+        ['▶ beside the line of 1', () => page.locator(`[data-action="compare-play"][data-path^="${files[0]}"]`).first().click(), 0],
+        ['▶ in the list', () => page.locator(`#entry-screen tr[data-file-path="${files[2]}"] [data-action="entry-row-play"]`).first().click(), 2],
+        ['the key 1, and Space for what sounds and for it', async () => { await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()); for (const key of ['1', 'Space', 'Space']) await page.keyboard.press(key); }, 0],
+    ];
+    await page.evaluate(() => {
+        const playing = new Set<HTMLMediaElement>();
+        Object.defineProperty(HTMLMediaElement.prototype, 'paused', { configurable: true, get(this: HTMLMediaElement) { return !playing.has(this); } });
+        HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) { playing.add(this); return Promise.resolve(); };
+        HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) { playing.delete(this); };
+    });
+    for (const [what, press, at] of ways) {
+        await press();
+        await expect.poll(() => page.locator('#bottom-controls [data-bc="at"]').evaluate(part => part.textContent), { message: what }).toContain(name(at).replace('.wav', ''));
+        await expect(page.locator('#bottom-controls [data-action="play-chosen"]'), what).toHaveAttribute('aria-pressed', 'true');
+        await expect.poll(async () => { const now = await focus(page); return now && [now.path, now.pinned].join(); }, { message: `${what}. ${rule}` }).toBe(`${name(at)},true`);
+    }
+    const before = (await page.locator('.stage-focus').boundingBox())!;
+    await page.locator('[data-action="stage-focus-side"]').click();
+    await expect.poll(async () => Math.abs((await page.locator('.stage-focus').boundingBox())!.x - before.x), { message: `Rule: a kept window can be moved off the lines it covers. ${FIX}` }).toBeGreaterThan(before.width / 2);
     await done();
 });

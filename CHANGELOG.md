@@ -27,6 +27,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- **Compare: the small spectrogram window shows the recording you hear** (#1562). A window kept open goes to the recording that begins to sound; one that only follows the pointer draws no playback line over another recording's picture. **⇄** moves a kept window to the other side of the plot, and one opened by **Read the largest Δ** stands off the point read.
 - **Browser version: only recordings that were added are marked as added** (#1565). With more than 8 chosen at once, or a file that cannot be read, a line under the top row says how many were added and names the others, and it stays until you close it. One that was left out keeps no number in the comparison either.
 - **With a median as the base, pressing 0 in the bar at the bottom no longer takes the compared recording away** (#1555). It called the base empty and made the compared recording the base. It now names the median and leaves the comparison as it is. Choosing **Median of All** also says so; it named another base.
 - **The buttons of the bar at the bottom stay where they are when a sound starts or stops** (#1556). The playback position pushed them aside by about 75 px. In a wide window, placing a region or a band moves none of them either.
