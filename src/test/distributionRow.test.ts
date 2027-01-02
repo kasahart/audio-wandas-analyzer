@@ -1,6 +1,7 @@
 /** The row of recordings under the distribution (runtime/entry/distributionRow.ts): its order, where a value leads, and where its pictures stand. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { leavesIn, leftOutPast } from '../webview/runtime/entry/distributionGroups';
 import { leafAt, leafOrder, leafPage, leafSize, nearestLeaf } from '../webview/runtime/entry/distributionRow';
 
 const FIX = 'Fix: src/webview/runtime/entry/distributionRow.ts';
@@ -25,4 +26,15 @@ test('the pictures of the row stand beside one another, the middle one larger, a
     }
     assert.equal(leafPage(1264, leafSize(1264, 640)), 5);
     assert.equal(leafPage(374, leafSize(374, 520)), 1, 'one on a phone');
+});
+
+test('a step past the last recording a range leaves is said only where the range left out another of the group further on (#1563)', () => {
+    const group = (name: string, values: number[]) => ({ name, label: name, items: values.map(value => ({ key: `${name}${value}`, value })) });
+    const groups = [group('a', [1, 2, 3, 4]), group('b', [2, 3])];
+    const middle = { low: 1.5, high: 3.5 }, upper = { low: 1.5, high: 9 };
+    assert.deepEqual(leavesIn(groups, middle).map(one => one.items.map(item => item.key)), [['a2', 'a3'], ['b2', 'b3']]);
+    const rule = 'Rule: nothing is said of the filter where it took no recording away in that direction (docs/display-rules.md R4). Fix: leftOutPast in src/webview/runtime/entry/distributionGroups.ts';
+    assert.deepEqual([leftOutPast(groups, middle, 'a3', 1), leftOutPast(groups, middle, 'a2', -1), leftOutPast(groups, upper, 'a2', -1)], [true, true, true], rule);
+    assert.deepEqual([leftOutPast(groups, upper, 'a4', 1), leftOutPast(groups, middle, 'b3', 1), leftOutPast(groups, middle, 'b2', -1), leftOutPast(groups, null, 'a4', 1)], [false, false, false, false], rule);
+    assert.deepEqual([leftOutPast(groups, { low: 7, high: 8 }, null, 1), leftOutPast(groups, { low: 0, high: 9 }, null, 1)], [true, false], rule);
 });

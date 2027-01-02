@@ -189,7 +189,7 @@ function distributionHtml(strings: EntryStrings): string {
                         <span class="entry-spacer"></span>
                         <span class="entry-dist-legend" data-entry-dist-legend></span>
                     </div>
-                    <div class="entry-dist-note"><span data-entry-dist-note></span><span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>
+                    <div class="entry-dist-note"><span data-entry-dist-note></span><button type="button" data-entry-dist-unfilter data-action="entry-dist-unfilter"${hintAttr(strings.hintDistUnfilter)} hidden>${escapeHtml(strings.dsDistUnfilter)}</button><span class="plot-readout" data-plot-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span></div>
                     <div class="entry-dist-figure" data-entry-dist-figure hidden></div>
                     <div class="entry-leaf-row" data-entry-dist-row role="group" aria-label="${escapeHtml(strings.leafLabel)}" hidden>
                         <svg class="entry-leaf-link" data-leaf-link aria-hidden="true"><path fill="none"/></svg>

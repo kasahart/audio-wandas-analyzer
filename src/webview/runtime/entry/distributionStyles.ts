@@ -28,6 +28,9 @@ export function distributionStyles(): string {
         .entry-dist-note { display: flex; gap: 8px; align-items: center; min-height: 16px; color: var(--muted); font-size: 12px; }
         /* What a drag does, on one line: it gives way to the readout while a point is read, so the plots never move. */
         .entry-dist-note > [data-entry-dist-note] { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* (Over the line's own height, so that it moves nothing as it comes.) */
+        .entry-dist-note > button { flex: none; height: 24px; margin: -4px 0; padding: 0 8px; }
+        .entry-dist-note > button[hidden] { display: none; }
         .entry-dist-note > .plot-readout { justify-content: flex-end; }
         .entry-dist-note > .plot-readout[hidden] { flex: 0 0 0; min-width: 0; }
         .entry-dist-figure { position: relative; margin-top: 4px; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; flex: 0 1 auto; }

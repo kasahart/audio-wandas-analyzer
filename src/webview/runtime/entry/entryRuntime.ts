@@ -458,10 +458,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             distPictures = under.places(items);
             placeThumbs();
         },
-        goTo: ({ group, value, row, done }) => {
-            const back = tableNow(), stood = under.row.toValue(group, value, row, done);
-            return () => { stood(); back(); };
-        },
+        goTo: ({ group, value, row, done }) => { const back = tableNow(), stood = under.row.toValue(group, value, row, done); return () => { stood(); back(); }; },
         shownAs: shown => under.shownAs(shown),
         drawn: () => {
             under.row.marks();
@@ -477,6 +474,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         nameOf: key => rowName(key), valueOf: item => `${valueLabel(chosen.value)} ${formatValue(item.value)}`, place: key => distFigure?.place(key) ?? null,
         colourOf: key => { const slot = slots().findIndex(own => !!own && subjectOf(own) === fileOfKey(key)); return slot < 0 ? undefined : roleColorOf(slot === 0 ? 'base' : `compare${slot}`) ?? unnumberedColour(slots()[slot]); },
         placed: () => placeThumbs(), changed: scheduleDistribution, noted: () => writeDistNote(),
+        range: () => valueRange(), unfilter: query<HTMLElement>('[data-entry-dist-unfilter]'), announce: text => deps.announce(text),
         choose: key => { if (focus.key !== lineKey(key)) focusRecording(key); deps.announce(rowName(key)); },
     });
     /** The column last handed to the figure service, as text, and its version: another text is another version (compared whole, never by a hash of it). */
@@ -507,7 +505,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const legend = query<HTMLElement>('[data-entry-dist-legend]');
         const legendHtml = distributionLegendHtml(slots(), key => ({ name: rowName(key), colour: unnumberedColour(key) }), strings);
         if (legend.innerHTML !== legendHtml) legend.innerHTML = legendHtml;
-        writeDistNote();
+        under.ranged(); writeDistNote();
         const labels = groupLabels(shown.map(group => group.name));
         const prefix = chosen.group === 'ch' ? `${strings.dsCh} ` : '';
         // On the right the groups share the height; above the table they stay low, two of them in view (the rest scroll),
@@ -528,7 +526,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             roles: slots().flatMap((key, slot) => { const row = key ? standIn.get(key) : undefined; return row ? [{ row, role: slot === 0 ? 'base' : `compare${slot}` }] : []; }),
             rowName, selection: range, axes: `${value}|${chosen.group}`, pictures: distributionOnly && pictures && !!deps.thumbs && !deps.distributionDots, pictureLane, goes: leaves !== null, chosen: middle,
         }, width, lane);
-        if (leaves) under.row.show(leafGroups(shown, groupLabel, key => { const row = rowOf(key); return row ? valueOf(row, value) : null; }, range), middle, leaves); else under.row.hide();
+        if (leaves) under.show(leafGroups(shown, groupLabel, key => { const row = rowOf(key); return row ? valueOf(row, value) : null; }), middle, leaves); else under.row.hide();
         return true;
     };
     // The chain is edited where the analysis is decided: the track view's steps (trackStageMode.ts). The table
@@ -1126,6 +1124,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const filter = chosen.filters.find(item => item.column === chosen.value);
         return filter?.kind === 'range' ? { low: filter.low, high: filter.high, ...(filter.closed ? { closed: true } : {}) } : null;
     }
+    const rangeOff = (): void => choose({ filters: chosen.filters.filter(filter => filter.column !== chosen.value) });
     /** Reading the headers: quick, but a large folder takes a moment, and it can be stopped. */
     function renderProbing(): void {
         const probing = headers.progress();
@@ -1638,7 +1637,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if (deps.tileColumns?.() != null || (chosen.mode === 'all' && ((focus.picked && key === focus.key) || key === slots()[comparison.compared()]))) { Object.assign(focus, { key, inSet: target.closest('tr')?.dataset.inSet }); excludeFocused(); return; }
             takenOut.leaveOut({ keys: [key], focus: { key: focus.key, inSet: focus.inSet } }); rebuild(); handOver(new Set([key]));
         }),
-        'entry-undo-base': () => { takenOut.baseBack(); focusList(); },
+        'entry-dist-unfilter': () => { rangeOff(); focusList(); }, 'entry-undo-base': () => { takenOut.baseBack(); focusList(); },
         'entry-undo-exclude': () => {
             const back = takenOut.takeBack(); if (!back) return;
             Object.assign(focus, back.focus);
@@ -1772,7 +1771,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 if (deps.closeTileLarge?.()) return true;
                 if (chosen.mode !== 'all') { choose({ mode: 'all' }); return true; }
                 // The range picked on the distribution goes before the table shrinks.
-                if (maximized && valueRange()) { choose({ filters: chosen.filters.filter(filter => filter.column !== chosen.value) }); return true; }
+                if (maximized && valueRange()) { rangeOff(); return true; }
                 if (maximized) { setMaximized(false); return true; }
                 (document.activeElement as HTMLElement | null)?.blur?.();
                 return true;
@@ -1787,7 +1786,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             if ((ownKeys(event) && !slotOnRuler(event) && !pickedInTrend(event)) || event.ctrlKey || event.metaKey || event.altKey) return true;
             const action = keyAction(ENTRY_KEYS, event.key);
             const columns = deps.tileColumns?.() ?? null;
-            if ((action === 'tile-left' || action === 'tile-right') && columns === null && under.shown()) { event.preventDefault(); under.row.step(action === 'tile-right' ? 1 : -1); return true; }
+            if ((action === 'tile-left' || action === 'tile-right') && columns === null && under.shown()) { event.preventDefault(); under.step(action === 'tile-right' ? 1 : -1); return true; }
             // ← and → are the tile view's and the distribution's row's: in the table they stay the browser's (its sideways scroll).
             if ((action === 'tile-left' || action === 'tile-right') && columns === null) return true;
             if (action) event.preventDefault();

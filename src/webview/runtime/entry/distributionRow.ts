@@ -90,6 +90,10 @@ export interface DistributionRowDeps {
     place(key: string): LeafPlace | null;
     /** The recordings in view, the middle one first, each with the element its picture goes in. */
     pictures(items: ReadonlyArray<{ row: string; host: HTMLElement; size: { width: number; height: number } }>): void;
+    /** Whether a value on the distribution lies outside the range the table is narrowed to: none of these is there. */
+    outside(value: number): boolean;
+    /** The person went where the filter leaves no recording: the row, the choice and the sound stay as they were; or to one again (false). */
+    refused(now: boolean): void;
     /** The row leaves the recording it stood at. */
     left(): void;
     /** The row stands at a recording the person went to (`next`: it follows one whose sound ended). */
@@ -105,7 +109,7 @@ export interface DistributionRow {
     shown(): boolean;
     /** The recording in the middle, or the one the row is on its way to. */
     at(): string | null;
-    /** To the recording nearest to a value in a group, or to `row`; `done`: the pointer was let go there. The answer takes a click back. */
+    /** To the recording nearest to a value in a group, or to `row`, where the filter leaves one (#1563); `done`: the pointer was let go there. The answer takes a click back. */
     toValue(group: string, value: number | null, row: string | undefined, done: boolean): () => void;
     /** To a recording; `tells`: it is then the one chosen, as one the person went to. */
     toRow(key: string, tells?: boolean): boolean;
@@ -274,6 +278,7 @@ export function createDistributionRow(deps: DistributionRowDeps): DistributionRo
         const item = items()[goal];
         if (!item) return;
         followed = item.key;
+        deps.refused(false);
         deps.chosen(item.key, next);
     };
     /** Stands at another group's recording at once: the pictures between the two are no way from one to the other. */
@@ -388,14 +393,17 @@ export function createDistributionRow(deps: DistributionRowDeps): DistributionRo
             const index = to?.index ?? (value === null || lane < 0 ? -1 : nearestLeaf(groups[lane].items, value));
             if (!done && !held) begun = was ?? null;
             held = !done;
-            if (index >= 0) { enter(lane, index); glide(index, done ? choose() : undefined); }
+            const out = row !== undefined ? !to : value !== null && (lane < 0 || deps.outside(value));
+            deps.refused(out);
+            if (out) { if (done && begun !== null && begun !== was) api.toRow(begun, false); }
+            else if (index >= 0) { enter(lane, index); glide(index, done ? choose() : undefined); }
             else if (done && value === null && !(begun !== null && api.toRow(begun, false))) glide(goal);
             if (done) begun = null;
             return () => { if (was !== undefined) api.toRow(was, false); };
         },
         toRow(key, tells = true) {
             const to = isShown ? indexOf(key) : null;
-            if (!to) return false;
+            if (!to) { if (isShown && tells) deps.refused(true); return false; }
             enter(to.group, to.index);
             glide(to.index, tells ? choose() : undefined);
             return true;

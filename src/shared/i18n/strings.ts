@@ -633,6 +633,9 @@ export interface UiStrings {
     dsDistAsCounts: string;
     /** What a press on the distribution does over the row of recordings. */
     dsDistLeaf: string;
+    dsDistOutside: string;
+    dsDistUnfilter: string;
+    hintDistUnfilter: string;
     /** The row of recordings under the distribution (distributionRow.ts). */
     leafLabel: string;
     hintLeaf: string;
@@ -2301,6 +2304,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsDistAsDots: 'dots',
         dsDistAsCounts: 'counts',
         dsDistLeaf: 'Press or drag across to choose a recording',
+        dsDistOutside: 'The filter leaves no recording there: nothing else is chosen or played',
+        dsDistUnfilter: 'Clear the filter',
+        hintDistUnfilter: 'Clears the range of this value the list is narrowed to, so that every recording drawn can be chosen',
         leafLabel: 'Recordings in the order of the value',
         hintLeaf: 'Flick, turn the wheel or press ← / → to go along; press the middle picture to play from there',
         leafBack: 'Recordings of lower values',
@@ -3845,6 +3851,9 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsDistAsDots: '点',
         dsDistAsCounts: '数',
         dsDistLeaf: '押すか、なぞると、録音を選べます',
+        dsDistOutside: '絞り込みで残った録音は、そこにはありません（選択も音も変えていません）',
+        dsDistUnfilter: '絞り込みを解除',
+        hintDistUnfilter: '一覧を絞り込んでいるこの値の範囲を解除し、描いてある録音をどれでも選べるようにします',
         leafLabel: '値の順に並べた録音',
         hintLeaf: '払うか、ホイールを回すか、← → で送ります。真ん中の絵を押すと、押した所から鳴ります',
         leafBack: '値の低い側の録音',

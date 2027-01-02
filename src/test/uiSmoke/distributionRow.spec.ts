@@ -205,6 +205,69 @@ test('in the browser version the row is there for a few recordings too, in group
     await expect.poll(async () => (await row(page)).words, { message: 'Rule: a range with no recording in it empties the row and breaks nothing (docs/display-rules.md R4). Fix: clear in src/webview/runtime/entry/distributionRow.ts' }).toBe('');
     await expect(page.locator('.entry-leaf')).toHaveCount(0);
     await range(0.5, 0.98);
-    await expect.poll(async () => (await row(page)).words, { message: `Rule: a range picked narrows the row as it does the table. Fix: leafGroups in src/webview/runtime/entry/distributionGroups.ts` }).toMatch(/line \d: \d \/ 2$/u);
+    await expect.poll(async () => (await row(page)).words, { message: `Rule: a range picked narrows the row as it does the table. Fix: leavesIn in src/webview/runtime/entry/distributionGroups.ts` }).toMatch(/line \d: \d \/ 2$/u);
+    await done();
+});
+
+test('with the values narrowed, a press or a drag where the filter leaves no recording, and ← / → past the last it leaves, choose and play nothing; the page says so, with the way to clear the filter (#1563)', async ({ page }) => {
+    test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
+    test.setTimeout(90_000);
+    const rule = 'Rule: a press where the filter leaves no recording chooses and plays nothing, and the page says so (docs/display-rules.md R4). Fix: toValue in src/webview/runtime/entry/distributionRow.ts, refuse in distributionUnder.ts';
+    const { done } = await openAlone(page, 12, { browser: true });
+    await expect.poll(async () => (await row(page)).words, { timeout: 30_000 }).toMatch(/1 \/ 12$/u);
+    await rest(page);
+    const [from, to, inside, outside] = [await placeOf(page, 5.5 / 13), await placeOf(page, 6.5 / 13), await placeOf(page, 6 / 13), await placeOf(page, 11 / 13)];
+    await page.keyboard.down('Alt');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await expect.poll(async () => (await row(page)).words).toMatch(/1 \/ 1$/u);
+    const off = page.locator('[data-action="entry-dist-unfilter"]'), note = page.locator('[data-entry-dist-note]');
+    await expect(off).toBeHidden();
+    const ways: Array<[string, () => Promise<void>]> = [
+        ['a press', () => page.mouse.click(outside.x, outside.y)],
+        ['a drag over the bars', async () => { await page.mouse.move(inside.x, inside.y); await page.mouse.down(); await page.mouse.move(outside.x, outside.y, { steps: 6 }); await page.mouse.up(); }],
+        ['→', () => page.keyboard.press('ArrowRight')],
+        ['←', () => page.keyboard.press('ArrowLeft')],
+    ];
+    for (const [what, press] of ways) {
+        await rest(page);
+        await press();
+        await expect(note, `${what}. ${rule}`).toHaveText(STR.dsDistOutside);
+        await expect(off, `${what}. ${rule}`).toBeVisible();
+        const now = await row(page);
+        expect([now.middle, now.sounds], `${what}. ${rule}`).toEqual(['fan_06.wav', '']);
+        // A press where it leaves one is as ever, and the line goes.
+        await rest(page);
+        await page.mouse.click(inside.x, inside.y);
+        await standsAt(page, 'fan_06.wav');
+        await expect(off).toBeHidden();
+        await page.keyboard.press('Space');
+        await expect.poll(async () => (await row(page)).sounds).toBe('');
+    }
+    await page.mouse.click(outside.x, outside.y);
+    await off.click();
+    await expect(off).toBeHidden();
+    await expect.poll(async () => (await row(page)).words, { message: rule }).toMatch(/\/ 12$/u);
+    await rest(page);
+    await page.mouse.click(outside.x, outside.y);
+    await standsAt(page, 'fan_11.wav');
+    // A range up to the highest value: past that recording there is none that the filter took away, and nothing is said.
+    const end = await placeOf(page, 12.9 / 13), last = await placeOf(page, 12 / 13);
+    await page.keyboard.down('Alt');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.up('Alt');
+    await expect.poll(async () => (await row(page)).words).toMatch(/ \/ 7$/u);
+    await rest(page);
+    await page.mouse.click(last.x, last.y);
+    await standsAt(page, 'fan_12.wav');
+    await rest(page);
+    await page.keyboard.press('ArrowRight');
+    await expect(off, 'Rule: → at the last recording says nothing of the filter where it took none away past it (docs/display-rules.md R4). Fix: leftOutPast in src/webview/runtime/entry/distributionGroups.ts').toBeHidden();
     await done();
 });
