@@ -280,7 +280,7 @@ export interface EntryScreen extends ReportRows, EntryOpened, KeptOfFolder {
     tracksChanged(): void;
     /** A track was taken off in the track view (its lane's ×): the file leaves its slot too. */
     trackRemoved(filePath: string): void;
-    notAdded(filePaths: readonly string[]): void; // Asked for, and no tracks after all: what is compared is as it was without them.
+    notAdded(filePaths: readonly string[], full?: readonly string[]): void; waiting(): string[]; makeRoom(): void; // Asked for, and no tracks after all: what is compared is as it was without them.
     /** Takes the host's entry messages; false for anything else. */
     handle(message: { type: string }): boolean;
     /** Shows the table again as it was, its slots too, without scanning (the comparison's way back). */
@@ -1927,7 +1927,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             // With 「比較中のみ」 on, the row leaves with its lane.
             if (chosen.tracksOnly) rebuild();
         }),
-        notAdded: files => { picking.notAdded(files); },
+        notAdded: (files, full) => { picking.notAdded(files, full); }, waiting: picking.waiting, makeRoom: () => redraw.batch(() => { deps.announce(strings.looseTaken.replace('{n}', uiNumber(picking.makeRoom(), strings.uiLocale))); }),
         stepFailed,
         show(): void {
             screen.hidden = false;

@@ -67,3 +67,35 @@ test('ten files opened at once in the browser version: the eight that are tracks
     await showView(page, 'table');
     await agrees(page, 'files opened at once');
 });
+
+test('six pairs compared one after another: where the 8 tracks are taken, one press on the line takes off those without a number and goes on with the pair asked for, in Compare, Table and Tiles (#1579)', async ({ page }) => {
+    test.setTimeout(150_000);
+    const rule = 'Rule: where no track is left and some have no number, the line on what was not added offers to take those off, and what was asked for comes with its number (docs/display-rules.md R1). Fix: makeRoom in src/webview/runtime/entry/entryCompared.ts, drawn in src/webview/runtime/tracks/trackRoles.ts';
+    const chip = (slot: number) => page.locator('#bottom-controls [data-action="role-chip"]').nth(slot), fan = (n: number): string => `fan-${String(n).padStart(2, '0')}`;
+    const room = note(page).locator('[data-action="left-out-room"]');
+    for (const view of ['compare', 'table', 'tiles'] as const) {
+        await openStaticPage(page);
+        await page.locator('#empty-state [data-sample-set="inspect"]').click();
+        await showView(page, 'table');
+        await expect(rowOf(page, 'fan-12.wav')).toBeVisible();
+        // (The set starts with some of them as tracks: read first, then taken off.)
+        await expect.poll(async () => { const on = (await marked(page)).length; return on > 0 && (await drawn(page)).length === on; }, { timeout: 15_000 }).toBe(true);
+        for (const name of await marked(page)) await rowOf(page, name).locator('[data-action="entry-row-track"]').click();
+        await expect.poll(async () => (await drawn(page)).length).toBe(0);
+        const cell = (n: number, slot: number) => (view === 'tiles' ? page.locator(`.entry-tile[data-key$="${fan(n)}.wav"] [data-slot="${slot}"]`) : rowOf(page, `${fan(n)}.wav`).locator(`[data-action="entry-row-slot"][data-slot="${slot}"]`));
+        if (view === 'tiles') await showView(page, view);
+        for (let pair = 0; pair < 6; pair++) {
+            for (const slot of [0, 1]) await cell(pair * 2 + 1 + slot, slot).click();
+            if (pair === 0 && view === 'compare') await showView(page, view);
+            if (pair === 4) {
+                await expect(room, `${view}. ${rule}`).toHaveText(fillTemplate(STR.looseMakeRoom, { n: 6, names: 'fan-09.wav, fan-10.wav' }), { timeout: 15_000 });
+                if (process.env.AWA_SHOT) await page.screenshot({ path: `${process.env.AWA_SHOT}/room-${view}.png` });
+                await room.click();
+            }
+            for (const slot of [0, 1]) await expect(chip(slot), `${view}, pair ${pair + 1}. ${rule}`).toContainText(fan(pair * 2 + 1 + slot), { timeout: 15_000 });
+            await expect.poll(async () => (await drawn(page)).filter(name => [1, 2].some(at => name.startsWith(fan(pair * 2 + at)))).length, { message: `${view}, pair ${pair + 1}. ${rule}`, timeout: 15_000 }).toBe(2);
+        }
+        await expect(note(page), rule).toBeHidden();
+        expect((await drawn(page)).length, `${view}. ${rule}`).toBe(6);
+    }
+});

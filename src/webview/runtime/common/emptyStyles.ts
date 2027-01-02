@@ -32,7 +32,8 @@ export function emptyStyles(narrow: number): string {
         #empty-state .own-data-guide { font-size: 12px; color: var(--muted); }
         /* A sample set just opened says in one line what it shows (sampleSetText look) or what to do next (sampleTour.ts), until its ✕ or another set or folder. */
         #sample-note, #left-out-note { background: var(--track-bg); flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 5px 10px; padding-inline: var(--page-side); color: var(--text); font-size: 12px; line-height: 1.45; }
-        #sample-note[hidden], #sample-note [hidden], #left-out-note[hidden] { display: none; }
+        #sample-note[hidden], #sample-note [hidden], #left-out-note[hidden], #left-out-note [hidden] { display: none; }
+        #left-out-note > .tb-btn { flex: 0 1 auto; margin: -5px 0; overflow: hidden; text-overflow: ellipsis; }
         #sample-note > [role="status"], #left-out-note > div { flex: 1; min-width: 0; }
         #sample-note.is-tour { min-height: 40px; box-sizing: border-box; border-bottom: 1px solid var(--line); align-items: center; font-size: 13px; }
         #sample-note .sample-note-label { font-weight: 600; color: var(--accent-text); margin-inline-end: 4px; }

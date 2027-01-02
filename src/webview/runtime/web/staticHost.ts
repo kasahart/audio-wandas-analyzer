@@ -38,7 +38,7 @@ import { createBrowserCapture } from './browserCapture';
 import { clockText } from '../../../shared/utils/recordingFile';
 import {
     byPath, collectDroppedSourceFiles, collectSourceFiles, createFolderKeys, inputTooLarge, listingRoot, listOpenedFiles, listOpenedFolder,
-    LoadFailures, readBytes, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
+    LoadFailures, NoTrackLeft, readBytes, sessionFull, type FoundFile, type ShowDirectoryPicker, type SourceToLoad,
 } from './staticSources';
 
 /** The time every generated sample file carries (2026-01-01). */
@@ -729,8 +729,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
                 if (!isLatest()) throw superseded;
                 let loadedPath: string | undefined;
                 try {
-                    const refused = inputTooLarge(file, limit, strings) ?? sessionFull(sources.size, limit, strings);
+                    const refused = inputTooLarge(file, limit, strings), full = refused ? undefined : sessionFull(sources.size, limit, strings);
                     if (refused) throw new Error(refused);
+                    if (full) throw new NoTrackLeft(full);
                     const loaded = await audioWorker.load(sourceId, file);
                     if (!sourceGeneration.isCurrent(myGeneration)) throw new Error('Analysis cancelled');
                     loadedPath = loaded.filePath;

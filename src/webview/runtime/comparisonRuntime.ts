@@ -564,7 +564,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function currentSettingsSignature() {
         return spectrogramSettings.dataSignature;
     }
-    const trackRoles = createTrackRoles({ document, strings: STR, comparison, role: filePath => trackRole(filePath), nameOf: filePath => entryTitle(filePath), loose: () => entryScreen.looseTracks(), rowOf: filePath => document.querySelector(`.track-row[data-track-id="${tracks.ofFile(filePath)?.id}"]`) });
+    const trackRoles = createTrackRoles({ document, strings: STR, comparison, role: filePath => trackRole(filePath), nameOf: filePath => entryTitle(filePath), loose: () => entryScreen.looseTracks(), waiting: () => entryScreen.waiting(), rowOf: filePath => document.querySelector(`.track-row[data-track-id="${tracks.ofFile(filePath)?.id}"]`) });
     const rowsBox = createTrackRowsBox({
         document, strings: STR, trackStore, titleOf: looks.title,
         roles: { html: (filePath, index) => trackRoles.html(filePath, index !== null ? looks.own(index) : ownColor(0)), stale: cells => trackRoles.stale(cells) },
@@ -1213,7 +1213,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             'zoom-drag': zoomDrag.toggle,
             'touch-plays': () => layout.setTouchPlays(!layout.touchPlays),
             'sample-note-close': () => pendingSampleOpening?.close(),
-            'left-out-close': () => sampleNote.leftOut(null),
+            'left-out-close': () => { sampleNote.leftOut(null); entryScreen.notAdded([]); }, 'left-out-room': () => { sampleNote.leftOut(null); entryScreen.makeRoom(); },
             'sample-answer': () => pendingSampleOpening?.answer(),
             'zoom-to-selection': rowsWindow.toSelection,
             'save-recipe': () => recipeFiles.save(),
@@ -1340,7 +1340,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             regionInView.keepTimes(false);
             cursorPlace.showNow();
         },
-        leftOut(filePaths, text) { entryScreen.notAdded(filePaths); sampleNote.leftOut(text); },
+        leftOut(filePaths, text, full) { entryScreen.notAdded(filePaths, full); sampleNote.leftOut(text); trackRoles.drawn(); },
         updated() { keptComparisons.settle(); entryScreen.tracksChanged(); scheduleRender(); cursorAnswers.schedule('immediate'); testBridge.publishAfterFrame(); },
     });
     messaging.onMessage(function (msg) {

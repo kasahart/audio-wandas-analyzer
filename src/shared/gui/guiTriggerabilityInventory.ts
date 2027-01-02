@@ -56,6 +56,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'track-role-set',
     'track-role-cell',
     'tracks-drop-loose',
+    'left-out-room',
     'stage-layout',
     'stage-view-menu',
     'stage-diff',
@@ -459,9 +460,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'track-roles',
-        label: 'Set a recording\'s number (base 0, compare 1–3, other) by the cells 0 1 2 3 Other of its track header, as in the entry table, or by the compare legend\'s chip; 0–3 on a focused cell or chip; the track stays when its number is taken off; the button over the track headers takes the tracks without a number off together; the chip\'s select puts another recording or condition in the role it has',
+        label: 'Set a recording\'s number (base 0, compare 1–3, other) by the cells 0 1 2 3 Other of its track header, as in the entry table, or by the compare legend\'s chip; 0–3 on a focused cell or chip; the track stays when its number is taken off; the button over the track headers takes the tracks without a number off together, and so does the one on the line that names a recording for which no track was left, which then gets its track and its number; the chip\'s select puts another recording or condition in the role it has',
         entryPoints: ['track-control', 'keyboard'],
-        triggers: ['track-role-set', 'track-role-cell', 'tracks-drop-loose'],
+        triggers: ['track-role-set', 'track-role-cell', 'tracks-drop-loose', 'left-out-room'],
         regressionLayers: ['ui-smoke'],
     },
     {
