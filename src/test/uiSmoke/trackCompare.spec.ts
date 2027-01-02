@@ -607,7 +607,7 @@ test('two channels of one file in Base and Compare 1 are two lines, each scanned
     await chip.locator('summary').click();
     await chip.locator('[data-action="track-role-set"][data-slot=""]').click();
     const row = (ch: number) => page.locator(`[data-entry-rows] tr.entry-row[data-key="${filePath}#ch${ch}"]`);
-    await expect(row(2).locator('.entry-badge')).toHaveCount(0);
+    await expect(row(2).locator('.role-cell.is-on')).toHaveCount(0);
     await expect(row(1).locator('.role-cell.is-on.slot-0')).toHaveCount(1);
 });
 

@@ -143,8 +143,9 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
 
         // The picked tile has the table's row tools under it, × first; 0 puts it in the base slot, and its caption says so
         // without the picture being drawn anew.
-        await expect(third.locator('[data-tile-tools] button')).toHaveCount(5);
-        // (Every tile has ＋ or × and ▶, one with a role its badge; the memo and taking it out are the picked one's.)
+        await expect(third.locator('[data-tile-tools] button:not(.role-cell)')).toHaveCount(5);
+        await expect(third.locator('[data-tile-tools] .role-cell')).toHaveCount(5);
+        // (Every tile has its cells, ＋ or × and ▶; the memo and taking it out are the picked one's.)
         for (const action of ['entry-row-track', 'entry-row-play']) await expect(page.locator(`.entry-tile:not(.is-picked) [data-tile-tools] [data-action="${action}"]`).first()).toBeVisible();
         await expect(page.locator('.entry-tile:not(.is-picked) [data-tile-tools] button:visible:is([data-action="entry-row-memo"], [data-action="entry-row-exclude"])')).toHaveCount(0);
         // Tab goes from the tiles' list to the picked tile's tools: no picture is a stop on the way, and a press on a
@@ -170,7 +171,7 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         await page.locator('[data-action="entry-memo-close"]').click();
         await expect(third.locator('.entry-tile-memo')).toHaveAttribute('title', 'rattle');
         await page.keyboard.press('0');
-        await expect(third.locator('[data-tile-caption] .entry-badge')).toHaveCount(0);
+        await expect(third.locator('.role-cell.is-on.slot-0'), 'Rule: the base stays when its own 0 is pressed again (docs/design-spec.md D11). Fix: entryCompared.ts put()').toHaveCount(1);
 
         // Down past the screen: the tiles scroll after the picked tile, which stays on screen.
         await third.click({ position: { x: 90, y: 50 } });
@@ -542,7 +543,7 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await page.locator('#arrange-switch [data-stop="tracks"]').click();
         await expect(page.locator('#arrange-switch')).toHaveAttribute('data-stop', 'tracks');
         expect(await source()).not.toBe('');
-        await page.locator(`#entry-dock tr.entry-row[data-key="${order[2]}"] .entry-name`).click();
+        await page.locator(`#entry-dock tr.entry-row[data-key="${order[2]}"] .entry-nm`).click();
         expect(await source()).not.toBe('');
         await page.keyboard.press('Delete');
         await expect(page.locator(`#entry-dock tr.entry-row[data-key="${order[2]}"]`)).toHaveCount(0);
