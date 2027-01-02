@@ -332,6 +332,25 @@ test('a time cleared and written again around a change is measured once more: wh
     controls.dispose();
 });
 
+test('an event that sounds is named in a chip as wide as it was, and the band\'s … has its place before its sound is made (#1556)', () => {
+    const p = page(), region = p.$('[data-bc="region"]'), said = p.$('[data-bc-band-said]');
+    region.getBoundingClientRect = () => ({ width: 72 }) as DOMRect;
+    p.controls.sync();
+    const rule = 'Rule: a start moves no button of the bar (docs/display-rules/R01.md). Fix: src/webview/runtime/common/bottomControls.ts sync';
+    p.set({ event: { from: 1, to: 2 } });
+    assert.deepEqual([region.style.width, region.classList.contains('is-held')], ['72px', true], rule);
+    p.set({ event: null });
+    assert.deepEqual([region.style.width, region.classList.contains('is-held')], ['', false], rule);
+    Object.defineProperty(p.$('[data-bc-region-said]'), 'scrollWidth', { value: 123, configurable: true });
+    p.set({ event: { from: 1, to: 2 } });
+    assert.deepEqual([region.style.width, region.classList.contains('is-held')], ['', true], `Rule: an event's stretch is read whole, before the chip keeps its width (docs/display-rules/R01.md). Fix: src/webview/runtime/common/bottomControls.ts sync`);
+    p.set({ event: null });
+    p.set({ band: { from: 1000, to: 2000 }, bandSaid: { text: '1–2 kHz', making: true } });
+    assert.equal(said.classList.contains('is-making'), true, rule);
+    p.set({ bandSaid: { text: '1–2 kHz', making: false } });
+    assert.equal(said.classList.contains('is-making'), false, rule);
+});
+
 test('beside the band placed stand its two ways of being heard, it alone or everything but it; with none placed they are not there', () => {
     const p = page();
     const group = p.$('.bc-chip-heard'), only = p.$('[data-action="play-band-only"]'), without = p.$('[data-action="play-band-without"]');
