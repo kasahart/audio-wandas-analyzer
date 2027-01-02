@@ -567,7 +567,8 @@
     "unreadable-file",
     "out-of-memory",
     "invalid-input",
-    "analysis-failed"
+    "analysis-failed",
+    "not-downloaded"
   ],
   "schemaCases": [
     {

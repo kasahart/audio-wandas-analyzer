@@ -177,8 +177,8 @@ self.onmessage = ({ data }) => {
                     try { await wdfPackages; } catch (error) {
                         // (Asked for again by the next .wdf: the connection may be back.)
                         wdfPackages = undefined;
-                        console.error(error);
-                        self.postMessage({ requestId: data.requestId, error: { code: 'input-error', kind: 'invalid-input', message: 'What a .wdf file is read with could not be downloaded. Check the connection, and open the file again.' } });
+                        // (Its own kind, which the page has words for and does not hold against the file.)
+                        self.postMessage({ requestId: data.requestId, error: { code: 'input-error', kind: 'not-downloaded', message: String(error).slice(-300) } });
                         return;
                     }
                 }

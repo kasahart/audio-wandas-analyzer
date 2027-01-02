@@ -18,6 +18,8 @@ UNREADABLE_FILE = "unreadable-file"
 OUT_OF_MEMORY = "out-of-memory"
 INVALID_INPUT = "invalid-input"
 ANALYSIS_FAILED = "analysis-failed"
+# Said by the browser version's Worker alone: a package it downloads on demand did not come, and may the next time.
+NOT_DOWNLOADED = "not-downloaded"
 
 # Where a ValueError means an operation's parameters do not fit this signal: wandas' operations check
 # cutoffs, bands and lengths against it; scipy's ShortTimeFFT ("Parameter n must be >= ceil(m_num/2)")

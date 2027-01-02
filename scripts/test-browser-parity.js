@@ -511,9 +511,16 @@ const server = http.createServer((req,res) => {
         assert.deepEqual(wdfDownloads,[],'Rule: a visit without a .wdf does not download its packages. Fix: onDemand in browser/audio.worker.js');
         const wdf=spawnSync(python.command,[...python.args,'-c','import sys,tempfile,pathlib,wandas as wd\nwith tempfile.TemporaryDirectory() as d:\n p=pathlib.Path(d)/"a.wdf"; wd.read(sys.argv[1]).with_calibration({0: wd.ChannelCalibration(factor=20.0,unit="Pa",ref=2e-5)}).save(p); sys.stdout.buffer.write(p.read_bytes())',fixturePath('short-stereo.wav')]);
         assert.equal(wdf.status,0,String(wdf.stderr));
-        await picker.setInputFiles({name:'saved.wdf',mimeType:'application/octet-stream',buffer:wdf.stdout});
+        const savedWdf={name:'saved.wdf',mimeType:'application/octet-stream',buffer:wdf.stdout};
+        // Without the network it says so, and opens once the connection is back.
+        const wdfAsset=url=>runtimeLock.wdf.assets.includes(path.basename(url.pathname));
+        await page.route(wdfAsset,route=>route.abort());
+        await picker.setInputFiles(savedWdf);
+        await page.waitForFunction(said=>document.body.innerText.includes(said),S.errorNotDownloaded,{timeout:60000});
+        await page.unroute(wdfAsset);
+        await picker.setInputFiles(savedWdf);
         await page.locator('.track-row',{hasText:'saved.wdf'}).filter({hasText:/dB SPL re 20 µPa/}).waitFor({timeout:60000});
-        assert.equal(wdfDownloads.length,runtimeLock.wdf.assets.length);
+        assert.equal(new Set(wdfDownloads).size,runtimeLock.wdf.assets.length);
         for (const name of ['take.aiff','accel.csv']) assert.ok(await page.locator('.track-row',{hasText:name}).locator('.track-btns [disabled]').count()>0, name);
         await clearAll();
         await loadFile('short-stereo.wav');

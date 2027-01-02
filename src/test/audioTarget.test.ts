@@ -20,7 +20,7 @@ test('isSupportedAudioFile accepts supported extensions case-insensitively', () 
     assert.equal(isSupportedAudioFile('no-extension'), false);
 });
 
-test('the VS Code version opens a .wdf beside the audio formats; the browser version\'s list does not have it', () => {
+test('a .wdf is a recording file, and no audio file: it is opened, and not played', () => {
     assert.equal(isRecordingFile('pump.WDF'), true);
     assert.equal(isRecordingFile('mixdown.wav'), true);
     assert.equal(isRecordingFile('notes.txt'), false);

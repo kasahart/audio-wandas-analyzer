@@ -225,6 +225,7 @@ const ERROR_SUMMARY = {
     'out-of-memory': 'errorOutOfMemory',
     'invalid-input': 'errorInvalidInput',
     'analysis-failed': 'errorAnalysisFailed',
+    'not-downloaded': 'errorNotDownloaded',
 } as const satisfies Record<BackendErrorKind, keyof UiStrings>;
 
 export type CsvRecordingFault = NonNullable<BackendErrorPayload['csv']>;
@@ -286,6 +287,11 @@ function causeOfKind<T extends Error>(error: unknown, kind: abstract new (...arg
 /** The backend error code of `error` or of any error in its `cause` chain. */
 export function backendErrorCode(error: unknown): BackendErrorCode | undefined {
     return causeOfKind(error, BackendRequestError)?.code;
+}
+
+/** What went wrong, of `error` or of any error in its `cause` chain. */
+export function backendErrorKind(error: unknown): BackendErrorKind | undefined {
+    return causeOfKind(error, BackendRequestError)?.kind;
 }
 
 /**

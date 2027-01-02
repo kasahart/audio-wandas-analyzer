@@ -3597,7 +3597,8 @@ export const BACKEND_PROTOCOL_SCHEMA = {
                         "unreadable-file",
                         "out-of-memory",
                         "invalid-input",
-                        "analysis-failed"
+                        "analysis-failed",
+                        "not-downloaded"
                     ]
                 },
                 "message": {
@@ -5810,7 +5811,7 @@ export interface ScanResult {
 
 export interface BackendErrorPayload {
     code: "input-error" | "stale-calibration" | "stale-source" | "internal-error";
-    kind: "analysis-settings" | "unreadable-file" | "out-of-memory" | "invalid-input" | "analysis-failed";
+    kind: "analysis-settings" | "unreadable-file" | "out-of-memory" | "invalid-input" | "analysis-failed" | "not-downloaded";
     message: string;
     csv?: {
     fault: "encoding" | "columns" | "time-text" | "time-order" | "time-uneven" | "time-unit" | "time-not-seconds" | "decimal-comma" | "text-cell" | "empty-cells" | "too-short";

@@ -731,6 +731,7 @@ def test_error_kinds_match_the_shared_protocol_schema() -> None:
         backend_errors.OUT_OF_MEMORY,
         backend_errors.INVALID_INPUT,
         backend_errors.ANALYSIS_FAILED,
+        backend_errors.NOT_DOWNLOADED,
     }
     assert kinds == set(PROTOCOL_FIXTURES["errorKinds"])
     assert kinds == set(DEFINITIONS["BackendErrorPayload"]["properties"]["kind"]["enum"])
