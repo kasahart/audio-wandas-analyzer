@@ -18,12 +18,12 @@ test('chip labels name the step by what it does, with its values', () => {
     assert.equal(stepChipLabel(step('stft', { n_fft: 1024 }), strings), 'STFT 1024');
     assert.equal(stepChipLabel(step('time_slice'), strings), `${strings.stepRegion} ${strings.stepAll}`);
     assert.equal(stepChipLabel(step('time_slice'), strings, { start: 0.5, end: 1.25 }), `${strings.stepRegion} 0.50–1.25 s`);
-    assert.equal(stepChipLabel(step('get_channel'), strings), 'get_channel');
+    assert.equal(stepChipLabel(step('get_channel'), strings), 'Keep one channel');
     const ja = getStrings('ja');
     assert.deepEqual(['loudness_zwtv', 'roughness_dw', 'roughness_dw_spec', 'sharpness_din'].map(name => stepChipLabel(step(name), ja)), ['ラウドネス', 'ラフネス', 'ラフネス（帯域ごと）', 'シャープネス']);
-    assert.deepEqual([stepNamed('welch', ja), stepNamed('stft', ja)], ['平均スペクトル', 'stft'], 'a sentence of the page names a step as its chip does');
+    assert.deepEqual([stepNamed('welch', ja), stepNamed('stft', ja)], ['平均スペクトル', 'スペクトログラム（STFT）'], 'a sentence of the page names a step as its chip does');
     assert.deepEqual([strings, ja].map(words => stepChipLabel(step('a_weighting'), words)), ['A-weighting', 'A特性'], 'by the word the Recipe presets use');
-    assert.equal(stepChipLabel(step('coherence', {}, { reference: 'slot' }), strings), `coherence · ${strings.stagePairBase}`);
+    assert.equal(stepChipLabel(step('coherence', {}, { reference: 'slot' }), strings), `Coherence · ${strings.stagePairBase}`);
 });
 
 test('channels are shown from 1, a negative index from the last when the channels are known', () => {

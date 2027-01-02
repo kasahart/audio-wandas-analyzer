@@ -748,7 +748,7 @@ test('a step\'s ⚙ offers every value wandas describes: sound_level\'s weightin
     await bar.locator('[data-step-menu-filter]').fill('sound_level');
     await bar.locator('.step-menu-item', { hasText: 'sound_level' }).click();
     // Its ⚙ has wandas' values at wandas' defaults, not "no settings".
-    await bar.locator('.step-chip', { hasText: 'sound_level' }).locator('[data-action="step-settings"]').click();
+    await bar.locator('.step-chip', { hasText: 'Time-weighted RMS or level' }).locator('[data-action="step-settings"]').click();
     const form = bar.locator('[data-step-form]');
     await expect(form.locator('.step-form-note')).toHaveCount(0);
     await expect(form.locator('[data-step-param="freq_weighting"]')).toHaveValue('Z');
@@ -760,7 +760,7 @@ test('a step\'s ⚙ offers every value wandas describes: sound_level\'s weightin
     await form.locator('[data-action="step-apply"]').click();
     await expect(bar.locator('[data-step-form]')).toHaveCount(0);
     // Reopened, the form keeps them and marks them as changed.
-    await bar.locator('.step-chip', { hasText: 'sound_level' }).locator('[data-action="step-settings"]').click();
+    await bar.locator('.step-chip', { hasText: 'Time-weighted RMS or level' }).locator('[data-action="step-settings"]').click();
     await expect(form.locator('[data-step-param="freq_weighting"]')).toHaveValue('A');
     await expect(form.locator('.step-field.is-changed')).toHaveCount(2);
     await page.keyboard.press('Escape');

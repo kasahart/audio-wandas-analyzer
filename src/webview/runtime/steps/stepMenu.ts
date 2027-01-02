@@ -10,7 +10,7 @@ import { INPUT_FRAME } from '../../../shared/recipe/recipeCatalog';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { titledHintAttr as hintAttr } from '../common/hintFooter';
 import { earlierPlaces, frameAfter, stepLimits, type StepBarState, type StepBarStrings } from './stepBarModel';
-import { hzLabel, stepLabel, stepShortName } from './stepLabels';
+import { hzLabel, paramWords, stepLabel, stepShortName } from './stepLabels';
 
 /** An open ＋ menu: after which step (null: before the first), the Frame there, and the typed filter. */
 export interface StepMenuState {
@@ -104,9 +104,13 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
             : entry.off === 'channels' ? strings.stepOffChannels
             : entry.off === 'rate' ? strings.stepOffRate.replace('{rate}', hzLabel(Number(entry.why))).replace('{here}', hzLabel(wrongRate(entry.operation.id, sampleRate, fastestRate)?.rate))
             : entry.off === 'unavailable' ? strings.stepOffUnavailable.replace('{packages}', entry.why ?? '')
-            : entry.off === 'required' ? strings.stepOffRequired.replace('{params}', entry.operation.params.filter(param => param.required).map(param => param.name).join(', ')) : '';
+            : entry.off === 'required' ? strings.stepOffRequired.replace('{params}', entry.operation.params.filter(param => param.required).map(param => paramWords(param.name, strings)).join(', ')) : '';
         const tag = !entry.off && !entry.settable ? `<span class="step-menu-tag">${escapeHtml(strings.stepDefaultsOnly)}</span>` : '';
-        const hint = after || next ? strings.stepGoesBefore.replace('{step}', next ? stepLabel(next, strings, state) : '') : entry.off ? why : operationHint(entry.operation.id, locale);
+        // (A name that already says it all is not said twice.)
+        const said = operationHint(entry.operation.id, locale), does = said.toLowerCase() === stepShortName(entry.name, strings)?.toLowerCase() ? '' : said;
+        const goes = after || next ? strings.stepGoesBefore.replace('{step}', next ? stepLabel(next, strings, state) : '') : '';
+        // (Where it goes is said after what it does, not in its place.)
+        const hint = goes ? [does, goes].filter(Boolean).join(' · ') : entry.off ? why : does;
         const place = after ? ` data-after="${escapeHtml(after.after ?? '')}"` : '';
         return `<button type="button" class="step-menu-item${entry.off ? ' is-off' : ''}${after ? ' is-earlier' : ''}" data-action="step-add-op" data-op="${escapeHtml(entry.operation.id)}"${place}${entry.off ? ` aria-disabled="true" ${hintAttr(why)}` : ` ${hintAttr(entry.operation.id)}`}>`
             + `<span class="step-menu-line"><span class="step-dot" data-kind="${escapeHtml(output)}" aria-hidden="true"></span>${nameHtml(entry)}${tag}</span>`
@@ -122,7 +126,7 @@ export function stepMenuListHtml(menu: StepMenuState, context: StepMenuContext):
         else if (menu.frame === INPUT_FRAME) regionHere = button(` ${hintAttr(strings.stepRegionPurpose)}`, strings.stepRegionPurpose);
         else if (place) regionEarlier = button(` data-after="${escapeHtml(place.after ?? '')}" ${hintAttr(strings.stepRegionPurpose)}`, strings.stepGoesBefore.replace('{step}', place.next ? stepLabel(place.next, strings, state) : ''), ' is-earlier');
     }
-    const groupName: Record<OperationGroup, string> = { filter: strings.stepGroupFilter, prepare: strings.stepGroupPrepare, time: strings.stepGroupTime, frequency: strings.stepGroupFrequency, other: strings.stepGroupOther };
+    const groupName: Record<OperationGroup, string> = { filter: strings.stepGroupFilter, prepare: strings.stepGroupPrepare, time: strings.stepGroupTime, frequency: strings.stepGroupFrequency, other: strings.stepGroupOther, arrange: strings.stepGroupArrange };
     const groups = OPERATION_GROUPS.map(group => ({ group, html: (group === 'prepare' ? regionHere : '') + here.filter(entry => operationGroup(entry.operation.id) === group).map(entry => item(entry)).join('') })).filter(group => group.html);
     const section = (key: string, title: string, html: string): string => (html ? `<div class="step-menu-group" data-group="${key}"><span class="step-menu-group-name">${escapeHtml(title)}</span>${html}</div>` : '');
     return groups.map(({ group, html }) => section(group, groupName[group], html)).join('')

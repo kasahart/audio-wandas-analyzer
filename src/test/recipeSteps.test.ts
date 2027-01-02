@@ -322,7 +322,8 @@ test('the ＋ menu groups operations by what they do, with a hint in the UI\'s l
     assert.equal(operationGroup('wandas.operator.add'), 'other');
     assert.equal(operationHint('wandas.audio.highpass_filter', 'ja'), '低い音を消す');
     assert.equal(operationHint('wandas.audio.highpass_filter', 'en'), 'remove what is below a frequency');
-    assert.equal(operationHint('wandas.operator.add', 'ja'), '');
+    assert.equal(operationHint('wandas.operator.add', 'ja'), '数を足す');
+    assert.equal(operationGroup('wandas.frame.get_channel'), 'arrange');
 });
 
 test('a bypassed step stays in the chain but is skipped: the Recipe run and exported has neither it nor the key', () => {

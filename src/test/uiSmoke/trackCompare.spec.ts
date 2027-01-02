@@ -653,10 +653,10 @@ test('the comparison\'s step bar grows the chain with ＋, offers only what take
     await expect(bar.locator('.step-menu-item[data-op="wandas.spectral.ifft"]')).not.toHaveClass(/is-off/);
     const earlier = bar.locator('[data-group="earlier"] .step-menu-item[data-op="wandas.audio.a_weighting"]');
     await expect(earlier).not.toHaveClass(/is-off/);
-    await expect(earlier.locator('.step-menu-hint')).toHaveText(STR.stepGoesBefore.replace('{step}', 'fft'));
+    await expect(earlier.locator('.step-menu-hint')).toContainText(STR.stepGoesBefore.replace('{step}', 'Spectrum (FFT)'));
     await bar.locator('[data-step-menu-filter]').press('Escape');
     // The whole file is no region: no region chip.
-    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', STR.stepAWeighting, 'fft']);
+    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', STR.stepAWeighting, 'Spectrum (FFT)']);
     await expect.poll(lastRecipe).toEqual(['get_channel', 'highpass_filter', 'a_weighting', 'time_slice', 'fft']);
     await answer(page);
     // The base group (98 recordings, ungrouped) is scanned once asked.
@@ -1093,7 +1093,7 @@ test('coherence compares two channels of each recording: it comes with its pair 
     await bar.locator('[data-step-menu-filter]').fill('coherence');
     await bar.locator('.step-menu-item[data-op="wandas.audio.coherence"]').click();
     const pair = bar.locator('.step-chip', { hasText: 'ch2 / ch1' });
-    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', 'coherence', 'ch2 / ch1']);
+    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', 'Coherence', 'ch2 / ch1']);
     // The pair is shown, and the slotted channel rows keep both channels: no get_channel before the pair.
     await expect(bar).toHaveAttribute('data-stage', (await pair.getAttribute('data-step-id'))!);
     const lastRecipe = async (): Promise<string[]> => (await stageScans(page)).filter(message => message.recipe).at(-1)!.recipe!.nodes.map(node => node.operation.split('.').pop()!);
@@ -1179,7 +1179,7 @@ test('with a one-channel recording, coherence is measured against the base slot:
     await bar.locator('[data-step-menu-filter]').fill('coherence');
     await bar.locator('.step-menu-item[data-op="wandas.audio.coherence"]').click();
     // No pair of channels: the chip names its reference, and nothing is marked as unable to run.
-    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', `coherence · ${STR.stagePairBase}`]);
+    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', `Coherence · ${STR.stagePairBase}`]);
     await expect(bar.locator('.step-chip.is-invalid')).toHaveCount(0);
     const coherence = bar.locator('.step-chip', { hasText: 'coherence' });
     const id = (await coherence.getAttribute('data-step-id'))!;
@@ -1209,12 +1209,12 @@ test('with a one-channel recording, coherence is measured against the base slot:
     // ⚙: the reference back to a channel brings the pair, which one channel cannot give (said why); back to the base slot.
     await coherence.locator('[data-action="step-settings"]').click();
     await bar.locator('[data-action="step-reference"][data-mode="channel"]').click();
-    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', 'coherence', 'ch2 / ch1']);
+    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', 'Coherence', 'ch2 / ch1']);
     await expect(bar.locator('.step-chip.is-invalid')).not.toHaveCount(0);
     // The form stays open on the choice made, to switch back.
     await expect(bar.locator('[data-action="step-reference"][data-mode="channel"]')).toHaveAttribute('aria-pressed', 'true');
     await bar.locator('[data-action="step-reference"][data-mode="slot"]').click();
-    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', `coherence · ${STR.stagePairBase}`]);
+    await expect(bar.locator('.step-chip')).toHaveText([STR.stepInput, 'HPF 20 Hz', `Coherence · ${STR.stagePairBase}`]);
     // The report's Recipe replays it in wandas: a base input through the same steps, one channel of each, the pair.
     await page.locator('#export-menu > summary').click();
     await page.locator('[data-action="stage-report"]').click();

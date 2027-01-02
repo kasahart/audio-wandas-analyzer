@@ -6,8 +6,10 @@ import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import { placeOfNew, recipeSteps, TIME_SLICE, withoutSteps, withStep } from '../shared/recipe/recipeSteps';
 import type { RecipeDocument } from '../shared/recipe/recipeSelection';
+import { WANDAS_OPERATIONS } from '../shared/recipe/generated/wandasOperations';
 import { catalogOperation, INPUT_FRAME } from '../shared/recipe/recipeCatalog';
-import { stepLabel } from '../webview/runtime/steps/stepLabels';
+import { operationHint } from '../shared/recipe/operationGuide';
+import { stepLabel, stepNamed } from '../webview/runtime/steps/stepLabels';
 import { stepMenuAt, stepMenuHtml, stepMenuKey, stepMenuListHtml, type StepMenuContext } from '../webview/runtime/steps/stepMenu';
 
 const entry = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as RecipeDocument;
@@ -116,7 +118,7 @@ test('the menu says that a filter goes in before the region on screen; with a st
         const state = { recipe, sampleRate: 16000, regionRange: { start: 0.5, end: 1.5 } };
         return parse(stepMenuListHtml(stepMenuAt(recipe, state, after, chosen), context({ recipe, state }))).querySelector('[data-op="wandas.audio.highpass_filter"] .step-menu-hint')?.textContent;
     };
-    const region = strings.stepGoesBefore.replace('{step}', stepLabel(slice, strings, { regionRange: { start: 0.5, end: 1.5 } }));
+    const region = `${operationHint('wandas.audio.highpass_filter', 'en')} · ${strings.stepGoesBefore.replace('{step}', stepLabel(slice, strings, { regionRange: { start: 0.5, end: 1.5 } }))}`;
     assert.equal(says(start, welch.id), region);
     assert.equal(says(start, slice.id), region);
     for (const filter of ['highpass_filter', 'lowpass_filter', 'bandpass_filter', 'bandstop_filter', 'a_weighting']) {
@@ -127,4 +129,20 @@ test('the menu says that a filter goes in before the region on screen; with a st
     const { recipe, id } = withStep(start, slice.id, catalogOperation('wandas.audio.normalize')!);
     assert.equal(placeOfNew(recipe, 'wandas.audio.highpass_filter', id), id);
     assert.notEqual(says(recipe, id), region);
+});
+
+for (const lang of ['en', 'ja'] as const) test(`every operation of the catalog has a name and a hint beside its wandas name (${lang}, #1585)`, () => {
+    const words = getStrings(lang), unnamed: string[] = [], called = new Map<string, string>();
+    for (const { id } of WANDAS_OPERATIONS) {
+        const name = id.split('.').at(-1)!, title = stepNamed(name, words);
+        if (title === name || title.includes('_') || !operationHint(id, lang)) unnamed.push(id);
+        // Two operations of different names are not called the same, or the list shows one name twice.
+        const other = called.get(title);
+        if (other && other !== name) unnamed.push(`${id} = ${other}`);
+        called.set(title, name);
+    }
+    const root = parse(stepMenuListHtml(stepMenuAt(entry, { recipe: entry, sampleRate: 16000 }, recipeSteps(entry)[0].id), context({ recipe: entry, state: { recipe: entry, sampleRate: 16000 }, strings: words })));
+    const twice = [...root.querySelectorAll('.step-menu-item')].map(item => [item.querySelector('.step-menu-name')?.textContent?.toLowerCase(), item.querySelector('.step-menu-hint')?.textContent?.toLowerCase()]).filter(([name, hint]) => name === hint);
+    assert.deepEqual(twice, [], 'Rule: a name that says it all is not said again under itself (see docs/display-rules/R06.md). Fix: does in src/webview/runtime/steps/stepMenu.ts');
+    assert.deepEqual(unnamed, [], 'Rule: a step is listed by what it does, with its wandas name small beside it (see docs/display-rules/R06.md). Fix: NAMES and HINTS in src/shared/recipe/operationGuide.ts, in both languages');
 });

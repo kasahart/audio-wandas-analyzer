@@ -416,6 +416,7 @@ export interface UiStrings {
     stepGroupTime: string;
     stepGroupFrequency: string;
     stepGroupOther: string;
+    stepGroupArrange: string;
     stepDragHint: string;
     stepMoved: string;
     stepRemoveChip: string;
@@ -2123,7 +2124,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNoSettings: 'No settings',
         stepAuto: 'auto',
         stepNone: 'none',
-        stepParamNames: 'n_fft\tFFT size [samples]\nhop_length\tHop [samples]\nwin_length\tWindow length [samples]\nframe_length\tWindow length [samples]\nwindow\tWindow\ncutoff\tCutoff\nlow_cutoff\tLower cutoff\nhigh_cutoff\tUpper cutoff\norder\tOrder\nthreshold\tThreshold\nduration\tDuration\nlength\tLength [samples]\npre\tBefore the trigger\nslope\tEdge\nholdoff\tWait before the next\ntarget_sr\tNew sample rate\nfade_ms\tFade length\nmax_lag\tLargest lag\nfmin\tLowest frequency\nfmax\tHighest frequency\nn\tBands per octave\nG\tOctave base\nfr\tReference frequency\naverage\tAveraging\ndetrend\tDetrend\nallow_sparse\tAllow gaps between windows\nscaling\tScaling\nestimator\tEstimator\ncenter\tPad the ends\npad_mode\tPadding\npower\tMask exponent\ndB\tIn dB\nAw\tA-weighting\nfreq_weighting\tFrequency weighting\ntime_weighting\tTime weighting\nweighting\tWeighting\nfield_type\tSound field\noverlap\tOverlap (0–1)\nfloor\tFloor\nmode\tKeep\nexponent\tExponent\nnorm\tNorm\naxis\tAxis\nfill\tQuiet channels\nunit\tUnit\nother\tNumber\nreverse\tReversed\ntime_idx\tFrame number\nchannel_idx\tChannel\nstart\tStart\nend\tEnd\nreference\tTime origin',
+        stepParamNames: 'n_fft\tFFT size [samples]\nhop_length\tHop [samples]\nwin_length\tWindow length [samples]\nframe_length\tWindow length [samples]\nwindow\tWindow\ncutoff\tCutoff\nlow_cutoff\tLower cutoff\nhigh_cutoff\tUpper cutoff\norder\tOrder\nthreshold\tThreshold\nduration\tDuration\nlength\tLength [samples]\npre\tBefore the trigger\nslope\tEdge\nholdoff\tWait before the next\ntarget_sr\tNew sample rate\nfade_ms\tFade length\nmax_lag\tLargest lag\nfmin\tLowest frequency\nfmax\tHighest frequency\nn\tBands per octave\nG\tOctave base\nfr\tReference frequency\naverage\tAveraging\ndetrend\tDetrend\nallow_sparse\tAllow gaps between windows\nscaling\tScaling\nestimator\tEstimator\ncenter\tPad the ends\npad_mode\tPadding\npower\tMask exponent\ndB\tIn dB\nAw\tA-weighting\nfreq_weighting\tFrequency weighting\ntime_weighting\tTime weighting\nweighting\tWeighting\nfield_type\tSound field\noverlap\tOverlap (0–1)\nfloor\tFloor\nmode\tKeep\nexponent\tExponent\nnorm\tNorm\naxis\tAxis\nfill\tQuiet channels\nunit\tUnit\nother\tNumber\nreverse\tReversed\ntime_idx\tFrame number\nchannel_idx\tChannel\nstart\tStart\nend\tEnd\nreference\tTime origin\nvalue\tValue\nmapping\tNew names\nkey\tNumber or name\ndtype\tNumber type\nufunc\tFunction\nvalues\tValues\ntimes\tTimes\ntime\tTime\nevent_ids\tEvent numbers',
         stepMore: '{n} more ({names})',
         stepInputFiles: 'Input · {n} files',
         stepInput: 'Input',
@@ -2133,6 +2134,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepGroupTime: 'Over time',
         stepGroupFrequency: 'Frequency',
         stepGroupOther: 'Other',
+        stepGroupArrange: 'Choose and rename',
         stepDragHint: 'drag to move it',
         stepMoved: 'Moved {op}',
         stepRemoveChip: 'Delete this step (Del)',
@@ -2145,8 +2147,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedChannelsRemove: 'Needs two channels, and a file here has only one. Remove it.',
         stepNarrowedChannels: '{op} leaves one channel: this step needs two. Move it before {op}, or remove one of them.',
         stepOffChannels: 'Needs two channels: a file here has only one',
-        stepOffRate: '{rate} recordings only (these are {here}). For octave bands use noct_spectrum',
-        stepNeedRate: '{op} runs on {rate} recordings only, and these are {here}. Remove it; for octave bands use noct_spectrum on the time signal.',
+        stepOffRate: '{rate} recordings only (these are {here}). For octave bands use “Octave bands”',
+        stepNeedRate: '{op} runs on {rate} recordings only, and these are {here}. Remove it; for octave bands use “Octave bands” on the time signal.',
         stepReference: 'Reference',
         stepReferenceChannel: 'Channel of this recording',
         stepReferenceSlot: 'Base recording',
@@ -3697,7 +3699,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNoSettings: '設定項目はありません',
         stepAuto: '自動',
         stepNone: 'なし',
-        stepParamNames: 'n_fft\tFFT 点数 [サンプル]\nhop_length\t窓の移動量 [サンプル]\nwin_length\t窓の長さ [サンプル]\nframe_length\t窓の長さ [サンプル]\nwindow\t窓関数\ncutoff\tカットオフ\nlow_cutoff\t下側のカットオフ\nhigh_cutoff\t上側のカットオフ\norder\t次数\nthreshold\tしきい値\nduration\t長さ\nlength\t長さ [サンプル]\npre\tトリガーの前\nslope\t向き\nholdoff\t次までの待ち\ntarget_sr\t新しいサンプリング周波数\nfade_ms\tフェードの長さ\nmax_lag\t最大の遅れ\nfmin\t下限の周波数\nfmax\t上限の周波数\nn\tオクターブの分割数\nG\tオクターブの基数\nfr\t基準の周波数\naverage\t平均のしかた\ndetrend\t傾きの除去\nallow_sparse\t窓のすき間を許す\nscaling\tスケール\nestimator\t推定のしかた\ncenter\t端を補う\npad_mode\t端の補い方\npower\tマスクの指数\ndB\tdB で出す\nAw\tA特性\nfreq_weighting\t周波数の重み付け\ntime_weighting\t時間の重み付け\nweighting\t重み付け\nfield_type\t音場\noverlap\t重なり (0–1)\nfloor\t下限\nmode\t残す側\nexponent\t指数\nnorm\tノルム\naxis\t軸\nfill\t静かなチャンネル\nunit\t単位\nother\t数\nreverse\t逆順\ntime_idx\tフレーム番号\nchannel_idx\tチャンネル\nstart\t開始\nend\t終了\nreference\t時刻の起点',
+        stepParamNames: 'n_fft\tFFT 点数 [サンプル]\nhop_length\t窓の移動量 [サンプル]\nwin_length\t窓の長さ [サンプル]\nframe_length\t窓の長さ [サンプル]\nwindow\t窓関数\ncutoff\tカットオフ\nlow_cutoff\t下側のカットオフ\nhigh_cutoff\t上側のカットオフ\norder\t次数\nthreshold\tしきい値\nduration\t長さ\nlength\t長さ [サンプル]\npre\tトリガーの前\nslope\t向き\nholdoff\t次までの待ち\ntarget_sr\t新しいサンプリング周波数\nfade_ms\tフェードの長さ\nmax_lag\t最大の遅れ\nfmin\t下限の周波数\nfmax\t上限の周波数\nn\tオクターブの分割数\nG\tオクターブの基数\nfr\t基準の周波数\naverage\t平均のしかた\ndetrend\t傾きの除去\nallow_sparse\t窓のすき間を許す\nscaling\tスケール\nestimator\t推定のしかた\ncenter\t端を補う\npad_mode\t端の補い方\npower\tマスクの指数\ndB\tdB で出す\nAw\tA特性\nfreq_weighting\t周波数の重み付け\ntime_weighting\t時間の重み付け\nweighting\t重み付け\nfield_type\t音場\noverlap\t重なり (0–1)\nfloor\t下限\nmode\t残す側\nexponent\t指数\nnorm\tノルム\naxis\t軸\nfill\t静かなチャンネル\nunit\t単位\nother\t数\nreverse\t逆順\ntime_idx\tフレーム番号\nchannel_idx\tチャンネル\nstart\t開始\nend\t終了\nreference\t時刻の起点\nvalue\t値\nmapping\t新しい名前\nkey\t番号または名前\ndtype\t数値の型\nufunc\t関数\nvalues\t値\ntimes\t時刻\ntime\t時刻\nevent_ids\tイベントの番号',
         stepMore: 'その他 {n} 件（{names}）',
         stepInputFiles: '入力 {n} 本',
         stepInput: '入力',
@@ -3707,6 +3709,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepGroupTime: '時間変化',
         stepGroupFrequency: '周波数',
         stepGroupOther: 'その他',
+        stepGroupArrange: '選ぶ・名前を変える',
         stepDragHint: 'ドラッグで並べ替え',
         stepMoved: '{op} を移しました',
         stepRemoveChip: 'この手順を削除（Del）',
@@ -3719,8 +3722,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedChannelsRemove: '2 チャンネルが必要ですが、1 チャンネルのファイルがあります。この手順を削除してください',
         stepNarrowedChannels: '{op} で 1 チャンネルになっています。この手順には 2 チャンネルが必要です。{op} より前に動かすか、どちらかを削除してください',
         stepOffChannels: '2 チャンネルが必要です（1 チャンネルのファイルあり）',
-        stepOffRate: '{rate} の録音だけ（ここは {here}）。オクターブ帯域は noct_spectrum で',
-        stepNeedRate: '{op} は {rate} の録音だけで動きます（ここは {here}）。削除して、オクターブ帯域は時間信号に noct_spectrum を使ってください',
+        stepOffRate: '{rate} の録音だけ（ここは {here}）。オクターブ帯域は「オクターブバンド」で',
+        stepNeedRate: '{op} は {rate} の録音だけで動きます（ここは {here}）。削除して、オクターブ帯域は時間信号に「オクターブバンド」を使ってください',
         stepReference: '参照',
         stepReferenceChannel: 'この録音のチャンネル',
         stepReferenceSlot: '基準の録音',

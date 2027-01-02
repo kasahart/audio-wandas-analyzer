@@ -296,7 +296,7 @@ test('Compare\'s recipe menu saves the steps on the bar, and the file opened aga
     await expect(chips).not.toHaveText(steps);
     await openFile(page, file.name, JSON.parse(file.text));
     // (The compared rows are channel 1 of recordings of two: the file, as the folder's, names that channel first.)
-    await expect(chips).toHaveText([steps[0], 'get_channel', ...steps.slice(1)]);
+    await expect(chips).toHaveText([steps[0], 'Keep one channel', ...steps.slice(1)]);
     // A step that is off is not in the file (wandas has none), and the page says which.
     await pressStepTool(chips.filter({ hasText: STR.stepAWeighting }), 'step-bypass');
     await bar(page).locator('[data-action="step-preset-open"]').click();
@@ -359,7 +359,7 @@ test('a chain with a coherence against the base slot, saved from the recipe menu
     await expect(coherence).toHaveCount(0);
     await openFile(page, file.name, JSON.parse(file.text));
     await expect(chips, 'Rule: a Recipe that Save this recipe… writes opens again as its chain (#1150). Fix: withoutBaseInput in channelSelection.ts')
-        .toHaveText([steps[0], 'get_channel', ...steps.slice(1)]);
+        .toHaveText([steps[0], 'Keep one channel', ...steps.slice(1)]);
     await regionIs(page, 0.5, 1);
 });
 
