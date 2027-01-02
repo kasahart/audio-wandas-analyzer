@@ -28,4 +28,4 @@ The bar at the bottom is the same everywhere: **Play**, **Repeat**, the roles 0�
 - **● Record** from a microphone, saved as a 32-bit float WAV and shown as a track.
 - **Bundled recipes**, including loudness and roughness.
 - **Formats:** WAV, FLAC, OGG, OGA, Opus, MP3, AIFF, AIF, AU, SND, CAF, W64, RF64 and CSV (first column = time, in seconds, ms, µs or as a date and time; UTF-8 or Shift_JIS; commas, semicolons or tabs; lines above the names are skipped). Playback covers WAV, FLAC, OGG, OGA, Opus and MP3. A wandas `.wdf` time signal opens too, with the calibration saved in it (the VS Code version needs `pip install "wandas[io]"`; the browser version downloads 1.7 MB more with the first one).
-- English and Japanese, following your VS Code or browser language. Press **? Help** for the keys.
+- English and Japanese, following your VS Code or browser language. Press **? Help** for the keys, and to send a comment or a problem: a short public form on GitHub opens with the version filled in, and nothing else is sent.

@@ -1,0 +1,26 @@
+name: Comment or problem / 感想・困りごと
+description: Say what you wanted to do and what happened. 日本語でも書けます。
+labels: ["ux"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Please leave out file names, recordings and results that others may not see.
+        このページは公開されます。人に見せられないファイル名、録音、結果は書かないでください。
+  - type: textarea
+    id: wanted
+    attributes:
+      label: What did you want to do? / したかったこと
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened? / 起きたこと
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / 版
+      description: Filled in when you come from the application. アプリから開くと入っています。

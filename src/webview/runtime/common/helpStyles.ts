@@ -6,6 +6,8 @@ export function helpStyles(): string {
         .screen-help-box { max-width: min(900px, 94vw); max-height: 88vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; box-shadow: 0 4px 24px rgba(0,0,0,0.4); }
         .screen-help-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 10px; }
         .screen-help-head > [data-screen-help-version] { margin-right: auto; color: var(--muted); font-family: var(--font-mono); font-size: 12px; }
+        .screen-help-head > a { color: var(--accent-text); font-size: 12px; display: inline-flex; align-items: center; min-height: 28px; }
+        .screen-help-head > button { flex: none; }
         .screen-help-flow { margin: 0 0 14px; padding-left: 20px; font-size: 13px; line-height: 1.6; }
         .screen-help-reading { margin: 0 0 14px; }
         .screen-help-reading ul { margin: 0; padding-left: 20px; line-height: 1.6; }

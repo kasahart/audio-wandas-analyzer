@@ -5,7 +5,7 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { eventTarget } from './domAdapter';
-import { setHint } from './hintFooter';
+import { hintAttr, setHint } from './hintFooter';
 import { isTextEntryTarget, keyRouterFor } from '../../shell/keyRouter';
 import { HELP_SECTIONS, type HelpView, type KeyRow } from './shortcuts';
 
@@ -40,8 +40,13 @@ function symbolRows(list: string): string {
     }).join('');
 }
 
-/** `view` says which view is on show when ? or F1 is pressed. */
-export function installHelpOverlay(document: Document, window: Pick<Window, 'addEventListener'>, strings: UiStrings, view: () => HelpView): Help {
+/** A new issue on GitHub with the short form (.github/ISSUE_TEMPLATE/feedback.yml): the version and the edition are filled in, and nothing of what is open. */
+export function feedbackUrl(version: string, edition: string): string {
+    return `https://github.com/kasahart/audio-wandas-analyzer/issues/new?template=feedback.yml&version=${encodeURIComponent([version, edition].filter(Boolean).join(' '))}`;
+}
+
+/** `view` says which view is on show when ? or F1 is pressed; `edition`: the browser version or VS Code, named in a report. */
+export function installHelpOverlay(document: Document, window: Pick<Window, 'addEventListener'>, strings: UiStrings, view: () => HelpView, edition = ''): Help {
     const overlay = document.createElement('div');
     overlay.id = 'help-overlay';
     overlay.className = 'screen-help';
@@ -72,7 +77,7 @@ export function installHelpOverlay(document: Document, window: Pick<Window, 'add
         returnFocus = document.activeElement as HTMLElement | null;
         const sections = [...HELP_SECTIONS].sort((a, b) => Number(b.view === current) - Number(a.view === current));
         overlay.innerHTML = `<div class="screen-help-box">
-            <div class="screen-help-head"><strong>${escapeHtml(strings.screenHelpTitle)}</strong><span data-screen-help-version>${escapeHtml(version?.textContent ?? '')}</span><button type="button" id="help-close-btn" class="tb-btn" data-action="help-close">${escapeHtml(strings.helpClose)}</button></div>
+            <div class="screen-help-head"><strong>${escapeHtml(strings.screenHelpTitle)}</strong><span data-screen-help-version>${escapeHtml(version?.textContent ?? '')}</span><a data-help-feedback href="${escapeHtml(feedbackUrl(version?.textContent ?? '', edition))}" target="_blank" rel="noopener noreferrer"${hintAttr(strings.hintHelpFeedback)}>${escapeHtml(strings.helpFeedback)}</a><button type="button" id="help-close-btn" class="tb-btn" data-action="help-close">${escapeHtml(strings.helpClose)}</button></div>
             <ol class="screen-help-flow" data-screen-help-flow>${lineItems(strings.helpFlow)}</ol>
             <section class="screen-help-reading" data-screen-help-reading><h3>${escapeHtml(strings.helpSpectrogramTitle)}</h3><ul>${lineItems(strings.helpSpectrogram)}</ul></section>
             <div class="screen-help-tables">
