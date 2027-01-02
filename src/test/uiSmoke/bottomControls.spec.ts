@@ -230,10 +230,17 @@ test('a start and a stop move no button of the bar at any width; where the row h
         await expect(play(page)).toHaveAttribute('aria-pressed', 'false');
         expect(await places(), `${rule} (${width} px, stopped)`).toEqual(quiet);
     }
-    await page.setViewportSize({ width: 2000, height: 900 });
-    await expect(bar(page).locator('.bc-items')).toHaveClass(/is-roomy/);
+    // At the narrowest width with the room, where nothing else takes up what a chip grows by, and with a long band.
+    const roomy = (): Promise<boolean> => bar(page).locator('.bc-items').evaluate(row => row.classList.contains('is-roomy'));
+    let narrowest = 1500;
+    for (; narrowest < 2000; narrowest += 20) {
+        await page.setViewportSize({ width: narrowest, height: 900 });
+        await expect.poll(async () => (await laid(page)).oneLine).toBe(true);
+        if (await roomy()) break;
+    }
+    expect(narrowest, `${rule}: a wide window has the room`).toBeLessThan(1900);
     const before = await places();
-    for (const [of, from, to] of [['region', '0.2', '0.6'], ['band', '1000', '2000']] as const) {
+    for (const [of, from, to] of [['region', '0.2', '0.6'], ['band', '1230', '3980']] as const) {
         await bar(page).locator(`[data-action="play-${of}-open"]`).click();
         const ends = bar(page).locator(`[data-stretch="${of}"] input`);
         await ends.nth(0).fill(from);

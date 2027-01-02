@@ -386,6 +386,8 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         pressed(part('[data-action="play-band-without"]'), state.without);
         text(part('[data-bc="region"] .bc-chip-name'), state.event ? strings.chipEvent : strings.chipRegion);
         text(regionSaid, heard ? `${formatClockTime(heard.from)} – ${formatClockTime(heard.to)}` : '');
+        // (Held narrower than the event's stretch, it would cut it: to be read comes first, and the chip takes the room.)
+        if (state.event && regionSaid.scrollWidth > regionSaid.clientWidth) chip.style.width = '';
         text(bandSaid, !state.bandSaid ? '' : state.bandSaid.making ? fill(strings.chipBandMaking, { band: state.bandSaid.text }) : state.bandSaid.text);
         bandSaid.classList.toggle('is-making', !!state.bandSaid?.making);
         write(part('.bc-at-name'), barNameHtml(state.at ?? '', shown));

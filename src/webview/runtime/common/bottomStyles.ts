@@ -105,12 +105,12 @@ export function bottomStyles(): string {
         .bc-chip-said { font-family: var(--font-mono); }
         /* The … of a band's sound being made has its place while there is none. */
         [data-bc-band-said]:not(.is-making)::after { content: '…'; visibility: hidden; }
-        /* Where the row has the room, a chip with nothing set is as wide as one set: what stands before it stays where it is (bottomControls.ts layout()). */
-        .bc-items.is-roomy > .bc-chip[data-bc="region"] { min-width: 242px; }
-        .bc-items.is-roomy > .bc-chip[data-bc="band"] { min-width: 268px; }
+        /* Where the row has the room, a chip with nothing set is as wide as the longest one set ("100:00.25 – 100:05.55", "12.34–19.98 kHz"): what stands before it stays where it is (bottomControls.ts layout()). */
+        .bc-items.is-roomy > .bc-chip[data-bc="region"] { min-width: 272px; }
+        .bc-items.is-roomy > .bc-chip[data-bc="band"] { min-width: 322px; }
         /* (Its roles have room for their names then: the chips do not take it from them.) */
         .bc-items.is-roomy > .bc-roles { min-width: min(760px, 124px + 130px * var(--bc-filled, 0)); }
-        .bc-items.is-roomy > .bc-chip[data-bc]:lang(ja) { min-width: 228px; }
+        .bc-items.is-roomy > .bc-chip[data-bc]:lang(ja) { min-width: 272px; }
         .bottom-controls .bc-items.is-roomy > .bc-chip > .bc-chip-body { flex: 1 1 auto; }
         /* An event sounding is named in the chip as wide as it was. */
         .bottom-controls .bc-chip.is-held > .bc-chip-body { flex: 1 1 auto; min-width: 0; overflow: hidden; }

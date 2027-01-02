@@ -341,6 +341,10 @@ test('an event that sounds is named in a chip as wide as it was, and the band\'s
     assert.deepEqual([region.style.width, region.classList.contains('is-held')], ['72px', true], rule);
     p.set({ event: null });
     assert.deepEqual([region.style.width, region.classList.contains('is-held')], ['', false], rule);
+    Object.defineProperty(p.$('[data-bc-region-said]'), 'scrollWidth', { value: 123, configurable: true });
+    p.set({ event: { from: 1, to: 2 } });
+    assert.deepEqual([region.style.width, region.classList.contains('is-held')], ['', true], `Rule: an event's stretch is read whole, before the chip keeps its width (docs/display-rules/R01.md). Fix: src/webview/runtime/common/bottomControls.ts sync`);
+    p.set({ event: null });
     p.set({ band: { from: 1000, to: 2000 }, bandSaid: { text: '1–2 kHz', making: true } });
     assert.equal(said.classList.contains('is-making'), true, rule);
     p.set({ bandSaid: { text: '1–2 kHz', making: false } });
