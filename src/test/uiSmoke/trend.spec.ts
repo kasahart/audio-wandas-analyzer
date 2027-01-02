@@ -350,6 +350,8 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
 test('a folder whose names hold no time: Trend says so as it opens, before any recording is read, and Update summary stays (#1557)', async ({ page }) => {
     await openStaticPage(page, 'window.__pythonStarting = true;');
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    // (The set's tour arranges the list as it starts: gone on before it, the rows stand grouped.)
+    await expect(page.locator('#sample-note')).toBeVisible();
     await showView(page, 'trend');
     await expect(page.locator('[data-trend-empty]'), 'Rule: what the names lack is said before anything is read. Fix: showEmpty() in src/webview/runtime/trend/trendPanel.ts')
         .toHaveText(`${STR.trendFewTimed.replace('{named}', '0').replace('{all}', '12')} ${STR.trendFewStill}`);

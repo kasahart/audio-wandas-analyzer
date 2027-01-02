@@ -24,6 +24,8 @@ const notAdded = (added: number, names: string[]): string => fillTemplate(added 
 test('twelve recordings added where eight can be: only the eight drawn are marked, the line says which four are not and stays; so it is with a role given, and with files opened at once (#1565)', async ({ page }) => {
     await openStaticPage(page);
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    // (The set's tour arranges the list as it starts: gone on before it, the rows stand grouped.)
+    await expect(page.locator('#sample-note')).toBeVisible();
     await showView(page, 'table');
     await expect(rowOf(page, 'fan-12.wav')).toBeVisible();
     await page.locator('[data-action="entry-tracks-all"]').click();
@@ -40,6 +42,15 @@ test('twelve recordings added where eight can be: only the eight drawn are marke
     await expect(note(page)).toContainText(notAdded(0, ['fan-12.wav']));
     await agrees(page, 'a role given to a ninth recording');
     await expect(page.locator('#bottom-controls [data-action="role-chip"]').nth(1), RULE).toHaveClass(/is-empty/u);
+    // With the role another's, that one has it again, and so has the base (#1575).
+    const chip = (slot: number) => page.locator('#bottom-controls [data-action="role-chip"]').nth(slot), cell = (name: string, slot: number) => rowOf(page, name).locator(`[data-action="entry-row-slot"][data-slot="${slot}"]`);
+    for (const [name, slot] of [['fan-02.wav', 0], ['fan-03.wav', 1]] as const) { await cell(name, slot).click(); await expect(chip(slot)).toContainText(name.slice(0, 6)); }
+    for (const [name, slot, had] of [['fan-11.wav', 0, 'fan-02'], ['fan-12.wav', 1, 'fan-03']] as const) {
+        await cell(name, slot).click();
+        await expect(note(page)).toContainText(notAdded(0, [name]));
+        await expect(chip(slot), 'Rule: a recording that could not be added changes nothing of the comparison (docs/display-rules.md R1). Fix: notAdded in src/webview/runtime/entry/entryCompared.ts').toContainText(had);
+        await agrees(page, `${slot} given to a ninth recording`);
+    }
     // One taken off leaves room: what is added next is, and the line goes.
     await rowOf(page, 'fan-02.wav').locator('[data-action="entry-row-track"]').click();
     await rowOf(page, 'fan-12.wav').locator('[data-action="entry-row-track"]').click();

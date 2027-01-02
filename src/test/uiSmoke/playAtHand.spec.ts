@@ -22,6 +22,8 @@ async function playsNamed(page: Page, file: string, view: string): Promise<void>
 test('Play goes on with the recording heard last, or the one chosen since, through all six arrangements; its name stands beside the button first (#1564)', async ({ page }) => {
     await openStaticPage(page);
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    // (The set's tour arranges the list as it starts: gone on before it, the rows stand grouped.)
+    await expect(page.locator('#sample-note')).toBeVisible();
     await showView(page, 'table');
     const row = (fan: string) => page.locator(`.entry-row[data-key$="${fan}.wav"]`);
     await row('fan-04').locator('[data-action="entry-row-slot"][data-slot="1"]').click();
@@ -45,6 +47,8 @@ test('Play goes on with the recording heard last, or the one chosen since, throu
 test('the name of what Play plays stays in the bar at 390 px with all four roles filled (#1564)', async ({ page }) => {
     await openStaticPage(page);
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    // (The set's tour arranges the list as it starts: gone on before it, the rows stand grouped.)
+    await expect(page.locator('#sample-note')).toBeVisible();
     await showView(page, 'table');
     for (const [slot, fan] of [[1, '02'], [2, '03'], [3, '04']] as const) await page.locator(`.entry-row[data-key$="fan-${fan}.wav"] [data-action="entry-row-slot"][data-slot="${slot}"]`).click();
     await expect(name(page), FIX).toContainText('fan-04');
@@ -58,6 +62,8 @@ test('the name of what Play plays stays in the bar at 390 px with all four roles
 test('the name follows a press on the recording chosen already, and a track taken off is named no more (#1564)', async ({ page }) => {
     await openStaticPage(page);
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    // (The set's tour arranges the list as it starts: gone on before it, the rows stand grouped.)
+    await expect(page.locator('#sample-note')).toBeVisible();
     await showView(page, 'table');
     const row = (fan: string) => page.locator(`.entry-row[data-key$="${fan}.wav"]`);
     const track = page.locator('.track-row[data-file-path$="fan-02.wav"]');
@@ -78,6 +84,8 @@ test('the name follows a press on the recording chosen already, and a track take
 test('a row or a tile gone to by the arrow keys is what Space plays, right after the key too (#1564)', async ({ page }) => {
     await openStaticPage(page);
     await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    // (The set's tour arranges the list as it starts: gone on before it, the rows stand grouped.)
+    await expect(page.locator('#sample-note')).toBeVisible();
     for (const view of ['table', 'tiles'] as const) {
         await showView(page, view);
         const on = view === 'table' ? page.locator('.entry-row[data-key$="fan-02.wav"] td').nth(1) : page.locator('.entry-tile[data-key$="fan-02.wav"] [data-tile-caption]');
