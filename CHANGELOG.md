@@ -23,6 +23,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Fixed**
 
+- **Every hint can be read in full** (#1541). A hint too long for its line ended in the middle of a word. Rest the pointer, and the whole of it is shown there, over a picture too; it goes when the pointer moves on.
 - **Compare: values no longer show through the headings of the table of levels** (#1544). Its heading row and first column had no ground of their own, nor did the filter's handles and the text field of the browser version's dialogs.
 - **Compare: the band of the largest Δ no longer stays when another recording is chosen** (#1548). **▶** played the new recording only through the band picked for the one before, so a difference outside it was not heard. The band goes with its recordings, and ↶ brings back both. A band you set yourself stays.
 - Tracks: with the scales linked, **every spectrogram has the same color range.** The low end could differ by a few dB from one recording to the next, so one color stood for two levels (#1540).
