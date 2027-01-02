@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { getStrings } from '../../shared/i18n/strings';
 import { openStaticPage } from './staticPage';
 
 /** Counts the sounds started on the page: a link must start none. */
@@ -18,4 +19,8 @@ test('a link to a sample there is not says so on the start screen, with the samp
     await expect(page.locator('#sample-sets-heading')).toHaveText(said);
     await expect(page.locator('#app-footer [role="status"]')).toHaveText(said);
     await expect(page.locator('#empty-state .sample-set').first()).toBeVisible();
+    // Once something was opened, the start screen no longer speaks of the link.
+    await page.locator('#empty-state [data-sample-set="start"]').click();
+    await expect(page.locator('#sample-note')).toBeVisible();
+    await expect(page.locator('#sample-sets-heading')).toHaveText(getStrings('en').samplesChoose);
 });

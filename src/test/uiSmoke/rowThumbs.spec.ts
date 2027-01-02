@@ -119,9 +119,10 @@ test('the rows in view have their recording\'s small spectrogram; no row out of 
         // Pictures off: the column and the pictures go, nothing more is read, and the folder's session remembers it.
         const pictures = page.locator('[data-action="entry-pictures"]');
         await expect(pictures).toBeChecked();
-        const before = tiles.asked.length;
         await pictures.uncheck();
         await expect(page.locator('[data-entry-thumbs]')).toBeHidden();
+        // (Counted once they are off: until then the rows the tiles had not asked for are still read, one at a time.)
+        const before = tiles.asked.length;
         expect((await thumbs(page)).column).toBe(false);
         await page.locator('.entry-table-wrap').evaluate(wrap => { wrap.scrollTop = wrap.scrollHeight; });
         await expect.poll(async () => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; session?: { pictures?: boolean } }> }).__uiSmokePostedMessages.filter(message => message.type === 'entry-save-session').at(-1)?.session?.pictures),
