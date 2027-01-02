@@ -10,19 +10,18 @@ function mount(options: { covered?: boolean; zooming?: boolean; waiting?: boolea
     const { window } = new JSDOM('<!doctype html><body><button data-action="frame-handle"></button><input id="typing"><div data-track-id="b" tabindex="0" id="row"></div><div id="help-overlay" hidden></div></body>');
     const document = window.document, calls: string[] = [], contexts: KeyContext[] = [];
     const router = { add: (context: KeyContext) => { contexts.push(context); return () => { contexts.splice(contexts.indexOf(context), 1); }; } };
-    const playback = { waitingTrackId: options.waiting ? 'a' as unknown as TrackId : null, stop: (id: TrackId) => { calls.push(`stop ${String(id)}`); }, toggle: (id: TrackId) => { calls.push(`toggle ${String(id)}`); } };
-    let sounding: TrackId | null = null;
+    const playback = { waitingTrackId: options.waiting ? 'a' as unknown as TrackId : null, stop: (id: TrackId) => { calls.push(`stop ${String(id)}`); } };
     const off = [attachClosingKeys(router, {
         document, playback, layout: { listBeside: true, sidebarCollapsed: false, spectrumMaximized: options.maximized === true },
         frame: { key: (key, edge) => { calls.push(`${key} ${edge}`); return true; }, keyReleased: () => { calls.push('released'); }, clear: () => { calls.push('clear'); } },
         covered: () => options.covered === true, foldList: () => { calls.push('fold'); },
         endZoomDrag: () => { if (options.zooming) calls.push('zoom ended'); return options.zooming === true; }, restoreSpectrum: () => { calls.push('restore'); },
     }), attachTrackKeys(router, {
-        document, playback, act: action => { calls.push(action); }, sounding: () => sounding, trackAtHand: () => 'at hand' as unknown as TrackId, trackOf: element => element.getAttribute('data-track-id') as unknown as TrackId | null,
+        document, act: action => { calls.push(action); }, playAtHand: () => { calls.push('at hand'); },
         spanSeconds: () => 10, zoom: { start: 0, end: 1 }, moveCursorBy: norm => { calls.push(norm > 0 ? 'cursor on' : 'cursor back'); }, askAtCursor: () => { calls.push('asked'); },
     })];
     return {
-        calls, contexts, off, sounds: (id: string) => { sounding = id as unknown as TrackId; },
+        calls, contexts, off,
         press: (key: string, on = 'body', init: KeyboardEventInit = {}): boolean => {
             const target = document.querySelector<HTMLElement>(on)!;
             target.focus();
@@ -63,12 +62,11 @@ test('Esc takes back a sound being made, else ends Zoom, else restores the spect
     }
 });
 
-test('Space stops what sounds whatever has the focus, else plays the recording at hand', () => {
-    const { press, calls, sounds } = mount();
+test('Space is Play of the bar at the bottom, whatever has the focus (#1564)', () => {
+    const { press, calls } = mount();
     press(' ');
-    sounds('a');
-    press(' ');
-    assert.deepEqual(calls, ['toggle at hand', 'toggle a']);
+    press(' ', '#row');
+    assert.deepEqual(calls, ['at hand', 'at hand'], 'Rule: Space plays the recording the bar names (docs/display-rules/R01.md). Fix: togglePlayback in src/webview/runtime/tracks/pageKeys.ts');
 });
 
 test('each takes its contexts off again', () => {

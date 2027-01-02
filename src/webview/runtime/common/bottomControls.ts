@@ -146,8 +146,8 @@ export function bottomControlsHtml(strings: BottomStrings): string {
     const roles = ROLE_SLOTS.map(slot => `<button type="button" class="bc-role slot-${slot}" data-action="role-chip" data-slot="${slot}"><b>${slot}</b><span class="bc-role-name bc-name"></span></button>`).join('');
     return '<div class="bc-items" data-bc-items>'
         + `<button type="button" class="bc-play" data-bc="play" data-action="play-chosen" aria-pressed="false"${hintAttr(strings.hintPlayBar)}><span class="bc-play-mark" aria-hidden="true">▶</span><span class="bc-play-word">${escapeHtml(strings.playBarPlay)}</span></button>`
-        // What ▶ is of, and where it is (written by the playback's own display).
-        + `<span class="bc-at" data-bc="at" data-keep="30"${hintAttr(strings.hintPlayBarAt)}><span class="bc-at-name bc-name"></span><span id="playback-display"${hintAttr(strings.playbackDisplayTitle)}></span></span>`
+        // What ▶ is of, always beside it; and where it is (written by the playback's own display).
+        + `<span class="bc-at" data-bc="at"${hintAttr(strings.hintPlayBarAt)}><span class="bc-at-name bc-name"></span></span><span class="bc-time" data-bc="time" data-keep="30"><span id="playback-display"${hintAttr(strings.playbackDisplayTitle)}></span></span>`
         + `<span class="bc-modes" data-bc="modes" data-keep="20" role="group" aria-label="${escapeHtml(strings.playModesLabel)}">${modes}</span>`
         + `<button type="button" class="bc-touch" data-bc="touch" data-keep="10" data-action="touch-plays" aria-pressed="true"${hintAttr(strings.hintTouchPlays)}>${escapeHtml(strings.btnTouchPlays)}</button>`
         + `<span class="bc-roles" data-bc="roles" role="group" aria-label="${escapeHtml(strings.roleBarLabel)}">${roles}</span>`
@@ -462,7 +462,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
     const resized = deps.ResizeObserver ? new deps.ResizeObserver(() => layout()) : null;
     resized?.observe(element);
     // (The times are written in by what plays, not by sync: a longer one may leave no room for the rest.)
-    const timed = all.filter(item => ['at', 'region'].includes(nameOf(item)));
+    const timed = all.filter(item => ['time', 'region'].includes(nameOf(item)));
     sync();
 
     return {

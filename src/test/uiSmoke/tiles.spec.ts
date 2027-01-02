@@ -973,6 +973,8 @@ test('a tile plays only the time shown; a filled role plays from its chip in the
         await page.locator('#entry-tiles-range-max').fill('1.8');
         await page.locator('#entry-tiles-range-apply').click();
         await expect(page.locator('#entry-tiles-range-popover')).toBeHidden();
+        // (The role was heard last, so Space would play it: the second is chosen again.)
+        await tileOf(1).locator('[data-tile-caption]').click();
         await page.locator('[data-entry-tiles]').focus();
         await page.keyboard.press('Space');
         await expect(playingTiles).toHaveCount(1);

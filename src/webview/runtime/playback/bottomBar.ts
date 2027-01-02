@@ -2,6 +2,7 @@
  * What the bar of controls at the bottom (common/bottomControls.ts) shows and does. It shows what the screens hold and
  * hands its presses to them: nothing plays, loops or has a role by the bar alone.
  */
+import { createAtHand } from './atHand';
 import { frequencyText, secondsText } from '../../../shared/utils/numberText';
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { isCondition } from '../../../shared/dataset/conditions';
@@ -34,9 +35,12 @@ export interface BottomBarDeps {
     tracks: { readonly displayOrder: readonly TrackId[]; require(id: TrackId): BarTrack; activeIds(): readonly TrackId[]; globalSpan(): { startSec: number; spanSec: number } };
     recordOf(filePath: string): BarTrack | undefined;
     entry: {
-        isListed(): boolean; under: { shown(): boolean }; roleNames(): readonly (string | null | undefined)[]; baseCondition(): string | null; /** The median that is the base, and whether the user chose it. */ baseMedian(): { name: string; chosen: boolean } | null; fileTitle(filePath: string): string; playTarget(): string | null; playPicked(): boolean;
+        isListed(): boolean; under: { shown(): boolean }; roleNames(): readonly (string | null | undefined)[]; baseCondition(): string | null; /** The median that is the base, and whether the user chose it. */ baseMedian(): { name: string; chosen: boolean } | null; fileTitle(filePath: string): string; playTarget(hand: string | null): string | null; playPicked(hand: string | null): boolean;
         pickedLine(): string | null; pickHidden(): boolean; setTrackRole(filePath: string, slot: number): void;
     };
+    /** A recording of the list, or a track, is heard as its own ▶ does it (tracks/pressedPlay.ts listed); whether the list has it. */
+    play(filePath: string): void;
+    inList(filePath: string): boolean;
     /** The comparison, once it is made; the tiles, where the page has them. */
     compare(): { hasRegion(): boolean; playTarget(): string | null; play(line?: string, at?: number | null): boolean } | null;
     /** What is heard for the median that is the base, compared with this line, and a press for it (compare/nearestRecording.ts). */
@@ -103,9 +107,14 @@ export function createBottomBar(deps: BottomBarDeps) {
             held: playback.waitingTrackId !== null || (playback.trackId !== null && playback.isActive(playback.trackId)),
         };
     }
-    /** The track a ▶ that names none plays: the one played last, else the first; never one that is hidden or could not be read. */
+    const shown = (id: TrackId): boolean => { const record = trackStore.require(id); return !record.runtime.hidden && !record.result.error; };
+    const shownTrack = (filePath: string): boolean => { const record = deps.recordOf(filePath); return !!record && shown(record.id); };
+    const hand = createAtHand({
+        sounding: () => { const waits = playback.waitingTrackId; return tiles?.playing() ?? deps.playingPath() ?? (waits === null || !trackStore.activeIds().includes(waits) ? null : trackStore.require(waits).result.filePath ?? null); },
+        isTrack: shownTrack, playable: filePath => shownTrack(filePath) || deps.inList(filePath),
+    });
+    /** With nothing heard or chosen yet, the track ▶ plays among the tracks: the one played last, else the first; never one that is hidden or could not be read. */
     function trackAtHand(): TrackId | undefined {
-        const shown = (id: TrackId): boolean => { const record = trackStore.require(id); return !record.runtime.hidden && !record.result.error; };
         return playback.trackId !== null && shown(playback.trackId) ? playback.trackId : trackStore.displayOrder.find(shown);
     }
     /** Stops the tile or the track that sounds or waits to; false: none does. */
@@ -117,17 +126,22 @@ export function createBottomBar(deps: BottomBarDeps) {
     }
     /** The name of the recording the bar's ▶ is of: the one that sounds, else the one playAtHand would play. */
     function atHandPath(playing: string | null): string | null {
-        const stop = deps.arrangement();
+        const stop = deps.arrangement(), file = hand.file();
         const trackId = stop === 'tracks' && playing === null ? trackAtHand() : undefined;
-        const filePath = playing ?? (stop === 'compare' ? deps.compare()?.playTarget() ?? null : stop === 'tracks' ? (trackId ? trackStore.require(trackId).result.filePath ?? null : null) : entry.playTarget());
+        const filePath = playing ?? (stop !== 'compare' && stop !== 'tracks' ? entry.playTarget(file) : file ?? (stop === 'compare' ? deps.compare()?.playTarget() ?? null : trackId ? trackStore.require(trackId).result.filePath ?? null : null));
         return filePath === null ? null : entry.fileTitle(fileOfKey(filePath));
     }
-    /** ▶ / ■ of the bar: what sounds stops; else the arrangement's own Space (the picked row or tile, the current track, the recording compared). */
+    /**
+     * ▶ / ■ of the bar, and Space: what sounds stops; else the recording heard last, or chosen since, plays. Before any
+     * was: what the arrangement has at hand (the picked row or tile, the first track, the recording compared).
+     */
     function playAtHand() {
+        const file = hand.file();
         if (stopWhatSounds()) return;
         const stop = deps.arrangement();
+        if (stop !== 'compare' && stop !== 'tracks') { if (!entry.playPicked(file)) deps.say(strings.playBarNothing); return; }
+        if (file !== null) { deps.play(file); return; }
         if (stop === 'compare') { if (!deps.compare()?.play()) deps.say(strings.playBarNothing); return; }
-        if (stop !== 'tracks') { if (!entry.playPicked()) deps.say(strings.playBarNothing); return; }
         const trackId = trackAtHand();
         if (trackId) playback.toggle(trackId); else deps.say(strings.playBarNothing);
     }
@@ -225,5 +239,7 @@ export function createBottomBar(deps: BottomBarDeps) {
         }
     }
 
-    return { state, act, trackAtHand, stopWhatSounds };
+    return { state, act, playAtHand, chose: hand.chose, stopWhatSounds };
 }
+
+export type BottomBar = ReturnType<typeof createBottomBar>;

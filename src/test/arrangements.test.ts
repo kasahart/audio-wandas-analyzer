@@ -77,10 +77,11 @@ test('the recordings travel as the table lists them, then the tracks it does not
 test('a recording chosen anywhere is picked in the table, marked on its track and shown compared, and is not sent back to where it was chosen', () => {
     const { window } = new JSDOM('<!doctype html><body><div class="track-row" data-file-path="/a.wav"></div><div class="track-row" data-file-path="/b.wav"></div></body>');
     const calls: string[] = [];
+    const heard: string[] = [];
     let picked: string | null = null;
     const chosen = createChosenRecording({
         document: window.document, table: { pickedFile: () => picked, pickFile: (path, line) => { picked = path; calls.push(`table ${path}${line ?? ''}`); } },
-        showCompared: path => { calls.push(`compare ${path}`); }, pickedInTable: path => { calls.push(`trend ${path}`); }, marked: () => undefined,
+        showCompared: path => { calls.push(`compare ${path}`); }, pickedInTable: path => { calls.push(`trend ${path}`); }, chose: path => { heard.push(path); }, marked: () => undefined,
     });
     const marked = (): Array<string | undefined> => Array.from(window.document.querySelectorAll<HTMLElement>('.track-row.is-chosen[aria-current="true"]')).map(row => row.dataset.filePath);
     chosen.choose('/a.wav', 'tracks');
@@ -90,6 +91,7 @@ test('a recording chosen anywhere is picked in the table, marked on its track an
     chosen.choose('/a.wav', 'tracks');
     chosen.choose('/b.wav', 'compare');
     assert.deepEqual([calls, marked()], [['table /b.wav'], ['/b.wav']]);
+    assert.deepEqual(heard, ['/a.wav', '/a.wav', '/b.wav'], 'Rule: each choice is what Play plays next, the same one chosen again too (docs/display-rules/R01.md). Fix: choose() in chosenRecording.ts');
     calls.length = 0;
     picked = '/a.wav';
     chosen.followTable();

@@ -210,7 +210,7 @@ export interface EntryScreenDeps {
     setHidden?(filePath: string, hidden: boolean): void;
     /** ▶ on a row: plays the file alone, shown as a track while it plays; again stops it. */
     play?(filePath: string): void;
-    /** The file playing in the track view. */
+    /** Plays what Play in the bar plays; `chose`: a row was pressed, for it. */ playAtHand?(): void; chose?(filePath: string): void;
     playing?(): string | null;
     /** The numbers of a recording's findings, as the row's marks (html). */
     findingsOf?(this: void, filePath: string): string;
@@ -245,10 +245,10 @@ export interface EntryScreen extends ReportRows, EntryOpened, KeptOfFolder {
     pickedLine(): string | null;
     /** Whether a recording is picked that no row listed now shows (a filter hides it): nothing on screen says it is the one. */
     pickHidden(): boolean;
-    /** Plays the picked row's recording as Space on the table does (again stops it); false, and nothing done, while no row is picked. */
-    playPicked(): boolean;
-    /** The file playPicked plays (the picked row's or tile's), or null. */
-    playTarget(): string | null;
+    /** Plays `hand` where it is listed, else the picked row's recording (again stops it); false, and nothing done, while no row is picked either. */
+    playPicked(hand?: string | null): boolean;
+    /** The file playPicked plays, or null. */
+    playTarget(hand?: string | null): string | null;
     /** The name of the recording in each role 0–3 as its row shows it (null: the role is empty). */
     roleNames(): Array<string | null>; baseCondition(): string | null; baseMedian(): BaseMedian | null;
     /** A file's name as every screen writes it: with its folder where another opened recording has the same name (recordingTitles.ts). */
@@ -660,6 +660,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         Object.assign(focus, { key, picked: true, inSet });
         render();
     }
+    /** Pressed: chosen also where it was the one picked already. */
+    const pressed = (key: LineKey, inSet?: string): void => { focusOn(key, inSet); if (!isCondition(key)) deps.chose?.(fileOfKey(key)); };
     /** What is compared, as it is chosen here (entryCompared.ts). */
     const picking = createEntryCompared({
         comparison, saveSlots: next => deps.saveSlots(next), shownFiles: () => shownFiles(),
@@ -1604,7 +1606,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-base-pick': () => basePicker.apply(), 'entry-fset': () => filterPop.makeSet(), 'entry-set-dissolve': withKey(key => { closePopovers(); setActions.dissolve(key); }),
         'entry-fcancel': () => closePopovers(),
         'entry-row-play': withKey(key => deps.play?.(subjectOf(key))),
-        'entry-row-track': withKey(key => { focusOn(key); toggleTrack(key); }),
+        'entry-row-track': withKey(key => { pressed(key); toggleTrack(key); }),
         'entry-condition-open': withKey(key => { entryLines.toggle(key); focusOn(key); }),
         'entry-tracks-all': () => { if (chosen.mode === 'all') toggleAllTracks(); },
         // The rows listed now: a filter changed while the question was open counts.
@@ -1612,7 +1614,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         'entry-tracks-all-cancel': () => askTracks(null),
         'entry-tracks-only': () => choose({ tracksOnly: !chosen.tracksOnly }, true),
         'entry-row-slotmenu': withKey(key => { const other = popovers.slotMenu !== key; shutAll(); popovers.slotMenu = other ? key : null; focusOn(key); redraw.after(renderPopovers); }),
-        'entry-row-slot': withKey((key, target) => { focusOn(key); setSlot(Number(target.getAttribute('data-slot')), key); }),
+        'entry-row-slot': withKey((key, target) => { pressed(key); setSlot(Number(target.getAttribute('data-slot')), key); }),
         // A file's two channels side by side (#1027): its ch1 is the base, its ch2 Compare 1, each a line of its own.
         'entry-row-slot-pair': withKey(key => {
             popovers.slotMenu = null; renderPopovers();
@@ -1673,7 +1675,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         // (A tile was picked as the press began, tilePanel.ts; it stands for every row of its recording.)
         const row = target.closest('button') ? null : target.closest<HTMLElement>('tr[data-key], .entry-tile[data-key]'), line = lineKey(row?.getAttribute('data-key') ?? '');
         if (!row || !line || repeated) return;
-        focusOn(line, row.dataset.inSet);
+        pressed(line, row.dataset.inSet);
         if (event.ctrlKey || event.metaKey) { toggleTrack(line); return; }
         // (Over a narrow window the list stays after a press that adds, so the next is a press away; it gives way to what a press only went to.)
         const done = pressRow(line, row.tagName !== 'TR'); if (!maximized && (done === 'there' || done === 'compared') && !entryBase.asked()) deps.foldList?.(true);
@@ -1798,7 +1800,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
             }
             else if (action === 'open') { const key = listedFocus(); if (!maximized && deps.inTracks?.() && key && !isCondition(key)) pressRow(key); else openSlotted(); }
             // (A condition's recordings are heard one at a time: Space lists them, as the button in ▶'s place does.)
-            else if (action === 'play') { const key = atHand(); if (key && isCondition(key)) { entryLines.toggle(key); render(); } else if (key && !under.play(subjectOf(key))) deps.play?.(subjectOf(key)); }
+            else if (action === 'play') { const key = atHand(); if (key && isCondition(key)) { entryLines.toggle(key); render(); } else if (deps.playAtHand && !deps.playing?.()) deps.playAtHand(); else if (key && !under.play(subjectOf(key))) deps.play?.(subjectOf(key)); }
             else if (action === 'memo') { const key = listedFocus(); if (key && !isCondition(key)) openMemo(key); }
             else if (action === 'track') { const key = listedFocus(); if (key && chosen.mode === 'all') { toggleTrack(columns === null ? key : tileLine(key)); render(); } }
             else if (action === 'exclude') { if (!event.repeat) excludeFocused(); }
@@ -1879,13 +1881,13 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         },
         pickedLine: () => (!screen.hidden && focus.picked ? listedFocus() : null),
         pickHidden: () => !screen.hidden && focus.picked && listedFocus() === null,
-        playTarget() {
-            // In the tile view the picked tile's row, as the keys there take it.
+        playTarget(hand) {
+            if (!screen.hidden && hand && shownRows.some(row => row.filePath === hand)) return hand; // (Else, in the tile view, the picked tile's row, as the keys there take it.)
             const key = (deps.tileColumns?.() ?? null) !== null ? tileRows().picked ?? listedFocus() : atHand();
             return screen.hidden || !key || isCondition(key) ? null : fileOfKey(key);
         },
-        playPicked() {
-            const filePath = this.playTarget();
+        playPicked(hand) {
+            const filePath = this.playTarget(hand);
             if (filePath !== null && !under.play(filePath)) deps.play?.(filePath);
             return filePath !== null;
         },

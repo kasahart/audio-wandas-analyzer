@@ -63,7 +63,7 @@ export function bottomStyles(): string {
         .bottom-controls .bc-touch[aria-pressed="true"] { color: var(--text); background: var(--ctl); box-shadow: var(--on-line); }
         .bottom-controls .bc-touch[aria-pressed="true"]::before { background: var(--accent); border-color: var(--accent); }
         /* The roles keep their numbers whatever the width, and room for the end of each filled one's name where the window has it: the playing position goes into Details before the names do. */
-        .bc-roles { flex: 1 1 124px; min-width: max(124px, min(124px + 56px * var(--bc-filled, 0) + 78px * max(0, var(--bc-filled, 0) - 2), 100vw - 134px)); max-width: 760px; display: flex; gap: 4px; }
+        .bc-roles { flex: 1 1 124px; min-width: max(124px, min(124px + 56px * var(--bc-filled, 0) + 78px * max(0, var(--bc-filled, 0) - 2), 100vw - 206px)); max-width: 760px; display: flex; gap: 4px; }
         /* A filled role takes the room before an empty one gives its word up; each chip shows its name while it has about 70 px for it (a container of its own). */
         .bottom-controls .bc-role { flex: 1 1 160px; min-width: 28px; max-width: 240px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px 0 6px; border-left: 4px solid var(--entry-base); background: var(--ctl); overflow: hidden; container-type: inline-size; }
         .bottom-controls .bc-role.slot-1 { border-left-color: var(--entry-compare); }
@@ -87,12 +87,16 @@ export function bottomStyles(): string {
         .bottom-controls .bc-role.is-empty { flex: 0 1 100px; background: transparent; color: var(--muted); }
         .bottom-controls .bc-role[aria-pressed="true"] { background: var(--ctl-hover); box-shadow: var(--on-line); font-weight: 700; }
         @container (max-width: 130px) { .bc-name-ext { display: none; } }
-        @container (max-width: 54px) { .bc-role-name { display: none; } }
-        /* What ▶ is of, and where it is: as wide whatever the name is and whether its time is written, so a start or a stop never moves what stands beside it (#1556). */
-        .bc-at { box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; width: clamp(132px, 25vw - 200px, 260px); font-size: 12px; white-space: nowrap; }
+        @container (max-width: 44px) { .bc-role-name { display: none; } }
+        /* What ▶ is of, and where it is: as wide whatever the name is and whether its time is written, so a start or a stop never moves what stands beside it (#1556). The name stays in the row at any width (#1564). */
+        .bc-at, .bc-time { box-sizing: border-box; display: inline-flex; align-items: center; font-size: 12px; white-space: nowrap; }
+        .bc-at { width: clamp(60px, 20vw - 198px, 186px); }
+        .bc-time { width: 62px; margin-left: -4px; }
         .bc-at-name { flex: 0 1 auto; }
         .bc-at.is-playing > .bc-at-name { font-weight: 700; }
-        .bc-at > #playback-display { flex: none; font-family: var(--font-mono); color: var(--muted); }
+        .bc-time > #playback-display { flex: none; font-family: var(--font-mono); color: var(--muted); }
+        /* (In a narrow side panel ▶ alone: the name of what it plays needs the room, and the word is still read out.) */
+        @media (width < 420px) { .bottom-controls { padding: 0 6px; gap: 6px; } .bc-items { gap: 4px 6px; } .bottom-controls .bc-play { min-width: 28px; padding: 0 6px; } .bc-items > .bc-at { width: 52px; } .bottom-controls .bc-role { padding: 0 4px; } .bottom-controls .bc-role.is-empty { flex-basis: 28px; } .bc-play-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
         /* The region and the band every ▶ plays. Quiet while none is set; set, the frame's own colour stands at its edge, as a role's does. */
         .bc-chip { box-sizing: border-box; display: inline-flex; border: 1px solid var(--ctl-line); border-radius: 6px; color: var(--muted); white-space: nowrap; }
         .bc-chip.is-set { background: var(--ctl); color: var(--text); }

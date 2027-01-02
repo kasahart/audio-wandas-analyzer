@@ -25,7 +25,7 @@ import { createCursorPlace } from './tracks/cursorPlace';
 import { pairChannels, pairRange } from './tracks/pairChannels';
 import { rowHint, rowSays, showRowFigures } from './tracks/rowsOnPage';
 import { createTrackSounds } from './tracks/trackSounds';
-import { createBottomBar } from './playback/bottomBar';
+import { createBottomBar, type BottomBar } from './playback/bottomBar';
 import { createNearestRecording } from './compare/nearestRecording';
 import { createListenBand } from './playback/listenBand';
 import { createListenedFrame } from './tracks/listenedFrame';
@@ -208,7 +208,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         compared: () => (compareView.shown() ? stageMode?.root ?? null : null),
     });
     /** The bar of controls at the bottom, made once the screens it speaks for are. */
-    const bottom: { controls?: BottomControls } = {};
+    const bottom: { controls?: BottomControls; bar?: BottomBar } = {};
     const spectrogramSettings = new SpectrogramSettingsStore(state.spectrogramSettings);
     /** What is compared, for every screen, playback and the report (state/comparison.ts). */
     const comparison = createComparisonState();
@@ -658,7 +658,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         document, table: { pickedFile: () => entryScreen.pickedFile(), pickFile: (filePath, line) => entryScreen.pickFile(filePath, line) },
         showCompared: (filePath, line) => stageMode?.showCompared(filePath, line),
         pickedInTable: filePath => trendPanel?.pickedElsewhere(filePath),
-        marked: () => spectrumPanel.writeHeld(),
+        chose(filePath) { bottom.bar?.chose(filePath); bottom.controls?.sync(); }, marked: () => spectrumPanel.writeHeld(),
     });
     /** The arrangement on screen may be another one: the switch shows it, and the recordings travel to one a key or a button went to. */
     let arrangementLast: ArrangeStop | null = null;
@@ -726,7 +726,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         setShown: (filePath, shown) => trackActions.setShown([filePath], shown),
         setShownMany: (filePaths, shown) => trackActions.setShown(filePaths, shown),
         tracksStand: trackActions.stand, puttingBack: (stood, run) => keptComparisons.puttingBack(stood, run),
-        play: pressedPlay.listed,
+        play: pressedPlay.listed, playAtHand: () => bottom.bar?.playAtHand(), chose: filePath => bottom.bar?.chose(filePath),
         playing: sounds.soundingFile,
         findingsOf: filePath => findings.badges(filePath),
         recordingColor(filePath) {
@@ -811,10 +811,10 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const pictureBasis = stageBasis(() => undefined, tracks.analysisOf, path => entryScreen.compareData().fileEpoch?.(path) ?? '');
     const nearest = createNearestRecording({ strings: STR, post: message => messaging.post(message), figures, basis: pictureBasis, members: (line, group) => entryScreen.basePaths(line ?? '', group), isBase: group => (group ? comparison.groupBase() : !comparison.slots()[0]), channel: entryScreen.stageChannel, seconds: lines => entryScreen.cost([...new Set(lines.map(fileOfKey))]).seconds,
         name: entryScreen.fileTitle, play: pressedPlay.near, say: sayHere, changed() { bottom.controls?.sync(); scheduleRender(); } });
-    const bottomBar = createBottomBar({
+    const bottomBar = bottom.bar = createBottomBar({
         document, strings: STR, say: sayHere, nearest, arrangement: arrangements.now, playback, band: listenBand, region: regionInView, comparison, layout, tracks: trackStore, recordOf: tracks.ofFile,
         entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath: sounds.playingFile, sounding: sounds.sounding, sharedTime: sounds.sharedTime, playInstead: sounds.playInstead, eventHeard: regionInView.event,
-        chosen: chosenRecording.file,
+        chosen: chosenRecording.file, play: pressedPlay.listed, inList: filePath => !!entryScreen.recording(filePath),
         choose: (filePath, line) => chosenRecording.choose(filePath, 'bar', line),
         showTrack: filePath => trackActions.setShown([filePath], true),
         loop: () => regionInView.heardLoop(),
@@ -933,7 +933,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         regionReached: regionInView.reached,
         play: pressedPlay.line, heard: createLineHeard({ isTrack: file => { const own = tracks.ofFile(file); return !!own && !own.runtime.hidden; }, touchPlays: () => layout.touchPlays, gestures: pictureTouch.gestures, rowOf: path => entryScreen.recording(fileOfKey(path)), panel: () => tilePanel }),
         playing: sounds.soundingFile,
-        stopSound: bottomBar.stopWhatSounds,
+        stopSound: bottomBar.stopWhatSounds, playAtHand: bottomBar.playAtHand,
         gestures: { ...pictureTouch.gestures, marked: findings.marked }, pictureHint: pictureTouch.pictureHint,
         listenThrough: pressedPlay.lineThrough,
         listenBand: () => listenBand.heard(),
@@ -1169,7 +1169,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         const firstLine = { 'stage-delta-read': STR.hintStageConclusionRead, 'stage-delta-listen': STR.hintStageDeltaListen, 'stage-delta-listen-base': STR.hintStageBaseListen };
         for (const [action, hint] of Object.entries(firstLine)) attachFocusHint(tracksWrapper, `[data-action="${action}"]`, hintFooter, hint);
         holdForPage(attachTrackKeys(keyRouterFor(window), {
-            document, playback, act: handleToolbarAction, sounding: sounds.sounding, trackAtHand: () => bottomBar.trackAtHand(), trackOf: tracks.fromElement,
+            document, act: handleToolbarAction, playAtHand: () => bottom.bar?.playAtHand(),
             spanSeconds: () => trackStore.globalSpan().spanSec, zoom: waveformView,
             moveCursorBy: norm => cursorPlace.move(viewState.cursor + norm),
             askAtCursor: () => cursorAnswers.schedule('immediate'),
