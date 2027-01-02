@@ -14,6 +14,8 @@ export interface SelectedFilesRequest {
     requestId: string;
     filePaths: string[];
     clearAll?: true;
+    /** The one of them shown for a look, no track: the first a host lets go where it has no room, and not kept for the next time. */
+    passing?: string;
 }
 
 /** A file listed as a recording before anything of it was read: a CSV may be a table of conditions beside them. */
@@ -36,6 +38,10 @@ export class SelectionSync {
     /** The files of the last request to analyse that the host has not answered for yet (a result, or left out). */
     private awaiting = new Set<string>();
     private requestSeq = 0;
+    /** The recording shown for a look, no track (docs/design-spec.md D11); and whether the host has reported it since. */
+    private look: { filePath: string; reported: boolean } | null = null;
+    /** The ones looked at before it, until the host reports them no more: none of them was ever a track. */
+    private readonly looked = new Set<string>();
 
     constructor(init: SelectionSyncInit) {
         this.rootLabelValue = init.rootLabel;
@@ -56,15 +62,33 @@ export class SelectionSync {
     get listsNothing(): boolean { return !this.listing.length; }
 
     has(filePath: string): boolean { return this.selection.has(filePath); }
-    add(filePath: string, after?: readonly string[]): void { this.selection.add(filePath, after); }
+    add(filePath: string, after?: readonly string[]): void {
+        this.selection.add(filePath, after);
+        this.looked.delete(filePath);
+        if (this.passing === filePath) this.look = null;
+    }
     remove(filePath: string): void { this.selection.remove(filePath); }
     clear(): void { this.selection.clear(); }
+
+    /** The recording shown for a look beside the tracks; null: none. It is in none of `paths`. */
+    get passing(): string | null { return this.look?.filePath ?? null; }
+    /** Whether the file is drawn for a look alone: now, or until its row has gone. */
+    isPassing(filePath: string): boolean { return !this.has(filePath) && (this.passing === filePath || this.looked.has(filePath)); }
+    /** Another is looked at, in the place of the one there was; null: none. */
+    lookAt(filePath: string | null): void {
+        if (this.passing === filePath) return;
+        if (this.passing !== null) this.looked.add(this.passing);
+        this.look = filePath === null || this.has(filePath) ? null : { filePath, reported: false };
+        if (filePath !== null) this.looked.delete(filePath);
+    }
 
     /** The host listed `filePaths` under `rootLabel`; a new folder starts with no tracks. */
     showListing(rootLabel: string, filePaths: readonly string[], newFolder: boolean): void {
         this.rootLabelValue = rootLabel;
         if (newFolder) {
             this.selection.clear();
+            this.look = null;
+            this.looked.clear();
             this.isRecording = surelyRecording;
         }
         this.listing = filePaths;
@@ -89,7 +113,9 @@ export class SelectionSync {
         const newlySelected = filePaths.filter(filePath => !this.hostSelection.has(filePath));
         this.hostSelection = new Set(filePaths);
         this.selection.clear();
-        filePaths.forEach(filePath => this.selection.add(filePath));
+        filePaths.filter(filePath => filePath !== this.passing && !this.looked.has(filePath)).forEach(filePath => this.selection.add(filePath));
+        // (An answer sent before it was asked for does not have it yet; gone once it was there, it was let go.)
+        if (this.look && filePaths.includes(this.look.filePath)) this.look.reported = true; else if (this.look?.reported) this.look = null;
         return newlySelected;
     }
 
@@ -102,6 +128,7 @@ export class SelectionSync {
         if (hostSelected) {
             const selected = new Set(hostSelected);
             for (const filePath of [...this.awaiting]) if (!selected.has(filePath)) this.awaiting.delete(filePath);
+            for (const filePath of [...this.looked]) if (!selected.has(filePath) && !resultPaths.includes(filePath)) this.looked.delete(filePath);
         }
     }
 
@@ -112,22 +139,25 @@ export class SelectionSync {
      * removal, a cancelled analysis) is never counted as on its way, so the count never waits for good (#853).
      */
     readProgress(isRead: (filePath: string) => boolean): { read: number; total: number } {
-        const paths = this.selection.paths;
+        const paths = this.wanted();
         return { read: paths.filter(filePath => !this.awaiting.has(filePath) || isRead(filePath)).length, total: paths.length };
     }
+
+    /** What the host is asked for: the tracks, and last the one looked at. */
+    private wanted(): readonly string[] { return this.passing === null ? this.selection.paths : [...this.selection.paths, this.passing]; }
 
     /** The message asking the host to analyse the tracks chosen; each has its own request id. */
     nextRequest(sessionId: string, clearAll = false): SelectedFilesRequest {
         this.requestSeq += 1;
         // Built from the host's listing, so the array is of the same realm as the state the host injected.
         const filePaths = this.listedFilePaths.slice(0, 0);
-        filePaths.push(...this.selection.paths);
+        filePaths.push(...this.wanted());
         // The newest request is the one answered: its files are awaited until the host answers for them.
-        this.awaiting = new Set(this.selection.paths);
+        this.awaiting = new Set(this.wanted());
         return {
             requestId: 'selection-' + sessionId + '-' + this.requestSeq,
             filePaths,
-            ...(clearAll ? { clearAll: true as const } : {}),
+            ...(clearAll ? { clearAll: true as const } : {}), ...(this.passing === null ? {} : { passing: this.passing }),
         };
     }
 }

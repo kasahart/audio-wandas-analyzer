@@ -404,7 +404,9 @@ export class PanelController implements vscode.Disposable {
             this.openings.set(session, async () => {
                 const before = session.directorySelection, added = before?.extraFilePaths ?? [];
                 // (Of the cancelled, the added ones only: the folder's own stay unticked, as after any cancel, until ticked again.)
-                const ticked = [...before?.selectedFilePaths ?? [], ...(before?.cancelledFilePaths ?? []).filter((filePath) => added.includes(filePath))];
+                const ticked = [...before?.selectedFilePaths ?? [], ...(before?.cancelledFilePaths ?? []).filter((filePath) => added.includes(filePath))]
+                    // (One shown for a look was never ticked.)
+                    .filter((filePath) => filePath !== before?.passing);
                 await this.analyzeTarget(targetUri, panel, options);
                 const now = session.directorySelection;
                 // (Another folder was opened in the page meanwhile: what was ticked is not of it.)
@@ -843,6 +845,7 @@ export class PanelController implements vscode.Disposable {
         const delta = diffSelectedAudioFilePaths(selection.selectedFilePaths, selectedFilePaths);
         const revision = session.beginStateRequest(message.requestId);
         selection.selectedFilePaths = selectedFilePaths;
+        selection.passing = message.passing;
         selection.cancelledFilePaths = selection.cancelledFilePaths?.filter((filePath) => !selectedFilePaths.includes(filePath));
 
         if (selectedFilePaths.length === 0) {
@@ -923,6 +926,8 @@ export class PanelController implements vscode.Disposable {
             type: 'analyze-selected-files',
             requestId: `add-files-${Date.now()}`,
             filePaths: [...selection.selectedFilePaths, ...shown.filter((filePath) => !selection.selectedFilePaths.includes(filePath))],
+            // (The one shown for a look stays one: the page did not keep it.)
+            ...(selection.passing === undefined ? {} : { passing: selection.passing }),
         });
     }
 
@@ -1040,8 +1045,14 @@ export class PanelController implements vscode.Disposable {
             await session.postMessage(opening);
         }
         if (session.directorySelection) {
+            const selection = session.directorySelection, { passing } = selection;
+            if (passing !== undefined) {
+                selection.selectedFilePaths = selection.selectedFilePaths.filter((filePath) => filePath !== passing);
+                selection.passing = undefined;
+                session.setActiveResults(selection.selectedFilePaths);
+            }
             await this.panelFactory.updateDirectoryResults(
-                this.panelFactory.getResults(session.panel), session.panel, session.directorySelection.selectedFilePaths,
+                this.panelFactory.getResults(session.panel).filter((result) => result.filePath !== passing), session.panel, selection.selectedFilePaths,
             );
             await this.refreshStalePanelResults(session);
             return;

@@ -10,12 +10,12 @@ import { lineKeys } from './helpers/lineKeys';
 const strings = getStrings('en');
 
 /** The screens as the switch sees them: their states held here, each change noted. */
-function mount(options: { listed?: boolean; tracks?: Array<{ path: string; hidden?: boolean; error?: string }>; slots?: Array<string | null>; trend?: boolean; tiles?: ArrangementsDeps['entry']['tileRows'] } = {}) {
+function mount(options: { listed?: boolean; tracks?: Array<{ path: string; hidden?: boolean; error?: string; looked?: boolean }>; slots?: Array<string | null>; trend?: boolean; tiles?: ArrangementsDeps['entry']['tileRows'] } = {}) {
     const now = { maximized: false, distribution: false, trend: false, tiles: false, comparing: false }, calls: string[] = [];
     const tracks = options.tracks ?? [], slots = lineKeys(...options.slots ?? [null, null, null, null]);
     const arrangements = createArrangements({
         strings, comparison: { slots: () => slots },
-        tracks: { displayOrder: tracks.map((_, index) => String(index) as TrackId), require: id => { const track = tracks[Number(id)]; return { result: { filePath: track.path, error: track.error }, runtime: { hidden: track.hidden === true } }; } },
+        tracks: { displayOrder: tracks.map((_, index) => String(index) as TrackId), isPassing: id => tracks[Number(id)].looked === true, require: id => { const track = tracks[Number(id)]; return { result: { filePath: track.path, error: track.error }, runtime: { hidden: track.hidden === true } }; } },
         isTrack: path => tracks.some(track => track.path === path),
         entry: {
             isOpen: () => now.maximized, isListed: () => options.listed !== false, distributionOnly: () => now.distribution, distributionRefusal: () => 'no values',

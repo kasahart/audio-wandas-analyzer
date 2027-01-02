@@ -10,6 +10,7 @@ export type TrackLaneAction =
     | 'zoom-to-selection'
     | 'frame-handle'
     | 'remove-track'
+    | 'track-keep'
     | 'configure-calibration'
     | 'reanalyze-changed'
     | 'offset-up'

@@ -13,7 +13,7 @@ What to prepare so that what the samples show works on your recordings too. Each
 
 - **Record:** what you want to compare (products, design variants, rooms, places…), under the same conditions: the same microphone position and distance, the same recorder input gain (the recording level knob), recording length and sample rate (samples per second, such as 48 kHz). If the conditions differ, a difference between the things compared cannot be told from a difference in how they were recorded. Record one of them two or three times too: it shows how much a repeat alone differs. Roughly the same length is enough.
 - **Place:** in one folder; sub-folders inside it are fine.
-- **Open:** open the folder; every recording is listed in the table. Press one to add it to the tracks; × takes it off. To compare, press 0 (the base) and 1 to 3 beside the recordings.
+- **Open:** open the folder; every recording is listed in the table. Press one to see it under the tracks for now; ＋ adds it to them and × takes it off. To compare, press 0 (the base) and 1 to 3 beside the recordings.
 
 ### Add scores or conditions to the table (samples: `scores.csv` in Inspection; Design variants)
 

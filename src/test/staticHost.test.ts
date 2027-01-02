@@ -684,6 +684,29 @@ test('a load failure unchecks that tree file and keeps the others', async () => 
     assert.match(app.status, /^big\.wav could not be opened: /);
 });
 
+test('the recording shown for a look gives its place to a track asked for, and takes none from a track (#1589)', async () => {
+    const app = harness(), at = (n: number): string => `/sources/rec/${n}.wav`, seven = [1, 2, 3, 4, 5, 6, 7].map(at);
+    const folderPicker = app.elements.find(element => element.tag === 'input' && 'webkitdirectory' in element.attributes)!;
+    folderPicker.files = Array.from({ length: 10 }, (_, n) => ({ size: 100, name: `${n + 1}.wav`, webkitRelativePath: `rec/${n + 1}.wav`, arrayBuffer: async () => new ArrayBuffer(100) }));
+    folderPicker.onchange!();
+    const ask = async (filePaths: string[], passing: string): Promise<unknown> => {
+        app.host.postMessage({ type: 'analyze-selected-files', requestId: `look-${passing}`, filePaths, passing });
+        for (let n = 0; n < 12; n++) await flush();
+        return app.received.filter(message => message.type === 'analysis-update').at(-1)!.selectedFilePaths;
+    };
+    const rule = 'Rule: the temporary recording takes no place of a track (docs/design-spec.md D11). Fix: analyze-selected-files in src/webview/runtime/web/staticHost.ts';
+    assert.deepEqual(await ask([...seven, at(9)], at(9)), [...seven, at(9)]);
+    assert.deepEqual(await ask([...seven, at(8), at(9)], at(9)), [...seven, at(8)], rule);
+    assert.doesNotMatch(app.status, /Not added/, 'Rule: nothing asked for was left out.');
+    assert.deepEqual(await ask([...seven, at(8), at(10)], at(10)), [...seven, at(8)], rule);
+    // A file opened with the picker (as one dropped, or a recording made) is a track asked for as well.
+    assert.deepEqual(await ask([...seven, at(9)], at(9)), [...seven, at(9)]);
+    await app.load();
+    for (let n = 0; n < 12; n++) await flush();
+    const after = app.received.filter(message => message.type === 'analysis-update').at(-1)!.selectedFilePaths as string[];
+    assert.deepEqual([...after].sort(), [...seven, '/sources/selected.wav'].sort(), `${rule}; loadBatch there for files opened by hand`);
+});
+
 test('folder tracks keep their folder path in reports, release unchecks them and a file pick joins the list', async () => {
     const app = harness();
     const folderPicker = app.elements.find(element => element.tag === 'input' && 'webkitdirectory' in element.attributes)!;

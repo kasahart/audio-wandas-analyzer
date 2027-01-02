@@ -9,14 +9,14 @@ const RULE = 'Rule: nothing taken out of the list stays compared. Fix: src/webvi
 
 const row = (key: string): DatasetRow => ({ key: lineKey(key), filePath: fileOfKey(key), name: key, ch: 1, folders: [] });
 function setUp() {
-    const comparison = createComparisonState(), tracks = new Set<string>(), putBack: string[][] = [];
+    const comparison = createComparisonState(), tracks = new Set<string>(), looks: string[] = [], putBack: string[][] = [];
     const picking = createEntryCompared({
         comparison, rowOf: key => (key ? row(key) : null), changed: () => undefined, listed: () => null, saveSlots: () => undefined, shownFiles: () => tracks,
         setShown: (files, on) => { for (const file of files) if (on) tracks.add(file); else tracks.delete(file); },
-        stand: () => ({ files: [...tracks], offsets: [] }),
+        stand: () => ({ files: [...tracks], offsets: [] }), look: file => { looks.push(file); },
         puttingBack: (stood, run) => { putBack.push([...stood.files]); run(); },
     });
-    return { comparison, tracks, picking, putBack };
+    return { comparison, tracks, looks, picking, putBack };
 }
 
 test('a recording taken out of the list with two channels compared is compared in neither place, and both are back when that is undone', () => {
@@ -37,12 +37,14 @@ test('a recording taken out of the list with two channels compared is compared i
 
 const D11 = '(see docs/design-spec.md D11). Fix: src/webview/runtime/entry/entryCompared.ts';
 
-test('a press beside the tracks adds a recording to them without a number, and the others stay; elsewhere it only chooses', () => {
-    const { comparison, tracks, picking } = setUp();
-    assert.equal(picking.press(lineKey('/a.wav'), false, true), 'added');
-    assert.equal(picking.press(lineKey('/b.wav'), false, true), 'added');
-    assert.equal(picking.press(lineKey('/a.wav'), false, true), 'there');
-    assert.deepEqual([[...tracks], [...comparison.slots()]], [['/a.wav', '/b.wav'], [null, null, null, null]], `Rule: a press adds to the tracks and gives no number ${D11} press()`);
+test('a press beside the tracks shows a recording for a look, Enter adds it without a number, and the others stay; elsewhere it only chooses', () => {
+    const { comparison, tracks, looks, picking } = setUp();
+    assert.deepEqual([picking.press(lineKey('/a.wav'), false, 'look'), picking.restOn(lineKey('/b.wav')), [...tracks], looks], ['looked', true, [], ['/a.wav', '/b.wav']], `Rule: a press looks, and adds nothing ${D11} press()`);
+    assert.equal(picking.press(lineKey('/a.wav'), false, 'keep'), 'added');
+    assert.equal(picking.press(lineKey('/b.wav'), false, 'keep'), 'added');
+    assert.equal(picking.press(lineKey('/a.wav'), false, 'keep'), 'there');
+    assert.deepEqual([[...tracks], [...comparison.slots()]], [['/a.wav', '/b.wav'], [null, null, null, null]], `Rule: Enter adds to the tracks and gives no number ${D11} press()`);
+    assert.deepEqual([picking.press(lineKey('/a.wav'), false, 'look'), picking.restOn(lineKey('/a.wav')), looks.length], ['there', false, 2], `Rule: a track pressed is gone to ${D11} press()`);
     assert.equal(picking.press(lineKey('/c.wav')), 'chosen');
     assert.deepEqual([...tracks], ['/a.wav', '/b.wav'], `Rule: away from the tracks a press only chooses ${D11} press()`);
 });
@@ -63,7 +65,7 @@ test('a number is given by hand alone; the one that had it, and one it is taken 
     picking.put(1, b);
     picking.put(0, b);
     assert.deepEqual([...comparison.slots()], [b, a, null, null], `Rule: one compared that is made the base changes places with it ${D11} makeBase()`);
-    picking.press(lineKey('/c.wav'), false, true);
+    picking.press(lineKey('/c.wav'), false, 'keep');
     picking.drop(picking.loose());
     assert.deepEqual([...tracks], [a, b], `Rule: only the tracks without a number go ${D11} loose()`);
 });
@@ -125,7 +127,7 @@ test('a recording put back among what is compared is put back as its track stood
     picking.takeBack();
     assert.deepEqual(putBack, [['/other.wav', '/a.wav', '/c.wav']], rule);
     const back = picking.asNow();
-    picking.press(lineKey('/e.wav'), false, true);
+    picking.press(lineKey('/e.wav'), false, 'keep');
     back();
     assert.deepEqual([putBack.length, [...comparison.slots()], tracks.has('/e.wav')], [2, [null, '/a.wav', '/c.wav', null], false], rule);
     picking.toggle(lineKey('/d.wav'));

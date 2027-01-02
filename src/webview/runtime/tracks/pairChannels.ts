@@ -6,7 +6,7 @@ import type { TrackStore } from './trackStore';
 
 type Looks = Pick<ReturnType<typeof createTrackLooks>, 'short' | 'colour'>;
 
-export const pairChannels = (store: Pick<TrackStore, 'displayOrder' | 'require'>, looks: Looks) => store.displayOrder.map(id => store.require(id))
+export const pairChannels = (store: Pick<TrackStore, 'displayOrder' | 'require' | 'isPassing'>, looks: Looks) => store.displayOrder.filter(id => !store.isPassing(id)).map(id => store.require(id))
     .filter(({ runtime, result }) => !runtime.hidden && !result.error)
     .flatMap(({ id, result, runtime, protocolIndex }) => channelsForResult(result).map((_channel, channelIndex) => ({
         trackId: id,

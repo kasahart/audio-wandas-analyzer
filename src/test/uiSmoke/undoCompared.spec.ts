@@ -191,13 +191,13 @@ test('a recording taken off and brought back stands where it did in Tracks, at i
     await expect.poll(async () => (await tracks(page)), { message: rule }).toEqual(both);
 });
 
-test('adding to the tracks by a press, taking all without a number off, and a number taken off are each one undo (#1558)', async ({ page }) => {
+test('adding to the tracks by ＋, taking all without a number off, and a number taken off are each one undo (#1558)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const [a, b, c] = await open(page);
     // (The host answers every change of the files chosen.)
     const files = async (): Promise<string[]> => { await answered(page); return (await tracks(page)).map(([file]) => file); }, own = (key: string): string => key.split('#')[0];
-    await rows(page).nth(4).locator('.entry-nm').click();
-    await rows(page).nth(6).locator('.entry-nm').click();
+    await rows(page).nth(4).locator('[data-action="entry-row-track"]').click();
+    await rows(page).nth(6).locator('[data-action="entry-row-track"]').click();
     await expect.poll(async () => (await files()).length).toBe(4);
     await page.locator('[data-action="tracks-drop-loose"]').click();
     await expect.poll(files, { message: 'Rule: only those without a number go (docs/design-spec.md D11). Fix: src/webview/runtime/tracks/trackRoles.ts' }).toEqual([own(a), own(b)]);

@@ -16,7 +16,7 @@ export interface RecipeFilesDeps {
     strings: UiStrings;
     messaging: Pick<HostMessenger, 'post'>;
     readonly taskStatus: (text: string, state: TaskStatusState) => void;
-    /** The recordings shown as tracks that could be read. */
+    /** The recordings shown as tracks that could be read (trackExports.ts tracksForRecipe). */
     shownRecordings(): ReadonlyArray<{ filePath: string; sampleRateHz: number }>;
     /** The tracks' shared time (s), and whether there is a track at all. */
     timeline(): { startSec: number; spanSec: number; empty: boolean };

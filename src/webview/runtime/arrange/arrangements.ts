@@ -23,6 +23,7 @@ export interface ArrangementsDeps {
     comparison: Pick<ComparisonState, 'slots'>;
     tracks: {
         readonly displayOrder: readonly TrackId[];
+        isPassing(id: TrackId): boolean;
         require(id: TrackId): { readonly result: { filePath: string; error?: string }; readonly runtime: { hidden: boolean } };
     };
     isTrack(filePath: string): boolean;
@@ -81,7 +82,7 @@ export function createArrangements(deps: ArrangementsDeps): Arrangements {
         },
         refused(stop) {
             if (stop === 'tracks') return null;
-            if (stop === 'compare') return shownFiles().length || comparison.slots().slice(1).some(Boolean) ? null : strings.arrangeNothingToCompare;
+            if (stop === 'compare') return tracks.displayOrder.some(id => !tracks.isPassing(id) && !tracks.require(id).runtime.hidden && !tracks.require(id).result.error) || comparison.slots().slice(1).some(Boolean) ? null : strings.arrangeNothingToCompare;
             if (!entry.isListed()) return strings.arrangeNeedsFolder;
             if (stop === 'distribution') return entry.distributionRefusal();
             return null;

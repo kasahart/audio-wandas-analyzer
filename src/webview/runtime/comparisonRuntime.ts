@@ -1,5 +1,5 @@
 import { createFileSaving } from './common/fileSaving';
-import { createTrackExports } from './tracks/trackExports';
+import { createTrackExports, tracksForRecipe } from './tracks/trackExports';
 import { createPairExports } from './compare/pairExports';
 import { createRecipeFiles } from './compare/recipeFiles';
 import { createComparisonState } from '../state/comparison';
@@ -218,7 +218,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const compareView = createComparisonView({
         document, comparison, layout, stage: () => stageMode, entry: () => entryScreen,
         chosen: () => chosenRecording.file(),
-        shownFiles: () => [...new Set(trackStore.displayOrder.map(id => trackStore.require(id)).filter(record => !record.runtime.hidden && !record.result.error).map(record => record.result.filePath))],
+        shownFiles: () => [...new Set(trackStore.displayOrder.filter(id => !trackStore.isPassing(id)).map(id => trackStore.require(id)).filter(record => !record.runtime.hidden && !record.result.error).map(record => record.result.filePath))],
         addTracks: filePaths => trackActions.select(filePaths),
         revealRow(filePath) {
             const record = tracks.ofFile(filePath);
@@ -255,7 +255,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         listFolded: () => sources.folded(),
     });
     layout.onChange(pageLayout.follow);
-    const trackStore = new TrackStore(state.results, () => ({ offsetSeconds: 0, hidden: false }));
+    const trackStore = new TrackStore(state.results, () => ({ offsetSeconds: 0, hidden: false }), filePath => selection.isPassing(filePath));
     const tracks = createTrackLookup(trackStore, () => { scheduleRender(); testBridge.publishAfterFrame(); });
     /** The folder's table says a file's name and role, once it is made (the first tracks are drawn before it, and named again after: rowsBox.syncNames). */
     let entryTitle: (path: string) => string = () => '', trackRole: (filePath: string) => { slot: number; ch: number | null } | undefined = () => undefined;
@@ -564,7 +564,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     function currentSettingsSignature() {
         return spectrogramSettings.dataSignature;
     }
-    const trackRoles = createTrackRoles({ document, strings: STR, comparison, role: filePath => trackRole(filePath), nameOf: filePath => entryTitle(filePath), loose: () => entryScreen.looseTracks(), waiting: () => entryScreen.waiting(), rowOf: filePath => document.querySelector(`.track-row[data-track-id="${tracks.ofFile(filePath)?.id}"]`) });
+    const trackRoles = createTrackRoles({ document, strings: STR, comparison, selection, role: filePath => trackRole(filePath), nameOf: filePath => entryTitle(filePath), loose: () => entryScreen.looseTracks(), waiting: () => entryScreen.waiting(), rowOf: filePath => document.querySelector(`.track-row[data-track-id="${tracks.ofFile(filePath)?.id}"]`) });
     const rowsBox = createTrackRowsBox({
         document, strings: STR, trackStore, titleOf: looks.title,
         roles: { html: (filePath, index) => trackRoles.html(filePath, index !== null ? looks.own(index) : ownColor(0)), stale: cells => trackRoles.stale(cells) },
@@ -723,7 +723,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             });
             return shown;
         },
-        setShown: (filePath, shown) => trackActions.setShown([filePath], shown),
+        setShown: (filePath, shown) => trackActions.setShown([filePath], shown), look: trackActions.look,
         setShownMany: (filePaths, shown) => trackActions.setShown(filePaths, shown),
         tracksStand: trackActions.stand, puttingBack: (stood, run) => keptComparisons.puttingBack(stood, run),
         play: pressedPlay.listed, playAtHand: () => bottom.bar?.playAtHand(), chose: filePath => bottom.bar?.chose(filePath),
@@ -1100,7 +1100,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         holdForPage(attachTrackRowEvents({
             document, strings: STR, rows: tracksWrapper, tracks: trackStore, playback, trackOf: tracks.fromElement, indexOf: tracks.indexFromElement,
             offsetSeconds: index => tracks.runtimeAt(index).offsetSeconds,
-            setOffset: trackActions.setOffset, moveTrack: trackActions.moveBy, stepTrack: trackActions.step, reorder: trackActions.reorder, removeTrack: trackActions.remove,
+            setOffset: trackActions.setOffset, moveTrack: trackActions.moveBy, stepTrack: trackActions.step, reorder: trackActions.reorder, removeTrack: trackActions.remove, keepTrack: trackActions.keep,
             choose: filePath => chosenRecording.choose(filePath, 'tracks'),
             clearBand: () => listenBand.set(null),
             clearLoop: () => { regionInView.setLoop(null); scheduleRender(); },
@@ -1258,7 +1258,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     const exportPair = createPairExports({ strings: STR, panel: pairPanel, saving, taskStatus, redraw: scheduleRender });
     const recipeFiles = createRecipeFiles({
         document, strings: STR, messaging, taskStatus,
-        shownRecordings: () => trackStore.activeIds().map(trackId => trackStore.require(trackId)).filter(item => !item.runtime.hidden && !item.result.error).map(item => item.result),
+        shownRecordings: () => tracksForRecipe(trackStore),
         timeline: () => ({ ...trackStore.globalSpan(), empty: !trackStore.activeIds().length }),
         pair: () => pairPanel.sources(),
         bandsPerOctave: spectrumBands.now,
@@ -1340,7 +1340,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             regionInView.keepTimes(false);
             cursorPlace.showNow();
         },
-        leftOut(filePaths, text, full) { entryScreen.notAdded(filePaths, full); sampleNote.leftOut(text); trackRoles.drawn(); },
+        leftOut(filePaths, text, full) { if (selection.passing !== null && filePaths.includes(selection.passing)) { sayHere(STR.entryChosenOnly.replace('{name}', entryTitle(selection.passing))); selection.lookAt(null); } entryScreen.notAdded(filePaths, full); sampleNote.leftOut(text); trackRoles.drawn(); },
         updated() { keptComparisons.settle(); entryScreen.tracksChanged(); scheduleRender(); cursorAnswers.schedule('immediate'); testBridge.publishAfterFrame(); },
     });
     messaging.onMessage(function (msg) {

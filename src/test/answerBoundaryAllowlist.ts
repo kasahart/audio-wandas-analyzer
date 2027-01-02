@@ -82,6 +82,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     // ── The user's choices and the files open ──
     'src/webview/runtime/entry/rowNotes.ts#excluded': notAnswer('rows the user took off'),
     'src/webview/runtime/compare/keptComparisons.ts#wanted': notAnswer('the time offsets of the comparison gone back to, by file, until its recordings are tracks again'),
+    'src/webview/runtime/common/selectionSync.ts#looked': notAnswer('the files shown for a look whose answer from the host is still to come'),
     'src/webview/runtime/compare/comparedSets.ts#byLine': notAnswer('the recordings of each condition compared, by its line, made for one paint'),
     'src/webview/runtime/compare/comparedSets.ts#unread': notAnswer('the conditions\' recordings whose file could not be read, made for one paint'),
     'src/webview/runtime/entry/entryLines.ts#open': notAnswer('which conditions of the table are opened to their recordings'),

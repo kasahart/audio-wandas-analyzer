@@ -5,6 +5,7 @@ import { getStrings } from '../shared/i18n/strings';
 import type { ComparisonTrackState, LoopRegion, TrackId } from '../webview/runtime/common/types';
 import type { TrackRecord } from '../webview/runtime/tracks/trackStore';
 import { createTrackExports, type TrackExportsDeps } from '../webview/runtime/tracks/trackExports';
+import { withoutLines } from '../webview/figure/exportTable';
 
 const strings = getStrings('en');
 const tick = (): Promise<void> => new Promise(resolve => { setTimeout(resolve, 0); });
@@ -16,7 +17,7 @@ function mount(offsets: number[], extra: Partial<TrackExportsDeps> = {}) {
         id: `t${index}` as TrackId, protocolIndex: index, runtime: { offsetSeconds, hidden: false },
         result: { filePath: `/r/${index}.wav`, fileName: `${index}.wav`, durationSeconds: 2, sampleRateHz: 8000, channels: [] } as unknown as ComparisonTrackState,
     }) as unknown as TrackRecord);
-    const loop: { now: LoopRegion | null } = { now: null };
+    const loop: { now: LoopRegion | null } = { now: null }, looked = new Set<TrackId>();
     const document = new JSDOM('<!doctype html><body><div id="tracks-wrapper"></div></body>').window.document;
     const exports = createTrackExports({
         document, strings,
@@ -24,13 +25,13 @@ function mount(offsets: number[], extra: Partial<TrackExportsDeps> = {}) {
         messaging: { post: message => { posted.push(message as unknown as Record<string, unknown>); } },
         saving: { save: (file, done) => { saved.push({ file, done }); }, sayOnceSaved: () => undefined },
         announce: () => undefined, taskStatus: (text, state) => { statuses.push(`${state}: ${text}`); },
-        trackStore: { activeIds: () => records.map(record => record.id), require: id => records.find(record => record.id === id)!, globalSpan: () => ({ startSec: 0, endSec: 4, spanSec: 4 }) },
+        trackStore: { activeIds: () => records.map(record => record.id), require: id => records.find(record => record.id === id)!, isPassing: id => looked.has(id), globalSpan: () => ({ startSec: 0, endSec: 4, spanSec: 4 }) },
         cursor: () => 0.25, loop: () => loop.now, titleOf: result => result.fileName,
         drawEveryRow: () => undefined, rowsBusy: () => false, openRequestIds: () => new Set(), cursorFigure: () => null,
         askCursorSpectra: () => false, drawCursorSpectrum: () => undefined,
         ...extra,
     });
-    return { exports, posted, statuses, saved, waits, loop, records };
+    return { exports, posted, statuses, saved, waits, loop, looked, records };
 }
 
 test('the loop as WAV: each recording\'s own part of it by its offset, one it does not reach left out; none, no loop: said', () => {
@@ -97,4 +98,17 @@ test('a track hidden is not in the loop\'s WAV files; with every track hidden th
     records[0].runtime.hidden = true;
     exports.wavLoop();
     assert.deepEqual(posted.pop(), { type: 'show-info', message: strings.exportWavNoOverlap });
+});
+
+test('one shown for a look is in no file', () => {
+    const { exports, posted, loop, looked } = mount([0, 0]), rule = 'Rule: a recording shown for a look is exported nowhere (docs/design-spec.md D11). Fix: records() in src/webview/runtime/tracks/trackExports.ts';
+    looked.add('t1' as TrackId);
+    loop.now = { start: 0, end: 0.25 };
+    exports.wavLoop();
+    assert.deepEqual((posted.pop() as { filePaths: string[] }).filePaths, ['/r/0.wav'], rule);
+    exports.report();
+    assert.doesNotMatch(String((posted.pop() as { markdownContent: string }).markdownContent), /1\.wav/, rule);
+    const column = (line: string) => ({ line, lane: 'l', key: line, xs: [1, 2], values: [3, 4], axis: 'dB' }) as never;
+    const table = withoutLines({ status: 'rows', dataId: 'd', header: ['a f', 'a', 'b f', 'b'], rows: [['1', '3', '1', '3'], ['2', '4', '2', '4']], columns: [column('a'), column('b')], used: new Map() }, line => line === 'a');
+    assert.deepEqual(table.status === 'rows' && [table.header, table.rows], [['b f', 'b'], [['1', '3'], ['2', '4']]], rule);
 });

@@ -8,7 +8,7 @@ import { createComparedTracks } from '../webview/runtime/compare/comparedTracks'
 import { lineKeys } from './helpers/lineKeys';
 
 /** Tracks of 10 s by name: their channels and rate, hidden or failed ones too. */
-function mount(files: Record<string, { channels?: number; rate?: number; hidden?: boolean; failed?: boolean }>, offsets: Record<string, number> = {}, members: ReturnType<Parameters<typeof createComparedTracks>[0]['entry']['members']> = []) {
+function mount(files: Record<string, { channels?: number; rate?: number; hidden?: boolean; failed?: boolean; looked?: boolean }>, offsets: Record<string, number> = {}, members: ReturnType<Parameters<typeof createComparedTracks>[0]['entry']['members']> = []) {
     const asked: Array<readonly PeakOf[]> = [];
     const comparison = createComparisonState();
     const records = Object.entries(files).map(([name, file], index) => ({
@@ -16,7 +16,7 @@ function mount(files: Record<string, { channels?: number; rate?: number; hidden?
         result: { filePath: name, durationSeconds: 10, channelCount: file.channels ?? 1, sampleRateHz: file.rate ?? 48000, channels: Array.from({ length: file.channels ?? 1 }, () => ({})), ...(file.failed ? { error: 'x' } : {}) } as unknown as ComparisonTrackState,
     }));
     const compared = createComparedTracks({
-        tracks: { displayOrder: records.map(record => record.id), require: id => records.find(record => record.id === id)! },
+        tracks: { displayOrder: records.map(record => record.id), isPassing: id => files[id as string].looked === true, require: id => records.find(record => record.id === id)! },
         comparison,
         entry: { stageChannel: path => (path.includes('#ch') ? Number(path.split('#ch')[1]) : null), basePaths: () => ['/base.wav'], members: () => members },
         color: index => `colour ${index}`, offsets: () => new Map(Object.entries(offsets)),
