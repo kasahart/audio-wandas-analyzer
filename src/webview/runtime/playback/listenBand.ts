@@ -38,6 +38,8 @@ export function createListenBand(deps: ListenBandDeps) {
     let without = false;
     /** The recordings compared whose difference the band was read on; null: it is the user's own. */
     let readOn: string | null = null;
+    /** The files of those two: a base group of one recording is heard by it, and no slot names it. */
+    let readOf: readonly string[] = [];
 
     const same = (next: ListenBand | null): boolean => next?.low === band?.low && next?.high === band?.high;
     /** A band set is listened through, also the one placed already and switched off (`on`: an undo puts it back as it was). */
@@ -72,7 +74,7 @@ export function createListenBand(deps: ListenBandDeps) {
          */
         heardOn(filePath: string): HeardBand | null {
             const of = readOn, slots = deps.compared?.slots() ?? [];
-            if (of === null || slots.some(key => key && subjectOf(key) === filePath)) return heard();
+            if (of === null || readOf.includes(filePath) || slots.some(key => key && subjectOf(key) === filePath)) return heard();
             queueMicrotask(() => { if (readOn === of) set(null, true, false, null, true); });
             return null;
         },
@@ -95,8 +97,8 @@ export function createListenBand(deps: ListenBandDeps) {
         read: (): boolean => readOn !== null,
         /** `less`: everything but it is heard, or it alone; left out, as it was. `on`: whether it is listened through. `read`: it is of the recordings compared now. */
         set: (next: ListenBand | null, less?: boolean, on = true, read = false): void => set(next, on, less, read ? pair() : null),
-        /** The band of a difference just read on the recordings compared, listened to alone. (Where the user's own is the same one, it stays theirs.) */
-        setRead: (next: ListenBand): void => set(next, true, false, same(next) && readOn === null ? null : pair()),
+        /** The band of a difference just read on the recordings compared (`of`: their files), listened to alone. (Where the user's own is the same one, it stays theirs.) */
+        setRead(next: ListenBand, of: readonly string[] = []): void { readOf = of; set(next, true, false, same(next) && readOn === null ? null : pair()); },
         /** The band between two frequencies dragged over, in either order; the answer takes it back (a double click's first press). */
         pick(x: readonly [number, number]): () => void {
             const before = band, beforeOn = through, beforeWithout = without, beforeRead = readOn;

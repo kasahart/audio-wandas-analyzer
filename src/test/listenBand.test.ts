@@ -153,3 +153,17 @@ test('a band read on a difference goes once other recordings are compared, and n
     // A drag taken back: it is the one read again.
     assert.equal(await after(() => { band.pick([100, 200])(); comparison.setCompared(2); }), null, rule);
 });
+
+test('a band read on a base that is a group of one recording is heard on that recording, which no slot names (#1548)', async () => {
+    const comparison = createComparisonState();
+    comparison.setSlots([null, '/b.wav', null, null] as readonly (LineKey | null)[]);
+    const band = createListenBand({ audio: { clear: () => undefined }, compared: comparison, changing: () => undefined, changed: () => undefined });
+    const read = { low: 8, high: 39 }, rule = 'Rule: a band read on a difference is heard on both it was read on (docs/display-rules/R01.md). Fix: readOf in src/webview/runtime/playback/listenBand.ts, listenToDelta in src/webview/runtime/compare/trackStageMode.ts';
+    band.setRead(read, ['/b.wav', '/a.wav']);
+    for (const file of ['/a.wav', '/b.wav']) assert.deepEqual(band.heardOn(file), read, rule);
+    await Promise.resolve();
+    assert.deepEqual(band.now(), read, rule);
+    assert.equal(band.heardOn('/c.wav'), null, 'another is heard as it is');
+    await Promise.resolve();
+    assert.equal(band.now(), null);
+});

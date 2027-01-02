@@ -49,12 +49,12 @@ export function createPressedPlay(deps: PressedPlayDeps) {
     return {
         line,
         /**
-         * A line through a band. Pressed again while the recording plays through that band: it stops (play toggles). Else
+         * A line through a band read on these lines (`of`). Pressed again while the recording plays through that band: it stops (play toggles). Else
          * the band alone becomes what every ▶ plays, until other recordings are compared (what plays stops: listenBand.ts), and the recording starts.
          */
-        lineThrough(this: void, key: string, through: ListenBand, fromStart?: boolean): void {
+        lineThrough(this: void, key: string, through: ListenBand, fromStart?: boolean, of: readonly string[] = []): void {
             const heard = band.heard();
-            if (!(sounds.playingFile() === fileOfKey(key) && heard?.low === through.low && heard.high === through.high && !heard.without)) band.setRead(through);
+            if (!(sounds.playingFile() === fileOfKey(key) && heard?.low === through.low && heard.high === through.high && !heard.without)) band.setRead(through, of.map(fileOfKey));
             line(key, null, fromStart);
         },
         listed(this: void, filePath: string): void {

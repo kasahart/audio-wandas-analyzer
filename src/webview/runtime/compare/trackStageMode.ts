@@ -171,7 +171,7 @@ export interface TrackStageDeps {
      * The Δ headline pressed: the band becomes the one every ▶ plays through and the compared recording plays
      * through it (over the region when one is set), `fromStart` as `play`; pressed again while that plays, it stops.
      */
-    listenThrough?(path: string, band: { low: number; high: number }, fromStart?: boolean): void;
+    listenThrough?(path: string, band: { low: number; high: number }, fromStart?: boolean, of?: readonly string[]): void;
     /** The band every ▶ plays through now (null: the whole sound), for the headline's pressed state. */
     listenBand?(): { low: number; high: number; without?: boolean } | null;
     /** What a drag and a click on a spectrogram do, as on a track's row, and what the hint line says of them. */
@@ -547,7 +547,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const band = deltaBand();
         if (!band || !path || !deps.listenThrough) return;
         // From the start: on from where a sound was last stopped, only its last instant might be left to hear.
-        deps.listenThrough(path, band, true);
+        deps.listenThrough(path, band, true, [shownCompare.path, basePath].filter(line => line !== null));
         syncDeltaListen();
     }
     // 「表示」, where the page is narrow: a choice, a press outside or Esc closes it.
