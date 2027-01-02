@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { boxBetween, columnWidth, comparedPair, ease, placeAt, placesOf, sheetPosition, stopWeight, timeInName, travelTime, type Box, type Geometry, type Place, type SheetRow } from '../webview/runtime/arrange/arrangeLayout';
+import { boxBetween, columnWidth, comparedPair, ease, namesWithTime, placeAt, placesOf, sheetPosition, stopWeight, timeInName, travelTime, type Box, type Geometry, type Place, type SheetRow } from '../webview/runtime/arrange/arrangeLayout';
 import { JSDOM } from 'jsdom';
 import { roundEnds, trackCanvas } from '../webview/runtime/arrange/arrangeGeometry';
 import { ARRANGE_STOPS, nearestUsable, placeAlong, positionAt } from '../webview/runtime/arrange/arrangeSwitch';
@@ -97,6 +97,7 @@ test('the time in a name is read as the backend reads it (recording_time.py)', (
         ['pump_2026.03.05.wav', at(2026, 3, 5)], ['rec-20260305-ch1.wav', at(2026, 3, 5)], ['rec_20260305_2401.wav', at(2026, 3, 5)], ['rec_20260305_7001.wav', at(2026, 3, 5)], ['pump_20260305_1460.wav', at(2026, 3, 5)],
         ['take1.wav', null], ['serial123456789012.wav', null], ['20261305.wav', null], ['19690101.wav', null], ['', null],
     ] as const) assert.equal(timeInName(name), expected, `${said} (${name})`);
+    assert.deepEqual(namesWithTime(['/20260305/a.wav', '/d/20260305.wav', '/d/20260305.wav', 'C:\\\\d\\\\x_2026-03-06.wav']), { named: 2, all: 3 }, 'a file counts once, and a folder\'s date is not its name\'s');
 });
 
 test('half-way between two arrangements a recording is half-way between its two places; in one it has no place in, it fades where it is', () => {

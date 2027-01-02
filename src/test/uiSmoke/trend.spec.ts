@@ -6,6 +6,7 @@ import { expect, test, type Page } from './canvasAudit';
 import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, bridgeSummary, RealBackend } from './realBackend';
 import { getStrings } from '../../shared/i18n/strings';
+import { openStaticPage } from './staticPage';
 import { pressInMenu, showView, viewSwitch } from './viewSwitch';
 
 /**
@@ -344,4 +345,13 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await showView(page, 'table');
     await summary.stop();
     expect(await stopFigures(), 'the backend refused no request').toEqual([]);
+});
+
+test('a folder whose names hold no time: Trend says so as it opens, before any recording is read, and Update summary stays (#1557)', async ({ page }) => {
+    await openStaticPage(page, 'window.__pythonStarting = true;');
+    await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    await showView(page, 'trend');
+    await expect(page.locator('[data-trend-empty]'), 'Rule: what the names lack is said before anything is read. Fix: showEmpty() in src/webview/runtime/trend/trendPanel.ts')
+        .toHaveText(`${STR.trendFewTimed.replace('{named}', '0').replace('{all}', '12')} ${STR.trendFewStill}`);
+    await expect(page.locator('[data-action="trend-update"]')).toBeVisible();
 });

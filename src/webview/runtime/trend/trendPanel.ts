@@ -45,6 +45,8 @@ export interface TrendPanelDeps {
     fileOf?(name: string): string | null;
     /** The files, and their channels where not all, the folder table is narrowed to (its filters and exclusions), or null for all: the trend is of these. */
     narrowed?(): SummaryNarrowing[] | null;
+    /** How many of the files listed have a time in their names, known before any is read. */
+    timed?(): { named: number; all: number };
 }
 
 export interface TrendPanel {
@@ -322,10 +324,19 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         say(error instanceof Error ? error.message : String(error));
     };
 
+    /** Why no line is drawn: fewer than two names hold a time (and how one has to look), no summary yet, or else. `read`: a summary was read already. */
+    const showEmpty = (drawn: boolean, read: boolean): void => {
+        const { named, all } = deps.timed?.() ?? { named: 2, all: 2 };
+        const few = all > 0 && named < 2 ? [fillTemplate(strings.trendFewTimed, { named, all }), ...(read ? [] : [strings.trendFewStill])].join(' ') : null;
+        empty.hidden = drawn;
+        empty.textContent = drawn ? '' : few ?? (read ? strings.trendNoLine : strings.trendNoSummary);
+    };
     /** Reads what the table holds and what an update would read; `keep` leaves the state line to the caller. */
     const read = async (keep = false): Promise<void> => {
         const mine = ++reading;
         if (!keep) say(strings.trendReading);
+        // (The names are known at once: what is missing in them is said before anything is read.)
+        if (!last?.lines.length && (deps.timed?.().named ?? 2) < 2) showEmpty(false, false);
         // Asked for with the trend: the count said is of the files this trend was narrowed to.
         const narrowed = deps.narrowed?.()?.length ?? null;
         const [plan, trend] = await Promise.all([ask('plan'), ask('trend')]);
@@ -335,8 +346,7 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
         notes.textContent = trendNotes(strings, trend, plan.absent, narrowed);
         writeFailures(trend);
         const drawn = trendLanes(trend.lines).length > 0;
-        empty.hidden = drawn;
-        empty.textContent = drawn ? '' : trend.rows === 0 ? strings.trendNoSummary : strings.trendNoLine;
+        showEmpty(drawn, trend.rows > 0);
         showLegend(trend.lines);
         draw(trend.lines, trend.images);
     };
