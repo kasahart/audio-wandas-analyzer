@@ -5,13 +5,14 @@
  */
 import type { RowsShown } from '../../screens/distributionFigure';
 import { uiNumber } from '../../../shared/utils/format';
+import { inValueRange, type ValueRange } from '../../../shared/dataset/datasetTable';
 import type { ThumbPlace, ThumbRow } from '../common/rowThumbs';
 import { createDistributionRow, type DistributionRow, type DistributionRowDeps } from './distributionRow';
 
 /** The sound of the row: a recording played whole, or from a part (0–1) of its time, and stopped as the row leaves it; what plays so (its file), and at which part. */
 export interface RowSound { touchPlays(): boolean; play(row: ThumbRow, part?: number): void; stop(): void; playing(): string | null; part(): number | null }
 
-export interface DistributionUnderDeps extends Omit<DistributionRowDeps, 'pictures' | 'left' | 'chosen' | 'pressed'> {
+export interface DistributionUnderDeps extends Omit<DistributionRowDeps, 'pictures' | 'left' | 'chosen' | 'pressed' | 'outside' | 'refused'> {
     /** Whether the distribution stands alone and its recordings are asked for as pictures. */
     asked(): boolean;
     /** The pictures never stand at their values (the Web version). */
@@ -23,6 +24,11 @@ export interface DistributionUnderDeps extends Omit<DistributionRowDeps, 'pictur
     changed(): void;
     /** The line over the distribution is another. */
     noted(): void;
+    /** The range of the value drawn that the table is narrowed to; null: none is. */
+    range(): ValueRange | null;
+    /** What takes that range off: offered while the person is told that it leaves no recording where they went. */
+    unfilter: HTMLElement;
+    announce(text: string): void;
     /** The table goes to a recording, as one it was put on by the keys. */
     choose(key: string): void;
     sound: RowSound | undefined;
@@ -37,6 +43,10 @@ export interface DistributionUnder {
     /** The recording in the middle of the row; null: there is none. */
     at(): string | null;
     shownAs(shown: RowsShown): void;
+    /** A key's step along the row; past the last recording the range leaves, it says so. */
+    step(by: number): void;
+    /** The range is another, or off: what was said of it goes. */
+    ranged(): void;
     /** The line over the distribution: what a press does, and how its recordings are shown and why. */
     words(): string[];
     /** The elements of pictures as the tile panel takes them. */
@@ -62,8 +72,21 @@ export function createDistributionUnder(deps: DistributionUnderDeps): Distributi
         if (own) host.dataset.filePath = own.filePath;
         return own ? [{ row: own, host, size }] : [];
     });
+    /** The range that leaves no recording where the person went, as text; null: nothing is said of it. */
+    let refused: string | null = null;
+    const rangeNow = (): string => JSON.stringify(deps.range());
+    function refuse(now: boolean): void {
+        const next = now ? rangeNow() : null;
+        if (next === refused) return;
+        refused = next;
+        deps.unfilter.hidden = !now;
+        if (now) deps.announce(strings.dsDistOutside);
+        deps.noted();
+    }
     const row = createDistributionRow({
         ...deps,
+        outside(value) { const range = deps.range(); return !!range && !inValueRange(value, range); },
+        refused: refuse,
         pictures: items => { pictures = places(items); deps.placed(); },
         left: () => sound?.stop(),
         chosen(key, next) {
@@ -82,7 +105,14 @@ export function createDistributionUnder(deps: DistributionUnderDeps): Distributi
             if (more !== crowded) { crowded = more; deps.changed(); }
             deps.noted();
         },
+        step(by) {
+            const before = row.at();
+            row.step(by);
+            if (row.at() === before && deps.range()) refuse(true);
+        },
+        ranged() { if (refused !== null && (refused !== rangeNow() || !shown())) refuse(false); },
         words() {
+            if (refused !== null) return [strings.dsDistOutside];
             const drawn = now.as === 'dots' ? strings.dsDistAsDots : strings.dsDistAsCounts;
             const why = now.why === 'many' ? strings.dsDistMany.replace('{n}', uiNumber(now.inView, strings.uiLocale)) : now.why === 'close' ? strings.dsDistClose : '';
             return [shown() ? strings.dsDistLeaf : now.as === 'dots' ? strings.dsDistDots : '', now.as === 'pictures' ? strings.dsDistPictures : why.replace('{as}', drawn)];
