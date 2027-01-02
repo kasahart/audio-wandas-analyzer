@@ -74,3 +74,22 @@ test('the name follows a press on the recording chosen already, and a track take
     await expect(track).toHaveCount(0);
     await expect(name(page), FIX).not.toContainText('fan-02');
 });
+
+test('a row or a tile gone to by the arrow keys is what Space plays, right after the key too (#1564)', async ({ page }) => {
+    await openStaticPage(page);
+    await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    for (const view of ['table', 'tiles'] as const) {
+        await showView(page, view);
+        const on = view === 'table' ? page.locator('.entry-row[data-key$="fan-02.wav"] td').nth(1) : page.locator('.entry-tile[data-key$="fan-02.wav"] [data-tile-caption]');
+        await on.click();
+        await page.keyboard.press('Space');
+        await expect(sounds(page)).toContainText('fan-02');
+        await page.keyboard.press('Space');
+        await page.evaluate(() => { for (const [key, code] of [['ArrowDown', 'ArrowDown'], [' ', 'Space']]) document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true })); });
+const picked = page.locator(view === 'table' ? '.entry-row.is-focused' : '.entry-tile.is-picked');
+        await expect(picked, 'the key went to another one').not.toHaveAttribute('data-key', /fan-02/);
+        const file = (await picked.getAttribute('data-key'))!.split('/').at(-1)!;
+        await expect(sounds(page), `${view}. ${FIX}, followTable in tracks/chosenRecording.ts`).toContainText(file);
+        await page.keyboard.press('Space');
+    }
+});
