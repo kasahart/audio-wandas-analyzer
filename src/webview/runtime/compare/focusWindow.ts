@@ -8,6 +8,7 @@
  */
 import type { UiStrings } from '../../../shared/i18n/strings';
 import { rangePopoverStrings } from '../../../shared/i18n/strings';
+import { fileOfKey } from '../../../shared/dataset/datasetTable';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import type { FigureAnswers } from '../../answers/figureRequests';
 import { createFocusPictureScreen, type FocusRecording } from '../../screens/focusPicture';
@@ -37,6 +38,8 @@ export interface FocusWindowDeps {
     gestures: PictureGestures;
     /** Where the sound of a recording that is no track is (s); null: none of it sounds, and the cursor is the tracks'. */
     cursorOf?(path: string): number | null;
+    /** The recording that sounds, a track or not; null: none does. */
+    sounding?(): string | null;
     hint(text: string): void;
     pictureHint(): string;
     /** The recording is heard from a time as a press on its picture is; the answer takes it back. */
@@ -49,8 +52,8 @@ export interface FocusWindowDeps {
 export interface FocusWindow {
     /** The recording whose line the pointer or the keys read now; null: none's. */
     read(path: string | null): void;
-    /** The frequency read there. */
-    across(hz: number | null): void;
+    /** The frequency read there, and where it is in the figure (px from its left). */
+    across(hz: number | null, px?: number | null): void;
     /** A click on a recording's line; returns how to take it back. */
     pick(path: string): (() => void) | undefined;
     /** What a click on the line read does, for the hint line; null: none is read. */
@@ -58,7 +61,7 @@ export interface FocusWindow {
     /** Paints the window for what the comparison shows; null: its lines have no spectrograms. */
     paint(at: FocusAt | null): void;
     marks(): void;
-    /** ✕ (`stage-focus-close`); false for any other action. */
+    /** ✕ (`stage-focus-close`) and the way to its other side (`stage-focus-side`); false for any other action. */
     act(action: string | null | undefined): boolean;
     dispose(): void;
 }
@@ -67,27 +70,34 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
     const { document, host, strings } = deps, window = document.defaultView;
     let at: FocusAt | null = null;
     let shown: string | null = null, pinned = false, reading: string | null = null, hz: number | null = null;
+    /** Where the frequency read is (px from the figure's left), and the recording that sounded when it was last looked at. */
+    let readPx: number | null = null, heard: string | null = null;
     let rest: number | undefined;
     /** The pointer left the figure, whose readout keeps the line last read: coming back to that line says nothing new, and shows it again. */
     let away = false;
+    /** The pointer is on the figure: the window keeps off it, and is not placed by what is read. */
+    let over = false;
     const box = document.createElement('div');
     box.className = 'stage-focus';
     box.hidden = true;
     box.setAttribute('role', 'group');
     box.innerHTML = `<div class="stage-focus-head"><i data-focus-colour></i><span class="stage-focus-name" data-focus-name></span><span class="plot-readout" data-plot-readout data-focus-readout hidden><span class="plot-readout-name"></span><span class="plot-readout-values"></span></span><span class="stage-focus-note" data-focus-note>${escapeHtml(strings.stageFocusPin)}</span>`
+        + `<button type="button" class="tb-btn" data-action="stage-focus-side" aria-label="${escapeHtml(strings.stageFocusSide)}"${hintAttr(strings.stageFocusSide)}>⇄</button>`
         + `<button type="button" class="tb-btn" data-action="stage-focus-close" aria-label="${escapeHtml(strings.stageFocusClose)}"${hintAttr(strings.stageFocusClose)}>✕</button></div><div class="stage-focus-figure" data-focus-figure></div>`;
     const part = <T extends HTMLElement>(name: string): T => box.querySelector<T>(`[data-focus-${name}]`) as T;
-    const close = box.querySelector<HTMLButtonElement>('button') as HTMLButtonElement;
+    const buttons = box.querySelectorAll<HTMLButtonElement>('button');
+    /** Another recording sounds than the one shown: where it is says nothing of this picture. */
+    const otherSounds = (): boolean => { const now = deps.sounding?.() ?? null; return now !== null && shown !== null && now !== fileOfKey(shown); };
     const screen = createFocusPictureScreen({
         document, host: part('figure'), readout: part('readout'), answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, label: strings.stageFocusLabel, waiting: strings.stageFocusWaiting,
-        gestures: { ...deps.gestures, cursor: () => (shown !== null ? deps.cursorOf?.(shown) ?? null : null) ?? deps.gestures.cursor(), touched: (path, seconds) => deps.touched(path, seconds) ?? ((): void => undefined) },
+        gestures: { ...deps.gestures, cursor: () => (otherSounds() ? null : (shown !== null ? deps.cursorOf?.(shown) ?? null : null) ?? deps.gestures.cursor()), touched: (path, seconds) => deps.touched(path, seconds) ?? ((): void => undefined) },
         hint: where => { if (where) deps.hint(where === 'plot' ? deps.pictureHint() : strings.compareHintAxis); },
         ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}), ...(deps.letGo ? { letGo: deps.letGo } : {}),
     });
     const still = (): void => { if (rest !== undefined) window?.clearTimeout(rest); rest = undefined; };
     const sync = (): void => {
         box.classList.toggle('is-pinned', pinned);
-        close.hidden = !pinned;
+        for (const button of buttons) button.hidden = !pinned;
         part('note').hidden = pinned;
         if (reading === shown) screen.follow(hz);
     };
@@ -107,6 +117,7 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
         rest = window?.setTimeout(() => { rest = undefined; if (reading === next && !pinned) show(next, false); }, FOCUS_REST_MS);
     };
     const keepOff = (event: PointerEvent): void => {
+        over = true;
         if (away) { away = false; askAtRest(); }
         if (pinned || box.hidden) return;
         /** How far the pointer is from the window where it stands now (CSS px); 0: under it. */
@@ -120,7 +131,24 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
         box.classList.toggle('is-aside');
         if (gap() <= here) box.classList.toggle('is-aside');
     };
-    const left = (): void => { still(); away = true; if (!pinned && shown !== null) show(null, false); };
+    /** Shown, it stands off the frequency read, where its other place does (a button reads one with no pointer on the figure). */
+    const offRead = (): void => {
+        if (readPx === null || box.hidden) return;
+        const covers = (): boolean => { const own = box.getBoundingClientRect(), x = host.getBoundingClientRect().left + (readPx ?? 0); return x > own.left - KEEP_OFF_PX && x < own.right + KEEP_OFF_PX; };
+        if (!covers()) return;
+        box.classList.toggle('is-aside');
+        if (covers()) box.classList.toggle('is-aside');
+    };
+    /** A kept window goes to the recording that begins to sound, where the comparison has its picture: what is heard is what is seen. */
+    const followSound = (): void => {
+        const now = deps.sounding?.() ?? null;
+        if (now === heard) return;
+        heard = now;
+        if (!pinned || !otherSounds()) return;
+        const next = at?.lines.find(line => typeof line === 'string' && fileOfKey(line) === now);
+        if (typeof next === 'string' && at?.of(next)) show(next, true);
+    };
+    const left = (): void => { still(); away = true; over = false; if (!pinned && shown !== null) show(null, false); };
     host.addEventListener('pointermove', keepOff);
     host.addEventListener('pointerleave', left);
     // One Esc takes the pin off: in front of the comparison's own Esc, which leaves it.
@@ -139,7 +167,7 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
             sync();
             askAtRest();
         },
-        across(next) { if (next !== null) { hz = next; if (reading !== null && reading === shown) screen.follow(hz); } },
+        across(next, px = null) { readPx = px; if (!pinned && !over) offRead(); if (next !== null) { hz = next; if (reading !== null && reading === shown) screen.follow(hz); } },
         pick(path) {
             if (!at) return undefined;
             const before = { shown, pinned };
@@ -152,6 +180,7 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
         paint(next) {
             at = next;
             const of = shown !== null && next?.lines.includes(shown) ? next.of(shown) : null;
+            const came = box.hidden && !!of;
             box.hidden = !of;
             box.dataset.path = of?.path ?? '';
             if (!of) {
@@ -163,6 +192,7 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
                 return;
             }
             if (box.parentElement !== host) host.append(box);
+            if (came) offRead();
             part('colour').style.background = of.colour;
             const name = part('name');
             if (name.textContent !== of.name) { name.textContent = of.name; name.title = of.name; }
@@ -171,8 +201,13 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
             screen.show(of);
             sync();
         },
-        marks: () => screen.marks(),
-        act(action) { if (action !== 'stage-focus-close') return false; show(null, false); return true; },
+        marks() { followSound(); screen.marks(); },
+        act(action) {
+            if (action === 'stage-focus-side') { box.classList.toggle('is-aside'); return true; }
+            if (action !== 'stage-focus-close') return false;
+            show(null, false);
+            return true;
+        },
         dispose() { still(); removeKeys(); host.removeEventListener('pointermove', keepOff); host.removeEventListener('pointerleave', left); screen.hide(); box.remove(); },
     };
 }

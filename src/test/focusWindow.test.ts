@@ -17,10 +17,10 @@ const AT: FocusAt = { lines: LINES, of: path => (path.startsWith('/d/') ? { path
 const wait = (ms: number): Promise<void> => new Promise(done => { setTimeout(done, ms); });
 
 function made() {
-    const page = figurePage(), mouse = pictureGestures(), told = { touched: [] as unknown[][], back: 0, rerenders: 0 };
+    const page = figurePage(), mouse = pictureGestures(), told = { touched: [] as unknown[][], back: 0, rerenders: 0, sounds: null as string | null, cursorAsked: 0 };
     let at: FocusAt | null = AT;
     const focus = createFocusWindow({
-        document: page.document, strings: getStrings('en'), host: page.host, figures: page.answers, gestures: mouse.gestures, hint: () => undefined, pictureHint: () => 'the mouse on a spectrogram',
+        document: page.document, strings: getStrings('en'), host: page.host, figures: page.answers, gestures: { ...mouse.gestures, cursor: () => { told.cursorAsked += 1; return 0; } }, sounding: () => told.sounds, hint: () => undefined, pictureHint: () => 'the mouse on a spectrogram',
         touched: (path, seconds) => { told.touched.push([path, seconds]); return () => { told.back += 1; }; },
         rerender: () => { told.rerenders += 1; focus.paint(at); },
     });
@@ -153,5 +153,54 @@ test('the window goes to its other side only where that is farther from the poin
     assert.deepEqual([at(600), at(600), at(460), at(300), at(300)], [true, true, true, false, false], `Rule: the window keeps out of the pointer's way (docs/display-rules.md R6). ${FIX} keepOff()`);
     places = [[380, 760], [56, 436]];
     assert.equal(new Set([at(408), at(408), at(408), at(408)]).size, 1, `Rule: under the pointer in both places, it stays in one. ${FIX} keepOff()`);
+    focus.dispose();
+});
+
+test('another recording sounds: a kept window goes to it, one that is not kept stays and has no line of where the sound is (#1562)', async () => {
+    const { focus, box, told, page } = made(), rule = `Rule: what is heard and the picture with the playback line belong together (docs/display-rules.md R6). ${FIX} followSound(), otherSounds()`;
+    focus.read('/d/a.wav');
+    await wait(FOCUS_REST_MS + 40);
+    for (const draw of page.draws()) draw.answer(rowPicture(draw.message.payload as FigureDrawPayload));
+    focus.marks();
+    assert.ok(told.cursorAsked > 0, 'nothing else sounds: the line is where the tracks are');
+    told.sounds = '/d/b.wav';
+    told.cursorAsked = 0;
+    focus.marks();
+    assert.deepEqual([box()?.path, told.cursorAsked], ['/d/a.wav', 0], rule);
+    focus.pick('/d/a.wav');
+    focus.marks();
+    assert.equal(box()?.path, '/d/a.wav', 'a line clicked while another sounds (Touch plays off) keeps its own');
+    told.sounds = null;
+    focus.marks();
+    told.sounds = '/d/b.wav#ch2';
+    focus.marks();
+    told.sounds = '/d/b.wav';
+    focus.marks();
+    assert.deepEqual(box(), { path: '/d/b.wav', pinned: true }, rule);
+    // One with no line here: the window stays as it is.
+    told.sounds = '/d/elsewhere.wav';
+    told.cursorAsked = 0;
+    focus.marks();
+    assert.deepEqual([box()?.path, told.cursorAsked], ['/d/b.wav', 0], rule);
+    focus.dispose();
+});
+
+test('read by a button, with no pointer on the figure, the window comes on the side away from the frequency read; kept, a button moves it (#1562)', async () => {
+    const { focus, page } = made(), rule = `Rule: the window does not cover the part read (docs/display-rules.md R6). ${FIX} offRead()`;
+    focus.pick('/d/a.wav');
+    const own = page.host.querySelector('.stage-focus') as HTMLElement, aside = (): boolean => own.classList.contains('is-aside');
+    own.getBoundingClientRect = () => { const [left, right] = aside() ? [56, 436] : [500, 880]; return { left, right, top: 8, bottom: 258, width: right - left, height: 250, x: left, y: 8, toJSON: () => ({}) }; };
+    assert.equal(focus.act('stage-focus-side'), true);
+    assert.equal(aside(), true);
+    focus.across(100, 100);
+    assert.equal(aside(), true, 'a kept window stays where it was put');
+    focus.act('stage-focus-side');
+    focus.act('stage-focus-close');
+    focus.read('/d/b.wav');
+    focus.across(6000, 700);
+    await wait(FOCUS_REST_MS + 40);
+    assert.equal(aside(), true, rule);
+    focus.across(200, 90);
+    assert.equal(aside(), false, rule);
     focus.dispose();
 });

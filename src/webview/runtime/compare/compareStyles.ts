@@ -83,7 +83,7 @@ export function compareStyles(narrow: number): string {
         /* (What is read says the recording's name itself: it takes the name's place, and the picture stays where it is.) */
         .stage-focus-head > .plot-readout { flex: 1 1 0; min-width: 0; overflow: hidden; font-size: 11px; }
         .stage-focus-head > .plot-readout[hidden], .stage-focus-name:has(~ .plot-readout:not([hidden])) { display: none; }
-        .stage-focus-head > .tb-btn { margin-left: auto; }
+        .stage-focus-head > [data-action="stage-focus-side"] { margin-left: auto; }
         .stage-focus-figure { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
         .stage-focus-figure > canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
         .stage-focus-read { position: absolute; z-index: 2; height: 0; border-top: 1px dashed #fff; mix-blend-mode: difference; pointer-events: none; }

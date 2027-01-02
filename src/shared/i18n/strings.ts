@@ -908,6 +908,7 @@ export interface UiStrings {
     stageFocusLabel: string;
     stageFocusPin: string;
     stageFocusClose: string;
+    stageFocusSide: string;
     stageFocusWaiting: string;
     hintStageFocus: string;
     stageStackApart: string;
@@ -2537,6 +2538,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageFocusLabel: 'Spectrogram of the recording touched',
         stageFocusPin: 'Click the line to keep this open',
         stageFocusClose: 'Close this spectrogram (Esc)',
+        stageFocusSide: 'Move this spectrogram to the other side',
         stageFocusWaiting: 'Computing the spectrogram…',
         hintStageFocus: 'Click: keep this recording\'s spectrogram open, and hear it with Touch plays on / Drag: zoom into the box / Double-click: reset zoom',
         stageStackApart: 'Not laid over one another: {why}. Shown one above the other, as they are.',
@@ -4086,6 +4088,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageFocusLabel: '触れた録音のスペクトログラム',
         stageFocusPin: '線をクリックすると開いたまま',
         stageFocusClose: 'このスペクトログラムを閉じる（Esc）',
+        stageFocusSide: 'このスペクトログラムを反対側へ移す',
         stageFocusWaiting: 'スペクトログラムを計算中…',
         hintStageFocus: 'クリック: この録音のスペクトログラムを開いたままにする（「触れると鳴る」がオンなら鳴らす） / ドラッグ: 囲んだ範囲にズーム / ダブルクリック: ズームをリセット',
         stageStackApart: '重ねていません：{why}。そのまま上下に並べています。',

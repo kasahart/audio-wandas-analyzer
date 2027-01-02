@@ -788,7 +788,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             frame: createTileFrame({ offsetOf: filePath => tracks.offsetOf(filePath), comparison, band: listenBand, regionOff: () => regionInView.off(),
                 clip: ask => bandAudio.clip(ask), paint: (...given) => pictureTouch.gestures.paint(...given), redraw: scheduleRender }),
             hint: on => { if (on) hintFooter.show(pictureTouch.tileHint()); else hintFooter.clearIfShowing(pictureTouch.tileHint()); },
-            playingChanged: () => { sounds.syncFile(); entryScreen.under.soundMoved(); }, soundMoved: () => { sounds.showTime(); entryScreen.under.soundMoved(); stageMode?.soundMoved(); }, besideEnded: key => entryScreen.under.soundEnded(key),
+            playingChanged: () => { sounds.syncFile(); entryScreen.under.soundMoved(); stageMode?.soundMoved(); }, soundMoved: () => { sounds.showTime(); entryScreen.under.soundMoved(); stageMode?.soundMoved(); }, besideEnded: key => entryScreen.under.soundEnded(key),
             openChanged: () => { arrangementSeen(); bottom.controls?.sync(); }, thumbsMost: LARGE_BASE, thumbsAudio: LARGE_BASE_S,
             after: (run, ms) => { const timer = window.setTimeout(run, ms); return () => window.clearTimeout(timer); },
             ...(browserHost ? {} : { timers: { setTimeout: (run: () => void, ms: number) => window.setTimeout(run, ms), clearTimeout: (id: number) => window.clearTimeout(id) } }) })
