@@ -102,7 +102,7 @@ const figureLines = (view: StageView): boolean => figureSignal(view) || ((view.k
 const FIGURE_FRAMES = new Set([INPUT_FRAME, 'SpectralFrame', 'NOctFrame', 'CepstralFrame', 'CoherenceFrame', 'TransferFunctionFrame', 'CrossSpectralFrame', 'CrossCorrelationFrame']);
 
 export interface TrackStageDeps {
-    document: Document;
+    document: Document; /** The page's frequency axis goes from log to linear. */ linearAxis?: () => void;
     window: Pick<Window, 'setTimeout' | 'requestAnimationFrame' | 'clearTimeout' | 'addEventListener'> & { performance: Pick<Performance, 'now'> };
     /** Watches the plots' own size: any layout change that resizes one (Δ, the step bar, a wrapped legend) draws it again. */
     ResizeObserver?: typeof ResizeObserver;
@@ -400,7 +400,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const overlayScreen = createCompareOverlayScreen({
         over: filterCurve,
         document, place: 'compare', host: query<HTMLElement>('[data-stage-figure]'), readout: query<HTMLElement>('.track-stage-controls [data-plot-readout]'),
-        headlineChanged: () => syncDeltaListen(),
+        headlineChanged: () => syncDeltaListen(), linearAxis: deps.linearAxis,
         gestures: deps.gestures, tableView: createStageTable(document, query<HTMLElement>('[data-stage-figure]'), strings),
         zoomAttributes: root, drawnAttribute: stepBar.element, legendElement: query<HTMLElement>('[data-stage-legend]'),
         // Where the pointer is says what it can do there, as on every plot of the comparison.
@@ -566,7 +566,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         else if (action === 'stage-diff') { state.showDiff = !state.showDiff; deps.rerender(); }
         else if (action === 'stage-spread') { const pressed = (event.target as HTMLElement).closest<HTMLElement>('[data-spread]'); if (pressed?.getAttribute('aria-disabled') !== 'true') { state.spread = pressed?.dataset.spread as typeof state.spread; deps.rerender(); } }
         else if (action === 'stage-band-of') { state.bandOf = (event.target as HTMLElement).closest<HTMLElement>('[data-band-of]')?.dataset.bandOf as typeof state.bandOf ?? 'range'; deps.rerender(); }
-        else if (action === 'stage-delta-read') overlayScreen.readLargest();
+        else if (action === 'stage-delta-read') overlayScreen.readLargest(); else if (action === 'stage-delta-show') overlayScreen.showLargest();
         else if (action === 'stage-delta-listen') listenToDelta(shownCompare.path);
         else if (action === 'stage-delta-listen-base') listenToDelta(baseHeard);
         else if (action === 'stage-conclusion-report') report();

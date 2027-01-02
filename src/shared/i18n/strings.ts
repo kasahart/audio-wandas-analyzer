@@ -894,9 +894,13 @@ export interface UiStrings {
     stageConclusionGroupMean: string;
     stageConclusionOf: string;
     stageConclusionUncalibrated: string;
-    /** Reads the point where the two differ most in the range shown, only when pressed. */
+    /** Reads the point where the two differ most, over every frequency or in the range zoomed to, only when pressed. */
     stageConclusionRead: string;
     hintStageConclusionRead: string;
+    /** After that point's words, where the axis drawn does not reach it; and the button that shows it. */
+    stageDeltaOutside: string;
+    stageDeltaShow: string;
+    hintStageDeltaShow: string;
     /** Once it is read: the band it stands in ({band}), before the ▶ that play the recordings through it. */
     stageConclusionListen: string;
     stageConclusionHandOver: string;
@@ -2552,7 +2556,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageConclusionOf: '{step}{region}',
         stageConclusionUncalibrated: 'Not calibrated: a different recording gain shows as a difference too.',
         stageConclusionRead: 'Read the largest Δ',
-        hintStageConclusionRead: 'Click, or Enter: reads the point where the two differ most in the range shown: both values and the difference, with the band to listen through. The largest is not always what matters: see the levels too',
+        hintStageConclusionRead: 'Click, or Enter: reads the point where the two differ most, of every frequency (or of the range you zoomed to), on either scale of the axis: both values and the difference, with the band to listen through. The largest is not always what matters: see the levels too',
+        stageDeltaOutside: ' · off this axis',
+        stageDeltaShow: 'Show it',
+        hintStageDeltaShow: 'Click, or Enter: the frequency axis goes linear, which begins at 0 Hz, and the point is marked on it. A log axis begins at 20 Hz',
         stageConclusionListen: 'Listen to {band}',
         stageConclusionHandOver: 'Export this result',
         hintStageBaseListen: 'Click, or Enter: play the base recording from its start through the same band / again: stop',
@@ -4120,7 +4127,10 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stageConclusionOf: '「{step}」{region}',
         stageConclusionUncalibrated: '未校正：録音の感度の違いも、差に入ります。',
         stageConclusionRead: '差が最大の点を読む',
-        hintStageConclusionRead: 'クリックか Enter: 表示中の範囲で差が最大の点を読みます。両方の値と差が出て、その帯を聴けます。最大の差が大事な差とは限らないので、レベルも見てください',
+        hintStageConclusionRead: 'クリックか Enter: 全部の周波数（拡大中はその範囲）で差が最大の点を読みます。軸がリニアでも対数でも同じ点です。両方の値と差が出て、その帯を聴けます。最大の差が大事な差とは限らないので、レベルも見てください',
+        stageDeltaOutside: '（軸の外）',
+        stageDeltaShow: 'リニアで見る',
+        hintStageDeltaShow: 'クリックか Enter: 周波数の軸を 0 Hz から始まるリニアにして、その点に印を付けます。対数の軸は 20 Hz から始まります',
         stageConclusionListen: '{band} を聴く',
         stageConclusionHandOver: 'この結果を書き出す',
         hintStageBaseListen: 'クリックか Enter: 基準の録音を始めから、同じ帯だけで再生 / もう一度: 停止',
