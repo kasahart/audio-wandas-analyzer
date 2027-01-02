@@ -131,3 +131,56 @@ test('a recording put back among what is compared is put back as its track stood
     picking.toggle(lineKey('/d.wav'));
     assert.equal(putBack.length, 2, 'one newly chosen is put back nowhere');
 });
+
+const KEPT = 'Rule: a recording that could not be added changes nothing of the comparison (docs/display-rules.md R1). Fix: notAdded in src/webview/runtime/entry/entryCompared.ts';
+
+test('a role pressed on a recording that is not added goes back to the one that had it, the base and the one compared now too (#1575)', () => {
+    const { comparison, tracks, picking } = setUp(), [a, b, c, x, y] = ['a', 'b', 'c', 'x', 'y'].map(name => lineKey(`/${name}.wav`));
+    for (const [slot, key] of [[0, a], [1, b], [2, c]] as const) picking.put(slot, key);
+    comparison.setCompared(2);
+    const stood = (): unknown[] => [[...comparison.slots()], comparison.compared(), comparison.baseGroup(), comparison.groupBase()], before = stood(), edits: boolean[] = [];
+    const refused = (...files: string[]): void => { for (const file of files) tracks.delete(file); comparison.onChanging(on => edits.push(on)); edits.length = 0; picking.notAdded(files); };
+    for (const slot of [0, 1, 2, 3, 4]) {
+        picking.put(slot, x);
+        refused(x);
+        assert.deepEqual(stood(), before, `${slot}. ${KEPT}`);
+        assert.deepEqual(edits, [], 'Rule: what the host could not add is no edit: ↶ would ask for it again. Fix: quietly in notAdded()');
+    }
+    // Both roles of a pair pressed before the first is known not to be added; one pressed on both of them; a role moved on.
+    for (const presses of [[[0, x], [1, y]], [[1, x], [1, y]], [[1, x], [0, x]], [[1, x], [2, x]]] as const) {
+        for (const [slot, key] of presses) picking.put(slot, key);
+        refused(x, y);
+        assert.deepEqual(stood(), before, `${JSON.stringify(presses)}. ${KEPT}`);
+    }
+});
+
+test('with a median as the base, a ninth recording pressed as the base leaves the median the base (#1575)', () => {
+    const { comparison, tracks, picking } = setUp(), [b, x] = ['/b.wav', '/x.wav'].map(lineKey);
+    picking.put(1, b);
+    comparison.setBaseGroup('A');
+    comparison.setGroupBase(true);
+    picking.put(0, x);
+    tracks.delete(x);
+    picking.notAdded([x]);
+    assert.deepEqual([[...comparison.slots()], comparison.baseGroup(), comparison.groupBase()], [[null, b, null, null], 'A', true], KEPT);
+});
+
+test('something else changed while the recording was on its way stays; the place it took is given back where the one that had it has no other', () => {
+    const { comparison, tracks, picking } = setUp(), [a, b, c, x] = ['a', 'b', 'c', 'x'].map(name => lineKey(`/${name}.wav`));
+    for (const [slot, key] of [[0, a], [1, b], [2, c]] as const) picking.put(slot, key);
+    picking.put(1, x);
+    picking.put(3, c);
+    tracks.delete(x);
+    picking.notAdded([x]);
+    assert.deepEqual([...comparison.slots()], [a, b, null, c], KEPT);
+    picking.put(1, x);
+    picking.put(2, b);
+    tracks.delete(x);
+    picking.notAdded([x]);
+    assert.deepEqual([...comparison.slots()], [a, null, b, c], KEPT);
+    // (One that was added keeps its role, and what is refused later is of no earlier press.)
+    picking.put(1, x);
+    picking.notAdded([]);
+    picking.notAdded(['/other.wav']);
+    assert.deepEqual([...comparison.slots()], [a, x, b, c], KEPT);
+});
