@@ -6,6 +6,7 @@ import { expect, test, type Page } from './canvasAudit';
 import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, bridgeSummary, RealBackend } from './realBackend';
 import { getStrings } from '../../shared/i18n/strings';
+import { openStaticPage } from './staticPage';
 import { pressInMenu, showView, viewSwitch } from './viewSwitch';
 
 /**
@@ -344,4 +345,22 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
     await showView(page, 'table');
     await summary.stop();
     expect(await stopFigures(), 'the backend refused no request').toEqual([]);
+});
+
+test('a folder whose names hold no time: Trend says so as it opens, before any recording is read, and Update summary stays (#1557)', async ({ page }) => {
+    await openStaticPage(page, 'window.__pythonStarting = true;');
+    await page.locator('#empty-state [data-sample-set="inspect"]').click();
+    await showView(page, 'trend');
+    await expect(page.locator('[data-trend-empty]'), 'Rule: what the names lack is said before anything is read. Fix: showEmpty() in src/webview/runtime/trend/trendPanel.ts')
+        .toHaveText(`${STR.trendFewTimed.replace('{named}', '0').replace('{all}', '12')} ${STR.trendFewStill}`);
+    await expect(page.locator('[data-action="trend-update"]')).toBeVisible();
+    // The names counted are of the recordings the trend draws, also while the table lists those taken out of it.
+    await showView(page, 'table');
+    await page.locator('.entry-row').first().hover();
+    await page.locator('.entry-row').first().locator('[data-action="entry-row-exclude"]').click();
+    await page.locator('[data-action="entry-view-excluded"]').click();
+    await expect(page.locator('.entry-row')).toHaveCount(1);
+    await showView(page, 'trend');
+    await expect(page.locator('[data-trend-empty]'), 'Rule: the names counted are of the recordings the trend draws. Fix: trendFiles in src/webview/runtime/entry/entryRuntime.ts')
+        .toHaveText(`${STR.trendFewTimed.replace('{named}', '0').replace('{all}', '11')} ${STR.trendFewStill}`);
 });

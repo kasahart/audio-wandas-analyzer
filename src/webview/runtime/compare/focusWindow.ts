@@ -144,9 +144,11 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
         const now = deps.sounding?.() ?? null;
         if (now === heard) return;
         heard = now;
-        if (!pinned || !otherSounds()) return;
-        const next = at?.lines.find(line => typeof line === 'string' && fileOfKey(line) === now);
-        if (typeof next === 'string' && at?.of(next)) show(next, true);
+        if (!pinned || !otherSounds() || now === null || shown === null) return;
+        // (Of a file's channels in the comparison, the one seen of the recording before.)
+        const own = at?.lines.filter((line): line is string => typeof line === 'string' && fileOfKey(line) === now) ?? [], channel = shown.slice(fileOfKey(shown).length);
+        const next = own.find(line => line.slice(now.length) === channel) ?? own[0];
+        if (next !== undefined && at?.of(next)) show(next, true);
     };
     const left = (): void => { still(); away = true; over = false; if (!pinned && shown !== null) show(null, false); };
     host.addEventListener('pointermove', keepOff);

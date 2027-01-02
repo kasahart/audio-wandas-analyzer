@@ -222,4 +222,10 @@ export function timeInName(name: string): number | null {
     return null;
 }
 
+/** How many of these files have a time in their names: the trend draws a line through two of them or more. */
+export function namesWithTime(filePaths: readonly string[]): { named: number; all: number } {
+    const files = [...new Set(filePaths)];
+    return { named: files.filter(file => timeInName(file.split(/[\\/]/u).pop() ?? '') !== null).length, all: files.length };
+}
+
 export const stopIndex = (stop: ArrangeStop): number => ARRANGE_STOPS.indexOf(stop);

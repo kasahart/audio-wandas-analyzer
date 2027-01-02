@@ -1341,6 +1341,8 @@ export interface UiStrings {
     trendReading: string;
     trendNoSummary: string;
     trendNoLine: string;
+    /** Fewer than two names hold a time, said before anything is read; and that the summary can be made all the same. */
+    trendFewTimed: string; trendFewStill: string;
     trendCurrent: string;
     trendToRead: string;
     trendEstimate: string;
@@ -2919,6 +2921,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendReading: 'Reading the summary…',
         trendNoSummary: 'No summary yet. "Update summary" reads the recordings and keeps each one\'s levels.',
         trendNoLine: 'No line to draw: a line needs two recordings with a time in their names.',
+        trendFewTimed: 'No line to draw: it needs two recordings with a date (and time) in their names, such as mic1_20260305_143000.wav (5 March 2026, 14:30:00). Here {named} of {all} names have one.',
+        trendFewStill: '"Update summary" can still keep the levels of each recording for later.',
         trendCurrent: 'Summary is up to date ({n} recordings)',
         trendToRead: '{n} recordings to read ({new} new, {changed} changed)',
         trendEstimate: 'about {time}',
@@ -4469,6 +4473,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         trendReading: '要約を読んでいます…',
         trendNoSummary: 'まだ要約がありません。「要約を更新」で録音を読み、録音ごとのレベルを保存します。',
         trendNoLine: '描ける線がありません。線には、名前に時刻のある録音が 2 件要ります。',
+        trendFewTimed: '描ける線がありません。線には、mic1_20260305_143000.wav（2026 年 3 月 5 日 14:30:00）のように、名前に日付（と時刻）のある録音が 2 件要ります。ここでは {all} 件のうち {named} 件です。',
+        trendFewStill: '「要約を更新」で録音ごとのレベルを先に保存しておくことはできます。',
         trendCurrent: '要約は最新です（{n} 本）',
         trendToRead: '未要約 {n} 本（新規 {new}、変更 {changed}）',
         trendEstimate: '約 {time}',

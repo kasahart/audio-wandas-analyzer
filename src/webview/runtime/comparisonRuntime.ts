@@ -35,6 +35,7 @@ import { createSampleNote } from './common/sampleNote';
 import { createLinkedScales } from './tracks/linkedScales';
 import { createRowsWindow } from './tracks/rowsWindow';
 import { createArrangements } from './arrange/arrangements';
+import { namesWithTime } from './arrange/arrangeLayout';
 import { createChosenRecording } from './tracks/chosenRecording';
 import { createRowLayer } from './tracks/rowLayer';
 import { createShownRows } from './tracks/shownRows';
@@ -590,9 +591,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // analysis already read the new version: the tracks are of it and stay.
     messaging.onMessage(msg => { if (msg?.type === 'entry-source-changed' && msg.current !== true) tracks.fileWritten(msg.filePath); });
     messaging.onMessage(function (msg) {
-        if (msg && pairPanel.handleMessage(msg)) {
-            testBridge.publishAfterFrame();
-        }
+        if (msg && pairPanel.handleMessage(msg)) testBridge.publishAfterFrame();
     });
     messaging.onMessage(function (msg) {
         if (!msg || msg.type !== 'python-environment-state') {
@@ -771,7 +770,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
      */
     const trendScreen = document.querySelector<HTMLElement>('[data-entry-screen]');
     trendPanel = trendScreen
-        ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), narrowed: () => entryScreen.narrowed(), openChanged: () => arrangementSeen(), picked: (name, channel) => entryScreen.pickNamed(name, channel), fileOf: name => entryScreen.fileNamed(name) })
+        ? createTrendPanel({ document, window, ...(typeof ResizeObserver === 'function' ? { ResizeObserver } : {}), screen: trendScreen, strings: STR, figures, post: message => messaging.post(message), narrowed: () => entryScreen.narrowed(), timed: () => namesWithTime(entryScreen.trendFiles()), openChanged: () => arrangementSeen(), picked: (name, channel) => entryScreen.pickNamed(name, channel), fileOf: name => entryScreen.fileNamed(name) })
         : undefined;
     if (trendPanel) messaging.onMessage(trendPanel.follow);
 

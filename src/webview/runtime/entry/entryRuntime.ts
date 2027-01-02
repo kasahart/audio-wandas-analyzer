@@ -328,9 +328,9 @@ export interface EntryScreen extends ReportRows, EntryOpened, KeptOfFolder {
     selection(): { value: string; group: string; filters: string[]; excluded: number };
     /**
      * The files left by the table's filters, exclusions and 「比較中のみ」, whichever list is shown, and the channels (from 0) left
-     * of a file whose channels are not all left; null when neither takes a row out. The trend view draws these.
+     * of a file whose channels are not all left; null when neither takes a row out. The trend view draws these; `trendFiles`: the files alone, all of them where none is out.
      */
-    narrowed(): Array<{ file: string; channels?: number[] }> | null;
+    narrowed(): Array<{ file: string; channels?: number[] }> | null; trendFiles(): string[];
     /**
      * The table's rows as the tile view shows them: in its order, a recording once (its first row there, whose
      * channel the tile shows), each with its name and the value on show as the table writes them; and the row picked. `recording`: one to play, left out by a filter or not.
@@ -2059,7 +2059,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         pickCsv: () => csvInput.click(),
         exportTable: () => actions['entry-export-csv'](screen),
         exportNotes: () => actions['entry-export-notes'](screen),
-        narrowed, tileRows, recording: filePath => { const row = rows.find(own => own.filePath === filePath); return row && tileOf(row); },
+        narrowed, trendFiles: () => (narrowed() ?? rows.map(row => ({ file: row.filePath }))).map(own => own.file), tileRows, recording: filePath => { const row = rows.find(own => own.filePath === filePath); return row && tileOf(row); },
         valueColumn: () => chosen.value,
         tileTools(key) {
             const row = byKey.get(tileLine(lineKey(key)));

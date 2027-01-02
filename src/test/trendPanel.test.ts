@@ -70,14 +70,14 @@ test('under the level lanes, a lane per band image that can be drawn, each its k
 // ── The panel over a stand-in host ────────────────────────────────────────────────────────────────────────────────
 
 /** The trend panel in the folder table's screen, its summary steps answered by hand. */
-function panel(narrowed?: () => Array<{ file: string; channels?: number[] }> | null) {
+function panel(narrowed?: () => Array<{ file: string; channels?: number[] }> | null, timed?: () => { named: number; all: number }) {
     const page = figurePage();
     page.host.innerHTML = entryScreenHtml(STR);
     const screen = page.document.querySelector<HTMLElement>('[data-entry-screen]')!;
     const asked: SummaryRequestMessage[] = [];
     const timers: Array<() => void> = [];
     const trend = createTrendPanel({
-        document: page.document, screen, strings: STR, figures: page.answers, post: message => { asked.push(message); }, ...(narrowed ? { narrowed } : {}), fileOf: name => `/plant/line1/${name}`,
+        document: page.document, screen, strings: STR, figures: page.answers, post: message => { asked.push(message); }, ...(narrowed ? { narrowed } : {}), ...(timed ? { timed } : {}), fileOf: name => `/plant/line1/${name}`,
         window: { setTimeout: ((run: () => void) => timers.push(run)) as never, clearTimeout: (() => undefined) },
     });
     const click = (action: string): void => { screen.querySelector<HTMLElement>(`[data-action="${action}"]`)!.dispatchEvent(new page.window.MouseEvent('click', { bubbles: true })); };
@@ -519,4 +519,29 @@ test('another folder takes the last one\'s lines off at once, and an answer of t
     assert.deepEqual(await p.answer({ plan: { ...plan, new: 3 }, trend: NO_TREND }), ['plan', 'trend']);
     assert.equal(p.state(), '3 recordings to read (3 new, 0 changed)');
     p.trend.dispose();
+});
+
+test('fewer than two names with a time: the view says so, and how a name has to look, before anything is read; the summary can be made all the same (#1557)', async () => {
+    let named = 1;
+    const p = panel(undefined, () => ({ named, all: 12 })), rule = 'Rule: what the names lack is said as Trend opens, not after every recording was read. Fix: showEmpty() in src/webview/runtime/trend/trendPanel.ts';
+    const few = STR.trendFewTimed.replace('{named}', '1').replace('{all}', '12');
+    p.toggle();
+    assert.equal(p.trend.inspect().empty, `${few} ${STR.trendFewStill}`, rule);
+    await p.answer({ plan: { ...plan, new: 12 }, trend: NO_TREND });
+    assert.equal(p.trend.inspect().empty, `${few} ${STR.trendFewStill}`, rule);
+    assert.equal(p.update.hidden, false, 'a recording with a time may be added later');
+    // Read by now: the words on making a summary go.
+    p.trend.refresh();
+    await p.answer({ plan: { ...plan, unchanged: 12 }, trend: { ...NO_TREND, rows: 12, untimed: 11 } });
+    assert.equal(p.trend.inspect().empty, few);
+    // Other files while a reading has not ended (Python starting): the words follow at once.
+    p.trend.refresh();
+    named = 0;
+    p.trend.narrowedChanged();
+    assert.equal(p.trend.inspect().empty, STR.trendFewTimed.replace('{named}', '0').replace('{all}', '12'), 'Rule: the names counted are of the files as they are now. Fix: sayNames() in src/webview/runtime/trend/trendPanel.ts');
+    named = 2;
+    p.trend.narrowedChanged();
+    assert.equal(p.trend.inspect().empty, '');
+    await p.answer({ plan: { ...plan, new: 1 }, trend: NO_TREND });
+    assert.equal(p.trend.inspect().empty, STR.trendNoSummary);
 });
