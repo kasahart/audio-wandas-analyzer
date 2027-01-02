@@ -47,7 +47,7 @@ import { BINS_COLOURS, paintBins, placeBins, type PlacedBins } from './binsLane'
 import { fieldWindow } from './fieldWindow';
 import { placeLineNames, type PlacedName } from './lineNames';
 import { fitted } from './pngLegend';
-import { axisInk, levelColorsAreLight, levelInk, onLevelColors } from '../shell/levelColours';
+import { axisInk, levelColorsAreLight, levelInk, onLevelColors, wordsIn } from '../shell/levelColours';
 import { colourBarBox, COLOUR_BAR, COLOUR_BAR_ROOM, emptyColourOf, imagePixelsOf, noValueColour, paintColourBar, paintStackBars, paintStackRows, stackPixelsOf, stackTintsOf, upScale, type ImagePalette, type ImagePixels, type StackTints } from './imageLane';
 import { FRAME_GRIP_PX, frameDragged, gripCursor, type FigureFrame, type FigureFramePart, type FrameGrip, type FrameMade } from './frameGrip';
 import { waitingClick } from './pendingClick';
@@ -1730,7 +1730,7 @@ export function createFigure(options: FigureOptions): Figure {
         // In the colour of the line read, as every plot's readout row (R7): a role's line on a distribution too.
         const readLane = seen.mark ? seen.lanes.find(lane => lane.id === seen.mark?.lane) : undefined;
         const readMark = readLane?.bins?.marks.find(mark => mark.id === seen.mark?.line);
-        if (ownReadout) readout.style.color = readMark ? markColour(readMark) : readLane?.lines.filter(line => line.id === seen.mark?.line).map(line => line.ink ?? line.colour)[0] ?? '';
+        if (ownReadout) readout.style.color = wordsIn(readMark ? markColour(readMark) : readLane?.lines.filter(line => line.id === seen.mark?.line).map(line => line.ink ?? line.colour)[0] ?? '');
         canvas.dataset.figureGeneration = String(generation);
         canvas.dataset.figureWaiting = seen.waiting ? 'true' : 'false';
         const ratio = doc.defaultView?.devicePixelRatio ?? 1;

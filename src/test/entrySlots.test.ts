@@ -6,6 +6,7 @@ import {
 import { emptySlots } from '../webview/state/comparison';
 import { ownColor, ROLE_COLORS } from '../shared/gui/roleColors';
 import { lineKeys } from './helpers/lineKeys';
+import { setKey } from '../shared/dataset/conditions';
 import { lineKey } from '../shared/dataset/datasetTable';
 
 test('a row put in a slot leaves any other; the same row again takes it out', () => {
@@ -67,6 +68,14 @@ test('a recording beside the table is drawn in its role\'s colour, else its trac
     assert.equal(recordingColor(slots, '/c.wav', undefined), ROLE_COLORS[3]);
     assert.equal(recordingColor(slots, '/b.wav', '#123456'), '#123456', 'no role: the track\'s own colour');
     assert.equal(recordingColor(slots, '/b.wav', undefined), ownColor(0), 'not a track either: an own colour, never a role\'s');
+});
+
+test('a condition without a number takes the own colours from the last, so it keeps clear of the tracks, which take them from the first (R5, #1581)', () => {
+    const conditions = ['OK', 'NG', 'hot'].map(value => setKey(value));
+    const slots = lineKeys('/a.wav', '/b.wav', '/c.wav', '/d.wav', ...conditions);
+    const colours = conditions.map(key => recordingColor(slots, key, undefined));
+    assert.deepEqual(colours, [ownColor(7), ownColor(6), ownColor(5)], 'Rule: docs/display-rules/R05.md (条件の色は 8 色の後ろから). Fix: recordingColor in src/webview/runtime/common/entrySlots.ts');
+    assert.ok(!colours.includes(ownColor(0)));
 });
 
 test('after a sample set opened as a folder, only its own recordings come back in the slots, whichever way its paths are written', () => {

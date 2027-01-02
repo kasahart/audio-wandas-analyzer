@@ -39,8 +39,8 @@ export function roleSlot(slots: readonly (LineKey | null)[], filePath: string): 
  */
 export function recordingColor(slots: readonly (LineKey | null)[], filePath: string, trackColor: string | undefined): string {
     const role = roleSlot(slots, filePath);
-    // (A condition is no track: one without a number has the own colour of its place among those.)
-    if (role === undefined && isCondition(filePath)) return ownColor(Math.max(0, slots.indexOf(lineKey(filePath)) - SLOT_COUNT));
+    // (A condition is no track: one without a number has the own colour of its place among those, from the last: the tracks take them from the first.)
+    if (role === undefined && isCondition(filePath)) return ownColor(-1 - Math.max(0, slots.indexOf(lineKey(filePath)) - SLOT_COUNT));
     return (role !== undefined ? ROLE_COLORS[role] : undefined) ?? trackColor ?? ownColor(0);
 }
 

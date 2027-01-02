@@ -4,6 +4,7 @@
  * it off (docs/design-spec.md D11). Which are free, and which recording has one, is seen without opening anything.
  */
 import type { UiStrings } from '../../../shared/i18n/strings';
+import { inkOn } from '../../../shared/gui/roleColors';
 import { hasNumber, roleName } from '../../../shared/gui/roleNames';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { hintAttr } from './hintFooter';
@@ -35,7 +36,7 @@ export function roleCellsHtml(spec: RoleCellsSpec, strings: RoleCellStrings): st
     const cell = (at: number): string => {
         const on = at === own, role = roleCellName(at, strings);
         const hint = !on ? strings.roleCellGive.replace('{role}', role) : at === 0 ? strings.roleCellBase : strings.roleCellHas.replace('{role}', role);
-        const colour = at === OTHER_CELL && spec.colour ? ` style="--cell:${escapeHtml(spec.colour)}"` : '';
+        const colour = at === OTHER_CELL && spec.colour ? ` style="--cell:${escapeHtml(spec.colour)};--cell-ink:${inkOn(spec.colour)}"` : '';
         return `<button type="button" class="role-cell slot-${at === OTHER_CELL ? 'more' : at}${on ? ' is-on' : ''}" ${ACTIONS[spec.of]} data-slot="${at}" data-key="${escapeHtml(key)}"${tab ? '' : ' tabindex="-1"'}${colour}`
             + ` aria-pressed="${on}" aria-label="${escapeHtml(`${role}: ${name}`)}"${hintAttr(hint)}>${at === OTHER_CELL ? escapeHtml(strings.roleCellOther) : at}</button>`;
     };
@@ -51,7 +52,7 @@ export function roleCellStyles(): string {
         .role-cells > .role-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
         :is(.entry-row:is(:hover, .is-focused), .entry-tile:is(:hover, .is-picked), .track-header) .role-cells > .role-cell { border-color: var(--line); color: var(--text); }
         /* The number it has: its role's colour, and bold, so it is read without the colour too. */
-        .role-cells > .role-cell.is-on { border-color: transparent; background: var(--cell, var(--muted)); color: #000; font-weight: 700; }
+        .role-cells > .role-cell.is-on { border-color: transparent; background: var(--cell, var(--muted)); color: var(--cell-ink, #000); font-weight: 700; }
         .role-cells > .role-cell.slot-more[style]:not(.is-on) { box-shadow: inset 0 -3px 0 var(--cell); }
         .role-cell.slot-0 { --cell: var(--entry-base); } .role-cell.slot-1 { --cell: var(--entry-compare); } .role-cell.slot-3 { --cell: var(--entry-slot-3); }
         .role-cells > .role-cell.slot-2 { --cell: var(--entry-slot-2); } .role-cells > .role-cell.slot-2.is-on { color: var(--entry-slot-2-ink, #000); }`;

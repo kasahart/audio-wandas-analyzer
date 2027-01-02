@@ -26,6 +26,27 @@ export const levelColorsAreLight = (): boolean => light;
 export const levelInk = (): LevelInk => (light ? LIGHT_LEVEL_INK : DARK_LEVEL_INK);
 export const axisInk = (): string => (light ? LIGHT_AXIS_INK : DARK_AXIS_INK);
 
+/** The ground that words are read worst on: the dark theme's lightest and the light one's darkest (baseStyles.ts). */
+const LIGHT_WORST_GROUND = '#ebebeb', DARK_WORST_GROUND = '#252526';
+const channels = (colour: string): number[] => [1, 3, 5].map(at => parseInt(colour.slice(at, at + 2), 16));
+const luminance = (colour: string): number => channels(colour).reduce((sum, value, at) => {
+    const part = value / 255;
+    return sum + [0.2126, 0.7152, 0.0722][at] * (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4);
+}, 0);
+/**
+ * A line's colour (#rrggbb) as words are written in it, a plot's readout: of the same hue, mixed with white on a dark
+ * theme and with black on a light one until it is read at 4.5:1 (R5); a line needs 3:1 only. Another form is as it is.
+ */
+export function wordsIn(colour: string): string {
+    if (!/^#[0-9a-f]{6}$/iu.test(colour)) return colour;
+    const ground = luminance(light ? LIGHT_WORST_GROUND : DARK_WORST_GROUND) + 0.05, towards = light ? 0 : 255;
+    for (let part = 0; part < 20; part += 1) {
+        const words = `#${channels(colour).map(value => Math.round(value + (towards - value) * part / 20).toString(16).padStart(2, '0')).join('')}`, own = luminance(words) + 0.05;
+        if ((light ? ground / own : own / ground) >= 4.5) return words;
+    }
+    return light ? '#000000' : '#ffffff';
+}
+
 /** Switches the level pictures' palette for the theme; every picture on screen that listens is painted again. */
 export function useLightLevelColors(next: boolean): void {
     if (next === light) return;

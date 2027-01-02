@@ -362,7 +362,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         if (event) {
             // Each event thin, in its recording's colour; one left out faint, and still there to be clicked back.
             const own = paint.style(path, isBaseLine(line.id.split('#')[0]) ? 'base' : line.id.startsWith(OVERLAY_LINE.compare(1)) ? 'compare1' : line.id.startsWith('compare') ? 'compare' : 'other');
-            return { colour: faded(own.colour, event.out ? 0.25 : 0.85), width: Math.min(own.width, 1.2) };
+            return { colour: faded(own.colour, event.out ? 0.25 : 0.85), width: Math.min(own.width, 1.2), ink: own.colour };
         }
         if (isMember(line.id)) {
             // (Fainter than the group's own line, read or not: the two are of one colour.)

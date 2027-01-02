@@ -185,7 +185,7 @@ test('the trend view counts before it reads, reads on Update, and draws the leve
         expect(lane.range!.x).toEqual([Date.UTC(2026, 2, 1, 0) / 1000, Date.UTC(2026, 2, 6, 0) / 1000]);
     }
     // Each channel in its own colour, the same in both lanes, as the legend names it (R5).
-    const legend = await page.locator('[data-trend-legend] [data-channel]').evaluateAll(items => items.map(item => [item.textContent, getComputedStyle(item).color]));
+    const legend = await page.locator('[data-trend-legend] [data-channel]').evaluateAll(items => items.map(item => [item.textContent, getComputedStyle(item.querySelector('.entry-trend-legend-mark')!).borderTopColor]));
     expect(legend.map(([text]) => text)).toEqual(['ch1', 'ch2']);
     expect(legend[0][1]).not.toBe(legend[1][1]);
     // Under them, each channel's 1/3-octave band levels over the same stretch of time (#940).
