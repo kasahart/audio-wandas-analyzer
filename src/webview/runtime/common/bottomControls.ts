@@ -43,8 +43,8 @@ export interface BottomControlsState {
     /** Why Repeat and Play through cannot be chosen in this arrangement (said when one is pressed), or null. */
     loopRefused: string | null;
     touchPlays: boolean;
-    /** The recording in each role 0–3 (its name, whether it is the one playing), or null for a role nobody has. */
-    roles: ReadonlyArray<{ name: string; playing: boolean } | null>;
+    /** The recording in each role 0–3 (its name, whether it is the one playing), or null for a role nobody has. `median`: the base is a median, which has a name and no sound: the one the user chose, or the one taken for want of a base. */
+    roles: ReadonlyArray<{ name: string; playing: boolean; median?: 'chosen' | 'taken' } | null>;
     /** In Tiles: whether the next tile plays after one has ended; null in the other arrangements. */
     chain: boolean | null;
     /** The app's one region (seconds of the tracks' shared time) and the band every ▶ plays through (Hz); null: none. */
@@ -84,7 +84,7 @@ export type BottomControlsAction =
 
 type BottomStrings = Pick<UiStrings, 'bottomControlsLabel' | 'playBarPlay' | 'playBarStop' | 'hintPlayBar' | 'playModesLabel' | 'playModeRepeat' | 'playModeThrough' | 'playModeFollow'
     | 'hintPlayModeRepeat' | 'hintPlayModeThrough' | 'btnFollowCursorTitle' | 'btnTouchPlays' | 'hintTouchPlays' | 'roleBarLabel' | 'roleBarCompare' | 'entryBase' | 'dsSlotCompare'
-    | 'hintRoleBarFilled' | 'hintRoleBarEmpty' | 'playBarDetails' | 'hintPlayBarDetails' | 'playBarDetailsLimits' | 'playBarStopBack' | 'hintPlayBarStopBack' | 'tilesChain'
+    | 'hintRoleBarFilled' | 'roleBarMedian' | 'hintRoleBarMedianTaken' | 'hintRoleBarEmpty' | 'playBarDetails' | 'hintPlayBarDetails' | 'playBarDetailsLimits' | 'playBarStopBack' | 'hintPlayBarStopBack' | 'tilesChain'
     | 'typedRegion' | 'typedBand' | 'typedFrom' | 'typedTo' | 'typedLow' | 'typedHigh' | 'typedSet' | 'typedRegionClear' | 'typedBandClear' | 'typedInvalid' | 'hintTypedRegion' | 'hintTypedBand' | 'hintTypedRegionClear' | 'hintTypedBandClear' | 'soundAsRecorded' | 'regionThrough' | 'bandThrough' | 'hintRegionThrough' | 'hintBandThrough' | 'bandHeardLabel' | 'bandHeardOnly' | 'bandHeardWithout' | 'hintBandHeardOnly' | 'hintBandHeardWithout'
     | 'playbackDisplayTitle' | 'chipRegion' | 'chipEvent' | 'chipBand' | 'chipRegionWhole' | 'chipBandWhole' | 'chipBandMaking' | 'hintChipRegion' | 'hintChipBand' | 'hintPlayBarAt'>;
 
@@ -327,9 +327,9 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         }
         pressed(modeButton('follow'), state.follow);
         pressed(touch, state.touchPlays);
-        const names = state.roles.flatMap(role => (role ? [role.name] : []));
+        const names = state.roles.flatMap(role => (role && !role.median ? [role.name] : []));
         const shown = shownNames(names);
-        const filled = String(names.length), rolesBox = part('[data-bc="roles"]');
+        const filled = String(state.roles.filter(Boolean).length), rolesBox = part('[data-bc="roles"]');
         if (rolesBox.style.getPropertyValue('--bc-filled') !== filled) rolesBox.style.setProperty('--bc-filled', filled);
         // The compare roles nobody has are one button: a press gives the lowest of them (the row's own menu gives any).
         const free = ROLE_SLOTS.find(slot => slot > 0 && !state.roles[slot]);
@@ -340,14 +340,14 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
             if (!said) return;
             button.classList.toggle('is-empty', !role);
             const own = roleName(slot, strings);
-            if (role) {
+            if (role && !role.median) {
                 write(said, barNameHtml(role.name, shown));
                 pressed(button, role.playing);
             } else {
-                write(said, `<span class="bc-name-gap">${escapeHtml(slot === 0 ? strings.entryBase : strings.roleBarCompare)}</span>`);
+                write(said, `<span class="bc-name-gap">${escapeHtml(role?.name ?? (slot === 0 ? strings.entryBase : strings.roleBarCompare))}</span>`);
                 button.removeAttribute('aria-pressed');
             }
-            const hint = fill(role ? strings.hintRoleBarFilled : strings.hintRoleBarEmpty, { slot: String(slot), role: own, name: role?.name ?? '' });
+            const hint = fill(role?.median === 'chosen' ? strings.roleBarMedian : role?.median ? strings.hintRoleBarMedianTaken : role ? strings.hintRoleBarFilled : strings.hintRoleBarEmpty, { slot: String(slot), role: own, name: role?.name ?? '' });
             if (button.dataset.hint !== hint) setHint(button, hint);
             const label = role ? `${slot} ${own}: ${role.name}` : `${slot} ${own}`;
             if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);

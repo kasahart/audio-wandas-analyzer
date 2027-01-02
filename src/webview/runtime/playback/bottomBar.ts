@@ -33,7 +33,7 @@ export interface BottomBarDeps {
     tracks: { readonly displayOrder: readonly TrackId[]; require(id: TrackId): BarTrack; activeIds(): readonly TrackId[]; globalSpan(): { startSec: number; spanSec: number } };
     recordOf(filePath: string): BarTrack | undefined;
     entry: {
-        isListed(): boolean; under: { shown(): boolean }; roleNames(): readonly (string | null | undefined)[]; baseCondition(): string | null; fileTitle(filePath: string): string; playTarget(): string | null; playPicked(): boolean;
+        isListed(): boolean; under: { shown(): boolean }; roleNames(): readonly (string | null | undefined)[]; baseCondition(): string | null; /** The median that is the base, and whether the user chose it. */ baseMedian(): { name: string; chosen: boolean } | null; fileTitle(filePath: string): string; playTarget(): string | null; playPicked(): boolean;
         pickedLine(): string | null; pickHidden(): boolean; setTrackRole(filePath: string, slot: number): void;
     };
     /** The comparison, once it is made; the tiles, where the page has them. */
@@ -68,7 +68,7 @@ export function createBottomBar(deps: BottomBarDeps) {
         const tilePlaying = tiles?.playing() ?? null;
         const playing = tilePlaying ?? deps.playingPath();
         const lines = [comparison.slots()[0] ?? entry.baseCondition(), ...comparison.slots().slice(1)];
-        const names = entry.roleNames();
+        const names = entry.roleNames(), median = entry.baseMedian();
         const placed = comparison.region();
         const event = deps.eventHeard();
         return {
@@ -79,7 +79,7 @@ export function createBottomBar(deps: BottomBarDeps) {
             follow: playback.follow,
             loopRefused: stop === 'tiles' ? strings.playModeTiles : stop === 'compare' ? strings.playModeCompare : null,
             touchPlays: layout.touchPlays,
-            roles: lines.map((line, slot) => (line ? { name: names[slot] ?? '', playing: playing !== null && playing === fileOfKey(line) } : null)),
+            roles: lines.map((line, slot) => (line ? { name: names[slot] ?? '', playing: playing !== null && playing === fileOfKey(line) } : slot === 0 && median !== null ? { name: median.name, playing: false, median: median.chosen ? 'chosen' as const : 'taken' as const } : null)),
             chain: (stop === 'tiles' || (stop === 'distribution' && entry.under.shown())) && tiles ? tiles.chains() : null,
             region: placed && { from: placed.start, to: placed.end },
             band: heard && { from: heard.low, to: heard.high },
@@ -179,12 +179,15 @@ export function createBottomBar(deps: BottomBarDeps) {
      * A role's chip. A filled one goes to its recording, and where a press on a recording plays ("touch plays" on) it
      * plays it: in Tracks and Compare after going to it, among the tiles in place of going. While another recording
      * sounds, it goes on in its place from the same time, for one moment of both to be compared by ear; the one that
-     * sounds stops. An empty one gives the role to the recording chosen.
+     * sounds stops. An empty one gives the role to the recording chosen. A median the user chose as the base is no empty
+     * role: it stays the base, and what is compared with it stays (#1555).
      */
     function roleAtHand(slot: number) {
         const line = comparison.slots()[slot] ?? (slot === 0 ? entry.baseCondition() : null);
         // (A condition is gone to in the list, where its recordings are heard one at a time.)
         if (line && isCondition(line)) { deps.choose(line, line); return; }
+        const median = line || slot !== 0 ? null : entry.baseMedian();
+        if (median?.chosen) { deps.say(strings.roleBarMedian.replace('{name}', () => median.name)); return; }
         if (!line) {
             // (Picked in the folder and hidden by a filter since, no row says it is chosen: it is given no role.)
             const chosen = entry.pickedLine() ?? (entry.pickHidden() ? null : deps.chosen() ?? (playback.trackId !== null ? trackStore.require(playback.trackId).result.filePath : null));

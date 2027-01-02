@@ -11,6 +11,9 @@ import { comparedKeys } from '../common/entrySlots';
 import type { EntryBase } from './entryBase';
 import { baseOptionsHtml } from './entryTableHtml';
 
+/** A median that is the base: its name, and whether the user chose it. */
+export interface BaseMedian { name: string; chosen: boolean }
+
 export interface EntryBaseFieldDeps {
     select: HTMLSelectElement;
     strings: UiStrings;
@@ -40,28 +43,42 @@ export interface EntryBaseFieldDeps {
 export function createEntryBaseField(deps: EntryBaseFieldDeps) {
     const { select, strings, comparison } = deps;
     let written = '';
+    /** The groups a base can be: the one chosen stays offered (and shown) when filters or exclusions leave none of its rows. */
+    function groups(): { names: string[]; label: (name: string) => string } {
+        const group = deps.group(), chosen = comparison.baseGroup();
+        const pool = new Set(group !== 'none' ? deps.pool().map(row => groupOf(row, group)) : []);
+        if (chosen !== null && setOf(chosen) === null) pool.add(chosen);
+        const names = [...pool].sort(compareGroupNames), labels = groupLabels(names);
+        return { names, label: name => labels.get(name) || strings.dsFilterBlank };
+    }
+    const medianOf = (group: string): string => strings.dsBaseGroupMedian.replace('{group}', () => group);
+    /** (With no group to take a median of, it is of every recording. A condition compared has no group of its own beside it.) */
+    const autoName = (): string | null => (deps.group() === 'none' ? medianOf(strings.dsDistAll) : isCondition(comparedKeys(comparison.slots())[0] ?? '') ? null : strings.dsBaseAuto);
     /** `text` as the base was before the grouping changed. */
     function regrouped(text: string): void {
         // With slot 0 empty the base is slot 1's group median: a new grouping changes it, which is said (the question says itself).
         const [base, first] = comparison.slots();
-        if (!base && first && !deps.base.asked() && deps.base.text() !== text) deps.announce(strings.dsBaseReset);
+        if (!base && first && !deps.base.asked() && deps.base.text() !== text) deps.announce(deps.group() === 'none' ? strings.dsBaseSet.replace('{group}', strings.dsDistAll) : strings.dsBaseReset);
     }
     return {
         regrouped,
+        /**
+         * The median that is the base, as the field calls it, and whether the user chose it or it is there for want of
+         * another. Null with a recording, a condition or a set as the base, or with none chosen and nothing compared.
+         */
+        median: (): BaseMedian | null => {
+            const [base, ...compared] = comparison.slots(), chosen = comparison.baseGroup(), own = comparison.baseOwn() || chosen !== null;
+            if (base || deps.base.asked() || (!own && !compared.some(Boolean))) return null;
+            const name = chosen === null ? autoName() : setOf(chosen) !== null || deps.listsConditions() ? null : medianOf(`${deps.groupLabel(deps.group())} ${groups().label(chosen)}`);
+            return name === null ? null : { name, chosen: own };
+        },
         paint(): void {
-            const group = deps.group(), grouped = group !== 'none', conditions = deps.listsConditions();
-            // The chosen group stays offered (and shown) when filters or exclusions leave none of its rows.
-            const pool = new Set(grouped ? deps.pool().map(row => groupOf(row, group)) : []);
+            const conditions = deps.listsConditions(), { names, label: named } = groups(), grouping = deps.groupLabel(deps.group());
             const chosen = comparison.baseGroup(), [base] = comparison.slots(), asked = deps.base.asked();
-            if (chosen !== null && setOf(chosen) === null) pool.add(chosen);
-            const names = [...pool].sort(compareGroupNames), labels = groupLabels(names), grouping = deps.groupLabel(group);
-            const named = (name: string): string => labels.get(name) || strings.dsFilterBlank;
-            // (With no group to take a median of, it is of every recording. A condition compared has no group of its own beside it.)
-            const auto = !grouped ? strings.dsBaseGroupMedian.replace('{group}', strings.dsDistAll) : isCondition(comparedKeys(comparison.slots())[0] ?? '') ? null : strings.dsBaseAuto;
             // (A condition is offered by its name: its line is a mean or a median by what it is compared with, as the figure says.)
-            const options = names.map(name => ({ name, label: conditions ? named(name) : strings.dsBaseGroupMedian.replace('{group}', `${grouping} ${named(name)}`) }));
+            const options = names.map(name => ({ name, label: conditions ? named(name) : medianOf(`${grouping} ${named(name)}`) }));
             const sets = deps.sets().map(key => ({ name: key, label: setOf(key) ?? '' }));
-            const html = baseOptionsHtml([...sets, ...options], chosen, base ? deps.rowName(base) : null, auto, asked, { keys: deps.listed().flatMap(row => (row.key === base ? [] : [row.key])), toTick: deps.toTick(), name: key => deps.rowName(key) }, strings);
+            const html = baseOptionsHtml([...sets, ...options], chosen, base ? deps.rowName(base) : null, autoName(), asked, { keys: deps.listed().flatMap(row => (row.key === base ? [] : [row.key])), toTick: deps.toTick(), name: key => deps.rowName(key) }, strings);
             if (written !== html) { select.innerHTML = html; written = html; }
             select.value = base ? 'row' : asked ? 'ask' : chosen === null ? 'auto' : `group:${chosen}`;
         },
@@ -81,7 +98,7 @@ export function createEntryBaseField(deps: EntryBaseFieldDeps) {
                 comparison.setBaseGroup(name, true);
                 deps.changed();
             }
-            deps.announce(name === null ? strings.dsBaseSetAuto : set !== null || deps.listsConditions() ? strings.dsBaseSetRow.replace('{name}', () => (set ?? name) || strings.dsFilterBlank)
+            deps.announce(name === null ? (deps.group() === 'none' ? strings.dsBaseSet.replace('{group}', strings.dsDistAll) : strings.dsBaseSetAuto) : set !== null || deps.listsConditions() ? strings.dsBaseSetRow.replace('{name}', () => (set ?? name) || strings.dsFilterBlank)
                 : strings.dsBaseSet.replace('{group}', () => `${deps.groupLabel(deps.group())} ${name || strings.dsFilterBlank}`));
         },
     };
