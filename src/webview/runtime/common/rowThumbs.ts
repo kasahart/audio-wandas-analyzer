@@ -21,7 +21,7 @@ export const THUMB = { width: 64, height: 20 } as const;
 /** The room the picture's column takes, the picture and the space after it (CSS px). */
 export const THUMB_COLUMN_PX = THUMB.width + 8;
 /** The least width the file's name keeps beside the pictures (CSS px): in a table narrower than that the pictures are not shown. */
-export const THUMB_NAME_LEAST_PX = 180;
+export const THUMB_NAME_LEAST_PX = 240;
 /** How long the table rests (no scroll, no new rows) before the rows in view are asked for their pictures. */
 export const THUMB_REST_MS = 250;
 

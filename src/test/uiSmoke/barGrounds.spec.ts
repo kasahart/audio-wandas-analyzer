@@ -72,13 +72,12 @@ test('a role\'s number in the table is read on its colour in the light theme too
     const ink = await page.evaluate(() => {
         document.body.className = document.body.className.replace(/vscode-\w+/u, '');
         document.body.classList.add('vscode-light');
-        const badge = document.createElement('span');
-        badge.className = 'entry-badge entry-slot-2';
-        document.body.append(badge);
-        const style = getComputedStyle(badge);
+        const cell = document.querySelector('.role-cell.slot-2')!;
+        cell.classList.add('is-on');
+        const style = getComputedStyle(cell);
         return [style.backgroundColor, style.color];
     });
-    expect(ink, 'Fix: entryTableStyles.ts, --entry-slot-2-ink (roleColors.ts inkOnRole)').toEqual(['rgb(76, 29, 149)', 'rgb(255, 255, 255)']);
+    expect(ink, 'Fix: common/roleCells.ts roleCellStyles(), --entry-slot-2-ink (roleColors.ts inkOnRole)').toEqual(['rgb(76, 29, 149)', 'rgb(255, 255, 255)']);
 });
 
 test('a button that warns or records keeps its colour with the pointer over it', async ({ page }) => {

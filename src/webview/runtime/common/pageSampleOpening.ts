@@ -17,7 +17,7 @@ export interface SampleOpeningPage {
     strings: UiStrings;
     compareView: { shown(): boolean; showTracks(): void };
     trackActions: { select(filePaths: readonly string[], replace: boolean): void };
-    entryScreen: { tracksChanged(): void; loaded(): boolean; slotsOnlyIn(folder: string): void; setSort(column: 'value', descending: boolean): void; openPictures: SampleOpeningDeps['openPictures']; compareOn: SampleOpeningDeps['compare']; compareGroups: SampleOpeningDeps['compareGroups']; rowInfo(line: string): { label: string } };
+    entryScreen: { pickedLine(): string | null; tracksChanged(): void; loaded(): boolean; slotsOnlyIn(folder: string): void; setSort(column: 'value', descending: boolean): void; openPictures: SampleOpeningDeps['openPictures']; compareOn: SampleOpeningDeps['compare']; compareGroups: SampleOpeningDeps['compareGroups']; rowInfo(line: string): { label: string } };
     comparison: Pick<ComparisonState, 'slots' | 'compared' | 'quietly'>;
     arrangements: { now(): string; goTo(stop: 'tiles'): void };
     /** The recording that sounds, a track's or a tile's, and the band it sounds through. */
@@ -47,14 +47,12 @@ export interface PageSampleOpening extends SampleOpening {
 
 /** A sample set just opened shows what it was made to show (sampleOpening.ts), with the controls' own setters. */
 export function createPageSampleOpening({ document, strings, compareView, trackActions, entryScreen, selection, store, tracks, layout, pair, moveCursor, spectrum, view, note, comparison, arrangements, sounds, band }: SampleOpeningPage): PageSampleOpening {
-    const lineAt = (slot: number): TourLine | null => {
-        const line = comparison.slots()[slot];
-        return line ? { filePath: isCondition(line) ? null : fileOfKey(line), key: line, name: entryScreen.rowInfo(line).label, slot } : null;
-    };
+    const lineOf = (line: string | null, slot: number): TourLine | null => (line ? { filePath: isCondition(line) ? null : fileOfKey(line), key: line, name: entryScreen.rowInfo(line).label, slot } : null);
+    const lineAt = (slot: number): TourLine | null => lineOf(comparison.slots()[slot] ?? null, slot);
     const tour = createSampleTour({
         document, strings, note, requestAnimationFrame: run => { requestAnimationFrame(run); },
         page: () => ({
-            arrangement: arrangements.now(), rolePlays: layout.touchPlays && ['tiles', 'compare', 'tracks'].includes(arrangements.now()), compared: lineAt(comparison.compared()), base: lineAt(0),
+            arrangement: arrangements.now(), rolePlays: layout.touchPlays && ['tiles', 'compare', 'tracks'].includes(arrangements.now()), picked: lineOf(entryScreen.pickedLine(), -1), compared: lineAt(comparison.compared()), base: lineAt(0),
             sounding: sounds.soundingFile(), band: band.heard() !== null,
         }),
     });

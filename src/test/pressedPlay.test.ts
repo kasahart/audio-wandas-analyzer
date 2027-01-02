@@ -13,7 +13,7 @@ function mount(withTiles = true) {
         sounds: { player: { waitingTrackId: null, playingTrackId: () => (page.sounds ? 'one' : null), toggle: say('toggle'), toggleFromStart: say('start'), listenFromStart: say('listen'), stop: say('stop') }, playingFile: () => page.sounds, globalNorm: (_index: number, seconds: number) => seconds / 10, playInstead: (id: string, at: number) => { calls.push(`instead ${id} ${at}`); } },
         tracks: { ofFile: (path: string) => (path === '/a.wav' ? { id: 'one', runtime: { hidden: page.hidden } } : undefined), indexOf: () => 0, offsets: () => new Map([['/a.wav', 2]]) },
         region: { event: () => page.heard, show: () => { calls.push('region'); }, hear: (event: Heard, at: { start: number; end: number }) => { calls.push(`hear ${at.start}-${at.end}`); } },
-        band: { heard: () => page.band, setRead: (band: { low: number }) => { calls.push(`band ${band.low}`); } },
+        band: { heard: () => page.band, setRead: (band: { low: number }, of: readonly string[]) => { calls.push(`band ${band.low}${of.length ? ` of ${of.join()}` : ''}`); } },
         tableOpen: () => page.tableOpen, redraw: () => undefined,
         tiles: () => (withTiles ? { shown: page.tiles, playing: () => page.tile, play: say('tile'), stopSound: () => { calls.push('tile stops'); }, playPicture: say('picture') } : undefined),
     } as unknown as PressedPlayDeps);
@@ -51,8 +51,8 @@ test('a line heard in place of another goes on from its time, out of an event of
 
 test('a line through a band sets it, unless it plays through that band already', () => {
     const { play, page, calls } = mount();
-    play.lineThrough('/a.wav', { low: 100, high: 200 }, true);
-    assert.deepEqual(calls.splice(0), ['band 100', 'listen one']);
+    play.lineThrough('/a.wav', { low: 100, high: 200 }, true, ['/a.wav#ch1', '/b.wav']);
+    assert.deepEqual(calls.splice(0), ['band 100 of /a.wav,/b.wav', 'listen one']);
     page.sounds = '/a.wav';
     page.band = { low: 100, high: 200 };
     play.lineThrough('/a.wav', { low: 100, high: 200 });

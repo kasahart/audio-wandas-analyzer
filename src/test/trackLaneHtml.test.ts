@@ -44,7 +44,7 @@ const rowStrings = {
     trackOffsetResetHint: 'Reset', ariaOffsetValue: 'Offset', ariaOffsetUp: 'Up', ariaOffsetDown: 'Down',
     ariaResizeTrackHeight: 'Track height',
     hintRemoveTrack: 'Remove this track', hintOffsetUp: '+10 ms', hintOffsetDown: '-10 ms', hintTrackHeightResizer: 'Drag height',
-    trackMoreHint: 'Time offset', offsetStepUp: '+10 ms', offsetStepDown: '−10 ms', offsetEdit: 'Type…', offsetReset: 'Reset to 0', trackUp: 'Row up', trackDown: 'Row down',
+    trackMore: 'Time', trackMoreHint: 'Time offset', offsetStepUp: '+10 ms', offsetStepDown: '−10 ms', offsetEdit: 'Type…', offsetReset: 'Reset to 0', trackUp: 'Row up', trackDown: 'Row down',
     trackNoAudio: 'No audio', reanalyzeChanged: 'Analyse again', reanalyzeChangedHint: 'Changed on disk',
     peakLabel: 'Pk', calibrationBadgeUncalibratedHint: 'Full scale', calibrationBadgeRawHint: 'Raw', calibrationBadgePartialHint: 'Partial', calibrationBadgePartial: 'Partly calibrated', entryCalibrated: 'Calibrated', entryUncalibrated: 'Uncalibrated', calibrationFactorLabel: 'k', calibrationBadgeSourceChangedHint: '{n} changed',
 } satisfies TrackRowStrings;
@@ -57,7 +57,7 @@ const baseRow: TrackRowSpec = {
     channelCount: 2,
     sampleRateHz: 48000,
     channels: [],
-    roleChipHtml: '<i>chip</i>',
+    roleCellsHtml: '<i>chip</i>',
     playable: true,
     lanesHtml: '<i>lanes</i>',
 };
@@ -72,7 +72,7 @@ test('track row renders header, controls and the given lanes', () => {
     assert.ok(html.indexOf('class="calibration-badge') > html.indexOf('class="track-meta"'));
     assert.ok(html.includes('id="offset-val-2"'));
     // The offset menu is named in words, not a bare …, so the header says what it moves (#1047).
-    assert.match(html, /<summary class="track-btn"[^>]*>Time offset ▾<\/summary>/u);
+    assert.match(html, /<summary class="track-btn"[^>]*>Time ▾<\/summary>/u);
     assert.ok(html.includes('<div class="track-channel-lanes"><i>lanes</i></div>'));
     assert.ok(html.includes('aria-label="Track height"'));
     assert.ok(html.includes('data-action="toggle-playback"') && html.includes('data-action="stop-playback"'));

@@ -46,6 +46,7 @@ test('a CSV value counts recordings once; slot 1 keeps its line when another val
     // The CSV header gives no unit: the axis says it is not known (R4).
     expect((await figureLanes(page))[0].axisNames.x).toBe(STR.dsDistCsvAxis.replace('{col}', 'temp_c').replace('{unit}', STR.axisUnitUnknown));
     await page.locator('[data-entry-rows] tr.entry-row:not(.is-condition) .entry-nm').first().click();
+    await page.keyboard.press('1');
     await expect.poll(() => figureMarks(page), { timeout: 15_000 }).toEqual(['compare1']);
     // The slot's line is in the slot's colour, as its badge and the comparison's legend (R5): not a colour of the Figure's own.
     const markColours = (await figureLanes(page)).flatMap(lane => (lane.bins?.marks ?? []).map(mark => mark.colour));
@@ -87,6 +88,7 @@ test('beside the tracks the distribution\'s head is one line right under the row
     await page.locator('[data-action="entry-group"]').selectOption('csv:line');
     await openConditions(page);
     await page.locator('[data-entry-rows] tr.entry-row:not(.is-condition) .entry-nm').first().click();
+    await page.keyboard.press('1');
     await expect.poll(() => figureMarks(page), { timeout: 15_000 }).toEqual(['compare1']);
     // Beside the tracks it is there for one who asked for it (off and on: a choice, no longer the wide table's own).
     await page.locator('[data-action="entry-dist-beside"]').uncheck();

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
-import { backendRequired, openEntry, type ScannedFile } from './entryHelpers';
+import { backendRequired, openEntry, roleCell, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 import { openStaticPage, tinyWav } from './staticPage';
 import { ADD_MENU, KEPT_MENU, pressInMenu, setCondition, showView } from './viewSwitch';
@@ -184,7 +184,7 @@ test('conditions come back with the grouping and the filter that make them, and 
     const rows = page.locator('[data-entry-rows] tr.entry-row'), condition = (name: string) => page.locator('[data-entry-rows] tr.is-condition', { hasText: name });
     await setCondition(page, 'entry-group', 'prefix');
     await setCondition(page, 'entry-base', 'group:a');
-    await condition('b').locator('.entry-nm').click();
+    await roleCell(condition('b'), 1).click();
     await openMenu(page);
     await expect(page.locator('#kept-new-name')).toHaveValue('b と a');
     await menu(page).locator('[data-action="kept-keep"]').click();

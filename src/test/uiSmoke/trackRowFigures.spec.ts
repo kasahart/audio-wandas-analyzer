@@ -740,6 +740,8 @@ test('a click on a row plays from there, also inside the frame, which stays and 
     // "Touch plays" switched off with one press: a click puts the cursor silently; inside the frame the frame stays, outside it goes.
     const toggle = page.locator('#bottom-controls [data-action="touch-plays"]');
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    // (In a bar without room for it, it is under Details.)
+    if (!await toggle.isVisible()) await page.locator('#bottom-controls [data-bc-more] > summary').click();
     await toggle.click();
     await expect(toggle, `${rule} (one press turns it off)`).toHaveAttribute('aria-pressed', 'false');
     const silent = await plays();

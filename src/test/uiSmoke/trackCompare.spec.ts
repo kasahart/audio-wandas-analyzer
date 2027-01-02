@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, settled, test, type Page } from './canvasAudit';
 import { getStrings } from '../../shared/i18n/strings';
-import { entry100Metadata, entry100Results, openConditions, openEntry, pickCsv, type ScannedFile } from './entryHelpers';
+import { entry100Metadata, entry100Results, openConditions, openEntry, roleCell, pickCsv, type ScannedFile } from './entryHelpers';
 import { setCondition, showView } from './viewSwitch';
 import { pressStepTool } from './stepTools';
 
@@ -134,7 +134,7 @@ test('a fourth recording compared, without a number, is drawn once: a line of it
     const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8'));
     await openEntry(page, scanned!, { language: 'en', recipe });
     const drawn = await page.locator('[data-entry-rows] tr.entry-row').evaluateAll(rows => rows.map(row => row.getAttribute('data-file-path')!)), paths = [...new Set(drawn)].slice(0, 4);
-    for (const file of paths) await page.locator(`[data-entry-rows] tr.entry-row[data-file-path="${file}"] [data-action="entry-row-track"]`).first().click();
+    for (const [at, file] of paths.entries()) await roleCell(page.locator(`[data-entry-rows] tr.entry-row[data-file-path="${file}"]`).first(), at + 1).click();
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('Enter');
     await showTracks(page, paths);
@@ -298,18 +298,18 @@ test('Enter on the entry table compares the slotted files in the track view: ove
     // Esc: back to the entry table, maximized, slots kept.
     await page.keyboard.press('Escape');
     await expect(page.locator('#entry-screen')).toHaveClass(/is-max/);
-    await expect(page.locator('.entry-badge.entry-slot-1')).toHaveCount(1);
-    await expect(page.locator('.entry-badge.entry-slot-2')).toHaveCount(1);
+    await expect(page.locator('[data-entry-rows] .role-cell.is-on.slot-1')).toHaveCount(1);
+    await expect(page.locator('[data-entry-rows] .role-cell.is-on.slot-2')).toHaveCount(1);
     // The field over the list makes a recording the base; its first choice makes it the group median again.
     const otherKey = (await page.locator('[data-entry-rows] tr.entry-row').nth(2).getAttribute('data-key'))!;
     const other = page.locator(`[data-entry-rows] tr.entry-row[data-key="${otherKey}"]`);
     const otherName = otherKey.replace(/#ch\d+$/, '').split('/').pop()!;
     const slotZero = async (): Promise<void> => {
         await other.scrollIntoViewIfNeeded();
-        await page.locator('[data-action="entry-base"]').selectOption(await other.locator('.entry-badge.entry-slot-0').count() ? 'auto' : `row:${otherKey}`);
+        await page.locator('[data-action="entry-base"]').selectOption(await other.locator('.role-cell.is-on.slot-0').count() ? 'auto' : `row:${otherKey}`);
     };
     await slotZero();
-    await expect(other.locator('.entry-badge.entry-slot-0')).toHaveCount(1);
+    await expect(other.locator('.role-cell.is-on.slot-0')).toHaveCount(1);
     // The comparison's legend names that file as the base.
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('Enter');
@@ -317,7 +317,7 @@ test('Enter on the entry table compares the slotted files in the track view: ove
     await page.keyboard.press('Escape');
     await expect(page.locator('#entry-screen')).toHaveClass(/is-max/);
     await slotZero();
-    await expect(other.locator('.entry-badge.entry-slot-0')).toHaveCount(0);
+    await expect(other.locator('.role-cell.is-on.slot-0')).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(page.locator('[data-stage-legend] .compare-legend-item').first()).toContainText(new RegExp(STR.entryBaseMedian.replace('{count}', '\\d+')));
 });
@@ -425,9 +425,9 @@ test('narrowed to ch 2, the base is the group\'s ch-2 recordings within the filt
     await page.locator('th[data-column="ch"] [data-action="entry-fhead"]').click();
     await page.locator('[data-entry-fvalue="1"]').uncheck();
     await page.locator('[data-action="entry-fok"]').click();
-    // The first ch-2 row: pressed it is compared, and a memo on it.
+    // The first ch-2 row: compared, and a memo on it.
     const first = page.locator('[data-entry-rows] tr.entry-row:not(.is-condition)').first();
-    await first.locator('.entry-nm').click();
+    await roleCell(first, 1).click();
     const key = (await first.getAttribute('data-key'))!;
     expect(key).toMatch(/#ch2$/);
     const filePath = key.replace(/#ch2$/, '');
@@ -435,7 +435,7 @@ test('narrowed to ch 2, the base is the group\'s ch-2 recordings within the filt
     await page.keyboard.press('m');
     await page.locator('[data-entry-memo-text]').fill('rattle at 3 kHz');
     await page.keyboard.press('Escape');
-    await expect(first.locator('.entry-badge.entry-slot-1')).toHaveCount(1);
+    await expect(first.locator('.role-cell.is-on.slot-1')).toHaveCount(1);
     // (Listed by condition the base is asked for: the median of the compared recording's own.)
     await setCondition(page, 'entry-base', 'auto');
     await page.locator('[data-entry-table]').focus();
@@ -515,20 +515,39 @@ test('a row\'s slot menu puts its file\'s ch1 in Base and ch2 in Compare 1 in on
     const first = page.locator('[data-entry-rows] tr.entry-row').first();
     const filePath = (await first.getAttribute('data-file-path'))!;
     // Pressed, the row is compared: its role's badge opens the menu.
-    await first.locator('.entry-nm').click();
+    await roleCell(first, 1).click();
     await first.locator('[data-action="entry-row-slotmenu"]').click();
     await page.locator('[data-action="entry-row-slot-pair"]').click();
     const row = (ch: number) => page.locator(`[data-entry-rows] tr.entry-row[data-key="${filePath}#ch${ch}"]`);
-    await expect(row(1).locator('.entry-badge.entry-slot-0')).toHaveCount(1);
-    await expect(row(2).locator('.entry-badge.entry-slot-1')).toHaveCount(1);
+    await expect(row(1).locator('.role-cell.is-on.slot-0')).toHaveCount(1);
+    await expect(row(2).locator('.role-cell.is-on.slot-1')).toHaveCount(1);
     await expect(page.locator('[data-entry-slotmenu]')).toHaveCount(0);
     // Pressed again (ch1 already the base, ch2 already Compare 1) the pair stays: it sets the slots, never toggles them.
     await first.hover();
     await first.locator('[data-action="entry-row-slotmenu"]').click();
     await page.locator('[data-action="entry-row-slot-pair"]').click();
-    await expect(row(1).locator('.entry-badge.entry-slot-0')).toHaveCount(1);
-    await expect(row(2).locator('.entry-badge.entry-slot-1')).toHaveCount(1);
+    await expect(row(1).locator('.role-cell.is-on.slot-0')).toHaveCount(1);
+    await expect(row(2).locator('.role-cell.is-on.slot-1')).toHaveCount(1);
     expect(STR.dsSlotPair).toBeTruthy();
+});
+
+test('a cell of a track\'s header takes off the number pressed alone: of two channels of one file in Base and Compare 1, the base stays (#1558)', async ({ page }) => {
+    test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
+    await openEntry(page, scanned!);
+    await page.locator('[data-entry-table]').focus();
+    const first = (await page.locator('[data-entry-rows] tr.is-focused').getAttribute('data-key'))!, filePath = first.replace(/#ch1$/, '');
+    for (const key of ['0', 'ArrowDown', '1']) await page.keyboard.press(key);
+    await showView(page, 'tracks');
+    await page.evaluate(path => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: [{
+        filePath: path, fileName: path.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2, channelCount: 2, sampleCount: 32000,
+        channels: [0, 1].map(index => ({ label: `ch${index + 1}`, peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } })),
+    }] } })), filePath);
+    const cell = page.locator('.track-header .track-roles [data-slot="1"]');
+    await expect(cell).toHaveAttribute('aria-pressed', 'true');
+    await cell.click();
+    const rule = 'Rule: a cell takes off its own number and no other (docs/design-spec.md D11). Fix: src/webview/runtime/entry/roleChip.ts setCell, src/webview/runtime/entry/entryRuntime.ts setTrackRole';
+    await expect(page.locator('.track-header .track-roles [data-slot="0"]'), rule).toHaveAttribute('aria-pressed', 'true');
+    await expect(cell, rule).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('two channels of one file in Base and Compare 1 are two lines, each scanned as its own channel (#1027)', async ({ page }) => {
@@ -607,8 +626,8 @@ test('two channels of one file in Base and Compare 1 are two lines, each scanned
     await chip.locator('summary').click();
     await chip.locator('[data-action="track-role-set"][data-slot=""]').click();
     const row = (ch: number) => page.locator(`[data-entry-rows] tr.entry-row[data-key="${filePath}#ch${ch}"]`);
-    await expect(row(2).locator('.entry-badge')).toHaveCount(0);
-    await expect(row(1).locator('.entry-badge.entry-slot-0')).toHaveCount(1);
+    await expect(row(2).locator('.role-cell.is-on')).toHaveCount(0);
+    await expect(row(1).locator('.role-cell.is-on.slot-0')).toHaveCount(1);
 });
 
 test('the comparison\'s step bar grows the chain with ＋, offers only what takes the Frame there, and the plot answers the lanes\' gestures', async ({ page }) => {
@@ -1265,8 +1284,8 @@ test('slots of two conditions, grouped: every row of the report names the one ba
     const other = drawn.findIndex(filePath => rpm(filePath) !== rpm(drawn[0]));
     expect(other).toBeGreaterThan(0);
     const row = (filePath: string) => page.locator(`[data-entry-rows] tr.entry-row[data-file-path="${filePath}"]`).first();
-    await row(drawn[0]).locator('.entry-nm').click();
-    await row(drawn[other]).locator('[data-action="entry-row-track"]').click();
+    await roleCell(row(drawn[0]), 1).click();
+    await roleCell(row(drawn[other]), 2).click();
     await setCondition(page, 'entry-base', 'auto');
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('Enter');
@@ -1313,7 +1332,7 @@ test('the first opening shows the chain\'s end; on the input a base group draws 
     await openConditions(page);
     const first = page.locator('[data-entry-rows] tr.entry-row:not(.is-condition)').first();
     const filePath = (await first.getAttribute('data-file-path'))!;
-    await first.locator('.entry-nm').click();
+    await roleCell(first, 1).click();
     await setCondition(page, 'entry-base', 'auto');
     await page.locator('[data-entry-table]').focus();
     await page.keyboard.press('Enter');

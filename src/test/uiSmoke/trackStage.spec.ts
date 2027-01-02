@@ -76,8 +76,9 @@ test('the track view\'s steps mode draws every track as the chosen step\'s Frame
     await expect(page.locator('#stacked-wrap')).toBeHidden();
     await expect(page.locator('[data-stage-legend] .compare-legend-item')).toHaveCount(2);
     // The track takes its role's colour: slot 1, yellow.
-    await expect(page.locator('.track-header .role-chip-face').first()).toHaveAttribute('style', /background:\s*#d4b20f/);
-    await expect(page.locator('.track-header .role-chip-face').first()).toHaveText(/^1( ch\d)?$/);
+    const on = page.locator('.track-header .role-cell.is-on').first();
+    await expect(on).toHaveText('1');
+    await expect(on).toHaveCSS('background-color', 'rgb(212, 178, 15)');
     // What the comparison hides is not drawn: a resize draws its plot again, not the ruler or the spectra under it.
     await page.evaluate(() => {
         const w = window as unknown as { __hiddenPaints: string[] };

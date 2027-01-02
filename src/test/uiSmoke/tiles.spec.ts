@@ -59,6 +59,9 @@ const ready = (): boolean => {
 };
 
 interface Seen { waiting: boolean; failure: string | null; lanes: Array<{ yLog: boolean; range: { x: [number, number]; y: [number, number] }; image?: { colour: [number, number]; colourName: string } }> }
+/** The tiles' recordings as they lie, line after line from the left (the page's elements are in the order they came on screen). */
+const keysAsTheyLie = (page: Page): Promise<string[]> => page.locator('.entry-tile').evaluateAll(tiles => (tiles as HTMLElement[])
+    .sort((a, b) => a.offsetTop - b.offsetTop || a.offsetLeft - b.offsetLeft).map(tile => tile.dataset.key ?? ''));
 const tilesSeen = (page: Page): Promise<Array<{ key: string; seen: Seen | null; note: string }>> => page.locator('.entry-tile').evaluateAll(tiles => tiles.map(tile => {
     const canvas = tile.querySelector<HTMLCanvasElement & { __figureInspect?: () => unknown }>('canvas[data-figure]');
     return { key: (tile as HTMLElement).dataset.key ?? '', seen: (canvas?.__figureInspect?.() ?? null) as Seen | null, note: tile.querySelector('[data-tile-note]:not([hidden])')?.textContent ?? '' };
@@ -125,7 +128,7 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         await expect(page.locator('.entry-tile.is-picked')).toHaveCount(1);
 
         // The keys are the picked tile's, also after a press on its picture: → the next tile, ↓ the tile under it.
-        const keysOf = async (): Promise<string[]> => page.locator('.entry-tile').evaluateAll(tiles => tiles.map(tile => (tile as HTMLElement).dataset.key ?? ''));
+        const keysOf = (): Promise<string[]> => keysAsTheyLie(page);
         const pickedNow = (): Promise<string | null> => page.locator('.entry-tile.is-picked').getAttribute('data-key');
         const order = await keysOf();
         const columns = await page.locator('.entry-tile').evaluateAll(tiles => new Set(tiles.map(tile => (tile as HTMLElement).style.left)).size);
@@ -140,8 +143,9 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
 
         // The picked tile has the table's row tools under it, × first; 0 puts it in the base slot, and its caption says so
         // without the picture being drawn anew.
-        await expect(third.locator('[data-tile-tools] button')).toHaveCount(5);
-        // (Every tile has ＋ or × and ▶, one with a role its badge; the memo and taking it out are the picked one's.)
+        await expect(third.locator('[data-tile-tools] button:not(.role-cell)')).toHaveCount(5);
+        await expect(third.locator('[data-tile-tools] .role-cell')).toHaveCount(5);
+        // (Every tile has its cells, ＋ or × and ▶; the memo and taking it out are the picked one's.)
         for (const action of ['entry-row-track', 'entry-row-play']) await expect(page.locator(`.entry-tile:not(.is-picked) [data-tile-tools] [data-action="${action}"]`).first()).toBeVisible();
         await expect(page.locator('.entry-tile:not(.is-picked) [data-tile-tools] button:visible:is([data-action="entry-row-memo"], [data-action="entry-row-exclude"])')).toHaveCount(0);
         // Tab goes from the tiles' list to the picked tile's tools: no picture is a stop on the way, and a press on a
@@ -157,7 +161,7 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         await third.click({ position: { x: 90, y: 50 } });
         await third.locator('canvas[data-figure]').evaluate(canvas => { (canvas as HTMLCanvasElement & { kept?: boolean }).kept = true; });
         await page.keyboard.press('0');
-        await expect(third.locator('.entry-badge.entry-slot-0')).toHaveText('0');
+        await expect(third.locator('.role-cell.is-on.slot-0')).toHaveText('0');
         expect(await third.locator('canvas[data-figure]').evaluate(canvas => (canvas as HTMLCanvasElement & { kept?: boolean }).kept), 'Rule: a tile whose words change keeps its picture. Fix: tilePanel.ts place()').toBe(true);
         // ✎ opens the memo at the tile; what is written marks the tile.
         await third.locator('[data-action="entry-row-memo"]').click();
@@ -167,7 +171,7 @@ test('Tiles shows the rows on screen as spectrograms on one colour range; a pick
         await page.locator('[data-action="entry-memo-close"]').click();
         await expect(third.locator('.entry-tile-memo')).toHaveAttribute('title', 'rattle');
         await page.keyboard.press('0');
-        await expect(third.locator('[data-tile-caption] .entry-badge')).toHaveCount(0);
+        await expect(third.locator('.role-cell.is-on.slot-0'), 'Rule: the base stays when its own 0 is pressed again (docs/design-spec.md D11). Fix: entryCompared.ts put()').toHaveCount(1);
 
         // Down past the screen: the tiles scroll after the picked tile, which stays on screen.
         await third.click({ position: { x: 90, y: 50 } });
@@ -322,7 +326,7 @@ test('while pictures come one by one, and as the tiles are scrolled, all tiles a
 test('Tiles by group lie in rows of their own under the group\'s name; S and L change the tiles\' size; ↓ goes to the tile under', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
-    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.setViewportSize({ width: 1280, height: 1120 });
     // Recordings of three lines (5, 2 and 4 of them), listed in another order than by line: a CSV names each one's line.
     const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-groups-'));
     const lines = ['line_a', 'line_b', 'line_c', 'line_a', 'line_a', 'line_c', 'line_b', 'line_a', 'line_c', 'line_c', 'line_a'];
@@ -441,7 +445,7 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await expect(chain).toBeVisible();
         await expect(chain.locator('input')).toBeChecked();
         await page.keyboard.press('Escape');
-        const order = await page.locator('.entry-tile').evaluateAll(found => found.map(tile => (tile as HTMLElement).dataset.key ?? ''));
+        const order = await keysAsTheyLie(page);
         await page.locator('.entry-tile').first().locator('[data-tile-caption]').click();
         expect(await pickedNow()).toBe(order[0]);
 
@@ -539,7 +543,7 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await page.locator('#arrange-switch [data-stop="tracks"]').click();
         await expect(page.locator('#arrange-switch')).toHaveAttribute('data-stop', 'tracks');
         expect(await source()).not.toBe('');
-        await page.locator(`#entry-dock tr.entry-row[data-key="${order[2]}"] .entry-name`).click();
+        await page.locator(`#entry-dock tr.entry-row[data-key="${order[2]}"] .entry-nm`).click();
         expect(await source()).not.toBe('');
         await page.keyboard.press('Delete');
         await expect(page.locator(`#entry-dock tr.entry-row[data-key="${order[2]}"]`)).toHaveCount(0);
@@ -1402,7 +1406,7 @@ test('a double click on a tile\'s picture shows it larger with the base beside i
         await tileOf(0).locator('[data-tile-caption]').click();
         await tileOf(0).locator('canvas[data-figure]').hover();
         await page.keyboard.press('0');
-        await expect(tileOf(0).locator('.entry-badge.entry-slot-0'), 'Rule: 0 is the base role, with the pointer on a plot too (see docs/display-rules.md R13). Fix: src/webview/shell/zoomKeys.ts').toHaveText('0');
+        await expect(tileOf(0).locator('.role-cell.is-on.slot-0'), 'Rule: 0 is the base role, with the pointer on a plot too (see docs/display-rules.md R13). Fix: src/webview/shell/zoomKeys.ts').toHaveText('0');
 
         // A double click on the second tile's picture (right of its frequency axis): it is picked, and seen larger
         // with the base beside it, both over the tiles' frequency and colour ranges.

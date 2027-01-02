@@ -31,13 +31,13 @@ module.exports = async function auditCalibration({ browser, origin, root }) {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    /** Opens the folder, and both recordings as tracks (after a reload the folder's stored session brings them back). */
+    /** Opens the folder, and compares both recordings, so that they are tracks (after a reload the folder's stored session brings them back). */
     const open = async press => {
         const S = await page.evaluate(() => window.__APP_STRINGS__);
         await page.locator('input[webkitdirectory]').setInputFiles(folder);
         for (const name of ['a.wav', 'b.wav']) {
             const row = page.locator('[data-entry-rows] tr.entry-row').filter({ hasText: name });
-            if (press) await row.locator('.entry-nm').click({ modifiers: ['Control'] });
+            if (press) await row.locator('.role-cell.slot-more').click();
             await track(name).waitFor({ timeout: 120000 });
         }
         return S;

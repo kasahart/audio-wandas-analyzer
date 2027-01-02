@@ -88,12 +88,13 @@ export function tilesStyles(): string {
         .entry-tile-memo { color: var(--muted); cursor: help; }
         .entry-tile-playing { color: var(--text); font-weight: 600; flex: none; }
         .entry-tile-playing::before { content: '▶ '; }
-        .entry-tile-caption .entry-badge { align-self: center; }
-        /* ＋ or ×, role and ▶ under every tile's name; what is used less on the picked one, as far as there is room. */
+        /* ＋ or ×, the number's cells and ▶ under every tile's name; what is used less on the picked one, as far as there is room. */
+        .entry-tile.is-compact .entry-tile-tools { column-gap: 0; }
+        .entry-tile.is-compact .role-cells > .role-cell { min-width: 20px; padding: 0 1px; }
         .entry-tile-tools { display: flex; flex-wrap: wrap; gap: 0 2px; height: 28px; overflow: hidden; align-items: center; white-space: nowrap; }
         .entry-tile-tools > .entry-lead { margin-left: 0; }
         .entry-screen .entry-tile-tools > .entry-rbtn-mark { margin-left: -7px; font-size: 16px; }
-        .entry-tile:not(.is-picked) .entry-tile-tools > :is([data-action="entry-row-memo"].is-hover, [data-action="entry-row-exclude"]) { display: none; }
+        .entry-tile:not(.is-picked) .entry-tile-tools > :is([data-action="entry-row-slotmenu"], [data-action="entry-row-memo"].is-hover, [data-action="entry-row-exclude"]) { display: none; }
         .entry-tiles:focus { outline: none; }
         .entry-tiles:focus-visible .entry-tile.is-picked .entry-tile-figure { outline: 2px solid var(--text); outline-offset: 1px; }
         .entry-tile.is-playing .entry-tile-figure { outline: 3px solid var(--accent); outline-offset: 0; }

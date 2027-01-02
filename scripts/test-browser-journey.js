@@ -166,13 +166,13 @@ module.exports = async function auditJourney({ browser, origin, root }) {
                 await row('b-compare.wav').waitFor();
             });
 
-        await step('put the recordings in slots', 'chose the base in the field over the list and pressed the row to compare',
+        await step('put the recordings in slots', 'pressed cell 1 of the recording to compare and chose the base in the field over the list',
             'press() and makeBase() in src/webview/runtime/entry/entryCompared.ts', async () => {
-                await row('b-compare.wav').locator('.entry-nm').click();
-                await row('b-compare.wav').locator('.entry-badge.entry-slot-1').waitFor();
+                await row('b-compare.wav').locator('.role-cell.slot-1').click();
+                await row('b-compare.wav').locator('.role-cell.slot-1.is-on').waitFor();
                 const key = await row('a-base.wav').getAttribute('data-key');
                 await page.locator('[data-action="entry-base"]').selectOption(`row:${key}`);
-                await row('a-base.wav').locator('.entry-badge.entry-slot-0').waitFor();
+                await row('a-base.wav').locator('.role-cell.slot-0.is-on').waitFor();
             });
 
         let input;

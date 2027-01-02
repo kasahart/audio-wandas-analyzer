@@ -133,7 +133,7 @@ test('Esc puts a cutoff being moved back, then closes the settings and stays in 
     await page.mouse.down();
     await page.mouse.move(from.x + 120, from.y);
     await page.mouse.up();
-    await expect(chip(page)).not.toContainText('20 Hz');
+    await expect(chip(page)).not.toContainText(/(^|\s)20 Hz/u);
     // A cutoff typed with more digits than a handle gives goes back to every one of them, from the keys too.
     await field(page).fill('1234.5');
     await page.locator(HANDLE).focus();

@@ -134,7 +134,7 @@ export interface UiStrings {
     sampleStartLook: string; sampleInspectLook: string; sampleDesignsLook: string; sampleRunUpLook: string; sampleShakerLook: string; sampleMonitorLook: string;
     /** The way through a set that opens on its pictures (runtime/common/sampleTour.ts): the step and its name, what to do next, the word on the control to press, and the button to the finished comparison. */
     sampleTourStep: string; sampleTourFind: string; sampleTourListen: string; sampleTourCompare: string; sampleTourBand: string; sampleTourExport: string;
-    sampleTourPick: string; sampleTourPlain: string; sampleTourHear: string; sampleTourHearBase: string; sampleTourHearRow: string; sampleTourHearBaseRow: string; sampleTourOverlay: string; sampleTourHearBand: string; sampleTourHearOther: string; sampleTourSave: string; sampleTourEnd: string;
+    sampleTourPick: string; sampleTourPlain: string; sampleTourHear: string; sampleTourHearBase: string; sampleTourHearRow: string; sampleTourHearBaseRow: string; sampleTourOverlay: string; sampleTourNumber: string; sampleTourHearBand: string; sampleTourHearOther: string; sampleTourSave: string; sampleTourEnd: string;
     sampleTourNext: string; sampleTourAnswer: string;
     /** The one-line note's label, and its ✕ (it goes until another sample set or folder, or a reload). */
     sampleNoteLabel: string; sampleNoteClose: string;
@@ -546,7 +546,6 @@ export interface UiStrings {
     figureBefore: string;
     dsRowSlot: string;
     dsSlotCompare: string;
-    dsSlotOut: string;
     /** The slot menu of a row of a file of several channels: its ch1 to the base, its ch2 to Compare 1 (#1027). */
     dsSlotPair: string;
     dsRowMemo: string;
@@ -571,6 +570,23 @@ export interface UiStrings {
     dsFilterLow: string;
     dsFilterHigh: string;
     dsFilterAdd: string;
+    dsConditionMark: string;
+    roleCells: string;
+    roleCellGive: string;
+    roleCellHas: string;
+    roleCellBase: string;
+    roleCellOther: string;
+    roleCellOtherName: string;
+    entryAdded: string;
+    entryThere: string;
+    roleGiven: string;
+    roleTaken: string;
+    roleStays: string;
+    entryChosenOnly: string;
+    looseTake: string;
+    looseTakeHint: string;
+    looseTaken: string;
+    editTracks: string;
     dsTrackMark: string;
     dsTracksOnly: string;
     hintTracksOnly: string;
@@ -1455,6 +1471,7 @@ export interface UiStrings {
     hintSpectrumOctave3: string;
     hintRemoveTrack: string;
     hintOffsetUp: string;
+    trackMore: string;
     trackMoreHint: string;
     /** The track menu's two for the row's place, and what a press at either end says. */
     trackUp: string;
@@ -1683,6 +1700,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleTourHearBase: 'Now the base, to hear what differs: press 0 {base} at the bottom.',
         sampleTourHearRow: 'Press ▶ at {name} to listen to it.', sampleTourHearBaseRow: 'Now the base, to hear what differs: press ▶ at {base}.',
         sampleTourOverlay: 'Press “{button}” to overlay {name} on {base}.',
+        sampleTourNumber: 'Press 1 at {name} to compare it with {base}.',
         sampleTourHearBand: '“{read}” shows where the two differ most. Press it, then listen to that band alone: ▶ {role}, then ▶ {base}.',
         sampleTourHearOther: 'Now the same band of the other one: ▶ {role}.',
         sampleTourSave: 'Press “{button}” to save the figures, the values and the settings together.',
@@ -1845,7 +1863,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         roleNone: 'None',
         roleChoose: 'Role',
         stageChooseRoles: 'Choose recordings to compare: Role in the legend',
-        stageChooseInList: 'Press a recording in the list to compare it',
+        stageChooseInList: 'Nothing is compared yet. Press 1 at a recording in the list to compare it',
         btnAnalysisSettings: 'Analysis',
         btnSpectrogramSettingsTitle: 'Analysis settings: the frequency analysis of the spectrograms and the cursor spectrum',
         btnSpectrumSettingsTitle: 'Analysis settings: the frequency analysis of the spectrograms and the cursor spectrum',
@@ -2192,9 +2210,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         figureAnalysing: 'analysing {left} of {n} recordings',
         figureDrawing: 'drawing',
         figureBefore: 'Conditions before · {doing}',
-        dsRowSlot: 'Role: 0 base, 1–3 compare (keys 0–3); memo, exclude',
+        dsRowSlot: 'More: memo, exclude',
         dsSlotCompare: 'Compare {n}',
-        dsSlotOut: 'Take its role off',
         dsSlotPair: 'ch1 as Base, ch2 as Compare 1',
         dsRowMemo: 'Memo (M)',
         dsRowExclude: 'Take out of the table (restore it from “Excluded”)',
@@ -2218,14 +2235,31 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsFilterLow: 'From',
         dsFilterHigh: 'To',
         dsFilterAdd: '＋ Filter',
-        dsTrackMark: 'Compare this one too (＋ adds it, × takes it off)',
+        dsConditionMark: 'Compare this group too (＋ adds it, × takes it off)',
+        roleCells: 'Number of {name}',
+        roleCellGive: 'Make it {role}',
+        roleCellHas: '{role} now. Press to take it off (it stays in Tracks)',
+        roleCellBase: 'The base. Press 0 at another recording to change it',
+        roleCellOther: 'Other',
+        roleCellOtherName: 'Compared without a number',
+        entryAdded: '{name} is in Tracks now',
+        entryThere: '{name} is in Tracks already',
+        roleGiven: '{name}: {role}',
+        roleTaken: '{name} has no number now',
+        roleStays: '{name} stays the base. Press 0 at another recording to change it',
+        entryChosenOnly: '{name} is chosen. Press its 1 to compare it',
+        looseTake: 'Take off the {n} without a number',
+        looseTaken: '{n} recordings are off the tracks (↶ brings them back)',
+        looseTakeHint: 'Takes the recordings compared in no place off the tracks (↶ brings them back)',
+        editTracks: 'tracks',
+        dsTrackMark: 'Show in Tracks (＋ adds it, × takes it off)',
         dsTracksOnly: 'Compared only {n}',
         hintTracksOnly: 'Show only the recordings compared and their base',
-        dsTracksAll: 'Compare all {n} listed files',
+        dsTracksAll: 'Show all {n} listed files in Tracks',
         dsConditionsAll: 'Compare all {n} listed groups',
         dsConditionsNone: 'Stop comparing the {n} listed groups',
-        dsTracksNone: 'Take the {n} listed files off the comparison',
-        dsTracksRest: 'Compare the other {n} listed files too',
+        dsTracksNone: 'Take the {n} listed files off the tracks',
+        dsTracksRest: 'Show the other {n} listed files in Tracks too',
         dsTracksConfirm: '{n} files will be compared and analyzed.',
         dsTracksConfirmGo: 'Compare',
         dsFilterColumn: 'Column',
@@ -2519,7 +2553,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedInteger: 'Must be a whole number',
         stepNeedValue: 'Enter a value (the field is empty)',
         hintSpectrogram: 'Average spectrum (n_fft, window): the curves of the comparison; hold to show the spectrograms instead',
-        compareRefuseSlot: 'Nothing is compared yet: press a recording in the list.',
+        compareRefuseSlot: 'Nothing is compared yet: press 1 at a recording.',
         hintSpectrogramGroup: 'Hold to show spectrograms; with a group as the base there is no single file to show, so give a file the role Base (0)',
         screenHelpTitle: 'Help',
         helpOpen: '? Help',
@@ -2550,14 +2584,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowHarmonicsKey: 'Click a line of the cursor spectrum',
         helpRowHarmonics: 'draw harmonic lines (1× to 10×) from the peak beside the click, or from the click where there is none; click their first line to remove them (while ▼ Peaks is on)',
         helpRowStepMenuEnter: 'in ＋\'s filter: add the first operation listed',
-        helpEntryRows: 'move between rows and compare the one reached (in Tiles: a row of tiles up or down)',
+        helpEntryRows: 'move between rows (in Tiles: a row of tiles up or down)',
         helpEntryTiles: 'in Tiles, and in Distribution with the recordings in a row: the one before or after',
         helpEntryExclude: 'exclude the row and go to the next',
-        helpEntrySlot: 'give the row a role',
-        helpEntryBase: 'make the row the base; on the base row, back to the group median',
-        helpEntryOpen: 'open the rows with a role in Compare',
+        helpEntrySlot: 'give the row this number; again takes it off',
+        helpEntryBase: 'make the row the base',
+        helpEntryOpen: 'show the row\'s recording in Tracks (beside the tracks); elsewhere, open Compare',
         helpEntryPlay: 'play the row\'s recording',
-        helpEntryTrack: 'compare the row\'s recording too, or no longer (as its ＋ / ×)',
+        helpEntryTrack: 'show the row\'s recording in Tracks, or no longer (as its ＋ / ×)',
         helpEntryMemo: 'write a memo on the row',
         helpEntryEsc: 'close a setting, a filter, then the focused row; maximized, the table shrinks',
         helpCompareSlot: 'tap: compare that role; hold: compare it until released',
@@ -2988,6 +3022,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintSpectrumOctave3: '1/3 octave band levels at the cursor (wandas noct_spectrum)',
         hintRemoveTrack: 'Remove this track from the comparison',
         hintOffsetUp: 'Offset +10 ms',
+        trackMore: 'Time',
         trackMoreHint: 'Time offset',
         trackUp: 'One row up',
         trackDown: 'One row down',
@@ -3197,6 +3232,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         sampleTourHearBase: '次は基準の音です。下の「0 {base}」を押して、違いを聴いてください。',
         sampleTourHearRow: '{name} の ▶ を押して、聴いてください。', sampleTourHearBaseRow: '次は基準の音です。{base} の ▶ を押して、違いを聴いてください。',
         sampleTourOverlay: '「{button}」を押して、{name} を {base} に重ねてください。',
+        sampleTourNumber: '{name} の 1 を押して、{base} と比べる録音にしてください。',
         sampleTourHearBand: '「{read}」を押すと、差が最大の点を読みます。続けて、その帯だけを「▶ {role}」と「▶ {base}」で聴き比べてください。',
         sampleTourHearOther: '同じ帯を、もう片方の「▶ {role}」でも聴いてください。',
         sampleTourSave: '「{button}」を押すと、図、数値、設定をまとめて保存できます。',
@@ -3359,7 +3395,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         roleNone: 'なし',
         roleChoose: '役割',
         stageChooseRoles: '比べる録音を選ぶ：凡例の「役割」で',
-        stageChooseInList: '一覧で比べる録音を押す',
+        stageChooseInList: '比べる録音がまだありません。一覧で録音の 1 を押すと比べます',
         btnAnalysisSettings: '解析の設定',
         btnSpectrogramSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
         btnSpectrumSettingsTitle: '周波数解析の設定（スペクトログラムと下のスペクトルで共通）',
@@ -3706,9 +3742,8 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         figureAnalysing: '{n} 本中 {left} 本を解析中',
         figureDrawing: '図を描いています',
         figureBefore: '前の条件の図・{doing}',
-        dsRowSlot: '役割：0 基準・1–3 比較（キー 0–3）。メモと除外もここ',
+        dsRowSlot: 'ほかの操作：メモ、除外',
         dsSlotCompare: '比較 {n}',
-        dsSlotOut: '役割を外す',
         dsSlotPair: 'ch1 を基準、ch2 を比較1 に',
         dsRowMemo: 'メモ（M）',
         dsRowExclude: 'この録音を一覧と集計から除きます（「除外」から戻せます）',
@@ -3732,14 +3767,31 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         dsFilterLow: '下限',
         dsFilterHigh: '上限',
         dsFilterAdd: '＋ 絞り込み',
-        dsTrackMark: '比較に足す・比較から外す',
+        dsConditionMark: 'この条件を比較に足す・比較から外す',
+        roleCells: '{name} の番号',
+        roleCellGive: '{role} にする',
+        roleCellHas: 'いまは{role}です。押すと外します（トラックには残ります）',
+        roleCellBase: '基準です。ほかの録音の 0 を押すと替わります',
+        roleCellOther: '他',
+        roleCellOtherName: '番号なしの比較',
+        entryAdded: '{name} をトラックに出しました',
+        entryThere: '{name} はもうトラックにあります',
+        roleGiven: '{name} の番号：{role}',
+        roleTaken: '{name} の番号を外しました',
+        roleStays: '{name} は基準のままです。替えるには、ほかの録音の 0 を押してください',
+        entryChosenOnly: '{name} を選びました。比べるには 1 を押してください',
+        looseTake: '番号のない {n} 本を外す',
+        looseTaken: '{n} 本をトラックから外しました（↶ で戻せます）',
+        looseTakeHint: '比べていない録音をトラックから外します（↶ で戻せます）',
+        editTracks: 'トラック',
+        dsTrackMark: 'トラックに出す・トラックから外す',
         dsTracksOnly: '比較中のみ {n}',
         hintTracksOnly: '比較中の録音と基準の行だけを表示',
-        dsTracksAll: '一覧の {n} ファイルをすべて比較に足す',
+        dsTracksAll: '一覧の {n} ファイルをすべてトラックに出す',
         dsConditionsAll: '一覧の {n} 条件をすべて比較に足す',
         dsConditionsNone: '一覧の {n} 条件をすべて比較から外す',
-        dsTracksNone: '一覧の {n} ファイルをすべて比較から外す',
-        dsTracksRest: '一覧の残り {n} ファイルも比較に足す',
+        dsTracksNone: '一覧の {n} ファイルをすべてトラックから外す',
+        dsTracksRest: '一覧の残り {n} ファイルもトラックに出す',
         dsTracksConfirm: '{n} 本を比較に足して解析します。',
         dsTracksConfirmGo: '足す',
         dsFilterColumn: '列',
@@ -4033,7 +4085,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         stepNeedInteger: '整数にしてください',
         stepNeedValue: '値を入れてください（欄が空）',
         hintSpectrogram: '平均スペクトルの設定（FFT 長・窓）。長押しでスペクトログラム',
-        compareRefuseSlot: '比較相手がまだありません。一覧の録音を押してください',
+        compareRefuseSlot: '比較相手がまだありません。録音の 1 を押してください',
         hintSpectrogramGroup: '長押しでスペクトログラム。基準が群のときは 1 本のファイルが無いので、ファイルに基準の役割（0）を付ける',
         screenHelpTitle: 'ヘルプ',
         helpOpen: '? ヘルプ',
@@ -4064,14 +4116,14 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         helpRowHarmonicsKey: 'カーソル位置スペクトルの線をクリック',
         helpRowHarmonics: 'そばのピーク（なければクリックした所）から高調波の線（1×〜10×）を引く。1 本目の線をクリックすると消える（▼ ピークがオンのとき）',
         helpRowStepMenuEnter: '＋ の絞り込みで: 先頭の操作を足す',
-        helpEntryRows: '行を移動し、止まった録音を比べる（図一覧では上下の段へ）',
+        helpEntryRows: '行を移動する（図一覧では上下の段へ）',
         helpEntryTiles: 'タイルと、分布の下に並ぶ録音で、前後の録音へ',
         helpEntryExclude: '行を除外して次へ進む',
-        helpEntrySlot: '行に役割を付ける',
-        helpEntryBase: '行を基準にする。基準の行でもう一度押すと群の中央値へ',
-        helpEntryOpen: '役割のある行を「重ねる」で開く',
+        helpEntrySlot: '行にこの番号を付ける。もう一度で外す',
+        helpEntryBase: '行を基準にする',
+        helpEntryOpen: '行の録音をトラックに出す（トラックの横の一覧）。ほかでは「重ねる」を開く',
         helpEntryPlay: '行の録音を再生',
-        helpEntryTrack: '行の録音を比較に足す・比較から外す（行の ＋ と同じ）',
+        helpEntryTrack: '行の録音をトラックに出す・外す（行の ＋ / × と同じ）',
         helpEntryMemo: '行にメモを書く',
         helpEntryEsc: '設定 → 絞り込み → 行の選択の順に閉じる。最大化中は表を戻す',
         helpCompareSlot: '押して比較を切り替え、長押しの間だけ入れ替え',
@@ -4502,6 +4554,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintSpectrumOctave3: 'カーソル位置の 1/3 オクターブバンドレベル（wandas noct_spectrum）',
         hintRemoveTrack: 'このトラックを比較から外す',
         hintOffsetUp: 'オフセット +10 ms',
+        trackMore: '時間',
         trackMoreHint: '時間オフセット',
         trackUp: '1 つ上の行へ',
         trackDown: '1 つ下の行へ',

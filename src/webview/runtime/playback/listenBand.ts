@@ -7,13 +7,14 @@
  * What is heard is the band alone, or everything but it (`without`): kept while the band is moved, and gone with it.
  */
 import type { ComparisonState } from '../../state/comparison';
+import { subjectOf } from '../../../shared/dataset/conditions';
 import type { BandAudio, HeardBand, ListenBand } from './bandAudio';
 
 export interface ListenBandDeps {
     /** The clips made through the band: of no use once it changes. */
     audio: Pick<BandAudio, 'clear'>;
     /** What is compared: a band read on it is of no other. */
-    compared?: Pick<ComparisonState, 'pair' | 'onPair'>;
+    compared?: Pick<ComparisonState, 'pair' | 'onPair' | 'slots'>;
     /** Before the band changes: what sounds through the one before still does. */
     changing(next: ListenBand | null): void;
     /**
@@ -37,6 +38,8 @@ export function createListenBand(deps: ListenBandDeps) {
     let without = false;
     /** The recordings compared whose difference the band was read on; null: it is the user's own. */
     let readOn: string | null = null;
+    /** The files of those two: a base group of one recording is heard by it, and no slot names it. */
+    let readOf: readonly string[] = [];
 
     const same = (next: ListenBand | null): boolean => next?.low === band?.low && next?.high === band?.high;
     /** A band set is listened through, also the one placed already and switched off (`on`: an undo puts it back as it was). */
@@ -56,6 +59,7 @@ export function createListenBand(deps: ListenBandDeps) {
     const pair = (): string => deps.compared?.pair() ?? '';
     // Once the gesture's changes are all made: two recordings that change places, and ↶, pass by others on the way.
     deps.compared?.onPair(() => { if (readOn !== null) queueMicrotask(() => { if (readOn !== null && readOn !== pair()) set(null, true, false, null, true); }); });
+    const heard = (): HeardBand | null => (through && band ? { ...band, ...(without ? { without } : {}) } : null);
     /** The frequency an edge is kept to: 10 Hz over 1 kHz, 1 Hz under. */
     const round = (hz: number): number => (hz >= 1000 ? Math.round(hz / 10) * 10 : Math.round(hz));
 
@@ -63,7 +67,17 @@ export function createListenBand(deps: ListenBandDeps) {
         /** The band; null: the recordings as they are. */
         now: (): ListenBand | null => band,
         /** The band listened through; null: none is placed, or it is switched off. */
-        heard: (): HeardBand | null => (through && band ? { ...band, ...(without ? { without } : {}) } : null),
+        heard,
+        /**
+         * The band a recording that is about to sound is heard through. One that is not compared is none of those the
+         * page's band was read on: it sounds as it is, and the band goes.
+         */
+        heardOn(filePath: string): HeardBand | null {
+            const of = readOn, slots = deps.compared?.slots() ?? [];
+            if (of === null || readOf.includes(filePath) || slots.some(key => key && subjectOf(key) === filePath)) return heard();
+            queueMicrotask(() => { if (readOn === of) set(null, true, false, null, true); });
+            return null;
+        },
         off: (): boolean => !through,
         without: (): boolean => without,
         /** Listens through the band placed, or not; it stays placed. Who switches tells what plays (bottomBar.ts). */
@@ -83,8 +97,8 @@ export function createListenBand(deps: ListenBandDeps) {
         read: (): boolean => readOn !== null,
         /** `less`: everything but it is heard, or it alone; left out, as it was. `on`: whether it is listened through. `read`: it is of the recordings compared now. */
         set: (next: ListenBand | null, less?: boolean, on = true, read = false): void => set(next, on, less, read ? pair() : null),
-        /** The band of a difference just read on the recordings compared, listened to alone. (Where the user's own is the same one, it stays theirs.) */
-        setRead: (next: ListenBand): void => set(next, true, false, same(next) && readOn === null ? null : pair()),
+        /** The band of a difference just read on the recordings compared (`of`: their files), listened to alone. (Where the user's own is the same one, it stays theirs.) */
+        setRead(next: ListenBand, of: readonly string[] = []): void { readOf = of; set(next, true, false, same(next) && readOn === null ? null : pair()); },
         /** The band between two frequencies dragged over, in either order; the answer takes it back (a double click's first press). */
         pick(x: readonly [number, number]): () => void {
             const before = band, beforeOn = through, beforeWithout = without, beforeRead = readOn;

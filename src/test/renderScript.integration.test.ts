@@ -539,13 +539,13 @@ test('directory selection mode keeps the side panel while rendering selected tra
 
 test('directory selection mode keeps an existing track and its own colour when a new earlier tree item appears', () => {
     const { dom } = setupEnvWithState(DUMMY_SELECTION_WITH_B_RESULT_STATE);
-    // A track without a role: its chip has the track's own colour, as in Compare (R5), kept when a track comes in before it.
+    // A track without a role: its cell "other" has the track's own colour, as its line in Compare (R5), kept when a track comes in before it.
     const initialSwatch = dom.window.document.querySelector<HTMLElement>(
-        '.track-row[data-track-id="track-1"] .role-chip-face',
+        '.track-row[data-track-id="track-1"] .role-cell.slot-more',
     );
 
     assert.ok(initialSwatch);
-    const initialBColor = initialSwatch.style.getPropertyValue('--role-fallback');
+    const initialBColor = initialSwatch.style.getPropertyValue('--cell');
     assert.ok(OWN_COLORS.includes(initialBColor), initialBColor);
 
     dom.window.dispatchEvent(new dom.window.MessageEvent('message', {
@@ -586,10 +586,10 @@ test('directory selection mode keeps an existing track and its own colour when a
 
     const rows = Array.from(dom.window.document.querySelectorAll('.track-row'));
     const bRow = rows.find((row) => row.textContent?.includes('b.flac'));
-    const bSwatch = bRow?.querySelector('.role-chip-face') as HTMLElement | null;
+    const bSwatch = bRow?.querySelector('.role-cell.slot-more') as HTMLElement | null;
 
     assert.ok(bSwatch);
-    assert.equal(bSwatch.style.getPropertyValue('--role-fallback'), initialBColor);
+    assert.equal(bSwatch.style.getPropertyValue('--cell'), initialBColor);
     assert.equal(bRow?.getAttribute('data-track-id'), 'track-1');
     const aRow = rows.find((row) => row.textContent?.includes('a.wav'));
     assert.equal(aRow?.getAttribute('data-track-id'), 'track-2');
@@ -1407,10 +1407,7 @@ test('a role set on a track header gives its cursor spectrum line the role colou
     const swatch = (): string => env.dom.window.document.querySelector<HTMLElement>('#spectrum-axis-legend .spectrum-axis-legend-swatch')?.style.background ?? '';
     const before = swatch();
     assert.ok(before, 'the line has its track\'s colour');
-    // Its menu is filled as it opens.
-    env.dom.window.document.querySelector<HTMLElement>('.track-row .role-chip summary')!.click();
-    await nextAnimationFrame(env.dom);
-    env.dom.window.document.querySelector<HTMLElement>('.track-row .role-chip [data-action="track-role-set"][data-slot="1"]')!.click();
+    env.dom.window.document.querySelector<HTMLElement>('.track-row [data-action="track-role-cell"][data-slot="1"]')!.click();
     await nextAnimationFrame(env.dom);
     await settleTracksFigures(env);
     assert.notEqual(swatch(), before, 'the role\'s colour');

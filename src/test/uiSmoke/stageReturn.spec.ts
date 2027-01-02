@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
 import { OWN_COLORS, ROLE_COLORS } from '../../shared/gui/roleColors';
 import { getStrings } from '../../shared/i18n/strings';
-import { entry100Results, openEntry, type ScannedFile } from './entryHelpers';
+import { entry100Results, openEntry, roleCell, type ScannedFile } from './entryHelpers';
 import { showView, viewSwitch } from './viewSwitch';
 
 let scanned: ScannedFile[] | undefined;
@@ -40,9 +40,9 @@ async function comparedTrack(page: Page, role = true): Promise<string> {
         }
     });
     if (!role) return paths[0];
-    const chip = page.locator(`.track-header details.role-chip[data-file-path="${paths[0]}"]`);
-    await chip.locator('summary').click();
-    await chip.locator('[data-action="track-role-set"][data-slot="1"]').click();
+    await roleCell(page.locator(`.track-row[data-file-path="${paths[0]}"]`), 1).click();
+    // (A gesture of its own: what a test action changes next is another step to undo.)
+    await page.keyboard.press('Shift');
     return paths[0];
 }
 
@@ -197,9 +197,8 @@ test('the selection is the comparison\'s region on the tracks\' timeline, as far
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await comparedTrack(page);
     // The second track compared instead, moved 1 s along the timeline (0–3 s in all).
-    const second = page.locator('.track-header details.role-chip').nth(1);
-    await second.locator('summary').click();
-    await second.locator('[data-action="track-role-set"][data-slot="1"]').click();
+    await roleCell(page.locator('.track-row').nth(1), 1).click();
+    await page.keyboard.press('Shift');
     await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: {
         type: 'comparison-panel-test-action', actions: [
             { action: 'set-track-offset', trackIndex: 1, payload: { offsetSeconds: 1 } },
@@ -217,9 +216,8 @@ test('a selection the compared recording does not reach is read in the next reco
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await comparedTrack(page);
     // The second track compared instead, moved 3 s along the timeline (0–5 s in all): the selection ends before it starts.
-    const second = page.locator('.track-header details.role-chip').nth(1);
-    await second.locator('summary').click();
-    await second.locator('[data-action="track-role-set"][data-slot="1"]').click();
+    await roleCell(page.locator('.track-row').nth(1), 1).click();
+    await page.keyboard.press('Shift');
     await page.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: {
         type: 'comparison-panel-test-action', actions: [
             { action: 'set-track-offset', trackIndex: 1, payload: { offsetSeconds: 3 } },
@@ -234,10 +232,6 @@ test('a selection the compared recording does not reach is read in the next reco
 test('in Compare, colour is the role\'s: a recording without one has its own colour, its name in the legend', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const compared = await comparedTrack(page);
-    // The role of the other taken off by its track's menu, the track stays.
-    const otherChip = page.locator(`.track-header details.role-chip:not([data-file-path="${compared}"])`);
-    await otherChip.locator('summary').click();
-    await otherChip.locator('[data-action="track-role-set"][data-slot=""]').click();
     await showView(page, 'compare');
     await answer(page);
     const legend = page.locator('[data-stage-legend]');
@@ -255,7 +249,7 @@ test('in Compare, colour is the role\'s: a recording without one has its own col
 test('two channels of one file keep their slots through Compare and back to the table (#1139)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     await openEntry(page, scanned!, { recipe: JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) });
-    const screen = page.locator('#entry-screen'), slot = (index: number) => page.locator(`[data-entry-rows] tr.entry-row:has(.entry-badge.entry-slot-${index})`);
+    const screen = page.locator('#entry-screen'), slot = (index: number) => page.locator(`[data-entry-rows] tr.entry-row:has(.role-cell.is-on.slot-${index})`);
     await page.locator('[data-entry-table]').focus();
     const first = (await page.locator('[data-entry-rows] tr.is-focused').getAttribute('data-key'))!;
     expect(first).toMatch(/#ch1$/);

@@ -6,6 +6,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 
 **Changed**
 
+- **Pressing a recording in the list beside the tracks adds it to them, and a recording gets a number only where you give it one** (#1558). A press used to replace the compared recording, and the tracks with it. Now every recording in the list, among the tiles and on the tracks has the cells **0 1 2 3 Other**: press one to give the recording that number, press it again to take it off; keys `0`–`3` do the same. In the table, the tiles and the distribution a press only chooses the recording, and so do `↑` and `↓`. **Take off the N without a number** over the tracks clears the rest, and `↶` (Ctrl+Z) takes back each of these. Double-clicking a row no longer opens Compare, and a row's note and **Exclude** are in its **⋯** menu.
 - **Compare no longer writes where the two differ most by itself** (#1530). The point of the largest difference is not always the difference that matters: it can stand where both recordings are almost silent. The first line now says what is compared with what, and so does the first page of an export. **Read the largest Δ** beside it reads that point when you ask: it is marked in the figure, both levels are given with the difference, and **▶** then plays its band of either recording.
 
 **New**

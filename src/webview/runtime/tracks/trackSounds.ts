@@ -26,7 +26,7 @@ export interface TrackSoundsDeps extends PlayerPage {
     resultAt(index: number): ComparisonTrackState | undefined;
     /** Through the band picked on the cursor spectrum: the stretch made by wandas in the backend (bandAudio.ts). */
     bandAudio: Pick<BandAudio, 'clip'>;
-    band(): Pick<ListenBandState, 'heard' | 'sounding'>;
+    band(): Pick<ListenBandState, 'heard' | 'heardOn' | 'sounding'>;
     /** The page's region (s) every recording is heard in; none while it is switched off, or an event is heard. */
     region(): { start: number; end: number } | null;
     /** A tile's sound, which is no track's: one sounds at a time. */
@@ -96,8 +96,8 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
         showTime(seconds) { trackTime = seconds; showTime(); },
         syncLoopBadge: () => deps.syncBar(),
         bandClip(index, startNorm, endNorm) {
-            const result = deps.resultAt(index), band = deps.band().heard();
-            return band && result ? deps.bandAudio.clip({ filePath: result.filePath, sourceVersion: result.sourceVersion, startNorm, endNorm, band }) : null;
+            const result = deps.resultAt(index), band = result && deps.band().heardOn(result.filePath);
+            return band ? deps.bandAudio.clip({ filePath: result.filePath, sourceVersion: result.sourceVersion, startNorm, endNorm, band }) : null;
         },
         outsideRegion(index) {
             const result = deps.resultAt(index), region = deps.region();

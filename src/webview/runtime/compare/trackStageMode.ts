@@ -138,8 +138,8 @@ export interface TrackStageDeps {
     cost?(paths: readonly string[]): { seconds: number; ms: number };
     /** A file's name as the table has it (with its channel), its value on show and its memo, for the legend. */
     rowInfo?(path: string): { label: string; value: string; memo: string };
-    /** A file's role chip for the legend (roleChip.ts): its role set from the comparison. */
-    roleChip?(path: string): string;
+    /** A file's role chip for the legend (roleChip.ts): its role set from the comparison; and whether a folder's recordings are listed beside. */
+    roleChip?(path: string): string; listed?(): boolean;
     /** Gives a recording a compare slot (a role chip's press): the one the slot held keeps its track. */
     setRole?(path: string, slot: number): void;
     /** Lists the compared files and their base on the entry table (its "Compared" filter). */
@@ -171,7 +171,7 @@ export interface TrackStageDeps {
      * The Δ headline pressed: the band becomes the one every ▶ plays through and the compared recording plays
      * through it (over the region when one is set), `fromStart` as `play`; pressed again while that plays, it stops.
      */
-    listenThrough?(path: string, band: { low: number; high: number }, fromStart?: boolean): void;
+    listenThrough?(path: string, band: { low: number; high: number }, fromStart?: boolean, of?: readonly string[]): void;
     /** The band every ▶ plays through now (null: the whole sound), for the headline's pressed state. */
     listenBand?(): { low: number; high: number; without?: boolean } | null;
     /** What a drag and a click on a spectrogram do, as on a track's row, and what the hint line says of them. */
@@ -547,7 +547,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         const band = deltaBand();
         if (!band || !path || !deps.listenThrough) return;
         // From the start: on from where a sound was last stopped, only its last instant might be left to hear.
-        deps.listenThrough(path, band, true);
+        deps.listenThrough(path, band, true, [shownCompare.path, basePath].filter(line => line !== null));
         syncDeltaListen();
     }
     // 「表示」, where the page is narrow: a choice, a press outside or Esc closes it.
@@ -1068,7 +1068,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
         eventsOut = new Set(eventKeys);
         sayEventsBack(eventKeys.filter(key => leftOutElsewhere(recipe.recipe, key)));
         const bypassed = steps.filter(step => step.bypassed).map(step => stepChipLabel(step, strings, comparison.region()));
-        headline(stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, baseAlone: lines.every(line => line.key === comparison.slots()[0]), named }, bypassed, region));
+        headline(stageModeHeadline({ strings, waiting: waiting || !!reading, referencePath, comparePath, inList: !!deps.listed?.() || lines.every(line => line.key === comparison.slots()[0]), named }, bypassed, region));
         root.dataset.compared = comparePath ? String(role(comparePath) ?? '') : '';
         root.dataset.base = comparison.groupBase() || !comparison.slots()[0] ? 'group' : 'file';
         const aggregate = each ? strings.stageBaseEach : spread?.bandOf ? (spread.bandOf === 'interval' ? strings.stageBaseAggregateInterval : strings.stageBaseAggregateBand) : strings.stageBaseAggregate;

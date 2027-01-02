@@ -73,6 +73,8 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/shared/utils/exportArtifact.ts:wavLoopName': 'the region\'s times in the name of the exported WAV, a file\'s name and not a chart\'s value',
     'src/webview/runtime/comparisonRuntime.ts:startComparisonRuntime': 'the page\'s layout markup (buildLayout): toolbar states and counts of the files listed, not a chart\'s value',
     'src/webview/runtime/entry/roleChip.ts:attachRoleChips': 'the role chip\'s menu of slots (compare 1–3), not a value',
+    'src/webview/runtime/entry/entryRuntime.ts:dropLoose': 'how many recordings were taken off the tracks: a count, no measured value',
+    'src/webview/runtime/tracks/trackRoles.ts:drawn': 'how many tracks have no number: a count, no measured value',
     'src/webview/runtime/entry/entryRuntime.ts:syncColumns': 'the table\'s column count for the layout (data-cols), not shown',
     'src/webview/runtime/tracks/offsetInlineEditor.ts:openOffsetEditor': 'the offset field\'s starting text, the user\'s own setting in milliseconds',
     'src/webview/runtime/common/separatorKeys.ts:syncHandle': 'a splitter\'s aria-valuenow / min / max in pixels, for assistive technology: a layout position, not a value',

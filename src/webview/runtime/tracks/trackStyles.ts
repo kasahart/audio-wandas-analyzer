@@ -7,7 +7,10 @@ export function trackStyles(narrow: number, headerWidth: number): string {
         #tracks-wrapper { flex: 1; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; background: var(--track-bg); }
         #ruler-row { display: flex; border-bottom: 1px solid var(--line); flex-shrink: 0; }
         #ruler-spacer { width: ${headerWidth}px; flex-shrink: 0; border-right: 1px solid var(--line); background: var(--track-header-bg); }
-        #ruler-canvas { flex: 1; height: 20px; display: block; }
+        /* What takes the tracks without a number off stands over their headers; the ruler keeps to the tracks under it. */
+        #ruler-spacer.has-loose { box-sizing: border-box; padding: 2px 6px; }
+        #ruler-spacer > .track-btn { max-width: 100%; }
+        #ruler-canvas { flex: 1; height: 20px; display: block; align-self: flex-end; }
 
         /*
          * A short window (200 % zoom, an editor over an open terminal) with the cursor spectrum open: the tracks keep
@@ -48,10 +51,13 @@ export function trackStyles(narrow: number, headerWidth: number): string {
         }
         .track-btn:disabled { opacity: 0.4; cursor: not-allowed; }
         .track-btn:hover:not(:disabled) { background: var(--ctl-hover); }
+        .track-header .role-cells > .role-cell { min-width: 20px; padding: 0 1px; }
+        .track-roles { display: inline-flex; align-items: center; gap: 4px; }
+        .track-roles-ch { color: var(--muted); }
         .track-mark { padding: 0; border-color: transparent; background: transparent; color: var(--text); }
         .track-btn.is-playing, .track-btn.is-playing:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
         .track-offset { display: none; align-items: center; gap: 2px; margin-top: 3px; }
-        .track-row.is-shifted .track-offset { display: flex; }
+        .track-row:is(.is-shifted, :has(.track-offset-input)) .track-offset { display: flex; }
         .track-more { position: relative; display: inline-block; }
         .track-more > summary { list-style: none; cursor: pointer; }
         .track-more > summary::-webkit-details-marker { display: none; }
@@ -98,7 +104,9 @@ export function trackStyles(narrow: number, headerWidth: number): string {
         .track-height-resizer { left: ${headerWidth}px; right: 0; bottom: -3px; height: 6px; }
         /* In a narrow window a track's name and buttons stand over its figures, not beside them: beside, 390 px left the figures 90 px. (arrangeGeometry.ts TRACK_NARROW.) */
         @media (max-width: ${narrow}px) {
-            #ruler-spacer { display: none; }
+            #ruler-row:has(> .has-loose) { flex-wrap: wrap; }
+            #ruler-spacer.has-loose { flex: 1 0 100%; border-right: 0; }
+            #ruler-spacer:not(.has-loose) { display: none; }
             .track-row { flex-direction: column; }
             .track-header { width: auto; flex-flow: row wrap; align-items: center; gap: 2px 10px; border-right: 0; border-bottom: 1px solid var(--line); }
             .track-header .track-btns { flex: 1 0 100%; margin-top: 0; }

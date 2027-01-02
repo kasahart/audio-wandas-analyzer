@@ -7,7 +7,7 @@ import type { SampleOpeningMessage } from '../shared/samples/sampleOpeningMessag
 import { createSampleTour, tourStep, type TourFacts, type TourPage } from '../webview/runtime/common/sampleTour';
 
 const facts = (patch: Partial<TourFacts>): TourFacts => ({
-    picked: true, differs: true, comparing: false, exported: false,
+    picked: true, differs: true, numbered: true, comparing: false, exported: false,
     heard: { compared: false, base: false }, heardBand: { compared: false, base: false }, ...patch,
 });
 const both = { compared: true, base: true }, first = { compared: true, base: false };
@@ -19,6 +19,8 @@ test('each step follows from what is done, in any order it was done', () => {
     assert.equal(tourStep(facts({ heard: { compared: false, base: true } })), 'hear', 'the base alone, heard first, is no reason to skip the picked one');
     assert.equal(tourStep(facts({ heard: first })), 'hear-base');
     assert.equal(tourStep(facts({ heard: both })), 'overlay');
+    assert.equal(tourStep(facts({ heard: both, numbered: false })), 'number', 'found and heard: it is given its number next');
+    assert.equal(tourStep(facts({ heard: both, numbered: false, comparing: true })), 'number', 'Compare with nothing compared asks for it too');
     assert.equal(tourStep(facts({ comparing: true })), 'band', 'compared without listening: on from there');
     assert.equal(tourStep(facts({ comparing: true, heardBand: first })), 'band-other');
     assert.equal(tourStep(facts({ comparing: true, heardBand: both })), 'export');
@@ -31,10 +33,12 @@ const ANSWER: SampleOpeningMessage = { type: 'sample-opening', set: 'inspect', t
 const TOUR = { basePath: '/s/fan-01.wav', addedPaths: ['/s/fan-09.wav'], answer: ANSWER };
 const fan = (n: string, slot: number) => ({ filePath: `/s/fan-${n}.wav`, key: `/s/fan-${n}.wav`, name: `fan-${n}`, slot });
 
+// (jsdom has no CSS.escape; the keys here need none.)
+Object.assign(globalThis, { CSS: { escape: (text: string) => text } });
 function harness() {
-    const { document } = new JSDOM('<div data-entry-tiles></div><button data-action="role-chip" data-slot="0"></button><button data-action="role-chip" data-slot="1"></button><button data-action="arrange-stop" data-stop="compare"></button>').window;
+    const { document } = new JSDOM('<div data-entry-tiles></div><button data-action="entry-row-play" data-key="/s/fan-09.wav" data-slot="play"></button><button data-action="entry-row-slot" data-key="/s/fan-09.wav" data-slot="1" data-stop="its 1"></button><button data-action="role-chip" data-slot="0"></button><button data-action="role-chip" data-slot="1"></button><button data-action="arrange-stop" data-stop="compare"></button>').window;
     for (const item of document.querySelectorAll('*')) Object.defineProperty(item, 'getClientRects', { value: () => [{}] });
-    const page: TourPage = { arrangement: 'tiles', rolePlays: true, compared: null, base: fan('01', 0), sounding: null, band: false };
+    const page: TourPage = { arrangement: 'tiles', rolePlays: true, picked: null, compared: null, base: fan('01', 0), sounding: null, band: false };
     const said: { text: string; label?: string; answer?: boolean }[] = [];
     const tour = createSampleTour({
         document, strings, page: () => ({ ...page }), requestAnimationFrame: run => run(),
@@ -43,7 +47,7 @@ function harness() {
     return {
         tour, said, last: () => said.at(-1)!,
         set(patch: Partial<TourPage>) { Object.assign(page, patch); tour.sync(); },
-        marked: () => [...document.querySelectorAll<HTMLElement>('[data-next]')].map(item => item.dataset.slot ?? item.dataset.stop ?? 'tiles'),
+        marked: () => [...document.querySelectorAll<HTMLElement>('[data-next]')].map(item => item.dataset.stop ?? item.dataset.slot ?? 'tiles'),
     };
 }
 
@@ -54,14 +58,17 @@ test('the line says the next step alone and one control is marked for it', () =>
     assert.equal(h.last().label, '1 / 5 Find');
     assert.equal(h.last().answer, true);
     assert.deepEqual(h.marked(), ['tiles']);
-    h.set({ compared: fan('02', 1), sounding: '/s/fan-02.wav' });
+    h.set({ picked: fan('02', -1), sounding: '/s/fan-02.wav' });
     assert.match(h.last().text, /^Nothing was added to fan-02/);
-    h.set({ compared: fan('09', 1) });
-    assert.match(h.last().text, /1 fan-09/, 'fan-02 still sounds: fan-09 is not heard yet');
-    assert.deepEqual(h.marked(), ['1']);
+    h.set({ picked: fan('09', -1) });
+    assert.match(h.last().text, /▶ at fan-09/, 'fan-02 still sounds: fan-09 is not heard yet');
+    assert.deepEqual(h.marked(), ['play'], 'without a number it has no button at the bottom');
     h.set({ sounding: '/s/fan-09.wav' });
     assert.deepEqual(h.marked(), ['0']);
-    h.set({ sounding: '/s/fan-01.wav' });
+    h.set({ sounding: '/s/fan-01.wav', picked: fan('01', -1) });
+    assert.equal(h.last().text, 'Press 1 at fan-09 to compare it with fan-01.', 'the base picked to be heard leaves the way where it was');
+    assert.deepEqual(h.marked(), ['its 1']);
+    h.set({ compared: fan('09', 1) });
     assert.equal(h.last().label, '3 / 5 Compare');
     assert.deepEqual(h.marked(), ['compare']);
     const lines = h.said.length;
@@ -82,7 +89,7 @@ test('the base sounding as another picture is picked is not heard against it yet
     const h = harness();
     h.tour.begin(TOUR);
     h.set({ sounding: '/s/fan-01.wav' });
-    h.set({ compared: fan('09', 1) });
+    h.set({ picked: fan('09', -1) });
     h.set({ sounding: '/s/fan-09.wav' });
     assert.deepEqual(h.marked(), ['0']);
 });

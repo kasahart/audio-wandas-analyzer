@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { getStrings } from '../../shared/i18n/strings';
 import { expect, test, type Page } from './canvasAudit';
-import { backendRequired, entry100Results, openEntry, type ScannedFile } from './entryHelpers';
+import { backendRequired, entry100Results, openEntry, roleCell, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 import { showView } from './viewSwitch';
 import { pressStepTool } from './stepTools';
@@ -244,7 +244,7 @@ test('with a hundred files open and thirty of them on the tracks, the samples fo
     expect(await peakReads(page), 'one request in all, of two recordings, for thirty files on the tracks').toHaveLength(1);
 });
 
-test('opened from the tracks with 31 recordings and no slot chosen, the comparison is of two of them and only those two are read for a trigger\'s level: never all 31 (R1)', async ({ page }) => {
+test('opened from the tracks with 31 recordings, two of them given a number, the comparison is of those two and only they are read for a trigger\'s level: never all 31 (R1)', async ({ page }) => {
     // The limit itself (more than 30 recordings start no read, 30 do) is proved where it lives, in
     // src/test/regionPeak.test.ts: the page cannot be brought to compare more than its slots, as this test shows.
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
@@ -260,6 +260,7 @@ test('opened from the tracks with 31 recordings and no slot chosen, the comparis
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: envelope }],
     }));
     await page.evaluate(results => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results } })), results);
+    for (const [at, slot] of [0, 1].entries()) await roleCell(page.locator(`.track-row[data-file-path="${onTracks[at]}"] .track-header`), slot).click();
     await showView(page, 'compare');
     await expect(page.locator('.track-stage')).toBeVisible();
     await toTimeSignal(page);

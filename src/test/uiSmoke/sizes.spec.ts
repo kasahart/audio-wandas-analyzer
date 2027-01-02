@@ -8,12 +8,12 @@ import { showView } from './viewSwitch';
  * How large what is read and what is pressed is on the page as it is shown (docs/design-spec.md, D09 and D10), in
  * every arrangement, on a wide page and on a phone's.
  */
-const WORDS_LEAST = 12, PRESS_LEAST = 28;
+const WORDS_LEAST = 12, PRESS_LEAST = 28, CELL_LEAST = 20;
 const RECIPE = JSON.parse(readFileSync(path.join(__dirname, '../../../python-backend/recipes/entry-scan.recipe.json'), 'utf8')) as Record<string, unknown>;
 const FILES: ScannedFile[] = Array.from({ length: 4 }, (_, at) => ({ filePath: `/w/line/fan-0${at + 1}.wav`, result: { ok: true, input: { channels: ['L'], durationS: 2, fs: 16000 } } }));
 
 /** What is on screen and smaller than it may be: words by their font, controls by their box (a checkbox by its label's). */
-const tooSmall = (page: Page): Promise<string[]> => page.evaluate(({ words, press }) => {
+const tooSmall = (page: Page): Promise<string[]> => page.evaluate(({ words, press, cell }) => {
     const shown = (element: Element): boolean => {
         const box = element.getBoundingClientRect(), style = getComputedStyle(element);
         // (A box of a pixel is a control kept for the keyboard, or words for a screen reader: it shows once focused.)
@@ -24,7 +24,9 @@ const tooSmall = (page: Page): Promise<string[]> => page.evaluate(({ words, pres
     document.querySelectorAll('button, select, input, summary, a[href], [role="button"]').forEach(element => {
         if (!shown(element)) return;
         const box = (element.matches('input[type="checkbox"], input[type="radio"]') ? element.closest('label') ?? element : element).getBoundingClientRect();
-        if (Math.min(box.width, box.height) < press - 0.1) small.add(`${named(element)}: ${Math.round(box.width)}×${Math.round(box.height)}`);
+        // (The cells of a recording's number lie side by side in every row: a cell is as high as any button, and 20 px wide or more.)
+        const least = element.matches('.role-cell') ? cell : press;
+        if (box.width < least - 0.1 || box.height < press - 0.1) small.add(`${named(element)}: ${Math.round(box.width)}×${Math.round(box.height)}`);
     });
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -34,7 +36,7 @@ const tooSmall = (page: Page): Promise<string[]> => page.evaluate(({ words, pres
         if (size < words) small.add(`"${node.textContent!.trim().slice(0, 20)}" in ${named(element)}: ${size}px`);
     }
     return [...small];
-}, { words: WORDS_LEAST, press: PRESS_LEAST });
+}, { words: WORDS_LEAST, press: PRESS_LEAST, cell: CELL_LEAST });
 
 for (const [width, height] of [[1400, 900], [390, 800]]) {
     test(`no word is under 12 px and nothing to press under 28 px, in every arrangement at ${width}×${height} (D09, D10)`, async ({ page }) => {

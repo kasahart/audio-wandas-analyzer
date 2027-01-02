@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { expect, test, type Page } from './canvasAudit';
 import { openEntry, type ScannedFile } from './entryHelpers';
 import { useVscodeTheme, VSCODE_THEMES, wordsOn, type ThemeKind, type Words } from './vscodeThemes';
@@ -16,7 +18,8 @@ const faint = (words: Words[]): string[] => words.filter(word => word.ratio < 4.
 /** The folder's table over the window, its first two recordings in the roles 0 and 1. */
 async function openTable(page: Page): Promise<void> {
     await page.setViewportSize({ width: 1400, height: 900 });
-    await openEntry(page, FILES, { csv: { name: 'scores.csv', text: `file,score\n${FILES.map((file, at) => `${file.filePath.split('/').at(-1)},${0.2 * (at + 1)}`).join('\n')}\n` } });
+    const recipe = JSON.parse(readFileSync(path.resolve(__dirname, '..', '..', '..', 'src', 'test', 'fixtures', 'filteredSpectrum.recipe.json'), 'utf8')) as Record<string, unknown>;
+    await openEntry(page, FILES, { recipe, csv: { name: 'scores.csv', text: `file,score\n${FILES.map((file, at) => `${file.filePath.split('/').at(-1)},${0.2 * (at + 1)}`).join('\n')}\n` } });
     await page.keyboard.press('0');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('1');
@@ -44,9 +47,10 @@ test('a key\'s mark, and every other word, on a filled button is read at 4.5:1 o
         expect(words.map(word => word.text), 'Open Compare and its key, and Play, are in sight').toEqual(expect.arrayContaining(['Open Compare', 'Enter', 'Play']));
         expect(faint(words), `${kind}: ${fix}`).toEqual([]);
     }
-    // A role's menu on a track: the role it has now stands on a ground of its own, its key beside it.
+    // A role's menu in Compare's legend: the role it has now stands on a ground of its own, its key beside it.
     await openTracks(page);
-    await page.locator('.track-header .role-chip > summary').first().click();
+    await showView(page, 'compare');
+    await page.locator('[data-stage-legend] .role-chip > summary').first().click();
     await expect(page.locator('.role-chip-item.is-current kbd').first()).toBeVisible();
     for (const kind of KINDS) {
         await useVscodeTheme(page, kind);

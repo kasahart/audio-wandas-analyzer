@@ -143,9 +143,27 @@ test('a band read on a difference goes once other recordings are compared, and n
         await after(() => { undone.length = 0; change(); });
         assert.deepEqual(undone, [true], `an undo brings back whose band it was. ${rule}`);
     }
+    // Played without being compared (a press in the table, a tile, a distribution's picture): it sounds as it is, and the band goes.
+    assert.equal(await after(() => { assert.equal(band.heardOn('c'), null, rule); }), null, `another recording plays. ${rule}`);
+    assert.deepEqual(await after(() => { assert.deepEqual(band.heardOn('b'), read, rule); }), read, `one of those compared plays. ${rule}`);
+    assert.deepEqual(await after(() => { band.set(own); assert.deepEqual(band.heardOn('c'), own, rule); }), own, `the user's own is for every recording. ${rule}`);
     // A kept comparison gone back to says whose its band is, also where another's of the same width was placed.
     assert.deepEqual(await after(() => { slots(['a', 'c', null, null]); band.set(read, false, true, true); }), read, `put back with its recordings. ${rule}`);
     assert.equal(await after(() => { band.set(read); band.set(read, false, true, true); comparison.setCompared(2); }), null, `put back over the user's own. ${rule}`);
     // A drag taken back: it is the one read again.
     assert.equal(await after(() => { band.pick([100, 200])(); comparison.setCompared(2); }), null, rule);
+});
+
+test('a band read on a base that is a group of one recording is heard on that recording, which no slot names (#1548)', async () => {
+    const comparison = createComparisonState();
+    comparison.setSlots([null, '/b.wav', null, null] as readonly (LineKey | null)[]);
+    const band = createListenBand({ audio: { clear: () => undefined }, compared: comparison, changing: () => undefined, changed: () => undefined });
+    const read = { low: 8, high: 39 }, rule = 'Rule: a band read on a difference is heard on both it was read on (docs/display-rules/R01.md). Fix: readOf in src/webview/runtime/playback/listenBand.ts, listenToDelta in src/webview/runtime/compare/trackStageMode.ts';
+    band.setRead(read, ['/b.wav', '/a.wav']);
+    for (const file of ['/a.wav', '/b.wav']) assert.deepEqual(band.heardOn(file), read, rule);
+    await Promise.resolve();
+    assert.deepEqual(band.now(), read, rule);
+    assert.equal(band.heardOn('/c.wav'), null, 'another is heard as it is');
+    await Promise.resolve();
+    assert.equal(band.now(), null);
 });
