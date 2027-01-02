@@ -31,7 +31,7 @@ export function emptyStyles(narrow: number): string {
         /* A sample set just opened says in one line what it shows (sampleSetText look) or what to do next (sampleTour.ts), until its ✕ or another set or folder. */
         #sample-note, #left-out-note { background: var(--track-bg); flex: none; display: flex; align-items: flex-start; gap: 8px; padding: 5px 10px; padding-inline: var(--page-side); color: var(--text); font-size: 12px; line-height: 1.45; }
         #sample-note[hidden], #sample-note [hidden], #left-out-note[hidden] { display: none; }
-        #sample-note > [role="status"], #left-out-note > [role="status"] { flex: 1; min-width: 0; }
+        #sample-note > [role="status"], #left-out-note > div { flex: 1; min-width: 0; }
         #sample-note.is-tour { min-height: 40px; box-sizing: border-box; border-bottom: 1px solid var(--line); align-items: center; font-size: 13px; }
         #sample-note .sample-note-label { font-weight: 600; color: var(--accent-text); margin-inline-end: 4px; }
         /* The control the next step is done with: a still outline and the word. */

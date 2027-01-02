@@ -52,6 +52,7 @@ test('ten files opened at once in the browser version: the eight that are tracks
     const names = Array.from({ length: LIMIT + 2 }, (_, index) => `s-${String(index + 1).padStart(2, '0')}.wav`);
     await page.locator('input[type="file"]:not([webkitdirectory]):not([data-entry-csv-input])').first().setInputFiles(names.map(name => ({ name, mimeType: 'audio/wav', buffer: tinyWav() })));
     await expect(note(page)).toContainText(notAdded(LIMIT, names.slice(LIMIT)));
+    await expect(page.getByRole('status').filter({ hasText: fillTemplate(STR.browserAggregateLimit, { count: LIMIT }) }), 'Rule: a failure is read out once: the status line does, the line under the top row is no live region. Fix: left-out-note in src/webview/runtime/common/selectionLayoutHtml.ts').toHaveCount(1);
     await showView(page, 'table');
     await agrees(page, 'files opened at once');
 });
