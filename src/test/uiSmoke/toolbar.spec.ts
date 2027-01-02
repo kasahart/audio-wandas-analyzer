@@ -143,7 +143,7 @@ test('static page: the empty view offers the sample sets, the one to start with 
     await expect(sets.first()).toContainText(strings.sampleInspectTitle);
     // Over them, where the sound stays and how large a file may be, with nothing to open first (#1491).
     await expect(page.locator('#empty-state .empty-facts')).toBeVisible();
-    await expect(page.locator('#empty-state .empty-facts')).toHaveText(`${strings.browserAboutPrivacy} ${strings.browserAboutFileLimits}`);
+    await expect(page.locator('#empty-state .empty-facts div')).toHaveText([strings.browserAboutPrivacy, strings.browserAboutFileLimits]);
     // Beside them, the guide to what to record so the same works on one's own recordings.
     const guide = page.locator('#empty-state a.own-data-guide');
     await expect(guide).toHaveText(strings.ownDataGuide);

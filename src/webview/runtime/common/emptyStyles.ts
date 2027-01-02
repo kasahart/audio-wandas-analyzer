@@ -27,7 +27,7 @@ export function emptyStyles(narrow: number): string {
         #empty-state .empty-add { display: none; }
         #directory-selection-layout.is-empty #empty-state .empty-add { display: block; padding: 0 20px; height: 36px; font-size: 13px; font-weight: 600; background: var(--accent); color: var(--accent-ink); }
         #empty-state .empty-facts { padding: 0 12px; font-size: 13px; line-height: 1.5; text-align: center; }
-        #empty-state .empty-facts span { color: var(--text); }
+        #empty-state .empty-facts div:first-child { color: var(--text); }
         #directory-selection-layout:not(.is-empty) #empty-state .empty-facts, #directory-selection-layout:not(.is-empty) #empty-state .sample-sets, #directory-selection-layout:not(.is-empty) #empty-state .own-data-guide { display: none; }
         #empty-state .own-data-guide { font-size: 12px; color: var(--muted); }
         /* A sample set just opened says in one line what it shows (sampleSetText look) or what to do next (sampleTour.ts), until its ✕ or another set or folder. */

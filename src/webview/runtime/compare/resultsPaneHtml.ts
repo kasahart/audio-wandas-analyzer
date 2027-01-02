@@ -57,7 +57,7 @@ export function resultsPaneHtml(parts: ResultsPaneParts, strings: ResultsPaneStr
         + '  <div id="empty-state"><p>' + escapeHtml(parts.emptyMessage) + '</p>'
         + '<button type="button" class="tb-btn empty-add" data-action="open-file">' + escapeHtml(strings.emptyAdd) + '</button>'
         // Before a recording is chosen, the browser version says where its sound stays and how large it may be (#1491).
-        + (parts.samples === 'browser' ? '<div class="empty-facts"><span>' + escapeHtml(strings.browserAboutPrivacy) + '</span> ' + escapeHtml(strings.browserAboutFileLimits) + '</div>' : '')
+        + (parts.samples === 'browser' ? '<div class="empty-facts"><div>' + escapeHtml(strings.browserAboutPrivacy) + '</div><div>' + escapeHtml(strings.browserAboutFileLimits) + '</div></div>' : '')
         + (parts.samples ? samplesHtml(parts.samples, strings)
             + '<a class="own-data-guide" href="' + escapeHtml(strings.ownDataGuideUrl) + '" target="_blank" rel="noopener">' + escapeHtml(strings.ownDataGuide) + '</a>' : '')
         + '</div>'
