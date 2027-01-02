@@ -641,7 +641,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     installHelpOverlay(document, window, STR, () => {
         if (entryScreen.isOpen() || entryScreen.hasFocus()) return 'entry';
         return stageMode?.active() ? 'compare' : 'lanes';
-    });
+    }, browserHost ? 'browser' : 'VS Code');
     const pressedPlay = createPressedPlay({
         sounds, tracks, region: regionInView, band: listenBand, redraw: scheduleRender,
         tableOpen: () => entryScreen.isOpen(),

@@ -956,6 +956,8 @@ export interface UiStrings {
     /** The footer button that opens the help. */
     helpOpen: string;
     hintHelpOpen: string;
+    /** The way to write to those who make this, and what it sends. */
+    helpFeedback: string; hintHelpFeedback: string;
     /** The help's first lines: the app's flow in three steps, one per line. */
     helpFlow: string;
     /** The heading over helpSpectrogram. */
@@ -2583,6 +2585,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         screenHelpTitle: 'Help',
         helpOpen: '? Help',
         hintHelpOpen: 'How to use, keys and symbols (? / F1)',
+        helpFeedback: 'Send a comment or a problem', hintHelpFeedback: 'Opens a short form on GitHub, which is public. Only the version of this application is filled in: no file name, sound or result is sent',
         helpFlow: 'Open files or a folder; the row of buttons at the top arranges the recordings (Table, Tiles, Tracks…); listen and look\nCompare: pick the base and the recordings to compare (the role buttons in the legend, keys 0–3); “Read the largest Δ” reads the point where they differ most in the range shown, and ▶ beside it then plays the band there\n“Steps: …” opens the step bar: click a step to see its result, ＋ adds a wandas step; then “Export this result”',
         helpSpectrogramTitle: 'How to read a spectrogram',
         helpSpectrogram: 'Time runs across. Frequency goes up: low sounds at the bottom, high ones at the top\nThe colour is the level: the higher, the darker in a light theme and the brighter in a dark one\nA horizontal line is a steady tone; a vertical stripe is a short sound over many frequencies, such as a knock or a click\nA slanted line is a tone whose frequency changes, as when a motor speeds up or a bird calls',
@@ -4135,6 +4138,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         screenHelpTitle: 'ヘルプ',
         helpOpen: '? ヘルプ',
         hintHelpOpen: '使い方・キー・記号（? / F1）',
+        helpFeedback: '感想・困りごとを送る', hintHelpFeedback: 'GitHub の短い記入欄を開きます（公開されます）。入るのはこのアプリの版だけで、ファイル名も音も結果も送りません',
         helpFlow: 'ファイルかフォルダを開く。上のボタンの列で録音の並べ方（表、図一覧、並べる…）を変え、聴いて見る\n重ねる：基準と比べる録音を選ぶ（凡例の役割のボタン、キー 0–3）。「差が最大の点を読む」で、表示中の範囲で差が最大の点を読み、横の ▶ でその帯を聴ける\n「手順：…」で手順バーを開く。手順を押すとその結果、＋ で wandas の処理を足す。最後に「この結果を書き出す」',
         helpSpectrogramTitle: 'スペクトログラムの見方',
         helpSpectrogram: '横は時間、縦は周波数。下が低い音、上が高い音\n色はレベル。高いほど、明るいテーマでは濃く、暗いテーマでは明るい\n横に続く線は高さの変わらない音、縦の筋は多くの周波数にわたる短い音（打音など）\n斜めの線は高さが変わっていく音（モーターの加速、鳥の声など）',
