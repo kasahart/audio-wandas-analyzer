@@ -43,7 +43,7 @@ export interface FocusWindowDeps {
     hint(text: string): void;
     pictureHint(): string;
     /** The recording is heard from a time as a press on its picture is; the answer takes it back. */
-    touched: (path: string, seconds: number) => (() => void) | void;
+    touched: (path: string, seconds: number, hz?: number) => (() => void) | void;
     letGo?: (keys: readonly string[]) => void;
     /** Another recording is shown, or none: the comparison is painted again (and asks for its picture). */
     rerender(): void;
@@ -54,8 +54,8 @@ export interface FocusWindow {
     read(path: string | null): void;
     /** The frequency read there, and where it is in the figure (px from its left). */
     across(hz: number | null, px?: number | null): void;
-    /** A click on a recording's line; returns how to take it back. */
-    pick(path: string): (() => void) | undefined;
+    /** A click on a recording's line, at a frequency; returns how to take it back. */
+    pick(path: string, hz?: number): (() => void) | undefined;
     /** What a click on the line read does, for the hint line; null: none is read. */
     hintNow(): string | null;
     /** Paints the window for what the comparison shows; null: its lines have no spectrograms. */
@@ -90,7 +90,7 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
     const otherSounds = (): boolean => { const now = deps.sounding?.() ?? null; return now !== null && shown !== null && now !== fileOfKey(shown); };
     const screen = createFocusPictureScreen({
         document, host: part('figure'), readout: part('readout'), answers: deps.figures, words: { ...strings, range: rangePopoverStrings(strings) }, label: strings.stageFocusLabel, waiting: strings.stageFocusWaiting,
-        gestures: { ...deps.gestures, cursor: () => (otherSounds() ? null : (shown !== null ? deps.cursorOf?.(shown) ?? null : null) ?? deps.gestures.cursor()), touched: (path, seconds) => deps.touched(path, seconds) ?? ((): void => undefined) },
+        gestures: { ...deps.gestures, cursor: () => (otherSounds() ? null : (shown !== null ? deps.cursorOf?.(shown) ?? null : null) ?? deps.gestures.cursor()), touched: (path, seconds, hz) => deps.touched(path, seconds, hz) ?? ((): void => undefined) },
         hint: where => { if (where) deps.hint(where === 'plot' ? deps.pictureHint() : strings.compareHintAxis); },
         ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}), ...(deps.letGo ? { letGo: deps.letGo } : {}),
     });
@@ -170,12 +170,12 @@ export function createFocusWindow(deps: FocusWindowDeps): FocusWindow {
             askAtRest();
         },
         across(next, px = null) { readPx = px; if (!pinned && !over) offRead(); if (next !== null) { hz = next; if (reading !== null && reading === shown) screen.follow(hz); } },
-        pick(path) {
+        pick(path, pressed) {
             if (!at) return undefined;
             const before = { shown, pinned };
             reading = path;
             show(path, true);
-            const quiet = deps.touched(path, deps.gestures.region()?.start ?? 0);
+            const quiet = deps.touched(path, deps.gestures.region()?.start ?? 0, pressed);
             return () => { quiet?.(); show(before.shown, before.pinned); };
         },
         hintNow: () => (reading === null ? null : strings.hintStageFocus),

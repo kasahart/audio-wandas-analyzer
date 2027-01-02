@@ -71,14 +71,15 @@ test('a condition compared has the region as far as its longest recording that c
 });
 
 function touchable(touchPlays: boolean) {
-    const page = mount(), calls: string[] = [];
+    const page = mount(), calls: string[] = [], pressed: Array<number | null> = [];
     const playback = { trackId: null as TrackId | null, waitingTrackId: null, soundsFrom: (id: TrackId, norm: number) => norm < 0.5, playFrom: (id: TrackId) => { calls.push(`plays ${String(id)}`); playback.trackId = id; }, stop: (id: TrackId) => { calls.push(`stops ${String(id)}`); } };
     const touch = createPictureTouch({
         window: { devicePixelRatio: 1 }, strings: getStrings('en'), layout: { touchPlays }, view: page.view, comparison: page.comparison, region: page.region,
         band: { now: () => null, heard: () => null, off: () => false }, playback, sounding: () => playback.trackId, recordOf: path => page.records.get(path),
         moveCursor: norm => page.view.setCursor(norm), askAtCursor: () => undefined, placeFrame: () => undefined, redraw: () => undefined,
+        pressed: hz => { pressed.push(hz); return () => { pressed.push(-1); }; },
     });
-    return { ...page, touch, calls };
+    return { ...page, touch, calls, pressed };
 }
 
 test('a press inside the loop keeps it and plays on from there, one outside takes it away; both are taken back', () => {
@@ -130,4 +131,13 @@ test('a press anywhere leaves a region switched off where it is, and plays from 
         assert.deepEqual([view.loop, view.cursor, region.off()], [{ start: 0.25, end: 0.5 }, at, true], 'Rule: a region switched off is not lost to a press (docs/display-rules.md R1). Fix: src/webview/runtime/tracks/pictureTouch.ts touched');
     }
     assert.deepEqual(calls.filter(call => call.startsWith('plays')), ['plays a', 'plays a']);
+});
+
+test('a press that plays tells its frequency, one with no sound of its own tells none; taken back, its words are too', () => {
+    const rule = 'Rule: what the band leaves out of a press\'s sound is said of the press that plays (docs/display-rules.md R1). Fix: touched in src/webview/runtime/tracks/pictureTouch.ts';
+    const on = touchable(true), off = touchable(false);
+    on.touch.touched(0.3, 'a' as unknown as TrackId, 440)();
+    on.touch.touched(0.9, 'a' as unknown as TrackId, 440);
+    off.touch.touched(0.3, 'a' as unknown as TrackId, 440);
+    assert.deepEqual([on.pressed, off.pressed], [[440, -1, null], [null]], rule);
 });

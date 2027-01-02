@@ -57,6 +57,7 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/common/bottomControls.ts:writeStretch': 'the fields of the region and the band under Details: the setting a drag or a typed number made, said back to six figures and a thousandth; no value of a chart',
     'src/webview/runtime/common/bottomControls.ts:shownEnd': 'an end of the region or the band as its field under Details says it (writeStretch); no value of a chart',
     'src/webview/runtime/compare/recipeFiles.ts:read': 'the refusal of a Recipe whose range begins past the recordings\' end: it says where they end; no value of a chart',
+    'src/webview/runtime/playback/bandMissed.ts:sync': 'the frequency pressed, read by the plot whose readout these words stand in, and the band it is not in: said to name what the sound lacks (#1580); the value itself is the readout\'s',
     'src/webview/runtime/playback/bottomBar.ts:stretchTyped': 'the refusal of a typed region or band that begins past the recordings\' end: it says where they end; no value of a chart',
     'src/webview/runtime/common/bottomControls.ts:sync': 'the roles\' chips of the bar over the footer: the number written is the role\'s (0–3, the chip\'s own name); no chart value',
     'src/webview/runtime/tiles/tilePanel.ts:stretch': 'how far a tile\'s picture is stretched while its tile has another size than it was drawn at (a CSS scale): a layout number, no value',

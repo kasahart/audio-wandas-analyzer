@@ -103,7 +103,7 @@ export interface OverlayPaint {
     /** One recording's own line is read now (never a median, a mean or the Δ), or none; where on the axis across; and a click on it, which may return how to take it back. */
     recordingRead?(path: string | null): void;
     recordingAcross?(x: number | null, px: number | null): void;
-    recordingPicked?(path: string): (() => void) | void;
+    recordingPicked?(path: string, hz: number): (() => void) | void;
 }
 
 export interface CompareOverlayDeps {
@@ -436,7 +436,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
         // (On the line itself: a click in the empty part of the plot leaves nothing out.)
         made.on('pick', read => {
             const event = read.near ? eventOfLine.get(read.line) : undefined, own = read.near ? recordingOf(read.line) : null;
-            return event ? paint?.eventPicked?.(event.path, event.id, event.out) : own !== null ? paint?.recordingPicked?.(own) : undefined;
+            return event ? paint?.eventPicked?.(event.path, event.id, event.out) : own !== null ? paint?.recordingPicked?.(own, read.point.x) : undefined;
         });
         made.on('across', x => { const [lane] = made.inspect().lanes; paint?.recordingAcross?.(x, x === null || !lane ? null : made.frequencyAt(lane.id, x)?.px ?? null); });
         made.on('read', read => {

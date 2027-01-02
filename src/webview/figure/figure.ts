@@ -241,10 +241,10 @@ export interface FigureSignals {
     /**
      * A click on a lane's plot, where the screen takes its place rather than a point (a Tracks row: the cursor is put
      * at the time clicked, on the recording or beside it): the place across of the point read at the press, and where
-     * nothing is read the place under the pointer. With a listener a click picks no point. The screen may return how
-     * to take it back (the second press of a double click).
+     * nothing is read the place under the pointer; `hz`: the frequency of that point, read on a spectrogram. With a listener a
+     * click picks no point. The screen may return how to take it back (the second press of a double click).
      */
-    place: (at: { lane: string; x: number }) => (() => void) | void;
+    place: (at: { lane: string; x: number; hz?: number }) => (() => void) | void;
     /**
      * A click on a lane the screen goes along (FigureOptions.scrubs), or a drag across it: the place across under the
      * pointer, at every move and once more at the release (`done`); `row`: the table row read at a click (its dot, its
@@ -2227,7 +2227,7 @@ export function createFigure(options: FigureOptions): Figure {
             const point = got && 'pick' in got && got.pick.lane === lane.id ? got.pick.point : null;
             const told = done.scrub
                 ? [...listeners.scrub].map(listener => listener({ lane: lane.id, x: under, ...(point?.key !== undefined ? { row: point.key } : {}), done: true }))
-                : [...listeners.place].map(listener => listener({ lane: lane.id, x: point ? point.x : under }));
+                : [...listeners.place].map(listener => listener({ lane: lane.id, x: point ? point.x : under, ...(point && typeof point.y === 'number' && lane.lane.kind === 'image' && (lane.lane.axis.y ?? 'frequency') === 'frequency' ? { hz: point.y } : {}) }));
             const undos = told.filter((undo): undo is () => void => typeof undo === 'function');
             return undos.length ? () => { for (const undo of undos) undo(); } : undefined;
         };

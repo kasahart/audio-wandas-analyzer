@@ -31,7 +31,7 @@ export function compareStyles(narrow: number): string {
         /* As wide as the readout and the gap beside the note, which gives way first. */
         .track-stage-words { flex: 1 1 calc(36ch + 10px); min-width: min(100%, calc(36ch + 10px)); max-width: 100%; height: 16px; line-height: 16px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-family: var(--font-mono); }
         .track-stage-words > .plot-readout { justify-content: flex-end; }
-        .track-stage-words > .plot-readout[hidden] { flex: 0 0 0; min-width: 0; }
+        .track-stage-words > .plot-readout[hidden]:not(:has(> .band-missed)) { flex: 0 0 0; min-width: 0; }
         .track-stage.is-step-held .track-stage-panel, .track-stage.is-step-held ~ #stacked-wrap { outline: 2px solid var(--entry-delta); outline-offset: -2px; }
         .track-stage-headline { flex: 0 1 auto; margin-left: 2px; font-size: 12px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         /* The steps: one line of words, or their bar (stepsFold.ts). */
@@ -156,7 +156,7 @@ export function compareStyles(narrow: number): string {
             .track-stage-panel > .track-stage-words { flex: none; padding: 0 4px; }
             :is(.track-stage-words, .track-stage-lanes-row) > .stage-figure-title { margin-right: auto; font-family: var(--font-ui); }
             .stage-figure-title:has(~ .plot-readout:not([hidden])) { display: none; }
-            .track-stage-stack .track-stage-lanes-row > .plot-readout[hidden] { flex: 0 0 0; min-width: 0; }
+            .track-stage-stack .track-stage-lanes-row > .plot-readout[hidden]:not(:has(> .band-missed)) { flex: 0 0 0; min-width: 0; }
         }
         /* What is not in the picture stands in the picture's own row where it has the room. */
         @container (width >= 900px) {

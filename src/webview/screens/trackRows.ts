@@ -150,7 +150,7 @@ export interface TrackRowsDeps {
      */
     says(track: TrackRowsTrack, channel: number, state: TrackRowSaid | null, reason?: string, lane?: typeof TRACK_WAVE_LANE | typeof TRACK_SPECTROGRAM_LANE): void;
     viewed(track: TrackRowsTrack, channel: number, view: FigureView, typed?: FigureTypedAxis): void;
-    placed(track: TrackRowsTrack, seconds: number): (() => void) | void;
+    placed(track: TrackRowsTrack, seconds: number, hz?: number): (() => void) | void;
     /** `band`: the spectrogram boxed, the frequencies (Hz, low to high) the box took too. */
     ranged(track: TrackRowsTrack, from: number, to: number, band?: [number, number]): (() => void) | void;
     /** A picking drag under way on a row (from the press to the pointer, s), or null when it ends picking nothing (FigureSignals.ranging). */
@@ -377,7 +377,7 @@ export function createTrackRows(deps: TrackRowsDeps): TrackRows {
             laneHeights: () => { const heights = deps.heights(); return { [TRACK_WAVE_LANE]: heights.wave, [TRACK_SPECTROGRAM_LANE]: heights.spec }; },
             colour: () => now().colour, name: () => now().name(channel),
             viewed: (view, typed) => deps.viewed(now(), channel, view, typed),
-            placed: seconds => deps.placed(now(), seconds),
+            placed: (seconds, hz) => deps.placed(now(), seconds, hz),
             ranged: (from, to, band) => deps.ranged(now(), from, to, band),
             ...(deps.picksRange ? { picksRange: () => deps.picksRange?.() === true, dragZoomed: () => deps.dragZoomed?.() } : {}),
             ...(deps.ranging ? { ranging: (drag: { from: number; to: number } | null) => deps.ranging?.(now(), drag) } : {}),

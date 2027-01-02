@@ -442,7 +442,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
     const unmarkLanes = (): void => { root.dataset.lanesMarked = ''; marks = null; lanesScreen.hide(); query<HTMLElement>('[data-stage-lanes-figure-head]').hidden = true; root.dataset.lanesFigure = 'false'; };
     const focus = createFocusWindow({
         document, strings, host: query<HTMLElement>('[data-stage-figure]'), figures: deps.figures, ...(deps.ResizeObserver ? { ResizeObserver: deps.ResizeObserver } : {}), gestures: { ...deps.gestures }, cursorOf: path => deps.heard?.cursor(path) ?? null, sounding: () => deps.playing?.() ?? null,
-        hint: text => deps.hint(text), pictureHint: () => deps.pictureHint(), touched: (path, seconds) => deps.heard?.touched(path, seconds), letGo: askedAgain(), rerender: () => deps.rerender(),
+        hint: text => deps.hint(text), pictureHint: () => deps.pictureHint(), touched: (path, seconds, hz) => deps.heard?.touched(path, seconds, hz), letGo: askedAgain(), rerender: () => deps.rerender(),
     });
     query<HTMLElement>('.stage-view-choices').append(stack.button);
     query<HTMLElement>('.stage-lines-head').before(stack.section);
@@ -1180,7 +1180,7 @@ export function createTrackStageMode(deps: TrackStageDeps): TrackStageMode {
             // A click on an event's line leaves it out of what follows the trigger, or puts it back (the Recipe's).
             eventPicked: (path, id, out) => toggleEvent({ id, source: path, out })?.(),
             eventRead: (event, moved) => { figureEvent = event; if (event && moved) deps.hint(event.out ? strings.stageEventClickIn : strings.stageEventClickOut); },
-            recordingRead: path => { focus.read(path); const said = path === null ? null : focus.hintNow(); if (said) deps.hint(said); }, recordingAcross: (hz, px) => focus.across(hz, px), recordingPicked: path => focus.pick(path),
+            recordingRead: path => { focus.read(path); const said = path === null ? null : focus.hintNow(); if (said) deps.hint(said); }, recordingAcross: (hz, px) => focus.across(hz, px), recordingPicked: (path, hz) => focus.pick(path, hz),
             // (`specOf`: of another scan of the same recordings, the spectrograms laid over one another.)
             keyOf(path: string, specOf: (path: string) => StageSpec = at.specFor): FigureKey {
                 // Its kept values' key (the scan's data key, its version), or its state's while it has none.

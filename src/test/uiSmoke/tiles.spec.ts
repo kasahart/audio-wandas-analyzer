@@ -1175,6 +1175,10 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         await page.mouse.click(...await at(1, 0.7, 200));
         await expect(playingTiles).toHaveCount(1);
         await expect.poll(async () => (await asks()).length).toBe(1);
+        // (200 Hz is not in it: said at the tiles' readout, #1580.)
+        const missed = page.locator('[data-tiles-readout] .band-missed'), missedRule = 'Rule: a press at a frequency the band leaves out says so, and none in it does (docs/display-rules.md R1). Fix: src/webview/runtime/playback/bandMissed.ts';
+        await expect(missed, missedRule).toBeVisible();
+        if (process.env.AWA_SHOT) await page.screenshot({ path: `${process.env.AWA_SHOT}/missed-tiles.png` });
         const [ask] = await asks();
         expect(ask.filePath).toBe(files[1].filePath);
         expect([ask.startNorm, ask.endNorm].map(part => Math.round(part * 10) / 10), `${rule}: the frame's stretch`).toEqual([0.3, 0.7]);
@@ -1195,6 +1199,7 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
         await expect.poll(source, { message: rule }).toMatch(/^blob:[^#]*$/);
         await page.mouse.click(...await at(1, 1.3, 2000));
         await expect.poll(source, { message: `${rule}: a click in the frame plays from there` }).toMatch(/^blob:.*#t=0\.[34]/);
+        await expect(missed, missedRule).toHaveCount(0);
         await expect(playingTiles).toHaveCount(1);
         expect((await asks()).length, rule).toBe(2);
         // A: the tile goes on through neither the region nor the band, from the same place; again: through both, just as they were.
@@ -1224,6 +1229,13 @@ test('a drag on a tile places the frame, drawn on every tile, and every tile the
             await expect.poll(async () => { const now = await source(); return now !== was && /^blob:.*#t=/.test(now); }, { message: lessRule }).toBe(true);
             await expect(playingTiles).toHaveCount(1);
         }
+        // (Its switch may be folded under Details.) A press that plays nothing says nothing, and what the one before said goes.
+        await page.mouse.click(...await at(1, 1, 200));
+        await expect(missed, missedRule).toBeVisible();
+        await page.locator('#bottom-controls [data-action="touch-plays"]').dispatchEvent('click');
+        await page.mouse.click(...await at(1, 1.1, 200));
+        await expect(missed, missedRule).toHaveCount(0);
+        await page.locator('#bottom-controls [data-action="touch-plays"]').dispatchEvent('click');
         // The same click let go just over the picture's edge is still one click of the picture: it goes on sounding, from there.
         const [edgeX, edgeY] = await at(1, 1, 4000);
         await page.mouse.move(edgeX, edgeY + 1);

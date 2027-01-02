@@ -83,6 +83,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'spectrum-hold-clear',
     'harmonics-clear',
     'listen-band-clear',
+    'band-missed-off',
     'stage-delta-read',
     'stage-delta-listen',
     'stage-delta-listen-base',
@@ -633,9 +634,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'listen-band',
-        label: 'Listen through one frequency band: a box dragged on a track\'s spectrogram picks it with the loop (the frame), or Alt+drag across the cursor spectrum picks it alone (shaded there, named in its header and in the bar at the bottom), every ▶ then plays only that band (made by wandas in the backend), and its ✕ or the × of Band in that bar plays the whole sound again; in Compare, once the point of the largest Δ was read, the first line\'s two buttons pick the band it stands in and play the compared recording, or the base, through it (again stops)',
+        label: 'Listen through one frequency band: a box dragged on a track\'s spectrogram picks it with the loop (the frame), or Alt+drag across the cursor spectrum picks it alone (shaded there, named in its header and in the bar at the bottom), every ▶ then plays only that band (made by wandas in the backend), and its ✕ or the × of Band in that bar plays the whole sound again; in Compare, once the point of the largest Δ was read, the first line\'s two buttons pick the band it stands in and play the compared recording, or the base, through it (again stops); where a press on a line or a spectrogram is at a frequency the band leaves out, the readout says so with a button that switches the band off',
         entryPoints: ['canvas-gesture', 'results-toolbar', 'track-control'],
-        triggers: ['Drag', 'Alt+Drag', 'listen-band-clear', 'stage-delta-listen', 'stage-delta-listen-base'],
+        triggers: ['Drag', 'Alt+Drag', 'listen-band-clear', 'band-missed-off', 'stage-delta-listen', 'stage-delta-listen-base'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {
