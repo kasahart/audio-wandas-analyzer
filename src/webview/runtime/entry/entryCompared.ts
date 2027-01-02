@@ -51,8 +51,8 @@ export function createEntryCompared(deps: EntryComparedDeps) {
             if (files.length && was.slots.join('\n') !== slotsNow()) asked = [...asked.slice(-7), { was, files, after: stood() }];
         }
     }
-    /** Back to how it stood before a change; what was chosen since (`since`: the one compared now, the median as the base, the group that is the base) stays. */
-    function standAgain({ was, after }: { was: Stood; after: Stood }, since: Partial<Record<keyof Stood, boolean>>): void {
+    /** Back to how it stood before a change; what was chosen since (`since`: the one compared now, the median as the base, the group that is the base) stays. `slots`: what the roles hold then. */
+    function standAgain({ was, after }: { was: Stood; after: Stood }, since: Partial<Record<keyof Stood, boolean>>, slots = was.slots): void {
         const now = stood();
         if (now.compared !== after.compared) since.compared = true;
         if (now.groupBase !== after.groupBase) since.groupBase = true;
@@ -60,7 +60,7 @@ export function createEntryCompared(deps: EntryComparedDeps) {
         const own = (field: keyof Stood): Stood => (since[field] ? now : was), group = own('baseGroup');
         comparison.setGroupBase(own('groupBase').groupBase);
         comparison.setBaseGroup(group.baseGroup, group.baseOwn);
-        comparison.setSlots(was.slots);
+        comparison.setSlots(slots);
         comparison.setCompared(own('compared').compared);
     }
     /**
@@ -80,6 +80,8 @@ export function createEntryCompared(deps: EntryComparedDeps) {
                 const had = requests.filter(({ was, files: of }) => of.some(file => files.includes(file)) && !isOut(was.slots[slot])).at(-1)?.was.slots[slot] ?? null;
                 comparison.setSlots(slots().map((own, at) => (at === slot ? (had && !slots().includes(had) ? had : null) : own)));
             }
+            // (What the presses changed beside the places, the base from a median to a recording, goes back with them.)
+            for (const last of requests.reverse()) if (last.files.every(file => files.includes(file))) standAgain(last, since, [...slots()]);
         });
         if (slotsNow() === before) return;
         deps.saveSlots([...slots()]);

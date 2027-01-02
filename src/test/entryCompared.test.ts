@@ -202,3 +202,16 @@ test('two without a number that are not added both go, and what was chosen while
     picking.notAdded([x]);
     assert.deepEqual([[...comparison.slots()], comparison.compared(), comparison.baseGroup(), comparison.groupBase()], [[a, e, c, d], 2, 'A', true], KEPT);
 });
+
+test('a recording pressed as the base beside a median, and another moved meanwhile: not added, the median is the base again (#1575)', () => {
+    const { comparison, tracks, picking } = setUp(), [a, b, c, x] = ['a', 'b', 'c', 'x'].map(name => lineKey(`/${name}.wav`));
+    for (const [slot, key] of [[0, a], [1, b], [2, c]] as const) picking.put(slot, key);
+    comparison.setBaseGroup('A');
+    comparison.setGroupBase(true);
+    picking.put(0, x);
+    assert.equal(comparison.groupBase(), false);
+    picking.put(3, b);
+    tracks.delete(x);
+    picking.notAdded([x]);
+    assert.deepEqual([[...comparison.slots()], comparison.compared(), comparison.baseGroup(), comparison.groupBase()], [[a, null, c, b], 3, 'A', true], KEPT);
+});
