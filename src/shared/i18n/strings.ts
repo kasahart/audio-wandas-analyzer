@@ -681,6 +681,7 @@ export interface UiStrings {
     entryCsvSlot: string;
     entryCsvMemo: string;
     entryCsvExcluded: string;
+    entryCsvFindings: string;
     entryCalibrated: string;
     entryUncalibrated: string;
     dsBaseNarrowed: string;
@@ -2369,6 +2370,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         entryCsvSlot: 'Slot',
         entryCsvMemo: 'Memo',
         entryCsvExcluded: 'Excluded',
+        entryCsvFindings: 'Findings',
         entryCalibrated: 'Calibrated',
         entryUncalibrated: 'Uncalibrated',
         dsBaseNarrowed: ' (within {filters})',
@@ -3936,6 +3938,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         entryCsvSlot: 'スロット',
         entryCsvMemo: 'メモ',
         entryCsvExcluded: '除外',
+        entryCsvFindings: '気づき',
         entryCalibrated: '校正済み',
         entryUncalibrated: '未校正',
         dsBaseNarrowed: '（{filters} に絞った中で）',

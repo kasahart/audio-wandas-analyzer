@@ -4,9 +4,10 @@ import path from 'node:path';
 import { channelOfRecipe, withChannel } from '../../shared/recipe/channelSelection';
 import type { RecipeDocument } from '../../shared/recipe/recipeSelection';
 import { withNote, type FindingNote } from '../../shared/findings/findings';
+import { csvRecords } from '../../shared/utils/csv';
 import { expect, test, type Page } from './canvasAudit';
 import { buildUiSmokeEntryHtml } from './buildHtml';
-import { backendRequired, openEntry, roleCell, type ScannedFile } from './entryHelpers';
+import { backendRequired, openEntry, pickCsv, roleCell, type ScannedFile } from './entryHelpers';
 import { bridgeComparison, RealBackend, runFixture } from './realBackend';
 import { openStaticPage, tinyWav } from './staticPage';
 import { ADD_MENU, pressInMenu, setCondition, showView } from './viewSwitch';
@@ -286,6 +287,23 @@ test('a person writes a finding of the two recordings compared, changes it and t
         await press(page, 'finding-save');
         await answer();
 
+        // The table as CSV has the words on the rows of the recording they are about, apart from its memo; the notes read back change none (#1582).
+        const exported = async (action: string): Promise<string> => {
+            await page.locator('#export-menu > summary').click();
+            await page.locator(`#export-menu [data-action="${action}"]`).click();
+            return page.evaluate(async () => (await fetch((window as unknown as { __uiSmokeDownloads: Array<{ href: string }> }).__uiSmokeDownloads.at(-1)!.href)).text());
+        };
+        const table = async (): Promise<Array<[string, string, string]>> => {
+            const [head, ...rows] = csvRecords(await exported('entry-export-csv')), at = (name: string): number => head.indexOf(name);
+            return rows.map(row => [row[at('File')], row[at('Memo')], row[at('Findings')]]);
+        };
+        const rule = 'Rule: the table as CSV has each recording\'s findings. Fix: tableCsv in src/shared/dataset/datasetTable.ts, words() in src/webview/runtime/findings/findingsPanel.ts';
+        const said = await table();
+        expect(said.filter(([name]) => name === 'differs.wav').map(row => row.slice(1)), rule).toEqual([['', '1: lower at 1.2 kHz; 2: the 3 kHz band is louder']]);
+        expect(said.filter(([name, , words]) => name !== 'differs.wav' && words !== ''), rule).toEqual([]);
+        await pickCsv(page, 'notes.csv', (await exported('entry-export-notes')).replace(/^\uFEFF/u, ''));
+        expect(await table(), 'Rule: a notes CSV read back changes no finding. Fix: applyCsv in src/webview/runtime/entry/entryRuntime.ts').toEqual(said);
+
         // The first page of an export: what was written, whose it is, and what a person said of a program's.
         await page.locator('[data-action="stage-conclusion-report"]').click();
         const folderAsked = (): Promise<{ files: Array<{ name: string; text?: string }> } | undefined> => page.evaluate(() => (window as unknown as { __uiSmokePostedMessages: Array<{ type: string; files: Array<{ name: string; text?: string }> }> }).__uiSmokePostedMessages.find(message => message.type === 'save-report-folder'));
@@ -311,6 +329,15 @@ test('a person writes a finding of the two recordings compared, changes it and t
         expect(await asked()).toBe(before);
         await press(page, 'finding-remove');
         await expect.poll(asked).toBe(before + 1);
+
+        // One kept on the page alone (here the folder's file cannot be read) names its recording by its whole path: it is in the table as well.
+        await tell({ type: 'findings', file: 'not a findings file', folder, verdictsGo: 'kept' });
+        await expect(write).toHaveAttribute('aria-disabled', 'false');
+        await write.click();
+        await words.fill('kept on the page');
+        await press(page, 'finding-save');
+        await expect(strip(page).locator('.finding-text')).toHaveText('kept on the page');
+        expect((await table()).filter(([, , found]) => found !== '').map(([name, , found]) => [name, found]), 'Rule: the table as CSV has each recording\'s findings, those kept on the page alone too. Fix: standing() in src/webview/runtime/findings/findingsPanel.ts').toEqual([['differs.wav', '1: kept on the page']]);
         await stop();
     } finally { backend?.close(); rmSync(folder, { recursive: true, force: true }); }
 });

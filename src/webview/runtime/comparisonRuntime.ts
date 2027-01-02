@@ -728,7 +728,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         tracksStand: trackActions.stand, puttingBack: (stood, run) => keptComparisons.puttingBack(stood, run),
         play: pressedPlay.listed, playAtHand: () => bottom.bar?.playAtHand(), chose: filePath => bottom.bar?.chose(filePath),
         playing: sounds.soundingFile,
-        findingsOf: filePath => findings.badges(filePath),
+        findingsOf: filePath => findings.badges(filePath), findingWords: filePath => findings.words(filePath),
         recordingColor(filePath) {
             // As its track is drawn: its role's colour, else its own (undefined for a file not shown as a track).
             const trackId = trackStore.activeIds().find(id => trackStore.require(id).result.filePath === filePath);

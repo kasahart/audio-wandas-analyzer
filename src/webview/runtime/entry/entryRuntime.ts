@@ -213,7 +213,7 @@ export interface EntryScreenDeps {
     /** Plays what Play in the bar plays; `chose`: a row was pressed, for it. */ playAtHand?(): void; chose?(filePath: string): void;
     playing?(): string | null;
     /** The numbers of a recording's findings, as the row's marks (html). */
-    findingsOf?(this: void, filePath: string): string;
+    findingsOf?(this: void, filePath: string): string; /** Their words, for the table as CSV. */ findingWords?(this: void, filePath: string): string;
     /** The colour a file's track is drawn in (its role's, else its own); undefined for a file not shown as a track. */
     recordingColor?(filePath: string): string | undefined;
 }
@@ -1442,14 +1442,14 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         setMaximized(false);
         redraw.after(() => deps.openFiles(Array.from(new Set(files)), compareData(stage)));
     }
-    /** The table as a CSV: every row with its file's information, the CSV's columns, its slot, its memo and whether it is left out. */
+    /** The table as a CSV: every row with its file's information, the CSV's columns, its slot, its memo, whether it is left out and its findings. */
     function exportCsv(): void {
         // (A condition's role is its recordings'.)
         const holders = slots().map(key => new Set(key && isCondition(key) ? entryLines.members(key).map(row => row.key) : [key]));
         deps.download(tableCsv(rows, attached.csv?.attributes ?? [], {
             file: strings.entryColFile, ch: strings.dsCh, duration: strings.entryColDuration, rate: strings.entryColRate, calibration: strings.entryColCalibration,
-            slot: strings.entryCsvSlot, memo: strings.entryCsvMemo, excluded: strings.entryCsvExcluded,
-        }, key => holders.flatMap((held, slot) => (held.has(lineKey(key)) ? [roleName(slot, strings)] : [])).join(' '), memo, excluded), 'entry-table.csv');
+            slot: strings.entryCsvSlot, memo: strings.entryCsvMemo, excluded: strings.entryCsvExcluded, findings: strings.entryCsvFindings,
+        }, key => holders.flatMap((held, slot) => (held.has(lineKey(key)) ? [roleName(slot, strings)] : [])).join(' '), memo, excluded, filePath => deps.findingWords?.(filePath) ?? ''), 'entry-table.csv');
     }
 
     // ---- the CSV: picked (or dropped) by the user, read by asd-insight's rules; nothing is looked for by itself.

@@ -181,13 +181,13 @@ test('a row of a file with several channels says its own channel\'s calibration;
 test('the table\'s CSV writes every row with its file\'s information, the picked CSV\'s columns, its slot, memo and exclusion: no analysis value', () => {
     const rows = datasetRows(['/d/L1/a.wav', '/d/b.wav'], '/d', new Map([['/d/L1/a.wav', { line: 'L1', score: '0.2' }]]), new Map([['/d/b.wav', 2]]),
         path => (path === '/d/b.wav' ? { durationS: 12.5, sampleRate: 44100, calibrated: false, calibration: '未校正' } : undefined));
-    const text = tableCsv(rows, ['line', 'score'], { file: 'File', ch: 'ch', duration: 'Length [s]', rate: 'fs [Hz]', calibration: 'Calibration', slot: 'Slot', memo: 'Memo', excluded: 'Excluded' },
-        key => (key === '/d/b.wav#ch2' ? 'Base' : ''), new Map([['/d/L1/a.wav', 'hum, low']]), new Set(['/d/b.wav#ch1']));
+    const text = tableCsv(rows, ['line', 'score'], { file: 'File', ch: 'ch', duration: 'Length [s]', rate: 'fs [Hz]', calibration: 'Calibration', slot: 'Slot', memo: 'Memo', excluded: 'Excluded', findings: 'Findings' },
+        key => (key === '/d/b.wav#ch2' ? 'Base' : ''), new Map([['/d/L1/a.wav', 'hum, low']]), new Set(['/d/b.wav#ch1']), filePath => (filePath === '/d/b.wav' ? '1: a whine, high' : ''));
     assert.deepEqual(csvRecords(text), [
-        ['File', 'ch', 'Length [s]', 'fs [Hz]', 'Calibration', 'line', 'score', 'Slot', 'Memo', 'Excluded'],
-        ['L1/a.wav', '1', '', '', '', 'L1', '0.2', '', 'hum, low', ''],
-        ['b.wav', '1', '12.5', '44100', '未校正', '', '', '', '', '1'],
-        ['b.wav', '2', '12.5', '44100', '未校正', '', '', 'Base', '', ''],
+        ['File', 'ch', 'Length [s]', 'fs [Hz]', 'Calibration', 'line', 'score', 'Slot', 'Memo', 'Excluded', 'Findings'],
+        ['L1/a.wav', '1', '', '', '', 'L1', '0.2', '', 'hum, low', '', ''],
+        ['b.wav', '1', '12.5', '44100', '未校正', '', '', '', '', '1', '1: a whine, high'],
+        ['b.wav', '2', '12.5', '44100', '未校正', '', '', 'Base', '', '', '1: a whine, high'],
     ]);
 });
 
