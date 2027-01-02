@@ -97,7 +97,7 @@ export function askText(
         field.value = value;
         field.setAttribute('aria-label', title);
         field.setAttribute('aria-describedby', 'web-dialog-prompt web-dialog-wrong');
-        field.style.cssText = 'min-height:28px;box-sizing:border-box;width:100%;padding:2px 8px;background:var(--bg);color:var(--text);border:1px solid var(--ctl-line);border-radius:6px;font:inherit';
+        field.style.cssText = 'min-height:28px;box-sizing:border-box;width:100%;padding:2px 8px;background:var(--surface);color:var(--text);border:1px solid var(--ctl-line);border-radius:6px;font:inherit';
         const wrong = textLine(document, '', 'color:var(--entry-flag);min-height:1.4em');
         wrong.id = 'web-dialog-wrong';
         wrong.setAttribute('aria-live', 'polite');
