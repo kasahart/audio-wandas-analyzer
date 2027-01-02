@@ -56,13 +56,14 @@ export function bottomStyles(): string {
         .bottom-controls .bc-modes > button { border-radius: 0; margin-left: -1px; color: var(--muted); }
         .bottom-controls .bc-modes > button:first-child { margin-left: 0; border-radius: 6px 0 0 6px; }
         .bottom-controls .bc-modes > button:last-child { border-radius: 0 6px 6px 0; }
-        .bottom-controls .bc-modes > button[aria-pressed="true"] { position: relative; z-index: 1; color: var(--text); font-weight: 700; background: var(--ctl); box-shadow: var(--on-line); }
+        /* (Not bold: a word that grows when it is on would push what stands beside it.) */
+        .bottom-controls .bc-modes > button[aria-pressed="true"] { position: relative; z-index: 1; color: var(--text); background: var(--ctl); box-shadow: var(--on-line); }
         .bottom-controls .bc-touch { color: var(--muted); }
         .bottom-controls .bc-touch::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border: 1px solid currentColor; border-radius: 50%; vertical-align: -1px; }
         .bottom-controls .bc-touch[aria-pressed="true"] { color: var(--text); background: var(--ctl); box-shadow: var(--on-line); }
         .bottom-controls .bc-touch[aria-pressed="true"]::before { background: var(--accent); border-color: var(--accent); }
         /* The roles keep their numbers whatever the width, and room for the end of each filled one's name where the window has it: the playing position goes into Details before the names do. */
-        .bc-roles { flex: 1 1 124px; min-width: max(124px, min(124px + 56px * var(--bc-filled, 0), 100vw - 134px)); max-width: 760px; display: flex; gap: 4px; }
+        .bc-roles { flex: 1 1 124px; min-width: max(124px, min(124px + 56px * var(--bc-filled, 0) + 78px * max(0, var(--bc-filled, 0) - 2), 100vw - 134px)); max-width: 760px; display: flex; gap: 4px; }
         /* A filled role takes the room before an empty one gives its word up; each chip shows its name while it has about 70 px for it (a container of its own). */
         .bottom-controls .bc-role { flex: 1 1 160px; min-width: 28px; max-width: 240px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 0 6px 0 6px; border-left: 4px solid var(--entry-base); background: var(--ctl); overflow: hidden; container-type: inline-size; }
         .bottom-controls .bc-role.slot-1 { border-left-color: var(--entry-compare); }
@@ -84,13 +85,13 @@ export function bottomStyles(): string {
         .bottom-controls .bc-role[aria-pressed="true"] { background: var(--ctl-hover); box-shadow: var(--on-line); font-weight: 700; }
         @container (max-width: 130px) { .bc-name-ext { display: none; } }
         @container (max-width: 54px) { .bc-role-name { display: none; } }
-        /* What ▶ is of, and where it is. The position's room is kept while nothing plays, so a start never moves what stands beside it. */
-        .bc-at { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; font-size: 12px; white-space: nowrap; }
+        /* What ▶ is of, and where it is: as wide whatever the name is and whether its time is written, so a start or a stop never moves what stands beside it (#1556). */
+        .bc-at { box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; width: clamp(132px, 25vw - 200px, 260px); font-size: 12px; white-space: nowrap; }
         .bc-at-name { flex: 0 1 auto; }
         .bc-at.is-playing > .bc-at-name { font-weight: 700; }
         .bc-at > #playback-display { flex: none; font-family: var(--font-mono); color: var(--muted); }
         /* The region and the band every ▶ plays. Quiet while none is set; set, the frame's own colour stands at its edge, as a role's does. */
-        .bc-chip { display: inline-flex; border: 1px solid var(--ctl-line); border-radius: 6px; color: var(--muted); white-space: nowrap; }
+        .bc-chip { box-sizing: border-box; display: inline-flex; border: 1px solid var(--ctl-line); border-radius: 6px; color: var(--muted); white-space: nowrap; }
         .bc-chip.is-set { background: var(--ctl); color: var(--text); }
         .bottom-controls .bc-chip > button { height: 28px; margin: -1px 0; border: 0; color: inherit; }
         .bottom-controls .bc-chip > .bc-chip-body { display: inline-flex; align-items: center; gap: 6px; }
@@ -102,12 +103,24 @@ export function bottomStyles(): string {
         .bc-chip.is-off { background: transparent; color: var(--muted); }
         .bc-chip.is-off .bc-chip-said { text-decoration: line-through; }
         .bc-chip-said { font-family: var(--font-mono); }
+        /* The … of a band's sound being made has its place while there is none. */
+        [data-bc-band-said]:not(.is-making)::after { content: '…'; visibility: hidden; }
+        /* Where the row has the room, a chip with nothing set is as wide as one set: what stands before it stays where it is (bottomControls.ts layout()). */
+        .bc-items.is-roomy > .bc-chip[data-bc="region"] { min-width: 242px; }
+        .bc-items.is-roomy > .bc-chip[data-bc="band"] { min-width: 268px; }
+        /* (Its roles have room for their names then: the chips do not take it from them.) */
+        .bc-items.is-roomy > .bc-roles { min-width: min(760px, 124px + 130px * var(--bc-filled, 0)); }
+        .bc-items.is-roomy > .bc-chip[data-bc]:lang(ja) { min-width: 228px; }
+        .bottom-controls .bc-items.is-roomy > .bc-chip > .bc-chip-body { flex: 1 1 auto; }
+        /* An event sounding is named in the chip as wide as it was. */
+        .bottom-controls .bc-chip.is-held > .bc-chip-body { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+        .bc-chip.is-held .bc-chip-said { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .bc-chip.is-set .bc-chip-whole, .bc-chip:not(.is-set) .bc-chip-said { display: none !important; }
         .bc-chip-heard { display: inline-flex; }
         .bc-chip-heard[hidden] { display: none; }
         .bottom-controls .bc-chip-heard > button { height: 28px; margin: -1px 0; padding: 0 7px; border-width: 0 0 0 1px; border-color: var(--line); border-radius: 0; color: var(--muted); }
-        .bottom-controls .bc-chip-heard > button[aria-pressed="true"] { color: var(--text); font-weight: 700; box-shadow: var(--on-line); }
-        .bc-chip.is-off .bc-chip-heard > button[aria-pressed="true"] { color: inherit; font-weight: inherit; box-shadow: none; }
+        .bottom-controls .bc-chip-heard > button[aria-pressed="true"] { color: var(--text); box-shadow: var(--on-line); }
+        .bc-chip.is-off .bc-chip-heard > button[aria-pressed="true"] { color: inherit; box-shadow: none; }
         .bottom-controls .bc-chip > .bc-chip-x { padding: 0; border-left: 1px solid var(--line); border-radius: 0 5px 5px 0; }
         .bottom-controls [hidden] { display: none; }
         .bc-more { position: relative; flex: none; }

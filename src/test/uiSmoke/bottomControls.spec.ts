@@ -89,6 +89,7 @@ test('the bar is one line, 44 px high and the only one at the bottom of a wide p
     // A narrow side panel: Play / Stop and the roles stay; the rest waits under Details, each once, and comes back when there is room.
     await page.setViewportSize({ width: 320, height: 600 });
     await expect.poll(async () => (await laid(page)).more.length, { message: 'at 320 px some parts wait under Details' }).toBeGreaterThan(0);
+    await expect.poll(async () => (await laid(page)).oneLine, { message: 'what stays is on one line inside the bar' }).toBe(true);
     const narrow = await laid(page);
     expect(narrow.row.slice(0, 1).concat(narrow.row.filter(name => name === 'roles')), `${RULE} Play / Stop and the roles never leave the row.`).toEqual(['play', 'roles']);
     expect([...narrow.row, ...narrow.more].sort(), 'no part is lost').toEqual(['at', 'band', 'modes', 'play', 'region', 'roles', 'touch']);
@@ -207,6 +208,41 @@ test('Play / Stop plays as Space does and stops what sounds; a loop is Repeat, P
     await expect(bar(page).locator('[data-action="play-stop-back"]'), 'nothing holds the playback after a stop… the paused track does').toBeEnabled();
     await bar(page).locator('[data-action="play-stop-back"]').click();
     await expect(bar(page).locator('[data-bc-more]'), 'a choice of Details closes it').not.toHaveAttribute('open', '');
+});
+
+test('a start and a stop move no button of the bar at any width; where the row has the room, neither does a region or a band placed (#1556)', async ({ page }) => {
+    await page.setViewportSize({ width: 2000, height: 900 });
+    await page.setContent(buildUiSmokeHtml(), { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.track-row').first()).toBeVisible();
+    await soundsWatched(page);
+    const places = (): Promise<Record<string, number>> => bar(page).evaluate(element => Object.fromEntries([...element.querySelectorAll<HTMLElement>('.bc-items button, .bc-more > summary')]
+        .filter(button => button.getClientRects().length && !button.matches('.bc-chip-on, .bc-chip-x, .bc-chip-heard > button, .bc-chip-body'))
+        .map(button => [`${button.dataset.mode ?? button.dataset.slot ?? button.dataset.action ?? 'details'}`, Math.round(button.getBoundingClientRect().left)])));
+    const rule = 'Rule: a start, a stop and, with room, a region or a band placed leave every button of the bar where it is (docs/display-rules/R01.md). Fix: bottomStyles.ts .bc-at / .is-roomy, bottomControls.ts layout()';
+    for (const width of [2000, 1400, 900, 600]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect.poll(async () => (await laid(page)).oneLine).toBe(true);
+        const quiet = await places();
+        await play(page).click();
+        await expect(page.locator('#playback-display')).toHaveText(/\d/);
+        expect(await places(), `${rule} (${width} px, playing)`).toEqual(quiet);
+        await play(page).click();
+        await expect(play(page)).toHaveAttribute('aria-pressed', 'false');
+        expect(await places(), `${rule} (${width} px, stopped)`).toEqual(quiet);
+    }
+    await page.setViewportSize({ width: 2000, height: 900 });
+    await expect(bar(page).locator('.bc-items')).toHaveClass(/is-roomy/);
+    const before = await places();
+    for (const [of, from, to] of [['region', '0.2', '0.6'], ['band', '1000', '2000']] as const) {
+        await bar(page).locator(`[data-action="play-${of}-open"]`).click();
+        const ends = bar(page).locator(`[data-stretch="${of}"] input`);
+        await ends.nth(0).fill(from);
+        await ends.nth(1).fill(to);
+        await bar(page).locator(`[data-action="play-${of}-set"]`).click();
+        await page.keyboard.press('Escape');
+        await expect(bar(page).locator(`[data-bc="${of}"]`)).toHaveClass(/is-set/);
+        expect(await places(), `${rule} (${of} placed)`).toEqual(before);
+    }
 });
 
 test('Touch plays off is handed to the extension to keep, and a new panel opens with it off', async ({ page }) => {

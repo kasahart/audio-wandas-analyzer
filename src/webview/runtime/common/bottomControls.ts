@@ -282,11 +282,15 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
     /** One line: the parts that do not fit wait under Details, the least needed first; they come back when there is room. */
     const layout = (): void => {
         if (laying || element.hidden || more.open) return;
-        if (!all.some(item => item.parentElement === over) && lines() <= 1) return;
+        const whole = (): boolean => !all.some(item => item.parentElement === over) && lines() <= 1;
+        if (row.classList.contains('is-roomy') && whole()) return;
         laying = true;
-        const focused = document.activeElement instanceof HTMLElement && element.contains(document.activeElement) ? document.activeElement : null;
+        const focused = element.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
         try {
             for (const item of all) place(item, row);
+            // With room for a region and a band as set, they have it from the start: placing one then moves nothing (#1556).
+            row.classList.add('is-roomy');
+            if (!whole()) row.classList.remove('is-roomy');
             const movable = all.map(item => ({ name: nameOf(item), keep: Number(item.dataset.keep ?? NaN) }));
             const gone = conditionsToMove(movable, 1, set => {
                 for (const item of all) place(item, set.includes(nameOf(item)) ? over : row);
@@ -362,6 +366,12 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         // The region as set, as every ▶ plays it: a track that ends inside it does not shorten what is said.
         // An event sounding is heard over its own stretch: the chip names it until it stops, and then the region again.
         const heard = state.event ?? state.region, chip = part('[data-bc="region"]');
+        // (As wide as it was while the event sounds: a start and a stop move no button.)
+        if (chip.classList.contains('is-held') !== !!state.event) {
+            const { width } = chip.getBoundingClientRect();
+            chip.classList.toggle('is-held', !!state.event);
+            chip.style.width = state.event && width ? `${width}px` : '';
+        }
         chip.classList.toggle('is-set', !!heard);
         part('[data-action="play-region-clear"]').hidden = !state.region || !!state.event;
         for (const of of ['region', 'band'] as const) {
@@ -377,6 +387,7 @@ export function createBottomControls(deps: BottomControlsDeps): BottomControls {
         text(part('[data-bc="region"] .bc-chip-name'), state.event ? strings.chipEvent : strings.chipRegion);
         text(regionSaid, heard ? `${formatClockTime(heard.from)} – ${formatClockTime(heard.to)}` : '');
         text(bandSaid, !state.bandSaid ? '' : state.bandSaid.making ? fill(strings.chipBandMaking, { band: state.bandSaid.text }) : state.bandSaid.text);
+        bandSaid.classList.toggle('is-making', !!state.bandSaid?.making);
         write(part('.bc-at-name'), barNameHtml(state.at ?? '', shown));
         part('.bc-at').classList.toggle('is-playing', state.playing);
         layout();
