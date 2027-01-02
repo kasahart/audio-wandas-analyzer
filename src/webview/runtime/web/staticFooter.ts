@@ -1,5 +1,5 @@
 import type { UiStrings } from '../../../shared/i18n/strings';
-import { SUPPORTED_AUDIO_FILE_EXTENSIONS } from '../../../shared/utils/audioTarget';
+import { RECORDING_DIALOG_EXTENSIONS } from '../../../shared/utils/audioTarget';
 import { setHint } from '../common/hintFooter';
 import { keyRouterFor } from '../../shell/keyRouter';
 import type { PythonState } from './staticWorker';
@@ -31,7 +31,7 @@ export function createStaticFooter(document: Document, window: Window, strings: 
     bar.style.cssText = 'display:flex;gap:10px;align-items:center;min-width:0;max-width:60%;padding-right:8px';
     const pick = document.createElement('input');
     pick.setAttribute('data-action', 'browser-open-wav');
-    pick.type = 'file'; pick.multiple = true; pick.accept = Array.from(SUPPORTED_AUDIO_FILE_EXTENSIONS).join(','); pick.setAttribute('aria-label', strings.btnOpenFile);
+    pick.type = 'file'; pick.multiple = true; pick.accept = RECORDING_DIALOG_EXTENSIONS.map(extension => `.${extension}`).join(','); pick.setAttribute('aria-label', strings.btnOpenFile);
     // The native file input labels itself in the browser's UI language, so a page-language button opens it instead.
     pick.style.cssText = 'display:none';
     const folderPick = document.createElement('input');

@@ -2,7 +2,7 @@ import type { CalibrationProfile } from '../../../shared/analysis/analysisTypes'
 import { SessionRequests } from '../../../shared/analysis/analysisSession';
 import { createListedRecordings } from '../../../shared/analysis/listedRecordings';
 import type { UiStrings } from '../../../shared/i18n/strings';
-import { backendErrorCode, isJsonObject } from '../../../shared/protocol/backendProtocol';
+import { backendErrorCode, backendErrorKind, isJsonObject } from '../../../shared/protocol/backendProtocol';
 import type { BrowserLimits, SummaryStatusResult } from '../../../shared/protocol/generated/backendProtocolSchema';
 import type { SummaryRequestMessage, SummaryValues } from '../../../shared/protocol/summaryMessages';
 import type { AsyncStore } from './idbStore';
@@ -166,7 +166,8 @@ export function createStaticSummary(deps: StaticSummaryDeps): StaticSummary {
                 } catch (error) {
                     if (!status.running) return;
                     const reason = error instanceof Error ? error.message : String(error);
-                    fail(one.key, reason);
+                    // (What reads it did not come over the network: nothing is known against the recording, and the next update reads it.)
+                    if (backendErrorKind(error) === 'not-downloaded') status.failure = strings.errorNotDownloaded; else fail(one.key, reason);
                     status.failed++;
                     // Refused is an answer of a Python that works; anything else may have left it without memory, or ended it.
                     if (reason !== strings.browserFileChanged && backendErrorCode(error) !== 'input-error') { mine.reader.reset(new Error('Replaced')); mine.reader = undefined; }

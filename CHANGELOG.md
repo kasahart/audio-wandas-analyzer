@@ -19,6 +19,7 @@ User-visible changes per release. Pull requests add a line under **Unreleased**;
 - **Compare: rest the pointer on a recording's line to see its spectrogram** in a small window over the figure, for each recording of a base group as well as for the compared ones. A dashed line in it marks the frequency you point at. Click the line to keep the window open (and, with **Touch plays** on, to hear the recording), and click in the spectrogram to play from there; `Esc` or **✕** closes it. The lines never move (#1543).
 
 - **Distribution: every recording can be seen and heard, however many there are, and in the browser version too** (#1536). Where the small pictures do not fit at their values, the recordings stand in a row under the distribution, in the order of the value, the one chosen large in the middle. Press or drag across the distribution, flick the row, turn the wheel, or press `←` / `→` to go along them; the one it stops at plays while **Touch plays** is on, a press on its picture plays from there, and **Play the next one after** goes on along the row. A press on a bar there goes to the recording instead of narrowing to the bar's range; Alt+drag still picks a range. **Pictures** off takes the row away.
+- **Browser version: a `.wdf` recording opens**, the file wandas saves a recording in, with the calibration it holds, as in VS Code (#1477). What it is read with (1.7 MB) is downloaded with the first one opened.
 
 **Fixed**
 

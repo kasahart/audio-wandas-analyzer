@@ -2,7 +2,7 @@ import type { UiStrings } from '../../../shared/i18n/strings';
 import type { BrowserLimits } from '../../../shared/protocol/generated/backendProtocolSchema';
 import { userErrorText } from '../../../shared/protocol/backendProtocol';
 import { FINDINGS_NAME } from '../../../shared/findings/findings';
-import { isSupportedAudioFile } from '../../../shared/utils/audioTarget';
+import { isRecordingFile } from '../../../shared/utils/audioTarget';
 import type { AsyncStore } from './idbStore';
 
 /** A file found under a picked or dropped folder, by its path from that folder's name. */
@@ -41,7 +41,7 @@ export async function collectSourceFiles(directory: FolderEntryHandle & { kind: 
     for (const entry of entries) {
         const path = `${prefix}/${entry.name}`;
         if (entry.kind === 'directory') await readOr(unreadable, path, () => collectSourceFiles(entry, path, found, unreadable));
-        else if (isSupportedAudioFile(entry.name) || entry.name === FINDINGS_NAME) await readOr(unreadable, path, async () => { found.push({ path, file: await entry.getFile() }); });
+        else if (isRecordingFile(entry.name) || entry.name === FINDINGS_NAME) await readOr(unreadable, path, async () => { found.push({ path, file: await entry.getFile() }); });
     }
 }
 
@@ -55,7 +55,7 @@ export async function collectDroppedSourceFiles(directory: FileSystemDirectoryEn
     for (const entry of entries) {
         const path = `${prefix}/${entry.name}`;
         if (entry.isDirectory) await readOr(unreadable, path, () => collectDroppedSourceFiles(entry as FileSystemDirectoryEntry, path, found, unreadable));
-        else if (isSupportedAudioFile(entry.name) || entry.name === FINDINGS_NAME) {
+        else if (isRecordingFile(entry.name) || entry.name === FINDINGS_NAME) {
             await readOr(unreadable, path, async () => { found.push({ path, file: await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject)) }); });
         }
     }

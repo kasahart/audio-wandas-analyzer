@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import type { DirectoryTreeNode } from '../shared/analysis/analysisTypes';
 import { getStrings } from '../shared/i18n/strings';
 import { pickItem } from './notify';
-import { isDesktopSourceFile, DESKTOP_SOURCE_DIALOG_EXTENSIONS, type SelectionTargetKind } from '../shared/utils/audioTarget';
+import { isRecordingFile, RECORDING_DIALOG_EXTENSIONS, type SelectionTargetKind } from '../shared/utils/audioTarget';
 
 const DIRECTORY_READ_CONCURRENCY = 8;
 /** Files and folders looked at before the listing stops; a folder this large is better opened a subfolder at a time. */
@@ -134,7 +134,7 @@ export async function buildDirectoryTree(
             if (listsFolder(name, type)) {
                 const children = await list(entryUri);
                 if (children.length > 0) { nodes.push({ type: 'directory', name, relativePath, children }); }
-            } else if ((type & vscode.FileType.Directory) === 0 && (type & vscode.FileType.File) !== 0 && isDesktopSourceFile(name)) {
+            } else if ((type & vscode.FileType.Directory) === 0 && (type & vscode.FileType.File) !== 0 && isRecordingFile(name)) {
                 nodes.push({ type: 'file', name, relativePath, filePath: entryUri.fsPath });
             }
         }
@@ -170,7 +170,7 @@ export async function pickAudioTarget(
                 ? strings.dialogSelectAudioFile
                 : strings.dialogAnalyzeAudioTarget,
         filters: targetKind !== 'directory'
-            ? { [strings.dialogAudioFilesFilter]: DESKTOP_SOURCE_DIALOG_EXTENSIONS }
+            ? { [strings.dialogAudioFilesFilter]: RECORDING_DIALOG_EXTENSIONS }
             : undefined,
     });
     return selected?.[0];
@@ -187,7 +187,7 @@ export async function pickAudioFiles(
         canSelectFiles: true,
         canSelectFolders: false,
         openLabel: strings.dialogSelectAudioFile,
-        filters: { [strings.dialogAudioFilesFilter]: DESKTOP_SOURCE_DIALOG_EXTENSIONS },
+        filters: { [strings.dialogAudioFilesFilter]: RECORDING_DIALOG_EXTENSIONS },
     });
     return selected ?? [];
 }

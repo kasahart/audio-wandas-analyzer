@@ -47,6 +47,19 @@
     "mosqito-1.2.1-py3-none-any.whl",
     "pyuff-2.5.8-py3-none-any.whl"
   ],
+  "wdf": {
+    "nativePackages": [
+      "h5py"
+    ],
+    "pureWheels": [
+      "h5netcdf-1.9.0-py3-none-any.whl"
+    ],
+    "assets": [
+      "h5py-3.13.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "pkgconfig-1.6.0-py3-none-any.whl",
+      "h5netcdf-1.9.0-py3-none-any.whl"
+    ]
+  },
   "assets": [
     {
       "path": "pyodide.mjs",
@@ -353,6 +366,30 @@
       "bytes": 69617,
       "component": "pyuff",
       "version": "2.5.8"
+    },
+    {
+      "path": "h5py-3.13.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "url": "https://cdn.jsdelivr.net/pyodide/v314.0.3/full/h5py-3.13.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "sha256": "1bfda90e046654273d7a3c1e50d6de75e583f328140c2c81044a07f9ecbbfeee",
+      "bytes": 1577464,
+      "component": "h5py",
+      "version": "3.13.0"
+    },
+    {
+      "path": "pkgconfig-1.6.0-py3-none-any.whl",
+      "url": "https://cdn.jsdelivr.net/pyodide/v314.0.3/full/pkgconfig-1.6.0-py3-none-any.whl",
+      "sha256": "81157722e71ec21c4aca36e97140eb92f44152fc765421e9cbfcddb3b3cc9e6c",
+      "bytes": 7083,
+      "component": "pkgconfig",
+      "version": "1.6.0"
+    },
+    {
+      "path": "h5netcdf-1.9.0-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/13/01/bf3bf9a48ae31db71778f7dfdc50fc3d96a393fe1488017a43505fd4d521/h5netcdf-1.9.0-py3-none-any.whl",
+      "sha256": "131c789c9ff42fe824b89ebaa511da2696dfd7a7b1d6a44595b3d96f5ac3cb15",
+      "bytes": 70441,
+      "component": "h5netcdf",
+      "version": "1.9.0"
     }
   ],
   "notices": [
@@ -778,6 +815,26 @@
       "source": "https://files.pythonhosted.org/packages/source/p/pandas/pandas-3.0.2.tar.gz",
       "url": "https://raw.githubusercontent.com/pandas-dev/pandas/v3.0.2/LICENSES/SAS7BDAT_LICENSE",
       "sha256": "458d5fd4175825440ad32d6bf6af45d1a19d4adb316b557d869c6560b6692e00"
+    },
+    {
+      "path": "HDF5-COPYING",
+      "component": "h5py",
+      "name": "HDF5",
+      "version": "1.12.1",
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/HDFGroup/hdf5/archive/refs/tags/hdf5-1_12_1.tar.gz",
+      "url": "https://raw.githubusercontent.com/HDFGroup/hdf5/hdf5-1_12_1/COPYING",
+      "sha256": "49875a6b3fd8a684f3d03d5418fcfa057efae9813194296d11f2828a24e4a6e0"
+    },
+    {
+      "path": "H5PY-ZLIB-LICENSE",
+      "component": "h5py",
+      "name": "zlib",
+      "version": "1.3.1",
+      "license": "Zlib",
+      "source": "https://github.com/madler/zlib/archive/refs/tags/v1.3.1.tar.gz",
+      "url": "https://raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE",
+      "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
     }
   ]
 }

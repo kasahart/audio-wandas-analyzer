@@ -111,19 +111,21 @@ def left_in_file(source: Path, nbytes: int, file_type: str | None = None) -> boo
 WDF_SUFFIX = ".wdf"
 
 
-def load_wdf(path: Path) -> wd.ChannelFrame:
+def load_wdf(path: Path, name: str | None = None) -> wd.ChannelFrame:
     """The time signal a .wdf holds, with the calibration saved in it. Refused when the file holds another kind of
-    Frame (a spectrum, a spectrogram), or when the packages wandas reads WDF with are not installed."""
+    Frame (a spectrum, a spectrogram), or when the packages wandas reads WDF with are not installed. ``name``: what
+    the person calls the file, where ``path`` is not that."""
+    name = name or path.name
     try:
         frame = wd.load(path)
     except ImportError as error:
         raise UnreadableFileError(
-            f'Reading {path.name} needs the WDF packages: pip install "wandas[io]" in the Python environment'
+            f'Reading {name} needs the WDF packages: pip install "wandas[io]" in the Python environment'
             " the Analyzer uses"
         ) from error
     if not isinstance(frame, wd.ChannelFrame):
         raise UnreadableFileError(
-            f"{path.name} holds a {type(frame).__name__}, not a time signal (ChannelFrame): only a time signal"
+            f"{name} holds a {type(frame).__name__}, not a time signal (ChannelFrame): only a time signal"
             " is shown as a track"
         )
     return frame

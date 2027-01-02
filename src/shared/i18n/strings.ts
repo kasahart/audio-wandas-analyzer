@@ -209,6 +209,8 @@ export interface UiStrings {
     errorBackendKilledOn: string;
     errorInvalidInput: string;
     errorAnalysisFailed: string;
+    /** The browser version: a package a file is read with is downloaded with the first such file, and did not come. */
+    errorNotDownloaded: string;
     csvRecordingEncoding: string;
     csvRecordingColumns: string;
     csvRecordingTimeText: string;
@@ -1747,7 +1749,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserAboutFileLimits: 'Each file: up to 2 GiB (CSV: 48 MiB).',
         browserAboutSessionLimits: 'Comparison: up to 8 tracks. A step over a whole recording, such as a filter: about 20 min of 48 kHz stereo; choose a region of a longer one.',
         browserAboutRecipes: 'Bundled recipes run on the loaded tracks.',
-        browserAboutUnsupported: 'Not available here: WDF, vscode.dev.',
+        browserAboutUnsupported: 'Not available here: vscode.dev.',
         browserAboutLicenses: 'Licenses of the software in the browser version',
         btnRecord: '● Record',
         hintRecord: 'Record from a microphone: when you stop, the recording joins the table\'s "Added files", is shown as a track and is downloaded as WAV',
@@ -1817,7 +1819,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExportLimit: 'Up to {mib} MiB in this browser; Chrome and Edge on a computer write longer regions.',
         browserExportDownload: 'No file to write to can be picked here: downloading the regions instead, up to {mib} MiB in total.',
         browserFolderOpened: 'Opened a folder with {count} audio or CSV files. Press a recording in the list to compare it; ＋ adds one more.',
-        browserDropNoWav: 'Drop audio or CSV files to add them as tracks; use Open Folder for folders.',
+        browserDropNoWav: 'Drop audio, .wdf or CSV files to add them as tracks; use Open Folder for folders.',
         calibrationNotApplied: 'The calibration could not be applied to the track: {error}',
         browserCalibrationNotKept: 'The browser did not store the calibration: it lasts until this page is closed.',
         dialogOk: 'OK',
@@ -1878,6 +1880,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         errorBackendKilledOn: 'The computer probably ran out of memory while working on {files}, so the system stopped Python. Open fewer long recordings at once, or cut the recording into shorter files.',
         errorInvalidInput: 'This request could not be processed.',
         errorAnalysisFailed: 'The analysis failed unexpectedly. Try again; if it keeps failing, report the details.',
+        errorNotDownloaded: 'What a .wdf file is read with could not be downloaded. Check the connection, and try again.',
         csvRecordingEncoding: "This CSV's characters could not be read. Save it again as CSV UTF-8.",
         csvRecordingColumns: "Line {line} of this CSV has {found} values, but the row of names has {expected}. Give every column a name, or remove the extra values.",
         csvRecordingTimeText: "The first column of this CSV must be the time, but line {line} has \"{value}\". Write seconds, a date with a four-digit year, or a clock time with seconds.",
@@ -3257,7 +3260,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserAboutFileLimits: '1ファイル: 2 GiBまで（CSVは48 MiBまで）',
         browserAboutSessionLimits: '比較: 最大8トラック。フィルタなど録音全体にかける手順は、48 kHzステレオで約20分まで（より長い録音は区間を選ぶ）',
         browserAboutRecipes: '同梱レシピは読み込んだトラックに対して実行できます。',
-        browserAboutUnsupported: '未対応: WDF・vscode.dev',
+        browserAboutUnsupported: '未対応: vscode.dev',
         browserAboutLicenses: '同梱ソフトのライセンス',
         btnRecord: '● 録音',
         hintRecord: 'マイクから録音。止めると表の「追加したファイル」に入り、すぐトラックとして表示され、WAV としてダウンロードもされる',
@@ -3327,7 +3330,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         browserExportLimit: 'このブラウザーでは合計 {mib} MiB まで。パソコンの Chrome・Edge なら、より長い区間も書き出せます。',
         browserExportDownload: 'ここでは書き込み先のファイルを選べないため、ダウンロードします（合計 {mib} MiB まで）。',
         browserFolderOpened: '音声か CSV のファイルを{count}件含むフォルダを開きました。一覧の録音を押すと比較相手になり、＋ で足せます。',
-        browserDropNoWav: 'ドロップできるのは音声ファイルとCSVです。フォルダは「フォルダを開く」から開いてください。',
+        browserDropNoWav: 'ドロップできるのは音声、.wdf、CSVのファイルです。フォルダは「フォルダを開く」から開いてください。',
         calibrationNotApplied: '校正をトラックに適用できませんでした：{error}',
         browserCalibrationNotKept: 'ブラウザーに校正を保存できませんでした。このページを閉じるまで有効です。',
         dialogOk: 'OK',
@@ -3388,6 +3391,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         errorBackendKilledOn: '{files} の処理中にパソコンのメモリが足りなくなったようで、OS が Python を止めました。一度に開く長い録音を減らすか、録音を短く切ったファイルにしてください。',
         errorInvalidInput: 'この要求を処理できませんでした。',
         errorAnalysisFailed: '解析が予期せず失敗しました。もう一度試し、繰り返す場合は詳細を添えて報告してください。',
+        errorNotDownloaded: '.wdf を読むための部品をダウンロードできませんでした。通信を確かめて、もう一度試してください。',
         csvRecordingEncoding: 'この CSV の文字を読めません。「CSV UTF-8」で保存し直してください。',
         csvRecordingColumns: 'この CSV の {line} 行目は値が {found} 個ですが、名前の行は {expected} 個です。どの列にも名前を付けるか、余分な値を消してください。',
         csvRecordingTimeText: 'この CSV の 1 列目は時刻にしてください。{line} 行目が「{value}」です。秒数、年が 4 桁の日付、秒まである時刻のどれかで書きます。',

@@ -256,6 +256,8 @@ const server = http.createServer((req,res) => {
         // In the dark theme: the page follows the browser's (docs/design-spec.md, D06), and the loudest cell is found below by the dark palette, whose green rises with the level.
         const page=await browser.newPage({colorScheme:'dark'});
         const errors=[]; page.on('pageerror',error=>errors.push(error.message));
+        const runtimeLock=JSON.parse(fs.readFileSync(path.join(base,'runtime/lock.json'),'utf8'));
+        const wdfDownloads=[]; page.on('request',request=>{ const name=path.basename(new URL(request.url()).pathname); if(runtimeLock.wdf.assets.includes(name)) wdfDownloads.push(name); });
         const origin=`http://127.0.0.1:${server.address().port}`;
         await page.goto(origin+'/analyzer/index.html');
         // The page speaks the browser's language: what it says is read from its own strings, not assumed English.
@@ -266,7 +268,7 @@ const server = http.createServer((req,res) => {
         await page.locator('[data-action="browser-about"]').click();
         const [licenses]=await Promise.all([page.waitForEvent('popup'),page.getByRole('link',{name:S.browserAboutLicenses}).click()]);
         await licenses.waitForLoadState();
-        const components=[...new Set(JSON.parse(fs.readFileSync(path.join(base,'runtime/lock.json'),'utf8')).assets.map(asset=>asset.component))];
+        const components=[...new Set(runtimeLock.assets.map(asset=>asset.component))];
         assert.deepEqual((await licenses.locator('section').evaluateAll(nodes=>nodes.map(node=>node.id))).sort(),components.sort(),'Rule: the licenses page names every component published. Fix: licenses_page in scripts/prepare-browser-runtime.py');
         assert.match(await licenses.locator('#soundfile').innerText(),/LGPL/);
         await licenses.close();
@@ -505,6 +507,20 @@ const server = http.createServer((req,res) => {
         assert.equal(await page.locator('.track-row').count(),3);
         // Chromium decodes neither AIFF nor a CSV blob, so only the FLAC track gets transport audio.
         assert.equal(await page.locator('audio').count(),1);
+        // A .wdf opens with the calibration saved in it; what it is read with is downloaded by the first one alone.
+        assert.deepEqual(wdfDownloads,[],'Rule: a visit without a .wdf does not download its packages. Fix: onDemand in browser/audio.worker.js');
+        const wdf=spawnSync(python.command,[...python.args,'-c','import sys,tempfile,pathlib,wandas as wd\nwith tempfile.TemporaryDirectory() as d:\n p=pathlib.Path(d)/"a.wdf"; wd.read(sys.argv[1]).with_calibration({0: wd.ChannelCalibration(factor=20.0,unit="Pa",ref=2e-5)}).save(p); sys.stdout.buffer.write(p.read_bytes())',fixturePath('short-stereo.wav')]);
+        assert.equal(wdf.status,0,String(wdf.stderr));
+        const savedWdf={name:'saved.wdf',mimeType:'application/octet-stream',buffer:wdf.stdout};
+        // Without the network it says so, and opens once the connection is back.
+        const wdfAsset=url=>runtimeLock.wdf.assets.includes(path.basename(url.pathname));
+        await page.route(wdfAsset,route=>route.abort());
+        await picker.setInputFiles(savedWdf);
+        await page.waitForFunction(said=>document.body.innerText.includes(said),S.errorNotDownloaded,{timeout:60000});
+        await page.unroute(wdfAsset);
+        await picker.setInputFiles(savedWdf);
+        await page.locator('.track-row',{hasText:'saved.wdf'}).filter({hasText:/dB SPL re 20 µPa/}).waitFor({timeout:60000});
+        assert.equal(new Set(wdfDownloads).size,runtimeLock.wdf.assets.length);
         for (const name of ['take.aiff','accel.csv']) assert.ok(await page.locator('.track-row',{hasText:name}).locator('.track-btns [disabled]').count()>0, name);
         await clearAll();
         await loadFile('short-stereo.wav');
@@ -616,7 +632,8 @@ const server = http.createServer((req,res) => {
         const cachedRuntime=/\/runtime\/(?!lock\.json$|pyodide\.mjs$|pyodide\.asm\.mjs$)[^/]+$/;
         await page.route(cachedRuntime,route=>{runtimeDownloads.push(path.basename(new URL(route.request().url()).pathname));return route.continue();});
         // Cache writes are not awaited by the boot, so the check waits until every runtime file is stored.
-        const runtimeAssetCount=JSON.parse(fs.readFileSync(path.join(base,'runtime/lock.json'),'utf8')).assets.length;
+        // (What only a .wdf needs is downloaded with the first one opened, and no sooner.)
+        const runtimeAssetCount=runtimeLock.assets.length-runtimeLock.wdf.assets.length;
         await page.waitForFunction(async count=>(await (await caches.open('awa-runtime')).keys()).length>=count,runtimeAssetCount,{timeout:60000});
         await page.reload();
         await picker.setInputFiles(fixturePath('short-stereo.wav'));

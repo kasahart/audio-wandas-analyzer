@@ -91,6 +91,18 @@ test('an update reads each recording once, one at a time in a Worker of its own,
     assert.equal((await page(files, first.store).plan()).new, 3);
 });
 
+test('a recording whose reader could not be downloaded is said so, and read by the next update (#1477)', { timeout: 20_000 }, async () => {
+    const app = page({ 'm/a.wdf': recording('one'), 'm/b.wav': recording('two') });
+    Reader.answer = command => (command.cmd === 'load' && String(command.sourceId).endsWith('.wdf')
+        ? { error: { code: 'input-error', kind: 'not-downloaded', message: 'TypeError: Failed to fetch' } } : Reader.usual(command));
+    const offline = await app.update(), plan = await app.plan();
+    assert.deepEqual([offline.done, offline.failed, offline.failure], [2, 1, STR.errorNotDownloaded]);
+    assert.deepEqual([plan.new, plan.failed, plan.unchanged], [1, 0, 1], `Rule: a failed download is not held against the recording. ${FIX} run()`);
+    Reader.answer = Reader.usual;
+    const back = await app.update();
+    assert.deepEqual([back.done, back.failed, back.failure, (await app.plan()).unchanged], [1, 0, '', 2]);
+});
+
 test('Stop ends the reading at once and keeps what was read; the next update goes on from there', { timeout: 20_000 }, async () => {
     const app = page({ 'm/a.wav': recording('one'), 'm/b.wav': recording('two'), 'm/c.wav': recording('three') });
     Reader.answer = command => (command.cmd === 'summarize' && command.filePath === '/sources/m/b.wav' ? undefined : Reader.usual(command));
