@@ -1251,7 +1251,7 @@ export function createFigure(options: FigureOptions): Figure {
     };
     /** Where the Δ lane is largest, in words (第 5 節 オ). */
     const largest = (): LargestDelta => largestDelta(current(), {
-        words: deltaWords, readable, none: noDeltaReason, inDb: lane => inDb(lane.axis), acrossText, valueText: lineValueText, levelUnit,
+        words: deltaWords, readable, chosen: () => view.x ?? [null, null], none: noDeltaReason, inDb: lane => inDb(lane.axis), acrossText, valueText: lineValueText, levelUnit,
         calibrated: line => lineKeys(line).every(key => spec?.keys.find(item => item.key === key)?.calibrated === true),
     });
     /** A lane's level words (its colour axis on an image lane, its axis up on a lane of level lines). */

@@ -62,7 +62,7 @@ test('the line\'s words stay while a picture is on its way, and the ▶ through 
     const line = new JSDOM(conclusionLineHtml(en, '')).window.document.querySelector<HTMLElement>('.stage-conclusion')!;
     const view = createConclusionLine(line, en), part = (name: string): HTMLElement => line.querySelector<HTMLElement>(name)!;
     const read = part('[data-action="stage-delta-read"]'), plays = ['[data-stage-conclusion-listen]', '[data-action="stage-delta-listen"]', '[data-action="stage-delta-listen-base"]'].map(part);
-    const note = (): string => part('.stage-conclusion-note').textContent.trim(), known = { waiting: false, point: {} as object | null, text: 'Largest Δ', peak: { calibrated: false } as { calibrated: boolean } | null, asked: false, bandText: '2.5 kHz–3.5 kHz' };
+    const note = (): string => part('.stage-conclusion-note').textContent.trim(), known = { waiting: false, point: { drawn: true } as { drawn: boolean } | null, text: 'Largest Δ', peak: { calibrated: false } as { calibrated: boolean } | null, asked: false, bandText: '2.5 kHz–3.5 kHz' };
     const rule = 'Rule: the figures under the first line do not jump, and it names no place of its own accord (docs/design-spec.md D03, docs/display-rules.md R7). Fix: paint in src/webview/runtime/compare/conclusionLine.ts';
     view.of(of);
     view.paint({ ...known, waiting: true, peak: null, point: null, text: '' }, null);
@@ -77,6 +77,10 @@ test('the line\'s words stay while a picture is on its way, and the ▶ through 
     assert.deepEqual(plays.map(play => [play.hidden, play.textContent]), [[false, 'Listen to 2.5 kHz–3.5 kHz'], [false, '▶ Compare 1'], [false, '■ Base']], rule);
     assert.match(note(), /^Not calibrated: .* Largest Δ$/u, `in the room of the step. ${rule}`);
     assert.equal(view.words().of, said, `an export does not have it. ${rule}`);
+    const show = part('[data-action="stage-delta-show"]');
+    assert.equal(show.hidden, true, rule);
+    view.paint({ ...known, point: { drawn: false }, asked: true }, null);
+    assert.deepEqual([show.hidden, /Largest Δ · off this axis Show it$/u.test(note())], [false, true], 'Rule: a point the axis drawn does not reach is said to be outside it, with a way to show it (docs/display-rules/R18.md). Fix: paint in src/webview/runtime/compare/conclusionLine.ts.');
     view.of({ ...of, base: { name: 'the median', heard: false } });
     view.paint({ ...known, asked: true }, null);
     assert.equal(plays[2].hidden, true, 'a base with no sound of its own');

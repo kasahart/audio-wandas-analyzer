@@ -872,7 +872,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     // The steps the comparison runs are bounded by the tracks it compares, as its step bar is, not by every file of the table.
     const comparedRecipes = () => entryScreen.recipes({ channels: compared.channels(), sampleRate: compared.rate(), fastestRate: compared.fastest() });
     stageMode = createTrackStageMode({
-        document,
+        document, linearAxis: frequencyScalePressed,
         window,
         beside: { ...keptComparisons.beside, settle: comparedEdits.settle, missed: comparedEdits.missed, anywhere: () => !pageLayout.covered() },
         comparedChanged: line => chosenRecording.choose(fileOfKey(line), 'compare', line),
@@ -1166,7 +1166,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         sounds.syncButtons();
         // A focused row's canvas says the keys that move its time cursor.
         attachFocusHint(tracksWrapper, '.track-row-figure canvas', hintFooter, STR.cursorHelpKeys);
-        const firstLine = { 'stage-delta-read': STR.hintStageConclusionRead, 'stage-delta-listen': STR.hintStageDeltaListen, 'stage-delta-listen-base': STR.hintStageBaseListen };
+        const firstLine = { 'stage-delta-read': STR.hintStageConclusionRead, 'stage-delta-show': STR.hintStageDeltaShow, 'stage-delta-listen': STR.hintStageDeltaListen, 'stage-delta-listen-base': STR.hintStageBaseListen };
         for (const [action, hint] of Object.entries(firstLine)) attachFocusHint(tracksWrapper, `[data-action="${action}"]`, hintFooter, hint);
         holdForPage(attachTrackKeys(keyRouterFor(window), {
             document, act: handleToolbarAction, playAtHand: () => bottom.bar?.playAtHand(),

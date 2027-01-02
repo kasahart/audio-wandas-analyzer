@@ -116,6 +116,8 @@ export interface CompareOverlayDeps {
     readout: HTMLElement;
     /** Told when where the two differ most, or whether it was asked for, is another. */
     headlineChanged?(): void;
+    /** The page's frequency axis goes from log to linear. */
+    linearAxis?(): void;
     /** Where the test attributes go: the part of each whole axis shown (data-x-window, …), the lines drawn, the memos. */
     zoomAttributes: HTMLElement;
     drawnAttribute: HTMLElement;
@@ -171,6 +173,8 @@ export interface CompareOverlayScreen {
     headline(): (NonNullable<ReturnType<DeltaHeadline['said']>> & { /** That point was asked for (`readLargest`), and is still the one. */ asked: boolean }) | null;
     /** That point is asked for: it is marked on the figure, and the first line says both values and the difference there. */
     readLargest(): void;
+    /** The frequency axis goes linear, which reaches that point where a log one does not. */
+    showLargest(): void;
     /** What the base group's line and band shown are (charts/compareOverlay.ts); null without one. */
     baseDrawn(): ReturnType<typeof baseDrawn>;
     /** The recordings the picture on show is without, each with the figure service's reason. */
@@ -376,12 +380,23 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
     };
 
     /** The point asked for, and the picture it was largest in: of another range or other recordings it is asked for again. */
-    let askedFor: string | null = null;
+    let askedFor: string | null = null, marked: string | null = null;
     const headline = createDeltaHeadline({
         document: deps.document, ...(deps.place ? { place: deps.place } : {}), answers: deps.answers, words: deps.words,
-        deltaSlot: () => recordings.comparedSlot, changed: () => deps.headlineChanged?.(),
+        deltaSlot: () => recordings.comparedSlot, changed: () => { markLargest(); deps.headlineChanged?.(); },
     });
-    const pointNow = (): string | null => { const said = headline.said(); return said?.point ? JSON.stringify([said.point, said.text, recordings.compare[0], recordings.base]) : null; };
+    const pointNow = (): string | null => { const said = headline.said(); return said?.point ? JSON.stringify([said.point.x, said.point.within, said.text, recordings.compare[0], recordings.base]) : null; };
+    /** The point asked for is marked on the figure, once its axis reaches it (a log one begins above the lowest frequencies). */
+    const markLargest = (): void => {
+        const now = pointNow(), point = headline.said()?.point;
+        // (Off the axis its mark went: back on one that reaches it, it is marked again.)
+        if (point?.drawn === false) marked = null;
+        const seen = figure?.inspect();
+        // (A read still on its way when the next picture comes is not answered: nothing is read, and it is asked for again.)
+        if (!figure || !seen || seen.waiting || !point?.drawn || now !== askedFor || (now === marked && seen.readout)) return;
+        marked = now;
+        figure.read(OVERLAY_LINE.compare(1), point.x);
+    };
     const table = deps.tableView ? createConditionTable({ document: deps.document, ...(deps.place ? { place: deps.place } : {}), answers: deps.answers, words: deps.words, view: deps.tableView }) : null;
     /** What the table is of: the spec's sets, while a condition is compared with a base as lines over one another. */
     let tabled: { spec: FigureSpec; compare: readonly string[] } | null = null;
@@ -430,7 +445,7 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             range = specified ? { view, under: deps.freshZoom() } : null;
             deps.rerender();
         });
-        made.on('picture', members => { counted = members; pathOfKeyBefore.clear(); written(); deps.letGo?.(answersLetGo(members?.shown.excluded ?? [], lastSpec?.keys ?? [])); });
+        made.on('picture', members => { markLargest(); counted = members; pathOfKeyBefore.clear(); written(); deps.letGo?.(answersLetGo(members?.shown.excluded ?? [], lastSpec?.keys ?? [])); });
         made.on('reset', () => deps.wholeZoom?.());
         // A click on an event's line leaves it out or puts it back; the pointer on one says so.
         // (On the line itself: a click in the empty part of the plot leaves nothing out.)
@@ -612,8 +627,16 @@ export function createCompareOverlayScreen(deps: CompareOverlayDeps): CompareOve
             const said = headline.said(), now = pointNow();
             if (!said?.point || !now) return;
             askedFor = now;
-            figure?.read(OVERLAY_LINE.compare(1), said.point.x);
+            marked = null;
+            markLargest();
             deps.headlineChanged?.();
+        },
+        showLargest() {
+            // (A figure with a scale of its own has that one changed, as its axis's own menu would; else the page's setting is.)
+            const requests = deps.answers.figure(deps.place), own = requests.frequencyScaleChoice() === 'log';
+            if (own) requests.setFrequencyScaleChoice('linear');
+            requests.dispose();
+            if (!own) deps.linearAxis?.();
         },
         baseDrawn: () => (lastSpec ? baseDrawn(lastSpec) : null),
         leftOut: () => (countsNow()?.shown.excluded ?? []).flatMap(item => { const path = pathFor(item.key); return path ? [{ path, reason: item.reason }] : []; }),

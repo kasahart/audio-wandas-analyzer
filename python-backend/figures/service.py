@@ -757,7 +757,12 @@ class FigureService:
                 # (A Δ of two conditions' means names no point of its own accord: its numbers are read where asked.)
                 named = {line.id for line in lane.lines if line.of == "delta"}
                 for plan in (plan for plan in lines if plan.id in named):
-                    peak = delta_peak(plan.id, plan.xs, plan.values, confirmed.x, positive)
+                    # Over frequency the point is looked for in the same frequencies on both scales of the axis (every
+                    # one above 0 Hz, or the range the person chose): a log axis is only drawn from 20 Hz (R18).
+                    searched = (
+                        confirmed_ends(across, (0.0, float(limits[1]))) if target.x_kind == "frequency" else confirmed.x
+                    )
+                    peak = delta_peak(plan.id, plan.xs, plan.values, searched, positive or target.x_kind == "frequency")
                     if peak is not None and target.x_kind in ("frequency", "band"):
                         # Over frequency the peak stands in a band (what its sound is listened to through).
                         band = peak_band(

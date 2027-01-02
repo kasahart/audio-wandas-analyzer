@@ -86,6 +86,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'listen-band-clear',
     'band-missed-off',
     'stage-delta-read',
+    'stage-delta-show',
     'stage-delta-listen',
     'stage-delta-listen-base',
     'stage-conclusion-report',
@@ -622,9 +623,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'read-largest-difference',
-        label: 'In Compare, read the point where the compared recording and the base differ most in the range shown, only when asked: the figure marks it, the readout says both values and the difference, and the buttons that listen through its band come beside it',
+        label: 'In Compare, read the point where the compared recording and the base differ most, in the same frequencies on a linear and a log axis or in the range zoomed to, only when asked: the figure marks it (where the log axis begins above it, a button shows it on a linear one), the readout says both values and the difference, and the buttons that listen through its band come beside it',
         entryPoints: ['results-toolbar'],
-        triggers: ['stage-delta-read'],
+        triggers: ['stage-delta-read', 'stage-delta-show'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

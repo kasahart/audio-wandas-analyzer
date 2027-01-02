@@ -783,6 +783,35 @@ def test_the_headline_of_a_delta_over_frequency_carries_its_band_and_one_over_ti
     assert "band" not in over_time and over_time["value"] == 10.0
 
 
+def test_the_headline_is_the_same_point_on_a_linear_and_a_log_frequency_axis_and_in_a_range_chosen() -> None:
+    """R18 (#1583): the point is looked for in the same frequencies however the axis is drawn, under 20 Hz too."""
+    rule = (
+        "Rule: how the frequency axis is drawn changes no largest difference (see docs/display-rules/R18.md). "
+        "Fix: searched in python-backend/figures/service.py"
+    )
+    answers = _known()
+    values = _flat(-30.0)
+    values[0], values[2], values[PEAK] = 90.0, 0.0, -10.0  # 0 Hz (no point), 15.625 Hz: Δ 45 dB, 3125 Hz: 35 dB
+    answers["d"] = _answer("d", values)
+    service = FigureService(Source(answers), CombineOps())
+    low, high = (XS[2], 45.0), (XS[PEAK], 35.0)
+    wanted = {None: low, (0.0, 4000.0): low, (None, 4000.0): low, (10.0, None): low, (100.0, 4000.0): high}
+    for at, (across, point) in enumerate(wanted.items()):
+        seen = []
+        for scale in ("linear", "log", "linear"):
+            spec = {**_spec(["a", "b", "c"], ["d"]), "frequencyScale": scale}
+            view = {"view": {"x": list(across)}} if across else {}
+            picture = _draw(service, spec, figure=f"f{at}{len(seen)}", **view)
+            (headline,) = picture["headlines"]
+            assert (headline["x"], headline["value"]) == point, f"{rule} ({scale}, {across})"
+            seen.append(headline)
+            exported = service.export(
+                {"spec": spec, "view": view.get("view"), "dataId": picture["dataId"], "requestNumber": 1}
+            )
+            assert exported["headlines"] == picture["headlines"], rule
+        assert seen[0] == seen[1] == seen[2], rule
+
+
 def test_the_headline_is_the_point_a_read_of_it_gives_in_the_reads_own_form() -> None:
     """計算オ's headline carries what a read of its point carries (the line, the point's index, its place, its data step
     and its unrounded answer): the Figure writes both the same way."""

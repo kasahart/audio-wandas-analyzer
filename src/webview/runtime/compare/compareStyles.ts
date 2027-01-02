@@ -235,6 +235,8 @@ export function compareStyles(narrow: number): string {
         .stage-conclusion-say > * { flex: none; }
         /* Under both the words and the buttons, and never cut (#1512). Its usual lines are kept while it is empty: nothing below it moves. */
         .stage-conclusion-note { order: 1; flex: 1 0 100%; margin: -6px 0 0; min-height: 1.5em; font-size: 12px; line-height: 1.5; color: var(--muted); }
+        .stage-delta-show { display: inline; margin: 0; padding: 0 4px; border: 0; background: none; font: inherit; color: var(--text); text-decoration: underline; cursor: pointer; }
+        .stage-delta-show[hidden] { display: none; }
         @container stage-conclusion (width < 860px) { .stage-conclusion-note { min-height: 3em; } }
         /* Each recording's name over a line in its role's colour, as in the table and the legend. */
         .stage-conclusion-say > .stage-conclusion-name { display: flex; flex: 0 1 auto; min-width: 3ch; overflow: hidden; }

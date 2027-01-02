@@ -11,7 +11,7 @@ import { ROLE_COLORS } from '../../../shared/gui/roleColors';
 import { hasNumber, roleName } from '../../../shared/gui/roleNames';
 import { HEAD_LEAST, NAME_TAIL, sharedEnd, tailLength } from '../common/nameTail';
 
-type Strings = Pick<UiStrings, 'stageConclusionCompared' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionRead' | 'hintStageConclusionRead' | 'stageConclusionListen' | 'stageConclusionHandOver'
+type Strings = Pick<UiStrings, 'stageConclusionCompared' | 'stageConclusionOf' | 'stageConclusionUncalibrated' | 'stageConclusionRead' | 'stageDeltaOutside' | 'stageDeltaShow' | 'hintStageDeltaShow' | 'hintStageConclusionRead' | 'stageConclusionListen' | 'stageConclusionHandOver'
     | 'ariaStageConclusion' | 'compareReportHint' | 'stageConclusionGroup' | 'stageConclusionGroupMean' | 'dsSlotCompare' | 'entryBase' | 'hintStageBaseListen' | 'hintStageDeltaListen' | 'findingWrite' | 'hintFindingWrite'>;
 
 /** What is compared. */
@@ -29,7 +29,9 @@ export function conclusionLineHtml(strings: Strings, reportHint: string): string
     return `<section class="stage-conclusion" data-stage-figure-head aria-label="${escapeHtml(strings.ariaStageConclusion)}" hidden>`
         + `<div class="stage-conclusion-words"><p class="stage-conclusion-say" data-stage-conclusion></p></div>`
         // What it is of; then where the two differ most, once it was asked for, or why they have no such point.
-        + `<p class="stage-conclusion-note"><span data-stage-conclusion-of></span> <span data-stage-conclusion-largest></span></p>`
+        + `<p class="stage-conclusion-note"><span data-stage-conclusion-of></span> <span data-stage-conclusion-largest></span>`
+        // (In the line of its words, no taller than they are: the figures do not move for it.)
+        + ` <button type="button" class="stage-delta-show" data-action="stage-delta-show" data-hint="${escapeHtml(strings.hintStageDeltaShow)}" aria-description="${escapeHtml(strings.hintStageDeltaShow)}" hidden></button></p>`
         + `<div class="stage-conclusion-acts"><button type="button" class="tb-btn" data-action="stage-delta-read" data-hint="${escapeHtml(strings.hintStageConclusionRead)}" aria-description="${escapeHtml(strings.hintStageConclusionRead)}">${escapeHtml(strings.stageConclusionRead)}</button>`
         + `<span data-stage-conclusion-listen hidden></span>`
         + `<button type="button" class="tb-btn stage-delta-listen" data-action="stage-delta-listen" aria-pressed="false" data-hint="${escapeHtml(strings.hintStageDeltaListen)}" aria-description="${escapeHtml(strings.hintStageDeltaListen)}" hidden></button>`
@@ -103,7 +105,7 @@ export function conclusionOf(strings: Strings, calibrated: boolean, of: Compared
 }
 
 /** What the overlay says of where the two differ most (screens/compareOverlay.ts); null: nothing, there is no difference of the two here. */
-export type Largest = { /** Its picture is on its way: what was said before stays. */ waiting: boolean; /** The point, `text` its words; with none, why (empty: not known yet). */ point: unknown; text: string; /** Of levels: whether both are calibrated. */ peak: { calibrated: boolean } | null; /** It was asked for; `bandText`: the band it stands in. */ asked: boolean; bandText: string } | null;
+export type Largest = { /** Its picture is on its way: what was said before stays. */ waiting: boolean; /** The point, `text` its words; with none, why (empty: not known yet). */ point: { /** Whether the axis drawn reaches it. */ drawn: boolean } | null; text: string; /** Of levels: whether both are calibrated. */ peak: { calibrated: boolean } | null; /** It was asked for; `bandText`: the band it stands in. */ asked: boolean; bandText: string } | null;
 
 export interface ConclusionLine {
     /** What the line is of now; null: nothing is compared. While a step is `held` the line keeps its room, so the step stays under the pointer (#1285). */
@@ -120,7 +122,7 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
         return found;
     };
     const say = query('[data-stage-conclusion]'), place = query('[data-stage-conclusion-largest]'), note = query('[data-stage-conclusion-of]'), listen = query('[data-stage-conclusion-listen]');
-    const read = query('[data-action="stage-delta-read"]'), compared = query('[data-action="stage-delta-listen"]'), base = query('[data-action="stage-delta-listen-base"]');
+    const read = query('[data-action="stage-delta-read"]'), show = query('[data-action="stage-delta-show"]'), compared = query('[data-action="stage-delta-listen"]'), base = query('[data-action="stage-delta-listen-base"]');
     let now: Compared | null = null, written = '', none = '', calibrated = true;
     return {
         of(next, held = false) {
@@ -134,7 +136,12 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             if (line.classList.contains('is-kept')) return;
             // (Between two pictures, each zoom, the words stay as they are, or the figures would jump: #1512. Only what was read goes: it was of the range before.)
             if (!largest?.waiting) { calibrated = largest?.peak?.calibrated !== false; none = largest?.point ? '' : largest?.text ?? ''; }
-            place.textContent = largest?.asked ? largest.text : none;
+            const beyond = !!largest?.asked && largest.point?.drawn === false;
+            // (A button that had the keys and goes away while the next picture is on its way would leave them nowhere.)
+            const keyed = [show, compared, base].find(button => button === line.ownerDocument.activeElement);
+            place.textContent = largest?.asked ? largest.text + (beyond ? strings.stageDeltaOutside : '') : none;
+            show.hidden = !beyond;
+            show.textContent = beyond ? strings.stageDeltaShow : '';
             const html = now ? conclusionHtml(strings, now) : '';
             if (html !== written) say.innerHTML = written = html;
             // (In the room of the step and the region, which the figure's title says too: the figures do not move for it.)
@@ -148,6 +155,7 @@ export function createConclusionLine(line: HTMLElement, strings: Strings): Concl
             listen.textContent = band && strings.stageConclusionListen.replace('{band}', band);
             listen.hidden = compared.hidden = !band;
             base.hidden = !band || !now?.base.heard;
+            if (keyed?.hidden) read.focus();
         },
         words: () => ({
             said: !now ? [] : [...say.childNodes].map(node => {
