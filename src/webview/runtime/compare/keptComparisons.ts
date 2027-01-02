@@ -31,11 +31,11 @@ export interface KeptComparisonsDeps {
     steps: Pick<StepsState<RecipeDocument>, 'current'>;
     band: Pick<ListenBandState, 'now' | 'off' | 'without' | 'read' | 'set'>;
     /** The files chosen as tracks, read already or not. */
-    selection: { readonly paths: readonly string[] };
+    selection: { readonly paths: readonly string[]; readonly passing: string | null };
     tracks: { ofFile(filePath: string): { readonly id: TrackId; readonly result: { error?: unknown }; readonly runtime: { offsetSeconds: number } } | undefined; indexOf(id: TrackId): number; offsetOf(filePath: string): number };
     actions: {
         setOffset(index: number, seconds: number): void; setShown(filePaths: readonly string[], shown: boolean): void;
-        stand(): TracksStand; puttingBack(files: readonly string[], run: () => void): string[];
+        stand(): TracksStand; puttingBack(files: readonly string[], run: () => void): string[]; look(filePath: string): void;
     };
     entry(): { readonly kept: KeptComparisonList; batch<T>(fn: () => T): T; opened(): number; readonly leftOut: KeptOfFolder['leftOut']; loaded(): boolean; isListed(): boolean; rowInfo(line: string): { label: string } };
     /** The arrangement on screen (`COMPARE`: the comparison), and the way to one. */
@@ -67,6 +67,8 @@ export interface Beside {
     made: readonly string[];
     /** The recordings that became tracks in the change made from here: they are none again on the way back. */
     shown: string[];
+    /** The recording looked at as it was left: one that became a track is looked at again on the way back. */
+    passing?: string | null;
 }
 
 export type KeptComparisons = ReturnType<typeof createKeptComparisons>;
@@ -104,7 +106,7 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
     }
     /** The page's side of an edit of the whole comparison (stepBar.ts `whole`). */
     const beside = {
-        now: (): Beside => ({ opened: deps.entry().opened(), place: deps.entry().kept.now(true), band: bandNow(), offsets: offsetsOf(deps.selection.paths), leftOut: deps.entry().leftOut.now(), order: deps.actions.stand().files, tracks: [...deps.selection.paths], arrangement: deps.arrangement.now(), made: [], shown: [] }),
+        now: (): Beside => ({ opened: deps.entry().opened(), place: deps.entry().kept.now(true), band: bandNow(), offsets: offsetsOf(deps.selection.paths), leftOut: deps.entry().leftOut.now(), order: deps.actions.stand().files, tracks: [...deps.selection.paths], passing: deps.selection.passing, arrangement: deps.arrangement.now(), made: [], shown: [] }),
         put(given: unknown, from: unknown): string | void { return comparison.quietly(() => putBeside(given as Beside, from as Beside)); },
         /** What of `before`, seen before a change, is another now, alone, with the names of what changed; null: nothing is. */
         changed(this: void, before: Beside): { beside: Beside; what: string[] } | null {
@@ -124,7 +126,7 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
             return {
                 what: [...(leftOut ? [strings.editLeftOut] : compared ? [strings.editCompared] : moved && !base ? [strings.editTracks] : []), ...(base ? [strings.editBase] : []), ...(band ? [strings.editBand] : []), ...(offsets ? [strings.editOffset] : [])],
                 beside: {
-                    opened: before.opened, made: [], shown: added, order: before.order, tracks: gone,
+                    opened: before.opened, made: [], shown: added, passing: before.passing ?? null, order: before.order, tracks: gone,
                     // (The grouping and the filters come back where they changed with what is compared, and stay as they are by then where not.)
                     ...(placed ? { place: { ...was, table: listed ? was.table : null } } : {}), ...(leftOut ? { leftOut: before.leftOut } : {}),
                     ...(band ? { band: before.band } : {}), ...(placed || offsets || gone.length ? { offsets: before.offsets } : {}),
@@ -152,7 +154,10 @@ export function createKeptComparisons(deps: KeptComparisonsDeps) {
             if (here.shown.length) deps.actions.setShown(here.shown, true);
         });
         const extra = target.shown.filter(file => deps.selection.paths.includes(file));
-        if (extra.length) deps.actions.setShown(extra, false);
+        const looked = extra.find(file => file === target.passing);
+        if (looked !== undefined) deps.actions.look(looked);
+        const off = extra.filter(file => file !== looked);
+        if (off.length) deps.actions.setShown(off, false);
         here.tracks = here.tracks.filter(file => !deps.selection.paths.includes(file));
         if (target.offsets) setOffsets(target.offsets);
         if (target.arrangement !== undefined) goTo(target.arrangement);

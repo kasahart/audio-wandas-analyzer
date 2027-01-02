@@ -150,6 +150,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'toggle-playback',
     'stop-playback',
     'remove-track',
+    'track-keep',
     'track-up',
     'track-down',
     'offset-up',
@@ -754,9 +755,9 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
     },
     {
         id: 'track-visual-controls',
-        label: 'Take a track off (its colour is its role\'s), and move its row up or down',
+        label: 'Take a track off (its colour is its role\'s), move its row up or down, and keep the recording shown for a look as a track',
         entryPoints: ['track-control'],
-        triggers: ['remove-track', 'reanalyze-changed', 'track-up', 'track-down'],
+        triggers: ['remove-track', 'track-keep', 'reanalyze-changed', 'track-up', 'track-down'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

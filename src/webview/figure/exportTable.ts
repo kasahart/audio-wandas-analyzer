@@ -47,3 +47,11 @@ export function tableOf(reply: FigureExportResult | null, asked: string, names: 
         [column.xs, column.values, ...(column.low && column.high ? [column.low, column.high] : [])].map(values => cell(values[at]))));
     return { status: 'rows', dataId: asked, header, rows, columns: columns.map(column => ({ ...column, axis: names.axes.get(column.lane) ?? '' })), used: new Map((reply.members?.lines ?? []).map(line => [line.line, line.used])) };
 }
+
+/** The table without some of its lines. */
+export function withoutLines(table: FigureTable, out: (line: string) => boolean): FigureTable {
+    if (table.status !== 'rows' || !table.columns.some(column => out(column.line))) return table;
+    const kept = table.columns.flatMap(column => Array<boolean>(column.low && column.high ? 4 : 2).fill(!out(column.line)));
+    const columns = table.columns.filter(column => !out(column.line)), length = Math.max(0, ...columns.map(column => column.xs.length));
+    return { ...table, columns, header: table.header.filter((_, at) => kept[at]), rows: table.rows.slice(0, length).map(row => row.filter((_, at) => kept[at])) };
+}

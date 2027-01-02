@@ -78,6 +78,7 @@ export const NOT_CHART_VALUES: Readonly<Record<string, string>> = {
     'src/webview/runtime/entry/roleChip.ts:attachRoleChips': 'the role chip\'s menu of slots (compare 1–3), not a value',
     'src/webview/runtime/entry/entryRuntime.ts:dropLoose': 'how many recordings were taken off the tracks: a count, no measured value',
     'src/webview/runtime/entry/entryRuntime.ts:makeRoom': 'how many recordings were taken off the tracks, as dropLoose: a count, no measured value',
+    'src/webview/runtime/tracks/passingRows.ts:passingCount': 'how many recordings are tracks beside the temporary one: a count, no measured value',
     'src/webview/runtime/tracks/trackRoles.ts:drawn': 'how many tracks have no number: a count, no measured value',
     'src/webview/runtime/entry/entryRuntime.ts:syncColumns': 'the table\'s column count for the layout (data-cols), not shown',
     'src/webview/runtime/tracks/offsetInlineEditor.ts:openOffsetEditor': 'the offset field\'s starting text, the user\'s own setting in milliseconds',

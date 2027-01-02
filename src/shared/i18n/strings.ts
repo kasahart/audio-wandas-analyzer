@@ -582,6 +582,16 @@ export interface UiStrings {
     roleCellOtherName: string;
     entryAdded: string;
     entryThere: string;
+    entryLooked: string;
+    /** The recording shown for a look beside the tracks: its word, its button, and how many are tracks beside it. */
+    trackPassing: string;
+    trackPassingHint: string;
+    trackKeep: string;
+    trackKeepHint: string;
+    trackKept: string;
+    tracksAndPassing: string;
+    trackAndPassing: string;
+    passingAlone: string;
     roleGiven: string;
     roleTaken: string;
     roleStays: string;
@@ -1787,7 +1797,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         findingsNotFinding: '{file} could not be read: finding {n}',
         sampleFolderName: 'samples',
         emptyConditions: 'Conditions are compared in Compare. Open one with ▸ and press a recording to see it here',
-        emptyNoTracks: 'Press a recording in the list to compare it; ＋ adds one more and × takes it off',
+        emptyNoTracks: 'Press a recording in the list to see it here. ＋ keeps it as a track; 0 and 1 compare two',
         selectionEmptyHint: 'Open a folder to list every file here',
         btnOpenFile: 'Add files',
         browserEmptyPrompt: 'Add recordings. Audio and CSV files can also be dropped here',
@@ -2272,6 +2282,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         roleCellOtherName: 'Compared without a number',
         entryAdded: '{name} is in Tracks now',
         entryThere: '{name} is in Tracks already',
+        entryLooked: '{name} is shown for now. ＋ keeps it',
+        trackPassing: 'temporary',
+        trackPassingHint: 'Shown for now: the next recording you press takes its place',
+        trackKeep: '＋ Keep',
+        trackKeepHint: 'Keeps it as a track. A number keeps it too',
+        trackKept: 'Kept as a track',
+        tracksAndPassing: '{n} tracks and 1 temporary',
+        trackAndPassing: '1 track and 1 temporary',
+        passingAlone: '1 temporary',
         roleGiven: '{name}: {role}',
         roleTaken: '{name} has no number now',
         roleStays: '{name} stays the base. Press 0 at another recording to change it',
@@ -3345,7 +3364,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         findingsNotFinding: '{file} を読めません: {n} 件目の気づき',
         sampleFolderName: 'サンプル',
         emptyConditions: '条件は「重ねる」で比べます。▸ で開いて録音を押すと、ここに並びます',
-        emptyNoTracks: '一覧の録音を押すと、比較相手になります。＋ でもう 1 本足せます',
+        emptyNoTracks: '一覧の録音を押すと、ここに出ます。＋ でトラックに残し、0 と 1 で 2 本を比べます',
         selectionEmptyHint: 'フォルダを開くと、全ファイルの表がここに出ます',
         btnOpenFile: 'ファイルを追加',
         browserEmptyPrompt: '録音を追加してください。音声ファイルや CSV をここにドロップしても追加できます',
@@ -3830,6 +3849,15 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         roleCellOtherName: '番号なしの比較',
         entryAdded: '{name} をトラックに出しました',
         entryThere: '{name} はもうトラックにあります',
+        entryLooked: '{name} を仮に見せています。＋ で残せます',
+        trackPassing: '仮',
+        trackPassingHint: '仮に見せています。次の録音を押すと入れ替わります',
+        trackKeep: '＋ 残す',
+        trackKeepHint: 'トラックに残します。番号を付けても残ります',
+        trackKept: 'トラックに残しました',
+        tracksAndPassing: 'トラック {n} 本と、仮の 1 本',
+        trackAndPassing: 'トラック 1 本と、仮の 1 本',
+        passingAlone: '仮の 1 本',
         roleGiven: '{name} の番号：{role}',
         roleTaken: '{name} の番号を外しました',
         roleStays: '{name} は基準のままです。替えるには、ほかの録音の 0 を押してください',

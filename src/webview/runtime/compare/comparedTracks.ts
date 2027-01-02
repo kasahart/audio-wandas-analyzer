@@ -17,7 +17,7 @@ import type { StageTrack } from './trackStageMode';
 interface ComparedTrack { readonly protocolIndex: number; readonly result: ComparisonTrackState; readonly runtime: { hidden: boolean } }
 
 export interface ComparedTracksDeps {
-    tracks: { readonly displayOrder: readonly TrackId[]; require(id: TrackId): ComparedTrack };
+    tracks: { readonly displayOrder: readonly TrackId[]; require(id: TrackId): ComparedTrack; isPassing(id: TrackId): boolean };
     comparison: Pick<ComparisonState, 'slots'>;
     entry: {
         /** The channel (from 1) of `path` that a comparison with `comparePath` reads; null: all of them. */
@@ -38,7 +38,7 @@ export interface ComparedTracksDeps {
 
 export function createComparedTracks(deps: ComparedTracksDeps) {
     const { tracks: trackStore, comparison } = deps;
-    const shown = (): ComparedTrack[] => trackStore.displayOrder.map(id => trackStore.require(id)).filter(record => !record.runtime.hidden && !record.result.error);
+    const shown = (): ComparedTrack[] => trackStore.displayOrder.filter(id => !trackStore.isPassing(id)).map(id => trackStore.require(id)).filter(record => !record.runtime.hidden && !record.result.error);
     const slotted = (): LineKey[] => comparison.slots().filter((key): key is LineKey => !!key);
     const over = (of: { track(track: ComparisonTrackState): number; member(member: { channels?: number; rate?: number }): number | undefined }, pick: (...values: number[]) => number): number | undefined => {
         // (A condition's recordings are no tracks: what their headers say of them.)

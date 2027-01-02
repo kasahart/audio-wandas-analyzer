@@ -67,6 +67,8 @@ export class TrackStore {
     constructor(
         results: readonly ComparisonTrackState[],
         private readonly createRuntime: () => TrackRuntimeState,
+        /** A file shown for a look alone, no track (common/selectionSync.ts). */
+        private readonly looks: (filePath: string) => boolean = () => false,
     ) {
         results.forEach((result, protocolIndex) => {
             const record = this.createRecord(result, protocolIndex);
@@ -184,7 +186,16 @@ export class TrackStore {
         }
         this.displayOrder.splice(fromPosition, 1);
         this.displayOrder.splice(toPosition, 0, fromId);
+        this.passingLast();
         return true;
+    }
+
+    /** Drawn for a look alone: compared, exported and counted nowhere (docs/design-spec.md D11). */
+    isPassing(id: TrackId): boolean { return this.looks(this.require(id).result.filePath); }
+
+    /** One looked at stands under the tracks. */
+    passingLast(): void {
+        this.displayOrder = [...this.displayOrder.filter(id => !this.isPassing(id)), ...this.displayOrder.filter(id => this.isPassing(id))];
     }
 
     /** The results of the active tracks, in protocol order: what the runtime's protocol indices point into. */
@@ -199,6 +210,7 @@ export class TrackStore {
     applyAnalysisUpdate(results: ComparisonTrackState[]): ReconcileResult & { results: ComparisonTrackState[] } {
         const reconciliation = this.reconcile(results, (nextResult, previousResult) =>
             Object.assign({}, nextResult, { audioSource: previousResult?.audioSource || nextResult.audioSource || '' }));
+        this.passingLast();
         this.noteRates();
         return { ...reconciliation, results: this.activeResults() };
     }

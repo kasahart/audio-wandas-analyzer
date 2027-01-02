@@ -26,6 +26,8 @@ export interface TrackRowEventsDeps {
     stepTrack(trackId: TrackId, by: -1 | 1): void;
     reorder: (from: TrackId, to: TrackId) => void;
     removeTrack(trackId: TrackId): void;
+    /** The one shown for a look becomes a track. */
+    keepTrack(trackId: TrackId): void;
     /** A track pressed or given the focus is the recording chosen. */
     choose(filePath: string): void;
     /** The frame's controls, in a row's box: the band and the loop taken away, the view zoomed to the loop. */
@@ -54,6 +56,7 @@ export function attachTrackRowEvents(deps: TrackRowEventsDeps): () => void {
         'zoom-to-selection': () => deps.zoomToLoop(),
         'frame-handle': ({ target }) => { target.focus(); deps.hint(strings.hintFrameHandle); },
         'remove-track': ({ trackId }) => deps.removeTrack(trackId),
+        'track-keep': ({ trackId }) => deps.keepTrack(trackId),
         // The file changed on disk after it was analysed: every track is analysed again (unchanged ones keep their version).
         'reanalyze-changed': () => deps.readChanged(),
         'configure-calibration': ({ trackId, trackIndex, event }) => {

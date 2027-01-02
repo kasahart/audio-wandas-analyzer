@@ -70,6 +70,8 @@ export interface AnalyzeSelectedFilesMessage {
     filePaths: string[];
     /** Sent by the panel's Clear, so a host can tell it from unchecking the last file. */
     clearAll?: true;
+    /** The one of them shown for a look, no track: the first let go where there is no room, and not kept for the next time. */
+    passing?: string;
 }
 
 export function isAnalyzeSelectedFilesMessage(message: unknown): message is AnalyzeSelectedFilesMessage {
@@ -77,10 +79,11 @@ export function isAnalyzeSelectedFilesMessage(message: unknown): message is Anal
         return false;
     }
 
-    const candidate = message as { type?: unknown; requestId?: unknown; filePaths?: unknown; clearAll?: unknown };
+    const candidate = message as { type?: unknown; requestId?: unknown; filePaths?: unknown; clearAll?: unknown; passing?: unknown };
     return candidate.type === 'analyze-selected-files'
         && typeof candidate.requestId === 'string'
         && (candidate.clearAll === undefined || candidate.clearAll === true)
+        && (candidate.passing === undefined || typeof candidate.passing === 'string')
         && Array.isArray(candidate.filePaths)
         && candidate.filePaths.every((filePath) => typeof filePath === 'string');
 }

@@ -483,7 +483,7 @@ test('static page prompts in the empty results pane and keeps limits behind the 
     await expect(entryRow(page, '/sources/selected.wav')).not.toHaveClass(/is-shown/);
 });
 
-test('static page opens a folder onto the entry table, whose rows become tracks when pressed or with ＋ and leave with a lane\'s ×', async ({ page }) => {
+test('static page opens a folder onto the entry table, whose rows become tracks with ＋ and leave with a lane\'s ×', async ({ page }) => {
     const folder = mkdtempSync(join(tmpdir(), 'awa-folder-'));
     mkdirSync(join(folder, 'rec', 'day2'), { recursive: true });
     writeFileSync(join(folder, 'rec', 'first.wav'), tinyWav());
@@ -513,10 +513,13 @@ test('static page opens a folder onto the entry table, whose rows become tracks 
     await page.locator('[data-action="remove-track"]').first().click();
     await expect(page.locator('.track-row')).toHaveCount(0);
     await expect(page.locator('#entry-dock tr[data-file-path]')).toHaveCount(2);
-    // A click on a row adds it to the tracks; × takes it off, ＋ adds it. The empty view says so.
+    // A click on a row shows it for now; ＋ adds it to the tracks, × takes it off. The empty view says so.
     await expect(page.locator('#empty-state p')).toHaveText(getStrings('en').emptyNoTracks);
     await entryRow(page, '/sources/rec/first.wav').locator('.entry-nm').click();
-    await expect(page.locator('.track-row')).toHaveCount(1);
+    await expect(page.locator('.track-row.is-passing')).toHaveCount(1);
+    await expect(entryRow(page, '/sources/rec/first.wav')).not.toHaveClass(/is-shown/);
+    await entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark').click();
+    await expect(page.locator('.track-row:not(.is-passing)')).toHaveCount(1);
     await expect(entryRow(page, '/sources/rec/first.wav')).toHaveClass(/is-shown/);
     await expect(entryRow(page, '/sources/rec/first.wav').locator('td.entry-mark')).toHaveText('×');
     // A file in a slot goes off the tracks and out of its slot together, as a lane's × does.

@@ -9,11 +9,15 @@ import type { ComparisonState } from '../../state/comparison';
 import { slotsOfFile } from '../common/entrySlots';
 import { hintAttr } from '../common/hintFooter';
 import { OTHER_CELL, roleCellsHtml, type RoleCellStrings } from '../common/roleCells';
+import type { SelectionSync } from '../common/selectionSync';
+import { passingCount, syncPassingRows, type PassingStrings } from './passingRows';
 
 export interface TrackRolesDeps {
     document: Document;
-    strings: RoleCellStrings & Pick<UiStrings, 'looseTake' | 'looseTakeHint' | 'looseMakeRoom' | 'uiLocale'>;
+    strings: RoleCellStrings & PassingStrings & Pick<UiStrings, 'looseTake' | 'looseTakeHint' | 'looseMakeRoom' | 'uiLocale'>;
     comparison: Pick<ComparisonState, 'slots'>;
+    /** The tracks, and the recording shown for a look beside them. */
+    selection: Pick<SelectionSync, 'paths' | 'passing' | 'isPassing'>;
     /** The number a file's track has, and the channel where it is one channel's. */
     role(filePath: string): { slot: number; ch: number | null } | undefined;
     nameOf(filePath: string): string;
@@ -55,11 +59,13 @@ export function createTrackRoles(deps: TrackRolesDeps) {
             const box = document.getElementById('ruler-spacer'), files = deps.loose();
             if (box) {
                 const text = files.length > 1 ? strings.looseTake.replace('{n}', uiNumber(files.length, strings.uiLocale)) : '';
-                if (box.textContent !== text) {
-                    box.innerHTML = text && `<button type="button" class="track-btn" data-action="tracks-drop-loose"${hintAttr(strings.looseTakeHint)}>${escapeHtml(text)}</button>`;
-                    box.classList.toggle('has-loose', !!text);
+                const count = deps.selection.passing === null ? '' : passingCount(deps.selection.paths.length, strings);
+                if (box.textContent !== count + text) {
+                    box.innerHTML = (count && `<span class="tracks-count">${escapeHtml(count)}</span>`) + (text && `<button type="button" class="track-btn" data-action="tracks-drop-loose"${hintAttr(strings.looseTakeHint)}>${escapeHtml(text)}</button>`);
+                    box.classList.toggle('has-loose', !!(count || text));
                 }
             }
+            syncPassingRows(document, strings, file => deps.selection.isPassing(file));
             // (On the line that names what was not added, in every view: the same, and what was asked for comes in their place.)
             const room = document.querySelector<HTMLElement>('[data-action="left-out-room"]'), waiting = deps.waiting();
             if (room) {

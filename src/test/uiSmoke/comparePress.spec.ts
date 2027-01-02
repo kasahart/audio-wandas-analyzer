@@ -81,12 +81,15 @@ test('↑ and ↓ only choose; 1, ↓, 2 is two recordings compared; a number pr
     await expect.poll(() => slots(page), { message: NUMBER }).toEqual([null, a, null, null]);
 });
 
-test('beside the tracks a press, and Enter on the row the keys are on, add a recording to them without a number and leave the others', async ({ page }) => {
+test('beside the tracks a press adds nothing to them (#1589); ＋, and Enter on the row the keys are on, add a recording without a number and leave the others', async ({ page }) => {
     await openEntry(page, scanned!, { docked: true });
     const [a, b, c] = await keysOf(page, 3);
-    await name(page, a).click();
-    await name(page, b).click();
-    for (const key of [a, b]) await expect(mark(page, key), `Rule: beside the tracks a press adds to them, and takes none off (docs/design-spec.md D11). ${FIX} press()`).toHaveText('×');
+    for (const key of [a, b]) {
+        await name(page, key).click();
+        await expect(mark(page, key), `Rule: beside the tracks a press shows a recording for now, and adds none to them (docs/design-spec.md D11). ${FIX} press()`).toHaveText('＋');
+    }
+    for (const key of [a, b]) await mark(page, key).click();
+    for (const key of [a, b]) await expect(mark(page, key), `Rule: ＋ adds to the tracks, and takes none off (docs/design-spec.md D11). ${FIX} toggle()`).toHaveText('×');
     await name(page, a).click();
     await expect(mark(page, a), 'a press on a track only goes to it').toHaveText('×');
     await page.locator('[data-entry-table]').focus();

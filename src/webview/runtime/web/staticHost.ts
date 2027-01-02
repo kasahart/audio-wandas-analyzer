@@ -571,7 +571,9 @@ export function createStaticHost(deps: StaticHostDeps): WebviewHostApi {
             if (!tree.size) return;
             const myGeneration = sourceGeneration.current;
             const myRequest = ++selectionRequests;
-            const wanted = new Set(message.filePaths.filter(path => tree.has(path)));
+            const wanted = new Set(message.filePaths.filter(path => tree.has(path))), { passing } = message;
+            // The one shown for a look gives its place to a track asked for.
+            if (passing !== undefined && sources.get(passing) && wanted.size > limit.maxSources) wanted.delete(passing);
             asked = wanted;
             const isLatest = (): boolean => myRequest === selectionRequests;
             enqueueBatch(async () => {

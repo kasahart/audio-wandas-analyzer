@@ -1,6 +1,6 @@
 /**
- * What the entry table compares and shows as tracks, as it is chosen there: ＋ (or a press beside the tracks) adds a
- * recording to the tracks, × takes it off, and its number (0 the base, 1–3, or compared without one) is given by hand,
+ * What the entry table compares and shows as tracks, as it is chosen there: ＋ adds a recording to the tracks, × takes
+ * it off, a press beside the tracks shows it for a look, and its number (0 the base, 1–3, or compared without one) is given by hand,
  * by its cells or its key (docs/design-spec.md D11). Nothing is given a number by itself. The slots themselves are held
  * in state/comparison.ts; what is compared is always shown as a track, and one that loses its number stays one.
  */
@@ -18,6 +18,8 @@ export interface EntryComparedDeps {
     /** The files shown as tracks now, and what shows or takes off some. */
     shownFiles(): ReadonlySet<string>;
     setShown(filePaths: readonly string[], shown: boolean): void;
+    /** Shows a recording for a look beside the tracks, in the place of the one before. */
+    look?: ((this: void, filePath: string) => void) | undefined;
     /** How the tracks stand, and `run` putting back recordings that were among them then: each comes back as it stood. */
     stand?: ((this: void) => TracksStand) | undefined;
     puttingBack?: ((this: void, stood: TracksStand, run: () => void) => void) | undefined;
@@ -141,17 +143,19 @@ export function createEntryCompared(deps: EntryComparedDeps) {
     /** The slot a row is compared in, or any row of its recording (`any`: a tile stands for all of them). */
     const comparedAt = (row: DatasetRow, any: boolean): number => slots().findIndex((own, slot) => slot > 0 && (own === row.key || (any && own !== null && subjectOf(own) === row.filePath)));
     /**
-     * A row pressed: one that is compared is the one compared now. `add`: the press adds too (the list beside the
-     * tracks): its recording becomes a track, without a number, and the others stay. A condition is no track.
+     * A row pressed: one that is compared is the one compared now. `beside`, in the list beside the tracks: one that is
+     * no track is shown there for a look, or (`keep`) becomes one, without a number; the others stay. A condition is no track.
      */
-    function press(key: LineKey | null, any = false, add = false): 'added' | 'there' | 'compared' | 'chosen' {
+    function press(key: LineKey | null, any = false, beside: false | 'look' | 'keep' = false): 'added' | 'looked' | 'there' | 'compared' | 'chosen' {
         const row = deps.rowOf(key);
         if (!row) return 'chosen';
         const at = comparedAt(row, any), there = deps.shownFiles().has(row.filePath);
         if (at > 0) { comparison.setCompared(at); deps.changed(); }
-        if (add && conditionOf(row.key) === null) {
-            if (!there) { show([row.filePath], true); return 'added'; }
-            return 'there';
+        if (beside && conditionOf(row.key) === null) {
+            if (there) return 'there';
+            if (beside === 'look') { deps.look?.(row.filePath); return 'looked'; }
+            show([row.filePath], true);
+            return 'added';
         }
         return at > 0 ? 'compared' : 'chosen';
     }
@@ -199,6 +203,13 @@ export function createEntryCompared(deps: EntryComparedDeps) {
     }
     return {
         set, put, press, restore, notAdded,
+        /** The list is gone through beside the tracks: the recording rested on is shown for a look, where it is no track. */
+        restOn(key: LineKey | null): boolean {
+            const row = deps.rowOf(key);
+            if (!row || conditionOf(row.key) !== null || deps.shownFiles().has(row.filePath)) return false;
+            deps.look?.(row.filePath);
+            return true;
+        },
         /** What is compared and shown now, to be put back by the answer. */
         asNow(): () => void {
             const before = [...slots()], compared = comparison.compared(), stood = stand();
@@ -257,4 +268,13 @@ export function createEntryCompared(deps: EntryComparedDeps) {
             if (deps.rowOf(key) && key !== baseCondition() && !slots().includes(key)) set(withSlot(slots(), slot, key), slot);
         },
     };
+}
+
+/** How long ↑ or ↓ rests on a recording before it is shown for a look: the ones gone past are not read. */
+const REST_MS = 200;
+/** What the keys rest on, told once they have rested. */
+export function createRest(rested: (key: LineKey) => void): { on(key: LineKey): void; stop(): void } {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = (): void => { clearTimeout(timer); };
+    return { stop, on(key) { stop(); timer = setTimeout(() => { rested(key); }, REST_MS); } };
 }

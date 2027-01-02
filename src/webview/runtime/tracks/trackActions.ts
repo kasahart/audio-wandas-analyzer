@@ -10,10 +10,10 @@ import type { TrackRecord, TrackStore } from './trackStore';
 
 export interface TrackActionsDeps {
     document: Document;
-    strings: Pick<UiStrings, 'announceTrackRemoved' | 'trackFirst' | 'trackLast'>;
+    strings: Pick<UiStrings, 'announceTrackRemoved' | 'trackKept' | 'trackFirst' | 'trackLast'>;
     store: TrackStore;
     tracks: Pick<ReturnType<typeof createTrackLookup>, 'ofFile' | 'indexOf' | 'runtimeAt'>;
-    selection: Pick<SelectionSync, 'has' | 'add' | 'remove' | 'clear' | 'paths'>;
+    selection: Pick<SelectionSync, 'has' | 'add' | 'remove' | 'clear' | 'paths' | 'passing' | 'isPassing' | 'lookAt'>;
     /** The host is asked for the files chosen now (`none`: they were all taken off). */
     ask(none?: boolean): void;
     /** How many of the files listed are chosen is shown again. */
@@ -45,10 +45,12 @@ export function createTrackActions(deps: TrackActionsDeps) {
     /** A file chosen no more has no place to come back to, also where its track was still on its way. */
     function takeOff(filePath: string): void {
         selection.remove(filePath);
+        if (selection.passing === filePath) selection.lookAt(null);
         store.returnsAfter(filePath, null);
     }
     function clear(): void {
         selection.clear();
+        selection.lookAt(null);
         store.noneReturns();
     }
     /** Tracks are analysed (waveform, spectrogram) for the files compared from the entry table, or the old screen's. */
@@ -85,6 +87,20 @@ export function createTrackActions(deps: TrackActionsDeps) {
     }
     return {
         select, reorder, setOffset,
+        /**
+         * A recording shown for a look, under the tracks and no track itself, in the place of the one looked at before
+         * (docs/design-spec.md D11); one that was a track is none from then on. No edit: nothing that is compared changes.
+         */
+        look(this: void, filePath: string): void {
+            if (selection.passing === filePath) return;
+            takeOff(filePath);
+            store.allowExplicitSelection(filePath);
+            selection.lookAt(filePath);
+            deps.count();
+            deps.ask();
+            deps.changed();
+            deps.redraw();
+        },
         stand(this: void): TracksStand {
             const records = store.displayOrder.map(id => store.require(id)).filter(record => selection.has(record.result.filePath));
             return {
@@ -120,6 +136,16 @@ export function createTrackActions(deps: TrackActionsDeps) {
             }
             deps.changed();
         },
+        /** The one shown for a look is a track from now on. */
+        keep(this: void, id: TrackId): void {
+            const filePath = store.get(id)?.result.filePath;
+            if (filePath === undefined || !selection.isPassing(filePath)) return;
+            deps.changing();
+            select([filePath]);
+            deps.changed();
+            deps.redraw();
+            deps.announce(strings.trackKept);
+        },
         hideAll(this: void): void {
             clear();
             deps.count();
@@ -131,7 +157,7 @@ export function createTrackActions(deps: TrackActionsDeps) {
             if (!record?.active) return;
             const { result, protocolIndex } = record;
             // (Its offset goes with its track, before its role does.)
-            deps.changing();
+            if (!selection.isPassing(result.filePath)) deps.changing();
             document.getElementById('track-row-' + protocolIndex)?.remove();
             deps.leaving(record);
             record.runtime.hidden = true;
@@ -149,7 +175,7 @@ export function createTrackActions(deps: TrackActionsDeps) {
         },
         /** One place up or down among the tracks shown; its menu stays open, so the button is there for the next step. */
         step(this: void, id: TrackId, by: -1 | 1): void {
-            const shown = store.displayOrder.filter(other => !store.require(other).runtime.hidden);
+            const shown = store.displayOrder.filter(other => !store.require(other).runtime.hidden && !store.isPassing(other));
             const next = shown[shown.indexOf(id) + by];
             const pressed = document.activeElement as HTMLElement | null;
             if (next === undefined) { deps.say(by < 0 ? strings.trackFirst : strings.trackLast); return; }

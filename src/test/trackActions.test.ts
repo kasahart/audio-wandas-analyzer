@@ -3,7 +3,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import type { ComparisonTrackState } from '../webview/runtime/common/types';
-import { OrderedSelection } from '../shared/utils/directorySelection';
+import { SelectionSync } from '../webview/runtime/common/selectionSync';
 import { createTrackActions } from '../webview/runtime/tracks/trackActions';
 import { createTrackLookup } from '../webview/runtime/tracks/trackLookup';
 import { TrackStore } from '../webview/runtime/tracks/trackStore';
@@ -13,10 +13,10 @@ const recording = (filePath: string, more: Partial<ComparisonTrackState> = {}): 
 
 function mount() {
     const opened = [recording('/a.wav'), recording('/b.wav', { sampleRateHz: 48000 }), recording('/a.wav')];
-    const store = new TrackStore(opened, () => ({ offsetSeconds: 0, hidden: false }));
+    const chosen = new SelectionSync({ rootLabel: '', listedFilePaths: [], selectedFilePaths: ['/a.wav', '/b.wav'], listsFiles: true });
+    const store = new TrackStore(opened, () => ({ offsetSeconds: 0, hidden: false }), path => chosen.isPassing(path));
     const { document } = new JSDOM('<!doctype html><body><div id="stacked-wrap"><p id="track-row-0"></p><p id="track-row-1"></p><p id="track-row-2"></p></div></body>').window;
-    const chosen = new OrderedSelection(), calls: string[] = [], changes: boolean[] = [];
-    for (const path of ['/a.wav', '/b.wav']) chosen.add(path);
+    const calls: string[] = [], changes: boolean[] = [];
     const say = (what: string) => () => { calls.push(what); };
     const tracks = createTrackLookup(store, say('out of date'));
     const actions = createTrackActions({
@@ -157,4 +157,41 @@ test('a track put back and taken off again before the host answered has no place
         store.applyAnalysisUpdate([recording('/b.wav'), recording('/c.wav'), recording('/a.wav')]);
         assert.deepEqual(store.displayOrder.map(id => store.require(id).result.filePath), ['/b.wav', '/c.wav', '/a.wav'], `${name}. Rule: one chosen anew stands last. Fix: takeOff() and clear() in trackActions.ts`);
     }
+});
+
+test('seven recordings looked at in turn leave the tracks as they are, with the last one alone under them; kept, it is a track', () => {
+    const { store, actions, chosen, changes } = mount(), rule = 'Rule: a look adds no track, and the next takes its place (docs/design-spec.md D11). Fix: look() in src/webview/runtime/tracks/trackActions.ts';
+    const answer = (): void => { const asked = chosen.nextRequest('s').filePaths; chosen.noteAnswer(asked, asked); chosen.adoptHostSelection(asked); store.applyAnalysisUpdate(asked.map(path => recording(path))); };
+    const drawn = (): string[] => store.displayOrder.map(id => store.require(id).result.filePath);
+    for (let n = 1; n <= 7; n += 1) {
+        actions.look(`/look${n}.wav`);
+        answer();
+        assert.deepEqual([[...chosen.paths], drawn(), actions.stand().files], [['/a.wav', '/b.wav'], ['/a.wav', '/b.wav', `/look${n}.wav`], ['/a.wav', '/b.wav']], rule);
+    }
+    assert.deepEqual(changes, [], `${rule}: no edit to undo`);
+    const looked = store.displayOrder.find(id => store.isPassing(id))!;
+    actions.step(store.displayOrder[1], 1);
+    assert.equal(store.displayOrder.at(-1), looked, `${rule}: it stays under the tracks`);
+    actions.setShown(['/c.wav'], true);
+    answer();
+    assert.deepEqual([drawn().slice(-2), chosen.passing], [['/c.wav', '/look7.wav'], '/look7.wav'], `${rule}: a track added stands over it`);
+    actions.keep(looked);
+    assert.deepEqual([chosen.passing, [...chosen.paths], store.isPassing(looked), changes.length], [null, ['/a.wav', '/b.wav', '/c.wav', '/look7.wav'], false, 1], 'Rule: kept, it is a track, which ↶ takes back. Fix: keep() in trackActions.ts');
+    // (As ↶ does of one kept: it is looked at again.)
+    actions.look('/look7.wav');
+    assert.deepEqual([chosen.passing, chosen.paths.includes('/look7.wav')], ['/look7.wav', false]);
+    actions.remove(looked);
+    assert.deepEqual([chosen.passing, drawn()], [null, ['/a.wav', '/b.wav', '/c.wav']], rule);
+});
+
+test('the host\'s answer never makes a track of one looked at, late or early', () => {
+    const { chosen } = mount(), rule = 'Rule: a look is no track, whatever the host reports of it. Fix: adoptHostSelection in src/webview/runtime/common/selectionSync.ts';
+    const answer = (...paths: string[]): string[] => { chosen.noteAnswer(paths, paths); chosen.adoptHostSelection(paths); return [...chosen.paths]; };
+    chosen.lookAt('/x.wav');
+    assert.deepEqual([answer('/a.wav'), chosen.passing], [['/a.wav'], '/x.wav'], `${rule} (an answer sent before it was asked for)`);
+    assert.deepEqual([answer('/a.wav', '/x.wav'), chosen.nextRequest('s').passing], [['/a.wav'], '/x.wav'], rule);
+    chosen.lookAt('/y.wav');
+    assert.deepEqual([answer('/a.wav', '/x.wav'), chosen.isPassing('/x.wav')], [['/a.wav'], true], `${rule} (the one before, still reported)`);
+    assert.deepEqual([answer('/a.wav', '/y.wav'), chosen.isPassing('/x.wav')], [['/a.wav'], false], rule);
+    assert.deepEqual([answer('/a.wav', '/x.wav'), chosen.passing], [['/a.wav', '/x.wav'], null], 'Rule: opened again by hand it is a track, and a look the host let go is none. Fix: selectionSync.ts');
 });

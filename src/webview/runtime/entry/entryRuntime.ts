@@ -51,7 +51,7 @@ import {
     lineKey, recordingKey, rowTitle,
 } from '../../../shared/dataset/datasetTable';
 import { recordingTitles } from '../../../shared/dataset/recordingTitles';
-import { createEntryCompared } from './entryCompared';
+import { createEntryCompared, createRest } from './entryCompared';
 import { fileNamed, recordingAt, rowKeyAt } from './entryNamed';
 import { createEntryKept } from './entryKept';
 import type { KeptOfFolder } from '../common/keptComparison';
@@ -193,14 +193,14 @@ export interface EntryScreenDeps {
     maximizedChanged?(maximized: boolean): void;
     /** Beside the figures on a narrow page: the list is done with (one was pressed), or has something to ask. */
     foldList?(folded: boolean): void;
-    /** The list stands beside the tracks (Tracks is shown, not Compare): a press in it adds to them, and the track comes into sight. */
+    /** The list stands beside the tracks (Tracks is shown, not Compare): a press in it shows the recording there, and it comes into sight. */
     inTracks?(): boolean; revealTrack?(filePath: string): void;
     /** A step failed on a file: the step bar that shows the chain marks it. */
     stepsChanged?(): void;
     /** The files shown as tracks in the track view, each with whether it is hidden there (👁). */
     shownTracks?(): ReadonlyMap<string, boolean>;
     /** Shows a file as a track, or takes it off the track view. */
-    setShown?(filePath: string, shown: boolean): void;
+    setShown?(filePath: string, shown: boolean): void; /** Shows one for a look beside the tracks. */ look?(this: void, filePath: string): void;
     /** Shows many files as tracks at once (one analysis request), or takes them all off. */
     setShownMany?(filePaths: readonly string[], shown: boolean): void;
     /** How the tracks stand, and a change that puts some back as they stood. */
@@ -665,12 +665,12 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     const picking = createEntryCompared({
         comparison, saveSlots: next => deps.saveSlots(next), shownFiles: () => shownFiles(),
         setShown: (paths, shown) => { if (paths.length > 1 && deps.setShownMany) deps.setShownMany(paths, shown); else for (const path of paths) deps.setShown?.(path, shown); },
-        stand: deps.tracksStand, puttingBack: deps.puttingBack,
+        stand: deps.tracksStand, puttingBack: deps.puttingBack, look: deps.look,
         rowOf: key => (chosen.mode === 'all' ? rowOf(key) ?? null : null), listed: () => entryLines.grouping(),
         // (「比較中のみ」 lists the recordings of the conditions compared: a condition is no track, whose change would say so.)
         changed: () => { if (chosen.tracksOnly) rebuild(); else { render(); tellCompare(); } },
     });
-    const setSlots = picking.set;
+    const setSlots = picking.set, besideTracks = (): boolean => !maximized && chosen.mode === 'all' && !!deps.inTracks?.(), rest = createRest(key => { if (besideTracks() && picking.restOn(key)) deps.revealTrack?.(subjectOf(key)); });
     /**
      * Slots that came back at open (the webview's kept state, the folder's stored session) show their files as tracks,
      * as a slot set by hand does: the comparison then has its recordings, and a slot pressed again takes off a track
@@ -1194,10 +1194,10 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         tracks.tried = null;
         picking.toggle(key);
     }
-    /** A row chosen by a press or by Enter: beside the tracks its recording is one from then on, and comes into sight there; elsewhere it is only chosen (D11). */
-    function pressRow(key: LineKey, any = false): 'added' | 'there' | 'compared' | 'chosen' {
-        const tracksHere = !maximized && chosen.mode === 'all' && !!deps.inTracks?.(), done = picking.press(key, any, tracksHere), name = rowName(key);
-        if (done === 'added' || done === 'there') { deps.revealTrack?.(subjectOf(key)); deps.announce((done === 'added' ? strings.entryAdded : strings.entryThere).replace('{name}', () => name)); }
+    /** A row pressed: beside the tracks its recording is shown there for a look (Enter, `keep`: as a track from then on) and comes into sight; elsewhere it is only chosen (D11). */
+    function pressRow(key: LineKey, any = false, keep = false): ReturnType<typeof picking.press> {
+        const tracksHere = besideTracks(), done = picking.press(key, any, tracksHere && (keep ? 'keep' : 'look')), name = rowName(key); rest.stop();
+        if (done === 'added' || done === 'there' || done === 'looked') { deps.revealTrack?.(subjectOf(key)); deps.announce((done === 'added' ? strings.entryAdded : done === 'looked' ? strings.entryLooked : strings.entryThere).replace('{name}', () => name)); }
         else if (done === 'chosen' && !maximized && !tracksHere && chosen.mode === 'all') deps.announce(strings.entryChosenOnly.replace('{name}', () => name));
         return done;
     }
@@ -1317,7 +1317,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         const listed = listedRows(); if (!listed.length) return;
         const index = focusedLine(listed, focus.key, focus.inSet);
         const to = listed[Math.min(listed.length - 1, Math.max(0, index + step))];
-        focusRow(to.key, false, to.inSet);
+        focusRow(to.key, false, to.inSet); if (besideTracks()) rest.on(to.key);
     }
     /**
      * The table is one: in the track view's side panel, or maximized over the whole window. Its width decides what
@@ -1677,8 +1677,8 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
         if (!row || !line || repeated) return;
         pressed(line, row.dataset.inSet);
         if (event.ctrlKey || event.metaKey) { toggleTrack(line); return; }
-        // (Over a narrow window the list stays after a press that adds, so the next is a press away; it gives way to what a press only went to.)
-        const done = pressRow(line, row.tagName !== 'TR'); if (!maximized && (done === 'there' || done === 'compared') && !entryBase.asked()) deps.foldList?.(true);
+        // (Over a narrow window the list gives way to what a press shows; ＋ and the numbers leave it, so the next is a press away.)
+        const done = pressRow(line, row.tagName !== 'TR'); if (!maximized && (done === 'there' || done === 'looked' || done === 'compared') && !entryBase.asked()) deps.foldList?.(true);
     }));
     /** The "…" menu at the end of the conditions: closed by a press outside it and by Esc, like the toolbar's menus. */
     const moreMenu = query<HTMLDetailsElement>('#entry-more');
@@ -1798,7 +1798,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
                 const key = atHand(), slot = Number(event.key);
                 if (!event.repeat && key) setSlot(slot, key);
             }
-            else if (action === 'open') { const key = listedFocus(); if (!maximized && deps.inTracks?.() && key && !isCondition(key)) pressRow(key); else openSlotted(); }
+            else if (action === 'open') { const key = listedFocus(); if (!maximized && deps.inTracks?.() && key && !isCondition(key)) pressRow(key, false, true); else openSlotted(); }
             // (A condition's recordings are heard one at a time: Space lists them, as the button in ▶'s place does.)
             else if (action === 'play') { const key = atHand(); if (key && isCondition(key)) { entryLines.toggle(key); render(); } else if (deps.playAtHand && !deps.playing?.()) deps.playAtHand(); else if (key && !under.play(subjectOf(key))) deps.play?.(subjectOf(key)); }
             else if (action === 'memo') { const key = listedFocus(); if (key && !isCondition(key)) openMemo(key); }
@@ -1818,7 +1818,7 @@ export function createEntryScreen(deps: EntryScreenDeps): EntryScreen {
     });
 
     return {
-        dispose() { removeKeys(); if (thumbsRest !== undefined) window.clearTimeout(thumbsRest); deps.thumbs?.([], false); conditions.dispose(); distFigure?.dispose(); under.row.dispose(); },
+        dispose() { removeKeys(); rest.stop(); if (thumbsRest !== undefined) window.clearTimeout(thumbsRest); deps.thumbs?.([], false); conditions.dispose(); distFigure?.dispose(); under.row.dispose(); },
         open(paths: string[], root = '', maximize = false, csv?: { name: string; text: string }): void {
             opening += 1;
             headers.clear();

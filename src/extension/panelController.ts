@@ -843,6 +843,7 @@ export class PanelController implements vscode.Disposable {
         const delta = diffSelectedAudioFilePaths(selection.selectedFilePaths, selectedFilePaths);
         const revision = session.beginStateRequest(message.requestId);
         selection.selectedFilePaths = selectedFilePaths;
+        selection.passing = message.passing;
         selection.cancelledFilePaths = selection.cancelledFilePaths?.filter((filePath) => !selectedFilePaths.includes(filePath));
 
         if (selectedFilePaths.length === 0) {
@@ -1040,8 +1041,14 @@ export class PanelController implements vscode.Disposable {
             await session.postMessage(opening);
         }
         if (session.directorySelection) {
+            const selection = session.directorySelection, { passing } = selection;
+            if (passing !== undefined) {
+                selection.selectedFilePaths = selection.selectedFilePaths.filter((filePath) => filePath !== passing);
+                selection.passing = undefined;
+                session.setActiveResults(selection.selectedFilePaths);
+            }
             await this.panelFactory.updateDirectoryResults(
-                this.panelFactory.getResults(session.panel), session.panel, session.directorySelection.selectedFilePaths,
+                this.panelFactory.getResults(session.panel).filter((result) => result.filePath !== passing), session.panel, selection.selectedFilePaths,
             );
             await this.refreshStalePanelResults(session);
             return;

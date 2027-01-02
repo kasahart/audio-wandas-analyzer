@@ -133,6 +133,16 @@ test('directory selection uses live result updates with resource URIs, cache reu
         await tick();
         assert.deepEqual(messages.at(-1)!.selectedFilePaths, controller.getActiveFilePaths(panel));
         assert.ok(messages.at(-1)!.results.every(result => (result as { audioSource?: string }).audioSource?.startsWith('vscode-resource:')));
+        // One shown for a look is no track: a page opened anew does not show it (#1589).
+        const before = controller.getActiveFilePaths(panel);
+        receive!({ type: 'analyze-selected-files', requestId: `selection-${++sequence}`, filePaths: ['/retention/c.wav', '/retention/a.wav'], passing: '/retention/a.wav' });
+        await tick();
+        assert.deepEqual(messages.at(-1)!.results.map(result => result.filePath), ['/retention/c.wav', '/retention/a.wav']);
+        receive!({ type: 'comparison-panel-ready', calibrationRevisions: [] });
+        await tick();
+        assert.deepEqual([messages.at(-1)!.results.map(result => result.filePath), messages.at(-1)!.selectedFilePaths], [['/retention/c.wav'], ['/retention/c.wav']],
+            'Rule: a recording shown for a look is no track (docs/design-spec.md D11). Fix: handlePanelReady in src/extension/panelController.ts');
+        await select(before);
         let finishRefresh!: () => void;
         analysisGate = new Promise<void>(resolve => { finishRefresh = resolve; });
         const stale = ComparisonPanel.getResults(panel).map((result, index) => index === 0

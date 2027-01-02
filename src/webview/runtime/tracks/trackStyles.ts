@@ -10,6 +10,11 @@ export function trackStyles(narrow: number, headerWidth: number): string {
         /* What takes the tracks without a number off stands over their headers; the ruler keeps to the tracks under it. */
         #ruler-spacer.has-loose { box-sizing: border-box; padding: 2px 6px; }
         #ruler-spacer > .track-btn { max-width: 100%; }
+        .tracks-count { display: block; padding: 2px 0; font-size: 12px; color: var(--text); }
+        /* One shown for a look is no track yet: a dashed frame, the word, and what keeps it. What only a track has (its place, its offset, the base of a pair) is not offered. */
+        .track-row.is-passing { outline: 2px dashed var(--muted); outline-offset: -2px; }
+        .track-passing-word { flex: none; margin-left: auto; padding: 0 5px; border: 1px dashed var(--muted); border-radius: 4px; font-size: 12px; font-weight: 600; color: var(--text); }
+        .track-row.is-passing :is(.track-drag-handle, .track-more, [data-action="set-pair-reference"]) { display: none; }
         #ruler-canvas { flex: 1; height: 20px; display: block; align-self: flex-end; }
 
         /*

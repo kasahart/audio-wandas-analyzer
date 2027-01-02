@@ -24,6 +24,8 @@ export interface DirectorySelectionState {
     /** Those not shown because their analysis was cancelled (Python started anew), not because the person unticked them. */
     cancelledFilePaths?: string[];
     selectedFilePaths: string[];
+    /** The one of them the page shows for a look, no track: a page opened anew does not show it. */
+    passing?: string | undefined;
 }
 
 const madeUnder = (under: string, analysisRevision: number): AnswerVersion => ({ fileVersion: under, calibration: String(analysisRevision) });

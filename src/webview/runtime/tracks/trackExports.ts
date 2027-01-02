@@ -7,6 +7,7 @@ import { buildMarkdownReport, buildNotebook, type ReportLoopRegion, type ReportT
 import { csvFile } from '../../../shared/utils/csv';
 import { formatClockTime } from '../../../shared/utils/format';
 import type { UiStrings } from '../../../shared/i18n/strings';
+import { withoutLines } from '../../figure/exportTable';
 import type { TracksFigureScreen } from '../../screens/tracksFigure';
 import { composeTrackCanvases, rowSays, rowSaysPlaced, visibleExportCanvases } from '../common/exportDownloads';
 import type { FileSaving } from '../common/fileSaving';
@@ -28,7 +29,7 @@ export interface TrackExportsDeps {
     saving: FileSaving;
     announce(text: string): void;
     readonly taskStatus: (text: string, state: TaskStatusState) => void;
-    trackStore: Pick<TrackStore, 'activeIds' | 'require' | 'globalSpan'>;
+    trackStore: Pick<TrackStore, 'activeIds' | 'require' | 'globalSpan' | 'isPassing'>;
     /** The cursor's place and the loop, as fractions of the tracks' time span. */
     cursor(): number;
     loop(): LoopRegion | null;
@@ -56,7 +57,9 @@ export interface TrackExports {
 
 export function createTrackExports(deps: TrackExportsDeps): TrackExports {
     const { document, window, strings, messaging, saving, taskStatus, trackStore } = deps;
-    const records = () => trackStore.activeIds().map(trackId => trackStore.require(trackId));
+    // (One shown for a look is in no file.)
+    const records = () => trackStore.activeIds().filter(trackId => !trackStore.isPassing(trackId)).map(trackId => trackStore.require(trackId));
+    const tracksOnly = (pieces: HTMLElement[]): HTMLElement[] => pieces.filter(piece => !piece.closest('.track-row.is-passing'));
     const loopSeconds = (loop: LoopRegion): { start: number; end: number } => {
         const span = trackStore.globalSpan();
         return { start: span.startSec + loop.start * span.spanSec, end: span.startSec + loop.end * span.spanSec };
@@ -82,7 +85,7 @@ export function createTrackExports(deps: TrackExportsDeps): TrackExports {
         // made just now is waited for too, never copied while its picture is on its way.
         if (deps.rowsBusy() && Date.now() < deadline) { again(); return; }
         const wrapper = document.getElementById('tracks-wrapper');
-        const pieces = visibleExportCanvases(wrapper);
+        const pieces = tracksOnly(visibleExportCanvases(wrapper));
         // Still waiting at the deadline (the image is of the rows as far as they got), or a recording that could not
         // be analysed at all (it has no row: its error is said in its place on the page): the image is not whole.
         const late = deps.rowsBusy() || !!wrapper?.querySelector('[id^="track-error-overlay-"]');
@@ -121,8 +124,9 @@ export function createTrackExports(deps: TrackExportsDeps): TrackExports {
         if (seen && (seen.waiting || seen.pictureId === null) && Date.now() < deadline) { again(at); return; }
         if (!screen?.shown()) { csvFailed(); return; }
         // Every answer of the lines shown, written by the figure service from the answers the picture is of (第 6 節).
-        void screen.exportCsv().then(table => {
-            if (table.status !== 'rows') { csvFailed(); return; }
+        void screen.exportCsv().then(written => {
+            const looked = trackStore.activeIds().filter(id => trackStore.isPassing(id)), table = !looked.length ? written : withoutLines(written, line => looked.some(id => line.replace(/^held:/u, '').replace(/:\d+$/u, '') === id));
+            if (table.status !== 'rows' || !table.header.length) { csvFailed(); return; }
             const csv = csvFile(table.header, table.rows);
             // Named by the id of the answers it holds (as the comparison's CSV is): another cursor, recording or
             // setting is another id, so two files of two moments are told apart.
@@ -135,13 +139,13 @@ export function createTrackExports(deps: TrackExportsDeps): TrackExports {
     return {
         png() {
             deps.drawEveryRow();
-            if (visibleExportCanvases(document.getElementById('tracks-wrapper')).length === 0) { pngFailed(); return; }
+            if (tracksOnly(visibleExportCanvases(document.getElementById('tracks-wrapper'))).length === 0) { pngFailed(); return; }
             deps.announce(strings.announceExportPngStarted || 'PNG export started');
             taskStatus(strings.exportPngBusy, 'busy');
             composePngWhenDetailed(deps.openRequestIds(), Date.now() + EXPORT_WAIT_MS);
         },
         csv() {
-            if (!trackStore.activeIds().length || !deps.cursorFigure()) { csvFailed(); return; }
+            if (!records().length || !deps.cursorFigure()) { csvFailed(); return; }
             deps.announce(strings.announceExportCsvStarted || 'CSV export started');
             taskStatus(strings.exportCsvBusy, 'busy');
             writeCsvWhenAnswered(Date.now() + EXPORT_WAIT_MS, null);
