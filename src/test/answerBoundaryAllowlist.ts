@@ -200,6 +200,7 @@ export const NOT_ANSWERS: Record<string, Listed> = {
     'src/shared/recipe/recipeSteps.ts#SLOT_REFERABLE': notAnswer('a constant: steps a slot may refer to'),
     'src/shared/recipe/recipeSteps.ts#FILTERS_BEFORE_REGION': notAnswer('a constant: the filters put before the region\'s cut'),
     'src/shared/recipe/recipeSteps.ts#ONE_CHANNEL': notAnswer('a constant: one-channel steps'),
+    'src/shared/recipe/recipeSteps.ts#MEASURES': notAnswer('a constant: steps that measure a sound over time'),
     'src/shared/recipe/recipeSteps.ts#PAIRWISE_FRAMES': notAnswer('a constant: pairwise Frame kinds'),
     'src/shared/recipe/recipeSteps.ts#MENU_HIDDEN': notAnswer('a constant: steps not offered in the menu'),
     'src/shared/session/comparisonSessionController.ts#compareScans': notAnswer('compare scans on their way by request id: which panel each answer goes to'),

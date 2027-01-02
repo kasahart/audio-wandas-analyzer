@@ -8,7 +8,7 @@ import { recipeSteps, SLOT_REFERABLE, TIME_SLICE, withParam, type RecipeStep, ty
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { titledHintAttr as hintAttr } from '../common/hintFooter';
 import { removable, stepLimits, type RegionRange, type StepBarState, type StepBarStrings } from './stepBarModel';
-import { channelText, fieldNumber, fromShown, invalidReason, paramWords } from './stepLabels';
+import { channelText, fieldNumber, fromShown, invalidReason, paramWords, stepNamed } from './stepLabels';
 
 /** The fields a long form shows before its "more" (with every changed one). */
 const FORM_FIELDS = 4;
@@ -85,7 +85,7 @@ export function stepFormHtml(step: RecipeStep, state: StepBarState, strings: Ste
     const more = folded.length
         ? `<details class="step-more"><summary>${escapeHtml(strings.stepMore.replace('{n}', String(folded.length)).replace('{names}', folded.map(param => paramWords(param.name, strings).replace(/ \[.*\]$/, '')).join(', ')))}</summary>${folded.map(field).join('')}</details>`
         : '';
-    const title = `<div class="step-form-title">${escapeHtml(step.name)}</div>`;
+    const title = `<div class="step-form-title">${escapeHtml(stepNamed(step.name, strings))} <span class="step-menu-id">${escapeHtml(step.name)}</span></div>`;
     // A step left out for a reason other than one of its values says why at the top.
     const why = step.invalid === '' ? `<div class="step-form-why">${escapeHtml(invalidReason(step, strings, state.recipe ? recipeSteps(state.recipe, stepLimits(state)) : []))}</div>` : '';
     // A cross-channel step's reference: a channel of the same recording (its pair chip) or the base slot's recording.
@@ -99,7 +99,7 @@ export function stepFormHtml(step: RecipeStep, state: StepBarState, strings: Ste
     const fields = reference + (step.editable.length ? shown.map(field).join('') + more : reference ? '' : `<div class="step-form-note">${escapeHtml(strings.stepNoSettings)}</div>`);
     const apply = step.editable.length ? `<button type="button" class="entry-primary" data-action="step-apply"${step.invalid ? ' disabled' : ''}>${escapeHtml(strings.stepApply)}</button>` : '';
     const remove = removable(step) ? `<button type="button" data-action="step-remove" class="step-form-remove" data-step="${escapeHtml(step.id)}">${escapeHtml(strings.stepRemove)}</button>` : '';
-    return `<div class="step-form" role="dialog" aria-label="${escapeHtml(step.name)}" data-step-form="${escapeHtml(step.id)}">${title}${why}${fields}${tools}<div class="step-form-bar">${remove}${apply}</div></div>`;
+    return `<div class="step-form" role="dialog" aria-label="${escapeHtml(stepNamed(step.name, strings))}" data-step-form="${escapeHtml(step.id)}">${title}${why}${fields}${tools}<div class="step-form-bar">${remove}${apply}</div></div>`;
 }
 
 /**

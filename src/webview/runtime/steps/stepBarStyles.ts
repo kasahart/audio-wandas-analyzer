@@ -79,8 +79,8 @@ export function stepBarStyles(): string {
         .step-menu-group-name { color: var(--muted); font-size: 12px; letter-spacing: 0.04em; }
         .entry-screen .step-menu-item, .track-stage-bar .step-menu-item { flex-direction: column; align-items: stretch; gap: 1px; padding: 5px 8px; border: 1px solid var(--chip-line); border-radius: 6px; background: var(--chip-bg); }
         .entry-screen .step-menu-item:hover, .step-menu-item:focus-visible, .track-stage-bar .step-menu-item:hover { border-color: var(--step-accent, var(--text)); }
-        .step-menu-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
-        .step-menu-name { overflow-wrap: anywhere; }
+        .step-menu-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; }
+        .step-menu-name { max-width: calc(100% - 14px); overflow-wrap: anywhere; }
         .step-menu-line .step-menu-tag { margin-left: auto; white-space: nowrap; }
         .step-menu-hint { color: var(--muted); font-size: 12px; }
         /* Rows of an earlier chain: greyed, their outlier marks too, until scanned again. */

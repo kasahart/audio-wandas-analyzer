@@ -1,5 +1,6 @@
 /** The step bar's words: a chip's label, a value as a field shows it, and why a step cannot run. */
 import { secondsSpanText } from '../../../shared/utils/numberText';
+import { operationTitle } from '../../../shared/recipe/operationGuide';
 import { SLOT_REFERABLE, type RecipeStep, type StepParam } from '../../../shared/recipe/recipeSteps';
 import { type RegionRange, type StepBarState, type StepBarStrings } from './stepBarModel';
 
@@ -68,7 +69,7 @@ const hzText = (value: unknown): string => (typeof value === 'number' ? (value >
 export function stepLabel(step: RecipeStep, strings: StepBarStrings, state: Pick<StepBarState, 'regionRange' | 'region' | 'channels'>): string {
     const p = step.params;
     // Measured against the base slot's recording: the chip says so (a channel reference has its pair chip after it).
-    if (step.reference === 'slot') return `${step.name} · ${strings.stagePairBase}`;
+    if (step.reference === 'slot') return `${stepNamed(step.name, strings)} · ${strings.stagePairBase}`;
     switch (step.name) {
         case 'highpass_filter': return `${strings.stepHighpass} ${formatNumber(p['cutoff'])} Hz`;
         case 'lowpass_filter': return `${strings.stepLowpass} ${formatNumber(p['cutoff'])} Hz`;
@@ -90,7 +91,7 @@ export function stepLabel(step: RecipeStep, strings: StepBarStrings, state: Pick
 
 /**
  * The short name the chip gives an operation (by its wandas name, the id's last part), for the add menu to show it by the same name (its wandas name beside it);
- * undefined for one the chip names by its wandas name.
+ * undefined for one that has no name here (a wandas newer than the app's words): the wandas name stands then.
  */
 export function stepShortName(name: string, strings: StepBarStrings): string | undefined {
     switch (name) {
@@ -105,7 +106,7 @@ export function stepShortName(name: string, strings: StepBarStrings): string | u
         case 'roughness_dw': return strings.stepRoughness;
         case 'roughness_dw_spec': return strings.stepRoughnessBands;
         case 'sharpness_din': return strings.stepSharpness;
-        default: return undefined;
+        default: return operationTitle(name, strings.uiLocale);
     }
 }
 

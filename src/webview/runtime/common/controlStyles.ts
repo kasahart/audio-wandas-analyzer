@@ -94,7 +94,7 @@ export function controlStyles(): string {
         .step-preset-graph { font-size: 12px; color: var(--muted); white-space: nowrap; }
         .step-menu-id { font: 12px var(--font-mono); color: var(--muted); }
         .step-menu-tag { margin-left: auto; font-size: 12px; color: var(--muted); border: 1px solid var(--chip-line); border-radius: 4px; padding: 0 4px; }
-        .step-form-title { font: 12px var(--font-mono); color: var(--muted); }
+        .step-form-title { font-size: 12px; color: var(--text); }
         .step-form-why { max-width: 280px; color: var(--entry-flag); }
         .step-form-note { max-width: 260px; color: var(--muted); }
         .step-form-bar { display: flex; gap: 6px; justify-content: flex-end; }
