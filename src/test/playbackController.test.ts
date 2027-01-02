@@ -78,7 +78,7 @@ function setup(options: { loop?: LoopRegion | null; viewMoves?: boolean; active?
         cancelAnimationFrame: id => { frames.delete(id); },
         holdsLoop: () => options.holds?.() === true,
         outsideRegion: () => options.outside?.() === true,
-        notThere: idx => { calls.push(`not there ${idx}`); },
+        notThere: (idx, short) => { calls.push(`${short ? 'little' : 'not'} there ${idx}`); },
         ...(options.band ? {
             bandClip: (idx: number, startNorm: number, endNorm: number) => options.band?.(idx, startNorm, endNorm) ?? null,
             bandState: (state: 'making' | 'failed' | null, trackId: TrackId, why?: string) => { calls.push(`band ${state ?? 'none'} ${trackId}${why ? ' ' + why : ''}`); },
@@ -473,6 +473,15 @@ test('another recording is heard in place of the one that sounds from the same t
     assert.equal(audios[1].currentTime, 0);
     playback.stop(B);
     assert.equal(cursor.norm, 0.2);
+
+    // Less than 1 s left from there: from its first second too, and said; with 1 s left it goes on.
+    for (const [at, from, said] of [[0.901, 0, true], [0.9, 9, false]] as const) {
+        const end = setup();
+        end.playback.toggle(A);
+        end.playback.playInstead(B, at);
+        assert.equal(end.audios[1].currentTime, from, 'Rule: with less than 1 s left in the recording gone to it plays from its start (see docs/display-rules/R01.md). Fix: src/webview/runtime/playback/playbackController.ts playInstead');
+        assert.equal(end.calls.includes('little there 1'), said);
+    }
 
     const looped = setup({ loop: { start: 0.5, end: 0.8 } });
     looped.playback.toggle(A);
@@ -970,4 +979,23 @@ test('a band switched off just before a loop\'s end, which is the recording\'s: 
     audios[0].ended = false;
     faded?.();
     assert.deepEqual([audios[0].src, audios[0].currentTime, playback.playingTrackId()], ['recording.wav', 5, A], GOES_ON);
+});
+
+test('the sound as it was, played on while its band is made and put in its place, is not the one asked for: it is heard from the switch on (#1559)', async () => {
+    const rule = 'Rule: a recording counts as heard from when its sound begins, not from the press (docs/display-rules/R01.md). Fix: isHeard in src/webview/runtime/playback/playbackController.ts';
+    let on = false, resolve: (clip: PlaybackClip) => void = () => undefined, faded: () => void = () => undefined;
+    const { playback, audios, fader } = setup({ band: () => (on ? new Promise<PlaybackClip>(done => { resolve = done; }) : null) });
+    Object.assign(audios[0], { readyState: 4 });
+    playback.toggle(A);
+    assert.equal(playback.isHeard(), true);
+    on = true;
+    playback.heardChanged();
+    assert.deepEqual([playback.isRunning(), playback.isHeard()], [true, false], `its band is being made. ${rule}`);
+    fader.pauseSmoothly = (el, after) => { faded = () => { el.pause(); after?.(); }; };
+    resolve({ url: 'blob:band', startSeconds: 2, durationSeconds: 8 });
+    await settled();
+    assert.deepEqual([playback.isRunning(), playback.isHeard()], [true, false], `the sound before fades out. ${rule}`);
+    faded();
+    await settled();
+    assert.deepEqual([audios[0].src, playback.isHeard()], ['blob:band', true]);
 });

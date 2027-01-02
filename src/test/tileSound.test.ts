@@ -46,6 +46,7 @@ async function mount(t: TestContext, band: { lowHz: number; highHz: number } | n
 
 test('a tile\'s sound that stops at the end of the time shown has ended: the next tile plays; stopped before it, none does (#1252)', async t => {
     const ended = await mount(t);
+    ended.panel.setChain(true);
     assert.equal(ended.sound.getAttribute('src'), 'file:///sound.wav#t=2,4');
     // (The element stops a little before the second its address says.)
     ended.at(3.99);
@@ -65,4 +66,22 @@ test('where a tile sounds is a second of its recording, also in a stretch made f
     assert.equal(stretch.sound.getAttribute('src'), 'blob:clip');
     stretch.at(0.5);
     assert.equal(stretch.panel.soundingAt(), 2.5, `Rule: the position is the recording's own time (#1252). ${FIX}: soundingAt adds where the stretch starts`);
+});
+
+test('a tile is heard once its sound is there, not while its address or the sound itself is on its way (#1559)', async t => {
+    const rule = `Rule: a recording counts as heard from when its sound begins, not from the press (docs/display-rules/R01.md). ${FIX} isHeard`;
+    const { panel, sound } = await mount(t);
+    const ready = (state: number): void => { Object.defineProperty(sound, 'readyState', { value: state, configurable: true }); };
+    assert.deepEqual([panel.playing(), panel.isHeard()], ['/a.wav', false], `being read. ${rule}`);
+    ready(1);
+    assert.equal(panel.isHeard(), false, `only its length is read. ${rule}`);
+    ready(4);
+    assert.equal(panel.isHeard(), true);
+    panel.stopSound();
+    assert.equal(panel.isHeard(), false);
+    const made = await mount(t, { lowHz: 100, highHz: 200 });
+    Object.defineProperty(made.sound, 'readyState', { value: 4, configurable: true });
+    assert.equal(made.panel.isHeard(), true);
+    made.panel.play('/b.wav');
+    assert.deepEqual([made.panel.playing(), made.panel.isHeard()], ['/b.wav', false], `its address, or its stretch for the band, is on its way. ${rule}`);
 });

@@ -154,7 +154,11 @@ test('60 recordings, 54 of one value, on a page 390 px wide: the line says they 
     await page.keyboard.press('ArrowRight');
     await standsAt(page, 'fan_02.wav');
     expect((await row(page)).words).toContain('2 of 54 with this value');
-    // Its sound ends: the next one of the row plays.
+    // Its sound ends, with "Play the next one after" on: the next one of the row plays.
+    await page.locator('#bottom-controls [data-bc-more] > summary').click();
+    await page.locator('[data-action="entry-tiles-chain"]').check();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.locator('audio[data-tiles-sound]').evaluate(element => { element.dispatchEvent(new Event('ended')); });
     await standsAt(page, 'fan_03.wav');
     // With less motion asked for, the next one is in the middle at once.

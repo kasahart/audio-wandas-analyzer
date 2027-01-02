@@ -403,7 +403,7 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     const chain = bar(page).locator('[data-action="entry-tiles-chain"]');
     await expect(chain, 'Rule: the tiles\' "play the next one after" is under Details, and only there.').toBeVisible();
     await expect(page.locator('#entry-screen [data-action="entry-tiles-chain"]')).toHaveCount(0);
-    await expect(chain).toBeChecked();
+    await expect(chain, 'Rule: one press plays one recording until it is turned on (docs/display-rules/R01.md). Fix: chain in src/webview/runtime/tiles/tilePanel.ts').not.toBeChecked();
     await page.keyboard.press('Escape');
     // Among the tiles a role is listened to where the person is (the picked tile stays); with "touch plays" off its chip picks its tile.
     const pickedTile = (): Promise<string | null> => page.locator('.entry-tile.is-picked').getAttribute('data-key');
@@ -454,7 +454,7 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     expect(ends.more, 'Details stays inside the bar').toBeLessThanOrEqual(ends.bar);
 });
 
-test('a role pressed while another recording sounds goes on from the same time, in Tracks and Compare; one too short for it plays from the start and says so (R1)', async ({ page }) => {
+test('a role pressed while another recording sounds goes on from the same time, in Tracks and Compare; one with less than 1 s left there plays from the start and says so (R1)', async ({ page }) => {
     test.skip(!scanned, 'no Python backend with wandas for the entry100 fixture');
     const SAME = 'Rule: a role pressed while another recording sounds goes on from the same time (docs/display-rules.md R1). Fix: roleAtHand in src/webview/runtime/playback/bottomBar.ts, playInstead in playbackController.ts';
     await openEntry(page, scanned!);
@@ -464,9 +464,9 @@ test('a role pressed while another recording sounds goes on from the same time, 
         await rows.nth(row).locator('.entry-nm').click();
         await role(page, slot).click();
     }
-    // The base is 2 s long, the one compared 1 s.
+    // The base is 4 s long, the one compared 2 s.
     await page.evaluate(paths => window.dispatchEvent(new MessageEvent('message', { data: { type: 'analysis-update', results: paths.map((filePath, index) => ({
-        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 2 - index, channelCount: 1, sampleCount: 16000 * (2 - index),
+        filePath, fileName: filePath.split('/').at(-1), audioSource: '', sampleRateHz: 16000, durationSeconds: 4 - 2 * index, channelCount: 1, sampleCount: 32000 * (2 - index),
         channels: [{ label: 'L', peakAbsolute: 0.5, fullScale: true, waveform: { min: [-0.5, -0.4], max: [0.5, 0.4], minT: [0.1, 0.6], maxT: [0.4, 0.9], absolutePeak: 0.5 } }],
     })) } })), files);
     for (const name of ['tracks', 'compare']) {
@@ -498,10 +498,14 @@ test('a role pressed while another recording sounds goes on from the same time, 
         await role(page, 0).click();
         await expect(role(page, 0)).toHaveAttribute('aria-pressed', 'true');
         expect(await at(0), `${SAME} (${name})`).toBeCloseTo(0.7, 6);
-        await put(0, 1.5);
-        await role(page, 1).click();
-        await expect(page.locator('#hint-footer'), `${SAME}, notThere in trackSounds.ts (${name})`).toHaveText(STR.nothingAtThisTime.replace('{name}', files[1].split('/').at(-1)!));
-        expect(await at(1)).toBe(0);
+        // Past its end, or with less than 1 s of it left: it plays from its start, and the page says which.
+        for (const [seconds, words] of [[2.5, STR.nothingAtThisTime], [1.5, STR.littleAtThisTime]] as const) {
+            if (await role(page, 0).getAttribute('aria-pressed') !== 'true') await role(page, 0).click();
+            await put(0, seconds);
+            await role(page, 1).click();
+            await expect(page.locator('#hint-footer'), `${SAME}, notThere in trackSounds.ts (${name})`).toHaveText(words.replace('{name}', files[1].split('/').at(-1)!));
+            expect(await at(1)).toBe(0);
+        }
         await role(page, 1).click();
         await expect(role(page, 1), 'the role that sounds stops').toHaveAttribute('aria-pressed', 'false');
     }

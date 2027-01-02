@@ -5,7 +5,7 @@ import type { UiStrings } from '../../../shared/i18n/strings';
 import type { PictureGestures } from '../../screens/pictureFrame';
 import type { ComparisonState } from '../../state/comparison';
 import type { BandClip, BandClipAsk, HeardBand, ListenBand } from '../playback/bandAudio';
-import { endMargin } from '../playback/playback';
+import { endMargin, LEAST_HEARD_SECONDS } from '../playback/playback';
 import type { ListenBandState } from '../playback/listenBand';
 import type { LoopRegion } from '../common/types';
 import type { TileEnds } from './tileRanges';
@@ -125,8 +125,13 @@ export function createTileHeard<Row extends Heard>({ strings, frame, lengthOf, t
         // (Within a rounding of its first second counts as in it; its last moments are too short to be heard.)
         return at >= (span?.[0] ?? 0) - 1e-6 && at < (span?.[1] ?? seconds - endMargin(seconds));
     };
+    /** Whether less than LEAST_HEARD_SECONDS of what is played is left from there (hasSoundAt is true). */
+    const littleAt = (row: Row, at: number): boolean => {
+        const seconds = lengthOf(row), span = shownSpan(row), end = span === 'none' ? null : span?.[1] ?? seconds;
+        return end !== null && end - at < LEAST_HEARD_SECONDS - 1e-6;
+    };
     /** What a tile's sound is of, as set: neither a recording's length found out later nor another tile's picture changes it. */
     const shownKey = (row: Row): string => JSON.stringify([frame?.heardRegion(row.filePath) ?? typed(row), bandOf(row)]);
     const nothingShown = (row: Row): string => (frame?.heardRegion(row.filePath) ? strings.nothingInFrame : strings.tilesNothingShown).replace('{name}', () => row.name);
-    return { bandOf, shownSpan, shownKey, hasSoundAt, nothingShown };
+    return { bandOf, shownSpan, shownKey, hasSoundAt, littleAt, nothingShown };
 }
