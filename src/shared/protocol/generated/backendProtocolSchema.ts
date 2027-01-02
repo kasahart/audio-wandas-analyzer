@@ -3435,6 +3435,46 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             },
             "additionalProperties": false
         },
+        "FigureNearestPayload": {
+            "type": "object",
+            "required": [
+                "spec"
+            ],
+            "properties": {
+                "spec": {
+                    "$ref": "#/$defs/FigureSpec"
+                }
+            },
+            "additionalProperties": false
+        },
+        "FigureNearestResult": {
+            "type": "object",
+            "required": [
+                "members"
+            ],
+            "properties": {
+                "members": {
+                    "$ref": "#/$defs/FigureMembers"
+                },
+                "nearest": {
+                    "type": "object",
+                    "required": [
+                        "key",
+                        "differenceDb"
+                    ],
+                    "properties": {
+                        "key": {
+                            "type": "string"
+                        },
+                        "differenceDb": {
+                            "type": "number"
+                        }
+                    },
+                    "additionalProperties": false
+                }
+            },
+            "additionalProperties": false
+        },
         "ScanInput": {
             "type": "object",
             "required": [
@@ -4918,6 +4958,10 @@ export const BACKEND_PROTOCOL_SCHEMA = {
             "payload": "FigureCountPayload",
             "result": "FigureCountResult"
         },
+        "figure-nearest": {
+            "payload": "FigureNearestPayload",
+            "result": "FigureNearestResult"
+        },
         "calibration-survey": {
             "payload": "CalibrationSurveyPayload",
             "result": "CalibrationSurveyResult"
@@ -4996,7 +5040,7 @@ export const BACKEND_PROTOCOL_SCHEMA = {
     ]
 } as const;
 
-export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'tile-answers' | 'pair-answers' | 'region-peak' | 'filter-response' | 'band-audio' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'tile-plan' | 'tile-start' | 'tile-status' | 'tile-stop' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
+export type SchemaCommand = 'analyze' | 'cursor-answers' | 'track-answers' | 'tile-answers' | 'pair-answers' | 'region-peak' | 'filter-response' | 'band-audio' | 'export-wav-loop' | 'release-track-detail' | 'build-recipe' | 'scan' | 'figure-draw' | 'figure-read' | 'figure-export' | 'figure-release' | 'figure-count' | 'figure-nearest' | 'calibration-survey' | 'record-inputs' | 'record-start' | 'record-status' | 'record-stop' | 'record-cancel' | 'record-live' | 'tile-plan' | 'tile-start' | 'tile-status' | 'tile-stop' | 'summary-plan' | 'summary-start' | 'summary-status' | 'summary-stop' | 'summary-rows' | 'summary-trend';
 
 export interface StftOptions {
     nFft: number;
@@ -5776,6 +5820,18 @@ export interface FigureCountPayload {
 
 export interface FigureCountResult {
     members: FigureMembers;
+}
+
+export interface FigureNearestPayload {
+    spec: FigureSpec;
+}
+
+export interface FigureNearestResult {
+    members: FigureMembers;
+    nearest?: {
+    key: string;
+    differenceDb: number;
+};
 }
 
 export interface ScanInput {

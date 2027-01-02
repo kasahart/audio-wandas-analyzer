@@ -16,6 +16,10 @@ export function compareStyles(narrow: number): string {
         .entry-batch-opt { display: flex; align-items: center; gap: 6px; }
         .compare-play { box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 6px !important; background: transparent; color: var(--text); border: 1px solid var(--ctl-line); border-radius: 4px; font-size: 12px; line-height: 16px; cursor: pointer; }
         .compare-legend .compare-play { background: var(--ctl); }
+        /* The recording heard for a median, named beside its ▶. */
+        .stage-base-nearest { display: inline-flex; align-items: center; gap: 4px; max-width: 32ch; white-space: nowrap; }
+        .stage-base-nearest > span { overflow: hidden; text-overflow: ellipsis; }
+        .stage-base-nearest[aria-disabled="true"] { color: var(--muted); cursor: default; }
         .compare-play:hover, .compare-legend .compare-play:hover { background: var(--ctl-hover); }
         .entry-side { position: relative; }
         .track-stage-bar[hidden], .track-stage[hidden], .track-stage-panel[hidden] { display: none; }

@@ -27,7 +27,7 @@
  *   replies to reads sent before it began are not used, and when the last one ends the Figures read again.
  */
 import type {
-    FigureColumn, FigureCountPayload, FigureCountResult, FigureDrawPayload, FigureDrawResult, FigureExportPayload, FigureExportResult, FigureReadPayload, FigureReadResult,
+    FigureColumn, FigureCountPayload, FigureCountResult, FigureNearestPayload, FigureNearestResult, FigureDrawPayload, FigureDrawResult, FigureExportPayload, FigureExportResult, FigureReadPayload, FigureReadResult,
 } from '../../shared/protocol/generated/backendProtocolSchema';
 import type { FigureCancelMessage, FigureCommand, FigureRequestMessage, FigureResultMessage } from '../../shared/protocol/figureMessages';
 import { pageRequestId } from './requestIds';
@@ -55,10 +55,10 @@ export interface LongComputations {
     onChange(listener: (computing: boolean) => void): () => void;
 }
 
-export type RequestKind = 'draw' | 'read' | 'clickRead' | 'export' | 'count';
+export type RequestKind = 'draw' | 'read' | 'clickRead' | 'export' | 'count' | 'nearest';
 /** Why an export will never be answered: a newer one took its place, or its Figure was disposed. */
 export type ExportDropReason = 'superseded' | 'disposed';
-type ReplyOf = { draw: FigureDrawResult; read: FigureReadResult; clickRead: FigureReadResult; export: FigureExportResult; count: FigureCountResult };
+type ReplyOf = { draw: FigureDrawResult; read: FigureReadResult; clickRead: FigureReadResult; export: FigureExportResult; count: FigureCountResult; nearest: FigureNearestResult };
 
 /** A read on its way: a click may claim it, so its reply is kept for the click (counted apart from the hover's). */
 export interface ReadTicket {
@@ -82,6 +82,8 @@ export interface FigureRequests {
      */
     export(payload: Omit<FigureExportPayload, 'requestNumber'>, deliver: (reply: FigureExportResult | null) => void, dropped?: (reason: ExportDropReason) => void): number;
     count(payload: FigureCountPayload, deliver: (reply: FigureCountResult | null) => void): void;
+    /** Which recording's levels are nearest to those of the spec's median line. One waits at a time: a newer one takes its place. */
+    nearest(payload: FigureNearestPayload, deliver: (reply: FigureNearestResult | null) => void, dropped?: (reason: ExportDropReason) => void): void;
     /**
      * A read's status, for the retry rule: 'redraw' after a "no-picture" (at most twice in a row with no successful
      * read between), 'failed' past that, 'ok' otherwise. `reset` starts the count again (the spec, view, size or
@@ -155,7 +157,7 @@ interface Request<K extends RequestKind> {
 /** How long a draw answered "busy" waits before it is asked once more (ms). */
 export const BUSY_WAIT_MS = 400;
 
-const COMMAND: Record<RequestKind, FigureCommand> = { draw: 'figure-draw', read: 'figure-read', clickRead: 'figure-read', export: 'figure-export', count: 'figure-count' };
+const COMMAND: Record<RequestKind, FigureCommand> = { draw: 'figure-draw', read: 'figure-read', clickRead: 'figure-read', export: 'figure-export', count: 'figure-count', nearest: 'figure-nearest' };
 
 /** The page's figure requests: one per webview, shared by every Figure on it. */
 export function createFigureAnswers(
@@ -235,7 +237,7 @@ export function createFigureAnswers(
             let movedFrom = 0;
             const slots: Record<RequestKind, { running: Request<RequestKind> | null; waiting: Request<RequestKind> | null }> = {
                 draw: { running: null, waiting: null }, read: { running: null, waiting: null }, clickRead: { running: null, waiting: null },
-                export: { running: null, waiting: null }, count: { running: null, waiting: null },
+                export: { running: null, waiting: null }, count: { running: null, waiting: null }, nearest: { running: null, waiting: null },
             };
             let disposed = false;
             let noPictures = 0;
@@ -375,6 +377,10 @@ export function createFigureAnswers(
                 count(payload, deliver) {
                     if (disposed) return;
                     enqueue(make('count', withColumns(payload), 0, deliver) as Request<RequestKind>);
+                },
+                nearest(payload, deliver, dropped) {
+                    if (disposed) return;
+                    enqueue({ ...make('nearest', payload, 0, deliver), ...(dropped ? { dropped } : {}) } as Request<RequestKind>);
                 },
                 readStatus(status) {
                     if (status !== 'no-picture') { noPictures = 0; return 'ok'; }

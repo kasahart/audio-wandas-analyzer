@@ -21,6 +21,7 @@ from services.combine_ops import (
     mean_interval,
     median,
     median_of_present,
+    nearest_to_median,
 )
 
 STEP = 2.0**-24
@@ -113,3 +114,39 @@ def test_there_is_no_interval_of_one_recording_and_none_where_a_set_has_no_mean(
 def test_the_interval_of_recordings_that_do_not_differ_is_the_difference_itself() -> None:
     found = mean_difference_interval([np.array([3.0])] * 2, [np.array([1.0])] * 2)
     assert found is not None and (found[0][0], found[1][0]) == (2.0, 2.0)
+
+
+def test_the_nearest_to_a_median_is_the_least_mean_absolute_difference_in_db_over_the_bins() -> None:
+    """Three hand-checked levels: the median is [-40, -50, -60]; the recordings lie 10/3, 5/3 and 20/3 dB from it."""
+    rows = [np.array([-40.0, -40.0, -60.0]), np.array([-35.0, -50.0, -60.0]), np.array([-50.0, -55.0, -65.0])]
+    np.testing.assert_array_equal(median(rows), [-40.0, -50.0, -60.0])
+    found = nearest_to_median(rows)
+    assert found is not None and found[0] == 1
+    assert found[1] == pytest.approx(5 / 3, rel=1e-12)
+    # By the mean of the magnitudes, not of their squares, which one bin far off would rule.
+    far = [
+        np.zeros(4),
+        np.array([8.0, 0.0, 0.0, 0.0]),
+        np.array([3.0, 3.0, 3.0, 3.0]),
+        np.array([-9.0, -1.0, -1.0, -1.0]),
+    ]
+    middle = np.median(np.stack(far), axis=0)
+    apart = np.abs(np.stack(far) - middle).mean(axis=1)
+    found = nearest_to_median(far)
+    assert found is not None and found == (int(np.argmin(apart)), pytest.approx(float(apart.min())))
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_of_two_recordings_as_near_the_first_in_the_list_is_the_nearest(seed: int) -> None:
+    """Two recordings lie as far from their median as one another, whatever the last digits of the arithmetic say."""
+    rows = list(np.random.default_rng(seed).normal(-60, 9, (2, 513)))
+    for order in (rows, rows[::-1]):
+        found = nearest_to_median(order)
+        assert found is not None and found[0] == 0
+
+
+def test_bins_without_a_median_are_left_out_and_with_none_nothing_is_nearest() -> None:
+    found = nearest_to_median([np.array([0.0, np.nan]), np.array([1.0, 50.0]), np.array([5.0, 5.0])])
+    assert found is not None and found == (1, 0.0)
+    assert nearest_to_median([np.array([np.nan]), np.array([1.0])]) is None
+    assert nearest_to_median([np.array([-20.0, -30.0])]) == (0, 0.0)

@@ -351,9 +351,8 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     const median = STR.dsBaseGroupMedian.replace('{group}', STR.dsDistAll), kept = 'Rule: a median chosen as the base is no empty role (see docs/display-rules/R01.md). Fix: src/webview/runtime/playback/bottomBar.ts roleAtHand';
     await page.locator('[data-action="entry-base"]').selectOption(`row:${await rows.nth(3).getAttribute('data-key')}`);
     await page.locator('[data-action="entry-base"]').selectOption('auto');
-    await expect(role(page, 0), kept).toHaveAttribute('aria-label', `0 ${STR.entryBase}: ${median}`);
+    await expect(role(page, 0), kept).toHaveAttribute('aria-label', new RegExp(`^0 ${STR.entryBase}: ${median}, `, 'u'));
     await role(page, 0).click();
-    await expect(page.locator('#hint-footer'), kept).toHaveText(STR.roleBarMedian.replace('{name}', median));
     expect((await rendered(page)).entry.slots.map(key => key?.split('#')[0] ?? null), kept).toEqual([null, first, null, null]);
     // So does a group's own median, chosen by its name.
     const group = page.locator('[data-action="entry-group"]'), grouped = await group.inputValue();
@@ -362,7 +361,6 @@ test('an empty role\'s chip gives the role to the picked recording; a filled one
     await page.locator('[data-action="entry-base"]').selectOption(named);
     await role(page, 0).click();
     expect((await rendered(page)).entry.slots[0], kept).toBeNull();
-    await expect(page.locator('#hint-footer'), kept).not.toHaveText(STR.roleBarMedian.replace('{name}', median));
     await page.locator('[data-action="entry-base"]').selectOption('auto');
     await group.selectOption(grouped);
     await rows.nth(2).locator('.entry-nm').click();

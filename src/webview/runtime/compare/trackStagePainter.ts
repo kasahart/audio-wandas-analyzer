@@ -124,6 +124,8 @@ export function overlayLegendItems(frame: { comparePath: string | null; referenc
     aggregate?: string;
     /** How many of a group's recordings stand at a time offset. */
     offset?: LegendItem['offset'];
+    /** What is heard for a group's median (common/nearest.ts), and whether it plays. */
+    near?: LegendItem['near'];
     gated: boolean;
     count: number;
     held: boolean;
@@ -139,7 +141,7 @@ export function overlayLegendItems(frame: { comparePath: string | null; referenc
     return [
         // A base group not analysed is not drawn, as its entry says. (Measured against the base slot's recording, the base has no line.)
         ...(comparePath && !referencePath && !base.group && base.recording ? [{ color: ROLE_COLORS[0], ...frame.named(base.recording, 0), ...(base.recordingTitle ? { label: base.recordingTitle } : {}), ...base.playable(base.recording) }] : []),
-        ...(comparePath && !referencePath && !(!base.group && base.recording) ? [{ color: ROLE_COLORS[0], label: base.title + (base.gated ? strings.stageBaseNoLine : ''), ...(base.offset ? { offset: base.offset } : {}),
+        ...(comparePath && !referencePath && !(!base.group && base.recording) ? [{ color: ROLE_COLORS[0], label: base.title + (base.gated ? strings.stageBaseNoLine : ''), ...(base.offset ? { offset: base.offset } : {}), ...(base.near ? { near: base.near } : {}),
             ...(base.group ? { trailingHtml: `<button type="button" class="tb-link stage-base-more" data-action="stage-base-info" aria-label="${escapeHtml(base.aggregate ?? strings.stageBaseAggregate)}">▾</button>` } : {}) }] : []),
         ...recordings.map(({ item }) => item),
     ];
@@ -156,7 +158,7 @@ export function writeStageLegend(legend: HTMLElement, html: string, written: str
     // A focused ▶ or role chip is focused again once drawn anew (its ■ / role changed under the keyboard).
     const focused = legend.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     const path = focused?.closest<HTMLElement>('[data-path], [data-file-path]');
-    const again = path ? (path.dataset.path !== undefined ? `[data-action="compare-play"][data-path="${CSS.escape(path.dataset.path)}"]` : `details.role-chip[data-file-path="${CSS.escape(path.dataset.filePath ?? '')}"] > summary`) : null;
+    const again = focused?.closest('[data-action="stage-base-nearest"]') ? '[data-action="stage-base-nearest"]' : path ? (path.dataset.path !== undefined ? `[data-action="compare-play"][data-path="${CSS.escape(path.dataset.path)}"]` : `details.role-chip[data-file-path="${CSS.escape(path.dataset.filePath ?? '')}"] > summary`) : null;
     legend.innerHTML = html;
     if (again) legend.querySelector<HTMLElement>(again)?.focus();
     return html;

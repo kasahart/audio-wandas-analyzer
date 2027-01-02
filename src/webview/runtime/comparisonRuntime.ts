@@ -26,6 +26,7 @@ import { pairChannels, pairRange } from './tracks/pairChannels';
 import { rowHint, rowSays, showRowFigures } from './tracks/rowsOnPage';
 import { createTrackSounds } from './tracks/trackSounds';
 import { createBottomBar } from './playback/bottomBar';
+import { createNearestRecording } from './compare/nearestRecording';
 import { createListenBand } from './playback/listenBand';
 import { createListenedFrame } from './tracks/listenedFrame';
 import { watchTheme } from './common/themeWatch';
@@ -283,7 +284,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         say: text => sayHere(text),
         failed(text) { announce(text); messaging.post({ type: 'show-info', message: text }); },
         syncBar: () => bottom.controls?.sync(),
-        fileChanged: () => entryScreen.tracksChanged(),
+        fileChanged: () => { entryScreen.tracksChanged(); if (stageMode?.active()) scheduleRender(); },
     });
     const playback = sounds.player;
     /** Set once the tile view exists (below). */
@@ -440,7 +441,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     /** A sample set's opening on its way (made below, with the messages): the cursor spectrum's picture may be what it waits for. */
     let pendingSampleOpening: PageSampleOpening | null = null;
     const listenBand = createListenBand({
-        audio: bandAudio, compared: comparison,
+        audio: bandAudio, compared: comparison, standsFor: filePath => nearest.stands(filePath),
         changing(next) { comparison.changing(); listenedFrame.bandChanging(next); },
         changed(went) {
             playback[went ? 'heardChanged' : 'bandChanged']();
@@ -649,7 +650,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
             const panel = tilePanel;
             return panel && {
                 shown: arrangements.now() === 'tiles', playing: () => panel.playing(), play: filePath => panel.play(filePath), stopSound: () => panel.stopSound(),
-                playPicture(filePath) { const row = entryScreen.recording(filePath); if (row) panel.playPicture(row); },
+                playPicture(filePath, at) { const row = entryScreen.recording(filePath); if (row) panel.playPicture(row, undefined, at, true); },
             };
         },
     });
@@ -807,8 +808,11 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
     });
     /** Says a line where a press could not do what it names: to screen readers and in the hint footer. */
     function sayHere(text: string) { announce(text); hintFooter.show(text); }
+    const pictureBasis = stageBasis(() => undefined, tracks.analysisOf, path => entryScreen.compareData().fileEpoch?.(path) ?? '');
+    const nearest = createNearestRecording({ strings: STR, post: message => messaging.post(message), figures, basis: pictureBasis, members: (line, group) => entryScreen.basePaths(line ?? '', group), isBase: group => (group ? comparison.groupBase() : !comparison.slots()[0]), channel: entryScreen.stageChannel, seconds: lines => entryScreen.cost([...new Set(lines.map(fileOfKey))]).seconds,
+        name: entryScreen.fileTitle, play: pressedPlay.near, say: sayHere, changed() { bottom.controls?.sync(); scheduleRender(); } });
     const bottomBar = createBottomBar({
-        document, strings: STR, say: sayHere, arrangement: arrangements.now, playback, band: listenBand, region: regionInView, comparison, layout, tracks: trackStore, recordOf: tracks.ofFile,
+        document, strings: STR, say: sayHere, nearest, arrangement: arrangements.now, playback, band: listenBand, region: regionInView, comparison, layout, tracks: trackStore, recordOf: tracks.ofFile,
         entry: entryScreen, compare: () => stageMode, tiles: tilePanel, playingPath: sounds.playingFile, sounding: sounds.sounding, sharedTime: sounds.sharedTime, playInstead: sounds.playInstead, eventHeard: regionInView.event,
         chosen: chosenRecording.file,
         choose: (filePath, line) => chosenRecording.choose(filePath, 'bar', line),
@@ -913,7 +917,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         sampleRate: compared.rate,
         fastestRate: compared.fastest,
         // A file's pictures are of its version and calibration (the track's analysis; the host's word of a change): a change asks them again.
-        basis: stageBasis(() => undefined, tracks.analysisOf, path => entryScreen.compareData().fileEpoch?.(path) ?? ''),
+        basis: pictureBasis, nearest,
         peak: compared.peak,
         filterGains: filterResponses.gains,
         stepFailed: (step, reason) => entryScreen.stepFailed(step, reason),
@@ -928,7 +932,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         back: compareView.back,
         regionReached: regionInView.reached,
         play: pressedPlay.line, heard: createLineHeard({ isTrack: file => { const own = tracks.ofFile(file); return !!own && !own.runtime.hidden; }, touchPlays: () => layout.touchPlays, gestures: pictureTouch.gestures, rowOf: path => entryScreen.recording(fileOfKey(path)), panel: () => tilePanel }),
-        playing: sounds.playingFile,
+        playing: sounds.soundingFile,
         stopSound: bottomBar.stopWhatSounds,
         gestures: { ...pictureTouch.gestures, marked: findings.marked }, pictureHint: pictureTouch.pictureHint,
         listenThrough: pressedPlay.lineThrough,
@@ -1359,7 +1363,7 @@ export function startComparisonRuntime(bootstrap: ComparisonBootstrap): void {
         }
         longComputations.received(msg);
         arrange.ahead?.received(msg);
-        if (figures.handle(msg)) return;
+        if (figures.handle(msg) || nearest.handle(msg)) return;
         // A comparison scan the entry table asked for (re-measuring a fixed Δ) goes to the entry table.
         if (stageMode?.handle(msg) || entryScreen.handle(msg)) {
             return;

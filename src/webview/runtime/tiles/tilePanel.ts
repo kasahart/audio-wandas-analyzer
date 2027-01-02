@@ -144,9 +144,9 @@ export interface TilePanel {
     /**
      * Plays a recording whose picture was pressed outside the tiles (the distribution's), or stops it when it plays:
      * whole, and without making it a track (what follows it is besideEnded's). `part`: from that part (0–1), `at`: from that second of its
-     * time, and it goes on from there where it plays. The answer takes a start back.
+     * time, and it goes on from there where it plays (`inPlace`: in place of what sounds, as playSlot's). The answer takes a start back.
      */
-    playPicture(row: ThumbRow, part?: number, at?: number): () => void;
+    playPicture(row: ThumbRow, part?: number, at?: number, inPlace?: boolean): () => void;
     /** Stops a recording played by its picture outside the tiles, as those pictures go. */
     pictureGone(): void;
     /** The recording whose tile plays (or is about to); null: none. */
@@ -1581,13 +1581,13 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
             const key = picked !== null && tiles.find(row => row.key === picked)?.filePath === filePath ? picked : tiles.find(row => row.filePath === filePath)?.key;
             if (key !== undefined) startSound(key);
         },
-        playPicture(row, part, at) {
+        playPicture(row, part, at, inPlace) {
             const same = part === undefined && at === undefined && playingKey === row.key && beside?.key === row.key;
             if (playingKey !== null) stopSound();
             if (same) { beside = null; return () => undefined; }
             beside = { ...row, value: '', slot: -1, memo: '', group: '' };
             const seconds = part === undefined ? null : lengthOf(beside);
-            startSound(row.key, false, true, at ?? (seconds === null ? null : (part ?? 0) * seconds));
+            startSound(row.key, false, true, at ?? (seconds === null ? null : (part ?? 0) * seconds), inPlace);
             return () => { if (playingKey === row.key) stopSound(); };
         },
         pictureGone() { if (beside && playingKey === beside.key) stopSound(); beside = null; },

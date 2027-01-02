@@ -1785,3 +1785,27 @@ class FigureService:
             raise FigureRequestError(str(error)) from error
         looked = {key: self._source.answer(key) for key in spec.keys_in_order()}
         return {"members": members_json(members(spec, looked))}
+
+    def nearest(self, request: Mapping[str, Any]) -> dict[str, Any]:
+        """Of the recordings the spec's median line is taken of, the one whose levels lie nearest to it (layer 1), and
+        by how much; no ``nearest`` where the line is not drawn (``members`` says why)."""
+        try:
+            spec = parse_spec(request["spec"])
+        except SpecError as error:
+            raise FigureRequestError(str(error)) from error
+        looked = {key: self._source.answer(key) for key in spec.keys_in_order()}
+        found = members(spec, looked)
+        lines = [line for lane in spec.lanes if lane.kind == "lines" for line in lane.lines if line.of == "median"]
+        if len(lines) != 1:
+            raise FigureRequestError("the nearest recording is asked of one median line")
+        used = found.lines[lines[0].id].used if found.lines[lines[0].id].drawn else ()
+        answers = [answer for key in used if isinstance(answer := looked[key], Answer)]
+        if len(answers) != len(used):
+            raise FigureRequestError("the nearest recording is taken of lines of levels (a spectrum)")
+        near = (
+            self._ops.nearest_to_median(self._common([(own.xs, own.values) for own in answers])[1]) if answers else None
+        )
+        out: dict[str, Any] = {"members": members_json(found)}
+        if near is not None:
+            out["nearest"] = {"key": used[near[0]], "differenceDb": near[1]}
+        return out

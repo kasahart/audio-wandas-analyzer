@@ -1071,7 +1071,11 @@ export interface UiStrings {
     hintRoleBarEmpty: string;
     roleBarNoChosen: string;
     /** Role 0 in the bar while the base is a median the user chose: its hint, and what a press says; and its hint while none was chosen. */
-    roleBarMedian: string; hintRoleBarMedianTaken: string;
+    roleBarMedian: string; roleBarMedianShort: string; hintRoleBarMedianTaken: string;
+    /** The recording heard for a median: {name} is its name, {n} how many recordings it is looked for among. */
+    nearestName: string; nearestReading: string; nearestHeld: string; nearestNone: string;
+    hintNearest: string; hintNearestReading: string; hintNearestHeld: string; nearestAsked: string;
+    nearestUnread: string; nearestApart: string; nearestFailed: string;
     playBarDetails: string;
     hintPlayBarDetails: string;
     playBarDetailsLimits: string;
@@ -2671,7 +2675,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRoleBarEmpty: 'Role {slot} ({role}) is empty. Press to give it to the chosen recording',
         roleBarNoChosen: 'Pick a recording first (a row, a tile or a track): the role goes to it.',
         hintRoleBarMedianTaken: 'No base was chosen: it is {name}. Press to make the chosen recording the base',
-        roleBarMedian: 'Base: {name}. It is no recording, so it has no sound of its own. Another base is chosen in Base, over the list',
+        roleBarMedian: 'Base: {name}, a calculated line. {near}. Another base is chosen in Base, over the list',
+        roleBarMedianShort: 'Median',
+        nearestName: 'nearest: {name}', nearestReading: 'nearest: reading…', nearestHeld: 'find the nearest of {n}', nearestNone: 'nothing to hear',
+        hintNearest: 'Press to hear {name}, the recording whose averaged spectrum is nearest to the median. The base stays the median',
+        hintNearestReading: 'The recordings are being read to find the one nearest to the median',
+        hintNearestHeld: 'Press to read the {n} recordings of the median and find the one nearest to it',
+        nearestAsked: 'Reading {n} recordings to find the one nearest to the median. Press again to hear it',
+        nearestUnread: 'None of the median\'s recordings could be read, so there is nothing to hear for it',
+        nearestApart: 'The median has no recording on the scale of the one compared, so there is nothing to hear for it',
+        nearestFailed: 'The recording nearest to the median could not be found: its calculation failed',
         playBarDetails: 'Details',
         hintPlayBarDetails: 'Playback controls used less often, and those this bar has no room for',
         playBarDetailsLimits: 'Details: a region or a band is set (its times and frequencies are here)',
@@ -4205,7 +4218,16 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         hintRoleBarEmpty: '役割 {slot}（{role}）は空です。押すと、選んでいる録音に付けます',
         roleBarNoChosen: '先に録音を選んでください（行・タイル・トラック）。役割はその録音に付きます。',
         hintRoleBarMedianTaken: '基準はまだ選んでいないので、{name} です。押すと、選んでいる録音を基準にします',
-        roleBarMedian: '基準は {name} です。録音ではないので、音はありません。替えるときは、一覧の上の「基準」で選びます',
+        roleBarMedian: '基準は {name} で、計算した線です。{near}。基準を替えるときは、一覧の上の「基準」で選びます',
+        roleBarMedianShort: '中央値',
+        nearestName: '近い 1 本: {name}', nearestReading: '近い 1 本: 読み込み中', nearestHeld: '{n} 本から近い 1 本を探す', nearestNone: '聞ける録音なし',
+        hintNearest: '押すと、平均スペクトルが中央値に最も近い録音 {name} を再生します。基準は中央値のままです',
+        hintNearestReading: '中央値に最も近い録音を探すため、録音を読んでいます',
+        hintNearestHeld: '押すと、中央値のもとの録音 {n} 本を読み、最も近い 1 本を探します',
+        nearestAsked: '{n} 本の録音を読み、中央値に最も近い 1 本を探しています。もう一度押すと聞けます',
+        nearestUnread: '中央値のもとの録音をどれも読めなかったので、代わりに聞ける録音がありません',
+        nearestApart: '比べている録音と同じ尺度の録音が中央値にないので、代わりに聞ける録音がありません',
+        nearestFailed: '中央値に最も近い録音を探す計算に失敗しました',
         playBarDetails: '詳しく',
         hintPlayBarDetails: 'あまり使わない再生の操作と、この行に入りきらないもの',
         playBarDetailsLimits: '詳しく：区間か帯が決まっています（時間と周波数はこの中）',

@@ -101,6 +101,8 @@ const ALLOWED: Sites = {
     'webview/runtime/tiles/tilePanel.ts': { 'identity': ['createTilePanel.levelOf'] },
     // The gate's "analyse the base group's n recordings": how many would be scanned, not a figure's n.
     'webview/runtime/compare/trackStageMode.ts': { 'file-count': ['createTrackStageMode.paintNow.count'] },
+    // "Find the nearest of n": how many would be read, not a figure's n.
+    'webview/runtime/compare/nearestRecording.ts': { 'file-count': ['createNearestRecording.look.count'] },
     // figureModel.ts itself, looked at too: the rules it defines and wraps, and never a default reference
     // ('default-reference'): a guessed reference here would be every figure's. Its definitions: medianInputOf, the one
     // place a line of several recordings is calibrated only when every one is; levelIdentityOf, and levelKeyOf that wraps it.

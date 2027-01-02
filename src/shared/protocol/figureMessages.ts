@@ -8,7 +8,7 @@
  */
 import type { BackendPayload, BackendResult } from './backendProtocol';
 
-export const FIGURE_COMMANDS = ['figure-draw', 'figure-read', 'figure-export', 'figure-release', 'figure-count'] as const;
+export const FIGURE_COMMANDS = ['figure-draw', 'figure-read', 'figure-export', 'figure-release', 'figure-count', 'figure-nearest'] as const;
 export type FigureCommand = typeof FIGURE_COMMANDS[number];
 
 /** Webview → host: one request of the figure service. */

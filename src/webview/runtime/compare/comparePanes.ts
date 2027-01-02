@@ -8,6 +8,7 @@ import type { ChannelSummary } from '../../../shared/analysis/analysisTypes';
 import { escapeHtml } from '../../../shared/utils/webviewEscaping';
 import { uncalibratedUnits } from '../../../shared/utils/format';
 import { noNegativeZero, withMinus } from '../../../shared/utils/numberText';
+import { nearestWords, type Nearest, type NearestStrings } from '../common/nearest';
 import { levelKeyOf, medianInputOf, type LevelInput } from '../common/figureModel';
 
 const level = (value: number): string => noNegativeZero(withMinus(value.toFixed(1)));
@@ -29,20 +30,28 @@ export interface LegendItem {
     chipHtml?: string;
     /** Its ▶ shows ■ while it plays. */
     playing?: boolean;
+    /** A median's: the recording heard in its place, named beside its ▶ (common/nearest.ts). */
+    near?: Nearest & { playing?: boolean };
     /** Said in the hint footer over its label. */
     hint?: string;
     /** Markup of the caller's own at the item's end (the base group's ▾); interpolated values in it are escaped by the caller. */
     trailingHtml?: string;
 }
 
-export function legendHtml(items: readonly LegendItem[], strings: Pick<UiStrings, 'comparePlay'>): string {
+/** ▶ of a median with the name of what it plays; where there is none to play it says so and why, and cannot be used. */
+function nearestHtml(near: NonNullable<LegendItem['near']>, strings: NearestStrings): string {
+    const { label, hint } = nearestWords(near, strings);
+    return ` <button type="button" class="compare-play stage-base-nearest" data-action="stage-base-nearest" aria-pressed="${near.playing ? 'true' : 'false'}"${near.state === 'none' || near.state === 'reading' ? ' aria-disabled="true"' : ''} aria-description="${escapeHtml(hint)}" data-hint="${escapeHtml(hint)}">${near.playing ? '■' : '▶'} <span>${escapeHtml(label)}</span></button>`;
+}
+
+export function legendHtml(items: readonly LegendItem[], strings: Pick<UiStrings, 'comparePlay'> & NearestStrings): string {
     return items.map(item => {
         const mark = `<svg width="18" height="10" aria-hidden="true"><line x1="0" y1="5" x2="18" y2="5" stroke="${item.color}" stroke-width="${item.active ? 3 : 2}"/></svg>`;
         const play = item.path ? `<button type="button" class="compare-play" data-action="compare-play" data-path="${escapeHtml(item.path)}" aria-label="${escapeHtml(strings.comparePlay + ': ' + item.label)}" aria-pressed="${item.playing ? 'true' : 'false'}">${item.playing ? '■' : '▶'}</button>` : '';
         const value = item.value ? ` <span class="compare-value">${escapeHtml(item.value)}</span>` : '';
         const offset = item.offset ? ` <span class="compare-offset" title="${escapeHtml(item.offset.hint)}" data-hint="${escapeHtml(item.offset.hint)}">${escapeHtml(item.offset.text)}</span>` : '';
         const memo = item.memo ? ` <span class="compare-memo" data-memo title="${escapeHtml(item.memo)}" data-hint="${escapeHtml(item.memo)}">✎</span>` : '';
-        return `<span class="compare-legend-item${item.active ? ' is-active' : ''}${item.held ? ' is-held' : ''}">${item.chipHtml ?? ''}${play}${mark}<span class="compare-legend-label"${item.hint ? ` title="${escapeHtml(item.hint)}" data-hint="${escapeHtml(item.hint)}"` : ''}>${escapeHtml(item.label)}</span>${offset}${value}${memo}${item.trailingHtml ?? ''}</span>`;
+        return `<span class="compare-legend-item${item.active ? ' is-active' : ''}${item.held ? ' is-held' : ''}">${item.chipHtml ?? ''}${play}${mark}<span class="compare-legend-label"${item.hint ? ` title="${escapeHtml(item.hint)}" data-hint="${escapeHtml(item.hint)}"` : ''}>${escapeHtml(item.label)}</span>${item.near ? nearestHtml(item.near, strings) : ''}${offset}${value}${memo}${item.trailingHtml ?? ''}</span>`;
     }).join('');
 }
 

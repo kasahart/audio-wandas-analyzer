@@ -26,6 +26,8 @@ import type {
     BandAudioResult,
     FigureCountPayload,
     FigureCountResult,
+    FigureNearestPayload,
+    FigureNearestResult,
     FigureDrawPayload,
     FigureDrawResult,
     FigureExportPayload,
@@ -138,6 +140,7 @@ export interface BackendCommandMap {
     'figure-export': { payload: FigureExportPayload; result: FigureExportResult };
     'figure-release': { payload: FigureReleasePayload; result: FigureReleaseResult };
     'figure-count': { payload: FigureCountPayload; result: FigureCountResult };
+    'figure-nearest': { payload: FigureNearestPayload; result: FigureNearestResult };
     // One file's content id and its channels' factor ranges, for the folder table's Calibrate all (VS Code only;
     // python-backend/services/calibration_survey.py).
     'calibration-survey': { payload: CalibrationSurveyPayload; result: CalibrationSurveyResult };
@@ -184,6 +187,7 @@ export const BACKEND_COMMANDS = [
     'figure-export',
     'figure-release',
     'figure-count',
+    'figure-nearest',
     'calibration-survey',
     'record-inputs',
     'record-start',
@@ -370,6 +374,7 @@ const RESULT_VALIDATORS: { [K in BackendCommand]: ResultValidator<K> } = {
     'figure-export': (value: unknown): value is FigureExportResult => schemaViolation('FigureExportResult', value) === null,
     'figure-release': (value: unknown): value is FigureReleaseResult => schemaViolation('FigureReleaseResult', value) === null,
     'figure-count': (value: unknown): value is FigureCountResult => schemaViolation('FigureCountResult', value) === null,
+    'figure-nearest': (value: unknown): value is FigureNearestResult => schemaViolation('FigureNearestResult', value) === null,
     'calibration-survey': (value: unknown): value is CalibrationSurveyResult => schemaViolation('CalibrationSurveyResult', value) === null,
     'record-inputs': (value: unknown): value is RecordInputsResult => schemaViolation('RecordInputsResult', value) === null,
     'record-start': (value: unknown): value is RecordStartResult => schemaViolation('RecordStartResult', value) === null,

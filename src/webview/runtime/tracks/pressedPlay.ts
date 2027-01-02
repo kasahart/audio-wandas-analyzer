@@ -17,7 +17,7 @@ export interface PressedPlayDeps {
     /** The table covers the window: no cursor is seen. */
     tableOpen(): boolean;
     /** The tiles, where there are any: whether they show, and a recording played by its tile or its small picture. */
-    tiles(): { shown: boolean; playing(): string | null; play(filePath: string): void; stopSound(): void; playPicture(filePath: string): void } | undefined;
+    tiles(): { shown: boolean; playing(): string | null; play(filePath: string): void; stopSound(): void; playPicture(filePath: string, at?: number): void } | undefined;
     redraw(): void;
 }
 
@@ -46,16 +46,30 @@ export function createPressedPlay(deps: PressedPlayDeps) {
         else player.toggle(record.id);
         deps.redraw();
     }
+    /** The recording has a row of the tracks on show. */
+    const isTrack = (path: string): boolean => { const record = tracks.ofFile(path); return !!record && !record.runtime.hidden; };
+    /**
+     * The recording heard for a median (compare/nearestRecording.ts): a track as on its own row; one that is none, or
+     * with the tiles on show, is only listened to, and made none (R1). Pressed again it stops. `at`: as a line's.
+     */
+    function near(path: string, at: number | null): void {
+        const tiles = deps.tiles();
+        if (tiles?.playing() === path) tiles.stopSound();
+        else if (isTrack(path) && !tiles?.shown) line(path, null, false, at);
+        else tiles?.playPicture(path, at === null ? undefined : at - (tracks.offsets().get(path) ?? 0));
+    }
     return {
-        line,
+        line, near,
         /**
          * A line through a band read on these lines (`of`). Pressed again while the recording plays through that band: it stops (play toggles). Else
          * the band alone becomes what every ▶ plays, until other recordings are compared (what plays stops: listenBand.ts), and the recording starts.
          */
         lineThrough(this: void, key: string, through: ListenBand, fromStart?: boolean, of: readonly string[] = []): void {
-            const heard = band.heard();
-            if (!(sounds.playingFile() === fileOfKey(key) && heard?.low === through.low && heard.high === through.high && !heard.without)) band.setRead(through, of.map(fileOfKey));
-            line(key, null, fromStart);
+            const heard = band.heard(), path = fileOfKey(key), again = (isTrack(path) ? sounds.playingFile() : deps.tiles()?.playing()) === path && heard?.low === through.low && heard.high === through.high && !heard.without;
+            if (isTrack(path)) { if (!again) band.setRead(through, of.map(fileOfKey)); line(key, null, fromStart); return; }
+            // (No track: the recording heard for a median. It starts through the band, in place of what it sounds as now.)
+            if (!again) { deps.tiles()?.stopSound(); band.setRead(through, of.map(fileOfKey)); }
+            near(path, null);
         },
         listed(this: void, filePath: string): void {
             const tiles = deps.tiles();

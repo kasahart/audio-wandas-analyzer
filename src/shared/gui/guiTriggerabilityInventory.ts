@@ -67,6 +67,7 @@ export const GUI_TRIGGERABILITY_WEBVIEW_ACTION_IDS = [
     'stage-base-scan',
     'stage-base-info',
     'stage-base-list',
+    'stage-base-nearest',
     'stage-event-play',
     'stage-event-toggle',
     'spectrogram-settings',
@@ -610,6 +611,13 @@ export const GUI_TRIGGERABILITY_FEATURES: readonly GuiTriggerabilityFeature[] = 
         label: 'In Compare, read the point where the compared recording and the base differ most in the range shown, only when asked: the figure marks it, the readout says both values and the difference, and the buttons that listen through its band come beside it',
         entryPoints: ['results-toolbar'],
         triggers: ['stage-delta-read'],
+        regressionLayers: ['node:test', 'ui-smoke'],
+    },
+    {
+        id: 'hear-the-median',
+        label: 'With a median as the base, hear the recording nearest to it, named beside ▶ of the base in Compare\'s legend and in 0 of the bar at the bottom; pressed again it stops. The base and what is compared stay; of more than 30 recordings the nearest is looked for only when pressed, and where there is none to hear the button says why',
+        entryPoints: ['results-toolbar', 'keyboard'],
+        triggers: ['stage-base-nearest', 'role-chip'],
         regressionLayers: ['node:test', 'ui-smoke'],
     },
     {

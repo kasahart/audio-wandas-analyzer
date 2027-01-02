@@ -12,13 +12,18 @@ service holds; a stale answer is never counted, nor in the median, even though t
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
+import soundfile as sf
 import wandas as wd
 
 from frames.stage_view import stage_view
+from services.analysis_engine import AnalysisEngine
+from services.analysis_service import AnalysisService
 from services.stage_combine import STAGE_DATA_BUDGET_BYTES, STORE, stage_data
 from transport.command_dispatch import dispatch, validate_request
 from transport.protocol_schema import result_violation
@@ -148,3 +153,57 @@ def test_a_pending_base_recording_holds_the_median_and_is_counted_pending_never_
     drawn = [line["id"] for lane in picture["lanes"] for line in lane["lines"]]
     assert drawn == ["cmp"], "the compared recording is drawn; the median and its Δ wait for the pending one"
     _ask("figure-release", {"figureId": "members-real-pending"})
+
+
+def _nearest_spec(base: list[str]) -> dict[str, Any]:
+    return {
+        "lanes": [{"id": "lane", "kind": "lines", "lines": [{"id": "median", "of": {"median": base}, "role": "base"}]}],
+        "keys": [{"key": key, "state": "usable", "version": key} for key in base],
+    }
+
+
+def test_the_recording_nearest_to_a_median_is_of_the_averaged_spectra_of_every_sample(tmp_path: Path) -> None:
+    """Files of 7 s whose last part alone tells them apart: scanned as the page asks for them (the averaged spectrum of
+    the whole recording, its first and last 0.15 s skipped as everywhere), the nearest is the one that wandas'
+    spectra, compared here by hand, say it is."""
+    service = AnalysisService(AnalysisEngine())
+    recipe_file = Path(__file__).parent / "recipes" / "entry-scan.recipe.json"
+    recipe = json.loads(recipe_file.read_text())
+    keys, levels = [], []
+    for at, gain in enumerate([1.0, 6.0, 2.5, 0.4, 3.0]):
+        noise = 0.01 * np.random.default_rng(at).standard_normal(7 * RATE)
+        noise[6 * RATE :] *= gain * 4
+        path = tmp_path / f"r{at}.wav"
+        sf.write(path, noise, RATE, subtype="FLOAT")
+        scanned = dict(
+            dispatch(
+                validate_request(
+                    {"cmd": "scan", "requestId": "s", "filePath": str(path), "recipe": recipe, "stage": "node-1"}
+                ),
+                service,
+            )
+        )
+        keys.append(scanned["stage"]["data"])
+        whole = wd.read_wav(str(path))[:, round(0.15 * RATE) : round(6.85 * RATE)]
+        levels.append(np.asarray(whole.welch(n_fft=1024).dB).ravel())
+    apart = np.abs(np.stack(levels) - np.median(np.stack(levels), axis=0)).mean(axis=1)
+    found = _ask("figure-nearest", {"spec": _nearest_spec(keys)})
+    assert found["nearest"]["key"] == keys[int(np.argmin(apart))]
+    assert found["nearest"]["differenceDb"] == pytest.approx(float(apart.min()), abs=1e-6)
+    # Without that recording another median, and another nearest to it: of the recordings the median is taken from only.
+    rest = [at for at in range(5) if at != int(np.argmin(apart))]
+    again = np.abs(np.stack(levels)[rest] - np.median(np.stack(levels)[rest], axis=0)).mean(axis=1)
+    assert (
+        _ask("figure-nearest", {"spec": _nearest_spec([keys[at] for at in rest])})["nearest"]["key"]
+        == keys[rest[int(np.argmin(again))]]
+    )
+
+
+def test_nothing_is_nearest_to_a_median_that_is_not_taken_and_one_left_out_of_it_is_never_nearest(kept: Any) -> None:
+    pending = _nearest_spec(["u1", "u2"])
+    pending["keys"][1]["state"] = "pending"
+    found = _ask("figure-nearest", {"spec": pending})
+    assert "nearest" not in found and found["members"]["lines"][0]["excluded"] == [{"key": "u2", "reason": "pending"}]
+    # ``ev`` was let go by the store: the median is of the others, and so is the nearest.
+    found = _ask("figure-nearest", {"spec": _nearest_spec(["ev", "u1", "u2", "u3"])})
+    assert found["nearest"]["key"] == "u3" and found["members"]["lines"][0]["used"] == ["u1", "u2", "u3"]
