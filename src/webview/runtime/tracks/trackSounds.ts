@@ -20,7 +20,7 @@ type PlayerPage = Pick<PlaybackControllerDeps, 'loopRegion' | 'cursorNorm' | 'lo
 
 export interface TrackSoundsDeps extends PlayerPage {
     document: Document;
-    strings: Pick<UiStrings, 'listenBandFailed' | 'bandWithout' | 'nothingInFrame' | 'nothingAtThisTime' | 'playbackTimePrefix'>;
+    strings: Pick<UiStrings, 'listenBandFailed' | 'bandWithout' | 'nothingInFrame' | 'nothingAtThisTime' | 'littleAtThisTime' | 'playbackTimePrefix'>;
     trackStore: Pick<TrackStore, 'activeIds' | 'get' | 'require' | 'idAtProtocolIndex' | 'protocolIndexForId' | 'globalSpan'>;
     /** A track's recording, also of one just taken off. */
     resultAt(index: number): ComparisonTrackState | undefined;
@@ -109,7 +109,7 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
             deps.say(strings.nothingInFrame.replace('{name}', () => result.fileName));
             return true;
         },
-        notThere(index) { deps.say(strings.nothingAtThisTime.replace('{name}', () => deps.resultAt(index)?.fileName ?? '')); },
+        notThere(index, short) { deps.say((short ? strings.littleAtThisTime : strings.nothingAtThisTime).replace('{name}', () => deps.resultAt(index)?.fileName ?? '')); },
         bandState(now, _trackId, why) {
             deps.band().sounding(now === null ? null : { state: now, ...(why !== undefined ? { why } : {}) });
             deps.syncBar();
@@ -164,6 +164,11 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
         const norm = player.soundingAt(), span = trackStore.globalSpan();
         return norm === null ? null : span.startSec + norm * span.spanSec;
     }
+    /** Whether what sounds is heard yet, and not only being read or made (a track not analysed yet sounds without a place). */
+    function begun(): boolean {
+        const tile = deps.tile();
+        return tile && tile.playing() !== null ? tile.placeAt() !== null : player.isRunning();
+    }
     /** The track is heard in place of what sounds, from the second `at` of the shared time. */
     function playInstead(trackId: TrackId, at: number): void {
         const index = trackStore.protocolIndexForId(trackId), norm = index === null ? null : globalNorm(index, at - offsetAt(index));
@@ -178,7 +183,7 @@ export function createTrackSounds(deps: TrackSoundsDeps) {
         }
     }
     return {
-        player, globalNorm, playingFile, soundingFile, sharedTime, playInstead, syncButtons, attach,
+        player, globalNorm, playingFile, soundingFile, sharedTime, begun, playInstead, syncButtons, attach,
         /** The track that sounds, or whose sound is being made. */
         sounding: (): TrackId | null => player.playingTrackId() ?? player.waitingTrackId,
         /** The file playing changed, a tile's or a track's. */

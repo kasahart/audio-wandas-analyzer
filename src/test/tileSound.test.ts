@@ -46,6 +46,7 @@ async function mount(t: TestContext, band: { lowHz: number; highHz: number } | n
 
 test('a tile\'s sound that stops at the end of the time shown has ended: the next tile plays; stopped before it, none does (#1252)', async t => {
     const ended = await mount(t);
+    ended.panel.setChain(true);
     assert.equal(ended.sound.getAttribute('src'), 'file:///sound.wav#t=2,4');
     // (The element stops a little before the second its address says.)
     ended.at(3.99);

@@ -443,7 +443,7 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await showView(page, 'tiles');
         await details.locator('> summary').click();
         await expect(chain).toBeVisible();
-        await expect(chain.locator('input')).toBeChecked();
+        await expect(chain.locator('input'), 'Rule: one press plays one recording until "Play the next one after" is turned on (docs/display-rules/R01.md). Fix: chain in src/webview/runtime/tiles/tilePanel.ts').not.toBeChecked();
         await page.keyboard.press('Escape');
         const order = await keysAsTheyLie(page);
         await page.locator('.entry-tile').first().locator('[data-tile-caption]').click();
@@ -467,7 +467,14 @@ test('a tile plays without becoming a track; again stops it; when it ends the ne
         await expect(page.locator('.entry-tile.is-picked [data-action="entry-row-play"]')).toHaveText('▶');
         expect(await source(), 'stopped: the sound lets its recording go').toBe('');
 
-        // Played to its end, the next tile is picked and plays (「続けて再生する」 is on); the ▶ under a tile plays it too.
+        // One press plays one recording; with 「続けて再生する」 on, the next tile is picked and plays. The ▶ under a tile plays it too.
+        await page.keyboard.press('Space');
+        await end();
+        await expect(playingTiles, 'Rule: one press plays one recording until "Play the next one after" is turned on. Fix: tilePanel.ts finished()').toHaveCount(0);
+        expect(await pickedNow()).toBe(order[0]);
+        await details.locator('> summary').click();
+        await chain.locator('input').check();
+        await page.keyboard.press('Escape');
         await page.locator('.entry-tile.is-picked [data-action="entry-row-play"]').click();
         await expect(playingTiles).toHaveAttribute('data-key', order[0]);
         const firstSource = await source();
@@ -828,12 +835,12 @@ test('a frequency range typed on a low-rate tile\'s own axis, up to its top, hol
     }
 });
 
-test('a role pressed while another tile sounds goes on from the same time; one too short for it plays from the start and says so (R1)', async ({ page }) => {
+test('a role pressed while another tile sounds goes on from the same time; one with less than 1 s left there plays from the start and says so (R1)', async ({ page }) => {
     test.skip(!ready(), `no Python backend with wandas: ${backendError}`);
     test.setTimeout(180_000);
     const SAME = 'Rule: a role pressed while another recording sounds goes on from the same time (docs/display-rules.md R1). Fix: playSlot / begin in src/webview/runtime/tiles/tilePanel.ts';
     const root = mkdtempSync(path.join(os.tmpdir(), 'awa-tiles-instead-'));
-    const lengths = [2, 1];
+    const lengths = [4, 2];
     const files: ScannedFile[] = lengths.map((seconds, index) => {
         const filePath = path.join(root, `s_${index + 1}.wav`);
         writeFileSync(filePath, wav(0.1, 500 + 200 * index, RATE, 1, seconds));
@@ -865,10 +872,14 @@ test('a role pressed while another tile sounds goes on from the same time; one t
         await put(0.75);
         await roles.nth(0).click();
         expect(await source(), SAME).toBe(`${address(files[0].filePath)}#t=0.75`);
-        await put(1.5);
-        await roles.nth(1).click();
-        expect(await source(), SAME).toBe(address(files[1].filePath));
-        await expect.poll(() => page.locator('#a11y-announce').evaluate(element => element.textContent ?? ''), SAME).toContain(STR.nothingAtThisTime.replace('{name}', '').trim());
+        // Less than 1 s of it left, or none: from its start, and the page says which.
+        for (const [seconds, words] of [[1.5, STR.littleAtThisTime], [2.5, STR.nothingAtThisTime]] as const) {
+            if (await roles.nth(0).getAttribute('aria-pressed') !== 'true') await roles.nth(0).click();
+            await put(seconds);
+            await roles.nth(1).click();
+            expect(await source(), SAME).toBe(address(files[1].filePath));
+            await expect.poll(() => page.locator('#a11y-announce').evaluate(element => element.textContent ?? ''), SAME).toContain(words.replace('{name}', path.basename(files[1].filePath)));
+        }
         await roles.nth(1).click();
         await expect(page.locator('.entry-tile.is-playing'), 'the role that sounds stops').toHaveCount(0);
     } finally {

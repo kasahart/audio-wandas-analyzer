@@ -155,7 +155,7 @@ export function bottomControlsHtml(strings: BottomStrings): string {
         + '</div>'
         + `<details class="bc-more" data-bc-more><summary${hintAttr(strings.hintPlayBarDetails)}>${escapeHtml(strings.playBarDetails)}</summary><div class="bc-pop" data-bc-pop>`
         + '<div class="bc-over" data-bc-over></div>'
-        + `<label class="bc-chain" data-bc-chain hidden><input type="checkbox" data-action="entry-tiles-chain" checked><span>${escapeHtml(strings.tilesChain)}</span></label>`
+        + `<label class="bc-chain" data-bc-chain hidden><input type="checkbox" data-action="entry-tiles-chain"><span>${escapeHtml(strings.tilesChain)}</span></label>`
         + stretchHtml('region', strings) + stretchHtml('band', strings)
         + `<p class="bc-loudness">${escapeHtml(strings.soundAsRecorded)}</p>`
         + `<button type="button" data-action="play-stop-back"${hintAttr(strings.hintPlayBarStopBack)}>■ ${escapeHtml(strings.playBarStopBack)}</button>`

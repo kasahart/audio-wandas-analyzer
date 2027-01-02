@@ -24,8 +24,9 @@ export interface TourPage {
     /** What is compared now, and the base; null: none. */
     compared: TourLine | null;
     base: TourLine | null;
-    /** The recording that sounds, and whether through a band. */
+    /** The recording that sounds, whether its sound is only on its way (being read or made), and whether it is through a band. */
     sounding: string | null;
+    making: boolean;
     band: boolean;
 }
 
@@ -59,7 +60,12 @@ export interface SampleTourDeps {
     note: SampleNote;
     page(): TourPage;
     requestAnimationFrame(run: () => void): void;
+    now(): number;
+    after(run: () => void, ms: number): void;
 }
+
+/** A sound counts as heard once it has played this long (ms): less is a slip, or the last instant of a recording (#1559). */
+export const HEARD_MS = 1000;
 
 export interface SampleTourGuide {
     begin(tour: NonNullable<SampleOpeningMessage['tour']>): void;
@@ -81,6 +87,8 @@ export function createSampleTour(deps: SampleTourDeps): SampleTourGuide {
     let heard = new Set<string>(), heardBand = new Set<string>();
     /** The recording the way is gone with: the last one picked. */
     let last: TourLine | null = null;
+    /** What sounds now, and since when. */
+    let since: { file: string; band: boolean; at: number } | null = null;
     /** Sounded already as the pair came to be: that press was for something else. */
     let before: string | null = null;
 
@@ -92,18 +100,35 @@ export function createSampleTour(deps: SampleTourDeps): SampleTourGuide {
         if (arrangement === 'compare' && compared) return compared;
         return last && last.key !== base?.key && last.key !== compared?.key ? { ...last, slot: -1 } : compared;
     }
+    let looking = false;
+    function again(): void {
+        if (looking) return;
+        looking = true;
+        deps.after(() => { looking = false; sync(); }, 100);
+    }
     function listen(page: TourPage): void {
         const own = ofNow(page), now = `${own?.filePath ?? own?.name ?? ''}\n${page.base?.filePath ?? ''}`;
         if (now !== pair) {
             pair = now;
             heard = new Set();
             heardBand = new Set();
+            since = null;
             before = page.sounding === own?.filePath ? null : page.sounding;
         }
         if (page.sounding !== before) before = null;
-        if (page.sounding === null || page.sounding === before) return;
-        heard.add(page.sounding);
-        if (page.band && page.arrangement === 'compare') heardBand.add(page.sounding);
+        const band = page.band && page.arrangement === 'compare';
+        if (page.sounding === null || page.sounding === before) { since = null; return; }
+        // (Nothing tells of the moment a sound begins: it is looked for again until it has.)
+        if (page.making) { since = null; again(); return; }
+        if (since?.file !== page.sounding || since.band !== band) {
+            since = { file: page.sounding, band, at: deps.now() };
+            const own = since;
+            deps.after(() => { if (since === own) sync(); }, HEARD_MS);
+            return;
+        }
+        if (deps.now() - since.at < HEARD_MS) return;
+        heard.add(since.file);
+        if (band) heardBand.add(since.file);
     }
 
     /** The first of these on screen. */
@@ -167,7 +192,13 @@ export function createSampleTour(deps: SampleTourDeps): SampleTourGuide {
         asked = true;
         deps.requestAnimationFrame(() => deps.requestAnimationFrame(paint));
     }
+    function sync(): void {
+        if (!tour) return;
+        listen(deps.page());
+        ask();
+    }
     return {
+        sync,
         begin(next) {
             tour = next;
             exported = false;
@@ -177,12 +208,8 @@ export function createSampleTour(deps: SampleTourDeps): SampleTourGuide {
         },
         end() {
             tour = null;
+            since = null;
             mark(null);
-        },
-        sync() {
-            if (!tour) return;
-            listen(deps.page());
-            ask();
         },
         exported() {
             if (!tour) return;

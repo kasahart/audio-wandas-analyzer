@@ -1,5 +1,5 @@
 import { FADE_SECONDS, type AudioFader } from './audioFade';
-import { endMargin, loopRestartTime, passFadeSeconds, playbackEndFade, playbackStartTime, trackTimeFromGlobalNorm, type TrackTimeMapping } from './playback';
+import { endMargin, LEAST_HEARD_SECONDS, loopRestartTime, passFadeSeconds, playbackEndFade, playbackStartTime, trackTimeFromGlobalNorm, type TrackTimeMapping } from './playback';
 import { attachTrackAudioListeners } from './trackAudioEvents';
 import type { LoopRegion, TrackId } from '../common/types';
 
@@ -75,8 +75,8 @@ export interface PlaybackControllerDeps {
     holdsLoop?(): boolean;
     /** Whether the page's region has none of this recording: a press then plays nothing (the page says why), never another stretch. */
     outsideRegion?(trackIndex: number): boolean;
-    /** A recording to go on with from the same time (playInstead) has no sound there: it is played from the start, and the page says so. */
-    notThere?(trackIndex: number): void;
+    /** A recording to go on with from the same time (playInstead) has no sound there, or less than LEAST_HEARD_SECONDS of it (`short`): it is played from the start, and the page says so. */
+    notThere?(trackIndex: number, short: boolean): void;
 }
 
 /** One track plays at a time: its element, the fades around starts, loops and ends, and the cursor following it. */
@@ -370,7 +370,7 @@ export class PlaybackController {
     /**
      * This recording is heard in place of the one that sounds, from the same place `at` on the shared time, so that one
      * moment of both is compared by ear. In a loop it goes on round it. A recording with no sound there is played from
-     * its start (the loop's, in a loop), which is said. A stop goes back to where the person started the first one.
+     * its start (the loop's, in a loop), which is said; so is one with less than LEAST_HEARD_SECONDS left there, but in a loop it goes round. A stop goes back to where the person started the first one.
      */
     playInstead(trackId: TrackId, at: number): void {
         const { deps } = this;
@@ -381,12 +381,13 @@ export class PlaybackController {
         if (deps.outsideRegion?.(idx)) { this.notify('playback'); return; }
         const loop = deps.loopRegion();
         // (Within a rounding of its first second counts as in it.)
-        if (!mapping || (at >= mapping.trackStart - 1e-9 && this.soundsFrom(trackId, at))) {
+        const there = !mapping || (at >= mapping.trackStart - 1e-9 && this.soundsFrom(trackId, at)), short = there && !!mapping && !loop && this.secondsLeft(mapping, at) < LEAST_HEARD_SECONDS - 1e-6;
+        if (there && !short) {
             this.toggle(trackId, loop && !(at >= loop.start && at < loop.end) ? loop.start : at, true, backTo);
             return;
         }
-        deps.notThere?.(idx);
-        this.toggle(trackId, loop ? loop.start : mapping.trackStart, false, backTo);
+        deps.notThere?.(idx, short);
+        this.toggle(trackId, loop ? loop.start : mapping?.trackStart, false, backTo);
     }
 
     /**
@@ -420,7 +421,12 @@ export class PlaybackController {
     soundsFrom(trackId: TrackId, norm: number, placed = false): boolean {
         const idx = this.deps.indexOf(trackId);
         const mapping = idx === null ? null : this.deps.timeMapping(idx);
-        return !mapping || (norm - mapping.trackStart) / mapping.trackDurRatio * mapping.durationSeconds < mapping.durationSeconds - (placed ? 0 : endMargin(mapping.durationSeconds));
+        return !mapping || this.secondsLeft(mapping, norm) > (placed ? 0 : endMargin(mapping.durationSeconds));
+    }
+
+    /** How much of the recording is left from there (s). */
+    private secondsLeft(mapping: TrackTimeMapping, norm: number): number {
+        return mapping.durationSeconds - (norm - mapping.trackStart) / mapping.trackDurRatio * mapping.durationSeconds;
     }
 
     /** The band clip a press plays: of the whole loop, from its start (`startNorm`), else of BAND_CLIP_SECONDS from the press (from `beyond`, where a stretch from the press to there is played first). */

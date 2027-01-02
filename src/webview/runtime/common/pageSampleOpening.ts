@@ -21,7 +21,7 @@ export interface SampleOpeningPage {
     comparison: Pick<ComparisonState, 'slots' | 'compared' | 'quietly'>;
     arrangements: { now(): string; goTo(stop: 'tiles'): void };
     /** The recording that sounds, a track's or a tile's, and the band it sounds through. */
-    sounds: { soundingFile(): string | null };
+    sounds: { soundingFile(): string | null; begun(): boolean };
     band: { heard(): object | null };
     selection: { has(filePath: string): boolean };
     store: { activeIds(): readonly TrackId[]; require(id: TrackId): { result: TrackResult } };
@@ -50,10 +50,10 @@ export function createPageSampleOpening({ document, strings, compareView, trackA
     const lineOf = (line: string | null, slot: number): TourLine | null => (line ? { filePath: isCondition(line) ? null : fileOfKey(line), key: line, name: entryScreen.rowInfo(line).label, slot } : null);
     const lineAt = (slot: number): TourLine | null => lineOf(comparison.slots()[slot] ?? null, slot);
     const tour = createSampleTour({
-        document, strings, note, requestAnimationFrame: run => { requestAnimationFrame(run); },
+        document, strings, note, requestAnimationFrame: run => { requestAnimationFrame(run); }, now: () => performance.now(), after: (run, ms) => { setTimeout(run, ms); },
         page: () => ({
             arrangement: arrangements.now(), rolePlays: layout.touchPlays && ['tiles', 'compare', 'tracks'].includes(arrangements.now()), picked: lineOf(entryScreen.pickedLine(), -1), compared: lineAt(comparison.compared()), base: lineAt(0),
-            sounding: sounds.soundingFile(), band: band.heard() !== null,
+            sounding: sounds.soundingFile(), making: !sounds.begun(), band: band.heard() !== null,
         }),
     });
     const opening = createSampleOpening({

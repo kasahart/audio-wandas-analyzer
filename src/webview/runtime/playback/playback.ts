@@ -39,6 +39,8 @@ export function trackTimeFromGlobalNorm(mapping: TrackTimeMapping, norm: number)
 export const END_RESTART_MARGIN_SECONDS = 0.05;
 
 /** (Of a recording of a few hundredths of a second, a tenth: most of it can still be started from.) */
+/** Going from one role to another keeps the time where at least this much (s) of the recording gone to is left from there; else it is played from its start. */
+export const LEAST_HEARD_SECONDS = 1;
 export const endMargin = (durationSeconds: number): number => Math.min(END_RESTART_MARGIN_SECONDS, durationSeconds / 10);
 
 /** `placed`: the start was pointed at (a click on the recording's picture). It is from there however little is left. */

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { getStrings } from '../shared/i18n/strings';
 import type { SampleOpeningMessage } from '../shared/samples/sampleOpeningMessage';
-import { createSampleTour, tourStep, type TourFacts, type TourPage } from '../webview/runtime/common/sampleTour';
+import { createSampleTour, HEARD_MS, tourStep, type TourFacts, type TourPage } from '../webview/runtime/common/sampleTour';
 
 const facts = (patch: Partial<TourFacts>): TourFacts => ({
     picked: true, differs: true, numbered: true, comparing: false, exported: false,
@@ -38,15 +38,19 @@ Object.assign(globalThis, { CSS: { escape: (text: string) => text } });
 function harness() {
     const { document } = new JSDOM('<div data-entry-tiles></div><button data-action="entry-row-play" data-key="/s/fan-09.wav" data-slot="play"></button><button data-action="entry-row-slot" data-key="/s/fan-09.wav" data-slot="1" data-stop="its 1"></button><button data-action="role-chip" data-slot="0"></button><button data-action="role-chip" data-slot="1"></button><button data-action="arrange-stop" data-stop="compare"></button>').window;
     for (const item of document.querySelectorAll('*')) Object.defineProperty(item, 'getClientRects', { value: () => [{}] });
-    const page: TourPage = { arrangement: 'tiles', rolePlays: true, picked: null, compared: null, base: fan('01', 0), sounding: null, band: false };
+    const page: TourPage = { arrangement: 'tiles', rolePlays: true, picked: null, compared: null, base: fan('01', 0), sounding: null, making: false, band: false };
     const said: { text: string; label?: string; answer?: boolean }[] = [];
+    let clock = 0;
+    const timers: Array<{ at: number; run(): void }> = [];
+    const pass = (ms: number): void => { clock += ms; for (const timer of timers.splice(0)) if (timer.at <= clock) timer.run(); else timers.push(timer); };
     const tour = createSampleTour({
-        document, strings, page: () => ({ ...page }), requestAnimationFrame: run => run(),
+        document, strings, page: () => ({ ...page }), requestAnimationFrame: run => run(), now: () => clock, after: (run, ms) => { timers.push({ at: clock + ms, run }); },
         note: { show: (text, way) => { said.push({ text: text ?? '', ...way }); } },
     });
     return {
         tour, said, last: () => said.at(-1)!,
-        set(patch: Partial<TourPage>) { Object.assign(page, patch); tour.sync(); },
+        /** The page changes, and stays so for this long: what sounds is heard by then. */
+        set(patch: Partial<TourPage>, ms = HEARD_MS) { Object.assign(page, patch); tour.sync(); pass(ms); },
         marked: () => [...document.querySelectorAll<HTMLElement>('[data-next]')].map(item => item.dataset.stop ?? item.dataset.slot ?? 'tiles'),
     };
 }
@@ -83,6 +87,35 @@ test('the line says the next step alone and one control is marked for it', () =>
     h.tour.exported();
     assert.match(h.last().text, /^That is the whole way/);
     assert.deepEqual(h.marked(), []);
+});
+
+test('a listening step goes on only once the sound has played for a second, in one go', () => {
+    const rule = 'Rule: a sound counts as heard once it has played for 1 s (see docs/display-rules/R01.md). Fix: src/webview/runtime/common/sampleTour.ts listen, HEARD_MS';
+    const h = harness();
+    h.tour.begin(TOUR);
+    h.set({ picked: fan('09', -1), sounding: '/s/fan-09.wav' });
+    assert.deepEqual(h.marked(), ['0'], 'the base is next');
+    for (const sounding of ['/s/fan-01.wav', null, '/s/fan-01.wav', '/s/fan-09.wav']) h.set({ sounding }, 900);
+    assert.deepEqual(h.marked(), ['0'], rule);
+    h.set({ sounding: '/s/fan-01.wav' }, 999);
+    assert.deepEqual(h.marked(), ['0'], rule);
+    h.set({}, 1);
+    assert.deepEqual(h.marked(), ['its 1'], rule);
+    // (Its sound on its way is not yet heard.)
+    const late = harness();
+    late.tour.begin(TOUR);
+    late.set({ picked: fan('09', -1), sounding: '/s/fan-09.wav', making: true }, 5000);
+    late.set({ making: false }, 900);
+    assert.deepEqual(late.marked(), ['play'], rule);
+    late.set({}, 200);
+    assert.deepEqual(late.marked(), ['0'], rule);
+    // The band is listened to for itself: what the recording played before it was put there does not count.
+    h.set({ compared: fan('09', 1), arrangement: 'compare', sounding: '/s/fan-09.wav' });
+    h.set({ band: true }, 500);
+    assert.equal(h.last().label, '4 / 5 Listen to the band');
+    const before = h.last().text;
+    h.set({}, 500);
+    assert.notEqual(h.last().text, before, rule);
 });
 
 test('the base sounding as another picture is picked is not heard against it yet', () => {

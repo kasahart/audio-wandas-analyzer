@@ -254,7 +254,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
     /** The tile playing, or about to (its address on its way); null: none. */
     let playingKey: string | null = null;
     /** When the sound ends, the next tile is picked and played. */
-    let chain = true;
+    let chain = false;
     /** The rows in the base and compare slots (0–3; null: empty), as the table gave them last. */
     let slotRows: ReadonlyArray<TileRow | null> = [];
     /** Whether the sound playing is a slot's, played by its button: nothing follows it, and it plays on where its row is not among the tiles. */
@@ -1209,7 +1209,7 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         return own !== undefined && Number.isFinite(own) && own > 0 ? own : null;
     };
     /** What a tile's sound is of. (Outside the tiles, a row's ▶ or its small picture: the tiles' time is not on screen.) */
-    const { bandOf, shownSpan, shownKey, hasSoundAt, nothingShown } = createTileHeard({ strings, frame: deps.frame, lengthOf, typed: row => (beside === row ? null : typedDrawn('x')), longest });
+    const { bandOf, shownSpan, shownKey, hasSoundAt, littleAt, nothingShown } = createTileHeard({ strings, frame: deps.frame, lengthOf, typed: row => (beside === row ? null : typedDrawn('x')), longest });
 
     /** Plays a tile (a slot's row by its button: `slot`) over the time shown, or from the second `at` in it: its address known, at once; else once the host has said it. */
     const startSound = (key: string, byChain = false, slot = false, at: number | null = null, inPlace = false): void => {
@@ -1274,7 +1274,8 @@ export function createTilePanel(deps: TilePanelDeps): TilePanel {
         // Only the time shown: the address says where to start and where to stop (a media fragment, #t=start,end).
         const there = row && instead && startAt !== null ? hasSoundAt(row, startAt) : true;
         if (row && there === null) { readLength(row, source, () => begin(key, source), () => { startAt = null; begin(key, source); }); return; }
-        if (row && !there) { startAt = null; deps.say(strings.nothingAtThisTime.replace('{name}', () => row.name)); }
+        const little = !!row && !!there && instead && startAt !== null && littleAt(row, startAt);
+        if (row && (!there || little)) { startAt = null; deps.say((little ? strings.littleAtThisTime : strings.nothingAtThisTime).replace('{name}', () => row.name)); }
         const from = startAt !== null && startAt > (span?.[0] ?? 0) && startAt < (span?.[1] ?? Infinity) ? startAt : null;
         spanStart = span ? from ?? span[0] : null;
         spanEnd = span ? span[1] : null;

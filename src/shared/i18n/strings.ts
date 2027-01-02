@@ -1282,6 +1282,8 @@ export interface UiStrings {
     nothingInFrame: string;
     /** The recording ({name}) to go on with has no sound where the other one was: it is played from the start. */
     nothingAtThisTime: string;
+    /** The same where less than a second of it is left from there. */
+    littleAtThisTime: string;
     tileLengthUnknown: string;
     /** The frame ▶ plays of every tile ({frame}: its stretch and band), on the button that takes it away. */
     /** What the mouse does on a tile, beside hintPictureDrag. */
@@ -2862,6 +2864,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tileLengthUnknown: '{name}: its length could not be read, so the frame\'s time could not be cut from it',
         nothingInFrame: '{name} has no sound in the frame\'s time',
         nothingAtThisTime: '{name} has no sound at this time: played from the start',
+        littleAtThisTime: 'Less than 1 s of {name} is left from this time: played from the start',
         hintTileClick: 'Click: pick the recording',
         hintTileClickPlays: 'Click: pick the recording and play from there (inside the frame: play the frame from there)',
         hintTileDoubleClick: 'Double-click: larger view',
@@ -4405,6 +4408,7 @@ const STRINGS: Record<SupportedLocale, UiStrings> = {
         tileLengthUnknown: '{name}: 録音の長さを読めないため、枠の時間を切り出せません',
         nothingInFrame: '{name} は枠の時間に録音がありません',
         nothingAtThisTime: '{name} にはこの時刻の音がないので、始めから鳴らします',
+        littleAtThisTime: '{name} はこの時刻から残りが 1 秒もないので、始めから鳴らします',
         hintTileClick: 'クリック: 録音を選ぶ',
         hintTileClickPlays: 'クリック: 録音を選んで、そこから鳴らす（枠の中: 枠のそこから鳴らす）',
         hintTileDoubleClick: 'ダブルクリック: 大きく見る',
