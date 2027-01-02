@@ -233,7 +233,7 @@ test('many changes told at once (a bulk calibration tells one per recording) are
 
 test('two channels drawn are named in a legend, each in its own colour; one channel alone has no legend', async () => {
     const p = panel();
-    const legend = (): Array<[string, string]> => [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')].map(item => [item.textContent ?? '', item.style.color]);
+    const legend = (): Array<[string, string]> => [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')].map(item => [item.textContent ?? '', item.querySelector<HTMLElement>('.entry-trend-legend-mark')?.style.borderTopColor ?? '']);
     p.toggle();
     await p.answer({ plan, trend: { ...NO_TREND, rows: 4, lines: [line('A', false, 'a1'), line('A', false, 'a2', 1), line('Z', false, 'z1'), line('Z', false, 'z2', 1)] } });
     assert.deepEqual(legend().map(([text]) => text), ['ch1', 'ch2'], `${FIX}: showLegend`);
@@ -249,23 +249,24 @@ test('two channels drawn are named in a legend, each in its own colour; one chan
 test('channels past the own colours are told apart by their line: the same colours dashed, then dotted, in the figure and the legend alike', async () => {
     const RULE = 'Rule: docs/display-rules.md R5 (推移のチャンネルは色と線の種類で見分ける). Fix: src/shared/gui/trendChannelStyle.ts';
     const styles = Array.from({ length: TREND_CHANNELS_APART }, (_, channel) => trendChannelStyle(channel));
-    assert.equal(TREND_CHANNELS_APART, 12);
+    assert.equal(TREND_CHANNELS_APART, 24);
     assert.equal(new Set(styles.map(style => `${style.colour} ${style.line}`)).size, TREND_CHANNELS_APART, RULE);
-    assert.deepEqual(styles.map(style => style.line), [...Array<string>(4).fill('solid'), ...Array<string>(4).fill('dashed'), ...Array<string>(4).fill('dotted')], RULE);
-    assert.deepEqual(styles.slice(4, 8).map(style => style.colour), styles.slice(0, 4).map(style => style.colour), 'the colours start again');
+    assert.deepEqual(styles.map(style => style.line), [...Array<string>(8).fill('solid'), ...Array<string>(8).fill('dashed'), ...Array<string>(8).fill('dotted')], RULE);
+    assert.deepEqual(styles.slice(8, 16).map(style => style.colour), styles.slice(0, 8).map(style => style.colour), 'the colours start again');
     assert.ok(styles.every(style => (style.line === 'solid') === (style.dash.length === 0)), 'a whole line has no dash; a broken one has');
-    assert.notDeepEqual(styles[4].dash, styles[8].dash);
+    assert.notDeepEqual(styles[8].dash, styles[16].dash);
     assert.deepEqual(trendChannelStyle(TREND_CHANNELS_APART), trendChannelStyle(0), 'past those the first is repeated');
     // The legend's mark is the line as drawn.
     const p = panel();
     p.toggle();
-    await p.answer({ plan, trend: { ...NO_TREND, rows: 18, lines: Array.from({ length: 6 }, (_, channel) => line('A', false, `a${channel}`, channel)) } });
+    await p.answer({ plan, trend: { ...NO_TREND, rows: 30, lines: Array.from({ length: 10 }, (_, channel) => line('A', false, `a${channel}`, channel)) } });
     const items = [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')];
-    assert.deepEqual(items.map(item => item.textContent), ['ch1', 'ch2', 'ch3', 'ch4', 'ch5', 'ch6']);
-    const marks = items.map(item => `${item.style.color} ${item.querySelector<HTMLElement>('.entry-trend-legend-mark')?.dataset.line ?? ''}`);
-    assert.equal(new Set(marks).size, 6, RULE);
-    assert.equal(items[0].style.color, items[4].style.color);
-    assert.deepEqual(items.map(item => item.querySelector<HTMLElement>('.entry-trend-legend-mark')?.dataset.line), ['solid', 'solid', 'solid', 'solid', 'dashed', 'dashed'], RULE);
+    assert.deepEqual(items.map(item => item.textContent), Array.from({ length: 10 }, (_, at) => `ch${at + 1}`));
+    const marks = items.map(item => `${item.querySelector<HTMLElement>('.entry-trend-legend-mark')?.style.borderTopColor ?? ''} ${item.querySelector<HTMLElement>('.entry-trend-legend-mark')?.dataset.line ?? ''}`);
+    assert.equal(new Set(marks).size, 10, RULE);
+    assert.equal(marks[0].split(' solid')[0], marks[8].split(' dashed')[0]);
+    assert.ok(items.every(item => item.style.color === ''), 'the names are in the page\'s ink. Rule: words are read at 4.5:1 (docs/display-rules/R05.md). Fix: showLegend in src/webview/runtime/trend/trendPanel.ts');
+    assert.deepEqual(items.map(item => item.querySelector<HTMLElement>('.entry-trend-legend-mark')?.dataset.line), [...Array<string>(8).fill('solid'), 'dashed', 'dashed'], RULE);
     p.trend.dispose();
 });
 
@@ -273,7 +274,7 @@ test('a theme switched while the trend is shown gives the legend and the lines t
     const p = panel();
     p.toggle();
     await p.answer({ plan, trend: { ...NO_TREND, rows: 6, lines: [line('A', false, 'a1'), line('A', false, 'a2', 3)] } });
-    const legend = (): string[] => [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')].map(item => item.style.color);
+    const legend = (): string[] => [...p.screen.querySelectorAll<HTMLElement>('[data-trend-legend] [data-channel]')].map(item => item.querySelector<HTMLElement>('.entry-trend-legend-mark')?.style.borderTopColor ?? '');
     const dark = legend();
     const asked = p.asked.length;
     try {

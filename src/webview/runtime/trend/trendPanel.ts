@@ -227,13 +227,13 @@ export function createTrendPanel(deps: TrendPanelDeps): TrendPanel {
             const item = document.createElement('span');
             item.className = 'entry-trend-legend-item';
             item.dataset.channel = String(channel);
-            // The mark is the line as drawn: its colour, and whole, dashed or dotted (trendChannelStyle).
+            // The mark is the line as drawn: its colour, and whole, dashed or dotted (trendChannelStyle). The name is in the page's ink: a line's colour may be too faint for words (R5).
             const own = trendChannelStyle(channel);
             const mark = document.createElement('span');
             mark.className = 'entry-trend-legend-mark';
             mark.dataset.line = own.line;
             mark.style.borderTopStyle = own.line;
-            item.style.color = own.colour;
+            mark.style.borderTopColor = own.colour;
             item.append(mark, `ch${channel + 1}`);
             return item;
         }));
