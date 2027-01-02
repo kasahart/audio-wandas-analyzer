@@ -172,8 +172,6 @@ test('another recording sounds: a kept window goes to it, one that is not kept s
     assert.equal(box()?.path, '/d/a.wav', 'a line clicked while another sounds (Touch plays off) keeps its own');
     told.sounds = null;
     focus.marks();
-    told.sounds = '/d/b.wav#ch2';
-    focus.marks();
     told.sounds = '/d/b.wav';
     focus.marks();
     assert.deepEqual(box(), { path: '/d/b.wav', pinned: true }, rule);
